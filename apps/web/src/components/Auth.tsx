@@ -81,6 +81,7 @@ function stripConfirmParam() {
  *  account it just deleted; read once there. */
 export const ACCOUNT_DELETED_KEY = 'aldine.accountDeleted';
 const ACCOUNT_DELETED = 'Your account is deleted, together with the projects you owned.';
+const ACCOUNT_DELETED_HANDED_ON = 'Your account is deleted. The projects you shared with a co-author go on with them; the others are deleted too.';
 const SELF_GATED_PATHS = ['/oauth/authorize'];
 const SELF_GATED_PREFIXES = ['/invite/'];
 /** Opens the form on "create an account": a "Request access" button elsewhere links here. */
@@ -137,9 +138,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [emailNotice, setEmailNotice] = useState<EmailNotice | null>(null);
   const [guest, setGuest] = useState<GuestInfo | null>(null);
   const [deletedNotice] = useState<string | null>(() => {
-    if (!safeSession.get(ACCOUNT_DELETED_KEY)) return null;
+    const deleted = safeSession.get(ACCOUNT_DELETED_KEY);
+    if (!deleted) return null;
     safeSession.remove(ACCOUNT_DELETED_KEY);
-    return ACCOUNT_DELETED;
+    return deleted === 'handed-on' ? ACCOUNT_DELETED_HANDED_ON : ACCOUNT_DELETED;
   });
   // Arriving from a confirmation link (…/?confirm_email=…). The token stays in
   // the address bar until it is used, so a reload on the sign-in form keeps it.

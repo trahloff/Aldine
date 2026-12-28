@@ -236,6 +236,8 @@ export interface AdminUserRow {
   admin: boolean;
   projects: number;
   trashedProjects: number;
+  /** Of `projects`, those anyone signed in who has the address can edit and no co-author would take over. Absent from older servers. */
+  projectsByAddress?: number;
   compileSecondsThisMonth: number;
   /** What the account's projects occupy, trashed ones included, and its limit (0: none). Absent from older servers. */
   storageBytes?: number;
@@ -576,12 +578,15 @@ export interface ReplaceResult {
  *  `confirm`: typed to confirm; `refused`: why it cannot, or null; `reauth`:
  *  nothing more (a recent sign-in), the password, or signing in again;
  *  `projects`: the ones it owns, trashed ones included, with how many other
- *  people are in each. */
+ *  people are in each and the co-author it goes on with (`goesTo`; null:
+ *  deleted), and whether it is deleted although anyone who has its address can
+ *  edit it (`byAddress`); `plan` names that outcome and goes back with the deletion. */
 export interface AccountDeletion {
   confirm: string;
   refused: string | null;
   reauth: 'none' | 'password' | 'sign-in';
-  projects: Array<{ id: string; name: string; trashed: boolean; others: number }>;
+  projects: Array<{ id: string; name: string; trashed: boolean; others: number; goesTo: { name: string } | null; byAddress: boolean }>;
+  plan: string;
 }
 
 /** Where a file is now: its new path, or null when it was deleted (`known`)
@@ -1275,7 +1280,7 @@ export const api = {
   adminEnable: (id: string) => req<AdminUserRow>(`/api/admin/users/${encodeURIComponent(id)}/enable`, { method: 'POST', body: '{}' }),
   adminConfirmEmail: (id: string) => req<AdminUserRow>(`/api/admin/users/${encodeURIComponent(id)}/confirm-email`, { method: 'POST', body: '{}' }),
   adminResetLink: (id: string) => req<AdminResetResult>(`/api/admin/users/${encodeURIComponent(id)}/reset-link`, { method: 'POST', body: '{}' }),
-  adminDeleteUser: (id: string, body: { projects: 'transfer' | 'trash'; transferTo?: string; confirm: string }) =>
+  adminDeleteUser: (id: string, body: { projects: 'transfer' | 'coauthors' | 'trash'; transferTo?: string; confirm: string }) =>
     req<AdminDeleteResult>(`/api/admin/users/${encodeURIComponent(id)}/delete`, { method: 'POST', body: JSON.stringify(body) }),
   changePassword: (currentPassword: string, newPassword: string) =>
     req<{ ok: boolean; revokedTokens?: number }>('/api/auth/password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }),
@@ -1309,9 +1314,9 @@ export const api = {
   /** The account's export as a download: account.json and every owned project's branches. */
   accountExportUrl: () => withBase('/api/account/export'),
   accountDeletion: () => req<AccountDeletion>('/api/account/deletion'),
-  /** A 403 with code `reauth-required` asks for the password or a sign-in again. */
-  deleteAccount: (confirm: string, password?: string) =>
-    req<{ ok: boolean; deleted: number; sharesRemoved: number }>('/api/account/delete', { method: 'POST', body: JSON.stringify(password ? { confirm, password } : { confirm }) }),
+  /** A 403 with code `reauth-required` asks for the password or a sign-in again, a 409 with `plan-changed` for another look at `accountDeletion`. */
+  deleteAccount: (confirm: string, plan: string, password?: string) =>
+    req<{ ok: boolean; deleted: number; transferred: number; sharesRemoved: number }>('/api/account/delete', { method: 'POST', body: JSON.stringify({ confirm, plan, ...(password ? { password } : {}) }) }),
   signInMethods: () => req<SignInMethods>('/api/auth/sign-in-methods'),
   /** The provider's sign-in page to go to; a 403 with code `reauth-required` asks for the password. */
   connectSignIn: (provider: string, password?: string) =>

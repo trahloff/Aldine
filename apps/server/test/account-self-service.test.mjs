@@ -12,7 +12,7 @@
  *    is older than ten minutes; an administrator on ALDINE_ADMIN_EMAILS is
  *    refused; afterwards the account, its sessions, tokens, owned projects
  *    and share entries (roles and link memberships included) are gone, and
- *    open invitations to it are withdrawn
+ *    invitations to it are gone (shared projects: account-handed-on.test.mjs)
  *  - ZipStream writes ZIP64 records past 65 535 entries
  *
  * Accounts on, a throwaway datastore (the default backend), the real route
@@ -221,7 +221,7 @@ try {
   const linkedMeta = await store.readMeta(bensLinked);
   check(!linkedMeta.share.links.some((l) => l.members?.some((m) => m.id === ann.id)), 'and her link membership');
   const toAnn = bensInvite.json().invitations.find((i) => i.to === 'ann@example.org');
-  eq((await db().getInvitation(toAnn.id)).status, 'withdrawn', 'an open invitation to her is withdrawn');
+  eq(await db().getInvitation(toAnn.id), null, 'an open invitation to her is gone, and her address with it');
   eq((await db().loadComments(bens)).length, 1, 'her comment stays in Ben\'s project, under her name');
   eq((await call('POST', '/api/auth/login', null, { email: 'ann@example.org', password: 'password123' })).json().error, 'Incorrect email or password', 'nobody can sign in to it');
 

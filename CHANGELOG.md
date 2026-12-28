@@ -67,6 +67,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   and nobody else can see when you last looked. It needs accounts. Assistants ask the same with the new
   read-only tool `changes_since`
   ([docs/SINCE_LAST_VISIT.md](docs/SINCE_LAST_VISIT.md)).
+- Deleting your account no longer deletes what you wrote with others. A project
+  that someone else can edit goes on, and the first person on its share list
+  who can edit becomes the owner, or whoever came in first through a link that
+  allows editing. **Delete account** shows the new owner of each project
+  before you confirm, and names projects that anyone who has their address can
+  still edit. The new owner gets an email. Projects nobody else can
+  edit, and those in your trash, are deleted as before. Administrators can
+  choose the same for an account they delete
+  ([deploy/README.md](deploy/README.md#what-people-do-themselves)).
+- When an administrator gives a deleted account's projects to another account,
+  the git tokens stored on them are removed, like the Zotero links.
 - Home says what is new in a paper's comments since you last looked, for
   example "2 new comments, 1 open question", so a co-author's comment that
   mentions nobody is no longer missed. The line opens the paper on those
@@ -288,6 +299,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   stop counting, so take the line out if you want to keep them. The runner's
   overlay passes on its limits too, and a test keeps the docs, the code and the
   compose files together.
+- Answered invitations no longer keep the email address of a deleted account.
+  Those left by earlier deletions are dropped at the next start.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
 - The note over the PDF no longer tells a guest that it is being typeset again

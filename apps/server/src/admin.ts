@@ -10,7 +10,7 @@ import { providers } from './oauth.js';
 import { meteringEnabled, usageFor } from './usage.js';
 import { storageByOwner, storageLimitFor, storageQuotaBytes } from './storage.js';
 import { hocuspocus, onlineUserIds, heldDocs } from './collab.js';
-import { deleteConfirmation, endSockets, removeAccount } from './account.js';
+import { deleteConfirmation, endSockets, lostByAddress, removeAccount } from './account.js';
 import { adminLimiter, clientKey } from './ratelimit.js';
 import { compilerInfo } from './compile.js';
 import { registrationMode, type RegistrationMode } from './oauth/registration.js';
@@ -93,6 +93,8 @@ export interface AdminUserRow {
   admin: boolean;
   projects: number;
   trashedProjects: number;
+  /** Of `projects`, those anyone signed in who has the address can edit and no co-author would take over. */
+  projectsByAddress: number;
   compileSecondsThisMonth: number;
   /** What the account's projects occupy, trashed ones included (storage.ts). */
   storageBytes: number;
@@ -134,11 +136,12 @@ const providerName = (id: string) => providers.find((p) => p.id === id)?.label ?
 
 async function rows(users: User[], now: number): Promise<AdminUserRow[]> {
   const metas = await db().listMeta();
-  const owned = new Map<string, { live: number; trashed: number }>();
+  const owned = new Map<string, { live: number; trashed: number; byAddress: number }>();
   for (const m of metas) {
     if (!m.ownerId) continue;
-    const n = owned.get(m.ownerId) || { live: 0, trashed: 0 };
+    const n = owned.get(m.ownerId) || { live: 0, trashed: 0, byAddress: 0 };
     if (m.deletedAt) n.trashed++; else n.live++;
+    if (await lostByAddress(m)) n.byAddress++;
     owned.set(m.ownerId, n);
   }
   const stored = await storageByOwner();
@@ -160,6 +163,7 @@ async function rows(users: User[], now: number): Promise<AdminUserRow[]> {
     admin: isAdmin(auth.pub(u)),
     projects: owned.get(u.id)?.live || 0,
     trashedProjects: owned.get(u.id)?.trashed || 0,
+    projectsByAddress: owned.get(u.id)?.byAddress || 0,
     compileSecondsThisMonth: Math.round((await usageFor(u.id, new Date(now))).seconds),
     storageBytes: stored.get(u.id) || 0,
     storageLimitBytes: await storageLimitFor(u.id),
@@ -409,8 +413,8 @@ export async function registerAdminRoutes(app: FastifyInstance, reqUser: (req: F
       if (typeof body.confirm !== 'string' || body.confirm.trim().toLowerCase() !== expected.trim().toLowerCase()) {
         return reply.code(400).send({ error: `Type ${expected} to confirm.` });
       }
-      if (body.projects !== 'transfer' && body.projects !== 'trash') {
-        return reply.code(400).send({ error: 'Choose what happens to the projects: give them to another account, or move them to the trash.' });
+      if (body.projects !== 'transfer' && body.projects !== 'coauthors' && body.projects !== 'trash') {
+        return reply.code(400).send({ error: 'Choose what happens to the projects: give them to another account, give shared ones to a co-author, or move them to the trash.' });
       }
       let heir: User | null = null;
       if (body.projects === 'transfer') {
@@ -418,8 +422,8 @@ export async function registerAdminRoutes(app: FastifyInstance, reqUser: (req: F
         if (!heir || heir.id === t.user.id) return reply.code(400).send({ error: 'Choose another account to give the projects to.' });
         if (heir.disabledAt) return reply.code(400).send({ error: `${heir.email ?? heir.name} is disabled. Enable it first, or choose another account.` });
       }
-      const { transferred, trashed, sharesRemoved } = await removeAccount(t.user, heir ? { transferTo: heir } : 'trash');
-      const where = heir ? `${count(transferred, 'project')} to ${who(heir)}` : `${count(trashed, 'project')} to the trash`;
+      const { transferred, trashed, sharesRemoved } = await removeAccount(t.user, heir ? { transferTo: heir } : 'trash', body.projects === 'coauthors');
+      const where = heir ? `${count(transferred, 'project')} to ${who(heir)}` : `${body.projects === 'coauthors' ? `${count(transferred, 'project')} to co-authors, ` : ''}${count(trashed, 'project')} to the trash`;
       audit(t.actor, 'deleted', t.user, `${where}, taken off ${count(sharesRemoved, 'share list')}`);
       return { ok: true, transferred, trashed, sharesRemoved };
     });
