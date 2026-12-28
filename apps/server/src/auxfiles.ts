@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { isDocument } from './root.js';
 import { isHiddenPath } from './util.js';
+import { typesetFolder } from './topfolder.js';
 
 /**
  * What a run left in .aldine-out says about the documents it read labels from
@@ -71,7 +72,7 @@ export interface DocumentRead {
  */
 export async function documentsRead(root: string, doc: string, log = ''): Promise<{ reads: DocumentRead[]; complete: boolean }> {
   const b = budget();
-  const dir = path.posix.dirname(doc);
+  const dir = typesetFolder(root, doc);
   const fls = await textWithin(root, outputOf(doc, 'fls'), b);
   const external = /^INPUT (?:.*\/)?(?:xr|xr-hyper|zref-xr|xcite)\.sty$/m.test(fls);
   const cwd = fls.match(/^PWD (.+)$/m)?.[1] ?? '';
@@ -104,7 +105,7 @@ export async function documentsRead(root: string, doc: string, log = ''): Promis
   for (const [, name] of log.matchAll(/^No file (.{1,1000})\.aux\.?$/gm)) {
     if (b.spent) break;
     const tex = path.posix.join(dir, `${name}.tex`);
-    if (tex === doc || tex.startsWith('../') || isHiddenPath(tex) || known.has(path.posix.join(dir, OUT, `${name}.aux`)) || reads.some((f) => f.doc === tex)) continue;
+    if (tex === doc || tex.startsWith('../') || isHiddenPath(tex) || known.has(path.posix.join(path.posix.dirname(doc), OUT, `${name}.aux`)) || reads.some((f) => f.doc === tex)) continue;
     if (isDocument(await textWithin(root, tex, b))) reads.push({ doc: tex, aux: null, is: 'document', shared: [] });
   }
   return { reads, complete: !b.spent };
@@ -126,7 +127,7 @@ export async function labelsHash(root: string, doc: string): Promise<string | nu
 async function recorded(root: string, doc: string): Promise<Array<[string, number, string]> | null> {
   const fdb = await textWithin(root, outputOf(doc, 'fdb_latexmk'), budget());
   if (!fdb) return null;
-  const dir = path.posix.dirname(doc);
+  const dir = typesetFolder(root, doc);
   return [...fdb.matchAll(/^ {2}"([^"\n]+)" \S+ (\d+) ([0-9a-f]{32}) /gm)]
     .filter(([, name]) => !path.posix.isAbsolute(name))
     .map(([, name, size, md5]): [string, number, string] => [path.posix.join(dir, name), Number(size), md5])

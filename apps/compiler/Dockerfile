@@ -136,7 +136,7 @@ RUN mkdir /tmp/fontwarm && chown 10001:0 /tmp/fontwarm && cd /tmp/fontwarm \
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/aldine-entrypoint
 
 WORKDIR /srv
-COPY server.js catalog.js preamble.js record.js thumbnail.js format.js latexdiff.js sandbox.js sandbox.pl pdfcheck.js pdfcheck-child.js pdfcheck-engine.js parcache.js live.js livedoc.js livepdf.js livexdv.js ./
+COPY server.js catalog.js preamble.js record.js thumbnail.js format.js latexdiff.js sandbox.js sandbox.pl topfolder.js pdfcheck.js pdfcheck-child.js pdfcheck-engine.js parcache.js live.js livedoc.js livepdf.js livexdv.js ./
 COPY --from=live /src/live.so ./
 # server.js reports the scheme at GET /health; the ARG must be re-declared
 # after FROM to be visible in this stage.

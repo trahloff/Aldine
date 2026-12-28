@@ -9,8 +9,8 @@ import { unknownWords, type UnknownWords } from './printedwords.js';
  * the version's own files only. latexdiff then compares two single files and
  * opens nothing else: its own --flatten would follow paths the document
  * names to anything the compiler can read, and TeX's read restrictions do
- * not bind it. Names resolve against the main file's folder, as TeX's do,
- * with .tex added when the bare name is no file; one the version lacks, a
+ * not bind it. Names resolve against the main file's folder, then the top
+ * folder, as TeX's do, with .tex added when the bare name is no file; one the version lacks, a
  * commented-out one, and a file that includes itself stay as written. As in
  * TeX, an included file ends at an \\endinput on a line of its own, unless it
  * stands in a conditional or a verbatim environment, where it may not run: it
@@ -23,10 +23,13 @@ import { unknownWords, type UnknownWords } from './printedwords.js';
 export function flatten(files: Record<string, Buffer>, root: string, edit?: (text: string, file: string, above: number, expand: (text: string) => string, command: string) => string, used: Set<string> = new Set(), maxDepth = 20): string {
   const rootDir = path.posix.dirname(root);
   const resolve = (name: string): string | null => {
-    const rel = path.posix.normalize(path.posix.join(rootDir, name.trim()));
-    if (rel.startsWith('..')) return null;
-    if (/\.tex$/i.test(rel) || !files[`${rel}.tex`]) return files[rel] ? rel : null;
-    return `${rel}.tex`;
+    for (const dir of new Set([rootDir, '.'])) {
+      const rel = path.posix.normalize(path.posix.join(dir, name.trim()));
+      if (rel.startsWith('..')) continue;
+      if (!/\.tex$/i.test(rel) && files[`${rel}.tex`]) return `${rel}.tex`;
+      if (files[rel]) return rel;
+    }
+    return null;
   };
   const { verbatimEnvs } = projectTex(Object.keys(files).filter((f) => /\.(tex|sty|cls)$/i.test(f)).map((f) => files[f].toString('latin1')), { notes: false });
   const read = (rel: string): string => {

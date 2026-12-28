@@ -241,6 +241,31 @@ try {
     for (let i = 0; i < 50 && left(); i++) await new Promise((r) => setTimeout(r, 100));
     check(!left(), `${other}: closing the stream ends every process`);
   }
+
+  // paths that count from the project's top folder (topfolder.js)
+  for (const e of ['pdflatex', 'lualatex', 'xelatex'].filter(has)) {
+    engine = e;
+    project = `top-${e}`;
+    dir = path.join(dataDir, 'projects', project);
+    given = {};
+    rev = 0;
+    frames.length = 0;
+    texts = { 'paper/main.tex': `\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\\includegraphics{paper/dot.jpg}\n\n\\input{paper/parts/two}\n\\end{document}\n`, 'paper/parts/two.tex': chapter('Beta', 12) };
+    fs.mkdirSync(path.join(dir, 'paper', 'parts'), { recursive: true });
+    for (const [f, t] of Object.entries(texts)) fs.writeFileSync(path.join(dir, f), t);
+    fs.writeFileSync(path.join(dir, 'paper', 'dot.jpg'), JPEG);
+    const at = { rootFile: 'paper/main.tex', engine: e === 'pdflatex' ? 'pdf' : e };
+    check((await (await post('/compile', at)).json()).ok, `${e}: a paper with paths from the top typesets`);
+    const live = new AbortController();
+    listen(await post('/live/open', { ...at, rev: 0, look: { pages: [1, 1] } }, live.signal));
+    eq((await until(`${e}: the first pass from the top`, (f) => f.type === 'settled' || f.state === 'off')).type, 'settled', `${e}: and has live pages`);
+    texts['paper/parts/two.tex'] = texts['paper/parts/two.tex'].replace('Paragraph 0 of Beta.', 'Paragraph 0 of Beta, Zanzibar.');
+    const done = until(`${e}: the edit`, (f) => f.type === 'settled' && f.rev === 1);
+    eq((await post('/live/edit', { ...at, rev: 1, file: 'paper/parts/two.tex', text: texts['paper/parts/two.tex'] })).status, 200, `${e}: an edit in the folder is taken`);
+    await done;
+    check(shows(frames.filter((f) => f.type === 'page' && f.rev === 1), 'Zanzibar'), `${e}: and shows`);
+    live.abort();
+  }
   project = 'p';
   dir = path.join(dataDir, 'projects', project);
 

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import * as store from './store.js';
 import { openDocContent, applyEditsToDoc, flushBranchDocs, refreshBranchDocsFromDisk, bumpFilesSignal, scheduleCommit, docView, withCrlf } from './collab.js';
+import { countsFromTop, fromFolderOrTop, pathInSource } from './topfolder.js';
 
 /** A .tex file's text as an open document holds it (LF only). `editable`:
  *  writing the text back changes nothing but the edit — false for bytes that
@@ -62,7 +63,7 @@ function lineAfter(text: string, pos: number, line: string): { at: number; inser
  * else has no fix: guessing a package or a style would write a line the
  * author did not choose.
  */
-export function planBibLoad(sources: TexSource[], rootFile: string, bibFile: string): BibLoadPlan {
+export function planBibLoad(sources: TexSource[], rootFile: string, bibFile: string, fromTop = false): BibLoadPlan {
   const rootDir = path.posix.dirname(rootFile || 'main.tex');
   const target = path.posix.normalize(bibFile);
   const resolves = (dir: string, name: string) => {
@@ -78,12 +79,12 @@ export function planBibLoad(sources: TexSource[], rootFile: string, bibFile: str
     for (const m of s.masked.matchAll(RESOURCE_RE)) {
       for (const raw of m[2].split(',')) {
         const name = raw.trim();
-        if (name && (resolves(rootDir, name) || resolves(dir, name))) return { loaded: true };
+        if (name && (resolves(rootDir, name) || resolves(dir, name) || (fromTop && resolves('.', name)))) return { loaded: true };
       }
     }
   }
 
-  const entry = path.posix.relative(rootDir, target);
+  const entry = pathInSource(rootFile, target, fromTop);
   const bibtexEntry = entry.replace(/\.bib$/i, '');
   const notLoaded = (fix: BibLoadEdit | null): BibLoadPlan => ({ loaded: false, fix });
   /** The last match in the first file (root first) that has one. */
@@ -136,9 +137,9 @@ export function planBibLoad(sources: TexSource[], rootFile: string, bibFile: str
   return notLoaded(null);
 }
 
-function describe(plan: BibLoadPlan, rootFile: string, bibFile: string): BibLoadState {
+function describe(plan: BibLoadPlan, rootFile: string, bibFile: string, fromTop: boolean): BibLoadState {
   if (plan.loaded) return { loaded: true, bibFile, rootFile };
-  const entry = path.posix.relative(path.posix.dirname(rootFile || 'main.tex'), path.posix.normalize(bibFile));
+  const entry = pathInSource(rootFile, bibFile, fromTop);
   const lines = { biblatex: `\\addbibresource{${entry}}`, bibtex: `\\bibliography{${entry.replace(/\.bib$/i, '')}}` };
   if (!plan.fix) return { loaded: false, bibFile, rootFile, lines };
   const { at: _at, insert: _insert, ...fix } = plan.fix;
@@ -173,12 +174,13 @@ export function texSources(projectId: string, branch: string): Array<TexSource &
 }
 
 export function bibLoadState(projectId: string, branch: string, rootFile: string, bibFile: string): BibLoadState {
-  return describe(planBibLoad(texSources(projectId, branch), rootFile, bibFile), rootFile, bibFile);
+  const fromTop = countsFromTop(store.branchDir(projectId, branch), rootFile);
+  return describe(planBibLoad(texSources(projectId, branch), rootFile, bibFile, fromTop), rootFile, bibFile, fromTop);
 }
 
 /** Whether any .tex on the branch loads `bibFile` (see planBibLoad). */
 export function bibLoadedBySource(projectId: string, branch: string, rootFile: string, bibFile: string): boolean {
-  return planBibLoad(texSources(projectId, branch), rootFile, bibFile).loaded;
+  return planBibLoad(texSources(projectId, branch), rootFile, bibFile, countsFromTop(store.branchDir(projectId, branch), rootFile)).loaded;
 }
 
 /**
@@ -192,8 +194,9 @@ export function bibLoadedBySource(projectId: string, branch: string, rootFile: s
 export function addBibLoad(projectId: string, branch: string, rootFile: string, bibFile: string): { added: BibLoadState['fix'] | null; state: BibLoadState } {
   flushBranchDocs(projectId, branch);
   const sources = texSources(projectId, branch);
-  const plan = planBibLoad(sources, rootFile, bibFile);
-  if (plan.loaded || !plan.fix) return { added: null, state: describe(plan, rootFile, bibFile) };
+  const fromTop = countsFromTop(store.branchDir(projectId, branch), rootFile);
+  const plan = planBibLoad(sources, rootFile, bibFile, fromTop);
+  if (plan.loaded || !plan.fix) return { added: null, state: describe(plan, rootFile, bibFile, fromTop) };
   const { file, at, insert } = plan.fix;
   const src = sources.find((s) => s.path === file)!;
   if (src.open && applyEditsToDoc(projectId, branch, file, [{ from: at, to: at, insert }]) === 'applied') {
@@ -204,7 +207,7 @@ export function addBibLoad(projectId: string, branch: string, rootFile: string, 
     refreshBranchDocsFromDisk(projectId, branch, [file]);
     scheduleCommit(projectId, branch);
   }
-  return { added: describe(plan, rootFile, bibFile).fix!, state: { loaded: true, bibFile, rootFile } };
+  return { added: describe(plan, rootFile, bibFile, fromTop).fix!, state: { loaded: true, bibFile, rootFile } };
 }
 
 export type BibFormat = 'biblatex' | 'bibtex';
@@ -232,8 +235,8 @@ export function paperBibFormat(projectId: string, branch: string): BibFormat {
 
 /**
  * The .bib files the paper loads, in the order its sources name them (root
- * first): each name resolved from the root file's directory, or from the
- * naming file's own where only that one exists. Names that leave the
+ * first): each name resolved from the root file's directory, from the
+ * naming file's own where only that one exists, or from the project's top. Names that leave the
  * project are left out.
  */
 export function loadedBibFiles(sources: TexSource[], rootFile: string, existing: Set<string>): string[] {
@@ -249,7 +252,7 @@ export function loadedBibFiles(sources: TexSource[], rootFile: string, existing:
         const file = bibtex && !/\.bib$/i.test(name) ? `${name}.bib` : name;
         const fromRoot = path.posix.normalize(path.posix.join(rootDir, file));
         const fromSource = path.posix.normalize(path.posix.join(path.posix.dirname(s.path), file));
-        const pick = !existing.has(fromRoot) && existing.has(fromSource) ? fromSource : fromRoot;
+        const pick = !existing.has(fromRoot) && existing.has(fromSource) ? fromSource : fromFolderOrTop(rootDir, file, (p) => existing.has(p));
         if (pick.startsWith('../') || pick.startsWith('/') || out.includes(pick)) continue;
         out.push(pick);
       }

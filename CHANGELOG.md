@@ -15,6 +15,22 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   compared of the PDFs before and after a move.
 
 ### Fixed
+- A paper whose main file is in a folder and whose paths count from the
+  project's top folder (`\input{paper/sections/intro}` in `paper/main.tex`)
+  typesets, as it does on arXiv: text, pictures, styles and bibliographies,
+  with every engine. A file beside the main file still comes before one of the
+  same name on top, and a paper that typeset before is read as before. The path
+  list, the word count, comparisons and exports find the same files.
+- A jump from the text to the PDF works in a file named with `../`.
+- A paper that brings its references as `main.bbl`, reads them with
+  `\input{main.bbl}` and names no `.bib` keeps its citations and its list of
+  references. BibTeX ran for it, failed, and left an empty file that was read
+  instead. A `.bib` the paper names still comes first, and when that is deleted,
+  the paper's own `.bbl` counts again.
+- Importing a paper with a `.bbl` and no `.bib` keeps the `.bbl` in the history,
+  so that new branches and exports have the references too.
+- When BibTeX makes no list of references because the paper names no style,
+  **Problems** says so and what to add, instead of naming a log file.
 - The dry run of the move from Overleaf promised too little time and disk space,
   and after a restart the move said that far too little time was left.
 - In a project with manual commits, the ZIP download, the download for
