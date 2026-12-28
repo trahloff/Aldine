@@ -682,7 +682,7 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
       return pubFull(linked);
     }
   }
-  let existing = email ? await db().findUserByEmail(email) : null;
+  const existing = email ? await db().findUserByEmail(email) : null;
   // A further address never links a provider's identity to an account: the
   // provider did not create that account, and the person connects one
   // explicitly from Sign-in methods. Nor may it start a second account.
@@ -705,14 +705,14 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
       }
     };
     notAnothers(existing);
-    existing = await applyDirectory(existing, profile);
-    await refuseDisabled(existing);
-    if (profile.subject && existing.subject !== profile.subject) {
+    const current = await applyDirectory(existing, profile);
+    await refuseDisabled(current);
+    if (profile.subject && current.subject !== profile.subject) {
       // First sign-in since the provider started reporting subjects: bind it
       // so a later change of the public email cannot detach the account.
-      await changeUser(existing.id, (u) => { notAnothers(u); u.subject = profile.subject; });
+      await changeUser(current.id, (u) => { notAnothers(u); u.subject = profile.subject; });
     }
-    return pub(existing);
+    return pub(current);
   }
   if (email === null && !profile.subject) throw new Error(`${provider} did not share an email address`);
   const { user } = await createAccount(email, '', profile.name, provider, profile.subject, '', profile.admin === true);
