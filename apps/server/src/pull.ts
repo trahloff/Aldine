@@ -8,8 +8,6 @@ import { listComments } from './comments.js';
 import { forgetPdfUrls, withBranchTypesetsClosed } from './compile.js';
 import { forgetBranch } from './activity.js';
 import { forgetBranchMarks } from './since.js';
-import { config } from './config.js';
-import { replaceFileDurable } from './durable.js';
 import { PlainError } from './sync-errors.js';
 import { PROJECT_ID_RE, safeJoin } from './util.js';
 
@@ -41,60 +39,52 @@ export interface PullOptions {
   push?: () => boolean;
 }
 
-/** Pulls git is moving files for right now, one file each, for finishPulls. In
- *  META_DIR: the compiler can write a project's .git, and this names commits
- *  the server checks out. */
-const runningDir = path.join(config.metaRoot, 'running-pulls');
-
-async function noted<T>(id: string, move: { from: string; target: string }, run: () => Promise<T>): Promise<T> {
-  const file = path.join(runningDir, `${id}.json`);
-  fs.mkdirSync(runningDir, { recursive: true });
-  replaceFileDurable(file, JSON.stringify(move));
-  try { return await run(); } finally { fs.rmSync(file, { force: true }); }
-}
-
-/** For the start, before anything reads or writes a checkout: a pull the server
- *  was killed in is taken back, and the next one does it again. `alone`
+/** For the start, before anything reads or writes a checkout: a pull, merge,
+ *  revert or reset the server was killed in is taken back. `alone`
  *  runs its argument unless another server may be in the middle of it. A
  *  project whose git still runs after `wait` stays shut, as during any pull,
  *  until that git ends; the server starts without it. */
 export async function finishPulls(alone: (id: string, run: () => Promise<void>) => Promise<void> = (_id, run) => run(), wait = 10_000): Promise<void> {
   let names: string[] = [];
-  try { names = fs.readdirSync(runningDir).filter((f) => f.endsWith('.json')); } catch { return; }
+  try { names = fs.readdirSync(gitops.runningDir).filter((f) => f.endsWith('.json')); } catch { return; }
   const until = Date.now() + wait; // for all of them: the server does not listen yet
   const late: string[] = [];
   for (const name of names) {
     const id = name.slice(0, -5);
-    const file = path.join(runningDir, name);
+    const file = path.join(gitops.runningDir, name);
     try {
-      if (PROJECT_ID_RE.test(id) && fs.existsSync(branchDir(id, 'main'))) {
+      const branch = branchIn(file);
+      if (PROJECT_ID_RE.test(id) && fs.existsSync(branchDir(id, branch))) {
         await alone(id, async () => {
           if (await gitops.gitSettled(id, until - Date.now())) await gitops.withRepoLock(id, () => takeBackHeld(id, file));
           else late.push(id);
         });
-        if (late.includes(id)) void takeBackLater(id, file, alone);
+        if (late.includes(id)) void takeBackLater(id, branch, file, alone);
       } else fs.rmSync(file, { force: true });
-    } catch (err) { console.error(`[sync] ${id}: could not take back a pull the server was stopped in: ${String((err as Error)?.message).slice(0, 300)}`); }
+    } catch (err) { console.error(`[sync] ${id}: could not take back a pull, merge or revert the server was stopped in: ${String((err as Error)?.message).slice(0, 300)}`); }
   }
 }
 
+/** A note of 1.28 or older names no branch: it is of main. */
+const branchIn = (file: string): string => JSON.parse(fs.readFileSync(file, 'utf8')).branch ?? 'main';
+
 async function takeBackHeld(id: string, file: string): Promise<void> {
   const { from, target } = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (await gitops.undoFastForwardHeld(id, from, target)) console.log(`[sync] ${id}: took back a pull the server was stopped in; the next one brings it in`);
+  if (await gitops.undoFastForwardHeld(id, from, target, branchIn(file))) console.log(`[sync] ${id}: took back a pull, merge or revert the server was stopped in; it can be done again`);
   fs.rmSync(file, { force: true });
 }
 
 /** Synchronous up to the first wait: whoever comes next finds the project shut. */
-async function takeBackLater(id: string, file: string, alone: (id: string, run: () => Promise<void>) => Promise<void>): Promise<void> {
-  const finish = beginRewrite(id, 'main', true);
-  console.warn(`[sync] ${id}: the server was stopped in a pull and its git is still running. The project opens once that git ends.`);
+async function takeBackLater(id: string, branch: string, file: string, alone: (id: string, run: () => Promise<void>) => Promise<void>): Promise<void> {
+  const finish = beginRewrite(id, branch, true);
+  console.warn(`[sync] ${id}: the server was stopped in a pull, merge or revert and its git is still running. The project opens once that git ends.`);
   try {
     await gitops.withRepoLock(id, () => alone(id, async () => {
       while (!(await gitops.gitSettled(id, 60_000))) { /* it moves files of this project */ }
       await takeBackHeld(id, file);
     }));
   } catch (err) {
-    console.error(`[sync] ${id}: could not take back a pull the server was stopped in: ${String((err as Error)?.message).slice(0, 300)}`);
+    console.error(`[sync] ${id}: could not take back a pull, merge or revert the server was stopped in: ${String((err as Error)?.message).slice(0, 300)}`);
   } finally {
     recoverTyped(id);
     finishSaves(id);
@@ -119,9 +109,9 @@ export async function pullIntoEditors(id: string, o: PullOptions): Promise<PullR
         const files = await gitops.uncommittedAmong(id, plan.changed);
         if (files.length && (!c || attempt === ATTEMPTS)) { done.result = { kind: 'uncommitted', files }; return []; }
         if (files.length || plan.changed.some((p) => open.has(p) && textOnDisk(id, p) !== open.get(p))) return [];
-        try { await noted(id, plan, () => gitops.fastForwardHeld(id, plan.target, plan.changed)); }
+        try { await gitops.fastForwardHeld(id, plan.target, plan.changed); }
         catch (err) {
-          if (/would be overwritten|would lose untracked files/i.test(String((err as Error)?.message))) return []; // appeared since the look above
+          if (gitops.IN_THE_WAY_RE.test(String((err as Error)?.message))) return []; // appeared since the look above
           throw err;
         }
         done.result = { kind: 'pulled', merged: plan.target !== tip };

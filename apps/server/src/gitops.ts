@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { projectsDir, worktreesDir } from './config.js';
+import { config, projectsDir, worktreesDir } from './config.js';
 import { repoDir, branchDir, git, listFiles, readMeta, removeTree, trackedThoughIgnored, BranchGoneError } from './store.js';
 import { spawn } from 'node:child_process';
 import { BRANCH_RE, isHiddenPath, safeJoin } from './util.js';
@@ -13,6 +13,7 @@ import { forgetBranchKeptDocs } from './keptDocs.js';
 import { forgetBranchMoved } from './movedFiles.js';
 import { assertGitSafe, gitHardeningArgs } from './gitguard.js';
 import { stripAttestation } from './attestation.js';
+import { replaceFileDurable } from './durable.js';
 import { gitTransportConfig } from './remote-types.js';
 import { PlainError } from './sync-errors.js';
 import { writeProjectFile } from './projectwrite.js';
@@ -165,6 +166,25 @@ async function emptyGone(away: string): Promise<void> {
     await removeTree(away);
   } catch (err) { console.error(`[aldine] could not empty the folder of a deleted branch: ${(err as Error).message}`); }
 }
+/** Fills a branch's folder that git was killed in while it made it: the next
+ *  save would commit what is missing as deleted. Git marks the folder until it
+ *  is done and writes the index last, so nobody has used one without. */
+async function finishAdd(id: string, dir: string): Promise<void> {
+  const unfinished = () => {
+    try {
+      const own = fs.readFileSync(path.join(dir, '.git'), 'utf8').replace('gitdir:', '').trim();
+      return fs.readFileSync(path.join(own, 'locked'), 'utf8').trim() === 'initializing' && !fs.existsSync(path.join(own, 'index'));
+    } catch { return false; }
+  };
+  if (!unfinished()) return;
+  try {
+    if (!(await gitSettled(id, 10_000)) || !unfinished()) return; // it finishes by itself
+    await withRepoLock(id, async () => {
+      await git(dir).raw(['reset', '--hard', 'HEAD']);
+      await git(repoDir(id)).raw(['worktree', 'unlock', dir]);
+    });
+  } catch (err) { console.error(`[git] ${id}: could not finish the folder of a branch: ${(err as Error).message}`); }
+}
 /** For the start, before anything opens a branch: a delete the server was
  *  killed in is undone while its branch is still there, with all that was not
  *  committed, and finished otherwise. */
@@ -172,7 +192,7 @@ export async function finishDeletes(): Promise<void> {
   for (const id of await fs.promises.readdir(worktreesDir).catch(() => [])) {
     const parent = path.join(worktreesDir, id);
     for (const e of await fs.promises.readdir(parent).catch(() => [])) {
-      if (!e.startsWith(GONE)) continue;
+      if (!e.startsWith(GONE)) { await finishAdd(id, path.join(parent, e)); continue; }
       const away = path.join(parent, e);
       let name = '';
       try {
@@ -1483,25 +1503,21 @@ export async function merge(id: string, from: string, into: string, author?: Com
     const incoming = (await g.raw(['diff', '--name-only', '--no-renames', '-z', `HEAD...${fromRef}`]).catch(() => '')).split('\0').filter(Boolean);
     const inTheWay = await uncommittedAmong(id, incoming, into);
     if (inTheWay.length) return { ok: false, message: new InTheWayError(inTheWay).message };
-    let mergeErr: unknown = null;
-    try { await gitPlumb(dir, ['merge', '--no-ff', '-m', `Merge ${from} into ${into}`, fromRef], { env: authorEnv(author) }); } catch (e) { mergeErr = e; }
-    const conflicts = (await g.status()).conflicted;
-    if (conflicts.length && keepConflicts) {
+    // In the object store first, as planMergeHeld: a kill leaves no markers in a file.
+    const head = await branchHead(id, into);
+    const theirs = await branchHead(id, from);
+    if ((await g.raw(['merge-base', head, theirs]).catch(() => '')).trim() !== theirs) {
+      let conflicts: string[] = [];
       try {
-        await keepOutputOut(id, dir);
-        await g.raw(['add', '-A']);
-        await commitArgv(g, `Merge ${from} into ${into}${conflictTrailers(conflicts)}`, author);
-        return { ok: true, changed: true, conflicts };
+        const [merged, ...paths] = await mergeTree(dir, 'HEAD', fromRef); // names as the markers show them
+        conflicts = [...new Set(paths)];
+        if (conflicts.length && !keepConflicts) return { ok: false, conflicts };
+        await commitTreeHeld(id, into, merged, [head, theirs], `Merge ${from} into ${into}${conflictTrailers(conflicts)}`, author);
       } catch (e) {
-        await g.raw(['merge', '--abort']).catch(() => {});
-        return { ok: false, conflicts, message: String((e as Error)?.message || e) };
+        return { ok: false, ...(conflicts.length ? { conflicts } : {}), message: String((e as Error)?.message || e) };
       }
+      if (conflicts.length) return { ok: true, changed: true, conflicts };
     }
-    if (conflicts.length) {
-      await g.raw(['merge', '--abort']).catch(() => {});
-      return { ok: false, conflicts };
-    }
-    if (mergeErr) return { ok: false, message: String((mergeErr as Error)?.message || mergeErr) };
     return { ok: true, changed: (await tree()) !== before };
   }));
 }
@@ -1590,14 +1606,10 @@ async function revertHeld(id: string, branch: string, hashes: string[], message:
     if (inTheWay.length) throw new InTheWayError(inTheWay);
     // -m 1 applies to every hash given; git takes it for a non-merge as well.
     const merges = await g.raw(['rev-list', '--no-walk', '--merges', ...hashes, '--']).then((s) => s.trim() !== '', () => false);
-    try {
-      await g.raw(['revert', '--no-commit', ...(merges ? ['-m', '1'] : []), ...hashes]);
-    } catch {
-      // REVERT_HEAD is the commit the sequencer stopped on: the one a later
-      // edit overlaps. Read it before the abort clears it.
-      const at = await g.raw(['rev-parse', '-q', '--verify', 'REVERT_HEAD']).then((s) => s.trim(), () => '');
+    const head = await branchHead(id, branch);
+    const { tree, at } = await revertedTree(dir, head, hashes, merges);
+    if (!tree) {
       const title = at ? await g.raw(['show', '-s', '--format=%s', at]).then((s) => s.trim(), () => '') : '';
-      await g.raw(['revert', '--abort']).catch(() => {});
       if (!compare) return null;
       let limit = '';
       const finer = await revertByWords(dir, hashes, whole).catch((err) => { if (err instanceof RevertLimitError) limit = `, and comparing them ${err.message}`; console.error(`[git] ${id}: could not compare a revert word by word: ${String((err as Error)?.message).slice(0, 300)}`); return null; });
@@ -1608,28 +1620,56 @@ async function revertHeld(id: string, branch: string, hashes: string[], message:
         if (hit) throw new RevertTouchesError(hit);
         const inTheWay = await uncommittedAmong(id, paths, branch);
         if (inTheWay.length) throw new InTheWayError(inTheWay);
-        const hash = await commitFilesHeld(dir, finer.files, message, author);
+        const hash = await commitFilesHeld(id, branch, finer.files, message, author);
         return { ok: true, hash, ...(finer.left.length ? { left: finer.left } : {}) };
       }
       throw new RevertOverlapError(at
         ? `Could not revert "${title}" (${at.slice(0, 7)}) — later edits overlap it${limit}. Undo them by hand (History shows both diffs), then revert again`
         : `Could not revert cleanly — later edits overlap these changes${limit}. Undo them by hand (History shows both diffs), then revert again`, finer?.left ?? []);
     }
-    if (refuse) {
-      // what the revert would change, however the hashes were listed
-      const staged = (await g.raw(['diff', '--cached', '--no-renames', '--name-only', '-z'])).split('\0').filter(Boolean);
-      const hit = refuse(staged);
-      if (hit) {
-        await g.raw(['revert', '--abort']).catch(() => {});
-        await g.raw(['reset', '--merge', 'HEAD']).catch(() => {});
-        await g.raw(['revert', '--quit']).catch(() => {});
-        throw new RevertTouchesError(hit);
-      }
-    }
-    const status = await g.status();
-    if (status.staged.length === 0 && status.files.length === 0) return { ok: false };
-    return { ok: true, hash: await commitArgv(g, message, author) };
+    // what the revert would change, however the hashes were listed
+    const paths = await changedBetween(id, head, tree);
+    if (!paths.length) return { ok: false };
+    const hit = refuse?.(paths);
+    if (hit) throw new RevertTouchesError(hit);
+    const changedHere = await uncommittedAmong(id, paths, branch);
+    if (changedHere.length) throw new InTheWayError(changedHere);
+    return { ok: true, hash: await commitTreeHeld(id, branch, tree, [head], message, author) };
   }));
+}
+
+/**
+ * The tree `git revert` makes of `head`. It runs in a repository of its own
+ * that shares only the objects, with no files but the ones it writes, so that
+ * neither a conflict nor a kill leaves anything in the person's. Without
+ * `tree` it did not go through, and `at` is the commit a later edit overlaps.
+ */
+async function revertedTree(dir: string, head: string, hashes: string[], merges: boolean): Promise<{ tree?: string; at?: string }> {
+  const objects = path.resolve(dir, (await gitPlumb(dir, ['rev-parse', '--git-path', 'objects'])).trim());
+  const own = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'aldine-revert-'));
+  const run = (args: string[]) => gitPlumb(own, ['-c', 'core.symlinks=false', ...args], { env: { GIT_OBJECT_DIRECTORY: objects } });
+  try {
+    await run(['init', '-q']);
+    fs.writeFileSync(path.join(own, '.git', 'HEAD'), `${head}\n`);
+    await run(['read-tree', head]);
+    try { await run(['revert', '--no-commit', ...(merges ? ['-m', '1'] : []), ...hashes]); } catch {
+      let at = '';
+      try { at = fs.readFileSync(path.join(own, '.git', 'REVERT_HEAD'), 'utf8').trim(); } catch { /* it stopped before the first */ }
+      return { at };
+    }
+    return { tree: (await run(['write-tree'])).trim() };
+  } finally { await fs.promises.rm(own, { recursive: true, force: true }); }
+}
+
+/** Commits `tree` on a branch whose head is `parents[0]`, and brings its files there. */
+async function commitTreeHeld(id: string, branch: string, tree: string, parents: string[], message: string, author?: CommitAuthor): Promise<string> {
+  const hash = await commitTree(await ensureWorktree(id, branch), tree, parents, message, author);
+  await fastForwardHeld(id, hash, await changedBetween(id, parents[0], hash), branch);
+  return hash;
+}
+
+async function commitTree(dir: string, tree: string, parents: string[], message: string, author?: CommitAuthor): Promise<string> {
+  return (await gitPlumb(dir, ['commit-tree', tree, ...parents.flatMap((p) => ['-p', p]), '-m', stripAttestation(message)], { env: authorEnv(author) })).trim();
 }
 
 /** Past this a file is taken back whole or not at all. */
@@ -1690,8 +1730,9 @@ async function revertByWords(dir: string, hashes: string[], whole: (path: string
 }
 
 /** Commits `files` (null: removed) on top of HEAD and brings the checkout there. */
-async function commitFilesHeld(dir: string, files: Map<string, Draft | null>, message: string, author?: CommitAuthor): Promise<string> {
-  const head = (await gitPlumb(dir, ['rev-parse', 'HEAD'])).trim();
+async function commitFilesHeld(id: string, branch: string, files: Map<string, Draft | null>, message: string, author?: CommitAuthor): Promise<string> {
+  const dir = await ensureWorktree(id, branch);
+  const head = await branchHead(id, branch);
   const removed: string[] = [], put: string[] = [];
   for (const [p, d] of files) {
     if (!d) { removed.push(`0 ${'0'.repeat(head.length)}\t${p}\0`); continue; }
@@ -1704,10 +1745,7 @@ async function commitFilesHeld(dir: string, files: Map<string, Draft | null>, me
     await gitPlumb(dir, ['read-tree', head], { env });
     await gitPlumb(dir, ['update-index', '-z', '--index-info'], { env, input: [...removed, ...put].join('') });
     const tree = (await gitPlumb(dir, ['write-tree'], { env })).trim();
-    const hash = (await gitPlumb(dir, ['commit-tree', tree, '-p', head, '-m', stripAttestation(message)], { env: authorEnv(author) })).trim();
-    await gitPlumb(dir, ['merge', '--ff-only', '--no-overwrite-ignore', hash]);
-    if ((await gitPlumb(dir, ['rev-parse', 'HEAD'])).trim() !== hash) throw new Error('the branch could not be moved to the reverted version');
-    return hash;
+    return await commitTreeHeld(id, branch, tree, [head], message, author);
   } finally {
     fs.rmSync(index, { force: true });
   }
@@ -2005,7 +2043,7 @@ export async function resetMainHeld(id: string, tip: string, keepAs: string | nu
     }
   }
   const dirty = (await g.raw(['status', '--porcelain', '--untracked-files=no'])).trim() !== '';
-  await g.raw(['reset', '--hard', tip]);
+  await noted(id, 'main', before, tip, () => g.raw(['reset', '--hard', tip]));
   return { changed: dirty || (await head()) !== before, kept };
 }
 
@@ -2050,16 +2088,17 @@ export async function combineUnpushed(id: string, remoteBranch: string, tokenUrl
     fs.mkdirSync(path.dirname(dir), { recursive: true });
     await g.raw(['worktree', 'add', '-f', '-b', kept, dir, old]);
     try {
-      await g.raw(['reset', '--soft', remote]);
-      if (same) return { combined, kept, hash: null, forked };
-      const me = author && authorName(author) ? authorIdent(author) : null;
-      const others = [...new Set(authors)].filter((a) => !/^Aldine </.test(a) && (!me || a !== `${me.name} <${me.email}>`));
-      const trailers = others.length ? `\n\n${others.map((a) => `Co-authored-by: ${a}`).join('\n')}` : '';
-      const hash = await commitArgv(g, `${message}${trailers}`, author);
+      let hash: string | null = null;
+      if (!same) {
+        const me = author && authorName(author) ? authorIdent(author) : null;
+        const others = [...new Set(authors)].filter((a) => !/^Aldine </.test(a) && (!me || a !== `${me.name} <${me.email}>`));
+        const trailers = others.length ? `\n\n${others.map((a) => `Co-authored-by: ${a}`).join('\n')}` : '';
+        hash = await commitTree(repoDir(id), `${old}^{tree}`, [remote], `${message}${trailers}`, author);
+      }
+      // The files are the same before and after, so the branch moves in one step.
+      await gitPlumb(repoDir(id), ['update-ref', '-m', 'combine', 'refs/heads/main', hash ?? remote, old]);
       return { combined, kept, hash, forked };
     } catch (err) {
-      // Back to the old history, so a later autosave cannot sweep everyone's commits into one by Aldine.
-      await g.raw(['reset', '--soft', old]).catch(() => {});
       await g.raw(['worktree', 'remove', '--force', dir]).catch(() => {});
       await g.raw(['branch', '-D', kept]).catch(() => {});
       throw err;
@@ -2179,26 +2218,57 @@ export async function uncommittedAmong(id: string, paths: string[], branch = 'ma
 }
 const untrackedAmong = (id: string, paths: string[]) => uncommittedAmong(id, paths, 'main', 'untracked');
 
-/** Move main and its files to `target`, a descendant of it. git refuses, and
+/** Moves of a branch's files git is making right now, one file a project, for
+ *  pull.finishPulls. In META_DIR: the compiler can write a project's .git, and
+ *  this names commits the server checks out. */
+export const runningDir = path.join(config.metaRoot, 'running-pulls');
+/** Git changed nothing: an uncommitted file is where one has to go. */
+export const IN_THE_WAY_RE = /would be overwritten|would lose untracked files/i;
+/** Nor when another git holds the index. */
+const LOCKED_RE = /Unable to create '[^\n]*\.lock'/;
+
+/** Runs `move`, which brings `branch` and its files from one commit to another. */
+async function noted<T>(id: string, branch: string, from: string, target: string, move: () => Promise<T>): Promise<T> {
+  if (!from) return move(); // no commit to go back to
+  const file = path.join(runningDir, `${id}.json`);
+  fs.mkdirSync(runningDir, { recursive: true });
+  replaceFileDurable(file, JSON.stringify({ from, target, branch }));
+  try {
+    const r = await move();
+    fs.rmSync(file, { force: true });
+    return r;
+  } catch (err) {
+    // Git can have been killed alone. If this fails too, its lock is there still: the next start does it.
+    const said = String((err as Error)?.message);
+    const whole = IN_THE_WAY_RE.test(said) || LOCKED_RE.test(said) || await undoFastForwardHeld(id, from, target, branch).then(() => true, () => false);
+    if (whole) fs.rmSync(file, { force: true });
+    throw err;
+  }
+}
+
+/** Move a branch and its files to `target`, a descendant of it. git refuses, and
  *  changes nothing, when that would overwrite an uncommitted file. */
-export async function fastForwardHeld(id: string, target: string, changed: string[]): Promise<void> {
+export async function fastForwardHeld(id: string, target: string, changed: string[], branch = 'main'): Promise<void> {
   // Ignored files too, unless the host tracks typeset output, which is ours to replace.
   const keep = changed.some((p) => OUTPUT_RE.test(p)) ? [] : ['--no-overwrite-ignore'];
-  await git(repoDir(id)).raw(['merge', '--ff-only', ...keep, target]);
-  if ((await branchHead(id, 'main')) !== target) throw new Error('main could not be moved to the merged version');
+  const g = git(await ensureWorktree(id, branch));
+  await noted(id, branch, await branchHead(id, branch), target, async () => {
+    await g.raw(['merge', '--ff-only', ...keep, target]);
+    if ((await branchHead(id, branch)) !== target) throw new Error(`${branch} could not be moved to the new version`);
+  });
 }
 
 /**
- * Undo a fast-forward from `from` to `target` that git was killed in: main has
+ * Undo a move from `from` to `target` that git was killed in: the branch has
  * not moved, but some of its files are the new version, are gone or are half
  * written, and the next save would commit that as somebody's edit. A file that
  * is none of these was written since, and stays, as does whatever lies where an
- * old file would have to go back. False when main moved, which git does last:
+ * old file would have to go back. False when the branch moved, which git does last:
  * then the files are all there.
  */
-export async function undoFastForwardHeld(id: string, from: string, target: string): Promise<boolean> {
-  if ((await branchHead(id, 'main')) !== from) return false;
-  const dir = repoDir(id);
+export async function undoFastForwardHeld(id: string, from: string, target: string, branch = 'main'): Promise<boolean> {
+  if ((await branchHead(id, branch)) !== from) return false;
+  const dir = await ensureWorktree(id, branch);
   const theirs = (await changedBetween(id, from, target)).filter((p) => !OUTPUT_RE.test(p));
   const blobs = async (commit: string) => new Map((await gitPlumb(dir, ['ls-tree', '-r', '-z', commit])).split('\0').filter(Boolean).map((l) => [l.slice(l.indexOf('\t') + 1), l.split(/[ \t]/, 3)[2]]));
   const [before, after] = await Promise.all([blobs(from), blobs(target)]);
@@ -2214,7 +2284,7 @@ export async function undoFastForwardHeld(id: string, from: string, target: stri
     const now = onDisk.get(p);
     if (now === before.get(p)) continue;
     if (now && now !== after.get(p) && !(after.has(p) && (await blobAsWritten(dir, `${target}:${p}`)).subarray(0, fs.statSync(safeJoin(dir, p)).size).equals(fs.readFileSync(safeJoin(dir, p))))) {
-      console.warn(`[sync] ${id}: ${p} was changed since the pull that was stopped, so it stays as it is`);
+      console.warn(`[sync] ${id}: ${p} was changed since git was stopped, so it stays as it is`);
       continue;
     }
     undo.push(p);

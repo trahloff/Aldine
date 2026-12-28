@@ -688,6 +688,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   name, the old text no longer ends up in the new branch. The open page says
   that the branch no longer exists, offers what was not saved as a download,
   and has a button to open main or the new version.
+- A server killed in the middle of a revert, a branch merge or a reset to the
+  git host no longer leaves conflict markers or half-changed files in a paper
+  for the next save to commit. The next start puts the files back as they were,
+  with everything typed since; then the revert or merge can be done again. A new
+  branch whose folder was only half filled at that moment is completed.
 - When the server is stopped by force while it deletes a branch, the branch is
   there in full afterwards, what was not in History yet included, or gone.
   Before, some of its files could be missing and the next automatic save
