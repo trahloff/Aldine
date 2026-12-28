@@ -95,7 +95,7 @@ test.describe('the server dies before it has stored the last edits', () => {
       const status = page.getByTestId('sync-status');
       const word = await typeAndKill(page, s);
       await expect(status).toHaveText('Maybe not saved · reconnecting');
-      await expect(status).toHaveAttribute('data-tip', /before the server had saved your last few seconds of typing.*Keep the tab open/);
+      await expect(status.getByRole('button')).toHaveAttribute('data-tip', /before the server had saved your last few seconds of typing.*Keep the tab open/);
       expect(await closeAsks(page)).toBe(true);
       await page.getByTestId('back-to-projects').click();
       await expect(page.getByTestId('dialog-title')).toHaveText('Your last edits may not be saved. Leave anyway?');
@@ -105,6 +105,27 @@ test.describe('the server dies before it has stored the last edits', () => {
       expect(times(s.file(), word)).toBe(1);
       expect(times(await page.locator('.cm-content').innerText(), word)).toBe(1);
       expect(await closeAsks(page)).toBe(false);
+    } finally { await s.end(); }
+  });
+
+  test('on a phone a tap on the status says what happened and what to do, until they are stored', async ({ browser }) => {
+    const s = await ownServer();
+    try {
+      const context = await browser.newContext({ storageState: tourSeen(s.base), viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      await page.goto(`${s.base}/p/${s.id}`);
+      await expect(page.getByTestId('code-pane')).toHaveAttribute('data-loaded', 'true', { timeout: 60_000 });
+      await typeAndKill(page, s);
+      const why = page.getByTestId('sync-status').getByRole('button', { name: /^Maybe not saved/ });
+      const box = (await why.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      // a finger is not that precise: beside the letters counts too
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height + 8);
+      const said = page.getByTestId('toasts').getByText(/before the server had saved your last few seconds of typing.*Keep the tab open/);
+      await expect(said).toBeVisible();
+      await s.start();
+      await expect(page.getByTestId('sync-status')).toHaveText('Saved', { timeout: 40_000 });
+      await expect(said).toHaveCount(0);
     } finally { await s.end(); }
   });
 

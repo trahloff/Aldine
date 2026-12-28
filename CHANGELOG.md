@@ -432,6 +432,33 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   of a typeset that had errors. The preview now says when its pages come from
   one and that text or figures may be missing, also to someone who only opens
   the project.
+- After **Reopen** the list of comments scrolls to the card, which moves back
+  among the open ones. The focus could be on a card off the screen.
+- Accept no longer leaves a reply behind. With text in the reply box the button
+  says **Reply and accept**: the reply goes first, and if it cannot be saved
+  the suggestion stays open. So does one that was rewritten since you saw it.
+  Accept on a suggestion's card in the text says so
+  when a reply to it is not sent.
+- Redo works after an undo of an accepted suggestion that went through only
+  with **Try again**.
+- **Not saved** stays when the server's disk is full and you lose the right to
+  edit at the same moment. It went away although your last edits were only in
+  the server's memory.
+- On a phone, press **Maybe not saved** or **Not saved** in the line over the
+  text to read what happened and what to do. The explanation was only in a tip
+  that a phone does not show. It goes away once it is no longer true.
+- Someone who can only view a project is no longer told that their edits will
+  be saved while the connection is gone. The tip says when changes by others
+  show again.
+- The message about a file you renamed or deleted yourself says "in another
+  window or on another device". It named only the window, also when you did it
+  on another computer.
+- When someone deletes a file you have open in another tab of the editor, a
+  message says who deleted which file. The tab closed without a word.
+- A link to a file that was renamed or moved since opens the file under its new
+  name. It said that the file is not in the project. A link to a deleted file
+  says who deleted it, and no longer opens another file of the same name in a
+  different folder.
 - A typeset that ends without a PDF, for example because of a misspelt `\input`
   file, no longer takes the last PDF away from people who open or reload the
   project. They see it, marked as an earlier one, with the error beside it. With

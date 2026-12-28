@@ -124,6 +124,21 @@ await store.writeFile(id, 'main', 'parts/b2.tex', 'made new\n');
 await collab.refreshBranchDocsFromDisk(id, 'main');
 check(await refusedAt(b, 'parts/b2.tex'), 'so has one made new there');
 
+// ---- no document to tell the files of one name apart: the last of them ----
+await store.writeFile(id, 'main', 'link.tex', 'one\n');
+await rename('link.tex', 'linked.tex');
+eq((await where('link.tex')).now, 'linked.tex', 'an old link leads to the renamed file');
+await store.writeFile(id, 'main', 'link.tex', 'two\n');
+eq((await del('link.tex', 'Ada')).statusCode, 200, 'the second is deleted');
+eq(await where('link.tex'), { known: true, now: null, by: 'Ada' }, 'and not to the first once its name was another file\'s');
+await store.writeFile(id, 'main', 'old/one.tex', 'one\n');
+await store.writeFile(id, 'main', 'old/two.tex', 'two\n');
+await rename('old/one.tex', 'kept/first.tex');
+await rename('old', 'older');
+eq((await where('old/one.tex')).now, 'kept/first.tex', 'what became of its folder later is not its way');
+eq((await del('older')).statusCode, 200, 'the folder is deleted');
+eq([(await where('old/one.tex')).now, (await where('old/two.tex')).now], ['kept/first.tex', null], 'which is so for the file still in it only');
+
 // ---- only the case ----
 const cased = await tabOn('case.tex');
 const r = await app.inject({ method: 'POST', url: `/api/projects/${id}/file/rename`, payload: { branch: 'main', from: 'case.tex', to: 'Case.tex' } });

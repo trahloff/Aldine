@@ -43,15 +43,16 @@ export function syncPhase(s: SyncState): SyncPhase {
   return 'saved';
 }
 
-export function syncLabel(s: SyncState): { phase: SyncPhase; text: string; title: string } {
+/** `readOnly`: the person cannot edit the file, so nothing is promised about edits. */
+export function syncLabel(s: SyncState, readOnly = false): { phase: SyncPhase; text: string; title: string } {
   const phase = syncPhase(s);
-  if (phase === 'connecting') return { phase, text: 'Connecting…', title: 'Loading the file from the server. You can edit it once it has loaded.' };
+  if (phase === 'connecting') return { phase, text: 'Connecting…', title: `Loading the file from the server.${readOnly ? '' : ' You can edit it once it has loaded.'}` };
   if (phase === 'saved') return { phase, text: 'Saved', title: s.unsynced || s.pending ? 'Your latest edits are being saved. This takes a few seconds.' : 'Every edit made here is saved on the server.' };
   if (phase === 'unstored') return { phase, text: 'Not saved', title: 'The server cannot write to its disk, so the latest edits are not saved. Keep this tab open and tell whoever runs the server. Saving is tried again until it works.' };
   const refused = 'You can no longer edit this file, so the server did not take your latest edits. They are only in this tab. Keep it open until you have downloaded them.';
   if (phase === 'refused') return { phase, text: 'Not saved', title: refused };
-  if (phase === 'saving') return { phase, text: 'Saving…', title: s.unsynced ? 'Sending your latest edits to the server.' : 'The connection was lost while your latest edits were being saved. The server is saving them now. Keep the tab open until this says “Saved”.' };
-  if (!s.loaded && !s.unsynced && !s.atRisk) return { phase, text: 'Offline', title: 'The file opens for editing once the connection is back.' };
+  if (phase === 'saving') return { phase, text: 'Saving…', title: s.unsynced ? 'Sending your latest edits to the server.' : 'The connection was lost while your latest edits were being saved. The server is saving them now. Keep the tab open until the status says “Saved”.' };
+  if (!s.loaded && !s.unsynced && !s.atRisk) return { phase, text: 'Offline', title: readOnly ? 'The file opens once the connection is back.' : 'The file opens for editing once the connection is back.' };
   if (s.unstored) {
     return { phase, text: `Not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: 'The server could not write to its disk before the connection was lost, so the latest edits may be only in this tab. Keep the tab open and tell whoever runs the server.' };
   }
@@ -61,7 +62,10 @@ export function syncLabel(s: SyncState): { phase: SyncPhase; text: string; title
     return { phase, text: `Not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: s.refused ? refused : 'Your latest edits are kept in this tab and saved once the connection is back. Keep the tab open until then.' };
   }
   if (s.atRisk) {
-    return { phase, text: `Maybe not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: 'The connection was lost before the server had saved your last few seconds of typing. They are kept in this tab. Keep the tab open until this says “Saved”.' };
+    return { phase, text: `Maybe not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: 'The connection was lost before the server had saved your last few seconds of typing. They are kept in this tab. Keep the tab open until the status says “Saved”.' };
+  }
+  if (readOnly) {
+    return { phase, text: s.online ? 'Reconnecting…' : 'Offline', title: `${s.pending ? 'The server has your latest edits and is saving them. ' : ''}Changes by others show here once the connection is back.` };
   }
   return {
     phase,
