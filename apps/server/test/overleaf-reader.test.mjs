@@ -129,6 +129,7 @@ eq(['Submitted to Journal', 'submitted to journal', '--force', 'v1.0', '../..', 
     await writeHistory(src, project, people, sink, { after: -1, labels: project.labels, takenTags: new Set(), continues: false });
     return { log, review: await project.review('main') };
   };
+  eq([null, 'anonymous-user', 'f'.repeat(24)].map((id) => people.person(id).name), ['Anonymous', 'Anonymous', 'Former Overleaf user'], 'who had no account, and who has none any more');
   const w = await written(paper.id);
   eq(w.log, ['Ann A | 1-1', 'Ann A | 2-3 | Bob B', 'Bob B | 4-5', 'tag With-the-draft-gone', 'Ann A | 6-6'], 'versions that changed no file keep their author, and a label its own version');
   eq((await written(none.id)).log, ['Bob B | 1-2'], 'a file added and deleted again is still in the history');

@@ -106,7 +106,8 @@ export class People {
 
   /** Who wrote something: the account here, else the name Overleaf has. */
   person(id: string | null): Person {
-    if (id === null) return { name: 'Anonymous' };
+    // The word is Overleaf's own for somebody who came by a link without an account.
+    if (id === null || id === 'anonymous-user') return { name: 'Anonymous' };
     const a = this.accounts.get(id);
     if (a) return { name: a.name, ...(a.id && a.state !== 'unusable' ? { id: a.id } : {}) };
     // Deleted there since an earlier run: what they wrote stays theirs.

@@ -3,7 +3,8 @@
 One command moves a whole self-hosted Overleaf to Aldine: people, projects,
 rights, files, history, comments and tracked changes. It is written for
 Overleaf Community Edition. Server Pro stores its data in the same form as far
-as its public code shows; it has not been tested against a Server Pro.
+as its public code and documentation show, and data made in that form moves; it
+has not been tested against a real Server Pro.
 
 It reads the data of Overleaf 3.5 and later. Nobody has to upgrade Overleaf
 first. From older versions the files, comments and rights come over, but not
@@ -30,7 +31,9 @@ Overleaf and import it in Aldine.
   who resolved a comment and when.** They are written to a file for each
   project, beside the report.
 - **Colours of tags, spelling settings and personal dictionaries, the TeX Live
-  version of a project, templates.**
+  version of a project.**
+- **Published templates, groups, and access tokens for Git.** The project behind
+  a template does come over.
 - **Connections** to GitHub, Dropbox, Mendeley or Zotero. Each person connects
   those again.
 - **Administrator rights.** Aldine takes them from `ALDINE_ADMIN_EMAILS`.
@@ -232,6 +235,10 @@ Decide first how people sign in, because new accounts are made for that:
 | `sso` | Open at the first sign-in with your OpenID Connect provider, when it sends the same address. The default when `OIDC_ISSUER` is set ([OIDC.md](OIDC.md)). |
 | `google`, `github` | The same with these providers. |
 | `password` | Have no password. **Forgot password** sends a link to the address, and the person sets one. The default otherwise. Without email, an administrator makes the links on the administration page. |
+
+The address is what connects a person's Overleaf account to their sign-on, also
+where Overleaf used LDAP or SAML. If the sign-on sends another address, correct
+it in Overleaf before the move.
 
 1. Tell people when Overleaf closes.
 2. Stop Overleaf, not its database: `docker stop -t 600 sharelatex`. It writes

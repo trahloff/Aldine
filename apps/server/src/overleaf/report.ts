@@ -38,6 +38,7 @@ export const NEVER = [
   'Projects and accounts deleted in Overleaf. They stay in the database dump.',
   'Colours of tags, spelling languages, personal dictionaries, editor settings, and the choice of a TeX Live version for each project.',
   'Administrators. Aldine takes them from its ALDINE_ADMIN_EMAILS setting; Overleaf\'s are named above.',
+  'Published templates, groups, and access tokens for Git. The project behind a template does come over.',
   'Connections to GitHub, Dropbox, Mendeley or Zotero. Each person connects those again.',
   'When a member of a share link joined. Aldine shows the time of the project\'s last change in Overleaf.',
 ];
