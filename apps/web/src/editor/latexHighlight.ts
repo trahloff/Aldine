@@ -69,8 +69,8 @@ export function aldineLatex(config: Parameters<typeof latex>[0] = {}): LanguageS
 export const aldineHighlight = HighlightStyle.define([
   // command
   { tag: [t.keyword, t.controlKeyword, t.tagName, t.macroName, t.function(t.variableName)], color: 'var(--syn-command)' },
-  // comment
-  { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--syn-comment)', fontStyle: 'italic' },
+  // comment: its quiet grey is too faint over one's own selection, so selected ones take the text's colour
+  { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--syn-comment)', fontStyle: 'italic', '&::selection': { color: 'var(--text)' } },
   // string
   { tag: [t.string, t.attributeValue, t.inserted], color: 'var(--syn-string)' },
   // number
@@ -80,7 +80,7 @@ export const aldineHighlight = HighlightStyle.define([
   // heading
   { tag: [t.heading], fontWeight: '600', color: 'var(--syn-heading, var(--text))' },
   // link
-  { tag: [t.link, t.url], color: 'var(--syn-link, var(--accent))' },
+  { tag: [t.link, t.url], color: 'var(--syn-link, var(--accent-text))' },
   // punctuation
   { tag: [t.processingInstruction, t.meta, t.bracket], color: 'var(--syn-punctuation, var(--text-2))' },
   { tag: t.strong, fontWeight: '600' },
