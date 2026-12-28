@@ -3,6 +3,8 @@
 Aldine can use any OpenID Connect provider for sign-in: Keycloak, Authentik,
 Authelia, Pocket ID, Dex, or a hosted one. It shows up on the sign-in page as one
 more button next to Google, GitHub and ORCID. One OIDC provider per instance.
+For a provider that speaks SAML, see [SAML.md](SAML.md); for a directory
+without one, [LDAP.md](LDAP.md).
 
 It needs multi-user mode (`AUTH_ENABLED=1`), and `ALDINE_PUBLIC_URL` should be
 set (see below). `ALDINE_SSO_ONLY=1` turns password sign-in off, so the OIDC

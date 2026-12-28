@@ -81,9 +81,10 @@ export function originAllowed(origin: string | undefined, hosts: Array<string | 
 }
 
 /** Protocol endpoints that browser-based OAuth and MCP clients call from
- *  their own origin. They take no cookie: a token, a code or a client
- *  registration is the credential. */
-const CROSS_ORIGIN_ROUTES = new Set(['/mcp', '/oauth/token', '/oauth/register', '/oauth/revoke']);
+ *  their own origin, and where a SAML identity provider's page posts its
+ *  answer or comes back from signing out. They take no cookie: a token, a code, a client registration or a
+ *  signed assertion is the credential. */
+const CROSS_ORIGIN_ROUTES = new Set(['/mcp', '/oauth/token', '/oauth/register', '/oauth/revoke', '/saml/callback', '/saml/logout/callback']);
 
 const warned = new Set<string>();
 function warnRefused(origin: string): void {

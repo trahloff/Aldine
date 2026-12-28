@@ -62,6 +62,20 @@ OIDC_CLIENT_ID=...
 OIDC_CLIENT_SECRET=...
 OIDC_LABEL=Company login
 #OIDC_ALLOWED_GROUPS=aldine-users
+# The directory of your institution (LDAP, Active Directory): docs/LDAP.md
+#LDAP_URL=ldaps://ldap.example.org
+#LDAP_TLS_OPTS_CA_PATH=/etc/aldine/ldap-ca.pem
+#LDAP_BIND_DN=cn=aldine,ou=services,dc=example,dc=org
+#LDAP_BIND_CREDENTIALS=...
+#LDAP_SEARCH_BASE=ou=people,dc=example,dc=org
+#LDAP_SEARCH_FILTER=(uid={{username}})
+#LDAP_LABEL=Example University
+# SAML 2.0 (Shibboleth, DFN-AAI, Keycloak): docs/SAML.md
+#SAML_IDP_METADATA=https://idp.example.org/idp/shibboleth
+#SAML_ID_FIELD=urn:oasis:names:tc:SAML:attribute:pairwise-id
+#SAML_LABEL=Example University
+#SAML_DECRYPTION_PVK=/etc/aldine/saml.key
+#SAML_DECRYPTION_CERT=/etc/aldine/saml.crt
 
 # GitHub sync (import repos as projects, push/pull) — a SEPARATE OAuth app with
 # repo scope. Callback: <ALDINE_PUBLIC_URL>/api/github/oauth/callback
@@ -506,7 +520,8 @@ confirmed**:
   the reset token to whoever asks.
 - Accounts from before this check, and every single sign-on account, count as
   confirmed: the identity provider vouches for its addresses (see
-  `OIDC_EMAIL_VERIFIED` in [docs/OIDC.md](../docs/OIDC.md)). `/admin` marks
+  `OIDC_EMAIL_VERIFIED` in [docs/OIDC.md](../docs/OIDC.md),
+  `LDAP_EMAIL_VERIFIED` and `SAML_EMAIL_VERIFIED`). `/admin` marks
   pending accounts "not confirmed".
 - Adding an email address or ORCID iD in the share dialog makes an
   **invitation**, not a collaborator. It grants nothing until its person
@@ -687,6 +702,60 @@ up with that address before its owner did. The actions need `AUTH_ENABLED=1`
 and a signed-in browser session (access tokens are refused), accept only a
 JSON body, so a form on another site cannot trigger them, and are limited
 to `RL_ADMIN_BURST` (default 30) in a row per administrator.
+
+### The sign-in log
+
+With accounts on, the server writes one line to its log for each sign-in,
+refused sign-in, sign-out and change of password:
+
+```
+[aldine] sign-in signed-in account=kJ3vX0aQ2mZp method=oidc from=192.0.2.0/24
+[aldine] sign-in refused reason=wrong-password account=kJ3vX0aQ2mZp method=password from=192.0.2.0/24
+[aldine] sign-in refused reason=unknown-account account=unknown method=password from=2001:db8:12::/48
+[aldine] sign-in signed-out account=kJ3vX0aQ2mZp from=192.0.2.0/24
+```
+
+- The other events are `signed-up`, `password-changed` and `password-reset`.
+- A refusal gives its reason: `wrong-password`, `unknown-account`,
+  `disabled`, `awaiting-approval`, `too-many-tries` (at most one line a minute
+  for each address, so that a flood of tries cannot push older lines out),
+  and for single sign-on `provider-refused` (refused or cancelled there),
+  `provider-answer` (its answer did not pass, a missing group for example),
+  `state` (the browser came back without the sign-in it began) and
+  `account-conflict` (another account has the address).
+- `account` is the account's id, never its address or name. **Manage** on
+  `/admin` shows the id of each account. An address without an account is not
+  written down: people sometimes type their password there. No line holds a
+  password, a token, a session or a text from the request or the provider.
+- `from` is shortened to the network (an IPv4 /24, an IPv6 /48).
+  `ALDINE_SIGNIN_LOG_ADDRESS=full` writes the whole address, for a tool that
+  blocks attackers by address; `none` leaves it out.
+- A session that runs out leaves no line, nor does an access token, a
+  connected assistant or a guest of a share link.
+
+What administrators do on `/admin` is in the same log, with the
+administrator's and the account's address and id ([above](#managing-accounts)).
+`docker compose … logs -t app | grep -E '\] (sign-in|admin|account) '` lists
+all of it with times.
+
+**How long the lines stay** is up to Docker; Aldine deletes none. With
+`deploy/docker-compose.prod.yml` each container keeps five files of 10 MB,
+so the age depends on how much is logged, and without it Docker keeps
+everything. Either way the log goes with the container, which an update
+replaces. For a fixed number of days, and a log that outlives updates, hand it
+to the system's journal in an override file:
+
+```yaml
+services:
+  app:
+    logging:
+      driver: journald
+      options: { tag: aldine }
+```
+
+and set the days in `/etc/systemd/journald.conf`, for the whole machine
+(`MaxRetentionSec=14day`, then `systemctl restart systemd-journald`). Your
+privacy notice should name the figure.
 
 ### What people do themselves
 
@@ -895,6 +964,7 @@ arrived.
 | `AUTH_ENABLED` | `1` (or `true`, `yes`, `on`) = multi-user login, ownership, sharing. Unset (or `0`, `false`, `no`, `off`) = single-tenant, no login. Any other value stops the server at start. With accounts off and `ALDINE_PUBLIC_URL` naming a host other than this machine (or `TRUST_PROXY` set), the server logs a warning at start |
 | `ALDINE_ADMIN_EMAILS` | Comma-separated emails that may open `/admin` (accounts, active users, projects, compile time) and disable, confirm, reset or delete accounts there (see [Managing accounts](#managing-accounts)). Never project content; needs `AUTH_ENABLED=1` to mean anything. A password account counts only once it has confirmed its address (see [Sign-up and invites](#sign-up-and-invites)) |
 | `ALDINE_SSO_ONLY` | `1` = disable password auth entirely (SSO only) |
+| `ALDINE_SIGNIN_LOG_ADDRESS` | The client's address in [the sign-in log](#the-sign-in-log): `short` (default) = the network only, `full`, or `none` |
 | `ALDINE_SIGNUP` | `open` (default) = anyone who reaches the instance can create an account; `approval` = every account created from then on, password or single sign-on, waits until an administrator approves it on `/admin`, unless an open project invitation is for its proven address or ORCID iD (see [Approving new accounts](#approving-new-accounts)). Accounts that already exist are not affected. Any other value counts as `approval` and is warned about at boot |
 | `GOOGLE_OAUTH_CLIENT_ID/SECRET` | Google SSO |
 | `GITHUB_LOGIN_CLIENT_ID/SECRET` | GitHub SSO (login), on github.com; `GITHUB_URL` does not move sign-in |
@@ -905,6 +975,10 @@ arrived.
 | `OIDC_EMAIL_VERIFIED` | `require` (default): use the IdP's address only when `email_verified` is true; `trust`: always (only if users cannot edit their address at the IdP) |
 | `ALDINE_AVATARS` | `0` = no profile pictures from the identity provider: Aldine fetches none and shows initials (default on). See [docs/OIDC.md](../docs/OIDC.md#profile-pictures) |
 | `OIDC_LOGOUT`, `OIDC_POST_LOGOUT_REDIRECT_URI`, `OIDC_LOGOUT_URL` | `local` (default): Sign out ends the Aldine session only; `idp`: then continue at the IdP's `end_session_endpoint` (or `OIDC_LOGOUT_URL`), returning to `OIDC_POST_LOGOUT_REDIRECT_URI` (default `<ALDINE_PUBLIC_URL>/`). See [docs/OIDC.md](../docs/OIDC.md#signing-out) |
+| `LDAP_URL`, `LDAP_SEARCH_BASE`, `LDAP_SEARCH_FILTER`, `LDAP_BIND_DN`, … | Sign-in with the username and password of a directory (LDAP, Active Directory). Off until `LDAP_URL` is set. Every setting, and a table for administrators who come from Overleaf Server Pro: [docs/LDAP.md](../docs/LDAP.md) |
+| `SAML_IDP_METADATA` or `SAML_ENTRYPOINT` and `SAML_CERT`, `SAML_ID_FIELD`, … | Sign-in with a SAML 2.0 identity provider (Shibboleth, DFN-AAI, Keycloak); needs `ALDINE_PUBLIC_URL`. Every setting, and a table for administrators who come from Overleaf Server Pro: [docs/SAML.md](../docs/SAML.md) |
+| `RL_SAML_BURST` | Answers from the SAML identity provider taken at once from one address (default `60`, then one per second). A large answer counts for more |
+| `RL_SAML_TOTAL_BURST` | The same from everybody together (default `300`, then five per second). Raise it if more people than that sign in within a minute |
 | `GITHUB_URL` | GitHub instance the sync OAuth connect talks to, and the one a token connect without a URL reaches (default `https://github.com`). Set it to a GitHub Enterprise Server (`https://github.example.edu`) whose OAuth app is in `GITHUB_CLIENT_ID/SECRET`; the API is then `<GITHUB_URL>/api/v3`. Users connecting with a personal access token can point the dialog at any GitHub Enterprise Server without it ("Using GitHub Enterprise Server?"). Clone, push and pull go to the clone URL the instance returns, never github.com, and the token is passed inline per operation. Changing it later leaves links made on another instance to connections made there |
 | `GITHUB_CLIENT_ID/SECRET` | GitHub **sync** OAuth app (repo import/push/pull) — separate from login, registered on `GITHUB_URL`'s instance. Its redirect URL stays `<ALDINE_PUBLIC_URL>/api/github/oauth/callback`. Unset = token connect only |
 | `GITLAB_URL` | GitLab instance the OAuth connect talks to (default `https://gitlab.com`). Users connecting with a personal access token can point the dialog at any https instance, sub-path installs included |

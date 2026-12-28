@@ -90,7 +90,8 @@ two paths stay as they are within 1.x.
   were extended with use (1.9).
 - **SQLite.** The schema version is the file's `user_version` (1 in 1.7; 3
   from 1.9, which adds `sessions.created_at` and the sign-in links table; 4
-  from 1.11, which adds `users.commit_email`). A
+  from 1.11, which adds `users.commit_email`; the newest, 11, adds
+  `users.group_admin`, for administrators named by a directory). A
   later release that changes the tables migrates the file at start; a file
   with a higher version than the running release knows is refused, naming
   it. The first start without `aldine.db` copies a JSON datastore in
@@ -167,8 +168,9 @@ may add new ones, and a changed default is listed under "Changed" in the
 CHANGELOG. Added since 1.0, stable from the release that adds it:
 `ALDINE_SIGNUP` (`open` or `approval`), `ALDINE_DATASTORE` (`sqlite` or
 `json`), `ALDINE_OAUTH_REGISTRATION` (`open` or `closed`),
-`ALDINE_PRIVACY_URL`, `ALDINE_LEGAL_URL`, `ALDINE_TERMS_URL` and
-`ALDINE_ACCESSIBILITY_URL`.
+`ALDINE_PRIVACY_URL`, `ALDINE_LEGAL_URL`, `ALDINE_TERMS_URL`,
+`ALDINE_ACCESSIBILITY_URL` and `ALDINE_SIGNIN_LOG_ADDRESS` (`short`, `full` or
+`none`).
 
 **Not covered:** the variables under "Tests and internals" in the same file.
 They exist for the test suites and for tuning, and may change in any release.

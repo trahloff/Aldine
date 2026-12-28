@@ -47,8 +47,10 @@
   "optionalDependencies": {
     "@aws-sdk/client-sesv2": "^3.658.0",
     "@hocuspocus/extension-redis": "^2.15.2",
+    "@node-saml/node-saml": "5.2.0",
     "@sentry/node": "^11.17.0",
     "ioredis": "^5.4.1",
+    "ldapts": "9.3.6",
     "nodemailer": "^10.6.1",
     "pg": "^8.13.1"
   },

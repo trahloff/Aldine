@@ -200,8 +200,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     });
     app.setNotFoundHandler((req, reply) => {
       // /oauth/authorize is the SPA's consent page; the other /oauth/* paths,
-      // /.well-known/* and /mcp are protocol endpoints that must never answer with HTML.
-      if (/^\/(api|plugins|collab|mcp|__outside-base-path__|\.well-known)(\/|$|\?)/.test(req.url) || /^\/oauth\/(?!authorize(\/|$|\?))/.test(req.url)) {
+      // /.well-known/*, /saml/* and /mcp are protocol endpoints that must never answer with HTML.
+      if (/^\/(api|plugins|collab|mcp|saml|__outside-base-path__|\.well-known)(\/|$|\?)/.test(req.url) || /^\/oauth\/(?!authorize(\/|$|\?))/.test(req.url)) {
         return reply.code(404).send({ error: 'not found' });
       }
       return sendIndex(req, reply);

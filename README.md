@@ -109,7 +109,9 @@ to run, nothing to babysit.
   ownership, and sharing (invitations, or share links with a role, an
   expiry and, if the owner allows it, guests without an account). Google, GitHub & ORCID SSO,
   your own OpenID Connect provider (Keycloak, Authentik, Authelia, Pocket ID;
-  [docs/OIDC.md](docs/OIDC.md)), or email/password (scrypt-hashed, revocable HTTP-only-cookie sessions);
+  [docs/OIDC.md](docs/OIDC.md)), SAML 2.0 for Shibboleth and DFN-AAI
+  ([docs/SAML.md](docs/SAML.md)), LDAP or Active Directory
+  ([docs/LDAP.md](docs/LDAP.md)), or email/password (scrypt-hashed, revocable HTTP-only-cookie sessions);
   `ALDINE_SSO_ONLY=1` disables passwords entirely. Off by default
   (single-tenant); the collab socket is access-checked. People can add
   further email addresses to their account and confirm them; sharing with

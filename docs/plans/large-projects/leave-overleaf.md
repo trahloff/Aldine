@@ -48,8 +48,49 @@ university's own IT, on a copy of their server, has to follow.
 
 ## Also needed for a university
 
-- SAML and LDAP sign-in; Aldine has OpenID Connect ([OIDC.md](../../OIDC.md)).
+- SAML and LDAP sign-in: built, see [Sign-on](#sign-on). A university's own
+  servers have not been tried.
 - Load: [SCALING.md](../../SCALING.md) supports one app server.
 - A security and data-protection file for reviewers. `.github/SECURITY.md`
   still says "pre-1.0".
 - overleaf.com offers no full export; a route for it is not part of this.
+
+## Sign-on
+
+Server Pro signs people in with LDAP or SAML 2.0, so a university cannot
+switch without them. Aldine has both beside OpenID Connect
+([LDAP.md](../../LDAP.md), [SAML.md](../../SAML.md)), with a table from each
+Overleaf setting to Aldine's. An account the importer makes for one of them
+waits for its person: the first sign-in with its address gets it.
+
+Libraries: `ldapts` for LDAP and `@node-saml/node-saml` for SAML, both optional
+and loaded only when configured. Signature checks stay with node-saml, which
+Server Pro uses too. Aldine adds what it leaves out: one fixed shape for the
+message, recipient and destination, one use, the same browser. ldapjs is no
+longer maintained; samlify had two ways round its signature check in 2025
+and 2026.
+
+What did not work, or is not there:
+
+- Keycloak's default key encryption (`xmlenc11#rsa-oaep`) cannot be read by the
+  library. The log says what to choose instead.
+- Sign-in and sign-out that begin at the identity provider, a request with
+  HTTP-POST, and the metadata of a whole federation.
+- Two directories or two SAML identity providers on one server.
+- The time an answer takes can tell an unknown LDAP name from a wrong password.
+
+Tested in containers, with invented people:
+
+- OpenLDAP 2.5 and Keycloak 26.4, in the end-to-end suite
+  (`npm run test:e2e:signon`).
+- By hand: Samba 4 as an Active Directory domain controller (service account,
+  binding as the person, expired and disabled accounts, nested groups). With
+  a lock-out after 8, 40 wrong passwords from 40 addresses in three spellings
+  of one name put 4 through to the directory, and the account stayed open.
+- By hand: Shibboleth IdP 5.3 (encrypted assertions, `pairwise-id` through the
+  filter it ships, sign-out at the identity provider and back).
+- 85 forged, wrapped, replayed, expired and foreign SAML answers, all refused
+  (`apps/server/test/saml-attacks.test.mjs`).
+
+Not tested: a real university's directory or identity provider, Microsoft's
+Active Directory and ADFS, Entra ID, DFN-AAI itself.

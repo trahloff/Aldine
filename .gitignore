@@ -9,6 +9,9 @@ dist/
 .data-auth-approval/
 .data-auth-logout/
 .data-auth-runner/
+.data-signon-idp/
+.data-signon-first/
+.data-signon-second/
 .data-base-path/
 .data-base-path-auth/
 .data-remote/
@@ -20,6 +23,8 @@ dist/
 .secrets-auth/
 .secrets-auth-approval/
 .secrets-auth-logout/
+.secrets-signon-first/
+.secrets-signon-second/
 .secrets-base-path/
 .secrets-base-path-auth/
 .secrets-remote/

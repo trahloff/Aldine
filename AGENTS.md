@@ -61,6 +61,7 @@ default silently shares the other checkout's mock.
 
 CI (`ci.yml`, job `e2e`) runs every Playwright config on each pull request,
 one runner per suite: the main config in four `--shard`s, provisioning, auth,
+sign-on (LDAP and SAML; the config starts OpenLDAP and Keycloak with Docker),
 base path, and the remote smoke against a signed-in server under
 `/internal/aldine` that the job starts itself. The compiler is the published
 image at the docker-compose.yml pin (`latest` while a cut's version is

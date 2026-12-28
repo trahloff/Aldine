@@ -25,10 +25,13 @@ import { IMPORT_LIMIT, IMPORT_DEFAULT_MB, proxyBodyMb } from './importlimit.js';
 import { registrationConfigWarnings } from './oauth/registration.js';
 import { backfillMissingLastEdits, flushActivity } from './activity.js';
 import { discover, oidcBootLine, oidcConfig, oidcConfigWarnings, oidcLogoutWarning } from './oidc.js';
+import { ldapBootLine, ldapConfigWarnings } from './ldap.js';
+import { identityProvider, samlBootLine, samlConfig, samlConfigWarnings, samlServiceProvider } from './saml.js';
 import { startTemplatePreviews } from './templatepreviews.js';
 import { logRunnerReadiness } from './runner.js';
 import { originConfigWarnings, upgradeAllowed } from './requestguard.js';
 import { dangerousFlagWarnings, defaultCredentialWarnings } from './deploywarnings.js';
+import { signInLogWarnings } from './signinlog.js';
 
 // Never let a stray rejection take down the collaboration server.
 process.on('unhandledRejection', (reason) => { console.error('[aldine] unhandledRejection', reason); captureError(reason); });
@@ -96,7 +99,7 @@ if (IMPORT_LIMIT.mb !== IMPORT_DEFAULT_MB) console.log(`[aldine] ZIP import up t
 for (const warning of registrationConfigWarnings()) console.warn(warning);
 for (const warning of originConfigWarnings()) console.warn(warning);
 for (const warning of instance.warnings) console.warn(warning);
-for (const warning of [...dangerousFlagWarnings(), ...defaultCredentialWarnings()]) console.warn(warning);
+for (const warning of [...dangerousFlagWarnings(), ...defaultCredentialWarnings(), ...signInLogWarnings()]) console.warn(warning);
 if (AUTH_ENABLED) {
   for (const warning of oidcConfigWarnings()) console.warn(warning);
   const line = oidcBootLine();
@@ -108,6 +111,17 @@ if (AUTH_ENABLED) {
       const warning = oidcLogoutWarning(d);
       if (warning) console.warn(warning);
     }, (err) => console.warn(`[aldine] OIDC discovery failed (sign-in will retry): ${err.message}`));
+  }
+  for (const warning of [...ldapConfigWarnings(), ...samlConfigWarnings()]) console.warn(warning);
+  const directory = ldapBootLine();
+  if (directory) console.log(directory);
+  const samlLine = samlBootLine();
+  if (samlLine) {
+    console.log(samlLine);
+    identityProvider(samlConfig()!).catch((err) => console.warn(`[aldine] SAML: ${err.message} (sign-in will retry)`));
+  } else {
+    const sp = samlServiceProvider();
+    if (sp) console.log(`[aldine] SAML: this server's metadata for the identity provider is at ${sp.metadataUrl}`);
   }
 }
 

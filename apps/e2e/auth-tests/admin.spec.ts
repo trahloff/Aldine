@@ -329,6 +329,8 @@ test.describe('account actions on the admin page', () => {
     const dialog = page.getByTestId('admin-account-dialog');
     await expect(dialog.getByTestId('admin-account-facts')).toContainText('Address confirmed');
     await expect(dialog.getByTestId('admin-account-facts')).toContainText('Signs in with a password');
+    // The sign-in log names accounts by this id only.
+    await expect(dialog.getByTestId('admin-account-id')).toHaveText(/^[\w-]{12}$/);
     await expect(dialog.getByTestId('admin-account-status')).toHaveText('Active');
     await expect(dialog.getByTestId('admin-delete')).toHaveClass(/btn--danger-quiet/);
     await page.getByTestId('admin-account-close').click();

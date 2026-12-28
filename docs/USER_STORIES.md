@@ -364,6 +364,14 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
   persists; my projects are mine.
 - **AUTH-2** — Google, GitHub, ORCID and OpenID Connect sign-in work;
   SSO-only mode hides passwords.
+- **AUTH-2a** — I sign in with my university's username and password (LDAP):
+  a wrong one is refused in words, a right one makes or finds my account, and
+  a member of the administrators' group reaches the admin page. With an Aldine
+  password I can connect the directory account. *(`signon-tests/ldap.spec.ts`,
+  against OpenLDAP; own Playwright config.)*
+- **AUTH-2b** — I sign in at my university's SAML identity provider and sign
+  out there too; an answer meant for another service or another browser is
+  refused. *(`signon-tests/saml.spec.ts`, against Keycloak.)*
 - **AUTH-3** — I request a password reset and receive a link (email transport)
   scoped to the configured public URL.
 - **AUTH-4** — Registering a password for an email that has SSO is blocked
