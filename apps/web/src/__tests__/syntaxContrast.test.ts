@@ -89,4 +89,13 @@ describe.each(Object.entries(themes))('source text in the %s theme', (_, tokens)
     }
     expect(low).toEqual([]);
   });
+
+  // the tint of a line with a problem, as the stylesheet mixes it: links in Visual lie on it as well
+  it.each([['warning', 'var(--warn-soft)'], ['error', 'var(--error-soft)']])('every token and link reaches 4.5:1 on the line of a typeset %s', (level, soft) => {
+    const share = read('app.css').match(new RegExp(`\\.cm-diag-line--${level} \\{ background: color-mix\\(in srgb, ${soft.replace(/[()]/g, '\\$&')} (\\d+)%, transparent\\); \\}`))?.[1];
+    expect(share, 'the rule in app.css').toBeDefined();
+    const [r, g, b, a] = color(soft, tokens);
+    const bg = over([r, g, b, (a * Number(share)) / 100], page);
+    expect([...syntax, 'var(--accent-text)'].map((t) => [t, ratio(color(t, tokens), bg)] as const).filter(([, v]) => v < 4.5).map(([t, v]) => `${t}: ${v.toFixed(2)}`)).toEqual([]);
+  });
 });
