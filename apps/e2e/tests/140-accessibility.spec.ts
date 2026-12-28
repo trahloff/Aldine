@@ -21,3 +21,20 @@ for (const theme of ['light', 'dark'] as const) {
     } finally { await cleanup(request, id); }
   });
 }
+
+test('the project\'s name is the heading of its page, and both skip links lead to a pane', async ({ page, request }) => {
+  const id = await createProject(request, 'Heading Paper');
+  try {
+    await openProject(page, id);
+    const h1 = page.getByRole('heading', { level: 1 });
+    await expect(h1).toHaveCount(1);
+    await expect(h1).toHaveText('Heading Paper');
+    // still the field that renames the project
+    await expect(h1.getByRole('textbox', { name: 'Project name' })).toBeVisible();
+    for (const link of ['skip-to-editor', 'skip-to-pdf']) {
+      const target = (await page.getByTestId(link).getAttribute('href'))!;
+      await expect(page.locator(target)).toHaveCount(1);
+    }
+    expect(await found(new AxeBuilder({ page }).withRules(['page-has-heading-one', 'skip-link']))).toEqual([]);
+  } finally { await cleanup(request, id); }
+});

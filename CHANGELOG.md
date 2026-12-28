@@ -785,6 +785,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - The shortcut on the chosen row of the command palette has enough contrast.
 - The command in **Connect Claude** can be scrolled with the keyboard in every
   browser.
+- For screen readers: the project's name is the heading of the editor's page,
+  and **Skip to PDF** leads to the PDF.
 
 ## [1.28.1] — 2026-12-22
 

@@ -1590,6 +1590,8 @@ a.settings-row__value { color: var(--accent-text); }
   flex: none;
   z-index: 20;
 }
+/* the page's heading; the name in it is the box the toolbar lays out */
+.toolbar__title { display: contents; font: inherit; }
 .toolbar__name {
   font-weight: 600;
   font-size: var(--text-m);
@@ -3563,7 +3565,7 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
 .editor-shell--phone .toolbar__lead > :first-child { grid-row: 1 / span 2; }
 .editor-shell--phone .toolbar__lead > .branch { grid-column: 3; grid-row: 1 / span 2; }
 .editor-shell--phone .toolbar__name { grid-column: 2; grid-row: 1 / span 2; justify-self: start; max-width: 100%; font-size: var(--text-l); line-height: var(--lh-l); }
-.editor-shell--phone .toolbar__name:has(+ .toolbar__branch-line) { grid-row: 1; padding-top: 0; padding-bottom: 0; }
+.editor-shell--phone .toolbar__title:has(+ .toolbar__branch-line) .toolbar__name { grid-row: 1; padding-top: 0; padding-bottom: 0; }
 .editor-shell--phone .toolbar .branch-pill { display: none; }
 .toolbar__branch-line { grid-column: 2; grid-row: 2; min-width: 0; padding: 0 var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--text-xs); line-height: var(--lh-xs); }
 .editor-shell--phone .split__more { display: none; }
