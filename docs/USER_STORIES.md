@@ -45,6 +45,22 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
   all my projects. Tags are mine alone: someone the project is shared with
   never sees them and has their own. They stay through archive, trash and
   restore and go when the project is deleted for good.
+- **PROJ-9** [auth] — As an administrator I move our self-hosted Overleaf with
+  `overleaf-import`. `plan` changes nothing and says what would move, what
+  cannot, and the time and disk it takes. `move` brings people (matched by
+  confirmed address), rights, files, history, labels, comments and tracked
+  changes. After a crash, or when I run it again, it brings only what is new
+  and leaves work done in Aldine as it is. What could not be read before is
+  brought once it can be, and who lost access, or their account, in Overleaf
+  meanwhile loses it here. The report compares both sides and names each
+  account here whose address has another name in Overleaf
+  ([OVERLEAF_MOVE.md](OVERLEAF_MOVE.md)). *Automated in
+  `apps/server/test/overleaf-import.test.mjs`, `overleaf-odd.test.mjs` and
+  `overleaf-reader.test.mjs`.*
+- **PROJ-10** [auth] — As an administrator I can go back: `overleaf-export`
+  writes every project as a ZIP that Overleaf takes by upload, tells what was
+  changed in Aldine from what Overleaf still has, and lists what a ZIP cannot
+  carry. *Automated in `apps/server/test/overleaf-export.test.mjs`.*
 
 ## Templates (TPL)
 
@@ -314,6 +330,12 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
   and says so. One whose text is gone I attach to words I select.
 - **REV-9** — Undo right after Accept takes the suggestion back and opens it
   again; my own typing stays. *(`133-comment-follow.spec.ts`)*
+- **REV-10** — A tracked change that came from Overleaf shows what it added and
+  took out. I keep it or undo it, in Comments or on its card in the text, also
+  when it emptied the file. Accepting one, by a script or an assistant, never
+  takes it out of the text. The undo key takes a Keep or an Undo back.
+  *Automated in `131-tracked-changes.spec.ts` and
+  `apps/server/test/comment-tracked.test.mjs`.*
 
 ## AI error fix (AI)
 

@@ -490,6 +490,7 @@ export interface ForMeRow {
   /** `excerpt`: the quote as it reads outside the editor. */
   comment: { id: string; branch: string; file: string; quote: string; excerpt: string; body: string; author: string; createdAt: string; assignee?: Assignee };
 }
+export interface Tracked { kind: 'insert' | 'delete' | 'replace'; undone?: true }
 export interface Comment {
   id: string;
   branch: string;
@@ -509,6 +510,8 @@ export interface Comment {
   authorId?: string;
   body: string;
   suggestion?: string;
+  /** A change that is in the text already; `suggestion` takes it back. */
+  tracked?: Tracked;
   resolved: boolean;
   createdAt: string;
   replies: CommentReply[];
@@ -1219,9 +1222,9 @@ export const api = {
   forMe: () => req<ForMeRow[]>('/api/for-me'),
   resolveComment: (id: string, cid: string, resolved: boolean) =>
     req<Comment>(`/api/projects/${id}/comments/${cid}/resolve`, { method: 'POST', body: JSON.stringify({ resolved }) }),
-  /** `suggestion`: the one on screen; another is refused. */
-  acceptSuggestion: (id: string, cid: string, branch: string, suggestion: string) =>
-    req<{ ok: boolean; /** Takes it back (undoAccept); null when nothing can. */ undo?: string | null }>(`/api/projects/${id}/comments/${cid}/accept`, { method: 'POST', signal: AbortSignal.timeout(ACCEPT_WAIT_MS), body: JSON.stringify({ branch, suggestion }) }),
+  /** `suggestion`: the one on screen; another is refused. `undo` takes a tracked change out of the text again; without it accepting one keeps it. */
+  acceptSuggestion: (id: string, cid: string, branch: string, suggestion: string, undo = false) =>
+    req<{ ok: boolean; /** Takes it back (undoAccept); null when nothing can. */ undo?: string | null }>(`/api/projects/${id}/comments/${cid}/accept`, { method: 'POST', signal: AbortSignal.timeout(ACCEPT_WAIT_MS), body: JSON.stringify({ branch, suggestion, ...(undo ? { undo } : {}) }) }),
   undoAccept: (id: string, cid: string, token: string) =>
     req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}/accept/undo`, { method: 'POST', signal: AbortSignal.timeout(ACCEPT_WAIT_MS), body: JSON.stringify({ token }) }),
   /** Puts a comment that lost its text on other words. */

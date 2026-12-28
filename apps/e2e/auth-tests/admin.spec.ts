@@ -235,6 +235,7 @@ test('signing in at /admin says nothing about access before the server has, and 
     await page.getByTestId('auth-submit').click();
   };
   await page.goto('/admin');
+  await expect(page.getByTestId('auth-email')).toBeVisible(); // the page's own first question is answered: the next one is that of the sign-in
   let answer = () => {};
   const held = new Promise<void>((r) => { answer = r; });
   await page.route('**/api/auth/me', async (route) => { await held; await route.fulfill({ status: 503, json: { error: 'busy' } }); });

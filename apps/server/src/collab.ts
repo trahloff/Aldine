@@ -10,6 +10,7 @@ import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
 import { NotUtf8Error, safeJoin, debouncePerKey, importPath, isHiddenPath, overlongName } from './util.js';
 import { replaceFileDurable } from './durable.js';
+import { TEXT_KEY, YJS_DIR, docName, savePath, snapPath, typedPath } from './docFiles.js';
 import { writeProjectFile } from './projectwrite.js';
 import { mergeBoth, mergeCutOffSave, readSaveRecord, writeSaveRecord } from './unfinishedSaves.js';
 import { beginRewrite, branchesSettled, outlivedRewrite, rewriting } from './rewriting.js';
@@ -34,9 +35,7 @@ import { captureError } from './observability.js';
  * To keep parsing unambiguous we use a `::` separator instead.
  * Doc name = `${projectId}::${branch}::${filePath}`
  */
-export function docName(projectId: string, branch: string, filePath: string): string {
-  return `${projectId}::${branch}::${filePath}`;
-}
+export { docName };
 
 export function parseDocName(name: string): { projectId: string; branch: string; filePath: string } | null {
   // Split on only the first two separators: projectId and branch never contain
@@ -52,19 +51,6 @@ export function parseDocName(name: string): { projectId: string; branch: string;
   if (!projectId || !branch || !filePath) return null;
   return { projectId, branch, filePath };
 }
-
-const TEXT_KEY = 'content';
-
-/**
- * Yjs binary snapshots (one per doc), stored OUTSIDE the git worktree so they
- * never reach git or the compiler. Reloading a doc from its snapshot preserves
- * CRDT operation identity; reseeding from plain text instead would mint fresh
- * operations that a reconnecting client's copy MERGES — duplicating the whole
- * document on every server restart/deploy. The .tex file on disk stays the
- * source of truth for git/compile; the snapshot only carries collab identity.
- */
-const YJS_DIR = path.join(config.metaRoot, 'yjs');
-const snapPath = (name: string) => path.join(YJS_DIR, crypto.createHash('sha1').update(name).digest('hex') + '.ybin');
 
 /** sha1 of the snapshot last written per loaded doc. Each write waits for
  *  the disk (milliseconds), and every flush before a typeset or commit
@@ -614,7 +600,6 @@ export async function settleForShutdown(): Promise<void> {
   try { await branchesSettled(); } finally { clearInterval(timer); }
 }
 
-const typedPath = (name: string) => snapPath(name).replace(/\.ybin$/, '.typed');
 function forgetTyped(name: string): void {
   try { fs.rmSync(typedPath(name), { force: true }); } catch { /* read again at the next start, which changes nothing */ }
 }
@@ -719,7 +704,6 @@ export function recoverTyped(project?: string): void {
   }
 }
 
-const savePath = (name: string) => snapPath(name).replace(/\.ybin$/, '.saving');
 /** Documents whose save is unfinished, with the snapshots its record speaks
  *  for: the file could not be written, or another server may still be at it. */
 const unfinished = new Map<string, string[]>();

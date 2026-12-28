@@ -13,6 +13,7 @@ import { byBlocking, isFor, isOpenDecision, waitsOn } from '../util/decisions';
 import { safeStorage } from '../util/safeStorage';
 import { draftKey, draftOvertaken, useDecisionDrafts } from '../util/decisionDrafts';
 import { replyDraft, restAfter, setReplyDraft, settleReply, useHeldReplies, useReplyDraft, type ReplyDraft } from '../util/replyDrafts';
+import { trackedText } from '../util/tracked';
 import DecisionBody from './DecisionBody';
 
 interface Props {
@@ -36,6 +37,8 @@ interface Props {
   /** Settles once the reply is saved; on a rejection the box keeps the text. */
   onReply(c: Comment, body: string, mentions?: string[]): Promise<void>;
   onAccept(c: Comment): Promise<void>;
+  /** Takes a tracked change back out of the text. */
+  onUndo?(c: Comment): Promise<void>;
   /** Puts a thread that lost its text on the words selected in the open file. */
   onAttach?(c: Comment): void;
   /** A read-only showcase: threads can be read, not answered, resolved or deleted. */
@@ -77,7 +80,7 @@ export const LOST = {
 };
 
 /** What a thread says while words of its text are not the ones it was made on. */
-const changedNote = (c: Comment) => (c.decision ? 'The text was changed since the question was asked.' : c.suggestion === undefined ? 'The text was changed since this comment was made.' : 'The text was changed since, so this suggestion can no longer be applied.');
+const changedNote = (c: Comment) => (c.tracked ? 'The text was edited since, so this change can no longer be undone here. Edit it by hand, then press Keep.' : c.decision ? 'The text was changed since the question was asked.' : c.suggestion === undefined ? 'The text was changed since this comment was made.' : 'The text was changed since, so this suggestion can no longer be applied.');
 const short = (s: string) => (s.length > 60 ? `${s.slice(0, 60)}…` : s);
 
 /** What an older comment says while its place is only the likely one. */
@@ -150,7 +153,7 @@ function ReplyBox({ autoFocus, ...reply }: ReplyProps & { autoFocus?: boolean })
   );
 }
 
-/** Resolve, or Reopen. With text in the reply box Resolve sends it first and
+/** Resolve (Keep, on a tracked change), or Reopen. With text in the reply box Resolve sends it first and
  *  says so; the thread stays open unless all of it went. */
 function ResolveButton({ onResolve, onDone, ...reply }: ReplyProps & { onResolve(c: Comment, resolved: boolean): Promise<boolean>; onDone(resolved: boolean): void }) {
   const { c } = reply;
@@ -166,15 +169,16 @@ function ResolveButton({ onResolve, onDone, ...reply }: ReplyProps & { onResolve
       if (await onResolve(c, !c.resolved)) onDone(!c.resolved);
     } finally { setGoing(null); }
   };
+  const keep = !!c.tracked && !c.resolved;
   return (
-    <button className="btn btn--text btn--small" data-testid={`resolve-${c.id}`} aria-disabled={waits || undefined} onClick={() => void press()}>
-      {c.resolved ? 'Reopen' : going === 'reply' || (body && going !== 'plain') ? 'Reply and resolve' : 'Resolve'}
+    <button className={keep ? 'btn btn--small review__accept' : 'btn btn--text btn--small'} data-testid={`${keep ? 'keep' : 'resolve'}-${c.id}`} aria-disabled={waits || undefined} onClick={() => void press()}>
+      {c.resolved ? 'Reopen' : going === 'reply' || (body && going !== 'plain') ? (keep ? 'Reply and keep' : 'Reply and resolve') : keep ? 'Keep' : 'Resolve'}
     </button>
   );
 }
 
-/** Accept closes the thread, so text in the reply box goes first here too. */
-function AcceptButton({ onAccept, ...reply }: ReplyProps & { onAccept(c: Comment): Promise<void> }) {
+/** Accept (Undo, on a tracked change) closes the thread, so text in the reply box goes first here too. */
+function AcceptButton({ onAccept, undo = false, ...reply }: ReplyProps & { onAccept(c: Comment): Promise<void>; undo?: boolean }) {
   const { c } = reply;
   const draft = useReplyDraft(threadOf(reply));
   const [going, setGoing] = useState<'reply' | 'plain' | null>(null);
@@ -188,8 +192,8 @@ function AcceptButton({ onAccept, ...reply }: ReplyProps & { onAccept(c: Comment
     } finally { setGoing(null); }
   };
   return (
-    <button className="btn btn--small review__accept" data-testid={`accept-${c.id}`} aria-disabled={waits || undefined} onClick={() => void press()}>
-      {going === 'reply' || (body && going !== 'plain') ? 'Reply and accept' : 'Accept'}
+    <button className="btn btn--small review__accept" data-testid={`${undo ? 'undo' : 'accept'}-${c.id}`} aria-disabled={waits || undefined} onClick={() => void press()}>
+      {going === 'reply' || (body && going !== 'plain') ? (undo ? 'Reply and undo' : 'Reply and accept') : undo ? 'Undo' : 'Accept'}
     </button>
   );
 }
@@ -224,7 +228,14 @@ export function partOnScreen(c: Comment): Comment | null {
   return folded ? { ...c, replies: c.replies.filter((r) => !r.answer).slice(folded) } : c;
 }
 
-export default function ReviewPanel({ projectId, comments, branch, branches, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, onAttach, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, authorId = meId, onAssign, canDecide = false, onDecide }: Props) {
+/** What a tracked change took out, struck, and what it put in. */
+function trackedView(c: Comment) {
+  const text = c.madeOn ?? c.anchor.quote ?? '';
+  const { out, put } = trackedText(c.tracked!.kind, text, c.suggestion ?? '');
+  return <>{out && <del>{out}</del>}{out && put && ' '}{put && <ins>{put}{c.madeOn === undefined && c.anchor.to - c.anchor.from > text.length ? '…' : ''}</ins>}</>;
+}
+
+export default function ReviewPanel({ projectId, comments, branch, branches, shown = true, load = 'ok', onRetry, activeFile, onReveal, onResolve, onDelete, onReply, onAccept, onUndo, onAttach, readOnly = false, readOnlyNote = 'Comments are off on this read-only showcase.', canDelete = () => true, canAccept = !readOnly, fileOrder = [], active = null, linked = null, people = [], meId, authorId = meId, onAssign, canDecide = false, onDecide }: Props) {
   // For me is kept per project by this browser, as the file tree's view is.
   const [chosen, setChosen] = useState(() => safeStorage.get(viewKey(projectId)) === 'mine');
   const mine = chosen && !!meId;
@@ -391,18 +402,19 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
     const fold = foldOf(c);
     const all = unfolded[c.id] ?? linked === c.id;
     const from = all ? 0 : fold;
+    const resolve = <ResolveButton {...reply} onResolve={onResolve} onDone={(done) => { if (done) setResolvedFrom({ id: c.id, order: [...decisions, ...open].map((x) => x.id) }); else setRefocus({ id: c.id, moved: true }); }} />;
     return (
     <div key={c.id} className={`review__item${c.resolved && !d?.answer ? ' review__item--resolved' : ''}${active?.id === c.id ? ' review__item--active' : ''}`}
-      tabIndex={-1} role="group" aria-label={d ? `Decision: ${d.question}` : `${c.suggestion !== undefined ? 'Suggestion' : 'Comment'} by ${c.author}`}
+      tabIndex={-1} role="group" aria-label={d ? `Decision: ${d.question}` : `${c.tracked ? 'Tracked change' : c.suggestion !== undefined ? 'Suggestion' : 'Comment'} by ${c.author}`}
       data-testid={`comment-${c.id}`} data-comment-card={c.id} aria-current={active?.id === c.id || undefined}>
       {d?.project ? <span className="review__file review__anchor--project">About the whole project{c.branch !== branch ? ` · asked on ${c.branch}` : ''}</span> : <button className="review__anchor" onClick={() => onReveal(c)} title={c.branch !== branch ? `Open ${c.branch} at the text` : c.lost ? LOST[c.lost] : 'Jump to the commented text'}>
         <span className="review__file">{c.branch !== branch ? `${c.branch} · ` : ''}{c.file !== activeFile || c.branch !== branch ? c.file + ' · ' : ''}</span>
-        <span className="review__quote">“{short(c.anchor.quote ?? '')}”</span>
+        <span className="review__quote">{c.tracked && !c.anchor.quote ? 'Empty file' : <>“{short(c.anchor.quote ?? '')}”</>}</span>
       </button>}
       {c.lost && !c.resolved && <div className="review__lost" data-testid={`lost-${c.id}`}>{LOST[c.lost]}</div>}
       {c.lost && !c.resolved && !d && !readOnly && onAttach && c.branch === branch && <button type="button" className="btn btn--small review__attach" data-testid={`attach-${c.id}`} onClick={() => onAttach(c)}>Attach to the selected words</button>}
       {c.changed && !c.resolved && <div className="review__lost" data-testid={`changed-${c.id}`}>{changedNote(c)}</div>}
-      {c.madeOn !== undefined && <div className="review__lost" data-testid={`made-on-${c.id}`}>First made on “{short(c.madeOn)}”.{c.suggestion !== undefined && !c.resolved ? ' The suggestion was written for that text and is not applied to these words.' : ''}</div>}
+      {c.madeOn !== undefined && <div className="review__lost" data-testid={`made-on-${c.id}`}>{c.madeOn ? <>First made on “{short(c.madeOn)}”.</> : 'First made on an empty file.'}{c.suggestion !== undefined && !c.resolved ? (c.tracked ? ' The change was made there and is not undone in these words.' : ' The suggestion was written for that text and is not applied to these words.') : ''}</div>}
       {c.guess && !c.resolved && <div className="review__lost" data-testid={`guess-${c.id}`}>{GUESS}</div>}
       {d ? (
         <DecisionBody
@@ -420,7 +432,18 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
           }}
         />
       ) : <div className="review__body"><MentionText text={c.body} mentions={c.mentions} people={people} /></div>}
-      {c.suggestion !== undefined && (
+      {c.tracked && (
+        <div className="review__suggestion" data-testid={`tracked-${c.id}`}>
+          <pre className="review__sugg-text">{trackedView(c)}</pre>
+          {c.resolved ? <div className="review__sugg-label">{c.tracked.undone ? 'Undone' : 'Kept'}</div> : !readOnly && canAccept && (
+            <div className="review__settle">
+              {resolve}
+              {!c.changed && c.madeOn === undefined && onUndo && <AcceptButton {...reply} undo onAccept={onUndo} />}
+            </div>
+          )}
+        </div>
+      )}
+      {c.suggestion !== undefined && !c.tracked && (
         <div className="review__suggestion">
           <div className="review__sugg-label">Suggested change</div>
           <pre className="review__sugg-text">{c.suggestion || '(delete)'}</pre>
@@ -463,7 +486,7 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
             {!c.resolved && !replying[c.id] && <button className="btn btn--text btn--small" data-testid={`decision-reply-${c.id}`} onClick={() => { replyTo.current = c.id; setReplying((x) => ({ ...x, [c.id]: true })); }}>Reply</button>}
             <span />
           </>
-        ) : <ResolveButton {...reply} onResolve={onResolve} onDone={(done) => { if (done) setResolvedFrom({ id: c.id, order: [...decisions, ...open].map((x) => x.id) }); else setRefocus({ id: c.id, moved: true }); }} />}
+        ) : c.tracked && (!c.resolved || c.tracked.undone) ? <span /> : resolve}
         {more().length > 0 && (
           <MenuButton className="btn btn--ghost btn--small btn--icon" label="Thread actions" ariaLabel="More actions for this thread" tip="More" placement="bottom-end" testId={`thread-more-${c.id}`} menuTestId={`thread-more-${c.id}-menu`} items={more}>
             <IconEllipsis />

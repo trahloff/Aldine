@@ -140,6 +140,12 @@ export interface Decision {
   /** Answers it replaced, oldest first. */
   earlier?: DecisionAnswer[];
 }
+/** A change that is in the text already, as Overleaf tracks them: its thread's `suggestion` takes it back. */
+export interface Tracked {
+  kind: 'insert' | 'delete' | 'replace';
+  /** It was taken back: its suggestion is not to be applied a second time. */
+  undone?: true;
+}
 export interface Comment {
   id: string;
   branch: string;
@@ -150,6 +156,7 @@ export interface Comment {
   authorId?: string;
   body: string;
   suggestion?: string;
+  tracked?: Tracked;
   resolved: boolean;
   createdAt: string;
   replies: Reply[];

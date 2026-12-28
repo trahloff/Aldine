@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { db } from './db/index.js';
 import type { Applied, Comment } from './db/types.js';
-import { importPath, queued } from './util.js';
+import { firstOf, importPath, queued } from './util.js';
 import { hashText, type Anchor } from './anchors.js';
 
 /**
@@ -18,9 +18,9 @@ export const MAX_QUOTE = 2000;
 /** Characters in a comment, a reply or a suggestion. The routes refuse
  *  longer text, so the caps below never cut what a person wrote. */
 export const MAX_COMMENT_TEXT = 20000;
-const cap = (s: string | undefined, n: number) => (s == null ? s : s.slice(0, n));
+const cap = (s: string | undefined, n: number) => (s == null ? s : firstOf(s, n));
 
-export const capped = (a: Anchor): Anchor => (a.quote.length > MAX_QUOTE ? { ...a, quote: a.quote.slice(0, MAX_QUOTE), quoteHash: hashText(a.quote) } : a);
+export const capped = (a: Anchor): Anchor => (a.quote.length > MAX_QUOTE ? { ...a, quote: firstOf(a.quote, MAX_QUOTE), quoteHash: hashText(a.quote) } : a);
 
 /** A thread as everything outside this file gets it: `applied` holds the token that takes a suggestion back, which is for who accepted it. */
 const shown = ({ applied: _, ...c }: Comment): Comment => c;
@@ -124,7 +124,7 @@ export async function updateThread(projectId: string, id: string, change: (c: Co
 
 /** The thread to accept was deleted, resolved or lost or changed its suggestion since it was read, or is attached to other words than the suggestion was written for. */
 export class NothingToAcceptError extends Error {
-  constructor(readonly why: 'gone' | 'resolved' | 'no-suggestion' | 'other-words' | 'rewritten') { super(`nothing to accept: ${why}`); }
+  constructor(readonly why: 'gone' | 'resolved' | 'no-suggestion' | 'undone' | 'other-words' | 'rewritten') { super(`nothing to accept: ${why}`); }
 }
 
 /** Threads being applied; `settled` once somebody resolves or reopens one meanwhile. */
@@ -145,6 +145,8 @@ export async function resolvedByApplying<T>(projectId: string, id: string, apply
     const thread = await updateThread(projectId, id, (c) => {
       if (c.resolved) throw new NothingToAcceptError('resolved');
       if (c.suggestion === undefined) throw new NothingToAcceptError('no-suggestion');
+      if (c.tracked?.undone) throw new NothingToAcceptError('undone');
+      if (c.tracked) c.tracked.undone = true;
       delete c.applied;
       c.resolved = true;
       applying.set(id, during); // in here: the write queued behind this one may be somebody's resolve
@@ -153,7 +155,7 @@ export async function resolvedByApplying<T>(projectId: string, id: string, apply
     try { return await apply(() => { done = true; }, thread); }
     finally {
       if (!done) {
-        await updateThread(projectId, id, (c) => { if (!during.settled) c.resolved = false; }).catch((err) => {
+        await updateThread(projectId, id, (c) => { if (!during.settled) c.resolved = false; delete c.tracked?.undone; }).catch((err) => {
           console.error(`[aldine] comments: the suggestion of thread ${id} in project ${projectId} was not applied, and the thread could not be opened again: it shows as resolved although the text is unchanged. Reopen it by hand. (${(err as Error).message})`);
           throw err;
         });
@@ -200,6 +202,7 @@ export async function reopenedByTakingBack<T>(projectId: string, id: string, tok
       // It was applied, so it was on the words it was made on, and is again.
       delete c.madeOn;
       delete c.madeOnHash;
+      delete c.tracked?.undone;
       if (anchor) c.anchor = capped(anchor);
     });
   }
@@ -218,7 +221,8 @@ export async function attachComment(projectId: string, id: string, file: string,
     delete c.applied; // it names a place in the text the thread was on
     delete c.madeOn;
     delete c.madeOnHash;
-    if (first && !isText(anchor.quote, first, hash)) { c.madeOn = first; if (hash) c.madeOnHash = hash; }
+    // of an old comment without its text nothing is known; a tracked change without one emptied its file
+    if ((first || c.tracked) && !isText(anchor.quote, first, hash)) { c.madeOn = first; if (hash) c.madeOnHash = hash; }
   });
 }
 

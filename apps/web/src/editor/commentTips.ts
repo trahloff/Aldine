@@ -4,6 +4,7 @@ import type { CommentRange } from './commentsEffect';
 import { commentRangesField } from './visual/suggestions';
 import { initials } from '../util/homeList';
 import { timeAgo } from '../util/dates';
+import { trackedText } from '../util/tracked';
 import { arrival } from './tabOut';
 
 /**
@@ -17,10 +18,11 @@ import { arrival } from './tabOut';
 const insertsAtEnd = (r: CommentRange) => r.suggestion != null && !r.resolved && !r.changed;
 
 /** The comments whose text holds `pos`, the shortest (innermost) first. An open
- *  suggestion also holds its end, where its new text is drawn. */
+ *  suggestion also holds its end, where its new text is drawn, and a tracked
+ *  change an empty file. */
 export function commentsAt(ranges: readonly CommentRange[], pos: number, docLen: number): CommentRange[] {
   return ranges
-    .filter((r) => r.from < r.to && r.to <= docLen && r.from <= pos && (pos < r.to || (pos === r.to && insertsAtEnd(r))))
+    .filter((r) => (r.from < r.to || (!!r.tracked && !docLen)) && r.to <= docLen && r.from <= pos && (pos < r.to || (pos === r.to && insertsAtEnd(r))))
     .sort((a, b) => (a.to - a.from) - (b.to - b.from));
 }
 
@@ -67,17 +69,30 @@ function glyph(d: string): SVGSVGElement {
 }
 const CHECK = 'M2.5 6.25 5 8.75l4.5-5.5';
 const CROSS = 'M3 3l6 6M9 3 3 9';
+const BACK = 'M4.5 2.5 2 5l2.5 2.5M2 5h5a2.5 2.5 0 0 1 0 5H5';
 
 /** Accepting or dismissing a suggestion goes the way Review's buttons go (Editor.tsx listens). */
-function suggestionButton(r: CommentRange, action: 'accept' | 'resolve'): HTMLButtonElement {
+const ACTS = {
+  accept: { label: (r: CommentRange) => `Accept suggestion: ${r.suggestion}`, tip: 'Accept', icon: CHECK },
+  resolve: { label: () => 'Dismiss suggestion', tip: 'Dismiss', icon: CROSS },
+  keep: { label: () => 'Keep this change', tip: 'Keep', icon: CHECK },
+  undo: { label: () => 'Undo this change', tip: 'Undo', icon: BACK },
+};
+export type SuggestionAction = keyof typeof ACTS;
+/** The buttons on a comment's card. What was made for other words is not put into the text. */
+export function actionsOf(r: CommentRange): SuggestionAction[] {
+  if (r.suggestion == null || r.resolved) return [];
+  if (r.tracked) return !r.canAccept ? [] : r.changed ? ['keep'] : ['keep', 'undo'];
+  return [...(r.canAccept && !r.changed ? ['accept' as const] : []), ...(r.canDismiss ? ['resolve' as const] : [])];
+}
+function suggestionButton(r: CommentRange, action: SuggestionAction): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = `cm-comment-tip__act cm-comment-tip__act--${action}`;
-  const label = action === 'accept' ? `Accept suggestion: ${r.suggestion}` : 'Dismiss suggestion';
-  b.setAttribute('aria-label', label);
-  b.dataset.tip = action === 'accept' ? 'Accept' : 'Dismiss';
+  b.className = `cm-comment-tip__act cm-comment-tip__act--${action === 'keep' ? 'accept' : action}`;
+  b.setAttribute('aria-label', ACTS[action].label(r));
+  b.dataset.tip = ACTS[action].tip;
   b.dataset.testid = `vis-suggest-${action}`;
-  b.append(glyph(action === 'accept' ? CHECK : CROSS));
+  b.append(glyph(ACTS[action].icon));
   // mousedown would move the caret out of the suggestion before the click lands
   b.addEventListener('mousedown', (e) => e.preventDefault());
   b.addEventListener('click', (e) => {
@@ -109,11 +124,11 @@ function card(r: CommentRange, text: string, onOpen: (id: string) => void): HTML
     meta.textContent = extra;
     head.append(meta);
   }
-  if (r.suggestion != null && !r.resolved && (r.canAccept || r.canDismiss)) {
+  const can = actionsOf(r);
+  if (can.length) {
     const acts = document.createElement('span');
     acts.className = 'cm-comment-tip__acts';
-    if (r.canAccept && !r.changed) acts.append(suggestionButton(r, 'accept'));
-    if (r.canDismiss) acts.append(suggestionButton(r, 'resolve'));
+    acts.append(...can.map((a) => suggestionButton(r, a)));
     head.append(acts);
   }
   box.append(head);
@@ -123,7 +138,18 @@ function card(r: CommentRange, text: string, onOpen: (id: string) => void): HTML
     body.textContent = r.body;
     box.append(body);
   }
-  if (r.suggestion !== undefined) {
+  if (r.tracked) {
+    const { out, put } = trackedText(r.tracked.kind, r.changed ? r.quote ?? text : text, r.suggestion ?? '');
+    const sugg = document.createElement('div');
+    sugg.className = 'cm-comment-tip__suggestion';
+    for (const [tag, s] of [['del', out], ['ins', put]] as const) {
+      if (!s) continue;
+      const el = document.createElement(tag);
+      el.textContent = s;
+      sugg.append(...(sugg.childNodes.length ? [' '] : []), el);
+    }
+    box.append(sugg);
+  } else if (r.suggestion !== undefined) {
     const sugg = document.createElement('div');
     sugg.className = 'cm-comment-tip__suggestion';
     const del = document.createElement('del');
@@ -163,7 +189,7 @@ function card(r: CommentRange, text: string, onOpen: (id: string) => void): HTML
 function cardLabel(list: CommentRange[]): string {
   if (list.length > 1) return `${list.length} comments`;
   const r = list[0];
-  return `${r.suggestion != null ? 'Suggestion' : 'Comment'} by ${r.author || 'someone'}`;
+  return `${r.tracked ? 'Tracked change' : r.suggestion != null ? 'Suggestion' : 'Comment'} by ${r.author || 'someone'}`;
 }
 
 /** A card's create, kept while what the card says is unchanged (see commentTips). */
@@ -171,7 +197,7 @@ type CardCache = { key: string; create: Tooltip['create'] } | null;
 
 function tooltipFor(state: EditorState, list: CommentRange[], onOpen: (id: string) => void, testId: string, cache?: { current: CardCache }): Tooltip {
   const first = list[0];
-  const key = JSON.stringify(list.map((r) => [r.id, r.author, r.body, r.suggestion, r.resolved, r.replies, r.at, r.canAccept, r.canDismiss, r.changed, state.sliceDoc(r.from, r.to)]));
+  const key = JSON.stringify(list.map((r) => [r.id, r.author, r.body, r.suggestion, r.tracked, r.resolved, r.replies, r.at, r.canAccept, r.canDismiss, r.changed, state.sliceDoc(r.from, r.to)]));
   if (cache?.current?.key === key) return { pos: first.from, end: first.to, above: true, create: cache.current.create };
   const tip: Tooltip = {
     pos: first.from,
@@ -234,7 +260,7 @@ export function commentTips(onOpen: (id: string) => void, onCaret: (id: string |
         return true;
       },
     }, {
-      // into the caret's card: Accept on a suggestion, else Open in Review. Never Dismiss, which Enter would press.
+      // into the caret's card: Accept on a suggestion, Keep on a tracked change, else Open in Review. Never Dismiss, which Enter would press.
       key: 'Alt-Enter',
       run: (view) => {
         if (!commentAtCaret(view.state)) return false;

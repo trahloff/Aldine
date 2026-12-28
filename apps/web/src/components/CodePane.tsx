@@ -196,7 +196,8 @@ export interface CodePaneHandle {
  *  Each carries its comment's id, which editor/commentTips and the tests read. */
 const commentMark = (r: CommentRange) => Decoration.mark({
   // an open suggestion is drawn as the edit it proposes, not as a comment (suggestions.ts, app.css)
-  class: (r.guess || r.changed) && !r.resolved ? 'cm-comment-range cm-comment-range--guess' : r.resolved ? 'cm-comment-range cm-comment-resolved' : r.suggestion != null ? 'cm-comment-range cm-comment-range--suggestion' : 'cm-comment-range',
+  // a tracked change is in the text already: what it added is marked, never struck
+  class: r.tracked && !r.resolved && !r.guess && !r.changed ? `cm-comment-range${r.tracked.kind === 'delete' ? '' : ' cm-comment-range--added'}` : (r.guess || r.changed) && !r.resolved ? 'cm-comment-range cm-comment-range--guess' : r.resolved ? 'cm-comment-range cm-comment-resolved' : r.suggestion != null ? 'cm-comment-range cm-comment-range--suggestion' : 'cm-comment-range',
   attributes: { 'data-comment-id': r.id },
 });
 const commentField = StateField.define<DecorationSet>({

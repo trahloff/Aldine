@@ -420,7 +420,7 @@ export async function writeExport(u: auth.PublicUser, zip: ZipStream, author?: g
   for (const meta of reachable) {
     for (const c of await db().loadComments(meta.id)) {
       if (c.authorId === u.id) {
-        comments.push({ projectId: meta.id, branch: c.branch, file: c.file, createdAt: c.createdAt, body: c.body, ...(c.suggestion !== undefined ? { suggestion: c.suggestion } : {}), resolved: c.resolved });
+        comments.push({ projectId: meta.id, branch: c.branch, file: c.file, createdAt: c.createdAt, body: c.body, ...(c.suggestion !== undefined ? { suggestion: c.suggestion } : {}), ...(c.tracked ? { tracked: c.tracked } : {}), resolved: c.resolved });
       }
       for (const r of c.replies) {
         if (r.authorId === u.id) comments.push({ projectId: meta.id, branch: c.branch, file: c.file, createdAt: r.createdAt, body: r.body, replyTo: c.id });

@@ -209,7 +209,7 @@ export const NAME_MAX = 100;
  *  NAME_MAX UTF-16 units, never ending in half a surrogate pair. Every user
  *  write on the JSON datastore serialises every account, so the length is
  *  bounded here rather than by the request body limit. */
-function cleanName(name: unknown): string {
+export function cleanName(name: unknown): string {
   if (typeof name !== 'string') return '';
   return name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, NAME_MAX).replace(/[\ud800-\udbff]$/, '').trim();
 }

@@ -337,3 +337,6 @@ export function queued<T>(queue: Map<string, Promise<void>>, key: string, fn: ()
   void tail.then(() => { if (queue.get(key) === tail) queue.delete(key); });
   return run;
 }
+
+/** The first `max` UTF-16 units of `s`, or one less where that would halve a character. */
+export const firstOf = (s: string, max: number): string => s.slice(0, s.length > max && /[\ud800-\udbff]/.test(s.charAt(max - 1)) ? max - 1 : max);

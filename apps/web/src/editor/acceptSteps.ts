@@ -6,7 +6,8 @@ import type * as Y from 'yjs';
  * and no undo history here holds it. This keeps the order: which came later,
  * the last edit made here or the last Accept. An Accept's turn is taken by
  * asking the server, which gives the text back only while it stands as it was
- * put in; everything else stays the undo history's own.
+ * put in; everything else stays the undo history's own. Keeping or undoing a
+ * tracked change is such a step too.
  */
 export type Direction = 'undo' | 'redo';
 type Manager = Pick<Y.UndoManager, 'undoStack' | 'redoStack' | 'redoing' | 'stopCapturing' | 'clear' | 'on'>;
@@ -16,6 +17,8 @@ export interface AcceptStep {
   readonly scope: string;
   readonly thread: string;
   readonly suggestion: string;
+  /** What was done with it when it is a tracked change; without it, an accepted suggestion. */
+  readonly tracked?: 'keep' | 'undo';
   /** Its file by the name it has now. */
   file(): string;
   /** The server's word for taking it back; null when it has none. */
@@ -65,7 +68,7 @@ export function acceptSteps() {
       m.on('stack-item-updated', onEdit); // typing soon after typing joins the step before
     },
     /** An Accept was asked for. What is typed from here on is a step of its own, after it. */
-    begin(s: Pick<AcceptStep, 'scope' | 'thread' | 'suggestion' | 'file' | 'pane'>): AcceptStep {
+    begin(s: Pick<AcceptStep, 'scope' | 'thread' | 'suggestion' | 'tracked' | 'file' | 'pane'>): AcceptStep {
       s.pane?.stopCapturing();
       const step: AcceptStep = { ...s, token: null, state: 'accepting', at: ++clock, pressed: null };
       drop((x) => x.scope === s.scope && x.thread === s.thread);

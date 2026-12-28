@@ -90,13 +90,22 @@ export const isCertain = (at: Place): at is { from: number; to: number; partial?
 
 export const ALREADY_RESOLVED = 'This suggestion was already applied, or its thread was resolved. Nothing was changed; reopen the thread to apply it.';
 
-export const MADE_FOR_OTHER_WORDS = 'This suggestion was written for other words than the ones its comment is attached to now, so nothing was applied.';
+/** Why the suggestion of a thread that was attached to other words is not applied to them, or a tracked change not undone there. */
+export const madeForOtherWords = (tracked = false): string => (tracked
+  ? 'This change was made in other words than the ones it is attached to now, so nothing was undone.'
+  : 'This suggestion was written for other words than the ones its comment is attached to now, so nothing was applied.');
 
 /** The same in one word, for a client. */
 export const whyNot = (at: Place): 'gone' | 'unclear' | 'long' | 'old' => ('lost' in at ? at.lost : at.changed ? 'gone' : at.partial ? 'long' : 'old');
 
-/** Why a suggestion was not applied, for people and assistants. */
-export function notApplied(at: Place): string {
+export const ALREADY_UNDONE = 'This change was already undone. Nothing was changed.';
+
+/** Why a suggestion was not applied, or a tracked change not undone, for people and assistants. */
+export function notApplied(at: Place, tracked = false): string {
+  if (tracked) {
+    return whyNot(at) === 'gone' ? 'The text of this change was edited or deleted since, so nothing was undone.'
+      : 'It cannot be told for certain where the text of this change is now, so nothing was undone.';
+  }
   if (!('lost' in at)) {
     if (at.changed) return 'The commented text was changed since the suggestion was made, so nothing was applied.';
     return at.partial ? `The commented text is longer than ${MAX_QUOTE.toLocaleString('en-US')} characters and only its start was kept, so nothing was applied.`
@@ -134,6 +143,7 @@ export function anchorFrom(projectId: string, branch: string, file: string, sent
         from, to, quote, before: sent.before, after: sent.after,
         ...(typeof sent.twin === 'number' && sent.twin >= 0 && sent.twin <= 1 ? { twin: sent.twin } : {}),
         ...(Array.isArray(rows) && rows.length === 2 && rows.every((n) => Number.isSafeInteger(n) && n >= 0) ? { repeats: [rows[0], rows[1]] as [number, number] } : {}),
+        ...(sent.alone === true ? { alone: true as const } : {}),
         ...(typeof sent.textHash === 'string' ? { textHash: sent.textHash } : {}),
         ...(start && end ? { start, end } : {}),
       });
@@ -161,6 +171,6 @@ export function appliedAt(projectId: string, branch: string, file: string, from:
     return anchor && { anchor: capped(anchor), was };
   }
   const left = Math.min(from, 1), right = Math.min((commentText(projectId, branch, file)?.text.length ?? 0) - from, 1);
-  const anchor = left + right > 0 ? anchorAt(projectId, branch, file, from - left, from + right) : null;
+  const anchor = anchorAt(projectId, branch, file, from - left, from + right);
   return anchor && { anchor, gap: left, was };
 }

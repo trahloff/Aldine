@@ -33,6 +33,8 @@ export interface Anchor {
   after?: string;
   /** How well the most similar other place matched then, 0 to 1. */
   twin?: number;
+  /** No other place would have the text of `before` and `after` around it if this one were deleted. */
+  alone?: true;
   /** Hash of the whole file's text then: unchanged, the offsets hold. */
   textHash?: string;
   /** Lines right above and below that repeated the commented ones. After a pull
@@ -88,17 +90,12 @@ let hashed = { text: '', hash: hashText('') };
 /** Every comment of a file asks for the same text's hash. */
 const fileHash = (text: string) => (hashed.text === text ? hashed : (hashed = { text, hash: hashText(text) })).hash;
 
-type Token = { t: string; w: number };
-/** One side of a place in the text: where in it each token stands. */
-type Side = { seen: Map<string, number[]>; length: number };
-function side(ts: Token[]): Side {
-  const seen = new Map<string, number[]>();
-  ts.forEach((y, j) => { const at = seen.get(y.t); if (at) at.push(j); else seen.set(y.t, [j]); });
-  return { seen, length: ts.length };
-}
+type Token = { t: string; next: string; w: number };
+/** One side of a place in the text: its tokens outwards, by Words.id. */
+type Side = Int32Array;
 /** What the comments of one text have in common, read once for all of them. */
-interface Shared { found: Map<string, number[]>; before: Map<number, Side>; after: Map<number, Side> }
-const shared = (): Shared => ({ found: new Map(), before: new Map(), after: new Map() });
+interface Shared { found: Map<string, number[]>; before: Map<number, Side>; after: Map<number, Side>; words: Words }
+const shared = (text: string): Shared => ({ found: new Map(), before: new Map(), after: new Map(), words: words(text) });
 function kept<K, V>(m: Map<K, V>, k: K, make: () => V): V {
   let v = m.get(k);
   if (v === undefined) m.set(k, v = make());
@@ -111,20 +108,95 @@ function tokens(side: string, backwards: boolean): Token[] {
   const out: Token[] = [];
   for (const m of side.matchAll(WORDS)) {
     const away = backwards ? side.length - m.index - m[0].length : m.index;
-    out.push({ t: m[0], w: m[0].length / (1 + away / HALF) });
+    out.push({ t: m[0], next: '', w: m[0].length / (1 + away / HALF) });
   }
   if (backwards) out.reverse();
   // Compared in pairs: single common words line up in any two texts.
-  return out.map((x, i) => ({ t: `${x.t} ${out[i + 1]?.t ?? ''}`, w: x.w }));
+  out.forEach((x, i) => { x.next = out[i + 1]?.t ?? ''; });
+  return out;
 }
 const weight = (ts: Token[]) => ts.reduce((n, x) => n + x.w, 0);
 
+/** The tokens of a text, read a block at a time and only where a place is. */
+interface Words {
+  id(token: string): number;
+  /** tokens(text.slice(from, to), backwards) */
+  side(from: number, to: number, backwards: boolean): Side;
+}
+const BLOCK = 256;
+const high = (c: number) => c >= 0xd800 && c < 0xdc00;
+const low = (c: number) => c >= 0xdc00 && c < 0xe000;
+function words(text: string): Words {
+  const ids = new Map<string, number>([['', 0]]);
+  const id = (w: string) => { let n = ids.get(w); if (n === undefined) ids.set(w, n = ids.size); return n; };
+  /** Whether `i` is between the halves of one character. */
+  const halved = (i: number) => i > 0 && i < text.length && low(text.charCodeAt(i)) && high(text.charCodeAt(i - 1));
+  /** The end of the word that goes on at `i` from before it, at most `most` characters on; `i` when none does. */
+  const rest = (i: number, most: number) => {
+    if (i <= 0 || i >= text.length || !/[\p{L}\p{N}]$/u.test(text.slice(halved(i - 1) ? i - 2 : i - 1, i))) return i;
+    return i + (/^[\p{L}\p{N}]+/u.exec(text.slice(i, i + most))?.[0].length ?? 0);
+  };
+  /** Start, end and id of each token that starts in a block. */
+  const blocks = new Map<number, number[]>();
+  const block = (n: number) => kept(blocks, n, () => {
+    const out: number[] = [];
+    const first = n * BLOCK + (halved(n * BLOCK) ? 1 : 0);
+    WORDS.lastIndex = rest(first, BLOCK + 2);
+    for (let m; WORDS.lastIndex < (n + 1) * BLOCK && (m = WORDS.exec(text)) && m.index < (n + 1) * BLOCK;) out.push(m.index, m.index + m[0].length, id(m[0]));
+    WORDS.lastIndex = 0;
+    return out;
+  });
+  const within = (from: number, to: number): number[] => {
+    if (halved(from) || halved(to)) return tokens(text.slice(from, to), false).map((x) => id(x.t));
+    const out: number[] = [];
+    const cut = rest(from, to - from);
+    if (cut > from) out.push(id(text.slice(from, cut)));
+    for (let n = Math.floor(from / BLOCK); n * BLOCK < to; n++) {
+      const b = block(n);
+      for (let i = 0; i < b.length && b[i] < to; i += 3) if (b[i] >= from) out.push(b[i + 1] > to ? id(text.slice(b[i], to)) : b[i + 2]);
+    }
+    return out;
+  };
+  return {
+    id,
+    side: (from, to, backwards) => {
+      const w = within(from, to);
+      return new Int32Array(backwards ? w.reverse() : w);
+    },
+  };
+}
+
+/** A comment's own context, for comparing it with one place after the other. A slot is a pair of tokens. */
+interface Context { list: Array<{ slot: number; w: number }>; slots: number; /** For a token: each that follows it, and their slot. */ after: Map<number, number[]> }
+function context(ts: Token[], { id }: Words): Context {
+  const after = new Map<number, number[]>();
+  let slots = 0;
+  const slot = (x: Token) => {
+    const next = id(x.next), to = kept(after, id(x.t), () => []);
+    for (let i = 0; i < to.length; i += 2) if (to[i] === next) return to[i + 1];
+    to.push(next, slots);
+    return slots++;
+  };
+  return { list: ts.map((x) => ({ slot: slot(x), w: x.w })), slots, after };
+}
+
 /** The weight of `a`'s tokens found in `b` in the same order. */
-function common(a: Token[], { seen, length }: Side): number {
+function common(a: Context, b: Side): number {
+  const { length } = b;
+  /** Where in `b` each of `a`'s pairs stands. */
+  const seen = new Array<number[] | undefined>(a.slots).fill(undefined);
+  let any = false;
+  for (let j = 0; j < length; j++) {
+    const to = a.after.get(b[j]);
+    if (!to) continue;
+    const next = j + 1 < length ? b[j + 1] : 0;
+    for (let i = 0; i < to.length; i += 2) if (to[i] === next) { (seen[to[i + 1]] ??= []).push(j); any = true; break; }
+  }
+  if (!any) return 0;
   // best[j]: the most weight of a's tokens so far that end at or before b[j]
   const best = new Float64Array(length + 1);
-  for (const x of a) {
-    const at = seen.get(x.t);
+  for (const x of a.list) {
+    const at = seen[x.slot];
     if (!at) continue;
     for (let n = at.length - 1; n >= 0; n--) {
       const j = at[n];
@@ -135,14 +207,15 @@ function common(a: Token[], { seen, length }: Side): number {
   return best[length];
 }
 
-const units = (s: string, re: RegExp): Token[] => Array.from(s.matchAll(re), ([t]) => ({ t, w: t.length }));
+const units = (s: string, re: RegExp): Token[] => Array.from(s.matchAll(re), ([t]) => ({ t, next: '', w: t.length }));
 
 /** Whether `now` still is the text `quote`, with words of it changed. A `cut` quote is only the start of its text. */
 function isEdited(quote: string, now: string, cut: boolean): boolean {
   if (now.length > 3 * quote.length + 100 && !cut) return false;
   const kept = (re: RegExp, least: number) => {
-    const was = units(quote, re), is = units(cut ? now.slice(0, 2 * quote.length) : now, re);
-    return common(was, side(is)) >= least * (re === LETTERS ? Math.max(weight(was), weight(is)) : weight(was));
+    const was = units(quote, re), is = units(cut ? now.slice(0, 2 * quote.length) : now, re), all = words('');
+    // each on its own, not in pairs: nothing follows any of them
+    return common(context(was, all), Int32Array.from(is.flatMap((x) => [all.id(x.t), 0]))) >= least * (re === LETTERS ? Math.max(weight(was), weight(is)) : weight(was));
   };
   if (!quote.trim() || !now.trim()) return false;
   return kept(WORDS, SAME_WORDS) || (quote.length <= SHORT && now.length <= SHORT && kept(LETTERS, SAME_LETTERS));
@@ -161,6 +234,12 @@ function isQuote(text: string, a: Anchor, i: number): boolean {
   const len = a.to - a.from;
   return len === a.quote.length || (!!a.quoteHash && hashText(text.slice(i, i + len)) === a.quoteHash);
 }
+
+/** Whether the shorter of two texts is the end (or the start) of the other. */
+const alike = (a: string, b: string, ends: boolean): boolean => (a.length > b.length ? alike(b, a, ends) : ends ? b.endsWith(a) : b.startsWith(a));
+
+/** Whether `known`, a stretch of the old text that may be cut off, starts (or ends) with `now`, as far as it is known. */
+const reads = (known: string, now: string, cut: boolean, ends: boolean): boolean => (cut || known.length >= now.length) && alike(known, now, ends);
 
 interface Spot { from: number; to: number; has: boolean; score: number }
 
@@ -205,6 +284,12 @@ function spots(text: string, a: Anchor, before: string, after: string, use: Shar
     probe(b, b.length + d, true);
     probe(after.slice(d, d + PROBE), -d, false);
   }
+  // Nothing was taken out of the middle of the quote where it stands, however
+  // well the text around it fits: only where what comes before and after the
+  // comment would read as the quote there can another one have stood.
+  for (const h of bare) for (let n = first(h - len); n < at.length && at[n] <= h; n++) {
+    if (!alike(before, text.slice(at[n], h), true) || !alike(after, text.slice(h, at[n] + len), false)) { bare.delete(h); break; }
+  }
   if (at.length <= MAX_SCORED) at.forEach((i) => chosen.add(i));
   else {
     const run = (i: number) => {
@@ -217,8 +302,9 @@ function spots(text: string, a: Anchor, before: string, after: string, use: Shar
   }
   const b = tokens(before, true), f = tokens(after, false);
   const total = weight(b) + weight(f);
+  const above = context(b, use.words), below = context(f, use.words);
   const score = (from: number, to: number) => (total === 0 ? 1
-    : (common(b, kept(use.before, from, () => side(tokens(text.slice(Math.max(0, from - 2 * CONTEXT), from), true)))) + common(f, kept(use.after, to, () => side(tokens(text.slice(to, to + 2 * CONTEXT), false))))) / total);
+    : (common(above, kept(use.before, from, () => use.words.side(Math.max(0, from - 2 * CONTEXT), from, true))) + common(below, kept(use.after, to, () => use.words.side(to, Math.min(text.length, to + 2 * CONTEXT), false)))) / total);
   return [
     ...[...chosen].map((i) => ({ from: i, to: i + len, has: true, score: score(i, i + len) })),
     ...[...bare].map((i) => ({ from: i, to: i, has: false, score: score(i, i) })),
@@ -290,29 +376,85 @@ export function trail(ytext: Y.Text, a: Anchor, starts = itemStarts(ytext)): Tra
 }
 
 /** The anchor of text[from, to), with what finds it again. */
-export function makeAnchor(text: string, from: number, to: number, use = shared()): Anchor {
+export function makeAnchor(text: string, from: number, to: number, use = shared(text)): Anchor {
   const a: Anchor = { from, to, quote: text.slice(from, to), before: text.slice(Math.max(0, from - CONTEXT), from), after: text.slice(to, to + CONTEXT) };
   const twin = spots(text, a, a.before!, a.after!, use).reduce((n, s) => (s.from === from && s.has ? n : Math.max(n, s.score)), 0);
-  return { ...a, twin: Math.round(twin * 1000) / 1000, repeats: repeats(text, from, to), textHash: fileHash(text) };
+  const others = kept(use.found, a.quote, () => occurrences(text, a.quote)).filter((i) => i !== from);
+  // One further up would have this one's surroundings once this one is deleted, had it the same text before it; one further down, after it.
+  const alone = !others.some((i) => (i < from ? text.endsWith(a.before!, i) : text.startsWith(a.after!, i + to - from)));
+  return { ...a, twin: Math.round(twin * 1000) / 1000, ...(alone ? { alone } : {}), repeats: repeats(text, from, to), textHash: fileHash(text) };
+}
+
+/** The lines text[from, to) is on: where they start and end. */
+function linesOf(text: string, from: number, to: number): [number, number] {
+  // the line breaks at the ends of what was commented on belong to no further line
+  const blank = !text.slice(from, to).trim();
+  while (to > from && text[to - 1] === '\n') to--;
+  if (!blank) while (text[from] === '\n') from++;
+  const nl = text.indexOf('\n', to);
+  return [text.lastIndexOf('\n', from - 1) + 1, nl === -1 ? text.length : nl];
 }
 
 /** How many lines right above and right below the lines of text[from, to) repeat them. */
 function repeats(text: string, from: number, to: number): [number, number] {
-  // the line breaks at the ends of what was commented on belong to no further line
-  if (text.slice(from, to).trim()) {
-    while (text[to - 1] === '\n') to--;
-    while (text[from] === '\n') from++;
-  }
-  const start = text.lastIndexOf('\n', from - 1) + 1;
-  const nl = text.indexOf('\n', to);
-  const lines = text.slice(start, nl === -1 ? text.length : nl);
+  const [start, end] = linesOf(text, from, to);
+  const lines = text.slice(start, end);
   const step = lines.length + 1;
+  // after the last line break is no further empty line
+  const ends = lines ? [undefined, '\n'] : ['\n'];
   let above = 0, below = 0;
   while (start - step * (above + 1) >= 0 && text.startsWith(`${lines}\n`, start - step * (above + 1))
     && (start === step * (above + 1) || text[start - step * (above + 1) - 1] === '\n')) above++;
   while (text.startsWith(`\n${lines}`, start + lines.length + step * below)
-    && [undefined, '\n'].includes(text[start + lines.length + step * (below + 1)])) below++;
+    && ends.includes(text[start + lines.length + step * (below + 1)])) below++;
   return [above, below];
+}
+
+/** Whether the lines of the anchor at `at`, which repeated each other, still stand one for one between
+ *  the same two lines, with words of them changed: then each is the one it was. None came or went. */
+function sameRow(text: string, a: Anchor, at: number, [above, below]: [number, number]): boolean {
+  if (!above && !below) return false;
+  const { before = '', after = '', quote } = a;
+  if (a.to - a.from !== quote.length) return false;
+  const old = before + quote + after;
+  const [start, end] = linesOf(old, before.length, before.length + quote.length);
+  const [nowStart, nowEnd] = linesOf(text, at, at + quote.length);
+  const lines = old.slice(start, end), step = lines.length + 1, rows = lines.split('\n').length;
+  const top = start - step * above, bottom = end + step * below;
+  // what stood around them has to be known, or to be the file's edge
+  if (top < 0 || bottom > old.length || (!top && before.length === CONTEXT) || (bottom === old.length && after.length === CONTEXT)) return false;
+  const copies: string[] = [text.slice(nowStart, nowEnd)];
+  /** Where each row below ends and each above starts, the nearest first. */
+  const ends = [nowEnd], starts = [nowStart];
+  let up = nowStart, down = nowEnd;
+  for (let n = 0; n < above; n++) {
+    const was = up;
+    for (let r = 0; r < rows; r++) { if (!up) return false; up = text.lastIndexOf('\n', up - 2) + 1; }
+    copies.push(text.slice(up, was - 1));
+    starts.push(up);
+  }
+  for (let n = 0; n < below; n++) {
+    const was = down;
+    for (let r = 0; r < rows; r++) { if (down >= text.length) return false; const nl = text.indexOf('\n', down + 1); down = nl === -1 ? text.length : nl; }
+    copies.push(text.slice(was + 1, down));
+    ends.push(down);
+  }
+  if (top > 0 !== up > 0 || bottom < old.length !== down < text.length) return false;
+  // text typed at the edge of the commented lines may stand on the line beside them
+  const over = top > 0 ? old.slice(top > 1 ? old.lastIndexOf('\n', top - 2) + 1 : 0, top - 1) : '';
+  const under = old.slice(bottom + 1, (old.indexOf('\n', bottom + 1) + 1 || old.length + 1) - 1);
+  const nowOver = up > 0 ? text.slice(up > 1 ? text.lastIndexOf('\n', up - 2) + 1 : 0, up - 1) : '';
+  const nowUnder = text.slice(down + 1, (text.indexOf('\n', down + 1) + 1 || text.length + 1) - 1);
+  // Where rows went, what stood past them moved up to them, and reads as rows that were changed.
+  const past = old.slice(bottom), ahead = old.slice(0, top);
+  const nowPast = down + 1 + nowUnder.length, nowBefore = up - 1 - nowOver.length;
+  if (bottom < old.length && ends.slice(0, -1).some((i) => reads(past, text.slice(i, nowPast), after.length === CONTEXT, false))) return false;
+  if (top > 0 && starts.slice(0, -1).some((i) => reads(ahead, text.slice(nowBefore, i), before.length === CONTEXT, true))) return false;
+  // A line longer than what is kept of it is compared as far as it is known.
+  const cutOver = before.length === CONTEXT && !old.slice(0, top - 1).includes('\n') && over.length >= PROBE;
+  const cutUnder = after.length === CONTEXT && !old.includes('\n', bottom + 1) && under.length >= PROBE;
+  const beside = (then: string, now: string, meets: boolean) => then === now || (!!then.trim() && meets);
+  return beside(over, nowOver, nowOver.startsWith(over) || (cutOver && nowOver.endsWith(over))) && beside(under, nowUnder, nowUnder.endsWith(under) || (cutUnder && nowUnder.startsWith(under))) && (!lines.trim() || copies.every((c) => isEdited(lines, c, false)));
 }
 
 /** Where the comments of one text are. Holds what it read of the text and its history, so it serves one state of both. */
@@ -327,13 +469,14 @@ export interface Locator {
 
 /** `history` gives the document that holds `text`, and is asked only when the text alone does not settle it. */
 export function locator(text: string, history: () => Y.Text | null = () => null): Locator {
-  const use = shared();
+  const use = shared(text);
   let ytext: Y.Text | null | undefined;
   let starts: Map<Y.Item, number>;
-  const settle = (a: Anchor, from: number): Place => {
+  /** `held`: the history itself names the place. Without it, two copies may have changed places. */
+  const settle = (a: Anchor, from: number, held = false): Place => {
     const len = a.to - a.from;
     const now = repeats(text, from, from + len), then = a.repeats ?? now;
-    return now[0] === then[0] && now[1] === then[1] ? { from, to: from + len } : { lost: 'unclear' };
+    return (now[0] === then[0] && now[1] === then[1]) || (held && sameRow(text, a, from, then)) ? { from, to: from + len } : { lost: 'unclear' };
   };
   const inHistory = (a: Anchor) => {
     if (!a.start || !a.end) return { known: null, held: -1 };
@@ -385,13 +528,15 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
 
   const glance = (a: Anchor): Place | null => {
     const len = a.to - a.from;
+    // an empty file has one place, and only while it is empty
+    if (!text && !a.quote && !len && a.textHash === fileHash('')) return { from: 0, to: 0 };
     if (!a.quote || len <= 0) return { lost: 'gone' };
     if (a.textHash && isQuote(text, a, a.from) && fileHash(text) === a.textHash) return { from: a.from, to: a.to };
     if (a.before === undefined || a.after === undefined || (len !== a.quote.length && !a.quoteHash)) return null;
     const { known, held } = inHistory(a);
     if (held !== -1) {
       return a.before.slice(-PROBE) === text.slice(Math.max(0, held - PROBE), held).slice(-a.before.length || PROBE)
-        && text.startsWith(a.after.slice(0, PROBE), held + len) ? settle(a, held) : null;
+        && text.startsWith(a.after.slice(0, PROBE), held + len) ? settle(a, held, true) : null;
     }
     return known && !within(a, known.lo, known.hi) ? changed(a, known) : null;
   };
@@ -417,7 +562,16 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
       // take new text for the old beside it: no other place may fit better, and
       // better than any did when the comment was made.
       const here = Math.max(all.find((s) => s.has && s.from === held)?.score ?? 0, twin + (1 - twin) * LEAD);
-      return all.some((s) => s.has && s.from !== held && s.score >= here) ? { lost: 'unclear' } : settle(a, held);
+      return all.some((s) => s.has && s.from !== held && s.score >= here) ? { lost: 'unclear' } : settle(a, held, true);
+    }
+    if (!known && a.alone) {
+      // Its neighbours may be as good as alike. The text on either side is there to the letter
+      // in one place, was in no other then, and no other place fits better than any did.
+      const most = twin + (1 - twin) * LEAD;
+      const same = all.filter((s) => s.has && text.endsWith(before, s.from) && text.startsWith(after, s.to));
+      // With only blanks between, a place without the text is no other one: the text around it is the same.
+      const beside = (s: Spot, { from, to } = same[0]) => !s.has && !text.slice(Math.min(to, s.from), Math.max(from, s.to)).trim();
+      if (same.length === 1 && !all.some((s) => s !== same[0] && s.score > most && !beside(s))) return settle(a, same[0].from);
     }
     const near = (s: Spot) => !known || (s.from < known.hi && s.to > known.lo);
     const best = all.reduce<Spot | null>((m, s) => (s.has && near(s) && (!m || s.score > m.score) ? s : m), null);
@@ -425,7 +579,7 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
     const keep = twin > 0 ? KEEP : KEEP / (1 + len / 100);
     const rival = all.reduce<Spot | null>((m, s) => (s !== best && (!m || s.score > m.score) ? s : m), null);
     if (best.score < twin + (1 - twin) * keep) return { lost: all.filter((s) => s.has).length > 1 && twin > 0 ? 'unclear' : 'gone' };
-    if (rival && best.score - rival.score < (1 - twin) * LEAD) return { lost: rival.has || twin > 0 ? 'unclear' : 'gone' };
+    if (rival && best.score - rival.score <= (1 - twin) * LEAD) return { lost: rival.has || twin > 0 ? 'unclear' : 'gone' };
     return settle(a, best.from);
   };
   return { place, glance, anchor: (from, to) => makeAnchor(text, from, to, use) };

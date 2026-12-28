@@ -48,6 +48,20 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - **Move to…** in the menu of a file or folder moves it without dragging, also
   by keyboard and on a phone. It lists the project's folders and the top
   level, and offers Undo.
+- Move a whole self-hosted Overleaf to Aldine with one command: people,
+  rights, files, history with authors and times, version labels, comments and
+  tracked changes. A dry run says what would move, what cannot, how long it
+  takes and how much disk it needs. The move goes on after a crash, a second
+  run brings only what is new, and at the end both sides are compared in a
+  report. A tracked change from Overleaf has two buttons in Comments and on
+  its card in the text: **Keep** leaves the text as it is, **Undo** takes the
+  change back. The undo key takes either of them back. It reads Overleaf 3.5
+  and later, also with its files in S3 once they are copied to a folder; from
+  older versions everything but the history comes over. Overleaf is only read.
+  Passwords do not come over;
+  people sign in with your sign-on or set a new one. A second command writes
+  every project as a ZIP that Overleaf takes by upload, with lists of what
+  does not go back ([docs/OVERLEAF_MOVE.md](docs/OVERLEAF_MOVE.md)).
 - Live pages (experimental, off): the page you are writing on changes while
   you type, also in a thesis or book of several hundred pages. The usual
   typeset still runs behind it and makes the PDF you download. New labels,
@@ -302,6 +316,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - **Typeset with XeLaTeX and a font that has these characters** changed only
   the engine when the main file was not open and had to load first. It now
   changes the preamble too.
+- A comment or suggestion on one of several passages that read alike, such as
+  entries of a bibliography, keeps its place when only its text can say where
+  it is, for example after a backup was restored without the editing history.
+  Any edit elsewhere in the file made it say that its text was changed or
+  deleted.
+- A comment on one of several equal lines in a row, such as rows of a table,
+  keeps its place when somebody writes in one of them. It said that its place is
+  not clear any more.
+- A mark on nothing but a line break, beside another empty line, is no longer
+  put on the wrong one of the two after one of them went. It says that its place
+  is not clear.
 - Settings in `.env` that `deploy/docker-compose.full.yml` dropped without a
   word now reach the server: every setting `deploy/README.md` and `docs/` offer
   for `.env`, about 60 more than before. Among them are `ALDINE_ADMIN_EMAILS`,
@@ -328,6 +353,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   if they read the same there.
 - A right click in the PDF no longer makes **Comment** forget the words you
   selected there.
+- On PostgreSQL, a comment near an emoji is saved. Where the text kept around
+  the comment ended in the middle of the emoji, the database refused it.
 - **Show**, after you add a comment or a suggestion with the sidebar closed,
   goes to the new thread and marks it, instead of opening the top of the list.
 - **Revert these changes** and **Undo this change** in History no longer refuse

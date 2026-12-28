@@ -42,6 +42,7 @@ const { initDb, closeDb, db } = await import('../src/db/index.ts');
 await initDb();
 const auth = await import('../src/auth.ts');
 const store = await import('../src/store.ts');
+const comments = await import('../src/comments.ts');
 const { unzip } = await import('../src/unzip.ts');
 const { ZipStream } = await import('../src/zipstream.ts');
 const { registerRoutes } = await import('../src/routes.ts');
@@ -120,6 +121,8 @@ try {
   const bensInvite = await call('POST', `/api/projects/${bensLinked}/invitations`, ben.cookie, { to: 'ann@example.org' });
   eq(bensInvite.statusCode, 200, `Ben invites Ann by name to the project she came into by link (${bensInvite.body})`);
 
+  await comments.updateThread(bens, comment.json().id, (c) => { c.suggestion = ''; c.tracked = { kind: 'insert' }; }); // as one moved from Overleaf
+
   // ---- export ----
   const { res, files } = await exportOf(ann.cookie);
   eq(res.headers['content-type'], 'application/zip', 'the export is a ZIP');
@@ -151,6 +154,7 @@ try {
   eq(account.sharedWithYou.map((p) => [p.id, p.role, p.via]).sort(), [[bens, 'review', 'share list'], [bensLinked, 'review', 'share link']].sort(), 'shared projects, by role and way in');
   check(!Object.keys(files).some((n) => n.includes(bens) || n.includes(bensLinked)), 'without their files');
   check(account.comments.some((c) => c.projectId === bens && c.body === 'Ann’s remark'), 'Ann\'s own comments');
+  eq(account.comments.filter((c) => c.projectId === bens).map((c) => [c.suggestion, c.tracked]), [['', { kind: 'insert' }]], 'a tracked change says that it is one');
   eq(account.incomplete, [], 'nothing was left out');
 
   const bensExport = JSON.parse((await exportOf(ben.cookie)).files['account.json'].toString());

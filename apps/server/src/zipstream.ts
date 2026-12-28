@@ -5,8 +5,9 @@ import { PassThrough } from 'node:stream';
  * A ZIP written as it goes, for downloads too large to hold in memory: each
  * entry is a Buffer the caller has in hand (so its CRC and size go into the
  * local header and no data descriptor is needed), and only the central
- * directory waits for the end. Entries are stored, not deflated: what goes
- * in here is already compressed (project ZIPs, pictures) or small (JSON).
+ * directory waits for the end. Entries are stored unless the caller asks for
+ * less: most of what goes in here is already compressed (project ZIPs,
+ * pictures) or small (JSON).
  * ZIP64 records are written once offsets or the entry count pass what the
  * classic format holds; a single entry stays below 4 GiB.
  */
@@ -18,7 +19,7 @@ const FILE_ATTRS = (0o100644 << 16) >>> 0;
 /** Version made by: Unix (3), spec 4.5. */
 const MADE_BY = (3 << 8) | 45;
 
-interface Written { name: Buffer; crc: number; size: number; offset: number; time: number; date: number }
+interface Written { name: Buffer; crc: number; size: number; packed: number; method: 0 | 8; offset: number; time: number; date: number }
 
 /** DOS time and date fields of `d`, which hold local wall-clock time. */
 function dosDateTime(d: Date): { time: number; date: number } {
@@ -52,29 +53,32 @@ export class ZipStream {
   }
 
   /** Add one file. `name` uses forward slashes and is unique in the archive. */
-  async add(name: string, data: Buffer, mtime = new Date()): Promise<void> {
+  async add(name: string, data: Buffer, mtime = new Date(), { deflate = false } = {}): Promise<void> {
     if (!name || name.startsWith('/') || name.split('/').some((s) => s === '..' || s === '')) throw new Error(`bad entry name ${JSON.stringify(name)}`);
     if (this.names.has(name)) throw new Error(`duplicate entry ${JSON.stringify(name)}`);
     if (data.length >= MAX32) throw new Error(`${name} is too large for one ZIP entry`);
     this.names.add(name);
     const nameBuf = Buffer.from(name, 'utf8');
     const crc = zlib.crc32(data);
+    const small = deflate ? zlib.deflateRawSync(data) : data;
+    const method = small.length < data.length ? 8 : 0;
+    const body = method ? small : data;
     const { time, date } = dosDateTime(mtime);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(20, 4);
     local.writeUInt16LE(0x0800, 6); // UTF-8 names
-    local.writeUInt16LE(0, 8); // stored
+    local.writeUInt16LE(method, 8);
     local.writeUInt16LE(time, 10);
     local.writeUInt16LE(date, 12);
     local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(body.length, 18);
     local.writeUInt32LE(data.length, 22);
     local.writeUInt16LE(nameBuf.length, 26);
     local.writeUInt16LE(0, 28);
-    this.entries.push({ name: nameBuf, crc, size: data.length, offset: this.offset, time, date });
+    this.entries.push({ name: nameBuf, crc, size: data.length, packed: body.length, method, offset: this.offset, time, date });
     await this.write(Buffer.concat([local, nameBuf]));
-    if (data.length) await this.write(data);
+    if (body.length) await this.write(body);
   }
 
   /** Write the central directory and end the stream. */
@@ -93,11 +97,11 @@ export class ZipStream {
       h.writeUInt16LE(MADE_BY, 4);
       h.writeUInt16LE(big ? 45 : 20, 6);
       h.writeUInt16LE(0x0800, 8);
-      h.writeUInt16LE(0, 10);
+      h.writeUInt16LE(e.method, 10);
       h.writeUInt16LE(e.time, 12);
       h.writeUInt16LE(e.date, 14);
       h.writeUInt32LE(e.crc, 16);
-      h.writeUInt32LE(e.size, 20);
+      h.writeUInt32LE(e.packed, 20);
       h.writeUInt32LE(e.size, 24);
       h.writeUInt16LE(e.name.length, 28);
       h.writeUInt16LE(extra.length, 30);

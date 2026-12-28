@@ -55,7 +55,7 @@ import { detectEngine, decodeText } from './detect.js';
 import { multipartBoundary, parseMultipart } from './multipart.js';
 import { aiAutoFix, aiConfigured, aiModel, diagnose } from './ai.js';
 import * as comments from './comments.js';
-import { ALREADY_RESOLVED, MADE_FOR_OTHER_WORDS, anchorFrom, appliedAt, isCertain, notApplied, onItsWords, placeOf, shownAt, touched, whyNot, withPlaces } from './commentPlaces.js';
+import { ALREADY_RESOLVED, ALREADY_UNDONE, madeForOtherWords, anchorFrom, appliedAt, isCertain, notApplied, onItsWords, placeOf, shownAt, touched, whyNot, withPlaces } from './commentPlaces.js';
 import { excerpt } from './excerpt.js';
 import { askDecision, byBlocking, decide, DecisionError, isOpen as isOpenDecision, keepDecisions, readDecision, type Choice } from './decisions.js';
 import { attesterOf } from './attestation-read.js';
@@ -4368,7 +4368,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // string-replace, and write it back — which rebuilt the live doc from a
   // stale snapshot and destroyed every collaborator's unflushed edits, and
   // failed spuriously whenever the commented text hadn't autosaved yet.
-  app.post<{ Params: { id: string; cid: string }; Body: { branch?: string; /** What the person was shown: nothing else is accepted. */ suggestion?: string } }>(
+  app.post<{ Params: { id: string; cid: string }; Body: { branch?: string; undo?: boolean; /** What the person was shown: nothing else is accepted. */ suggestion?: string } }>(
     '/api/projects/:id/comments/:cid/accept', (req, reply) => comments.oneAccept(req.params.cid, async () => {
       // An access token is an assistant's credential here as on /mcp.
       if ((req as any)._tokenScope && !assistantsMayAccept(await store.readMeta(req.params.id))) return reply.code(403).send({ error: PERSON_ACCEPTS, code: 'person_accepts' });
@@ -4377,8 +4377,18 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const c = all.find((x) => x.id === req.params.cid);
       if (!c) return reply.code(404).send({ error: 'comment not found' });
       if (c.suggestion === undefined) return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
+      const undo = req.body?.undo === true;
+      if (undo && !c.tracked) return reply.code(400).send({ error: 'This comment is not a tracked change' });
+      if (undo && c.tracked!.undone) return reply.code(409).send({ error: ALREADY_UNDONE, reason: 'undone' });
       if (c.resolved) return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
+      // A tracked change is in the text already: accepting it keeps it, and only `undo` applies its suggestion.
+      if (c.tracked && !undo) {
+        const kept = await comments.resolveComment(req.params.id, c.id, true);
+        if (kept) await signalViewerComment(req, kept);
+        return kept ? { ok: true, undo: null } : reply.code(404).send({ error: 'comment not found' });
+      }
       if (!namesEntry(c.file) || isHiddenPath(c.file)) return reply.code(403).send({ error: 'forbidden path' });
+      const byHand = undo ? 'Change it by hand, then press Keep.' : 'Make the change by hand, then resolve the comment.';
       const look = (stored = c) => {
         const now = commentText(req.params.id, branch, c.file);
         const { anchor, madeOn } = onItsWords(stored, now);
@@ -4400,16 +4410,17 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       })).catch((err) => { if (err instanceof comments.NothingToAcceptError) return err; throw err; });
       if (lost instanceof comments.NothingToAcceptError) {
         if (lost.why === 'gone') return reply.code(404).send({ error: 'comment not found' });
-        if (lost.why === 'other-words') return reply.code(409).send({ error: `${MADE_FOR_OTHER_WORDS} Make the change by hand, then resolve the comment.`, reason: 'other-words' });
+        if (lost.why === 'other-words') return reply.code(409).send({ error: `${madeForOtherWords(undo)} ${byHand}`, reason: 'other-words' });
         if (lost.why === 'rewritten') return reply.code(409).send({ error: 'The suggestion was rewritten since you saw it, so it was not accepted. Read the new one first.', reason: 'rewritten' });
         if (lost.why === 'no-suggestion') return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
+        if (lost.why === 'undone') return reply.code(409).send({ error: ALREADY_UNDONE, reason: 'undone' });
         return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
       }
-      if (lost) return reply.code(409).send({ error: `${notApplied(lost)} Make the change by hand, then resolve the comment.`, reason: whyNot(lost) });
+      if (lost) return reply.code(409).send({ error: `${notApplied(lost, undo)} ${byHand}`, reason: whyNot(lost) });
       passageReplaced(req, branch, c.file);
       // the suggestion is applied: without this there is only no undo
-      const undo = kept && await comments.keepApplied(req.params.id, c.id, kept, reqUser(req)?.id).catch((err) => { req.log.warn({ err }, 'an accepted suggestion cannot be undone'); return null; });
-      return { ok: true, undo };
+      const back = kept && await comments.keepApplied(req.params.id, c.id, kept, reqUser(req)?.id).catch((err) => { req.log.warn({ err }, 'an accepted suggestion cannot be undone'); return null; });
+      return { ok: true, undo: back };
     }));
 
   // The undo of an Accept: the text it put in goes, if it still stands there
@@ -4419,7 +4430,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     '/api/projects/:id/comments/:cid/accept/undo', (req, reply) => comments.oneAccept(req.params.cid, async () => {
       const token = req.body?.token;
       if (typeof token !== 'string') return reply.code(400).send({ error: 'token required' });
-      const no = (code: number, error: string, reason: string) => reply.code(code).send({ error, reason });
+      // for a tracked change what is taken back is its Undo
+      const tracked = !!(await comments.getComment(req.params.id, req.params.cid))?.tracked;
+      const no = (code: number, reason: string, suggestion: string, change = suggestion) => reply.code(code).send({ error: tracked ? change : suggestion, reason });
       let where: { branch: string; file: string } | null = null;
       let refused;
       try {
@@ -4439,13 +4452,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         }));
       } catch (err) {
         if (err instanceof comments.NothingToTakeBackError) return err.why === 'not-yours'
-          ? no(403, 'Only the person who accepted this suggestion can undo it. Nothing was changed.', err.why)
-          : no(409, 'This suggestion was taken back, accepted again or attached to other words since. Nothing was changed.', err.why);
+          ? no(403, err.why, 'Only the person who accepted this suggestion can undo it. Nothing was changed.', 'Only the person who undid this change can put it back. Nothing was changed.')
+          : no(409, err.why, 'This suggestion was taken back, accepted again or attached to other words since. Nothing was changed.', 'This change was put back, undone again or attached to other words since. Nothing was changed.');
         throw err;
       }
-      if (refused === null) return no(404, 'The comment thread was deleted, so its suggestion can no longer be undone. Change the text by hand.', 'deleted');
-      if (refused === 'file') return no(409, 'The file was deleted or renamed, so the suggestion can no longer be undone.', 'file');
-      if (refused === 'changed') return no(409, 'The text was changed since the suggestion was accepted, so it can no longer be undone. Nothing was changed: edit the text by hand.', 'changed');
+      if (refused === null) return no(404, 'deleted', 'The comment thread was deleted, so its suggestion can no longer be undone. Change the text by hand.');
+      if (refused === 'file') return no(409, 'file', 'The file was deleted or renamed, so the suggestion can no longer be undone.', 'The file was deleted or renamed, so the change can no longer be put back.');
+      if (refused === 'changed') return no(409, 'changed', 'The text was changed since the suggestion was accepted, so it can no longer be undone. Nothing was changed: edit the text by hand.', 'The text was edited since the change was undone, so it can no longer be put back. Nothing was changed: edit the text by hand.');
       const { branch, file } = where!;
       passageReplaced(req, branch, file);
       return { ok: true };

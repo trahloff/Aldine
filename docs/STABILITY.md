@@ -222,7 +222,7 @@ tools, 32 with `ALDINE_MCP_SYNC=1`. The schema a client reads from `tools/list` 
 | `assign_comment` | `project?`, `comment_id`, `to` |
 | `edit_comment` | `project?`, `comment_id`, `reply_index?`, `body?`, `suggestion?` |
 | `delete_comment` | `project?`, `comment_id` |
-| `accept_suggestion` | `project?`, `comment_id`, `message?`, `force?` |
+| `accept_suggestion` | `project?`, `comment_id`, `message?`, `force?`, `undo?` |
 | `list_people` | `project?` |
 | `check_references` (experimental, below) | `project?`, `branch?` |
 | `sync_status`, `push`, `pull` (with `ALDINE_MCP_SYNC=1`) | `project?` |

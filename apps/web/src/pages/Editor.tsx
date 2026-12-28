@@ -15,6 +15,7 @@ import About from '../components/About';
 import FileTree from '../components/FileTree';
 import { KEEP_FILE, ignoredNotice, within } from '../util/fileTree';
 import CodePane, { CodePaneHandle, type DocEndReason, EditorMode, type LineTarget, type AgentWaitNotice } from '../components/CodePane';
+import type { SuggestionAction } from '../editor/commentTips';
 import type { Diagnostic } from '../editor/diagnostics';
 import type { FormatState } from '../editor/visual/commands';
 import { setVisualEngine, setVisualFiles } from '../editor/visual/context';
@@ -146,6 +147,24 @@ const NO_PDF_TOAST = { key: 'no-pdf' };
 /** The notice whose Undo takes an accepted suggestion back; one at a time. */
 const ACCEPT_UNDO = 'accept-undo';
 const ACCEPT_BUSY = 'accept-busy';
+/** What is said when a suggestion was accepted or a tracked change settled, and when that is taken back (`where`: in which other file). */
+const SETTLED = {
+  accept: {
+    done: 'Suggestion applied', stays: 'It was not undone, because you typed after that.', back: (where: string) => `Suggestion${where} undone.`, open: 'It is open again.', notAgain: 'It was not applied again, because you typed after that.',
+    undo: 'Undo', failed: 'Could not accept the suggestion', noAnswer: 'No answer from the server. The suggestion may still have been applied: look at the text before you accept it again.',
+    noWay: 'This suggestion cannot be undone here. Nothing was changed: edit the text by hand.', notBack: 'Could not undo the suggestion', gone: 'The suggestion was changed or deleted since, so it was not applied again.',
+  },
+  undo: {
+    done: 'Change undone', stays: 'It was not put back, because you typed after that.', back: (where: string) => `Change${where} put back.`, open: 'It is open again.', notAgain: 'It was not undone again, because you typed after that.',
+    undo: 'Put back', failed: 'Could not undo the change', noAnswer: 'No answer from the server. The change may still have been undone: look at the text before you undo it again.',
+    noWay: 'This change cannot be put back here. Nothing was changed: edit the text by hand.', notBack: 'Could not put the change back', gone: 'The thread of this change was deleted since, so it was not undone again.',
+  },
+  keep: {
+    done: 'Change kept', stays: 'It was not opened again, because you typed after that.', back: (where: string) => `Change${where} no longer kept.`, open: 'It is open again.', notAgain: 'It was not kept again, because you typed after that.',
+    undo: 'Undo', failed: 'Could not keep the change', noAnswer: 'No answer from the server. The change may still have been kept.',
+    noWay: '', notBack: 'Could not open the change again', gone: 'The thread of this change was deleted since, so it was not kept again.',
+  },
+};
 
 /** Commits the review dialog will render: one diff request each, so a branch
  *  Claude wrote hundreds of commits into shows a count, not a wall. */
@@ -2253,7 +2272,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (!activeFile) return;
     const ranges = comments
       .filter((c) => c.file === activeFile && c.branch === branch && !c.decision?.project)
-      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, suggestion: c.madeOn === undefined ? c.suggestion : undefined, author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt, canAccept, canDismiss }));
+      .map((c) => ({ id: c.id, anchor: c.anchor, resolved: c.resolved, ...(c.madeOn === undefined ? { suggestion: c.suggestion, tracked: c.tracked } : {}), author: c.author, body: c.body, replies: c.replies.length, at: c.createdAt, canAccept, canDismiss }));
     requestAnimationFrame(() => codeRef.current?.setCommentRanges(ranges));
   }, [comments, activeFile, branch, canAccept, canDismiss]);
   useEffect(() => setActiveComment(null), [activeFile]);
@@ -2904,25 +2923,27 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const takeBackRef = useRef<(s: AcceptStep) => Promise<void>>(async () => {});
   const acceptAgainRef = useRef<(s: AcceptStep) => void>(() => {});
   const takeBack = useCallback(async (s: AcceptStep) => {
+    const say = SETTLED[s.tracked ?? 'accept'];
     dismissToast(ACCEPT_UNDO);
     if (!s.token) {
       accepts.failed(s);
-      toast('This suggestion cannot be undone here. Nothing was changed: edit the text by hand.', 'error');
+      toast(say.noWay, 'error');
       return;
     }
     accepts.ask(s, 'undoing');
     try {
-      await api.undoAccept(id, s.thread, s.token);
+      if (s.tracked === 'keep') await api.resolveComment(id, s.thread, false);
+      else await api.undoAccept(id, s.thread, s.token);
     } catch (err: any) {
       accepts.failed(s);
       if (err instanceof ApiError && err.body?.reason) toast(err.message, 'error');
-      else toast(`Could not undo the suggestion: ${err.message} The undo key now undoes your own last edit.`, 'error', { label: 'Try again', testId: 'accept-undo-again', key: ACCEPT_UNDO, onClick: () => void takeBackRef.current(s) });
+      else toast(`${say.notBack}: ${err.message} The undo key now undoes your own last edit.`, 'error', { label: 'Try again', testId: 'accept-undo-again', key: ACCEPT_UNDO, onClick: () => void takeBackRef.current(s) });
       void loadComments();
       return;
     }
     const pressed = accepts.takenBack(s);
-    if (branchRef.current === branch) onDocChanged(true);
-    toast(pressed === 'typed' ? `Suggestion${inFile(s)} undone. It was not applied again, because you typed after that.` : `Suggestion${inFile(s)} undone. It is open again.`, 'ok');
+    if (branchRef.current === branch && s.tracked !== 'keep') onDocChanged(true);
+    toast(`${say.back(inFile(s))} ${pressed === 'typed' ? say.notAgain : say.open}`, 'ok');
     if (pressed === 'turn') acceptAgainRef.current(s);
     await loadComments();
     bumpComments();
@@ -2930,37 +2951,39 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // Accept happens server-side against the LIVE collab doc — a client-side
   // read-replace-write of the disk copy silently reverted every collaborator's
   // unflushed edits and failed on freshly typed (not yet autosaved) text.
-  const acceptSuggestion = useCallback(async (c: Comment, again?: AcceptStep) => {
-    if (c.suggestion === undefined) return;
+  // A tracked change is undone the same way; keeping one only settles its thread.
+  const settleSuggestion = useCallback(async (c: Comment, tracked?: AcceptStep['tracked'], again?: AcceptStep): Promise<boolean> => {
+    if (c.suggestion === undefined) return false;
+    const say = SETTLED[tracked ?? 'accept'];
     const step = again ?? accepts.begin({
-      scope, thread: c.id, suggestion: c.suggestion, pane: codeRef.current?.undoHistory() ?? null,
+      scope, thread: c.id, suggestion: c.suggestion, ...(tracked ? { tracked } : {}), pane: codeRef.current?.undoHistory() ?? null,
       file: () => commentsRef.current.find((x) => x.id === c.id)?.file ?? c.file,
     });
     if (again) accepts.ask(again, 'accepting');
     try {
-      const { undo } = await api.acceptSuggestion(id, c.id, branch, c.suggestion);
+      const { undo } = tracked === 'keep' ? await api.resolveComment(id, c.id, true).then(() => ({ undo: tracked })) : await api.acceptSuggestion(id, c.id, branch, c.suggestion, tracked === 'undo');
       const pressed = accepts.accepted(step, undo ?? null, !!again);
       if (pressed === 'turn') void takeBack(step);
       // The change comes back from the server like someone else's edit, but it is this person's.
-      if (branchRef.current === branch) onDocChanged(true);
+      if (branchRef.current === branch && tracked !== 'keep') onDocChanged(true);
       await loadComments();
       bumpComments();
-      if (step.state !== 'done') return; // undone by a press that waited for it, which has its own notice
-      toast(pressed === 'typed' ? 'Suggestion applied. It was not undone, because you typed after that.' : 'Suggestion applied', 'ok', undo ? { label: 'Undo', testId: 'accept-undo', key: ACCEPT_UNDO, onClick: () => { if (step.state === 'done') void takeBack(step); } } : undefined);
+      if (step.state !== 'done') return true; // undone by a press that waited for it, which has its own notice
+      toast(pressed === 'typed' ? `${say.done}. ${say.stays}` : say.done, 'ok', undo ? { label: say.undo, testId: 'accept-undo', key: ACCEPT_UNDO, onClick: () => { if (step.state === 'done') void takeBack(step); } } : undefined);
+      return true;
     } catch (err: any) {
       if (step.state === 'accepting') accepts.failed(step);
-      toast(err instanceof ApiError && err.status === 0
-        ? 'No answer from the server. The suggestion may still have been applied: look at the text before you accept it again.'
-        : err.message || 'Could not accept the suggestion', 'error');
+      toast(err instanceof ApiError && err.status === 0 ? say.noAnswer : err.message || say.failed, 'error');
       void loadComments(); // someone else may have accepted it first
+      return false;
     }
   }, [id, branch, scope, loadComments, bumpComments, onDocChanged, toast, takeBack]);
   takeBackRef.current = takeBack;
   acceptAgainRef.current = (s) => {
     const c = commentsRef.current.find((x) => x.id === s.thread);
-    if (c && c.suggestion === s.suggestion) { void acceptSuggestion(c, s); return; }
+    if (c && c.suggestion === s.suggestion) { void settleSuggestion(c, s.tracked, s); return; }
     accepts.failed(s);
-    toast('The suggestion was changed or deleted since, so it was not applied again.', 'info');
+    toast(SETTLED[s.tracked ?? 'accept'].gone, 'info');
   };
   const undoStep = useCallback((dir: Direction, history: AcceptStep['pane']): boolean => {
     const s = accepts.turn(scope, dir, history);
@@ -2988,18 +3011,18 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   // visual-mode suggestion widgets dispatch accept/dismiss as window events
   useEffect(() => {
     const onAction = (e: Event) => {
-      const { id: cid, action } = (e as CustomEvent<{ id: string; action: 'accept' | 'resolve' }>).detail;
+      const { id: cid, action } = (e as CustomEvent<{ id: string; action: SuggestionAction }>).detail;
       const c = comments.find((x) => x.id === cid);
-      if (!c || !(action === 'accept' ? canAccept : canDismiss)) return;
+      if (!c || !(action === 'resolve' ? canDismiss : canAccept)) return;
       if (replyDraft({ projectId: id, person: user?.id ?? '', id: c.id })?.text.trim()) {
         openCommentInReview(c.id);
-        toast(`Your reply to this suggestion is not sent. Send it or clear the box, then ${action === 'accept' ? 'accept' : 'dismiss'} the suggestion.`, 'info');
-      } else if (action === 'accept') void acceptSuggestion(c);
-      else void resolveComment(c, true);
+        toast(`Your reply to this ${c.tracked ? 'change' : 'suggestion'} is not sent. Send it or clear the box, then ${action === 'resolve' ? 'dismiss' : action} the ${c.tracked ? 'change' : 'suggestion'}.`, 'info');
+      } else if (action === 'resolve') void resolveComment(c, true);
+      else void settleSuggestion(c, action === 'accept' ? undefined : action);
     };
     window.addEventListener('aldine:suggestion', onAction);
     return () => window.removeEventListener('aldine:suggestion', onAction);
-  }, [comments, acceptSuggestion, resolveComment, canAccept, canDismiss, id, user?.id, openCommentInReview, toast]);
+  }, [comments, settleSuggestion, resolveComment, canAccept, canDismiss, id, user?.id, openCommentInReview, toast]);
 
 
   // The preview is stale when the last run produced no PDF: the server keeps
@@ -4348,10 +4371,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onRetry={loadComments}
                 activeFile={activeFile}
                 onReveal={revealComment}
-                onResolve={resolveComment}
+                onResolve={(c, resolved) => (c.tracked && resolved ? settleSuggestion(c, 'keep') : resolveComment(c, resolved))}
                 onDelete={deleteComment}
                 onReply={replyToComment}
-                onAccept={(c) => acceptSuggestion(c)}
+                onAccept={async (c) => { await settleSuggestion(c); }}
+                onUndo={async (c) => { await settleSuggestion(c, 'undo'); }}
                 onAttach={attachComment}
                 canDelete={(c) => !authEnabled || (!!project.isMember && !viewOnly) || (!!c.authorId && c.authorId === (user?.id ?? (asGuest ? guest?.id : undefined)))}
                 canAccept={!locked}

@@ -125,6 +125,26 @@ for (const [what, from, to] of [['with its line break', 6, 12], ['with the one b
   eq(where(y, a), { lost: 'unclear' }, `the middle row ${what}, one row pulled away: nobody can say which`);
 }
 {
+  // rows that read alike: with words of them changed, and none come or gone, each is the one it was
+  const table = 'Above.\n0 & 0 \\\\\n0 & 0 \\\\\n0 & 0 \\\\\nBelow.\n';
+  const row = (t, n) => { let p = 0; for (let i = 0; i < n; i++) p = t.indexOf('\n', p) + 1; return p; };
+  for (const [what, edit, found] of [
+    ['a digit added at the end of its row', (y) => y.insert(row(table, 2) + 5, '1'), true],
+    ['a digit added to the row above', (y) => y.insert(row(table, 1) + 5, '1'), true],
+    ['a digit added to the row above by a pull', (y) => pull(y, `${table.slice(0, row(table, 1) + 5)}1${table.slice(row(table, 1) + 5)}`), true],
+    ['a word typed at the end of the line above them', (y) => y.insert(row(table, 1) - 1, ' More'), true],
+    ['one more such row', (y) => pull(y, table.replace('Below', '0 & 0 \\\\\nBelow')), false],
+    ['one row changed and one gone', (y) => pull(y, table.replace('0 & 0 \\\\\n0 & 0', '0 & 01')), false],
+  ]) {
+    const y = doc(table);
+    const at = row(table, 2);
+    const a = { ...makeAnchor(table, at, at + 5), ...charIds(y, at, at + 5) };
+    edit(y);
+    const now = where(y, a);
+    eq('lost' in now ? now.lost : [y.toString().slice(0, now.from).split('\n').length, now.changed], found ? [3, undefined] : 'unclear', `the middle of three equal rows, ${what}`);
+  }
+}
+{
   // offsets and the file's true hash beside a quote that is not there
   const t = 'A typo teh here.\nWe find a positive effect.\n';
   const f = t.indexOf('positive');
@@ -147,6 +167,30 @@ for (const [what, from, to] of [['with its line break', 6, 12], ['with the one b
   eq(lineAt(other, where(other, a)), 'Our results hold.', 'found by its surroundings');
   eq(where(doc(`${TEXT}\n${TEXT}`), on(doc(TEXT), 'results', 2)), { lost: 'unclear' }, 'two places that fit alike: neither');
   check('lost' in where(doc('Unrelated text. Some results of another kind.\n'), on(doc(TEXT), 'results', 2)), 'the same word in unrelated text is another place');
+}
+{
+  // passages that read alike, on one of them a comment, and the history lost
+  const entry = (n) => `\n@article{ref${n},\n  author = {Lovelace, Ada},\n  title = {Notes on the engine},\n  journal = {Memoirs},\n  volume = {3},\n  year = {1843},\n}\n`;
+  const bib = Array.from({ length: 12 }, (_, n) => entry(n)).join('');
+  const cell = 'Year & 1 & 0 & 0 & 7 \\\\\n';
+  const [twins, last] = [`${TEXT}% The first line was written so\n% The first line was written so`, '\n% Whatever else is at the end.'];
+  const rows = `\\begin{tabular}{ccccc}\n${'Head & a & b & c & d \\\\\n'.repeat(3)}${cell}\\end{tabular}\n`;
+  for (const [what, t, quote, from] of [
+    ['a list entry', bib, entry(4), bib.indexOf(entry(4))],
+    ['its first line, with the break before it', bib, '\n@article{ref4,', bib.indexOf('\n@article{ref4,')],
+    ['one of two equal digits', rows, '0', rows.indexOf(cell) + cell.indexOf('0')],
+    ['the other', rows, '0', rows.indexOf(cell) + cell.lastIndexOf('0')],
+    ['the line below two equal ones, at the end of the file', twins + last, last, twins.length],
+  ]) {
+    const a = makeAnchor(t, from, from + quote.length);
+    check(a.twin < 1, `${what}: no other place is as good as its own (${a.twin})`);
+    for (const [how, next, by] of [['above', `A line above.\n${t}`, 14], ['at the end', `${t}\nA last line.`, 0]]) {
+      eq(locate(next, a), { from: from + by, to: from + by + quote.length }, `${what}, a line ${how}: in its place`);
+    }
+    eq('lost' in locate(t.slice(0, from) + t.slice(from + quote.length), a), true, `${what}, deleted: not on one that reads like it`);
+    const copied = `${t}\nIn between.\n${t}`;
+    eq('lost' in locate(copied, a), true, `${what}, and all of it copied: neither`);
+  }
 }
 // comments from before 1.29: offsets and quote only
 const bare = (from, quote) => ({ from, to: from + quote.length, quote });
