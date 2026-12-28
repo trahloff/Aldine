@@ -215,6 +215,22 @@ try {
     eq([r.pdfStale, r.pdfErrors], [true, null], `${what}: old, and nothing is claimed about errors`);
   }
 
+  // The compiler was killed while this server ran on: what is remembered of a
+  // file counts only while the file is the one that run left.
+  forgetPdfUrls(meta.id);
+  queue.push({ ...good });
+  await compileProject(meta.id, 'main');
+  queue.push({ ...fatal, pdfShown: { errors: null, current: false } });
+  r = await compileProject(meta.id, 'main');
+  eq([r.pdfStale, r.pdfErrors], [true, undefined], 'a compiler that lost its record: the file is still the last good one');
+  fs.writeFileSync(pdfOnDisk, '%PDF-1.5 pages of a run that was killed');
+  fs.utimesSync(pdfOnDisk, new Date(), new Date(Date.now() + 60_000));
+  for (const what of ['a file a killed run has written', 'the same again']) {
+    queue.push({ ...fatal, pdfShown: { errors: null, current: false } });
+    r = await compileProject(meta.id, 'main');
+    eq([typeof r.pdfUrl, r.pdfStale, r.pdfErrors], ['string', true, null], `${what}: never "the last successful typeset"`);
+  }
+
   // The compiler's clues are for this server alone.
   {
     const clues = { near: { before: 'stop_', after: 'day' }, runaway: '{x', ended: 'main.tex', read: 'main.tex' };
