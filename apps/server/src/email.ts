@@ -137,14 +137,14 @@ export function approvedMail(to: string, instance: string, link: string, support
   };
 }
 
-/** To the co-author who owns projects now because `from` deleted their
- *  account. Names are people's own text: clipped to one line, escaped in HTML. */
+/** To the co-author who owns projects now because the account of
+ *  `from` was deleted, by them or by an administrator. Names are people's own text: clipped to one line, escaped in HTML. */
 export function handedOnMail(to: string, from: string, projects: string[], link: string): Mail {
-  const who = clip(from, 60) || 'The owner';
+  const who = clip(from, 60) || 'the owner';
   const names = projects.slice(0, 20).map((p) => clip(p, 100) || 'Untitled project');
   const more = projects.length - names.length;
   const one = projects.length === 1;
-  const intro = `${who} deleted their account on Aldine. You could edit ${one ? 'this project' : 'these projects'} of theirs, so ${one ? 'it is' : 'they are'} yours now:`;
+  const intro = `The account of ${who} on Aldine was deleted. You could edit ${one ? 'this project' : 'these projects'} of theirs, so ${one ? 'it is' : 'they are'} yours now:`;
   const what = `Everyone else in ${one ? 'it' : 'them'} keeps their access. As the owner you decide who that is, and you can delete ${one ? 'the project' : 'a project'}. A Zotero library or a git repository that ran on the old owner's account has to be connected again with yours.`;
   return {
     to,

@@ -201,7 +201,7 @@ try {
 
   // ---- the mail ----
   const m = handedOnMail('ben@example.org', 'Ada\nBcc: x', ['A <b>', 'Two'], 'https://aldine.test/');
-  check(!/\n/.test(m.subject) && m.text.includes('Ada Bcc: x deleted') && /<li>A &[^<]+b&[^<]+<\/li>/.test(m.html) && !m.html.includes('A <b>'), 'names are one line and escaped');
+  check(!/\n/.test(m.subject) && m.text.includes('The account of Ada Bcc: x on Aldine was deleted.') && /<li>A &[^<]+b&[^<]+<\/li>/.test(m.html) && !m.html.includes('A <b>'), 'names are one line and escaped, and it does not say who deleted the account: it can be an administrator');
   eq(handedOnMail('b@example.org', 'Ada', ['A\r\nX'], 'x').subject, '“A X” is your project now', 'also in the subject');
 
   console.log('✓ account handed on: rule, summary, plan, deletion, race, administrator, invitations, mail');
