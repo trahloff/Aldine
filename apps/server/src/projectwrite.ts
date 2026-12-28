@@ -27,14 +27,20 @@ const code = (err: unknown) => (err as NodeJS.ErrnoException)?.code ?? '';
 try {
   for (const name of fs.readdirSync(pendingDir)) {
     const file = path.join(pendingDir, name);
-    if (Date.now() - fs.lstatSync(file).mtimeMs > 60 * 60 * 1000) fs.rmSync(file, { force: true });
+    if (Date.now() - fs.lstatSync(file).mtimeMs > 60 * 60 * 1000) fs.rmSync(file, { recursive: true, force: true });
   }
 } catch { /* no folder yet, or another server cleaned up first */ }
 
 /** The swap is not possible here: projects on a volume of their own, a file
  *  that is a mount point, a folder that takes no new entries. */
-const SWAP_UNSUPPORTED = new Set(['EXDEV', 'EBUSY', 'EPERM', 'EACCES', 'EROFS']);
+export const SWAP_UNSUPPORTED = new Set(['EXDEV', 'EBUSY', 'EPERM', 'EACCES', 'EROFS']);
 let warned = false;
+
+/** A new folder to prepare several files in. The caller removes it. */
+export function pendingFolder(): string {
+  fs.mkdirSync(pendingDir, { recursive: true });
+  return fs.mkdtempSync(path.join(pendingDir, 'files-'));
+}
 
 /** Replace the file at `abs` in one step, or create it; its folder must
  *  exist. An existing file keeps its permissions. `existing`: refuse with

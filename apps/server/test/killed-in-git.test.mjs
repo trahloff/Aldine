@@ -28,6 +28,7 @@ const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=Kim', '-c', 'us
 const url = `file://${tmp}/host.git`;
 
 const RUN = {
+  start: () => start(),
   revert: (p, around) => gitops.revertCommits(p.id, p.branch, p.hashes, 'Take back', 'Kim', { around, partial: true }),
   merge: (p, around) => gitops.merge(p.id, p.from, p.branch, 'Kim', { around, keepConflicts: p.keep }),
   reset: (p) => pull.resetEditorsToRemote(p.id, { remoteBranch: 'main', url, keepAs: 'mine', message: 'Mine', author: 'Kim' }),
@@ -64,6 +65,15 @@ const cmd = args[i], rest = args.slice(i + 1), last = rest[rest.length - 1];
 const git = (a, o = {}) => spawnSync(${JSON.stringify(real)}, a, { stdio: 'inherit', ...o });
 const moves = !process.env.GIT_INDEX_FILE && (['revert', 'merge', 'reset', 'commit', 'update-ref', 'update-index'].includes(cmd) || (cmd === 'worktree' && rest[0] === 'add'));
 let die = false;
+if (process.env.KILL_CUT && rest.includes('-f') && (cmd === 'checkout' || cmd === 'checkout-index')) {
+  // killed while it writes the files: they are cut off
+  const input = fs.readFileSync(0);
+  const r = spawnSync(${JSON.stringify(real)}, args, { input, stdio: ['pipe', 'inherit', 'inherit'] });
+  if (r.status) process.exit(r.status);
+  const at = rest.find((a) => a.startsWith('--prefix='))?.slice(9) ?? '';
+  for (const p of input.toString().split('\\0').filter(Boolean)) fs.truncateSync(at + p, Math.floor(fs.statSync(at + p).size / 2));
+  process.kill(process.ppid, 'SIGKILL');
+}
 if (moves && fs.existsSync(process.env.KILL_COUNT)) {
   const n = Number(fs.readFileSync(process.env.KILL_COUNT, 'utf8')) + 1;
   fs.writeFileSync(process.env.KILL_COUNT, String(n));
@@ -80,9 +90,9 @@ process.kill(process.ppid, 'SIGKILL');
 `, { mode: 0o755 });
 
 /** Runs the operation; false when it ended before step \`at\`. */
-async function killedAt(p, at) {
+async function killedAt(p, at, more = {}) {
   const child = spawn(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url)], {
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, KILL_TMP: tmp, KILL_CHILD: JSON.stringify(p), KILL_AT: String(at), KILL_COUNT: path.join(tmp, `count-${p.id}`) },
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, KILL_TMP: tmp, KILL_CHILD: JSON.stringify(p), KILL_AT: String(at), KILL_COUNT: path.join(tmp, `count-${p.id}`), ...more },
     stdio: ['ignore', 'inherit', 'inherit'],
   });
   const [code, signal] = await new Promise((r) => child.on('exit', (...a) => r(a)));
@@ -183,6 +193,10 @@ const CASES = {
   fs.writeFileSync(path.join(own, 'locked'), 'initializing');
   await start();
   eq(read(id, 'draft', 'b.tex'), null, 'a folder with an index is in use and stays as it is');
+  check(!fs.existsSync(path.join(own, 'locked')), 'but for the mark');
+  await gitops.deleteBranch(id, 'draft');
+  await gitops.createBranch(id, 'draft');
+  eq(read(id, 'draft', 'b.tex'), lines(), 'so its name can be used again');
 }
 
 // ---- another git holds the index: nothing was changed, so nothing is noted ----
@@ -197,6 +211,60 @@ const CASES = {
   eq(read(id, 'main', 'main.tex'), lines([5, 'Added.']), 'the file is as it was');
   eq(fs.readdirSync(path.join(tmp, 'meta', 'running-pulls')), [], 'no later start takes anything back');
   fs.rmSync(lock);
+}
+
+// ---- killed again while the start puts the files back ----
+{
+  const id = await project({ 'part/in.tex': lines() });
+  const old = lines(), next = lines([5, 'Added.']).repeat(2);
+  await write(id, 'main', { 'main.tex': next, 'part/in.tex': next, 'b.tex': next }, 'Edit');
+  const h = git(store.repoDir(id), 'rev-parse', 'HEAD');
+  const before = await write(id, 'main', { 'looks.tex': 'x\n' }, 'Other');
+  let at = 1; // the step that moves the files
+  for (; await killedAt({ id, op: 'revert', branch: 'main', hashes: [h] }, at) && read(id, 'main', 'main.tex') === next; at++) await start();
+  eq([git(store.repoDir(id), 'rev-parse', 'HEAD'), read(id, 'main', 'main.tex')], [before, old], 'killed with the files moved and the branch not');
+  fs.writeFileSync(path.join(store.repoDir(id), 'b.tex'), next.slice(0, 70)); // somebody's own, before the start
+  check(await killedAt({ id, op: 'start' }, 0, { KILL_CUT: '1' }), 'and once more while they go back');
+  check([old, next].includes(read(id, 'main', 'main.tex')), 'no file is cut off');
+  await start();
+  eq(['main.tex', 'part/in.tex', 'b.tex'].map((f) => read(id, 'main', f)), [next, next, next.slice(0, 70)], 'the next start puts them back whole; a text somebody shortened stays');
+  eq(git(store.repoDir(id), 'status', '--porcelain'), 'M b.tex', 'and nothing else is left to commit');
+  eq(fs.readdirSync(path.join(tmp, 'meta', 'running-pulls')), [], 'nothing is noted any more');
+}
+
+// ---- a note nobody can read, folders of dead servers ----
+{
+  const id = await project();
+  const note = path.join(tmp, 'meta', 'running-pulls', `${id}.json`);
+  for (const bad of ['{"from":"', '{}', 'null']) {
+    fs.writeFileSync(note, bad);
+    const error = console.error, said = [];
+    console.error = (m) => said.push(m);
+    try { await start(); await start(); } finally { console.error = error; }
+    eq([said.length, fs.existsSync(note)], [1, false], 'a damaged note is logged once and goes');
+  }
+  const { pid: dead } = await new Promise((r) => { const c = spawn('true'); c.on('exit', () => r(c)); });
+  const h = await write(id, 'main', { 'main.tex': lines([5, 'Added.']) }, 'Edit');
+  const temp = process.env.TMPDIR;
+  process.env.TMPDIR = path.join(tmp, 'temp');
+  fs.mkdirSync(process.env.TMPDIR);
+  let made = '';
+  const watch = fs.watch(process.env.TMPDIR, (_e, name) => { if (name.startsWith('aldine-revert-')) made ||= name; });
+  await new Promise((r) => setTimeout(r, 100));
+  await gitops.revertCommits(id, 'main', [h], 'Take back');
+  for (let i = 0; !made && i < 50; i++) await new Promise((r) => setTimeout(r, 50));
+  watch.close();
+  check(made.includes(`-${process.pid}-`), `the folder names its process: ${made}`);
+  const of = (pid) => made.replace(`-${process.pid}-`, `-${pid}-`);
+  for (const n of [of(dead), of(process.ppid), made, 'aldine-revert-00000000-1-abc']) fs.mkdirSync(path.join(process.env.TMPDIR, n));
+  gitops._setStartedAt(0);
+  gitops.dropRevertFolders();
+  eq(fs.readdirSync(process.env.TMPDIR).sort(), [of(process.ppid), made, 'aldine-revert-00000000-1-abc'].sort(), 'only that of a dead process goes');
+  await new Promise((r) => setTimeout(r, 20));
+  gitops._setStartedAt(Date.now());
+  gitops.dropRevertFolders();
+  check(!fs.existsSync(path.join(process.env.TMPDIR, made)), 'and that of an earlier process with this number');
+  if (temp === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = temp;
 }
 
 const wanted = process.argv[2];

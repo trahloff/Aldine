@@ -16,7 +16,7 @@ import { stripAttestation } from './attestation.js';
 import { replaceFileDurable } from './durable.js';
 import { gitTransportConfig } from './remote-types.js';
 import { PlainError } from './sync-errors.js';
-import { writeProjectFile } from './projectwrite.js';
+import { SWAP_UNSUPPORTED, pendingFolder, writeProjectFile } from './projectwrite.js';
 import { keepOutOfGit } from './outputdir.js';
 import type { Blob, Draft, FileChange, LeftPlace, RevertPlan } from './revertPlan.js';
 import { NoTurnError, revertTurns } from './ratelimit.js';
@@ -168,19 +168,22 @@ async function emptyGone(away: string): Promise<void> {
 }
 /** Fills a branch's folder that git was killed in while it made it: the next
  *  save would commit what is missing as deleted. Git marks the folder until it
- *  is done and writes the index last, so nobody has used one without. */
+ *  is done and writes the index last, so nobody has used one without, and one
+ *  with an index only lacks the removal of the mark. Marked, git would never
+ *  give the name to a new branch again. */
 async function finishAdd(id: string, dir: string): Promise<void> {
-  const unfinished = () => {
+  const unfinished = (): 'files' | 'mark' | null => {
     try {
       const own = fs.readFileSync(path.join(dir, '.git'), 'utf8').replace('gitdir:', '').trim();
-      return fs.readFileSync(path.join(own, 'locked'), 'utf8').trim() === 'initializing' && !fs.existsSync(path.join(own, 'index'));
-    } catch { return false; }
+      if (fs.readFileSync(path.join(own, 'locked'), 'utf8').trim() !== 'initializing') return null;
+      return fs.existsSync(path.join(own, 'index')) ? 'mark' : 'files';
+    } catch { return null; }
   };
   if (!unfinished()) return;
   try {
     if (!(await gitSettled(id, 10_000)) || !unfinished()) return; // it finishes by itself
     await withRepoLock(id, async () => {
-      await git(dir).raw(['reset', '--hard', 'HEAD']);
+      if (unfinished() === 'files') await git(dir).raw(['reset', '--hard', 'HEAD']);
       await git(repoDir(id)).raw(['worktree', 'unlock', dir]);
     });
   } catch (err) { console.error(`[git] ${id}: could not finish the folder of a branch: ${(err as Error).message}`); }
@@ -1506,6 +1509,7 @@ export async function merge(id: string, from: string, into: string, author?: Com
     // In the object store first, as planMergeHeld: a kill leaves no markers in a file.
     const head = await branchHead(id, into);
     const theirs = await branchHead(id, from);
+    if (!head || !theirs) throw new Error('git did not say where the branches stand, so nothing was merged');
     if ((await g.raw(['merge-base', head, theirs]).catch(() => '')).trim() !== theirs) {
       let conflicts: string[] = [];
       try {
@@ -1638,20 +1642,47 @@ async function revertHeld(id: string, branch: string, hashes: string[], message:
   }));
 }
 
+/** The temporary folder's name says whose it is: this computer's, then the process. */
+const REVERT_DIR = `aldine-revert-${crypto.createHash('sha256').update(os.hostname()).digest('hex').slice(0, 8)}-`;
+
+/** For the start: the folders of reverts whose server was killed. */
+export function dropRevertFolders(): void {
+  const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (err) { return (err as NodeJS.ErrnoException).code !== 'ESRCH'; } };
+  let names: string[] = [];
+  try { names = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith(REVERT_DIR)); } catch { return; }
+  for (const name of names) {
+    const dir = path.join(os.tmpdir(), name);
+    const pid = Number(name.slice(REVERT_DIR.length).split('-')[0]);
+    try {
+      // In a container the server has the same number after every start.
+      if (!pid || (pid === process.pid ? fs.lstatSync(dir).ctimeMs >= startedAt : alive(pid))) continue;
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch (err) { console.warn(`[git] could not remove ${dir}: ${(err as Error).message}`); }
+  }
+}
+
 /**
  * The tree `git revert` makes of `head`. It runs in a repository of its own
- * that shares only the objects, with no files but the ones it writes, so that
- * neither a conflict nor a kill leaves anything in the person's. Without
+ * that shares only the objects, with no files but the ones it writes and the
+ * .gitattributes, which say how each file merges, so that neither a conflict
+ * nor a kill leaves anything in the person's. Without
  * `tree` it did not go through, and `at` is the commit a later edit overlaps.
  */
 async function revertedTree(dir: string, head: string, hashes: string[], merges: boolean): Promise<{ tree?: string; at?: string }> {
-  const objects = path.resolve(dir, (await gitPlumb(dir, ['rev-parse', '--git-path', 'objects'])).trim());
-  const own = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'aldine-revert-'));
-  const run = (args: string[]) => gitPlumb(own, ['-c', 'core.symlinks=false', ...args], { env: { GIT_OBJECT_DIRECTORY: objects } });
+  const [format, objects, attributes] = (await gitPlumb(dir, ['rev-parse', '--show-object-format', '--git-path', 'objects', '--git-path', 'info/attributes'])).trim().split('\n');
+  const own = await fs.promises.mkdtemp(path.join(os.tmpdir(), `${REVERT_DIR}${process.pid}-`));
+  const run = (args: string[], input?: string) => gitPlumb(own, ['-c', 'core.symlinks=false', ...args], { env: { GIT_OBJECT_DIRECTORY: path.resolve(dir, objects) }, input });
   try {
-    await run(['init', '-q']);
+    await run(['init', '-q', `--object-format=${format}`]);
     fs.writeFileSync(path.join(own, '.git', 'HEAD'), `${head}\n`);
     await run(['read-tree', head]);
+    const local = path.resolve(dir, attributes);
+    if (fs.existsSync(local)) {
+      fs.mkdirSync(path.join(own, '.git', 'info'), { recursive: true });
+      fs.copyFileSync(local, path.join(own, '.git', 'info', 'attributes'));
+    }
+    const listed = await run(['ls-files', '-z', '--', ':(glob)**/.gitattributes']);
+    if (listed) await run(['checkout-index', '-f', '-u', '-z', '--stdin'], listed);
     try { await run(['revert', '--no-commit', ...(merges ? ['-m', '1'] : []), ...hashes]); } catch {
       let at = '';
       try { at = fs.readFileSync(path.join(own, '.git', 'REVERT_HEAD'), 'utf8').trim(); } catch { /* it stopped before the first */ }
@@ -2301,8 +2332,39 @@ export async function undoFastForwardHeld(id: string, from: string, target: stri
   const list = theirs.join('\0');
   if (list) await gitPlumb(dir, ['--literal-pathspecs', 'reset', '-q', from, '--pathspec-from-file=-', '--pathspec-file-nul'], { input: list });
   const broken = undo.filter((p) => before.has(p) && !inTheWay(p));
-  if (broken.length) await gitPlumb(dir, ['-c', 'core.symlinks=false', '--literal-pathspecs', 'checkout', '-f', from, '--pathspec-from-file=-', '--pathspec-file-nul'], { input: broken.join('\0') });
+  if (broken.length) await swapInFiles(dir, from, broken);
   return true;
+}
+
+/** Writes files of `from`, which the index holds, each in one step: a kill in
+ *  the middle would leave a beginning of the old version, and nothing could
+ *  tell that from a text somebody shortened. */
+async function swapInFiles(dir: string, from: string, paths: string[]): Promise<void> {
+  const own = pendingFolder();
+  const left = new Set(paths);
+  try {
+    const attributes = (p: string) => path.posix.basename(p) === '.gitattributes';
+    // These first: they say how the others are written.
+    for (const batch of [paths.filter(attributes), paths.filter((p) => !attributes(p))]) {
+      if (!batch.length) continue;
+      await gitPlumb(dir, ['-c', 'core.symlinks=false', 'checkout-index', '-f', `--prefix=${own}/`, '-z', '--stdin'], { input: `${batch.join('\0')}\0` });
+      for (const p of batch) {
+        const made = path.join(own, p), abs = safeJoin(dir, p);
+        const st = fs.lstatSync(made, { throwIfNoEntry: false });
+        if (st?.isDirectory()) fs.mkdirSync(abs, { recursive: true }); // a submodule
+        else if (st) { // else it went as another form of its name
+          fs.mkdirSync(path.dirname(abs), { recursive: true });
+          if (fs.lstatSync(abs, { throwIfNoEntry: false })?.isDirectory()) fs.rmSync(abs, { recursive: true }); // holds no file
+          fs.renameSync(made, abs);
+        }
+        left.delete(p);
+      }
+    }
+  } catch (err) {
+    if (!SWAP_UNSUPPORTED.has((err as NodeJS.ErrnoException)?.code ?? '')) throw err;
+    await gitPlumb(dir, ['-c', 'core.symlinks=false', '--literal-pathspecs', 'checkout', '-f', from, '--pathspec-from-file=-', '--pathspec-file-nul'], { input: [...left].join('\0') });
+  } finally { await fs.promises.rm(own, { recursive: true, force: true }); }
+  await gitPlumb(dir, ['update-index', '-q', '--refresh']).catch(() => {}); // it says so when other files differ
 }
 
 /** A blob as a checkout writes it, line endings included. */
