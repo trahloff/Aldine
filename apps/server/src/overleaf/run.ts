@@ -9,7 +9,7 @@ import { compareProject, type Compared } from './compare.js';
 import { emailConfigured } from '../email.js';
 import { SourceError, Stop } from './errors.js';
 import { readAccounts, toExisting } from './existing.js';
-import { build, Mover, readsMore, writerFor, type ProjectState, type Result } from './move.js';
+import { build, Mover, readsMore, writerFor, type MoveOptions, type ProjectState, type Result } from './move.js';
 import { People, type Account } from './people.js';
 import { readProject, writeHistory, type Project } from './project.js';
 import { NEVER, writeReport, type Line, type Report } from './report.js';
@@ -223,18 +223,20 @@ function involved(p: Project, source: OverleafSource, orphansTo?: string): strin
 
 export async function move(c: Context, onlyCompare: boolean): Promise<number> {
   const root = path.join(config.metaRoot, 'overleaf-import', c.source.id);
-  const all = (await db().listUsers()).map(toExisting);
-  const people = new People([...c.source.users.values()], all, Mover.known(root));
-  const orphansTo = orphans(c, people);
-  const mover = new Mover(c.source, root, { signIn: c.signIn, provider: c.provider, stopped: c.stopped, orphansTo, reserve: c.reserve });
+  const opts: MoveOptions = { signIn: c.signIn, provider: c.provider, stopped: c.stopped, reserve: c.reserve };
+  const mover = new Mover(c.source, root, opts);
   const lines: Line[] = [];
   let made = 0;
   let shut: string[] = [];
   let gone: ProjectState[] = [];
   let stopped = '';
   if (!onlyCompare) lookAtHistory(c);
+  let people!: People;
   await mover.begin(c.say);
   try {
+    // Not before the lock is held: another run may have made accounts meanwhile.
+    people = new People([...c.source.users.values()], (await db().listUsers()).map(toExisting), Mover.known(root));
+    const orphansTo = opts.orphansTo = orphans(c, people);
     if (!onlyCompare) {
       const only = c.some ? new Set(c.chosen.flatMap((id) => { try { return involved(readProject(c.source, id, people), c.source, orphansTo); } catch { return []; } })) : undefined;
       made = await mover.accounts(people, only);

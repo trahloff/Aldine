@@ -199,10 +199,12 @@ export class Mover {
   async accounts(people: People, only?: Set<string>): Promise<number> {
     const known = Mover.known(this.root);
     const put = () => replaceFileDurable(path.join(this.root, 'people.json'), json(known), PRIVATE);
+    const others = new Map(Object.values(known).filter((k) => k.made).map((k) => [k.id, k]));
     const fresh = [...people.accounts.values()].filter((a) => a.state === 'new' && (!only || only.has(a.overleaf.id)));
     for (const a of people.accounts.values()) {
       if (a.state !== 'existing') continue;
-      const { planned: _p, ...was } = known[a.overleaf.id] ?? {};
+      // Who signed up in Overleaf again has a new id there and the account the move made for the old one.
+      const { planned: _p, ...was } = known[a.overleaf.id] ?? others.get(a.id!) ?? {};
       known[a.overleaf.id] = { ...was, id: a.id! };
     }
     // Written down first: after a crash an account made here is known from one a stranger opened.
@@ -231,21 +233,28 @@ export class Mover {
     return fresh.length;
   }
 
-  /** Shuts the accounts the move made for people whom Overleaf has suspended or deleted since. */
+  /** Shuts the accounts the move made for people whom Overleaf has suspended or deleted since. Opens none: that is an administrator's to do. */
   async shut(): Promise<string[]> {
     const known = Mover.known(this.root);
     const out: string[] = [];
+    const save = () => replaceFileDurable(path.join(this.root, 'people.json'), json(known), PRIVATE);
+    const living = new Set(Object.keys(known).filter((id) => { const u = this.source.users.get(id); return u && !u.deleted; }).map((id) => known[id].id));
     for (const [id, k] of Object.entries(known)) {
       const u = this.source.users.get(id);
       const why = !u || u.deleted ? 'deleted' : u.suspended ? 'suspended' : null;
-      if (!why || !k.made || k.shut) continue;
+      if (!k.made || (why ? k.shut : !k.shut) || (why === 'deleted' && living.has(k.id))) continue;
       const here = await db().getUser(k.id);
       if (!here) continue;
+      if (!why) {
+        if (here.disabledAt) out.push(`${here.name} (${here.email}) was suspended or deleted in Overleaf and is not any more. The account here stays disabled until an administrator enables it.`);
+        else { delete k.shut; save(); }
+        continue;
+      }
       const admin = !!here.email && ADMIN_EMAILS.has(here.email.toLowerCase());
       if (!here.disabledAt && !admin) await disableAccount(here.id, true);
       k.shut = true;
       out.push(`${here.name} (${here.email}) was ${why} in Overleaf since the last run. ${admin ? 'The account here is an administrator\'s and stays open.' : 'The account here is disabled.'}`);
-      replaceFileDurable(path.join(this.root, 'people.json'), json(known), PRIVATE);
+      save();
     }
     return out;
   }

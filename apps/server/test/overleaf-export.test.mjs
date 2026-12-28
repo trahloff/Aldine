@@ -29,7 +29,7 @@ const same = o.project(ada, 'Same', { docs: { 'main.tex': DOC } });
 const work = o.project(ada, 'Paper: one/two', { docs: { 'thesis.tex': DOC, 'a.tex': DOC, 'chapters/b.tex': 'B' }, files: { 'fig/plot.png': Buffer.from([0x89, 0x50, 0, 255]) }, root: 'thesis.tex', more: { compiler: 'xelatex', collaberator_refs: [o.db.users[1]._id] } });
 const thread = o.thread(work.id, [[ben, 'Is this right?', '2023-05-01T10:00:00.000Z'], [ada, 'Yes.', '2023-05-01T11:00:00.000Z']]);
 work.doc('thesis.tex').ranges = { comments: [{ id: thread.thread_id, op: { c: 'Hello', p: DOC.indexOf('Hello'), t: thread.thread_id } }], changes: [{ id: 'c1', op: { d: 'gone ', p: DOC.indexOf('Hello') }, metadata: { user_id: ada, ts: new Date('2023-05-01T12:00:00Z') } }] };
-o.project(ben, 'Same', { docs: { 'main.tex': 'x' } });
+const bens = o.project(ben, 'Same', { docs: { 'main.tex': 'x' } });
 o.project(ben, '论'.repeat(200), { docs: { 'main.tex': 'x' } }); // more bytes than a file name may have
 o.dump();
 eq(run('overleaf-import', 'move', '--from', o.dir).code, 0, 'moved');
@@ -74,6 +74,14 @@ put('thesis.tex', '\\documentclass{article}\\title{Done 🎓}');
 run('overleaf-export', '--to', out, '--owner', 'ada@example.org');
 const last = fs.readdirSync(out).map((d) => path.join(out, d)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
 check(fs.readFileSync(path.join(last, 'projects.csv'), 'utf8').includes('Overleaf cannot take thesis.tex as the main document'), 'a main document that Overleaf stores as a file is named');
+
+const large = path.join(env.DATA_DIR, 'projects', id(bens));
+fs.writeFileSync(path.join(large, 'noise.bin'), crypto.randomBytes(51 * 1024 * 1024));
+for (let n = 0; n < 2000; n++) fs.writeFileSync(path.join(large, `f${n}.tex`), '');
+run('overleaf-export', '--to', out, '--owner', 'ben@example.org');
+const newest = fs.readdirSync(out).map((d) => path.join(out, d)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+const big = fs.readFileSync(path.join(newest, 'projects.csv'), 'utf8');
+check(big.includes('larger than the 50 MB') && big.includes('more than 2000 files'), `what Overleaf would refuse is said: ${big}`);
 eq([run('overleaf-export').code, run('overleaf-export', '--nonsense').code], [2, 2], 'without a folder it says how');
 void same;
 fs.rmSync(tmp, { recursive: true, force: true });

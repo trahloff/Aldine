@@ -65,6 +65,10 @@ export class People {
       const other = first.get(u.email);
       if (!other || (has(u) !== has(other) ? has(u) : u.id < other.id)) first.set(u.email, u);
     }
+    // Accounts that are somebody's already, and those of people who are gone from Overleaf: with the same address again, it is that person.
+    const holds = new Map<string, SourceUser>();
+    for (const u of users) if (!u.deleted && has(u)) holds.set(this.known[u.id].id, u);
+    const left = new Set(Object.values(this.known).filter((k) => k.made && !holds.has(k.id)).map((k) => k.id));
     for (const u of users) {
       if (u.deleted) continue;
       const name = u.name || u.email.split('@')[0] || 'Unnamed';
@@ -75,7 +79,8 @@ export class People {
       const holder = first.get(u.email)!;
       if (!isEmailAddress(u.email)) make('unusable', { note: 'The address in Overleaf is not a complete email address.' });
       else if (holder !== u && !known) make('unusable', { note: `Another account in Overleaf has this address too, that of ${holder.name || holder.id}. Give one of them another address in Overleaf, then make the dump and run the move again.` });
-      else if (here?.pending && !known) make('unusable', { note: 'Somebody made an account here with this address and never confirmed it. Confirm or delete that account, then run the move again.' });
+      else if (here && !known && holds.has(here.id)) make('unusable', { note: `The account here with this address is that of ${holds.get(here.id)!.name || holds.get(here.id)!.email}, who has another address in Overleaf now. Change the address of that account here, then run the move again.` });
+      else if (here?.pending && !known && !left.has(here.id)) make('unusable', { note: 'Somebody made an account here with this address and never confirmed it. Confirm or delete that account, then run the move again.' });
       else if (here) {
         make('existing', {
           id: here.id, name: here.name, email: here.email ?? u.email, ...(here.commitEmail ? { commitEmail: here.commitEmail } : {}),

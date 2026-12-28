@@ -267,8 +267,10 @@ run the move again: such a project is looked at anew each time.
 
 People follow Overleaf too. Who lost access to a project there loses it here. An
 account that the move made is disabled when Overleaf has deleted or suspended
-that person since; the report names it. A project deleted in Overleaf since
-stays in Aldine, and the report names it.
+that person since; the report names it. When Overleaf takes that back, or the
+person signs up there again with the same address, the account here stays
+disabled until an administrator enables it; the report names it too. A project
+deleted in Overleaf since stays in Aldine, and the report names it.
 
 ## What comes over
 

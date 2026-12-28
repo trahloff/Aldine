@@ -161,6 +161,97 @@ for (const [how, here] of [['password', false], ['password', true], ['sso', fals
   eq(git(L.dir(S.id), 'show', 'After:main.tex'), 'ab', 'a label stands on its version, not on the files the history began with');
 }
 
+// ---- what stops a run, and what one run says of another ----
+{
+  const L = lab('guards');
+  const a = L.o.user('ada@example.org', 'Ada', 'X');
+  const b = L.o.user('ben@example.org', 'Ben', 'X');
+  const P = L.o.project(a, 'Paper', { docs: { 'main.tex': 'one' }, files: { 'fig.png': PNG, 'other.png': Buffer.from('other') }, more: { publicAccesLevel: 'tokenBased', tokens: { readOnly: 'abcdefghijkl', readAndWrite: '1234567890abcdef' }, tokenAccessReadOnly_refs: [oid(b)] } });
+  const file = (pathname, content) => ({ pathname, file: { hash: L.o.blob(P.id, content) } });
+  const change = (at, op, origin) => ({ operations: [op], timestamp: at, authors: [], v2Authors: [a], ...(origin ? { origin: { kind: origin } } : {}) });
+  const day = '2023-05-01T';
+  L.o.chunk(P.id, 0, {}, [
+    change(`${day}06:00:00.000Z`, file('main.tex', '0')),
+    ...Array.from({ length: 16 }, (_, n) => change(new Date(Date.parse(`${day}06:05:00.000Z`) + n * 5 * 60_000).toISOString(), file('main.tex', `v${n}`))),
+    change(`${day}07:21:00.000Z`, file('main.tex', '0'), 'file-restore'),
+    change(`${day}07:22:00.000Z`, file('main.tex', 'one')),
+  ]);
+  const open = L.o.thread(P.id, [[b, 'Why?', when(2)]]);
+  P.doc('main.tex').ranges = { comments: [{ id: open.thread_id, op: { c: 'one', p: 0, t: open.thread_id } }] };
+  for (const [email, ms] of [['late@example.org', -1000], ['soon@example.org', 864e5]]) L.o.db.projectInvites.push({ _id: newOid(), email, projectId: oid(P.id), sendingUserId: oid(a), privileges: 'readOnly', createdAt: new Date(when(1)), expires: new Date(Date.now() + ms) });
+  L.o.dump();
+  // a link in the data folder, to a file with the very content that is looked for
+  const blobs = path.join(L.exp, 'data/history/overleaf-project-blobs');
+  const blob = path.join(blobs, fs.readdirSync(blobs, { recursive: true }).find((f) => fs.statSync(path.join(blobs, f)).isFile() && fs.readFileSync(path.join(blobs, f)).equals(PNG)));
+  fs.renameSync(blob, path.join(L.base, 'elsewhere.png'));
+  fs.symlinkSync(path.join(L.base, 'elsewhere.png'), blob);
+
+  const full = L.run('move', '--keep-free', '999999999');
+  check(full.code === 4 && /MB left\. The move stopped before the disk is full/.test(full.all), `too little room stops it: ${full.code} ${full.all}`);
+  eq(L.ask('return (await db().listMeta()).length'), 0, 'before a project is made');
+
+  const first = L.run('move');
+  check(first.code === 3 && !fs.existsSync(path.join(L.dir(P.id), 'fig.png')) && /“fig\.png” could not be read/.test(first.out), `a link in the data folder is not followed: ${first.all}`);
+  fs.rmSync(blob);
+  fs.renameSync(path.join(L.base, 'elsewhere.png'), blob);
+  eq(L.run('move').code, 0, 'the file itself is taken');
+  const dir = L.dir(P.id);
+  eq(git(dir, 'log', '--reverse', '--format=%b').match(/Overleaf-versions: \S+/g).map((l) => l.slice(19)), ['1-13', '14-17', '18-18', '19-19'], 'a commit covers an hour at most, and a restore is one of its own');
+  eq(L.ask(`return (await db().listProjectInvitations('${L.state(P.id).id}')).map((i) => i.to)`), ['soon@example.org'], 'an invitation that ran out is not made again');
+
+  // another run at work: its lock is fresh again and again
+  const lock = path.join(L.root(), 'lock');
+  const other = spawn(process.execPath, ['-e', `const fs = require('fs'); const f = ${JSON.stringify(lock)}; const w = () => fs.writeFileSync(f, 'x'); w(); setInterval(w, 500);`], { stdio: 'ignore' });
+  while (!fs.existsSync(lock)) await new Promise((r) => setTimeout(r, 50));
+  const second = L.run('move');
+  other.kill();
+  await new Promise((r) => { if (other.signalCode) r(); else other.on('exit', r); });
+  check(second.code === 1 && /Another run of the move is at work/.test(second.err), `two at once: ${second.all}`);
+  fs.rmSync(lock, { force: true });
+
+  // a link turned off in Overleaf, and what differs here is found
+  P.project.tokens = { readAndWrite: '1234567890abcdef' };
+  P.project.tokenAccessReadOnly_refs = [];
+  L.o.dump();
+  eq(L.run('move').code, 0, 'a link was turned off');
+  const id = L.state(P.id).id;
+  eq(L.ask(`return (await db().readMeta('${id}')).share.links.map((l) => [l.role, !!l.revokedAt]).sort()`), [['edit', false], ['view', true]], 'and is off here, the other is not');
+  L.ask(`await db().updateComments('${id}', (l) => l.map((c) => ({ ...c, resolved: true })))`);
+  fs.writeFileSync(path.join(dir, 'other.png'), 'changed');
+  git(dir, '-c', 'user.name=x', '-c', 'user.email=x@x', 'commit', '-qam', 'here');
+  // as if the move itself had brought this commit
+  fs.writeFileSync(path.join(L.root(), 'projects', `${P.id}.json`), JSON.stringify({ ...L.state(P.id), head: git(dir, 'rev-parse', 'HEAD') }));
+  const compared = L.run('compare');
+  check(compared.code === 3 && /open in Overleaf, not here/.test(compared.out) && /files: other\.png/.test(compared.out), `both are named: ${compared.all}`);
+}
+
+// ---- a run that waited for another one takes the accounts that one made ----
+{
+  const L = lab('waited');
+  const a = L.o.user('ada@example.org', 'Ada', 'X');
+  L.o.project(a, 'Paper', { docs: { 'main.tex': 'x' } });
+  L.o.dump();
+  eq(L.run('move').code, 0, 'the first run');
+  const people = path.join(L.root(), 'people.json');
+  const lock = path.join(L.root(), 'lock');
+  const known = fs.readFileSync(people, 'utf8');
+  L.ask(`for (const m of await db().listMeta()) await db().deleteMeta(m.id); for (const u of await db().listUsers()) await db().deleteUser(u.id);`);
+  fs.rmSync(people);
+  fs.writeFileSync(lock, 'x');
+  const child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), cli, 'move', '--from', L.exp], { env: L.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let said = '';
+  for (const s of [child.stdout, child.stderr]) s.on('data', (x) => { said += x; });
+  const ended = new Promise((r) => { child.on('exit', r); });
+  while (!/Another run is at work/.test(said)) { check(child.exitCode === null, said); await new Promise((r) => setTimeout(r, 20)); }
+  // the other run ends: its account is made and written down
+  const id = JSON.parse(known)[a].id;
+  L.ask(`await db().createUser({ id: '${id}', email: 'ada@example.org', name: 'Ada X', salt: 's', hash: '', createdAt: '2024-01-01T00:00:00.000Z', emailPending: { hash: 'x', expiresAt: '1970-01-01T00:00:00.000Z' } })`);
+  fs.writeFileSync(people, known);
+  fs.rmSync(lock);
+  await ended;
+  eq([/0 accounts made/.test(said), JSON.parse(fs.readFileSync(people, 'utf8'))], [true, JSON.parse(known)], `what it wrote down stays: ${said}`);
+}
+
 // ---- between a trial run and the last one ----
 const pgUrl = process.env.TEST_DATABASE_URL;
 const pgName = `overleaf_odd_${crypto.randomBytes(4).toString('hex')}`;
@@ -191,7 +282,17 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   const now = L.ask(`const m = await db().readMeta('${L.state(P.id).id}'); return { shut: (await db().listUsers()).filter((u) => u.disabledAt).map((u) => u.email).sort(), who: m.share.collaborators, link: m.share.links[0].members ?? [] };`);
   eq(now, { shut: ['ben@example.org', 'cyd@example.org', 'dan@example.org'], who: ['cyd@example.org'], link: [] }, `${kind}: rights that Overleaf took away are gone here`);
   const enabled = L.ask(`const u = await db().findUserByEmail('cyd@example.org'); await auth.enableAccount(u.id); return true;`);
-  move();
+  // Ben signed up in Overleaf again, Dan too with a paper of his own; Ada's address went to somebody else.
+  const [ben2, dan2] = ['ben', 'dan'].map((n) => L.o.user(`${n}@example.org`, n, 'X'));
+  L.o.project(ben2, 'After a new start', { docs: { 'main.tex': 'y' } });
+  void dan2;
+  L.o.db.users.find((u) => u._id.hex === a).email = 'ada@new.example.org';
+  L.o.project(L.o.user('ada@example.org', 'Adam', 'Y'), 'Of Adam', { docs: { 'main.tex': 'z' } });
+  L.o.dump();
+  const back = move();
+  check(back.code === 3 && /1 project moved/.test(back.out) && /The account here with this address is that of ada X, who has another address in Overleaf now/.test(back.out), `${kind}: an address that changed hands: ${back.all}`);
+  check(/ben X \(ben@example\.org\) was suspended or deleted in Overleaf and is not any more/.test(back.out) && !/cyd X \(/.test(back.out), `${kind}: who is back in Overleaf is named: ${back.out}`);
+  eq(L.ask(`const m = (await db().listMeta()).find((x) => x.name === 'After a new start'); return (await db().getUser(m.ownerId)).email;`), 'ben@example.org', `${kind}: and has the account they had`);
   eq([enabled, L.ask(`return !!(await db().findUserByEmail('cyd@example.org')).disabledAt`)], [true, false], `${kind}: an account an administrator opened again stays open`);
 }
 if (pgUrl) await admin(`DROP DATABASE ${pgName}`);

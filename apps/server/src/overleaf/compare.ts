@@ -115,6 +115,8 @@ export async function compareProject(source: OverleafSource, people: People, s: 
     }
   }
   const keptChanges = review.kept.filter((k) => /^A tracked/.test(k.what)).length;
+  const keptThreads = review.kept.filter((k) => k.what === 'A comment thread' && k.file).length;
+  if (keptThreads) comments.differ.push(`${keptThreads} more than a project here holds, in the project's file under “kept”`);
   if (keptChanges) changes.differ.push(`${keptChanges} with no place here, in the project's file under “kept”`);
 
   const want = [...p.tags].reduce((n, [, t]) => n + t.length, 0);
