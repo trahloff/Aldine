@@ -1,3 +1,5 @@
+import { ldapConfig } from '../ldap.js';
+import { samlConfig } from '../saml.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ADMIN_EMAILS } from '../auth.js';
@@ -82,6 +84,8 @@ function settings(c: Context): string[] {
   const out: string[] = [];
   if (!['1', 'true', 'yes', 'on'].includes((process.env.AUTH_ENABLED ?? '').trim().toLowerCase())) out.push('This Aldine runs without accounts. Set AUTH_ENABLED=1 before the move.');
   if (c.signIn === 'sso' && c.provider === 'oidc' && !process.env.OIDC_ISSUER?.trim()) out.push('OIDC_ISSUER is not set here, so nobody can sign in to a new account.');
+  if (c.signIn === 'sso' && c.provider === 'saml' && !samlConfig()) out.push('SAML sign-in is not set up here (docs/SAML.md), so nobody can sign in to a new account.');
+  if (c.signIn === 'sso' && c.provider === 'ldap' && !ldapConfig()) out.push('LDAP sign-in is not set up here (docs/LDAP.md), so nobody can sign in to a new account.');
   if (c.signIn === 'password' && !emailConfigured()) {
     out.push(ADMIN_EMAILS.size ? 'This Aldine sends no email: an administrator has to make a reset link for each new account and pass it on.'
       : 'Nobody could sign in to a new account: this Aldine has no email (SMTP_HOST), no sign-on (OIDC_ISSUER) and no administrator (ALDINE_ADMIN_EMAILS). docs/OVERLEAF_MOVE.md says how to set them.');

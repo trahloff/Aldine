@@ -8,6 +8,8 @@
  * Overleaf. `plan` writes nothing, `move` moves and compares, `compare` only
  * compares again.
  */
+import { ldapConfig } from '../ldap.js';
+import { samlConfig } from '../saml.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -27,9 +29,10 @@ const USAGE = `Usage: overleaf-import <plan | move | compare> --from <folder> [o
   --dump <path>          The dump, if it is elsewhere.
   --data <folder>        The data folder, if it is elsewhere.
   --db <name>            The database, if the dump holds several.
-  --sign-in <how>        How new accounts sign in: sso (OIDC), google, github or
-                         password (each person sets one by a reset link).
-                         Default: sso when OIDC_ISSUER is set, else password.
+  --sign-in <how>        How new accounts sign in: sso (OIDC), saml, ldap, google,
+                         github or password (each person sets one by a reset
+                         link). Default: sso, saml or ldap, whichever is set up
+                         here, else password.
   --project <id>         Only this Overleaf project. Can be repeated.
   --without <id>         Not this one. Can be repeated.
   --owner <email>        Only this person's projects. Can be repeated.
@@ -60,9 +63,12 @@ const { values, positionals } = parsed!;
 if (values.help) { process.stdout.write(USAGE); process.exit(0); }
 const command = positionals[0];
 if (positionals.length !== 1 || !['plan', 'move', 'compare'].includes(command)) fail(USAGE, 2);
-const signIn = values['sign-in'] ?? (process.env.OIDC_ISSUER?.trim() ? 'sso' : 'password');
-const PROVIDERS: Record<string, string> = { sso: 'oidc', google: 'google', github: 'github', password: '' };
-if (!Object.hasOwn(PROVIDERS, signIn)) fail('--sign-in is sso, google, github or password.', 2);
+const signOns = [process.env.OIDC_ISSUER?.trim() && 'sso', samlConfig() && 'saml', ldapConfig() && 'ldap'].filter(Boolean) as string[];
+// An account belongs to one sign-on for good, so a guess between two would shut people out.
+if (!values['sign-in'] && signOns.length > 1) fail(`This Aldine has several sign-ons. Say which one the new accounts belong to: --sign-in ${signOns.join(' or ')}.`, 2);
+const signIn = values['sign-in'] ?? signOns[0] ?? 'password';
+const PROVIDERS: Record<string, string> = { sso: 'oidc', saml: 'saml', ldap: 'ldap', google: 'google', github: 'github', password: '' };
+if (!Object.hasOwn(PROVIDERS, signIn)) fail('--sign-in is sso, saml, ldap, google, github or password.', 2);
 const reserve = Number(values['keep-free'] ?? 1000) * 1e6;
 if (!Number.isFinite(reserve) || reserve < 0) fail('--keep-free is a number of megabytes.', 2);
 for (const id of [...values.project ?? [], ...values.without ?? []]) if (!/^[0-9a-f]{24}$/.test(id)) fail(`“${id}” is not an Overleaf project id: 24 digits and letters a to f.`, 2);

@@ -27,6 +27,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   typed right against it, it stays and Aldine says so. With accounts, only the
   person who accepted a suggestion can undo it, until they close or reload the
   page.
+- A comment whose text was deleted can be put on other words: select them and
+  press **Attach to the selected words** on its card. The card keeps the words
+  it was first made on. A suggestion moved this way is neither shown as an edit
+  nor applied there.
+- **Move to…** in the menu of a file or folder moves it without dragging, also
+  by keyboard and on a phone. It lists the project's folders and the top
+  level, and offers Undo.
 - Move a whole self-hosted Overleaf to Aldine with one command: people,
   rights, files, history with authors and times, version labels, comments and
   tracked changes. A dry run says what would move, what cannot, how long it
@@ -41,13 +48,6 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   people sign in with your sign-on or set a new one. A second command writes
   every project as a ZIP that Overleaf takes by upload, with lists of what
   does not go back ([docs/OVERLEAF_MOVE.md](docs/OVERLEAF_MOVE.md)).
-- A comment whose text was deleted can be put on other words: select them and
-  press **Attach to the selected words** on its card. The card keeps the words
-  it was first made on. A suggestion moved this way is neither shown as an edit
-  nor applied there.
-- **Move to…** in the menu of a file or folder moves it without dragging, also
-  by keyboard and on a phone. It lists the project's folders and the top
-  level, and offers Undo.
 - Live pages (experimental, off): the page you are writing on changes while
   you type, also in a thesis or book of several hundred pages. The usual
   typeset still runs behind it and makes the PDF you download. New labels,

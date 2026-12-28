@@ -93,6 +93,32 @@ for (const missing of ['overleaf-project-blobs', 'overleaf-chunks']) for (const 
   check(/3 projects moved/.test(r.out) && fs.existsSync(path.join(L.dir(all[0].id), 'main.tex')), `asked for, the files come alone: ${r.all}`);
 }
 
+// ---- LDAP and SAML: the default when set up, and a question when two are ----
+{
+  const ldap = { LDAP_URL: 'ldaps://ldap.example.org', LDAP_SEARCH_BASE: 'ou=people,dc=example,dc=org' };
+  const saml = { SAML_IDP_METADATA: 'https://idp.example.org/metadata', ALDINE_PUBLIC_URL: 'https://aldine.example.org' };
+  for (const [name, env] of [['ldap', ldap], ['saml', saml]]) {
+    const L = lab(`sign-on-${name}`, env);
+    L.o.project(L.o.user('ada@example.org', 'Ada', 'Lovelace'), 'Paper', { docs: { 'main.tex': 'x' } });
+    L.o.dump();
+    const r = L.run('move');
+    eq(r.code, 0, `${name}: ${r.all}`);
+    const how = (provider, subject) => `await auth.findOrCreateOAuth({ email: 'ada@example.org', name: 'Ada', subject: '${provider}:${subject}' }, '${provider}').then((u) => u.id === ada.id, () => 'refused')`;
+    const other = name === 'ldap' ? 'saml' : 'ldap';
+    eq(L.ask(`const ada = await db().findUserByEmail('ada@example.org'); return [ada.provider, ${how(other, 'x')}, ${how(name, '42')}, ${how(name, '43')}]`), [name, 'refused', true, 'refused'], `${name}: the account opens with that sign-on, for the first person who comes with the address`);
+  }
+  const L = lab('sign-on-two', { ...ldap, OIDC_ISSUER: 'https://sso.example.org' });
+  L.o.project(L.o.user('ada@example.org', 'Ada', 'Lovelace'), 'Paper', { docs: { 'main.tex': 'x' } });
+  L.o.dump();
+  const r = L.run('move');
+  check(r.code === 2 && /--sign-in sso or ldap/.test(r.all), `two sign-ons: it asks: ${r.all}`);
+  eq(L.run('move', '--sign-in', 'ldap').code, 0, 'two sign-ons: told which');
+  const none = lab('sign-on-none');
+  none.o.project(none.o.user('ada@example.org', 'Ada', 'Lovelace'), 'Paper', { docs: { 'main.tex': 'x' } });
+  none.o.dump();
+  check(/LDAP sign-in is not set up here/.test(none.run('plan', '--sign-in', 'ldap').all), 'asked for but not set up: it says so');
+}
+
 // ---- two accounts with one address, one address here with another name, a suspended one without a sign-up date ----
 for (const [how, here] of [['password', false], ['password', true], ['sso', false]]) {
   const what = `two with one address, ${how}${here ? ', and the account was here' : ''}`;

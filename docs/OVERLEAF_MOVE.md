@@ -98,8 +98,10 @@ What does not go back:
 People have to be able to sign in to the accounts that are made for them.
 That needs one of these, and it has to be there before the move:
 
-- **Sign-on** with your university's or company's account
-  ([OIDC.md](OIDC.md)). People then need no new password.
+- **Sign-on** with your university's or company's account: OpenID Connect
+  ([OIDC.md](OIDC.md)), SAML ([SAML.md](SAML.md)) or LDAP ([LDAP.md](LDAP.md)).
+  The last two take the settings your Overleaf has. People then need no new
+  password.
 - **Email**, so that **Forgot password** can send a link.
 - An **administrator**, who makes such a link for each person on the
   administration page and passes it on. This works for a few people.
@@ -240,8 +242,12 @@ Decide first how people sign in, because new accounts are made for that:
 | `--sign-in` | New accounts |
 |---|---|
 | `sso` | Open at the first sign-in with your OpenID Connect provider, when it sends the same address. The default when `OIDC_ISSUER` is set ([OIDC.md](OIDC.md)). |
+| `saml` | The same with your SAML identity provider ([SAML.md](SAML.md)). The default when that is what is set up. |
+| `ldap` | Open at the first sign-in with the person's directory password, when their entry has the same address ([LDAP.md](LDAP.md)). The default when that is what is set up. |
 | `google`, `github` | The same with these providers. |
 | `password` | Have no password. **Forgot password** sends a link to the address, and the person sets one. The default otherwise. Without email, an administrator makes the links on the administration page. |
+
+An account belongs to one sign-on. If Aldine has several, say which.
 
 The address is what connects a person's Overleaf account to their sign-on, also
 where Overleaf used LDAP or SAML. If the sign-on sends another address, correct
