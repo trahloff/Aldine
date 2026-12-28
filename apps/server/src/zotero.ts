@@ -6,6 +6,9 @@ import { paperBibFormat, type BibFormat } from './bibload.js';
 import { db } from './db/index.js';
 import { SecretUnreadableError, isSealed } from './db/vault.js';
 import { queued } from './util.js';
+import { outsideFetch } from './outside.js';
+
+const fetch = outsideFetch('Zotero');
 
 export type ZoteroLink = NonNullable<ProjectMeta['zotero']>;
 

@@ -1087,6 +1087,7 @@ const PHONE = '(max-width: 640px)';
  *  its panes on a phone). Everything saves where it is changed. */
 export default function AccountSettings({ user, onClose, focus }: { user: AuthUser; onClose(): void; focus?: 'sign-in' | 'zotero' | 'agents' }) {
   const phone = useMediaQuery(PHONE);
+  const { outside } = useAuth();
   const first: Pane | null = focus === 'sign-in' ? 'security' : focus === 'zotero' ? 'connections' : focus === 'agents' ? 'agents' : null;
   const [chosen, setChosen] = useState<Pane | null>(first);
   const [secretShown, setSecretShown] = useState(false);
@@ -1211,7 +1212,7 @@ export default function AccountSettings({ user, onClose, focus }: { user: AuthUs
       case 'connections': return (
         <SettingsGroup footer="A git host you connect also reads your private template repositories.">
           <GitHosts />
-          <ZoteroKey focus={focus === 'zotero'} />
+          {outside && <ZoteroKey focus={focus === 'zotero'} />}
           <PersonalTemplates />
         </SettingsGroup>
       );

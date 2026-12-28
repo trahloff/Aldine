@@ -468,6 +468,7 @@ async function hostConnection(owner: string, url: string): Promise<{ provider: r
  * checked to resolve to public addresses only.
  */
 async function personalFetchUrl(entry: TemplateRepoEntry): Promise<string> {
+  remotes.assertGitHost(entry.url);
   const hit = await hostConnection(entry.owner!, entry.url);
   if (hit) return hit.provider.tokenUrl(entry.url, hit.conn.token, hit.conn.login);
   const u = new URL(entry.url);

@@ -10,6 +10,7 @@ import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import { addressBlocked } from './oauth/cimd.js';
+import { outsideOff } from './outside.js';
 
 export type RemoteProviderId = 'github' | 'gitlab' | 'gitea';
 
@@ -120,8 +121,8 @@ export function checkCloneUrl(p: RemoteProvider, conn: RemoteConnection, cloneUr
 /** A git host URL that resolves to a loopback, private, link-local or
  *  otherwise non-public address the operator did not allow. */
 export class BlockedHostError extends Error {
-  constructor(host: string) {
-    super(`${host} is a private or local network address, which this server does not connect to for a git host. An administrator can allow it with ALDINE_PRIVATE_GIT_HOSTS.`);
+  constructor(host: string, message?: string) {
+    super(message ?? `${host} is a private or local network address, which this server does not connect to for a git host. An administrator can allow it with ALDINE_PRIVATE_GIT_HOSTS.`);
   }
 }
 
@@ -133,8 +134,8 @@ const bareHost = (h: string) => h.trim().toLowerCase().replace(/^\[|\]$/g, '');
  * an internal GitLab or Gitea that users connect by URL. Any other host is
  * user-chosen and may only be a public address.
  */
-export function operatorHosts(env: NodeJS.ProcessEnv = process.env): Set<string> {
-  const out = new Set<string>(['github.com', 'api.github.com', 'gitlab.com']);
+export function operatorHosts(env: NodeJS.ProcessEnv = process.env, defaults = ['github.com', 'api.github.com', 'gitlab.com']): Set<string> {
+  const out = new Set<string>(defaults);
   for (const v of [env.GITHUB_URL, env.GITLAB_URL, env.GITEA_URL, env.GITHUB_API_BASE, env.GITLAB_API_BASE, env.GITEA_API_BASE]) {
     try { if (v) out.add(bareHost(new URL(v).hostname)); } catch { /* the provider warns about it */ }
   }
@@ -173,6 +174,7 @@ export async function gitTransportConfig(url: string): Promise<string[]> {
   let u: URL;
   try { u = new URL(url); } catch { return []; }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return [];
+  assertGitHost(url);
   const host = bareHost(u.hostname);
   if (operatorHosts().has(host)) return [];
   const noRedirects = 'http.followRedirects=false';
@@ -185,6 +187,34 @@ export async function gitTransportConfig(url: string): Promise<string[]> {
   const port = u.port || (u.protocol === 'https:' ? '443' : '80');
   const pinned = addresses.map((a) => (net.isIP(a) === 6 ? `[${a}]` : a)).join(',');
   return [noRedirects, `http.curloptResolve=${host}:${port}:${pinned}`];
+}
+
+const PUBLIC_INSTANCES = new Set(['github.com', 'api.github.com', 'gitlab.com']);
+const privateHosts = (env: NodeJS.ProcessEnv) => operatorHosts({ ALDINE_PRIVATE_GIT_HOSTS: env.ALDINE_PRIVATE_GIT_HOSTS }, []);
+/**
+ * With ALDINE_OUTSIDE_SERVICES=off, the git hosts that stay: those of
+ * ALDINE_PRIVATE_GIT_HOSTS, and a GITHUB_URL, GITLAB_URL or GITEA_URL of the
+ * administrator's own. github.com and gitlab.com are those settings' defaults
+ * (deploy/docker-compose.full.yml fills one in), so only the first names them.
+ */
+export function gitHostAllowed(hostname: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (!outsideOff(env)) return true;
+  const host = bareHost(hostname);
+  const named = privateHosts(env);
+  if (named.has(host) || (host === 'api.github.com' && named.has('github.com'))) return true;
+  return !PUBLIC_INSTANCES.has(host) && operatorHosts(env, []).has(host);
+}
+export function assertGitHost(url: string): void {
+  let host: string;
+  try { host = new URL(url).hostname; } catch { return; }
+  if (host && !gitHostAllowed(host)) throw new BlockedHostError(host, `This server does not connect to ${host}: outside services are switched off. An administrator can allow this git host with ALDINE_PRIVATE_GIT_HOSTS.`);
+}
+/** Whether a provider has a host left to offer: its own instance, or one of ALDINE_PRIVATE_GIT_HOSTS that people type. */
+export function providerReachable(p: Pick<RemoteProvider, 'selfHosted' | 'defaultInstanceUrl'>, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (!outsideOff(env)) return true;
+  const url = p.defaultInstanceUrl?.();
+  try { if (url && gitHostAllowed(new URL(url).hostname, env)) return true; } catch { /* the provider warns about it */ }
+  return privateHosts(env).size > 0;
 }
 
 const GUARDED_TIMEOUT_MS = 30_000;
@@ -240,6 +270,7 @@ async function guardedRequest(url: string, init: RequestInit, label: string): Pr
 
 /** Shared fetch wrapper: JSON in/out plus the response headers, throws RemoteApiError with the upstream status. */
 export async function jsonResponse(url: string, init: RequestInit, label: string): Promise<{ body: any; headers: Headers }> {
+  assertGitHost(url);
   if (!operatorHosts().has(bareHost(new URL(url).hostname))) {
     const res = await guardedRequest(url, init, label);
     if (res.status < 200 || res.status >= 300) throw new RemoteApiError(`${label} API ${res.status}: ${res.text.slice(0, 200)}`, res.status);

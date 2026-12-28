@@ -1,6 +1,7 @@
 import { db } from '../db/index.js';
 import { OAuthError } from './errors.js';
 import { fetchClientMetadata, isLoopbackHost } from './cimd.js';
+import { outsideOff } from '../outside.js';
 import { registrationMode } from './registration.js';
 
 /**
@@ -54,6 +55,7 @@ export async function resolveClient(clientId: string, redirectUri: string): Prom
   } else if (clientId.startsWith('http')) {
     // Closed registration must never reach out to a URL a visitor chose.
     if (registrationMode() === 'closed') throw new OAuthError('unauthorized_client', 'This server only accepts clients its administrator registered. Ask for a client ID and enter it in your client\'s OAuth settings');
+    if (outsideOff()) throw new OAuthError('unauthorized_client', 'This server does not load client metadata from other servers. Register the client, or ask the administrator for a client ID');
     const meta = await fetchClientMetadata(clientId);
     client = { id: meta.clientId, name: meta.clientName, host: new URL(clientId).host, redirectUris: meta.redirectUris, loopbackOnly: false, kind: 'cimd' };
   } else {

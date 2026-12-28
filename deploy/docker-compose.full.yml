@@ -207,6 +207,10 @@ services:
       ALDINE_STORAGE_QUOTA_MB: ${ALDINE_STORAGE_QUOTA_MB:-}
       ALDINE_IMPORT_MAX_MB: ${ALDINE_IMPORT_MAX_MB:-}
       COPY_MAX_BYTES: ${COPY_MAX_BYTES:-}
+      # off = no request to any outside service: literature search, DOI, Zotero,
+      # reference look-ups, pictures, publishers' templates, AI, public git hosts
+      # (docs/OUTSIDE_SERVICES.md).
+      ALDINE_OUTSIDE_SERVICES: ${ALDINE_OUTSIDE_SERVICES:-}
       # Check references (docs/REFERENCE_CHECK.md): off = no lookups at outside services.
       ALDINE_REFERENCE_CHECK: ${ALDINE_REFERENCE_CHECK:-}
       ALDINE_CROSSREF_MAILTO: ${ALDINE_CROSSREF_MAILTO:-}
