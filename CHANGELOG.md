@@ -220,6 +220,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- After the typesetting service was stopped in the middle of a run, the note
+  over the PDF no longer calls the pages of that run the last successful
+  typeset. It says they are from an earlier one.
+- On a phone the note over an old PDF names the **Typeset** button instead of a
+  key.
+- Links in the source are easier to read on the line you are on in the dark
+  theme, and so are comments you have selected.
+- In Visual, Backspace and Delete no longer take hidden markup, such as the
+  start of a heading, when a slow computer had not finished reading the last
+  edit.
+- In Visual, the focus stays in a table after you add a row or column by
+  keyboard on a slow computer.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
 - The note over the PDF no longer tells a guest that it is being typeset again
