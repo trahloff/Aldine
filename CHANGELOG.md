@@ -220,6 +220,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- Renaming a file or folder to a place inside a file, a folder into itself
+  written in other capitals, or to a name too long for the server's disk is
+  refused with the reason. It answered "Internal server error", and could
+  leave an empty folder.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
 - The note over the PDF no longer tells a guest that it is being typeset again

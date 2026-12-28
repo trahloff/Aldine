@@ -90,6 +90,8 @@ type Q = { branch?: string; path?: string; name?: string; force?: string };
  *  branch directory, which on main is the repository with its .git. */
 const namesEntry = (rel: unknown) => typeof rel === 'string' && importPath(rel) !== null;
 const NOT_AN_ENTRY = 'Path must name a file or folder in the project';
+const NAME_TOO_LONG = 'The name is too long for the server’s disk';
+const nameTooLong = (err: unknown) => (err as NodeJS.ErrnoException)?.code === 'ENAMETOOLONG';
 
 /**
  * The /api/projects/:id routes an access token may use besides reads: the
@@ -2655,7 +2657,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           store.writeFile(req.params.id, branch, rel, data);
         } catch (err) {
           if ((err as { statusCode?: number }).statusCode) throw err; // the branch is gone, or new commits are coming in
-          return { code: 400, body: { error: 'Could not write that file path' } };
+          return { code: 400, body: { error: nameTooLong(err) ? NAME_TOO_LONG : 'Could not write that file path' } };
         }
         refreshBranchDocsFromDisk(req.params.id, branch, [rel]);
         // An upload, an AI fix someone applied: the autosave that takes these
@@ -2696,6 +2698,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (wasDir && normFrom && normTo?.startsWith(`${normFrom}/`)) {
         return reply.code(400).send({ error: `"${from}" cannot move into a folder inside itself` });
       }
+      const noPlace = store.noPlaceFor(req.params.id, branch, from, to);
+      if (noPlace) return reply.code(noPlace.code).send({ error: noPlace.error });
       // Under the repo lock: a save between the move and keepTrackedHeld would
       // record the old path as deleted and the new one, if a .gitignore names
       // it, not at all.
@@ -2706,7 +2710,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const already = await under(gitops.ignoredPaths(req.params.id, branch, src));
         const threads = await comments.listComments(req.params.id, branch);
         // someone else may have moved either one while this waited
-        if (store.fileExists(req.params.id, branch, to) || !store.fileExists(req.params.id, branch, from)) return null;
+        if (store.fileExists(req.params.id, branch, to) || !store.fileExists(req.params.id, branch, from) || store.noPlaceFor(req.params.id, branch, from, to)) return null;
         // Flush pending edits BEFORE evicting: eviction tombstones the doc and a
         // tombstoned doc is never written, so anything typed inside the autosave
         // debounce window would be renamed away and lost. Nothing is awaited from
@@ -2727,7 +2731,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         // evict the source doc so its final store can't recreate the old file
         const listed = wasDir ? store.listFiles(req.params.id, branch).map((f) => f.path) : [];
         const docs = wasDir && normFrom ? evictTree(req.params.id, branch, normFrom, listed) : evictDoc(req.params.id, branch, src);
-        try { store.renameFile(req.params.id, branch, from, to); } catch (err) { placeDocs(req.params.id, branch, docs); throw err; }
+        try { store.renameFile(req.params.id, branch, from, to); } catch (err) { placeDocs(req.params.id, branch, docs); if (nameTooLong(err)) return { refused: NAME_TOO_LONG }; throw err; }
         const now = (p: string) => dst + p.slice(src.length);
         placeDocs(req.params.id, branch, new Map([...docs].map(([p, state]) => [now(p), state])), (wasDir ? listed.filter((p) => p.startsWith(`${src}/`)) : [src]).map(now));
         noteMoved(req.params.id, { branch, from: src, to: dst, ...(wasDir ? { dir: true } : {}), ...movedBy(req, author) });
@@ -2742,6 +2746,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         return { anchors, ignored: ignored.filter((p) => !already.has(p) && !(kept && tracked.has(p))) };
       });
       if (!moved) return reply.code(409).send({ error: 'The files changed meanwhile. Try again.' });
+      if ('refused' in moved) return reply.code(400).send({ error: moved.refused });
       // bib/label indexes carry file paths; a directory rename moves every child
       if (wasDir) markTreeChanged(req.params.id, branch);
       else markPathsChanged(req.params.id, branch, [from, to]);
