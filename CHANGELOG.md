@@ -278,6 +278,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   checked the PDF and had looked at no page. The check also has the memory
   `PDF_CHECK_MEM_MB` gives it, 1024 MB: address space that Node sets aside and
   does not use counted for half of it.
+- A compiler that was killed while it typeset clears that run's temporary folder
+  away when it starts again. Each one stayed until the container was replaced.
 - Papers that load `thmtools` or `thm-restate` and let two kinds of theorem
   share one counter, as `\newtheorem{claim}[theorem]{Claim}` does, typeset
   without "Command \c@claim already defined" again. LaTeX of June 2026 brought
