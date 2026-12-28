@@ -128,6 +128,9 @@ async function withdrawOpen(invitations: Invitation[]): Promise<void> {
 /** Makes `to` the owner, unless `when` says no to the project as it is now. */
 async function transferProject(meta: ProjectMeta, to: User, when: (m: ProjectMeta) => boolean = () => true): Promise<boolean> {
   const orcid = await auth.orcidFor(to);
+  // The new owner invited nobody. First, because a removal cut short is
+  // repeated only for the projects the account still owns.
+  await withdrawOpen(await store.listProjectInvitations(meta.id));
   let done = false;
   await store.updateMeta(meta.id, (m) => {
     if (!(done = when(m))) return null;
@@ -139,8 +142,6 @@ async function transferProject(meta: ProjectMeta, to: User, when: (m: ProjectMet
     delete next.zotero;
     return next;
   });
-  // The new owner invited nobody.
-  if (done) await withdrawOpen(await store.listProjectInvitations(meta.id));
   return done;
 }
 

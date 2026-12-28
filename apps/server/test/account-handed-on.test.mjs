@@ -168,6 +168,20 @@ try {
   db().deleteMeta = purge;
   eq((await db().readMeta(joined))?.ownerId, kim.id, 'an invitation accepted meanwhile counts');
 
+  // ---- an error in the middle: an administrator repeats it, and nothing Lea offered stays open ----
+  const [lea, max] = [await signUp('Lea'), await signUp('Max')];
+  const halfway = await project(lea, 'Halfway');
+  const offered = await invited(lea, 'stranger@example.org', halfway);
+  await share(halfway, [max.email]);
+  const settle = db().settleInvitation.bind(db());
+  db().settleInvitation = async () => { throw new Error('disk full'); };
+  const failed = await removeAccount(await db().getUser(lea.id), 'delete', true).then(() => null, (err) => err.message);
+  db().settleInvitation = settle;
+  eq(failed, 'disk full', 'the error is reported');
+  check(await db().getUser(lea.id), 'and the account is there to repeat it on');
+  await removeAccount(await db().getUser(lea.id), 'trash', true);
+  eq([(await db().readMeta(halfway)).ownerId, (await db().getInvitation(offered.id)).status], [max.id, 'withdrawn'], 'repeated, it is whole');
+
   // ---- the administrator's choice ----
   const fay = await signUp('Fay');
   const [shared, own] = [await project(fay, 'Shared'), await project(fay, 'Own')];
