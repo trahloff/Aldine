@@ -119,7 +119,7 @@ if (process.platform !== 'darwin' && !oneFile) {
     git(id, 'reset', '-q', '--hard', from);
     fs.rmSync(path.join(store.repoDir(id), NFD)); // git wrote it composed
     fs.writeFileSync(path.join(store.repoDir(id), NFD), paper);
-    await open(id, NFD);
+    const clients = [...(await open(id, NFD)).document.store.clients.keys()].filter((c) => c !== 1);
     const version = collab.contentVersion(id, 'main');
     await gitops.withRepoLock(id, () => collab.rewriteUnderDocs(id, 'main', async () => {
       const changed = await gitops.changedBetween(id, from, target);
@@ -127,6 +127,7 @@ if (process.platform !== 'darwin' && !oneFile) {
       return changed;
     }));
     eq(listed(id).filter((p) => p.startsWith('Einf')), [NFC], 'git wrote the file under its own form of the name');
+    check(clients.length && collab.docHasClient(id, 'main', NFC, clients), 'its document went along, so a tab that has it can go on');
     const again = await open(id, NFC);
     again.document.getText('content').insert(0, 'TYPED ');
     collab.flushBranchDocs(id, 'main');
