@@ -38,3 +38,10 @@ test('the project\'s name is the heading of its page, and both skip links lead t
     expect(await found(new AxeBuilder({ page }).withRules(['page-has-heading-one', 'skip-link']))).toEqual([]);
   } finally { await cleanup(request, id); }
 });
+
+test('the page keeps one header and one footer while New project is open', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('new-project').click();
+  await expect(page.getByTestId('new-project-sheet')).toBeVisible();
+  expect(await found(new AxeBuilder({ page }).withRules(['landmark-no-duplicate-banner', 'landmark-no-duplicate-contentinfo', 'landmark-unique']))).toEqual([]);
+});

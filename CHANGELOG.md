@@ -787,6 +787,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   browser.
 - For screen readers: the project's name is the heading of the editor's page,
   and **Skip to PDF** leads to the PDF.
+- For screen readers: **New project** no longer adds a second page header and
+  footer.
 
 ## [1.28.1] — 2026-12-22
 
