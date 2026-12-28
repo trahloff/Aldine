@@ -132,6 +132,7 @@ ALDINE_COMPILE_QUOTA_MIN=
 #ALDINE_PRIVACY_URL=https://aldine.example.com/privacy
 #ALDINE_LEGAL_URL=https://aldine.example.com/imprint
 #ALDINE_TERMS_URL=https://aldine.example.com/terms
+#ALDINE_ACCESSIBILITY_URL=https://aldine.example.com/accessibility
 # optional storage limit per project owner, in MB (blank = unlimited). Counts
 # the files of every project the account owns: working files of all branches
 # and the git history, trashed projects until the trash is emptied or purged;
@@ -979,7 +980,7 @@ override file.
 | `ALDINE_CROSSREF_MAILTO` | Contact address sent to Crossref only (as `mailto` and in the User-Agent), which puts the reference check in Crossref's polite pool; unset = the public pool. Never sent to the other indexes |
 | `ALDINE_REFERENCE_CHECK_CACHE_HOURS`, `ALDINE_REFERENCE_CHECK_MAX_LOOKUPS`, `ALDINE_REFERENCE_CHECK_MAX_MINUTES`, `RL_REFCHECK_BURST` | How long the reference check keeps an index's answer (default 168 hours), how many requests one run may send (default 2000), how long one run may take before the rest is "not checked" (default 10 minutes), and how many runs one person may start in a row (default 6, then one every 5 minutes) |
 | `ALDINE_COMPILE_QUOTA_MIN` | Per-user compile minutes per month (blank = uncapped) |
-| `ALDINE_PRIVACY_URL`, `ALDINE_LEGAL_URL`, `ALDINE_TERMS_URL` | Links to your privacy policy, legal notice (imprint, Impressum) and terms of use, shown as **Privacy policy**, **Legal notice** and **Terms** under the sign-in card, in the account menu and in About. With `ALDINE_TERMS_URL` set, the sign-up form says "By creating an account you agree to the terms and the privacy policy". Each must be `https` (`http` only for `localhost`); anything else is left out with a boot warning. Unset = no link. See [docs/BRANDING.md](../docs/BRANDING.md#privacy-policy-legal-notice-and-terms) |
+| `ALDINE_PRIVACY_URL`, `ALDINE_LEGAL_URL`, `ALDINE_TERMS_URL`, `ALDINE_ACCESSIBILITY_URL` | Links to your privacy policy, legal notice (imprint, Impressum), terms of use and accessibility statement, shown as **Privacy policy**, **Legal notice**, **Terms** and **Accessibility** under the sign-in card, in the account menu and in About. With `ALDINE_TERMS_URL` set, the sign-up form says "By creating an account you agree to the terms and the privacy policy". Each must be `https` (`http` only for `localhost`); anything else is left out with a boot warning. Unset = no link. See [docs/BRANDING.md](../docs/BRANDING.md#privacy-policy-legal-notice-and-terms) |
 | `ALDINE_STORAGE_QUOTA_MB` | Storage per project owner in MB: working files of every branch, git history and trashed projects; not typeset output (blank = unlimited). Over it, uploads, imports, new projects, duplicates, new branches and pulls get HTTP 402; editing keeps working |
 | `ALDINE_DATASTORE` | `sqlite` (default): accounts, sessions, project settings and comments in `META_DIR/aldine.db`, filled from the JSON files of an earlier release on its first start. `json`: the JSON files instead. Leave it unset with `DATABASE_URL`: the server refuses to start with both |
 | `DATABASE_URL` | Postgres datastore (blank = `ALDINE_DATASTORE`) |
