@@ -10,7 +10,7 @@ import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
 import { NotUtf8Error, hasOtherForms, nameKey, safeJoin, debouncePerKey, importPath, isHiddenPath, overlongName } from './util.js';
 import { replaceFileDurable } from './durable.js';
-import { TEXT_KEY, YJS_DIR, docName, inPlace, savePath, snapPath, typedPath } from './docFiles.js';
+import { TEXT_KEY, YJS_DIR, docName, inPlace, savePath, snapPath, typedPath, withoutSnapshot } from './docFiles.js';
 import { writeProjectFile } from './projectwrite.js';
 import { mergeBoth, mergeCutOffSave, readSaveRecord, writeSaveRecord } from './unfinishedSaves.js';
 import { beginRewrite, branchesSettled, outlivedRewrite, rewriting } from './rewriting.js';
@@ -637,6 +637,7 @@ export function recoverTyped(project?: string): void {
   try { files = fs.readdirSync(YJS_DIR).filter((f) => f.endsWith('.typed')); } catch { return; }
   const later = new Set<string>();
   for (let f of files) {
+    if (!fs.existsSync(path.join(YJS_DIR, f))) continue; // moved to the name of another one here
     const doc = new Y.Doc();
     try {
       const bytes = fs.readFileSync(path.join(YJS_DIR, f));
@@ -644,6 +645,19 @@ export function recoverTyped(project?: string): void {
       const name = bytes.subarray(0, end).toString();
       const at = parseDocName(name);
       if (at && passOver(at, project)) continue;
+      if (at && withoutSnapshot(name, f)) {
+        Y.applyUpdate(doc, bytes.subarray(end + 1));
+        const text = doc.getText(TEXT_KEY).toString();
+        const dir = branchDir(at.projectId, at.branch);
+        if (fs.existsSync(dir)) {
+          const file = readFileText(safeJoin(dir, at.filePath));
+          if (!file?.utf8 || docView(file.raw).text !== text) keepBeside(at, text, 'it was typed under another form of the name, whose snapshot is gone');
+        }
+        fs.rmSync(path.join(YJS_DIR, f), { force: true });
+        inPlace(name, f); // it may have kept the other form's files from being taken over
+        if (fs.existsSync(path.join(YJS_DIR, f))) files.push(f);
+        continue;
+      }
       if (at && !inPlace(name, f)) {
         // Another form of the name has something pending too, which comes first.
         if (!fs.existsSync(typedPath(name))) finishSave(name);

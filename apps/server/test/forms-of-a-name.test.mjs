@@ -229,11 +229,40 @@ if (process.platform !== 'darwin') {
         check([`ONE TWO ${paper}`, `TWO ONE ${paper}`].includes(read(id, listedForm)), `${what}: both are in the file once: ${read(id, listedForm).slice(0, 30)}`);
         eq(left(id), settled(id), `${what}: nothing is left behind`);
       }
-      // killed while the files were being brought together
+      // typing without a snapshot of its own, beside the other form's snapshot
+      for (const [form, against] of [[NFC, NFD], [NFD, NFC]]) {
+        for (const alsoTyped of [false, true]) {
+          const what = `${form === NFC ? 'composed' : 'decomposed'} typing without a snapshot${alsoTyped ? ', the other form has typing too' : ''}`;
+          const id = await project({ [listedForm]: paper });
+          const snap = state(paper);
+          put(name(id, against), snap, 0);
+          if (alsoTyped) aside(name(id, against), name(id, against), state('ONE ', snap));
+          aside(name(id, form), name(id, form), state(`TWO ${paper}`));
+          start();
+          eq(read(id, listedForm), `${alsoTyped ? 'ONE ' : ''}${paper}`, `${what}: the file does not get the text twice`);
+          eq(read(id, 'Einf\u00fchrung-unsaved-edits.tex'), `TWO ${paper}`, `${what}: it is kept beside the file`);
+          eq(left(id), settled(id), `${what}: nothing is left behind`);
+          start();
+          eq(read(id, 'Einf\u00fchrung-unsaved-edits-2.tex'), null, `${what}: once`);
+        }
+      }
+      // a save of this version cut off, with older files of the decomposed form still waiting
       {
         const id = await project({ [listedForm]: paper });
+        const first = state(paper), live = state('LIVE ', first), waiting = state(paper);
+        put(name(id, NFC), live, 0); put(name(id, NFD), waiting, 1000);
+        writeSaveRecord(old(name(id, NFC), '.saving'), { name: name(id, NFD), states: [sha1(live)], base: Buffer.from(paper) });
+        aside(name(id, NFD), name(id, NFD), state('TWO ', waiting));
+        start();
+        check([`LIVE TWO ${paper}`, `TWO LIVE ${paper}`].includes(read(id, listedForm)), `the newer save is not replaced by the older snapshot: ${read(id, listedForm).slice(0, 30)}`);
+        eq(left(id), settled(id), 'and nothing is left behind');
+      }
+      // killed while the files were being brought together
+      for (const both of [true, false]) {
+        const id = await project({ [listedForm]: paper });
         const n = name(id, NFD), snap = state(paper);
-        put(name(id, NFC), state(paper), 1000); put(n, snap, 0);
+        if (both) put(name(id, NFC), state(paper), 1000);
+        put(n, snap, 0);
         aside(name(id, NFC), n, state('TYPED ', snap));
         start();
         eq(read(id, listedForm), `TYPED ${paper}`, 'killed halfway: the typing goes with the snapshot it was made on');

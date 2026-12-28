@@ -40,6 +40,17 @@ function writtenFor(name: string, ext: (typeof PENDING)[number]): string | undef
   } catch { return undefined; }
 }
 
+/** Whether the record at `name` was written for the snapshot beside it. */
+function speaksForItsOwn(name: string): boolean {
+  try {
+    const hash = crypto.createHash('sha1').update(fs.readFileSync(`${fileOf(name)}.ybin`)).digest('hex');
+    return !!readSaveRecord(`${fileOf(name)}.saving`)?.states.includes(hash);
+  } catch { return false; }
+}
+/** A form whose files were being moved to `own` when the process was killed: the snapshot goes last. */
+const halfMoved = (own: string, others: string[]) => (speaksForItsOwn(own) ? undefined
+  : others.find((n) => exists(n, '.ybin') && PENDING.some((ext) => writtenFor(own, ext) === n && !exists(n, ext))));
+
 const looked = new Set<string>();
 /** One for all forms of a name that are one file: git on macOS can give the
  *  file another form while nobody has it open, or while the server is down. */
@@ -53,7 +64,8 @@ function stem(name: string): string {
  * of its own. One set goes on for all forms: one with something pending, else
  * that of the listed form, which is the document open tabs have, else the
  * newest. A second set with something pending stays until the first is
- * settled (`inPlace`).
+ * settled (`inPlace`), and typing without a snapshot until it is kept
+ * elsewhere (`withoutSnapshot`).
  */
 function takeOver(name: string): void {
   const own = nameKey(name);
@@ -61,8 +73,7 @@ function takeOver(name: string): void {
   for (const n of forms) looked.add(n);
   const others = forms.filter((n) => n !== own && ['.ybin', ...PENDING].some((ext) => exists(n, ext)));
   if (!others.length) return;
-  // Killed in the middle of the renames below, whose last is the snapshot.
-  const begun = others.find((n) => exists(n, '.ybin') && PENDING.some((ext) => writtenFor(own, ext) === n && !exists(n, ext)));
+  const begun = halfMoved(own, others);
   const chosen = begun ?? [own, ...others].find(pending) ?? best([own, ...others]);
   const move = (n: string, ext: string) => {
     try {
@@ -70,8 +81,14 @@ function takeOver(name: string): void {
       else fs.rmSync(fileOf(n) + ext, { force: true });
     } catch { /* has none */ }
   };
-  if (chosen !== own && !begun) for (const ext of PENDING) move(own, ext); // without a snapshot they speak for nothing
-  for (const n of others) if (n === chosen || !pending(n)) for (const ext of [...PENDING, '.ybin']) move(n, ext);
+  if (chosen !== own && !begun) {
+    if (exists(own, '.typed')) return;
+    move(own, '.saving'); // without a snapshot it speaks for nothing
+  }
+  for (const n of others) {
+    if (n !== chosen && pending(n)) continue;
+    for (const ext of [...PENDING, '.ybin']) if (n === chosen || ext !== '.typed') move(n, ext);
+  }
 }
 function best(forms: string[]): string {
   const saved = forms.filter((n) => exists(n, '.ybin'));
@@ -82,6 +99,14 @@ function best(forms: string[]): string {
   return saved.includes(listed) ? listed : saved.reduce((a, b) => (savedAt(b) > savedAt(a) ? b : a));
 }
 
+/** Whether the `.typed` at `file` has no snapshot while another form of `name`
+ *  has one. That one is another document: merged into it, the text would be there twice. */
+export function withoutSnapshot(name: string, file: string): boolean {
+  const at = (n: string) => path.basename(fileOf(n)) === path.basename(file, '.typed');
+  const forms = formsOf(name), own = nameKey(name);
+  const others = forms.filter((n) => !at(n));
+  return !forms.some((n) => at(n) && exists(n, '.ybin')) && others.some((n) => exists(n, '.ybin')) && !(at(own) && halfMoved(own, others));
+}
 /** For the start: whether `file` is where the document `name` has its files, now that others may be settled. */
 export function inPlace(name: string, file: string): boolean {
   if (hasOtherForms(name)) takeOver(name);
