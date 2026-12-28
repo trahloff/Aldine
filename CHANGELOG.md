@@ -7,6 +7,77 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- A server killed in the middle of a revert, a branch merge or a reset to the
+  git host no longer leaves conflict markers or half-changed files in a paper
+  for the next save to commit. The next start puts the files back as they were,
+  with everything typed since; then the revert or merge can be done again. A new
+  branch whose folder was only half filled at that moment is completed. A
+  second kill while that start puts the files back does no harm either.
+- Reverting a change follows the paper's `.gitattributes`: a figure marked
+  `binary` is no longer merged line by line.
+- With the server on a Mac, files whose names have an accent, such as
+  "Einführung.tex", are saved to the history before they are deleted, so the
+  deletion can be undone with their latest text. New commits also reach such a
+  file while it is open, instead of being overwritten by its next save.
+- Also on a Mac: a paper pushed from Linux with such a name can be pulled,
+  merged, reverted and reset again when nothing in it was edited. Aldine took
+  the file for one that is in no commit, and advised deleting it. A push that
+  only spells the accent another way comes in too, and two people in such a
+  file always write in the same text. Edits made offline, comments and the
+  choice of the main document stay with the file.
+- Names with invisible characters are checked like the names they look like.
+
+## [1.29.0] — 2026-12-28
+
+A whole self-hosted Overleaf can now move to Aldine, universities can sign in
+with the accounts they have, and text that people type is much harder to lose.
+
+**What is new, in short**
+- **Move from Overleaf:** one command brings people, rights, files, history,
+  comments and tracked changes. A dry run comes first, and Overleaf is only read
+  ([docs/OVERLEAF_MOVE.md](docs/OVERLEAF_MOVE.md)). It has not been tried with a
+  real Server Pro yet, and Aldine does not run a project's own `latexmkrc`: a
+  glossary that depends on one is missing from the PDF.
+- **Sign in with LDAP, Active Directory or SAML 2.0**, for Shibboleth and
+  DFN-AAI for instance ([docs/LDAP.md](docs/LDAP.md),
+  [docs/SAML.md](docs/SAML.md)). Tried with OpenLDAP and Keycloak so far; tell us
+  how it goes with yours.
+- **For administrators:** how long sign-ins last, sign out everywhere, a sign-in
+  log, encrypted keys, and one setting that keeps the server from asking any
+  outside service.
+- **Papers with `thmtools`, `thm-restate` or `cleveref` typeset right again.**
+  LaTeX of June 2026 broke theorems that share a counter, and their names in
+  `\cref`. Many mathematics papers were affected.
+- **What changed since you last looked**, for the paper and its comments, and
+  **decisions**: questions that only a person can answer, with their options.
+- **Answer your reviewers:** paste their comments and get a response letter with
+  room for every answer and page numbers that stay current.
+- **Autopull:** commits from GitHub, GitLab, Gitea or Forgejo come into the open
+  editor by themselves.
+- **Live pages** (experimental, off): the page you write on changes while you
+  type.
+- **Typed text is safer:** a full disk, a killed server, a lost connection, a
+  renamed or deleted file, a pull or a branch switch could each lose the last
+  words. They are kept now, or the editor says what is not saved.
+
+**Before you upgrade**
+- Make a backup. Going back to an earlier release means restoring it.
+- Look through your `.env`. About 60 settings that the full compose file dropped
+  without a word now take effect. With `ALDINE_ATTESTATION_SECRET` in it, marks
+  and sign-offs made without that key stop counting.
+- Take the new compose file, or add `stop_grace_period: 120s` to the app in your
+  own, so that a stop has time to save open documents.
+- If a proxy adds a script to your pages (web analytics, for instance), name its
+  origin in `ALDINE_CSP_ALLOW`, or browsers block it from now on. With plugins of
+  your own nothing is blocked yet; the log says what to do.
+- In new projects, assistants can suggest changes and no longer accept them. The
+  owner can allow it in **Project settings**.
+- People new to your server get their system's light or dark theme. If your logo
+  is light on transparent, set a dark one as `ALDINE_INSTANCE_LOGO` and the
+  light one as `ALDINE_INSTANCE_LOGO_DARK`.
+
 ### Added
 - Sign in with LDAP or Active Directory: people use their university's
   username and password, over an encrypted connection with your own
@@ -688,25 +759,6 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   name, the old text no longer ends up in the new branch. The open page says
   that the branch no longer exists, offers what was not saved as a download,
   and has a button to open main or the new version.
-- A server killed in the middle of a revert, a branch merge or a reset to the
-  git host no longer leaves conflict markers or half-changed files in a paper
-  for the next save to commit. The next start puts the files back as they were,
-  with everything typed since; then the revert or merge can be done again. A new
-  branch whose folder was only half filled at that moment is completed. A
-  second kill while that start puts the files back does no harm either.
-- Reverting a change follows the paper's `.gitattributes`: a figure marked
-  `binary` is no longer merged line by line.
-- With the server on a Mac, files whose names have an accent, such as
-  "Einführung.tex", are saved to the history before they are deleted, so the
-  deletion can be undone with their latest text. New commits also reach such a
-  file while it is open, instead of being overwritten by its next save.
-- Also on a Mac: a paper pushed from Linux with such a name can be pulled,
-  merged, reverted and reset again when nothing in it was edited. Aldine took
-  the file for one that is in no commit, and advised deleting it. A push that
-  only spells the accent another way comes in too, and two people in such a
-  file always write in the same text. Edits made offline, comments and the
-  choice of the main document stay with the file.
-- Names with invisible characters are checked like the names they look like.
 - When the server is stopped by force while it deletes a branch, the branch is
   there in full afterwards, what was not in History yet included, or gone.
   Before, some of its files could be missing and the next automatic save
