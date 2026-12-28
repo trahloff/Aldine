@@ -259,7 +259,8 @@ for (const worked of [false, true]) {
   fs.writeFileSync(path.join(L.exp, 'data/user_files', ...(worked ? [P.id, picture._id.hex] : [`${P.id}_${picture._id.hex}`])), PNG);
   const { overleaf } = P.project;
   delete P.project.overleaf;
-  L.o.db.docHistory = [{ _id: newOid(), project_id: oid(P.id), doc_id: oid(P.docs['main.tex']), pack: [{ op: [{ i: 'one', p: 0 }], meta: { start_ts: 1, end_ts: 2, user_id: oid(a) }, v: 0 }], n: 1, v: 0, v_end: 0 }];
+  // without a record of it too: before 3.5, recent edits were not in the database yet
+  L.o.db.docHistory = worked ? [] : [{ _id: newOid(), project_id: oid(P.id), doc_id: oid(P.docs['main.tex']), pack: [{ op: [{ i: 'one', p: 0 }], meta: { start_ts: 1, end_ts: 2, user_id: oid(a) }, v: 0 }], n: 1, v: 0, v_end: 0 }];
   L.o.dump();
   for (const cmd of ['plan', 'move', 'move']) {
     const r = L.run(cmd);

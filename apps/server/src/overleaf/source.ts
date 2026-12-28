@@ -191,7 +191,9 @@ export class OverleafSource {
   /** Whether the project's history is only there in the form of before version 3.5, which is not read. */
   olderHistory(project: BsonDoc): boolean {
     const id = String(project._id), history = this.historyId(project);
-    return (this.dump.has('docHistory', id) || this.dump.has('docHistoryIndex', id)) && !(history && this.chunks(history).some((c) => c.endVersion > 0));
+    // Recent edits may still have been outside the database, so without an id the lack of older records says nothing.
+    if (!history) return true;
+    return (this.dump.has('docHistory', id) || this.dump.has('docHistoryIndex', id)) && !this.chunks(history).some((c) => c.endVersion > 0);
   }
 
   chunks(historyId: string): Chunk[] {

@@ -169,11 +169,12 @@ history was never migrated. The dry run and the report name these projects.
 Their files, comments and rights come over, their older versions do not. Keep
 that Overleaf until you have them, or do not need them.
 
-To bring them, let Overleaf convert its own history. Work on a copy of the
-server if you can.
+To bring them, let Overleaf convert its own history.
 
-1. Upgrade Overleaf to 3.5.13, one main version after the other, as its release
-   notes ask.
+1. Upgrade the server itself to 3.5.13, with its database, Redis and data
+   folder, one main version after the other, as its release notes ask. Older
+   versions keep the newest edits in Redis: a new server with only the database
+   dump in it has lost them. Make a backup of all three before.
 2. Run Overleaf's
    [history migration](https://github.com/overleaf/overleaf/wiki/Full-Project-History-Migration)
    until it says `Projects failed: 0`.
