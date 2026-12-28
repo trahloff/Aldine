@@ -47,8 +47,8 @@ per deployment mode, and neither can be left empty:
 `ALDINE_MCP=1` with neither `AUTH_ENABLED` nor `ALDINE_MCP_TOKEN` answers 401
 to everything and prints a setup hint at boot. In `deploy/docker-compose.full.yml`
 the three variables pass through from `.env`; the minimal
-`docker-compose.yml` has no `environment:` block, so add one (or switch to the
-full file) before enabling.
+`docker-compose.yml` passes on `AUTH_ENABLED` only, so add the others under
+`environment:` (or switch to the full file) before enabling.
 
 ### The shortest local setup
 
