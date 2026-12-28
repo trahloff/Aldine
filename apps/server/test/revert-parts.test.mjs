@@ -291,12 +291,14 @@ try {
   {
     const make = async () => { const p = await project({ 'main.tex': PARA }, { 'main.tex': EDITED }); await p.person({ 'main.tex': EDITED.replace('round.', 'round. Mine.') }); return p; };
     const clean = await project({ 'main.tex': PARA }, { 'main.tex': EDITED });
+    /** Once so many wait for a turn, however long a busy machine takes to get there. */
+    const queued = async (n) => { for (let i = 0; revertTurns.waiting.length !== n; i++) { check(i < 1200, `${n} waiting, not ${revertTurns.waiting.length}`); await new Promise((r) => setTimeout(r, 50)); } };
     let done;
     const held = revertTurns.run('someone', () => new Promise((r) => { done = r; }));
     eq((await clean.revert()).status, 200, 'what git can take back alone waits for nobody');
     const [a, b] = [await make(), await make()];
     const first = a.revert();
-    await new Promise((r) => setTimeout(r, 500));
+    await queued(1);
     const second = await b.revert();
     eq([second.status, await b.head()], [429, 'By hand'], 'a second one of the same person is refused');
     check(second.error.startsWith('Could not revert yet — another revert from your network address is'), `that says why: ${second.error}`);
@@ -314,12 +316,12 @@ try {
     const c = await make(), leave = new AbortController();
     const url = `http://127.0.0.1:${app.server.address().port}/api/projects/${c.id}/revert`, body = JSON.stringify({ branch: 'main', hashes: c.hashes });
     const asked = fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: leave.signal }).catch((e) => e.name);
-    await new Promise((r) => setTimeout(r, 1000));
+    await queued(1);
     const other = ['x', 'y'].map((k) => revertTurns.run(k, async () => {}).catch((e) => e));
     check(await other[1] instanceof NoTurnError, 'they had a place');
     leave.abort();
     eq(await asked, 'AbortError', 'they leave');
-    await new Promise((r) => setTimeout(r, 200));
+    await queued(1);
     const third = revertTurns.run('z', async () => 'ran').catch((e) => e);
     done();
     eq([await hers, await third], [undefined, 'ran'], 'their place is free');

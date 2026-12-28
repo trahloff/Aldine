@@ -798,7 +798,9 @@ the stored answer, never from what a comment says.
   reverts that one commit the same way. Over the REST API,
   `POST /api/projects/:id/revert` answers 409 with the places in `left` and
   changes nothing when a passage would stay; `partial: true` takes back the
-  rest and returns `left` beside the commit. It answers 429 while the server is
+  rest and returns `left` beside the commit. A place with `missing` is a deleted
+  file that was not put back; `cut` says that `text` or `back` goes on past
+  what is quoted. It answers 429 while the server is
   busy comparing other reverts.
 
 ## The PDF in the chat
