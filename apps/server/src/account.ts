@@ -109,6 +109,9 @@ async function handOn(id: string, ownerId: string): Promise<HandedOn> {
       if (shut) return 'nobody';
       continue;
     }
+    // The token in Git access is the previous owner's own, and it goes first:
+    // cut short here, the project must not go on with it.
+    await remotes.clearProjectConnections(id);
     if (!(await transferProject(meta, next, unchanged).catch(missing))) continue;
     const still = await db().getUser(next.id);
     if (still && !still.disabledAt) return { to: still };

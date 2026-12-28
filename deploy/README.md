@@ -713,8 +713,9 @@ so a request to export or delete an account never has to go through you:
     none, it is the account that came in first through a share link that
     still allows editing. People who may only comment or view, guests, and
     disabled accounts are passed over. The new owner gets an email if the
-    server sends any, links their own Zotero library and git host, and has
-    the project counted in their storage from then on.
+    server sends any, links their own Zotero library and git host (the old
+    owner's Zotero link and the token they stored in **Git access** are
+    removed), and has the project counted in their storage from then on.
   - **A project nobody else can edit is deleted at once**, history and an
     Aldine-created GitLab repository included (not moved to the trash: with
     the owner gone, nobody could restore it). So is what they had in their

@@ -28,6 +28,7 @@ await initDb();
 const auth = await import('../src/auth.ts');
 const store = await import('../src/store.ts');
 const { removeAccount, successorOf, sweepAnsweredInvitations } = await import('../src/account.ts');
+const remotes = await import('../src/remotes.ts');
 const { handedOnMail } = await import('../src/email.ts');
 const { registerRoutes } = await import('../src/routes.ts');
 const Fastify = (await import('fastify')).default;
@@ -104,6 +105,7 @@ try {
   // ---- the deletion ----
   await ok('PUT', `/api/projects/${byName}/file`, ada, { path: 'main.tex', content: 'By Ada\n' });
   await store.updateMeta(byName, (m) => ({ ...m, zotero: { apiKey: 'k', userId: 1, libraryPrefix: 'users/1', bibFile: 'z.bib' } }));
+  await remotes.setProjectConnection(byName, 'github', { token: 'adas-token', login: 'ada' });
   p = await preview(ada);
   const gone = await remove(ada, { plan: p.plan });
   eq([gone.statusCode, gone.json()], [200, { ok: true, deleted: 3, transferred: 3, sharesRemoved: 1 }], 'three projects go on, three are deleted');
@@ -111,6 +113,7 @@ try {
   for (const id of [readers, alone, binned]) eq(await db().readMeta(id), null, 'what nobody else could edit, and the trash, are deleted');
   const now = await store.readMeta(byName);
   eq([now.ownerId, now.share.collaborators, now.share.roles, now.zotero, now.deletedAt], [dan.id, ['ben@example.org', 'cat@example.org'], { 'ben@example.org': 'review' }, undefined, undefined], 'the new owner has it whole, the others keep their place and role, the old Zotero key is off');
+  eq(await remotes.getProjectConnection(byName, 'github'), null, 'and so is the git token she had stored on the project');
   eq((await call('GET', `/api/projects/${byName}/file?branch=main&path=main.tex`, dan)).body, 'By Ada\n', 'with its text');
   eq((await ok('GET', '/api/projects', dan)).find((x) => x.id === byName).access, 'owner', 'and it is theirs on Home');
   eq((await call('GET', `/api/projects/${byName}`, ben)).statusCode, 200, 'a reviewer still opens it');
