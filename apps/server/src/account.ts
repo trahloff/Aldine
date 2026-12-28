@@ -128,9 +128,10 @@ export async function removeAccount(user: User, fate: ProjectFate): Promise<Remo
       // the directory being removed.
       await typesetsSettled(meta.id);
       try {
+        await store.claimForPurge(meta.id);
         await store.deleteProject(meta.id);
       } catch (err: any) {
-        // Trashed already, so the daily sweep purges what is left; the
+        // Claimed, so the next daily sweep purges what is left; the
         // account must still go, its owner can no longer sign in to retry.
         console.error(`[aldine] deleting project ${meta.id} of a deleted account failed, the trash sweep purges it`, err?.message || err);
       }

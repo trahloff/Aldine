@@ -317,7 +317,11 @@ export const projectDeleted = (id: string): boolean => deleted.has(id);
 
 export async function deleteProject(id: string): Promise<void> {
   deleted.add(id);
-  try { await removeProject(id); } catch (err) { deleted.delete(id); throw err; }
+  try { await removeProject(id); } catch (err) {
+    // One claimed for the purge never comes back, however far this got.
+    if (!(await readMeta(id).then(beingPurged, (e) => (e as Error).message === 'project not found'))) deleted.delete(id);
+    throw err;
+  }
 }
 
 async function removeProject(id: string): Promise<void> {
@@ -383,7 +387,8 @@ export async function purgeExpiredTrash(days: number, beforeDelete?: (meta: Proj
       const claimed = await claimForPurge(m.id, due);
       if (!claimed) continue;
       if (beforeDelete) await beforeDelete(claimed).catch((err) => console.error(`[aldine] trash purge: remote clean-up of ${m.id} failed`, err?.message || err));
-      await deleteProject(m.id);
+      // one that cannot be removed must not keep the later ones: the next sweep tries it again
+      try { await deleteProject(m.id); } catch (err) { console.error(`[aldine] trash purge: ${m.id} could not be removed`, (err as Error)?.message || err); continue; }
       purged.push(m.id);
     }
   }
@@ -516,9 +521,39 @@ export function writeFile(id: string, branch: string, rel: string, content: stri
   const abs = entryPath(branchDir(id, branch), rel);
   // The branch can be removed while a caller waits; a new folder in its place is in no branch.
   if (!fs.existsSync(branchDir(id, branch))) throw new BranchGoneError(branch);
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
-  writeProjectFile(abs, content);
+  inFolder(path.dirname(abs), () => writeProjectFile(abs, content));
   noteStorageChanged(id);
+}
+
+/** Runs `put` with `folder` there; the folders made for it go again when it fails. */
+function inFolder(folder: string, put: () => void): void {
+  const made: string[] = [];
+  for (let d = folder; !fs.existsSync(d); d = path.dirname(d)) made.push(d);
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+    put();
+  } catch (err) {
+    for (const d of made) try { fs.rmdirSync(d); } catch { /* never made, or in use */ }
+    throw err;
+  }
+}
+
+/** Why nothing can be moved to `to`, for the person, or null: a file is where
+ *  one of its folders would be, or that folder is `from` itself, which on a
+ *  disk that ignores case can be spelled in several ways. */
+export function noPlaceFor(id: string, branch: string, from: string, to: string): { code: 400 | 409; error: string } | null {
+  const base = branchDir(id, branch);
+  const moved = fs.statSync(path.join(base, from), { throwIfNoEntry: false });
+  const segs = (importPath(to) ?? '').split('/');
+  for (let i = 1; i < segs.length; i++) {
+    const folder = segs.slice(0, i).join('/');
+    let st: fs.Stats | undefined;
+    try { st = fs.statSync(path.join(base, folder), { throwIfNoEntry: false }); } catch { return null; } // a name too long: the rename says so
+    if (!st) return null;
+    if (!st.isDirectory()) return { code: 409, error: `"${folder}" is a file, so nothing can be put inside it` };
+    if (moved && st.ino === moved.ino && st.dev === moved.dev) return { code: 400, error: `"${from}" cannot move into a folder inside itself` };
+  }
+  return null;
 }
 
 export function deleteFile(id: string, branch: string, rel: string): void {
@@ -530,9 +565,9 @@ export function deleteFile(id: string, branch: string, rel: string): void {
 export function renameFile(id: string, branch: string, from: string, to: string): void {
   assertSettled(id, branch);
   const base = branchDir(id, branch);
+  const absFrom = entryPath(base, from);
   const absTo = entryPath(base, to);
-  fs.mkdirSync(path.dirname(absTo), { recursive: true });
-  fs.renameSync(entryPath(base, from), absTo);
+  inFolder(path.dirname(absTo), () => fs.renameSync(absFrom, absTo));
 }
 
 const DEFAULT_MAIN_TEX = (title: string) => `\\documentclass{article}

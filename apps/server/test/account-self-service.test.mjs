@@ -225,6 +225,32 @@ try {
   eq((await db().loadComments(bens)).length, 1, 'her comment stays in Ben\'s project, under her name');
   eq((await call('POST', '/api/auth/login', null, { email: 'ann@example.org', password: 'password123' })).json().error, 'Incorrect email or password', 'nobody can sign in to it');
 
+  // ---- a project whose removal stops halfway is left to the next sweep ----
+  const { removeAccount } = await import('../src/account.ts');
+  const dan = await auth.register('dan@example.org', 'password123', 'Dan');
+  const half = (await store.createProject('Half', { 'main.tex': 'x' }, dan.id)).id;
+  const { rm } = fs.promises;
+  const { error } = console;
+  fs.promises.rm = async () => { throw new Error('refused by the test'); };
+  console.error = () => {};
+  try { await removeAccount(dan, 'delete'); } finally { fs.promises.rm = rm; console.error = error; }
+  check(store.beingPurged(await store.readMeta(half)), 'nobody can restore it meanwhile');
+  eq(await store.purgeExpiredTrash(30), [half], 'and it goes with the next sweep, not after 30 days');
+  {
+    const due = [];
+    for (const name of ['One', 'Two', 'Three']) {
+      const m = await store.createProject(name);
+      await store.writeMeta({ ...(await store.readMeta(m.id)), deletedAt: '2020-01-01T00:00:00.000Z' });
+      due.push(m.id);
+    }
+    const stuck = (await store.listProjects()).map((m) => m.id).find((id) => due.includes(id));
+    const locked = path.join(store.repoDir(stuck), 'locked');
+    fs.mkdirSync(locked); fs.writeFileSync(path.join(locked, 'x'), 'x'); fs.chmodSync(locked, 0o500);
+    const gone = await store.purgeExpiredTrash(30).finally(() => { if (fs.existsSync(locked)) fs.chmodSync(locked, 0o700); });
+    eq([...gone].sort(), due.filter((id) => id !== stuck).sort(), 'a project that cannot be removed does not stop the sweep');
+    eq(await store.purgeExpiredTrash(30), [stuck], 'and the next sweep removes it');
+  }
+
   // ---- a disabled account has no session to do either with ----
   await auth.disableAccount(cat.id, false);
   eq((await call('GET', '/api/account/export', cat.cookie)).statusCode, 401, 'a disabled account cannot export');

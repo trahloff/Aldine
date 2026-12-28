@@ -352,6 +352,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - The question whether to download edits that could not be saved no longer has
   a button in focus when it opens: a space or Enter meant for the text answered
   it. Press Tab to reach its buttons.
+- On a Mac, a file whose name has more than 255 bytes but not more than 255
+  letters, such as a long name with umlauts, opens.
+- When the latest edits to a file cannot be saved to the project history,
+  deleting the file asks first. It went at once, and **Undo** brought back an
+  older text. Over the API, a deletion that loses unsaved edits says so in its
+  answer (`warning` and `reason`).
+- A project whose deletion for good stopped halfway no longer keeps text that
+  could not be saved in the server's memory until a restart.
+- Renaming a file or folder to a place inside a file, a folder into itself
+  written in other capitals, or to a name too long for the server's disk is
+  refused with the reason. It answered "Internal server error", and could
+  leave an empty folder.
 - Text typed while the server's disk is full, or its folders are read-only, is
   no longer lost. The editor said "Saved" although nothing could be written,
   and closing the last tab threw the text away, even after there was room
