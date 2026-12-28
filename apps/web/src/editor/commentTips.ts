@@ -79,6 +79,12 @@ const ACTS = {
   undo: { label: () => 'Undo this change', tip: 'Undo', icon: BACK },
 };
 export type SuggestionAction = keyof typeof ACTS;
+/** The buttons on a comment's card. What was made for other words is not put into the text. */
+export function actionsOf(r: CommentRange): SuggestionAction[] {
+  if (r.suggestion == null || r.resolved) return [];
+  if (r.tracked) return !r.canAccept ? [] : r.changed ? ['keep'] : ['keep', 'undo'];
+  return [...(r.canAccept && !r.changed ? ['accept' as const] : []), ...(r.canDismiss ? ['resolve' as const] : [])];
+}
 function suggestionButton(r: CommentRange, action: SuggestionAction): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
@@ -118,18 +124,11 @@ function card(r: CommentRange, text: string, onOpen: (id: string) => void): HTML
     meta.textContent = extra;
     head.append(meta);
   }
-  if (r.tracked && !r.resolved) {
-    if (r.canAccept) {
-      const acts = document.createElement('span');
-      acts.className = 'cm-comment-tip__acts';
-      acts.append(suggestionButton(r, 'keep'), ...(r.changed ? [] : [suggestionButton(r, 'undo')]));
-      head.append(acts);
-    }
-  } else if (r.suggestion != null && !r.resolved && (r.canAccept || r.canDismiss)) {
+  const can = actionsOf(r);
+  if (can.length) {
     const acts = document.createElement('span');
     acts.className = 'cm-comment-tip__acts';
-    if (r.canAccept && !r.changed) acts.append(suggestionButton(r, 'accept'));
-    if (r.canDismiss) acts.append(suggestionButton(r, 'resolve'));
+    acts.append(...can.map((a) => suggestionButton(r, a)));
     head.append(acts);
   }
   box.append(head);

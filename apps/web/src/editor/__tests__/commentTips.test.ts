@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state';
 import { EditorView, showTooltip } from '@codemirror/view';
-import { commentAtCaret, commentsAt, commentTips } from '../commentTips';
+import { actionsOf, commentAtCaret, commentsAt, commentTips } from '../commentTips';
 import { commentRangesField } from '../visual/suggestions';
 import { arrival } from '../tabOut';
 import { setComments, type CommentRange } from '../commentsEffect';
@@ -38,6 +38,22 @@ describe('a tracked change', () => {
     expect(commentsAt([gone], 0, 0).map((r) => r.id)).toEqual(['t']);
     expect(commentsAt([gone], 0, 5)).toEqual([]);
     expect(commentsAt([{ ...gone, tracked: undefined }], 0, 0), 'no other comment is').toEqual([]);
+  });
+
+  it('has Keep and Undo on its card, and only Keep once its words changed', () => {
+    const change: CommentRange = { ...method, suggestion: '', tracked: { kind: 'insert' }, canAccept: true, canDismiss: true };
+    expect(actionsOf(change)).toEqual(['keep', 'undo']);
+    expect(actionsOf({ ...change, changed: true })).toEqual(['keep']);
+    expect(actionsOf({ ...change, canAccept: false }), 'for a reviewer').toEqual([]);
+    expect(actionsOf({ ...change, resolved: true })).toEqual([]);
+  });
+
+  it('is no suggestion: that has Accept and Dismiss', () => {
+    const sugg: CommentRange = { ...method, suggestion: 'It', canAccept: true, canDismiss: true };
+    expect(actionsOf(sugg)).toEqual(['accept', 'resolve']);
+    expect(actionsOf({ ...sugg, changed: true })).toEqual(['resolve']);
+    expect(actionsOf({ ...sugg, canAccept: false }), 'the reviewer who made it').toEqual(['resolve']);
+    expect(actionsOf(method)).toEqual([]);
   });
 });
 

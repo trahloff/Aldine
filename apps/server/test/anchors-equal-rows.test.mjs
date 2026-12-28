@@ -47,4 +47,20 @@ const verse = 'La la la.\nOh yes.\nRate value the noise.\nLa la la.\nLa la la.\n
 eq(lost(verse.replace('la.', '[[la]].'), `A line above.\n${verse}`), 'A line above.\nLa la '.length, 'its neighbours are as good as alike, but what stands around it is there to the letter once');
 eq(lost('\\begin{itemize}\n\\item TODO\n\\item TODO\n\\item TODO\n[[\\item TODO\n]]\\end{itemize}\n', '\\begin{itemize}\n\\item TODO\n\\item TODO\n\\item TODO\n\\item TODO\n\\end{itemize}\n\\end{itemize}\nA line below.\n'), 'none', 'to the letter in one place, and another fits as well: neither');
 eq(lost('\\begin{itemize}\n\\item One of these.\n\\item TODO\n\\item TODO\n[[\\item TODO\n]]\\end{itemize}\n', '\\begin{itemize}\n\\item One of these.\n\\item One of these.\n\\item TODO\n\\item TODO\n\\end{itemize}\n'), 'none', 'of three equal lines two are left: without the history nobody can say which');
+// Text that repeats for longer than an anchor keeps of it: what stood around the deleted text stands around the one beside it now.
+const pair = 'First row & 1 \\\\\nSecond row & 2 \\\\\n';
+const turn = (n) => `Head.\n${pair.repeat(n)}\\hline\nEnd.\n`;
+eq(lost(`Head.\n${pair.repeat(19)}[[First row & 1]]${pair.slice(13)}\\hline\nEnd.\n`, turn(19)), 'none', 'the last of two rows in turn, and it went');
+eq(lost(`Head.\n[[First row & 1]]${pair.slice(13)}${pair.repeat(19)}\\hline\nEnd.\n`, turn(19)), 'none', 'the first of them');
+eq(lost(`A song: ${'na '.repeat(199)}[[na]] batman.\n`, `A song: ${'na '.repeat(199)}batman.\n`), 'none', 'a word said over and over');
+
+// Inside a long commented text, what stands around it can read as if the text had been taken out there. It has not: there it is.
+const entry = (n) => `\n@article{ref${n},\n  author = {Lovelace, Ada},\n  title = {Notes on the engine},\n  journal = {Memoirs},\n  volume = {3},\n  year = {1843},\n}\n`;
+const bib = Array.from({ length: 12 }, (_, n) => entry(n)).join('');
+{
+  const from = bib.indexOf(entry(4)), a = makeAnchor(bib, from, from + entry(4).length);
+  delete a.alone; // the place is found by how well the text around it fits, and by nothing else
+  eq(locate(`A line above.\n${bib}`, a), { from: from + 14, to: from + 14 + entry(4).length }, 'an entry of a list, a line added above');
+  eq(locate(`${bib}\nA last line.`, a), { from, to: from + entry(4).length }, 'and one at the end');
+}
 console.log('anchors-equal-rows: all assertions passed');

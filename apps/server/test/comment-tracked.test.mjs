@@ -145,6 +145,19 @@ res = await post(c, 'accept', { undo: true });
 eq([res.statusCode, res.json().reason, await state(c)], [409, 'gone', [false, { kind: 'insert' }]], 'refused, and not marked as undone');
 check(/nothing was undone/.test(res.json().error) && !/suggestion/.test(res.json().error), `says what happened: ${res.json().error}`);
 
+// ---- a write that fails: the change is still in the text, and can still be undone ----
+for (const settled of [false, true]) {
+  c = await change(`fails-${settled}.tex`, 'insert', 'new ', '');
+  const failed = await comments.resolvedByApplying(id, c, async (_applied, t) => {
+    eq([t.resolved, t.tracked], [true, { kind: 'insert', undone: true }], 'marked before the text is written');
+    if (settled) await comments.resolveComment(id, c, true);
+    throw new Error('disk full');
+  }).catch((e) => e.message);
+  eq([failed, await state(c)], ['disk full', [settled, { kind: 'insert' }]], `not marked as undone${settled ? ', and what somebody else settled meanwhile stays so' : ''}`);
+  if (settled) await post(c, 'resolve', { resolved: false });
+  eq([(await post(c, 'accept', { undo: true })).statusCode, disk(`fails-${settled}.tex`)], [200, TEXT.replace('new ', '')], 'the next try undoes it');
+}
+
 // ---- an emptied file ----
 c = await change('empty.tex', 'delete', '', 'All that was here.\n', '');
 let list = (await app.inject({ url: `/api/projects/${id}/comments?branch=main` })).json();

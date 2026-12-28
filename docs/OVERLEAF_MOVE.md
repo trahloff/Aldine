@@ -52,6 +52,10 @@ you make before the move
 ([deploy/README.md](../deploy/README.md#4-backups-systemd-timer)). Everything
 that anybody did in Aldine after that backup is then lost.
 
+After the move, do not go back to an older version of Aldine without that
+backup. A version from before this importer shows an imported tracked change as
+an ordinary suggestion, and **Accept** there would undo the change.
+
 Work done in Aldine after the move is another matter. **Only the files go
 back.** Overleaf Community Edition has no way to take in history, comments,
 tracked changes or people's rights. One command writes every project as a ZIP
