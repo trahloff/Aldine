@@ -916,6 +916,11 @@ export class JsonStore implements DataStore {
     const c = this.connections();
     if (c[userId]?.[provider]) { delete c[userId][provider]; this.write(this.connectionsPath, c); }
   }
+  async listConnections() {
+    return Object.entries(this.connections()).flatMap(([userId, rows]) => Object.entries(rows).map(([provider, data]) => ({ userId, provider, data: this.clone(data) })));
+  }
+  // The files and their .bak are rewritten before the store opens them (vault.ts, resealJsonFiles).
+  async dropFreed() { /* nothing is left in a file that was replaced */ }
 
   // ---- usage ----
   // Keyed per (user, month) like PgStore, so a new month doesn't wipe the prior

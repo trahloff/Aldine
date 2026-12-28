@@ -44,6 +44,8 @@ export async function openProject(page: Page, id: string, branch?: string): Prom
 
 /** Type into the CodeMirror editor at the end of the document. */
 export async function typeAtEnd(page: Page, text: string): Promise<void> {
+  // until the document is here the editor is read-only and drops what is typed
+  await expect(page.locator('.cm-content')).not.toHaveAttribute('aria-readonly', 'true', { timeout: 15_000 });
   await page.locator('.cm-content').click();
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+End' : 'Control+End').catch(() => {});
   // Meta+End is not a CM default everywhere; use Ctrl/Cmd-less fallback

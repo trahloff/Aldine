@@ -8,6 +8,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- Sign in with LDAP or Active Directory: people use their university's
+  username and password, over an encrypted connection with your own
+  certificate authority if you have one. Groups can say who may use Aldine and
+  who administers it. Wrong passwords stop at Aldine before the directory
+  locks the person out. Off until `LDAP_URL` is set
+  ([docs/LDAP.md](docs/LDAP.md)).
+- Sign in with SAML 2.0, for Shibboleth, DFN-AAI and Keycloak: signed
+  requests, encrypted assertions, groups and sign-out at the identity
+  provider. Off until configured ([docs/SAML.md](docs/SAML.md)).
+- Both take the settings of Overleaf Server Pro under almost the same names;
+  each guide has a table from old to new. Someone who has an Aldine password
+  can connect either in **Account settings**.
 - Undo an accepted suggestion: the undo key right after **Accept** takes the
   suggestion back out of the text and opens its thread again, also in a file
   you do not have open. It used to undo what you had typed before. The notice
@@ -15,10 +27,24 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   typed right against it, it stays and Aldine says so. With accounts, only the
   person who accepted a suggestion can undo it, until they close or reload the
   page.
+- When someone leaves: `ALDINE_SESSION_MAX_DAYS` and `ALDINE_SESSION_IDLE_DAYS`
+  set how long a sign-in lasts (still 90 and 30 days unless you change them), and
+  with `ALDINE_TOKENS_NEED_SIGNIN_DAYS` access tokens and assistants stop once
+  their owner has not signed in for that long, until they do. On `/admin`,
+  **Manage → Sign out everywhere** ends a person's sessions, and their tokens if
+  you want, without locking the account. **Disable account** locks it, as before
+  ([deploy/README.md](deploy/README.md#when-someone-leaves)).
 - A comment whose text was deleted can be put on other words: select them and
   press **Attach to the selected words** on its card. The card keeps the words
   it was first made on. A suggestion moved this way is neither shown as an edit
   nor applied there.
+- `ALDINE_SECRETS_KEY` encrypts the keys people leave for Zotero, GitHub, GitLab,
+  Gitea and Forgejo in the datastore, and so in backups. Keys already stored are
+  encrypted at the next start. Without the setting everything works as before,
+  and the log and `/admin` say how many keys are stored readable. If the value is
+  lost, Aldine still starts, says which keys it cannot read, and people connect
+  again ([deploy/README.md](deploy/README.md#keys-of-outside-services)). To go
+  back to an earlier release, make the keys readable first, as described there.
 - **Move to…** in the menu of a file or folder moves it without dragging, also
   by keyboard and on a phone. It lists the project's folders and the top
   level, and offers Undo.
@@ -173,6 +199,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   because a command builds a path, the dialog gives the reason, names the path
   and its line, and offers the ZIP with folders. The box starts empty, since arXiv accepts
   folders. Assistants use `flat` in `export_submission`.
+- `ALDINE_OUTSIDE_SERVICES=off` keeps the server from asking any outside
+  service: literature search, DOI and arXiv look-up, Zotero, reference look-ups,
+  profile pictures, publishers' templates, the AI error fix and public git
+  hosts, all with one setting. What cannot work then is taken off the page. Your
+  identity provider, mail server and own git host stay
+  ([docs/OUTSIDE_SERVICES.md](docs/OUTSIDE_SERVICES.md), with every host).
 - `ALDINE_ACCESSIBILITY_URL` links your accessibility statement beside the
   privacy policy, legal notice and terms. Public bodies in the EU have to
   publish one.
@@ -237,6 +269,15 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- Papers that load `thmtools` or `thm-restate` and let two kinds of theorem
+  share one counter, as `\newtheorem{claim}[theorem]{Claim}` does, typeset
+  without "Command \c@claim already defined" again. LaTeX of June 2026 brought
+  the error. Numbers and names in the PDF stay as they were.
+- `\cref` names theorems again. With `amsthm`, a reference to a claim, a
+  conjecture or any other theorem that `cleveref` has no name of its own for
+  printed "?? 1" instead of "claim 1", with only a warning. This too came with
+  LaTeX of June 2026. A name set with `\crefname` is used as before, and
+  several claims in one `\cref` still need one: `cleveref` makes no plurals.
 - `\bibliography{./refs}`, `\bibliographystyle{./bst/style}` and names that
   begin with `../` work: BibTeX looked for them in the output folder, so the
   references stayed "?".
@@ -262,6 +303,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   selected there.
 - **Show**, after you add a comment or a suggestion with the sidebar closed,
   goes to the new thread and marks it, instead of opening the top of the list.
+- **Revert these changes** and **Undo this change** in History no longer refuse
+  everything because someone typed a word in the same paragraph of plain
+  text. The change goes and the typed words stay. A table, list, formula,
+  comment or command is taken back whole or, if someone edited it since, left
+  whole, and so is anything that what stays still needs, such as a label. A
+  list says which places stay and why, and opens them.
 - An assistant's edit above the part you are reading no longer moves the text
   under your eyes, in source and in Visual.
 - In **Rename**, `/name` moves a file to the top level and a name with a slash

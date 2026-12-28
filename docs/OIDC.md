@@ -3,6 +3,8 @@
 Aldine can use any OpenID Connect provider for sign-in: Keycloak, Authentik,
 Authelia, Pocket ID, Dex, or a hosted one. It shows up on the sign-in page as one
 more button next to Google, GitHub and ORCID. One OIDC provider per instance.
+For a provider that speaks SAML, see [SAML.md](SAML.md); for a directory
+without one, [LDAP.md](LDAP.md).
 
 It needs multi-user mode (`AUTH_ENABLED=1`), and `ALDINE_PUBLIC_URL` should be
 set (see below). `ALDINE_SSO_ONLY=1` turns password sign-in off, so the OIDC
@@ -334,23 +336,14 @@ for the client. Register it, or most IdPs stop on their own page.
 - Group membership and the IdP account are checked at sign-in. Removing
   someone from the group, or disabling them at the IdP, takes effect at their
   next sign-in. Until then their Aldine session (30 days from its last use,
-  90 days from the sign-in at most) and any access tokens they created keep
-  working. To cut access at once, disable the
-  account on `/admin` (Manage, then Disable account): that ends its sessions
-  and refuses its tokens, here and on every app node (deploy/README.md,
-  "Managing accounts"). Without an administrator account, remove the
-  person's sessions and tokens by hand:
-  - **SQLite**, while Aldine runs, in
-    `docker compose exec -u aldine app sqlite3 /secrets/aldine.db`:
-    `DELETE FROM sessions WHERE user_id = '<id>'; UPDATE tokens SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE user_id = '<id>' AND revoked_at IS NULL; UPDATE refresh_tokens SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE user_id = '<id>' AND revoked_at IS NULL;`
-  - **Postgres**:
-    `DELETE FROM sessions WHERE user_id = '<id>'; UPDATE tokens SET revoked_at = now()::text WHERE user_id = '<id>' AND revoked_at IS NULL; UPDATE refresh_tokens SET revoked_at = now()::text WHERE user_id = '<id>' AND revoked_at IS NULL;`
-  - **JSON files**: stop Aldine, remove that user's entries from
-    `sessions.json`, `tokens.json` and `refresh_tokens.json` in `META_DIR`,
-    and start Aldine again.
-
-  The user id is in `users.json` or the `users` table, and in the
-  `/api/admin/users` response for an instance administrator.
+  90 days from the sign-in at most, `ALDINE_SESSION_IDLE_DAYS` and
+  `ALDINE_SESSION_MAX_DAYS`) and any access tokens they created keep
+  working; `ALDINE_TOKENS_NEED_SIGNIN_DAYS` makes the tokens depend on a
+  recent sign-in too. To cut access at once, disable the account on `/admin`
+  (Manage, then Disable account), or end only its sessions and tokens there
+  (Sign out everywhere). Both reach every app node
+  ([deploy/README.md](../deploy/README.md#when-someone-leaves)). Without an
+  administrator account, name one in `ALDINE_ADMIN_EMAILS` and restart.
 
 ## Setup recipes
 

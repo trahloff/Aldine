@@ -31,6 +31,57 @@ A document that needs nothing but pdf\LaTeX.
 \end{document}
 `;
 
+/**
+ * Theorems that share a counter, declared both ways, under amsthm and thmtools
+ * (apps/compiler/thmtools-sibling.sh). The log gets the numbers: a lemma after
+ * Theorem 1 is Lemma 2, and a reference calls Claim 3 "Claim", not "Theorem".
+ */
+export const theoremsMain = String.raw`\documentclass{article}
+\usepackage{amsthm,thmtools}
+\usepackage{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{claim}[theorem]{Claim}
+\declaretheorem[sibling=theorem]{lemma}
+\begin{document}
+\begin{theorem}\label{t}One.\end{theorem}
+\begin{lemma}\label{l}Two.\end{lemma}
+\begin{claim}\label{c}Three.\end{claim}
+\autoref{t}, \autoref{l}, \autoref{c}.
+\makeatletter
+\typeout{SHARED \@ifundefined{r@c}{}{\getrefnumber{t}\getrefnumber{l}\getrefnumber{c} \claimautorefname}}
+\end{document}
+`;
+
+/** What theoremsMain's last run writes to the log. */
+export const THEOREM_NUMBERS = 'SHARED 123 Claim';
+
+/**
+ * cleveref's names for amsthm's theorems (apps/compiler/cleveref-names.sh): one
+ * with a shared counter, one with its own, and one named by hand, which wins.
+ */
+export const crefMain = String.raw`\documentclass{article}
+\usepackage{amsthm}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\crefname{fact}{truth}{truths}
+\newtheorem{theorem}{Theorem}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{assumption}{Assumption}
+\newtheorem{fact}{Fact}
+\begin{document}
+\begin{claim}\label{c}One.\end{claim}
+\begin{assumption}\label{a}Two.\end{assumption}
+\begin{fact}\label{f}Three.\end{fact}
+\cref{c}, \Cref{a}, \cref{f}.
+\makeatletter
+\typeout{BYHAND \csname cref@fact@name\endcsname}
+\end{document}
+`;
+
+/** What crefMain writes to the log, and what cleveref writes for a name it does not have (it prints "??"). */
+export const CREF_BY_HAND = 'BYHAND truth';
+export const MISSING_CREF_NAME = /cref reference format for|undefined references/i;
+
 /** A log that says a citation stayed unresolved, or that biber has yet to run through. */
 export const UNRESOLVED_CITATION = /undefined (references|citations)|Citation .* undefined|Please \(re\)run Biber/i;
 

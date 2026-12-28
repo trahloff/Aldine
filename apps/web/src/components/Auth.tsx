@@ -10,6 +10,7 @@ import { appSignInStarts, projectSignInStarts } from '../util/signInStart';
 import { projectOfPath } from '../util/projectResume';
 import { keepShareLink, pendingShareLink } from '../util/shareLink';
 import GuestJoin, { type LinkOffer } from './GuestJoin';
+import DirectorySignIn, { directoryAccount } from './DirectorySignIn';
 import { safeSession } from '../util/safeStorage';
 import { useToast, useToastDismiss } from './Toast';
 
@@ -45,6 +46,8 @@ interface AuthState {
   signupApproval: boolean;
   /** Largest project ZIP the server imports, in MB (ALDINE_IMPORT_MAX_MB). */
   importMaxMb: number;
+  /** The server connects to outside services: literature search, Zotero. */
+  outside: boolean;
   emailNotice: EmailNotice | null;
   clearEmailNotice(): void;
   setUser(u: AuthUser | null): void;
@@ -58,7 +61,7 @@ interface AuthState {
 /** What a server that does not report its limit accepts (every release before ALDINE_IMPORT_MAX_MB). */
 const DEFAULT_IMPORT_MAX_MB = 60;
 
-const Ctx = createContext<AuthState>({ loading: true, authEnabled: false, user: null, admin: false, rights: 'asking', askRights: () => {}, providers: [], passwordAuth: true, mcpEnabled: false, mcpSync: false, runner: false, tourOn: false, publicUrl: null, sendsEmail: false, signupApproval: false, importMaxMb: DEFAULT_IMPORT_MAX_MB, emailNotice: null, clearEmailNotice: () => {}, setUser: () => {}, refresh: async () => {}, guest: null, setGuest: () => {} });
+const Ctx = createContext<AuthState>({ loading: true, authEnabled: false, user: null, admin: false, rights: 'asking', askRights: () => {}, providers: [], passwordAuth: true, mcpEnabled: false, mcpSync: false, runner: false, tourOn: false, publicUrl: null, sendsEmail: false, signupApproval: false, importMaxMb: DEFAULT_IMPORT_MAX_MB, outside: true, emailNotice: null, clearEmailNotice: () => {}, setUser: () => {}, refresh: async () => {}, guest: null, setGuest: () => {} });
 
 const CONFIRM_PARAM = 'confirm_email';
 const CONFIRMED = 'Your email address is confirmed. Projects shared with it are in your list now, and invitations to it are on this page.';
@@ -130,6 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [sendsEmail, setSendsEmail] = useState(false);
   const [signupApproval, setSignupApproval] = useState(false);
   const [importMaxMb, setImportMaxMb] = useState(DEFAULT_IMPORT_MAX_MB);
+  const [outside, setOutside] = useState(true);
   const [emailNotice, setEmailNotice] = useState<EmailNotice | null>(null);
   const [guest, setGuest] = useState<GuestInfo | null>(null);
   const [deletedNotice] = useState<string | null>(() => {
@@ -158,6 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setTourOn(me.tour !== false);
       setPublicUrl(me.publicUrl || null);
       setSendsEmail(me.sendsEmail === true);
+      setOutside(me.outside !== false);
       setImportMaxMb(typeof me.importMaxMb === 'number' && me.importMaxMb > 0 ? me.importMaxMb : DEFAULT_IMPORT_MAX_MB);
       setSignupApproval(me.signup === 'approval');
     } catch {
@@ -264,7 +269,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return signIn();
   }
 
-  return <Ctx.Provider value={{ loading, authEnabled, user, admin: !!mine?.admin, rights: mine ? 'known' : unanswered && unanswered === account ? 'failed' : 'asking', askRights, providers, passwordAuth, mcpEnabled, mcpSync, runner: !!mine?.runner, tourOn, publicUrl, sendsEmail, signupApproval, importMaxMb, emailNotice, clearEmailNotice: () => setEmailNotice(null), setUser, refresh, guest: user ? null : guest, setGuest }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ loading, authEnabled, user, admin: !!mine?.admin, rights: mine ? 'known' : unanswered && unanswered === account ? 'failed' : 'asking', askRights, providers, passwordAuth, mcpEnabled, mcpSync, runner: !!mine?.runner, tourOn, publicUrl, sendsEmail, signupApproval, importMaxMb, outside, emailNotice, clearEmailNotice: () => setEmailNotice(null), setUser, refresh, guest: user ? null : guest, setGuest }}>{children}</Ctx.Provider>;
 }
 
 /** The share link token project `projectId`'s page came with, kept for
@@ -328,7 +333,7 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
   bothModes?: boolean;
   invite?: string;
 }) {
-  const [mode, setMode] = useState<Mode>(startWithSignUp ? 'register' : 'login');
+  const [mode, setMode] = useState<Mode>(startWithSignUp && !providers.some((p) => p.form) ? 'register' : 'login');
   const [email, setEmail] = useState(initialEmail ?? '');
   const [name, setName] = useState('');
   /** What the person will use Aldine for: asked only when an administrator approves sign-ups. */
@@ -359,6 +364,15 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
 
   // The arrival notice says why the person is here; it outlasts a switch to
   // sign-up and a failed attempt.
+  // With a directory its form comes first, and the form for an Aldine password
+  // opens on request: two pairs of name and password on one page invite typing
+  // one into the other. A link about an Aldine password opens that form.
+  const directory = providers.find((p) => p.form);
+  const redirects = providers.filter((p) => !p.form);
+  const [ownPassword, setOwnPassword] = useState(!!confirmToken);
+  const passwordForm = passwordAuth && (!directory || ownPassword || mode === 'forgot' || mode === 'reset');
+  const showDirectory = !!directory && !passwordForm;
+
   const reset = () => { setError(''); setBadCredentials(false); setInfo((i) => (notice && i === notice ? i : '')); setWaiting(''); setWaitUntil(0); };
 
   // Arriving from a password-reset email link (…/?reset_token=…): pre-fill the
@@ -454,13 +468,16 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
         {bothModes && infoLine}
 
         {/* a reset is for a password; the providers stay on the sign-in and sign-up screens */}
-        {(mode === 'login' || mode === 'register') && providers.map((p) => (
+        {showDirectory && !bothModes && infoLine}
+        {showDirectory && <DirectorySignIn provider={directory} noteMax={NOTE_MAX} onAuthed={onAuthed} onStart={onStart} />}
+        {showDirectory && redirects.length > 0 && <div className="login__or">or</div>}
+        {(mode === 'login' || mode === 'register') && redirects.map((p) => (
           <a key={p.id} className="btn login__oauth" href={withBase(`/api/auth/oauth/${p.id}`)} onClick={onStart} data-testid={`oauth-${p.id}`}>
             {PROVIDER_ICON[p.id]}
             {p.label === 'Single sign-on' ? 'Continue with single sign-on' : `Continue with ${p.label}`}
           </a>
         ))}
-        {(mode === 'login' || mode === 'register') && providers.length > 0 && passwordAuth && <div className="login__or">or</div>}
+        {(mode === 'login' || mode === 'register') && redirects.length > 0 && passwordForm && <div className="login__or">or</div>}
 
         {!passwordAuth && providers.length === 0 && (
           <p className="login__error" role="alert">No sign-in method is configured. {INSTANCE?.support ? <>Contact <SupportLink /></> : 'Contact the administrator.'}</p>
@@ -469,7 +486,18 @@ export function LoginScreen({ providers, passwordAuth, startWithSignUp, signupAp
         {/* Without passwords, a first "Continue with" is how an account is created. */}
         {!passwordAuth && providers.length > 0 && <SignupAgreement action="continuing" />}
 
-        {passwordAuth && (
+        {showDirectory && passwordAuth && (
+          <p className="login__alt">
+            No directory account?{' '}
+            <button type="button" className="link-button" data-testid="auth-own-password" onClick={() => { reset(); setOwnPassword(true); }}>Sign in with an Aldine password</button>
+          </p>
+        )}
+        {passwordForm && directory && (mode === 'login' || mode === 'register') && (
+          <p className="login__alt login__alt--lead">
+            <button type="button" className="link-button" data-testid="auth-directory" onClick={() => { reset(); setMode('login'); setOwnPassword(false); }}>Sign in with {directoryAccount(directory.label)}</button>
+          </p>
+        )}
+        {passwordForm && (
           <>
             <form className="login__form" onSubmit={submit} noValidate aria-label={title}>
               {mode === 'register' && (

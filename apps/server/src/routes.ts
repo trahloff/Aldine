@@ -36,6 +36,7 @@ import { listAllTemplates, resolveTemplateSeed, type TemplateSeed } from './temp
 import { warmVenueCache } from './catalog.js';
 import { PersonalRepoError, addPersonalRepo, loadPersonalRepos, personalLimit, personalStates, personalView, removePersonalRepo, startTemplateRepoRefresh, syncAllTemplateRepos, syncPersonalRepos, templateRepoStates, templateVisibleTo } from './templaterepos.js';
 import { addReference, fetchBibEntry, searchWorks } from './references.js';
+import { OutsideOffError, outsideOff } from './outside.js';
 import { registerReferenceCheckRoutes } from './refcheck-routes.js';
 import { registerPresubmissionRoutes } from './presubmission-routes.js';
 import { settings as pdfCheckSettings } from './pdfcheck.js';
@@ -61,8 +62,12 @@ import { attesterOf } from './attestation-read.js';
 import { canDecide, earlierNamesHere, projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
 import { notifyComment } from './commentmail.js';
 import * as auth from './auth.js';
+import { isSealed } from './db/vault.js';
 import * as oauth from './oauth.js';
 import { issuerIsLoopback, oidcLogoutRedirect } from './oidc.js';
+import { LdapRefused, LdapTooMany, LdapUnavailable, ldapSignIn } from './ldap.js';
+import { SamlFailed, acceptResponse, isSamlHint, samlLogoutRedirect, samlServiceProvider, serviceProviderMetadata } from './saml.js';
+import { SAML_RESPONSE_MAX } from './saml-shape.js';
 import { readAvatar, syncAvatar } from './avatars.js';
 import { instance } from './instance.js';
 import { logRefusal, logSignIn } from './signinlog.js';
@@ -73,7 +78,7 @@ import { noteActivity, registerAdminRoutes } from './admin.js';
 import { registerAccountRoutes, endSockets } from './account.js';
 import { cleanGuestName, clearGuestCookie, guestCookie, guestCookieWithout, guestDisplayName, guestEntry, guestFromRequest, guestRenewal, newGuestId } from './guest.js';
 import { commentNews, fileDiff, forgetBranchMarks, keepMark, markLooked, markReviewed, pruneMarks, sinceVisit } from './since.js';
-import { loginLimiter, registerLimiter, signInBackoff, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
+import { loginLimiter, registerLimiter, signInBackoff, ldapBackoff, ldapStrangerBackoff, samlLimiter, samlTotalLimiter, samlCost, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
 import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, isOrcidId, isEmailAddress, normalizeEntry, INVITE_ID_RE, type InviteReport } from './invites.js';
 import { searchProject, replaceInProject, SearchError, type ReplaceBody } from './search.js';
 import { safeJoin, isTextFile, rawFileType, RAW_FILE_CSP, importPath, wrapperFolder, isHiddenPath, optionLikePath, cleanCommitMessage, overlongPath, pathConflict, seedError, newId, rootSiblingPath, BRANCH_RE, PROJECT_ID_RE, invalidRootFile, invalidBranchName, publicBase } from './util.js';
@@ -204,8 +209,8 @@ function badCredentials(body: { email?: unknown; password?: unknown } | undefine
   return null;
 }
 
-function oauthProviders(): Array<{ id: string; label: string }> {
-  return oauth.configuredProviders().map((p) => ({ id: p.id, label: p.label }));
+function oauthProviders(): Array<{ id: string; label: string; form?: { placeholder: string } }> {
+  return oauth.configuredProviders().map((p) => ({ id: p.id, label: p.label, ...(p.form ? { form: p.form } : {}) }));
 }
 /** Last HEAD we successfully pushed per project — lets auto-sync skip a no-op
  *  network push. In-memory (single-node); cleared on restart → push-when-unsure. */
@@ -432,6 +437,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       runner: runnerAllowed(user),
       mcpEnabled: process.env.ALDINE_MCP === '1', mcpSync: process.env.ALDINE_MCP === '1' && process.env.ALDINE_MCP_SYNC === '1', publicUrl: config.publicUrl || null, sendsEmail: sendsEmail(), signup: auth.SIGNUP_MODE,
       importMaxMb: IMPORT_LIMIT.mb,
+      // ALDINE_OUTSIDE_SERVICES=off: no literature search, no Zotero
+      outside: !outsideOff(),
       // ALDINE_TOUR=0: no onboarding tour, no offer and no way to start it
       tour: process.env.ALDINE_TOUR !== '0',
     };
@@ -589,7 +596,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   };
   const tooManyForAccount = (reply: any, ms: number) => {
     const s = Math.max(1, Math.ceil(ms / 1000));
-    return reply.code(429).header('retry-after', String(s)).send({ error: `Too many failed sign-ins to this account. Try again in ${s} ${s === 1 ? 'second' : 'seconds'}.` });
+    return reply.code(429).header('retry-after', String(s)).send({ error: `Too many failed sign-ins to this account. Try again in ${s >= 120 ? `${Math.ceil(s / 60)} minutes` : `${s} ${s === 1 ? 'second' : 'seconds'}`}.` });
   };
 
   // `invite`: signed up on that invitation's page, where the confirmation link returns.
@@ -672,9 +679,59 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     if (left) logSignIn(req, { event: 'signed-out', account: left.id });
     // A shared computer's next person is no guest of this one's projects either.
     reply.header('set-cookie', [auth.clearCookie(), clearGuestCookie()]);
-    // Only a session that began with an OpenID Connect sign-in holds an ID token.
-    const redirect = idToken ? await oidcLogoutRedirect(idToken, `${publicBase(req)}/`) : null;
+    // Only a session that began with an OpenID Connect or SAML sign-in holds one.
+    const redirect = !idToken ? null : isSamlHint(idToken) ? await samlLogoutRedirect(idToken) : await oidcLogoutRedirect(idToken, `${publicBase(req)}/`);
     return redirect ? { ok: true, redirect } : { ok: true };
+  });
+
+  /**
+   * The profile of a name and password typed for the directory. The failure
+   * counter is the directory entry's, not the typed name's: an entry with
+   * several names (uid, address) has one number of tries. A browser that
+   * signed in to the account before is not held up by a stranger's guesses.
+   */
+  const directoryProfile = (req: FastifyRequest, username: unknown, password: unknown) => ldapSignIn(username, password, async (key, subject) => {
+    const known = !!subject && await auth.trustedForSubject(req.headers.cookie, subject);
+    const strangerWait = known ? 0 : await ldapStrangerBackoff.attempt(key);
+    if (strangerWait > 0) throw new LdapTooMany(strangerWait);
+    const wait = await ldapBackoff.attempt(key);
+    if (wait > 0) {
+      if (!known) await ldapStrangerBackoff.forgive(key);
+      throw new LdapTooMany(wait);
+    }
+    return {
+      clear: async () => { await ldapBackoff.clear(key); await ldapStrangerBackoff.clear(key); },
+      forgive: async () => { await ldapBackoff.forgive(key); if (!known) await ldapStrangerBackoff.forgive(key); },
+    };
+  });
+  const directoryFailed = (reply: FastifyReply, err: any) => {
+    if (err instanceof LdapTooMany) return tooManyForAccount(reply, err.waitMs);
+    // 401 would read as "signed out" to a client that is connecting its account.
+    return reply.code(err instanceof LdapUnavailable ? 503 : 401).send({ error: err.message });
+  };
+
+  app.post<{ Body: { username?: unknown; password?: unknown } }>('/api/auth/ldap', async (req, reply) => {
+    if (!auth.AUTH_ENABLED || !oauth.getProvider('ldap')) return reply.code(404).send({ error: 'This sign-in provider is not configured' });
+    if (!(await loginLimiter.take(clientKey(req)))) {
+      logSignIn(req, { event: 'refused', reason: 'too-many-tries', method: 'ldap' });
+      return reply.code(429).send({ error: 'Too many attempts — wait a moment and try again' });
+    }
+    let profile: oauth.OAuthProfile;
+    try { profile = await directoryProfile(req, req.body?.username, req.body?.password); } catch (err: any) {
+      logRefusal(req, 'ldap', err, err instanceof LdapTooMany ? 'too-many-tries' : err instanceof LdapRefused && err.counted ? 'wrong-password' : 'provider-answer');
+      return directoryFailed(reply, err);
+    }
+    try {
+      const user = await auth.findOrCreateOAuth(profile, 'ldap');
+      const trust = await auth.deviceCookie(req.headers.cookie, user.id);
+      reply.header('set-cookie', [auth.sessionCookie(await auth.createSession(user.id)), ...(trust ? [trust] : [])]);
+      logSignIn(req, { event: 'signed-in', account: user.id, method: 'ldap' });
+      return { user };
+    } catch (err: any) {
+      logRefusal(req, 'ldap', err, 'provider-answer');
+      if (err instanceof auth.AwaitingApprovalError) return reply.code(403).send({ error: err.message, code: err.code, ...(err.noteToken ? { noteToken: err.noteToken } : {}) });
+      return reply.code(403).send({ error: err.message });
+    }
   });
 
   // change password (logged in): revokes all sessions and agent credentials,
@@ -924,8 +981,54 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     });
   });
 
+  // ---------- SAML 2.0 (saml.ts) ----------
+  // The addresses Overleaf Server Pro uses, so an identity provider that knows
+  // the host already needs no change.
+  app.get('/saml/meta', async (_req, reply) => {
+    const c = auth.AUTH_ENABLED ? samlServiceProvider() : null;
+    if (!c) return reply.code(404).send({ error: 'not found' });
+    return reply.type('application/samlmetadata+xml').header('cache-control', 'no-store').send(await serviceProviderMetadata(c));
+  });
+  // Where the identity provider returns people after sign-out: the session ended before they left.
+  app.get('/saml/logout/callback', async (_req, reply) => reply.redirect(`${config.basePath}/`));
+  await app.register(async (sub) => {
+    sub.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: SAML_RESPONSE_MAX * 2 }, (_req, body, done) => {
+      try { done(null, Object.fromEntries(new URLSearchParams(String(body)))); } catch (err) { done(err as Error); }
+    });
+    sub.post('/saml/logout/callback', async (_req, reply) => reply.redirect(`${config.basePath}/`, 303));
+    // A cross-site POST carries no SameSite=Lax cookie, so what came is only
+    // checked here; the callback it redirects to knows the browser.
+    sub.post<{ Body: { SAMLResponse?: unknown; RelayState?: unknown } }>('/saml/callback', { bodyLimit: SAML_RESPONSE_MAX * 2 }, async (req, reply) => {
+      const provider = auth.AUTH_ENABLED ? oauth.getRedirectProvider('saml') : undefined;
+      if (!provider) return signInFailed(req, reply, 404, 'This sign-in provider is not configured');
+      // Both limits and the RelayState come before the message is parsed: that is what they save.
+      const cost = samlCost(req.body?.SAMLResponse);
+      if (!(await samlLimiter.take(clientKey(req), Date.now(), cost))) {
+        logSignIn(req, { event: 'refused', reason: 'too-many-tries', method: 'saml' });
+        return signInFailed(req, reply, 429, 'Too many attempts. Wait a moment and try again.');
+      }
+      const state = req.body?.RelayState;
+      if (typeof state !== 'string' || !/^[0-9a-f]{24}$/.test(state)) {
+        logSignIn(req, { event: 'refused', reason: 'state', method: 'saml' });
+        return signInFailed(req, reply, 400, 'Start the sign-in on this page: a sign-in that begins at the identity provider is not accepted.');
+      }
+      if (!(await samlTotalLimiter.take('all', Date.now(), cost))) {
+        req.log.warn('SAML sign-in: more answers from everybody together than RL_SAML_TOTAL_BURST allows');
+        logSignIn(req, { event: 'refused', reason: 'too-many-tries', method: 'saml' });
+        return signInFailed(req, reply, 429, 'Many people are signing in right now. Wait a moment and try again.');
+      }
+      let code: string;
+      try { code = await acceptResponse(req.body?.SAMLResponse); } catch (err: any) {
+        logRefusal(req, 'saml', err, 'provider-answer');
+        if (!(err instanceof SamlFailed)) req.log.error({ err: err?.message }, 'SAML response could not be processed');
+        return signInFailed(req, reply, 400, `${signInName(provider.label)} failed: ${err instanceof SamlFailed ? err.message : 'something went wrong on this server — please try again'}`);
+      }
+      return reply.header('cache-control', 'no-store').redirect(`${config.basePath}/api/auth/oauth/saml/callback?${new URLSearchParams({ state, code })}`, 303);
+    });
+  });
+
   app.get<{ Params: { provider: string } }>('/api/auth/oauth/:provider', async (req, reply) => {
-    const provider = auth.AUTH_ENABLED ? oauth.getProvider(req.params.provider) : undefined;
+    const provider = auth.AUTH_ENABLED ? oauth.getRedirectProvider(req.params.provider) : undefined;
     if (!provider) return signInFailed(req, reply, 404, 'This sign-in provider is not configured');
     const state = crypto.randomBytes(12).toString('hex');
     const secret = oauth.newAttemptSecret();
@@ -942,7 +1045,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
 
   app.get<{ Params: { provider: string }; Querystring: Record<string, string | undefined> }>(
     '/api/auth/oauth/:provider/callback', async (req, reply) => {
-      const provider = auth.AUTH_ENABLED ? oauth.getProvider(req.params.provider) : undefined;
+      const provider = auth.AUTH_ENABLED ? oauth.getRedirectProvider(req.params.provider) : undefined;
       if (!provider) return signInFailed(req, reply, 404, 'This sign-in provider is not configured');
       // The attempt names its provider, so a state minted for one provider's
       // sign-in cannot carry another provider's code through this callback.
@@ -1021,7 +1124,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // Starts the provider's flow for the signed-in account. The answer is the
   // URL to go to; the state cookie it sets names the purpose and is bound to
   // this session, so nothing in the callback's query decides that it links.
-  app.post<{ Params: { provider: string }; Body: { password?: string } }>('/api/auth/sign-in-methods/:provider', async (req, reply) => {
+  // A provider with a form (LDAP) is connected at once with the name and
+  // password of the directory account.
+  app.post<{ Params: { provider: string }; Body: { password?: string; username?: unknown; directoryPassword?: unknown } }>('/api/auth/sign-in-methods/:provider', async (req, reply) => {
     const user = methodsUser(req, reply);
     if (!user) return;
     const provider = oauth.getProvider(req.params.provider);
@@ -1033,6 +1138,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     } catch (err: any) {
       if (err instanceof auth.ReauthRequiredError) return reply.code(403).send({ error: err.message, code: err.code });
       return reply.code(400).send({ error: err.message });
+    }
+    if (provider.form) {
+      let profile: oauth.OAuthProfile;
+      try { profile = await directoryProfile(req, req.body?.username, req.body?.directoryPassword); } catch (err: any) {
+        return err instanceof LdapRefused ? reply.code(400).send({ error: err.message }) : directoryFailed(reply, err);
+      }
+      try { await auth.linkSignIn(user.id, provider.id, profile, sid); } catch (err: any) { return reply.code(409).send({ error: err.message }); }
+      return { ok: true };
     }
     const state = crypto.randomBytes(12).toString('hex');
     const secret = oauth.newAttemptSecret();
@@ -3364,9 +3477,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // Revert a set of commits (newest-first) as one new commit — the session
   // toast's "Revert these changes". Additive history only, never a rewrite.
   // `checkpoint` titles the commit of edits still waiting (manual commits).
-  app.post<{ Params: { id: string }; Body: { branch?: string; hashes?: string[]; message?: string; author?: string; checkpoint?: string } }>(
+  // Where words were edited since: 409 with `left`, the places, and nothing
+  // changed; with `partial`, everything else is reverted and `left` comes with
+  // the answer (409 only when nothing could be).
+  app.post<{ Params: { id: string }; Body: { branch?: string; hashes?: string[]; message?: string; author?: string; checkpoint?: string; partial?: boolean } }>(
     '/api/projects/:id/revert', async (req, reply) => {
-      const { branch = 'main', hashes, message: rawMessage, author: claimed, checkpoint } = req.body || {};
+      const { branch = 'main', hashes, message: rawMessage, author: claimed, checkpoint, partial } = req.body || {};
       const author = commitAuthor(req, claimed);
       const message = cleanCommitMessage(rawMessage, 'Revert agent changes');
       if (!Array.isArray(hashes) || hashes.length === 0) return reply.code(400).send({ error: 'hashes required' });
@@ -3375,10 +3491,21 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       flushBranchDocs(req.params.id, branch);
       const pending = { message: cleanCommitMessage(String(checkpoint ?? ''), 'aldine: checkpoint before revert'), author };
       await gitops.autoCommit(req.params.id, branch, pending.message, author).catch(() => {});
+      const gone = new AbortController();
+      reply.raw.once('close', () => { if (!reply.raw.writableFinished) gone.abort(); });
+      if (req.raw.socket?.destroyed) gone.abort();
       try {
         // a token's revert may not change a marks file, whichever commits it names (the route guard reads them too)
         const refuse = (req as any)._tokenScope ? (paths: string[]) => paths.map(marksFileOf).find(Boolean) ?? null : undefined;
-        const result = await gitops.revertCommits(req.params.id, branch, hashes, message, author, refuse, underDocs(req.params.id, branch, pending));
+        const stillMay = async () => {
+          const meta = await store.readMeta(req.params.id).catch(() => null);
+          if (!meta || meta.deletedAt) throw new gitops.RevertDeniedError(404, 'Not reverted: this project is in the trash or was deleted meanwhile');
+          const role = roleOf(meta, reqUser(req));
+          if (auth.AUTH_ENABLED && !(role && roleMay(role, req.method, req.routeOptions.url))) throw new gitops.RevertDeniedError(403, 'Not reverted: your rights in this project were changed meanwhile');
+        };
+        const result = await gitops.revertCommits(req.params.id, branch, hashes, message, author, {
+          stillMay, client: clientKey(req, reqUser(req)?.id), gone: gone.signal, refuse, around: underDocs(req.params.id, branch, pending), partial: partial === true, whole: (p) => marksFileOf(p) !== null,
+        });
         if (result.ok) {
           noteEdit(req.params.id, branch, editorOf(reqUser(req)));
           // Success-metric line (docs/plans/agent-api/00-overview.md, "% of
@@ -3389,6 +3516,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         return { ...result, author: gitops.authorName(author) ?? null };
       } catch (err) {
         if (err instanceof gitops.RevertTouchesError) return reply.code(403).send({ error: `Access tokens cannot change ${err.message}: a person marks or dismisses it` });
+        if (err instanceof gitops.RevertDeniedError) return reply.code(err.status).send({ error: err.message });
+        if (err instanceof gitops.RevertBusyError) return reply.code(429).send({ error: err.message });
+        if (err instanceof gitops.RevertOverlapError) return reply.code(409).send({ error: err.message, ...(err.left.length ? { left: err.left } : {}) });
         return reply.code(err instanceof gitops.RevertRefusedError ? 400 : 409).send({ error: (err as Error).message });
       }
     });
@@ -3678,7 +3808,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // The count reads every project's meta: limited like a search.
     if (req.query?.linked === '1' && !(await searchLimiter.take(clientKey(req, account)))) return reply.code(429).send({ error: 'Too many requests. Wait a moment and try again.' });
     return {
-      saved: true, userID: saved.userID, username: saved.username ?? null, oauth, viaOAuth: saved.oauth === true,
+      saved: true, userID: saved.userID, username: saved.username ?? null, oauth, viaOAuth: saved.oauth === true, ...(isSealed(saved.apiKey) ? { unreadable: true } : {}),
       ...(req.query?.linked === '1' ? { linkedProjects: await zotero.projectsOnKey(saved.apiKey, (meta) => isOwner(meta, reqUser(req))) } : {}),
     };
   });
@@ -3959,11 +4089,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const loadLine = chosen.format === 'bibtex' ? `\\bibliography{${entry.replace(/\.bib$/i, '')}}` : `\\addbibresource{${entry}}`;
         return { ok: true, ...added, loaded, rootFile: meta.rootFile, ...(loaded ? {} : { loadLine }) };
       } catch (err: any) {
+        if (err instanceof OutsideOffError) return reply.code(403).send({ error: err.message, code: err.code });
         return reply.code(502).send({ error: err.message });
       }
     });
 
   // ---------- reference search (OpenAlex) ----------
+  // Whether the References panel offers the search and the look-up at all.
+  app.get('/api/references/status', async () => ({ outside: !outsideOff() }));
   app.get<{ Querystring: { q?: string } }>('/api/references/search', async (req, reply) => {
     const q = (req.query.q || '').trim();
     if (q.length < 3) return [];
@@ -3971,6 +4104,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     try {
       return await searchWorks(q);
     } catch (err: any) {
+      if (err instanceof OutsideOffError) return reply.code(403).send({ error: err.message, code: err.code });
       return reply.code(502).send({ error: err.message });
     }
   });
@@ -4421,7 +4555,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   providerRoute('get', 'owners', async (p, req, reply) => {
     if (requireSignIn(req, reply)) return;
     const conn = await remotes.getConnection(remoteUserId(req), p.id);
-    if (!conn) return reply.code(400).send({ error: `${p.label} is not connected` });
+    if (!conn) return reply.code(400).send({ error: await remotes.notConnected(remoteUserId(req), p, `${p.label} is not connected`) });
     try {
       const { owners, hint } = await p.listOwners(conn);
       return { owners, ...(hint ? { hint } : {}) };
@@ -4489,7 +4623,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   providerRoute('get', 'repos', async (p, req, reply) => {
     if (requireSignIn(req, reply)) return;
     const conn = await remotes.getConnection(remoteUserId(req), p.id);
-    if (!conn) return reply.code(400).send({ error: `${p.label} is not connected` });
+    if (!conn) return reply.code(400).send({ error: await remotes.notConnected(remoteUserId(req), p, `${p.label} is not connected`) });
     const q = repoQuery(req.query?.q);
     try {
       if (!q) return await p.listRepos(conn);
@@ -4539,7 +4673,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       }
     } else {
       conn = await remotes.getConnection(remoteUserId(req), p.id);
-      if (!conn) return reply.code(400).send({ error: `Connect ${p.label} first` });
+      if (!conn) return reply.code(400).send({ error: await remotes.notConnected(remoteUserId(req), p, `Connect ${p.label} first`) });
     }
     const fullName = (ownToken ? repoQuery(req.body?.fullName) : String(req.body?.fullName || '').trim()).replace(/^\/+|\/+$/g, '');
     if (!fullName.includes('/') || fullName.includes('..')) return reply.code(400).send({ error: p.pathHint });
@@ -4984,7 +5118,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const out = [];
     for (const p of remotes.providers()) {
       const conn = await remotes.getConnection(remoteUserId(req), p.id);
-      if (conn) out.push({ provider: p.id, login: conn.login, ...(conn.baseUrl ? { baseUrl: conn.baseUrl } : {}) });
+      const lost = conn ? null : await remotes.unreadableConnection(remoteUserId(req), p.id);
+      const c = conn ?? lost;
+      if (c) out.push({ provider: p.id, login: c.login, ...(c.baseUrl ? { baseUrl: c.baseUrl } : {}), ...(lost ? { unreadable: true } : {}) });
     }
     return out;
   });
@@ -5113,7 +5249,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // ---------- plugins ----------
   // The AI fix runs on the server's key: without one its tab would only say
   // so to people who cannot set it.
-  app.get('/api/plugins', async () => listPlugins().map((p) => (p.id === 'aifix' && !aiConfigured() ? { ...p, enabled: false } : p)));
+  app.get('/api/plugins', async () => listPlugins().map((p) => ((p.id === 'aifix' && !aiConfigured()) || (p.id === 'zotero' && outsideOff()) ? { ...p, enabled: false } : p)));
 
   app.get<{ Params: { pluginId: string; '*': string } }>('/plugins/:pluginId/*', async (req, reply) => {
     const abs = pluginAssetPath(req.params.pluginId, req.params['*']);

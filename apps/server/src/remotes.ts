@@ -1,8 +1,9 @@
 import { db } from './db/index.js';
+import { SecretUnreadableError, isSealed } from './db/vault.js';
 import { github } from './github.js';
 import { gitlab } from './gitlab.js';
 import { gitea } from './gitea.js';
-import { RemoteApiError } from './remote-types.js';
+import { RemoteApiError, assertGitHost, providerReachable } from './remote-types.js';
 import type { RemoteConnection, RemoteProvider, RemoteProviderId } from './remote-types.js';
 import type { RemoteLink } from './db/types.js';
 
@@ -10,11 +11,10 @@ export * from './remote-types.js';
 
 const ALL: RemoteProvider[] = [github, gitlab, gitea];
 
-/** Providers this deployment offers. REMOTE_PROVIDERS="github" hides GitLab and Gitea entirely (routes 404). */
+/** Providers this deployment offers. REMOTE_PROVIDERS="github" hides GitLab and Gitea entirely (routes 404), and so does ALDINE_OUTSIDE_SERVICES=off for one without a host that stays. */
 export function providers(): RemoteProvider[] {
   const raw = (process.env.REMOTE_PROVIDERS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  if (!raw.length) return ALL;
-  return ALL.filter((p) => raw.includes(p.id));
+  return ALL.filter((p) => (!raw.length || raw.includes(p.id)) && providerReachable(p));
 }
 
 export function getProvider(id: string | undefined): RemoteProvider | null {
@@ -42,6 +42,13 @@ export function linkInstance(link: RemoteLink): string | null {
     const u = new URL(link.cloneUrl);
     return /^https?:$/.test(u.protocol) ? u.origin : null;
   } catch { return null; }
+}
+
+/** Why this server does not connect to the link's host at all (ALDINE_OUTSIDE_SERVICES), or null. */
+export function linkBlocked(link: RemoteLink): string | null {
+  const at = linkInstance(link);
+  if (!at) return null;
+  try { assertGitHost(at); return null; } catch (err) { return (err as Error).message; }
 }
 
 /** A connection serves a link only on the link's instance: every Gitea connection, and every PAT GitLab connection, names its own host. */
@@ -98,7 +105,25 @@ async function activeConnection(userId: string, provider: RemoteProviderId): Pro
 
 export async function getConnection(userId: string, provider: RemoteProviderId): Promise<RemoteConnection | null> {
   const c = await db().getConnection(userId, provider);
-  return c && typeof c.token === 'string' ? (c as unknown as RemoteConnection) : null;
+  return c && typeof c.token === 'string' && !isSealed(c.token) ? (c as unknown as RemoteConnection) : null;
+}
+/** The connection is there, but its token is encrypted with a key this server does not have; its other fields are readable. */
+export async function unreadableConnection(userId: string, provider: RemoteProviderId): Promise<Omit<RemoteConnection, 'token'> | null> {
+  const c = await db().getConnection(userId, provider);
+  if (!c || !isSealed(c.token)) return null;
+  const { token: _sealed, ...rest } = c as unknown as RemoteConnection;
+  return rest;
+}
+/** Why `userId` has no usable connection: `otherwise`, or that the stored token cannot be read. */
+export async function notConnected(userId: string, provider: RemoteProvider, otherwise: string): Promise<string> {
+  return (await unreadableConnection(userId, provider.id)) ? new SecretUnreadableError(`your saved ${provider.label} token`, `Connect ${provider.label} again`).message : otherwise;
+}
+/** Whether a token the ladder above would try for `link` is stored but cannot be read. */
+export async function ladderUnreadable(link: RemoteLink, actingUserId: string | undefined, projectId: string): Promise<boolean> {
+  for (const owner of [projectOwner(projectId), actingUserId, link.connectedBy]) {
+    if (owner && await unreadableConnection(owner, link.provider)) return true;
+  }
+  return false;
 }
 export function setConnection(userId: string, provider: RemoteProviderId, conn: RemoteConnection): Promise<void> {
   return db().setConnection(userId, provider, conn as unknown as Record<string, unknown>);

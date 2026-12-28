@@ -4,7 +4,11 @@ import { branchesSettled, rewriting } from './rewriting.js';
 import { commitPaths, ensureWorktree, type CommitAuthor } from './gitops.js';
 import { paperBibFormat, type BibFormat } from './bibload.js';
 import { db } from './db/index.js';
+import { SecretUnreadableError, isSealed } from './db/vault.js';
 import { queued } from './util.js';
+import { outsideFetch } from './outside.js';
+
+const fetch = outsideFetch('Zotero');
 
 export type ZoteroLink = NonNullable<ProjectMeta['zotero']>;
 
@@ -21,7 +25,10 @@ const API = process.env.ZOTERO_API_BASE || 'https://api.zotero.org';
 /** Library and collection as they go into an API path: `users/<n>` or `groups/<n>`, and an alphanumeric key. */
 export const isLibraryPrefix = (v: unknown): v is string => typeof v === 'string' && /^(users|groups)\/\d{1,20}$/.test(v);
 export const isCollectionKey = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9]{1,32}$/.test(v);
-const HEADERS = (key: string) => ({ 'Zotero-API-Version': '3', 'Zotero-API-Key': key });
+const HEADERS = (key: string) => {
+  if (isSealed(key)) throw new SecretUnreadableError('the saved Zotero key', 'Connect Zotero again in Account settings and link the library again');
+  return { 'Zotero-API-Version': '3', 'Zotero-API-Key': key };
+};
 
 export interface ZoteroKeyInfo { userID: number; username?: string; access: unknown }
 

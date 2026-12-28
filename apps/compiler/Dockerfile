@@ -96,6 +96,14 @@ RUN prlimit --version
 # instead of answering every Format document with "isn't available".
 RUN latexindent --version
 
+# Theorems that share a counter stop with an error under thmtools and LaTeX
+# 2026-06-01. The script mends that, does nothing once TeX Live's thmtools works
+# by itself, and fails here when its change no longer helps.
+RUN --mount=type=bind,source=thmtools-sibling.sh,target=/tmp/thmtools-sibling.sh sh /tmp/thmtools-sibling.sh
+# The same for the names cleveref gives theorems ("claim 1", not "?? 1"), which
+# LaTeX 2026-06-01 loses under amsthm.
+RUN --mount=type=bind,source=cleveref-names.sh,target=/tmp/cleveref-names.sh sh /tmp/cleveref-names.sh
+
 # Restricted (partial) shell-escape: allow only the vetted whitelist (epstopdf,
 # kpsewhich, bibtex, …) so EPS auto-conversion works and the epstopdf warning
 # goes away — but arbitrary \write18 commands stay blocked. Same posture as

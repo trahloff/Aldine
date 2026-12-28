@@ -4,6 +4,7 @@
  * the resource server and its own authorization server, so every URL hangs
  * off one issuer = publicBase(req).
  */
+import { outsideOff } from '../outside.js';
 
 export const SCOPE = 'projects';
 
@@ -49,7 +50,7 @@ export function authorizationServerMetadata(issuer: string, opts: { registration
     code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['none'],
     revocation_endpoint_auth_methods_supported: ['none'],
-    client_id_metadata_document_supported: open,
+    client_id_metadata_document_supported: open && !outsideOff(),
     authorization_response_iss_parameter_supported: true,
     scopes_supported: [SCOPE],
   };

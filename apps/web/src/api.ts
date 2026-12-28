@@ -18,7 +18,8 @@ export interface AuthUser { id: string; email: string | null; name: string; prov
 /** One address of the account in Account settings; `primary` is the one mail goes to. */
 export interface EmailAddress { email: string; primary: boolean; confirmed: boolean; addedAt?: string }
 export interface EmailAddresses { addresses: EmailAddress[]; max: number }
-export interface OAuthProviderInfo { id: string; label: string }
+/** `form`: signs in with a name and password typed in Aldine (LDAP) instead of a link to the provider. */
+export interface OAuthProviderInfo { id: string; label: string; form?: { placeholder: string } }
 /** The support contact on /admin: `source` says whether it was set there or comes from ALDINE_SUPPORT (`env`). */
 export interface SupportSetting {
   support: { kind: 'email' | 'url'; value: string } | null;
@@ -145,7 +146,8 @@ export interface RemoteRepo { fullName: string; name: string; owner: string; pri
 /** Whose token a linked project syncs with: the project's own, the viewer's account, the account that linked it, or the server's service account. */
 export type RemoteSource = 'project' | 'own' | 'linker' | 'service';
 export interface RemoteAccess { provider: RemoteProviderId; source: RemoteSource | null; login: string | null; projectToken: { login: string } | null }
-export interface RemoteConnectionRow { provider: RemoteProviderId; login: string; baseUrl?: string }
+/** `unreadable`: the server's ALDINE_SECRETS_KEY changed or is missing, so the stored token is of no use. */
+export interface RemoteConnectionRow { provider: RemoteProviderId; login: string; baseUrl?: string; unreadable?: true }
 /** The code a sync route answers with when the host refused the token it used. */
 export const TOKEN_REJECTED = 'token-invalid';
 /** A push or a branch switch was refused: the host has commits main lacks. */
@@ -189,6 +191,8 @@ export interface AdminStats {
   admins: string[];
   /** Why typesets are not kept inside their project; null when they are. Absent from older servers. */
   unconfined?: string | null;
+  /** Keys for Zotero and git hosts: `readable` in the datastore and in backups (no ALDINE_SECRETS_KEY), and `unreadable` for this server. Absent from older servers. */
+  storedKeys?: { keySet: boolean; readable: number; unreadable: number };
 }
 /** One assistant client on the admin page. `registered`: stored on this
  *  server. `metadata`: named by its metadata document URL. `removed`: its
@@ -591,6 +595,19 @@ export interface Whereabouts {
   mine?: true;
   /** Through an access token. */
   token?: true;
+}
+
+/** A place a revert left as it is (server gitops.ts LeftPlace). `text` stands there now; `back` was not put back. */
+export interface LeftPlace {
+  file: string;
+  line: number;
+  text: string;
+  back: string;
+  /** `text` or `back` goes on past what is shown. */
+  cut?: { text?: true; back?: true };
+  /** The project has no such file: it was deleted and is not put back. */
+  missing?: true;
+  why: 'edited' | 'near' | 'together' | 'needed' | 'moved' | 'not-back' | 'file-changed' | 'file-gone' | 'file-taken' | 'file-moved';
 }
 
 export class ApiError extends Error {
@@ -1074,9 +1091,11 @@ export const api = {
    *  names the files changed since, left as they are. */
   undoEdit: (id: string, branch: string, token: string) =>
     req<{ ok: boolean; restored: string[]; skipped: string[] }>(`/api/projects/${id}/undo`, { method: 'POST', body: JSON.stringify({ branch, token }) }),
-  /** `checkpoint`: the message for the edits still waiting (manual commits). */
-  revertCommits: (id: string, branch: string, hashes: string[], message?: string, author?: string, checkpoint?: string) =>
-    req<{ ok: boolean; hash?: string; author?: string | null }>(`/api/projects/${id}/revert`, { method: 'POST', body: JSON.stringify({ branch, hashes, message, author, ...(checkpoint ? { checkpoint } : {}) }) }),
+  /** `checkpoint`: the message for the edits still waiting (manual commits).
+   *  `partial`: take back what nobody edited since and name the rest in
+   *  `left`; without it a revert that would leave anything is refused. */
+  revertCommits: (id: string, branch: string, hashes: string[], message?: string, author?: string, checkpoint?: string, partial = false) =>
+    req<{ ok: boolean; hash?: string; author?: string | null; left?: LeftPlace[] }>(`/api/projects/${id}/revert`, { method: 'POST', body: JSON.stringify({ branch, hashes, message, author, ...(checkpoint ? { checkpoint } : {}), ...(partial ? { partial } : {}) }) }),
   // The mark travels in the query only without accounts; with a signed-in
   // user the server uses its own row and ignores these.
   // `all`: every Claude commit the scan reaches, the mark ignored.
@@ -1205,7 +1224,7 @@ export const api = {
   deleteComment: (id: string, cid: string) =>
     req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}`, { method: 'DELETE' }),
 
-  me: () => req<{ authEnabled: boolean; passwordAuth: boolean; user: AuthUser | null; providers: OAuthProviderInfo[]; admin: boolean; mcpEnabled?: boolean; mcpSync?: boolean; runner?: boolean; publicUrl?: string | null; sendsEmail?: boolean; signup?: 'open' | 'approval'; importMaxMb?: number; tour?: boolean }>('/api/auth/me'),
+  me: () => req<{ authEnabled: boolean; passwordAuth: boolean; user: AuthUser | null; providers: OAuthProviderInfo[]; admin: boolean; mcpEnabled?: boolean; mcpSync?: boolean; runner?: boolean; publicUrl?: string | null; sendsEmail?: boolean; signup?: 'open' | 'approval'; importMaxMb?: number; outside?: boolean; tour?: boolean }>('/api/auth/me'),
   /** The guest this browser is in `project` without an account, if any. */
   guestMe: (project: string) => req<{ guest: GuestInfo | null }>(`/api/auth/guest?project=${encodeURIComponent(project)}`),
   /** Stop being a guest in `project`: off its link, and out of this browser. */
@@ -1213,7 +1232,7 @@ export const api = {
   /** Whether the account keeps a Zotero key for its next link; the key itself never comes back. */
   /** `oauth`: the server connects through Zotero's sign-in; `viaOAuth`: the saved key came from it.
    *  `linked` adds how many of the account's projects sync through the key. */
-  zoteroKey: (linked = false) => req<{ saved: boolean; oauth?: boolean; viaOAuth?: boolean; userID?: number; username?: string | null; linkedProjects?: number }>(`/api/zotero/key${linked ? '?linked=1' : ''}`),
+  zoteroKey: (linked = false) => req<{ saved: boolean; oauth?: boolean; viaOAuth?: boolean; userID?: number; username?: string | null; linkedProjects?: number; unreadable?: true }>(`/api/zotero/key${linked ? '?linked=1' : ''}`),
   /** Checks a pasted key with Zotero and keeps it for the account's next link. */
   saveZoteroKey: (apiKey: string) => req<{ saved: boolean; userID: number; username: string | null }>('/api/zotero/key', { method: 'PUT', body: JSON.stringify({ apiKey }) }),
   /** `revoke`: also delete the key at Zotero (only a key Aldine made through OAuth). */
@@ -1250,6 +1269,9 @@ export const api = {
   // Every account action sends a JSON body: the server refuses any other.
   adminDisable: (id: string, revokeAgentAccess: boolean) =>
     req<AdminUserRow>(`/api/admin/users/${encodeURIComponent(id)}/disable`, { method: 'POST', body: JSON.stringify({ revokeAgentAccess }) }),
+  /** Ends every session, and with `revokeAgentAccess` every access token and agent connection. */
+  adminSignOut: (id: string, revokeAgentAccess: boolean) =>
+    req<AdminUserRow>(`/api/admin/users/${encodeURIComponent(id)}/sign-out`, { method: 'POST', body: JSON.stringify({ revokeAgentAccess }) }),
   adminEnable: (id: string) => req<AdminUserRow>(`/api/admin/users/${encodeURIComponent(id)}/enable`, { method: 'POST', body: '{}' }),
   adminConfirmEmail: (id: string) => req<AdminUserRow>(`/api/admin/users/${encodeURIComponent(id)}/confirm-email`, { method: 'POST', body: '{}' }),
   adminResetLink: (id: string) => req<AdminResetResult>(`/api/admin/users/${encodeURIComponent(id)}/reset-link`, { method: 'POST', body: '{}' }),
@@ -1266,6 +1288,11 @@ export const api = {
    *  (`emailConfirmed` when the server used it). */
   login: (email: string, password: string, confirmToken?: string) =>
     req<{ user: AuthUser; emailConfirmed?: boolean }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password, ...(confirmToken ? { confirmToken } : {}) }) }),
+  /** The name and password of the institution's directory (LDAP). */
+  directorySignIn: (username: string, password: string) =>
+    req<{ user: AuthUser }>('/api/auth/ldap', { method: 'POST', body: JSON.stringify({ username, password }) }),
+  /** The note of an account that waits for approval; `token` came with the refusal. */
+  signupNote: (token: string, note: string) => req<{ ok: boolean }>('/api/auth/signup-note', { method: 'POST', body: JSON.stringify({ token, note }) }),
   /** `awaitingApproval`: no session; `message` says what happens next. */
   /** `invite`: signing up from that invitation's page; the confirmation link leads back to it.
    *  `note`: what the person will use Aldine for, kept while the account waits for approval. */
@@ -1289,6 +1316,9 @@ export const api = {
   /** The provider's sign-in page to go to; a 403 with code `reauth-required` asks for the password. */
   connectSignIn: (provider: string, password?: string) =>
     req<{ url: string }>(`/api/auth/sign-in-methods/${encodeURIComponent(provider)}`, { method: 'POST', body: JSON.stringify(password ? { password } : {}) }),
+  /** Connects a directory account (LDAP), whose name and password prove it; asks for the Aldine password as `connectSignIn` does. */
+  connectDirectory: (provider: string, username: string, directoryPassword: string, password?: string) =>
+    req<{ ok: boolean }>(`/api/auth/sign-in-methods/${encodeURIComponent(provider)}`, { method: 'POST', body: JSON.stringify({ username, directoryPassword, ...(password ? { password } : {}) }) }),
   disconnectSignIn: (provider: string) =>
     req<{ ok: boolean }>(`/api/auth/sign-in-methods/${encodeURIComponent(provider)}`, { method: 'DELETE' }),
   listTokens: () => req<AccessToken[]>('/api/tokens'),

@@ -68,32 +68,36 @@ export class RateLimiter {
   }
 }
 
-// Atomic check+count. KEYS[1]=state, ARGV=free, capMs, now(ms), ttlMs.
+// Atomic check+count. KEYS[1]=state, ARGV=free, capMs, now(ms), ttlMs, firstWaitMs.
 // Returns 0 (go ahead, counted) or the milliseconds still to wait.
 const BACKOFF_LUA = `
 local d = redis.call('HMGET', KEYS[1], 'f', 'l')
 local f = tonumber(d[1]) or 0; local l = tonumber(d[2]) or 0
 local free = tonumber(ARGV[1]); local cap = tonumber(ARGV[2]); local now = tonumber(ARGV[3])
 if f >= free then
-  local wait = math.min(cap, 1000 * 2 ^ (f - free))
+  local wait = math.min(cap, tonumber(ARGV[5]) * 2 ^ (f - free))
   if now < l + wait then return math.ceil(l + wait - now) end
 end
 redis.call('HMSET', KEYS[1], 'f', f + 1, 'l', now)
 redis.call('PEXPIRE', KEYS[1], tonumber(ARGV[4]))
 return 0`;
+const FORGIVE_LUA = `
+local f = tonumber(redis.call('HGET', KEYS[1], 'f')) or 0
+if f > 0 then redis.call('HSET', KEYS[1], 'f', f - 1) end
+return 0`;
 const DEL_LUA = `return redis.call('DEL', KEYS[1])`;
 
 /**
  * Exponential backoff on consecutive failures per key: `free` attempts go
- * ahead at once, then each further one must wait 1, 2, 4 … seconds after the
- * previous one, at most `capSeconds`. An attempt that goes ahead counts as a
+ * ahead at once, then each further one must wait `firstSeconds` (1), then 2, 4
+ * … times that after the previous one, at most `capSeconds`. An attempt that goes ahead counts as a
  * failure until clear(), so parallel requests cannot share one free try.
  * State is forgotten `ttlMs` after the last counted attempt. Shared through
  * Redis like RateLimiter, with the same per-node fallback.
  */
 export class BackoffLimiter {
   private state = new Map<string, { f: number; l: number }>();
-  constructor(private name: string, private free: number, private capSeconds: number, private ttlMs = 3_600_000) {
+  constructor(private name: string, private free: number, private capSeconds: number, private ttlMs = 3_600_000, private firstSeconds = 1) {
     setInterval(() => this.sweep(), 300_000).unref?.();
   }
 
@@ -101,17 +105,26 @@ export class BackoffLimiter {
   async attempt(key: string, now = Date.now()): Promise<number> {
     if (redis) {
       try {
-        return Number(await redis.eval(BACKOFF_LUA, 1, `rl:${this.name}:${key}`, this.free, this.capSeconds * 1000, now, this.ttlMs));
+        return Number(await redis.eval(BACKOFF_LUA, 1, `rl:${this.name}:${key}`, this.free, this.capSeconds * 1000, now, this.ttlMs, this.firstSeconds * 1000));
       } catch { /* redis hiccup → this node's state */ }
     }
     let s = this.state.get(key);
     if (!s || now - s.l > this.ttlMs) s = { f: 0, l: 0 };
     if (s.f >= this.free) {
-      const wait = Math.min(this.capSeconds * 1000, 1000 * 2 ** (s.f - this.free));
+      const wait = Math.min(this.capSeconds * 1000, this.firstSeconds * 1000 * 2 ** (s.f - this.free));
       if (now < s.l + wait) return Math.ceil(s.l + wait - now);
     }
     this.state.set(key, { f: s.f + 1, l: now });
     return 0;
+  }
+
+  /** Takes back one counted attempt that turned out to be no failure of the person's. */
+  async forgive(key: string): Promise<void> {
+    const s = this.state.get(key);
+    if (s && s.f > 0) s.f -= 1;
+    if (redis) {
+      try { await redis.eval(FORGIVE_LUA, 1, `rl:${this.name}:${key}`); } catch { /* expires on its own */ }
+    }
   }
 
   async clear(key: string): Promise<void> {
@@ -146,6 +159,45 @@ export class ConcurrencyGate {
   }
 }
 
+/** A turn refused: `own` when the same client has one already, else the queue is full or the wait was too long. */
+export class NoTurnError extends Error {
+  constructor(readonly own: boolean) { super(own ? 'one is running already' : 'the queue is full'); }
+}
+
+/** Work this process does one at a time: at most `length` others wait, each for at most `waitMs`, and a client has one turn, running or waiting. */
+export class TurnQueue {
+  private busy = false;
+  private waiting: Array<() => void> = [];
+  private clients = new Set<string>();
+  constructor(private length: number, private waitMs: number) {}
+  /** `gone`: the client left. One that does while it waits gives up its place, and `fn` is not run. */
+  async run<T>(client: string, fn: () => Promise<T>, gone?: AbortSignal): Promise<T> {
+    gone?.throwIfAborted();
+    if (this.clients.has(client)) throw new NoTurnError(true);
+    if (this.busy && this.waiting.length >= this.length) throw new NoTurnError(false);
+    this.clients.add(client);
+    try {
+      if (this.busy) {
+        await new Promise<void>((resolve, reject) => {
+          const settled = () => { clearTimeout(timer); gone?.removeEventListener('abort', left); };
+          const leave = (why: unknown) => { settled(); this.waiting = this.waiting.filter((w) => w !== go); reject(why); };
+          const go = () => { settled(); resolve(); };
+          const left = () => leave(gone!.reason);
+          const timer = setTimeout(() => leave(new NoTurnError(false)), this.waitMs);
+          gone?.addEventListener('abort', left);
+          this.waiting.push(go);
+        });
+      }
+      this.busy = true;
+      try { return await fn(); } finally {
+        const next = this.waiting.shift();
+        // stays busy for the next one, or a newcomer could step in before it
+        if (next) next(); else this.busy = false;
+      }
+    } finally { this.clients.delete(client); }
+  }
+}
+
 // Shared limiters (tuned for a small self-hosted deployment; override via env).
 const n = (v: string | undefined, d: number) => (v && !Number.isNaN(Number(v)) ? Number(v) : d);
 
@@ -157,6 +209,24 @@ export const loginLimiter = new RateLimiter('login', n(process.env.RL_LOGIN_BURS
  *  browser that signed in to the account before is counted on its own key
  *  instead (auth.ts, device cookie). */
 export const signInBackoff = new BackoffLimiter('signin', 5, 60);
+/**
+ * Wrong passwords a directory (LDAP) is asked about, per entry: at most
+ * LDAP_MAX_FAILURES (6) within LDAP_FAILURE_WINDOW_MIN (15) minutes, so
+ * guessing here never reaches the number at which the directory locks the
+ * person out everywhere. Browsers that never signed in to the account get two
+ * fewer, so a stranger cannot use up its owner's tries.
+ */
+export const ldapMaxFailures = Math.max(2, Math.floor(n(process.env.LDAP_MAX_FAILURES, 6)));
+const ldapWindow = Math.min(1440, Math.max(1, n(process.env.LDAP_FAILURE_WINDOW_MIN, 15))) * 60;
+export const ldapBackoff = new BackoffLimiter('ldap', ldapMaxFailures, ldapWindow, ldapWindow * 1000, ldapWindow);
+export const ldapStrangerBackoff = new BackoffLimiter('ldap-new', Math.max(1, ldapMaxFailures - 2), ldapWindow, ldapWindow * 1000, ldapWindow);
+/** Answers a SAML identity provider's page posts here: 60 burst, 1/s per client,
+ *  and 300 burst, 5/s from everybody together, because anybody can send one
+ *  and each costs an XML parse and an RSA operation. A large one counts for
+ *  more. A refused one takes nothing, so sign-in works again as soon as a flood ends. */
+export const samlLimiter = new RateLimiter('saml', n(process.env.RL_SAML_BURST, 60), 1);
+export const samlTotalLimiter = new RateLimiter('saml-total', n(process.env.RL_SAML_TOTAL_BURST, 300), 5);
+export const samlCost = (field: unknown): number => 1 + Math.floor((typeof field === 'string' ? field.length : 0) / 32_768);
 /** Confirmation links on request: 3 per account, then 1 / 10 min. */
 export const confirmResendLimiter = new RateLimiter('confirm-resend', 3, 1 / 600);
 /** Further addresses added to an account: 5, then 1 / 10 min. Each one mails a stranger's address. */
@@ -238,6 +308,9 @@ export const exportGate = new ConcurrencyGate(1);
  *  take every core. */
 export const searchGate = new ConcurrencyGate(1);
 export const searchSlots = new ConcurrencyGate(4);
+
+/** Comparing a revert with later edits takes a thread with a heap of its own (revertWorker.ts). */
+export const revertTurns = new TurnQueue(2, 20_000);
 
 /** Agent-originated compiles: 1 in flight per user, acquired BEFORE the shared
  *  2-slot compileGate — an agent can hold at most one of the user's two slots,

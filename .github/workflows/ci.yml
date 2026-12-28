@@ -218,6 +218,8 @@ jobs:
           - { suite: main 4/4, id: main-4, config: apps/e2e/playwright.config.ts, args: --shard=4/4, data: .data-e2e }
           - { suite: provisioning, id: provisioning, config: apps/e2e/playwright.provisioning.config.ts, data: .data-e2e-prov }
           - { suite: auth, id: auth, config: apps/e2e/playwright.auth.config.ts, data: .data-auth }
+          # OpenLDAP and Keycloak, which the config starts in containers
+          - { suite: sign-on, id: signon, config: apps/e2e/playwright.signon.config.ts, data: .data-signon-first }
           - { suite: base path, id: base-path, config: apps/e2e/playwright.base-path.config.ts, data: .data-base-path }
           # The deployed-instance smoke, aimed at a server started below in
           # the shape a deployment has: sign-in on, under a path prefix.

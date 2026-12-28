@@ -117,6 +117,7 @@ export default defineConfig({
       '/oauth/register': 'http://localhost:3000',
       '/oauth/revoke': 'http://localhost:3000',
       '/.well-known': 'http://localhost:3000',
+      '/saml': 'http://localhost:3000',
       '/collab': { target: 'ws://localhost:3000', ws: true },
     },
   },

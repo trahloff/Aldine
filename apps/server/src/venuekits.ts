@@ -26,6 +26,9 @@ import { unzip } from './unzip.js';
 import { importPath, isHiddenPath, overlongPath, SEED_MAX_BYTES, SEED_MAX_FILES } from './util.js';
 import type { TemplateCategory, TemplateInfo } from './templates.js';
 import { REFERENCES_BIB, VENUE_PREFIX } from './catalog.js';
+import { outsideFetch, outsideOff } from './outside.js';
+
+const fetch = outsideFetch('Downloading publishers’ templates');
 
 /** 20 s per kit, redirects included. The override can only shorten it: the
  *  test suites use it to reach the timeout path without waiting 20 s. */
@@ -262,8 +265,9 @@ function https(u: unknown): boolean {
 
 // ---------- gallery ----------
 
-/** Every fetched venue as a gallery tile, alphabetical inside its category. */
+/** Every fetched venue as a gallery tile, alphabetical inside its category; none when nothing may be fetched. */
 export function venueKitTemplates(): TemplateInfo[] {
+  if (outsideOff()) return [];
   return venueKits()
     .map((e) => ({
       id: VENUE_PREFIX + e.id,

@@ -200,7 +200,7 @@ export function checkUrl(raw: unknown, what: string, allowLoopbackHttp: boolean)
 
 /** IdP answers are small JSON documents; a larger body is refused unread. */
 const MAX_IDP_BODY_BYTES = 1024 * 1024;
-async function readCapped(res: Response): Promise<Buffer> {
+export async function readCapped(res: Response): Promise<Buffer> {
   if (Number(res.headers.get('content-length')) > MAX_IDP_BODY_BYTES) throw new Error('the response is larger than 1 MB');
   const reader = res.body?.getReader();
   if (!reader) return Buffer.alloc(0);

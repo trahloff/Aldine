@@ -4,6 +4,9 @@ import { flushBranchDocs, refreshBranchDocsFromDisk, scheduleCommit, commitAgent
 import { betweenRewrites } from './rewriting.js';
 import { bibKeys } from './bib.js';
 import { unescapeHtml, pdflatexSafe, bibField } from './bibtext.js';
+import { outsideFetch } from './outside.js';
+
+const fetch = outsideFetch('Looking up papers');
 
 /**
  * Resolve a DOI, doi.org URL, or arXiv id to a BibTeX entry using free public

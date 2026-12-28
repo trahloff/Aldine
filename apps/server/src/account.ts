@@ -7,7 +7,7 @@ import * as gitops from './gitops.js';
 import * as remotes from './remotes.js';
 import * as zotero from './zotero.js';
 import { config } from './config.js';
-import { isAdmin, isMember, roleOf } from './authz.js';
+import { isMember, roleOf } from './authz.js';
 import { closeUserConnections } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject } from './trash.js';
@@ -156,7 +156,7 @@ export const deleteConfirmation = (u: { email: string | null; name: string }) =>
 
 /** Why this account may not delete itself, or null. */
 export function selfDeleteRefusal(u: auth.PublicUser): string | null {
-  if (isAdmin(u)) return `${u.email} is on ALDINE_ADMIN_EMAILS, so this account administers the server. Ask whoever runs it to remove the address from that list and restart, then delete the account here.`;
+  if (auth.adminByAddress(u)) return `${u.email} is on ALDINE_ADMIN_EMAILS, so this account administers the server. Ask whoever runs it to remove the address from that list and restart, then delete the account here.`;
   return null;
 }
 
@@ -295,6 +295,7 @@ export async function writeExport(u: auth.PublicUser, zip: ZipStream, author?: g
   const methods = await auth.signInMethods(u.id, undefined);
   const tokens = await db().listTokensForUser(u.id);
 
+  const lastSignInAt = await auth.lastSignIn(u.id);
   const avatar = readAvatar(u.id);
   let avatarFile: string | null = null;
   if (avatar) {
@@ -317,6 +318,7 @@ export async function writeExport(u: auth.PublicUser, zip: ZipStream, author?: g
       commitEmail: user.commitEmail ?? null,
       createdAt: user.createdAt,
       lastSeenAt: user.lastSeenAt ?? null,
+      ...(lastSignInAt ? { lastSignInAt } : {}),
       signupNote: user.signupNote ?? null,
       commentEmails: user.commentMail !== 'off',
       tour: user.tour ?? null,

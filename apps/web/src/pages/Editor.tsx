@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, type SinceVisit, type SinceComment, ApiError, lastShown, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser, type Whereabouts } from '../api';
+import { type LeftPlace, api, type SinceVisit, type SinceComment, ApiError, lastShown, CompileResult, ImportedProject, ProjectDetail, TreeEntry, Comment, type DecisionChoice, type DecisionDraft, ReplaceResult, SearchMatch, localUser, accountIdentity, onSignedOut, setLocalName, type AuthUser, type Whereabouts } from '../api';
 import { normalizeDeepLinkPath, resolveDeepLinkFile } from '../util/deepLink';
 import { lastInputWasPointer } from '../util/modality';
 import { useToast, useToastDismiss } from '../components/Toast';
@@ -60,6 +60,9 @@ import RemotePublish from '../components/RemotePublish';
 import { SinceDialog, SinceLine } from '../components/SinceVisit';
 import { useSinceVisit } from '../editor/useSinceVisit';
 import { hasNews, placeInText } from '../util/sinceVisit';
+import { findLeft, isWholeFile, places } from '../util/revertLeft';
+import { useReverts, type RevertJob } from '../editor/useReverts';
+import RevertLeftDialog from '../components/RevertLeftDialog';
 import RemotePendingBanner from '../components/RemotePendingBanner';
 import { isRemoteProviderId, remoteDescriptor, type RemoteProviderId } from '../remotes';
 import CommentComposer, { type CommentDraft } from '../components/CommentComposer';
@@ -1693,6 +1696,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     return () => { cancelled = true; };
   }, [id, branch, authEnabled, toast, openAgentReview, recordSeen, firstLook]);
 
+  const reverts = useReverts(id, branch);
+  /** Places of a revert's list opened so far. */
+  const [leftJumps, setLeftJumps] = useState(0);
+
   /** A revert reached the files: the history, the tree and the preview follow. */
   const afterRevert = useCallback(async () => {
     bumpHistory();
@@ -1705,6 +1712,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     }
     await loadFiles();
   }, [compile.result, doCompile, loadFiles, bumpHistory]);
+  // a revert may run for half a minute: what follows it is what holds then
+  const afterRevertRef = useRef(afterRevert);
+  afterRevertRef.current = afterRevert;
 
   const leaveAsGuest = useCallback(async () => {
     const ok = await dialogs.confirm({
@@ -1724,7 +1734,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [id, project?.name]);
 
   const revertAgent = useCallback(async () => {
-    if (!agentReview) return;
+    if (!agentReview || reverts.reverting) return;
     const review = agentReview;
     const confirmed = await dialogs.confirm({
       title: 'Revert the assistant’s changes?',
@@ -1733,36 +1743,42 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       danger: true,
     });
     if (!confirmed) return;
-    const checkpoint = project?.manualCommits
-      ? await askWaitingCommit(dialogs, id, [review.branch], { before: 'reverting the assistant’s edits', confirmLabel: 'Commit and revert' })
-      : undefined;
-    if (checkpoint === null) return;
-    try {
+    const of = { branch: review.branch, author: identity.name, after: (changed: boolean) => { if (changed) void afterRevertRef.current(); else bumpHistory(); } };
+    const job: RevertJob = {
+      ...of,
       // log order is newest-first — exactly what the revert endpoint expects.
-      const res = await api.revertCommits(id, review.branch, review.hashes, 'Revert the assistant’s edits', identity.name, checkpoint);
-      setAgentReview(null);
-      if (!res.ok) { toast('Nothing to revert — these changes were already undone', 'info'); bumpHistory(); return; }
+      hashes: review.hashes,
+      message: 'Revert the assistant’s edits',
+      ask: project?.manualCommits ? () => askWaitingCommit(dialogs, id, [review.branch], { before: 'reverting the assistant’s edits', confirmLabel: 'Commit and revert' }) : undefined,
+      key: 'agent-reverted',
+      testId: 'agent-reverted',
+      say: {
+        did: 'The assistant’s edits are reverted',
+        failed: 'Could not revert the assistant’s edits',
+        done: (r) => `Reverted the assistant’s edits${r.author ? ` as ${r.author}` : ''}${r.left ? `, except in ${places(r.left.length)}` : ''}`,
+        nothing: 'Nothing to revert — these changes were already undone',
+      },
       // The revert is one commit; reverting it brings Claude's edits back.
-      const revertHash = res.hash;
-      toast(`Reverted the assistant’s edits${res.author ? ` as ${res.author}` : ''}`, 'ok', revertHash ? {
+      undo: {
         label: 'Undo',
-        testId: 'agent-revert-undo',
-        onClick: async () => {
-          try {
-            const back = await api.revertCommits(id, review.branch, [revertHash], 'Bring back the assistant’s edits', identity.name);
-            toast(back.ok ? 'The assistant’s edits are back' : 'Nothing to undo — the assistant’s edits are already back', back.ok ? 'ok' : 'info');
-            await afterRevert();
-          } catch (err: any) {
-            toast(/^Could not revert/.test(err.message) ? err.message : `Could not undo the revert: ${err.message}`, 'error');
-          }
-        },
-      } : undefined);
-      await afterRevert();
-    } catch (err: any) {
-      // The server's conflict message already opens with "Could not revert".
-      toast(/^Could not revert/.test(err.message) ? err.message : `Could not revert: ${err.message}`, 'error');
-    }
-  }, [agentReview, id, identity, authEnabled, dialogs, afterRevert, toast, bumpHistory, project?.manualCommits]);
+        job: (hash) => ({
+          ...of,
+          hashes: [hash],
+          message: 'Bring back the assistant’s edits',
+          back: true,
+          key: 'agent-revert',
+          testId: 'agent-revert-undo',
+          say: {
+            did: 'The assistant’s edits are back',
+            failed: 'Could not undo the revert',
+            done: () => 'The assistant’s edits are back',
+            nothing: 'Nothing to undo — the assistant’s edits are already back',
+          },
+        }),
+      },
+    };
+    if (await reverts.run(job)) setAgentReview((r) => (r === review ? null : r));
+  }, [agentReview, id, identity, authEnabled, dialogs, bumpHistory, project?.manualCommits, reverts.reverting, reverts.run]);
 
   /** Claude's commits on this branch whatever the review mark says: the way
    *  back to a session whose prompt is long gone. */
@@ -1944,6 +1960,13 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const target = projectFileFor(files, file) || otherDoc || project.rootFile;
     if (activeFile !== target) setActiveFile(target);
     requestAnimationFrame(() => setTimeout(() => codeRef.current?.gotoLine(line), 60));
+  };
+
+  const goToLeft = (p: LeftPlace) => {
+    if (phone) setSidebarHidden(true);
+    revealRef.current('editor');
+    if (isWholeFile(p)) openFile(p.file);
+    else jumpToLine((text) => findLeft(text, p), p.file);
   };
 
   /**
@@ -4295,7 +4318,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 )}
               />
             </div>
-            <div className="sidebar__panel" style={{ display: tab === 'history' ? 'block' : 'none' }}><HistoryPanel projectId={id} branch={branch} version={historyVersion} live={agentPresent} manual={!!project?.manualCommits} focusRequest={commitFocusRequest} onFocusHandled={() => setCommitFocusRequest(0)} readOnly={locked} onReverted={() => onDocChanged(true)} hidden={tab !== 'history'} /></div>
+            <div className="sidebar__panel" style={{ display: tab === 'history' ? 'block' : 'none' }}><HistoryPanel projectId={id} branch={branch} version={historyVersion} live={agentPresent} manual={!!project?.manualCommits} focusRequest={commitFocusRequest} onFocusHandled={() => setCommitFocusRequest(0)} readOnly={locked} onRevert={reverts.run} reverting={reverts.reverting} jumps={leftJumps} onReverted={() => onDocChanged(true)} hidden={tab !== 'history'} /></div>
             <div className="sidebar__panel" style={{ display: tab === 'review' ? 'block' : 'none' }}>
               <ReviewPanel
                 projectId={id}
@@ -5119,13 +5142,25 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             <div className="modal__row">
               <button className="btn" onClick={() => setAgentReview(null)}>Close</button>
               {!locked && (
-                <button className="btn" onClick={revertAgent} data-testid="agent-revert" data-tip="Creates a new commit that undoes these changes — history is kept">
-                  Revert these changes
+                <button className="btn" onClick={revertAgent} aria-disabled={!!reverts.reverting} data-testid="agent-revert" data-tip="Creates a new commit that undoes these changes — history is kept">
+                  {reverts.reverting ?? 'Revert these changes'}
                 </button>
               )}
             </div>
           </div>
         </Modal>
+      )}
+
+      {reverts.left && (
+        <RevertLeftDialog
+          left={reverts.left}
+          action={reverts.action ? { label: reverts.action.label, run: () => { void reverts.run(reverts.action!.job); } } : undefined}
+          busy={reverts.reverting}
+          onClose={reverts.close}
+          // on a phone the text may be behind another view
+          fallbackFocus={() => [...document.querySelectorAll<HTMLElement>('.cm-content, [data-testid="phone-files"], [data-testid="toolbar-more"]')].find((el) => el.getClientRects().length > 0) ?? null}
+          onJump={(p) => { reverts.close(); setAgentReview(null); setLeftJumps((n) => n + 1); goToLeft(p); }}
+        />
       )}
 
       {settingsOpen && (
