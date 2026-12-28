@@ -170,6 +170,9 @@ CHANGELOG. Added since 1.0, stable from the release that adds it:
 `ALDINE_PRIVACY_URL`, `ALDINE_LEGAL_URL`, `ALDINE_TERMS_URL` and
 `ALDINE_ACCESSIBILITY_URL`.
 
+`ALDINE_SECRETS_KEY` and `ALDINE_SECRETS_KEY_OLD` are stable from the release
+that adds them too, and so is the way back to readable keys.
+
 **Not covered:** the variables under "Tests and internals" in the same file.
 They exist for the test suites and for tuning, and may change in any release.
 

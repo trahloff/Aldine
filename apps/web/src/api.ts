@@ -145,7 +145,8 @@ export interface RemoteRepo { fullName: string; name: string; owner: string; pri
 /** Whose token a linked project syncs with: the project's own, the viewer's account, the account that linked it, or the server's service account. */
 export type RemoteSource = 'project' | 'own' | 'linker' | 'service';
 export interface RemoteAccess { provider: RemoteProviderId; source: RemoteSource | null; login: string | null; projectToken: { login: string } | null }
-export interface RemoteConnectionRow { provider: RemoteProviderId; login: string; baseUrl?: string }
+/** `unreadable`: the server's ALDINE_SECRETS_KEY changed or is missing, so the stored token is of no use. */
+export interface RemoteConnectionRow { provider: RemoteProviderId; login: string; baseUrl?: string; unreadable?: true }
 /** The code a sync route answers with when the host refused the token it used. */
 export const TOKEN_REJECTED = 'token-invalid';
 /** A push or a branch switch was refused: the host has commits main lacks. */
@@ -189,6 +190,8 @@ export interface AdminStats {
   admins: string[];
   /** Why typesets are not kept inside their project; null when they are. Absent from older servers. */
   unconfined?: string | null;
+  /** Keys for Zotero and git hosts: `readable` in the datastore and in backups (no ALDINE_SECRETS_KEY), and `unreadable` for this server. Absent from older servers. */
+  storedKeys?: { keySet: boolean; readable: number; unreadable: number };
 }
 /** One assistant client on the admin page. `registered`: stored on this
  *  server. `metadata`: named by its metadata document URL. `removed`: its
@@ -1213,7 +1216,7 @@ export const api = {
   /** Whether the account keeps a Zotero key for its next link; the key itself never comes back. */
   /** `oauth`: the server connects through Zotero's sign-in; `viaOAuth`: the saved key came from it.
    *  `linked` adds how many of the account's projects sync through the key. */
-  zoteroKey: (linked = false) => req<{ saved: boolean; oauth?: boolean; viaOAuth?: boolean; userID?: number; username?: string | null; linkedProjects?: number }>(`/api/zotero/key${linked ? '?linked=1' : ''}`),
+  zoteroKey: (linked = false) => req<{ saved: boolean; oauth?: boolean; viaOAuth?: boolean; userID?: number; username?: string | null; linkedProjects?: number; unreadable?: true }>(`/api/zotero/key${linked ? '?linked=1' : ''}`),
   /** Checks a pasted key with Zotero and keeps it for the account's next link. */
   saveZoteroKey: (apiKey: string) => req<{ saved: boolean; userID: number; username: string | null }>('/api/zotero/key', { method: 'PUT', body: JSON.stringify({ apiKey }) }),
   /** `revoke`: also delete the key at Zotero (only a key Aldine made through OAuth). */

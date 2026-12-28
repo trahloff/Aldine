@@ -904,6 +904,18 @@ export class SqliteStore implements DataStore {
   async deleteConnection(userId: string, provider: string) {
     this.run(`DELETE FROM connections WHERE user_id=?1 AND provider=?2`, userId, provider);
   }
+  async listConnections() {
+    return this.all(`SELECT user_id, provider, data FROM connections`).map((r) => ({ userId: String(r.user_id), provider: String(r.provider), data: parse<Record<string, unknown>>(r.data) }));
+  }
+  // VACUUM leaves out the free space where old rows still stand; the log holds older pages until it is cut.
+  async dropFreed() {
+    try {
+      this.db.exec('VACUUM');
+      this.get('PRAGMA wal_checkpoint(TRUNCATE)');
+    } catch (err) {
+      console.warn(`[aldine] datastore: ${this.file} could not be rewritten, so earlier readable keys may stand in its free space until it is: ${(err as Error).message}`);
+    }
+  }
 }
 
 /** Open `file` for the store: WAL, a sync at every commit, the tables created

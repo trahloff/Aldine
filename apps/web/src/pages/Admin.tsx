@@ -30,6 +30,9 @@ const PHONE = '(max-width: 640px)';
 /** Below this the tables have no room for their columns: lists of rows instead. */
 const NARROW = '(max-width: 899px)';
 
+const KEYS_DOC = 'https://github.com/trahloff/Aldine/blob/main/deploy/README.md#keys-of-outside-services';
+const keysText = (n: number) => `${n} ${n === 1 ? 'key' : 'keys'} for Zotero or a git host`;
+
 function minutes(seconds: number): string {
   return seconds < 60 ? `${Math.round(seconds)} s` : `${Math.round(seconds / 60)} min`;
 }
@@ -674,6 +677,18 @@ export default function Admin() {
           <p className="admin__error" role="alert" data-testid="admin-unconfined">
             Typesetting is not confined on this server, so anyone who can typeset can read every project on it ({stats.unconfined}).{' '}
             <a href="https://github.com/trahloff/Aldine/blob/main/docs/SANDBOX.md" target="_blank" rel="noreferrer">How to switch it on</a>
+          </p>
+        )}
+        {!!stats?.storedKeys?.unreadable && (
+          <p className="admin__error" role="alert" data-testid="admin-keys-unreadable">
+            This server cannot read {keysText(stats.storedKeys.unreadable)}: <code>ALDINE_SECRETS_KEY</code> is {stats.storedKeys.keySet ? 'not the one they were stored with' : 'not set'}. Set the earlier value and restart, or the people concerned connect again.{' '}
+            <a href={KEYS_DOC} target="_blank" rel="noreferrer">About the setting</a>
+          </p>
+        )}
+        {!!stats?.storedKeys?.readable && (
+          <p className="admin__check" data-testid="admin-keys-readable">
+            {keysText(stats.storedKeys.readable)} {stats.storedKeys.readable === 1 ? 'is' : 'are'} stored readable, also in every backup. Set <code>ALDINE_SECRETS_KEY</code> to encrypt {stats.storedKeys.readable === 1 ? 'it' : 'them'}.{' '}
+            <a href={KEYS_DOC} target="_blank" rel="noreferrer">About the setting</a>
           </p>
         )}
         {stats && (

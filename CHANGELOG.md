@@ -19,6 +19,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   press **Attach to the selected words** on its card. The card keeps the words
   it was first made on. A suggestion moved this way is neither shown as an edit
   nor applied there.
+- `ALDINE_SECRETS_KEY` encrypts the keys people leave for Zotero, GitHub, GitLab,
+  Gitea and Forgejo in the datastore, and so in backups. Keys already stored are
+  encrypted at the next start. Without the setting everything works as before,
+  and the log and `/admin` say how many keys are stored readable. If the value is
+  lost, Aldine still starts, says which keys it cannot read, and people connect
+  again ([deploy/README.md](deploy/README.md#keys-of-outside-services)). To go
+  back to an earlier release, make the keys readable first, as described there.
 - **Move to…** in the menu of a file or folder moves it without dragging, also
   by keyboard and on a phone. It lists the project's folders and the top
   level, and offers Undo.

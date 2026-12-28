@@ -61,6 +61,7 @@ import { attesterOf } from './attestation-read.js';
 import { canDecide, earlierNamesHere, projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
 import { notifyComment } from './commentmail.js';
 import * as auth from './auth.js';
+import { isSealed } from './db/vault.js';
 import * as oauth from './oauth.js';
 import { issuerIsLoopback, oidcLogoutRedirect } from './oidc.js';
 import { readAvatar, syncAvatar } from './avatars.js';
@@ -3660,7 +3661,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // The count reads every project's meta: limited like a search.
     if (req.query?.linked === '1' && !(await searchLimiter.take(clientKey(req, account)))) return reply.code(429).send({ error: 'Too many requests. Wait a moment and try again.' });
     return {
-      saved: true, userID: saved.userID, username: saved.username ?? null, oauth, viaOAuth: saved.oauth === true,
+      saved: true, userID: saved.userID, username: saved.username ?? null, oauth, viaOAuth: saved.oauth === true, ...(isSealed(saved.apiKey) ? { unreadable: true } : {}),
       ...(req.query?.linked === '1' ? { linkedProjects: await zotero.projectsOnKey(saved.apiKey, (meta) => isOwner(meta, reqUser(req))) } : {}),
     };
   });
@@ -4403,7 +4404,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   providerRoute('get', 'owners', async (p, req, reply) => {
     if (requireSignIn(req, reply)) return;
     const conn = await remotes.getConnection(remoteUserId(req), p.id);
-    if (!conn) return reply.code(400).send({ error: `${p.label} is not connected` });
+    if (!conn) return reply.code(400).send({ error: await remotes.notConnected(remoteUserId(req), p, `${p.label} is not connected`) });
     try {
       const { owners, hint } = await p.listOwners(conn);
       return { owners, ...(hint ? { hint } : {}) };
@@ -4471,7 +4472,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   providerRoute('get', 'repos', async (p, req, reply) => {
     if (requireSignIn(req, reply)) return;
     const conn = await remotes.getConnection(remoteUserId(req), p.id);
-    if (!conn) return reply.code(400).send({ error: `${p.label} is not connected` });
+    if (!conn) return reply.code(400).send({ error: await remotes.notConnected(remoteUserId(req), p, `${p.label} is not connected`) });
     const q = repoQuery(req.query?.q);
     try {
       if (!q) return await p.listRepos(conn);
@@ -4521,7 +4522,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       }
     } else {
       conn = await remotes.getConnection(remoteUserId(req), p.id);
-      if (!conn) return reply.code(400).send({ error: `Connect ${p.label} first` });
+      if (!conn) return reply.code(400).send({ error: await remotes.notConnected(remoteUserId(req), p, `Connect ${p.label} first`) });
     }
     const fullName = (ownToken ? repoQuery(req.body?.fullName) : String(req.body?.fullName || '').trim()).replace(/^\/+|\/+$/g, '');
     if (!fullName.includes('/') || fullName.includes('..')) return reply.code(400).send({ error: p.pathHint });
@@ -4966,7 +4967,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const out = [];
     for (const p of remotes.providers()) {
       const conn = await remotes.getConnection(remoteUserId(req), p.id);
-      if (conn) out.push({ provider: p.id, login: conn.login, ...(conn.baseUrl ? { baseUrl: conn.baseUrl } : {}) });
+      const lost = conn ? null : await remotes.unreadableConnection(remoteUserId(req), p.id);
+      const c = conn ?? lost;
+      if (c) out.push({ provider: p.id, login: c.login, ...(c.baseUrl ? { baseUrl: c.baseUrl } : {}), ...(lost ? { unreadable: true } : {}) });
     }
     return out;
   });

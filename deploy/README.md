@@ -761,6 +761,55 @@ was. The log says which file and why.
 With several app nodes (`REDIS_URL`), only people connected to the node that
 could not store the text see **Not saved**, and only that node tries again.
 
+## Keys of outside services
+
+A person who connects Zotero, GitHub, GitLab, Gitea or Forgejo leaves a key
+with Aldine: their Zotero key, their git host token, the token an owner
+stores for one project, and the Zotero key a linked project syncs with. They
+are in the datastore (`aldine.db`, the JSON files or Postgres), so also in
+every backup. Unless you set a key of your own, whoever can read those can use
+them.
+
+**Encrypt them.** Make a value and put it into `.env`:
+
+```bash
+echo "ALDINE_SECRETS_KEY=$(openssl rand -base64 32)" >> .env
+```
+
+Then start Aldine again. It encrypts the keys it has (AES-256-GCM) and every
+new one, and says how many in its log. People notice nothing. A start that is
+interrupted goes on where it stopped with the next one. With Postgres, this first start
+also rewrites the two tables the keys were in, so that no readable copy stays
+in the files; they are locked while it does, a short while on a large instance.
+
+- **Keep the value in a second place that is not the backup**, your password
+  store for example. `deploy/backup.sh` does not save `.env`. A backup without
+  the value restores everything except these keys.
+- **Backups from before are as they were**, readable. Delete them when you can,
+  or have people replace their keys. With Postgres, its write-ahead log and
+  any archive of it are such copies too.
+- Without the setting nothing changes. `/admin` and the log at start then say
+  how many keys are stored readable.
+
+**If the value is lost or wrong**, Aldine starts and everything else works. The
+log and `/admin` name how many keys cannot be read; a sync or a search that
+needs one says so, and Account settings shows it at the connection. Put the
+earlier value back and restart, and they work again: nothing is deleted. If it
+is gone for good, each person connects Zotero or their git host once more, and
+owners link the Zotero library of their projects again.
+
+**To change the value**, move the old one to `ALDINE_SECRETS_KEY_OLD` and set a
+new `ALDINE_SECRETS_KEY`. After one start all keys are encrypted with the new
+one, and you can take the old one out. **To go back** to readable keys, before
+you return to a release without this setting for instance, leave
+`ALDINE_SECRETS_KEY` empty and start once with the value in
+`ALDINE_SECRETS_KEY_OLD`.
+
+Not covered: Aldine's own access tokens, sessions and reset links are stored as
+digests, passwords as scrypt hashes. The links of share links are stored
+readable, because the share dialog shows them again. The keys in `.env` itself
+(mail, single sign-on, `GITLAB_TOKEN`) are yours to protect.
+
 ## Scaling notes
 
 - **Scale vertically first** — a bigger box absorbs a lot of users before you
@@ -889,6 +938,7 @@ arrived.
 | `ALDINE_MCP_TOKEN` | Static bearer for `/mcp` when `AUTH_ENABLED` is off (single-tenant); ignored with auth on. Sent as `Authorization: Bearer …` or `X-Aldine-Token` |
 | `ALDINE_OAUTH_REGISTRATION` | `open` (default) = any OAuth client can connect, by registering itself at `/oauth/register` or by presenting a client metadata URL; `closed` = only clients an administrator added with `npm run oauth:add-client -w apps/server` (`node dist/cli/oauth-add-client.js` in the image). Closed answers `/oauth/register` with 403, drops `registration_endpoint` from discovery and never fetches client metadata. See [Only clients you registered](../docs/AGENT_API.md#only-clients-you-registered). Any other value counts as `closed` and is warned about at boot |
 | `ALDINE_SIGNING_SECRET` | Signs the connector's 15-minute PDF links and the browser cookie that exempts a known browser from the per-account sign-in wait; at least 32 characters (`openssl rand -base64 32`), shorter refuses to boot. Blank = generated once into `META_DIR`; set it when app nodes do not share that volume, rotate it to expire every outstanding link (and that exemption) |
+| `ALDINE_SECRETS_KEY`, `ALDINE_SECRETS_KEY_OLD` | Encrypts people's keys for Zotero and their git host tokens in the datastore, and so in backups; at least 32 characters (`openssl rand -base64 32`), shorter refuses to boot. Unset = they are stored readable, and the log and `/admin` say so. The second holds earlier values, comma-separated, while the key is changed. See [Keys of outside services](#keys-of-outside-services) |
 | `ALDINE_BASE_PATH` | URL prefix to serve under (`/internal/aldine`) when Aldine shares a host with other apps. Defaults to the path of `ALDINE_PUBLIC_URL`, else the root. The proxy passes the prefix through unchanged; `/api/health` also answers at the root for healthchecks. The Claude connector URL is `<ALDINE_PUBLIC_URL>/mcp`; OAuth discovery also lives at the origin root with the prefix inserted (`/.well-known/oauth-authorization-server<prefix>`, `/.well-known/oauth-protected-resource<prefix>/mcp`), so the proxy must forward those two paths to Aldine as well as the prefix itself |
 | `ALDINE_APP_BIND` | Host interface for the app port (set `127.0.0.1` behind a proxy) |
 | `ALDINE_PORT` | Host port for the app in `deploy/docker-compose.full.yml` (default `8080`). The bundled Caddy reaches the container directly and ignores it; if you run the nginx sample, change its two `proxy_pass` upstreams to match, and use the same port in a local `ALDINE_PUBLIC_URL` |

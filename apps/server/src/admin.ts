@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { setSupport, supportSetting } from './instance.js';
-import { db } from './db/index.js';
+import { db, storedKeys, type StoredKeys } from './db/index.js';
 import type { User } from './db/types.js';
 import * as auth from './auth.js';
 import * as email from './email.js';
@@ -59,6 +59,8 @@ export interface AdminStats {
   admins: string[];
   /** Why typesets are not kept inside their project (docs/SANDBOX.md); null when they are, or the compiler does not say. */
   unconfined: string | null;
+  /** How keys for Zotero and git hosts are stored (db/index.ts). */
+  storedKeys: StoredKeys;
 }
 
 export interface AdminUserRow {
@@ -123,6 +125,7 @@ export async function adminStats(now = Date.now()): Promise<AdminStats> {
     storage: { bytes: storage, quotaBytes: storageQuotaBytes() },
     admins: [...auth.ADMIN_EMAILS],
     unconfined: (await compilerInfo()).unconfined,
+    storedKeys: await storedKeys(),
   };
 }
 
