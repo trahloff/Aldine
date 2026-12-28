@@ -1516,7 +1516,7 @@ test.describe('visual editor: widgets, formulas and keys', () => {
           await frames(6);
           return { pressed, scrolled: before > 600, moved: Math.abs(view.scrollDOM.scrollTop - before) > 60, on: document.activeElement?.tagName };
         }, byWheel);
-        expect.soft(at, byWheel ? 'scrolled by the person' : 'scrolled otherwise').toEqual({ pressed: 'TD', scrolled: true, moved: false, on: byWheel ? 'BODY' : 'TD' });
+        expect.soft(at, byWheel ? 'scrolled by the person' : 'scrolled otherwise').toEqual({ pressed: 'TD', scrolled: true, moved: false, on: 'TD' });
       }
     } finally {
       await cleanup(request, id);
@@ -1557,6 +1557,160 @@ test.describe('visual editor: widgets, formulas and keys', () => {
       await page.waitForTimeout(2500);
       expect(await stored(request, id)).toBe(expected);
     } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  // Each time the error marks land while the table is in use: a mark at its first line made CodeMirror
+  // draw the grid anew, and the key after it went nowhere.
+  test.describe('the typeset\'s error marks arrive while the keyboard is in a table', () => {
+    /** Opens TABLE_DOC with the answer of the first typeset held back; `arrive` lets it in, two errors in the table. */
+    async function openHeld(page: import('@playwright/test').Page, id: string) {
+      let answer: () => void = () => {};
+      const held = new Promise<void>((r) => { answer = r; });
+      const errors = [2, 3].map((line) => ({ file: 'main.tex', line, message: `Undefined control sequence ${line}`, type: 'error' }));
+      await page.route('**/api/projects/*/compile', async (route) => {
+        await held;
+        await route.fulfill({ json: { ok: false, pdf: null, pdfUrl: null, log: '', errors, durationMs: 1 } });
+      });
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      await expect(page.getByTestId('vis-table')).toBeVisible();
+      await expect(page.getByTestId('diag-bar')).toHaveCount(0);
+      return async () => {
+        answer();
+        await expect(page.getByTestId('diag-bar')).toHaveCount(1);
+      };
+    }
+
+    test('a button keeps its focus and a press begun before them', async ({ page, request }) => {
+      const id = await seedDoc(request, 'Visual Marks Button', TABLE_DOC);
+      try {
+        const arrive = await openHeld(page, id);
+        const button = page.getByTestId('vis-table-addcol');
+        await button.focus();
+        await page.keyboard.down('Space');
+        await arrive();
+        await expect(button).toBeFocused();
+        await page.keyboard.up('Space');
+        await expect.poll(() => stored(request, id), { timeout: 20_000 }).toContain('\\begin{tabular}{lll}\na & b &  \\\\\n');
+      } finally {
+        await cleanup(request, id);
+      }
+    });
+
+    test('a focused cell opens on the next Enter', async ({ page, request }) => {
+      const id = await seedDoc(request, 'Visual Marks Cell', TABLE_DOC);
+      try {
+        const arrive = await openHeld(page, id);
+        const cell = page.getByTestId('vis-table').locator('td').nth(2);
+        await cell.focus();
+        await arrive();
+        await expect(cell).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.getByTestId('vis-table-cell-input')).toHaveValue('c');
+      } finally {
+        await cleanup(request, id);
+      }
+    });
+
+    test('an open cell stays open with what was typed and the caret in it', async ({ page, request }) => {
+      const id = await seedDoc(request, 'Visual Marks Open', TABLE_DOC);
+      try {
+        const arrive = await openHeld(page, id);
+        await page.getByTestId('vis-table').locator('td').nth(2).focus();
+        await page.keyboard.press('Enter');
+        const input = page.getByTestId('vis-table-cell-input');
+        await input.fill('gama');
+        await page.keyboard.press('ArrowLeft');
+        const field = await input.elementHandle();
+        await arrive();
+        await expect(input).toBeFocused();
+        // the same field, not one like it: an input method's composition would end with it
+        expect(await field!.evaluate((el) => el === document.activeElement)).toBe(true);
+        await page.keyboard.type('m');
+        await page.keyboard.press('Enter');
+        await expectStored(request, id, TABLE_DOC.replace('c & d', 'gamma & d'));
+      } finally {
+        await cleanup(request, id);
+      }
+    });
+  });
+
+  test('formulas that can be drawn only later appear in a table around its open cell', async ({ page, request }) => {
+    const doc = TABLE_DOC.replace('a & b', '$a$ & $b$');
+    const id = await seedDoc(request, 'Visual Late Formulas', doc);
+    let arrive: () => void = () => {};
+    const held = new Promise<void>((r) => { arrive = r; });
+    try {
+      await page.route('**/assets/katex-*.js', async (route) => { await held; await route.continue(); });
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      const cells = page.getByTestId('vis-table').locator('td');
+      const input = page.getByTestId('vis-table-cell-input');
+      await cells.first().focus();
+      await page.keyboard.press('Enter');
+      await expect(input).toHaveValue('$a$');
+      await expect(cells.nth(1).locator('.katex')).toHaveCount(0);
+      const field = await input.elementHandle();
+      arrive();
+      await expect(cells.nth(1).locator('.katex')).toHaveCount(1);
+      expect(await field!.evaluate((el) => el === document.activeElement)).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(cells.first().locator('.katex')).toHaveCount(1);
+    } finally {
+      arrive();
+      await cleanup(request, id);
+    }
+  });
+
+  test('focus in a table stays when a collaborator selects across it, and follows its cell when they add a row above', async ({ browser, request }) => {
+    const id = await seedDoc(request, 'Visual Focus Peer', TABLE_DOC);
+    const A = await peer(browser, true, 'Ada');
+    const B = await peer(browser, false, 'Grace');
+    try {
+      await openProject(A.page, id);
+      await openProject(B.page, id);
+      await A.page.locator('.cm-line', { hasText: 'plain end' }).click();
+      const grid = A.page.getByTestId('vis-table');
+      const cell = grid.locator('td', { hasText: /^c$/ });
+      const input = A.page.getByTestId('vis-table-cell-input');
+      const theirs = A.page.locator('.cm-ySelection, .cm-yLineSelection');
+      const selectAll = () => B.page.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a');
+
+      await cell.focus();
+      await B.page.locator('.cm-line', { hasText: 'plain end' }).click();
+      await selectAll();
+      await expect(theirs.first()).toBeAttached();
+      await expect(cell).toBeFocused();
+      await A.page.keyboard.press('Enter');
+      await input.fill('gam');
+      // and an open cell, when the selection goes and comes back
+      await B.page.keyboard.press('ArrowRight');
+      await expect(theirs).toHaveCount(0);
+      await selectAll();
+      await expect(theirs.first()).toBeAttached();
+      await expect(input).toBeFocused();
+      await A.page.keyboard.type('ma');
+      await A.page.keyboard.press('Enter');
+      const expected = TABLE_DOC.replace('c & d', 'gamma & d');
+      await expectStored(request, id, expected);
+
+      const moved = grid.locator('td', { hasText: /^gamma$/ });
+      await moved.focus();
+      await B.page.locator('.cm-line', { hasText: 'a & b' }).click();
+      await B.page.keyboard.press('End');
+      await B.page.keyboard.type('\nx & y \\\\');
+      await expect(grid.locator('tr')).toHaveCount(3);
+      await expect(moved).toBeFocused();
+      const button = A.page.getByTestId('vis-table-addrow');
+      await button.focus();
+      await B.page.keyboard.type('\nz & z \\\\');
+      await expect(grid.locator('tr')).toHaveCount(4);
+      await expect(button).toBeFocused();
+    } finally {
+      await A.ctx.close();
+      await B.ctx.close();
       await cleanup(request, id);
     }
   });
