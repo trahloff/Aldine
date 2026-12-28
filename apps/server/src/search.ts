@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { Worker } from 'node:worker_threads';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
+import { betweenRewrites } from './rewriting.js';
 import { openDocContent, flushBranchDocs, applyEditsToDoc, refreshBranchDocsFromDisk, bumpFilesSignal, notifyCommitted, scheduleCommit, docView, withCrlf, inFileLineEndings } from './collab.js';
 import { BINARY_EXT_RE, cleanCommitMessage, importPath, looksBinary, safeJoin } from './util.js';
 import { writeProjectFile } from './projectwrite.js';
@@ -215,8 +216,10 @@ function readInputs(projectId: string, branch: string, paths: string[], large: s
 export async function searchProject(projectId: string, branch: string, query: SearchQuery, gateKey: string): Promise<SearchResponse> {
   const pattern = parsePattern(query.q, query);
   return withScanGate(gateKey, async () => {
-    const { paths, large } = searchableFiles(projectId, branch);
-    const read = readInputs(projectId, branch, paths, large);
+    const { read, large } = await betweenRewrites(projectId, () => {
+      const { paths, large } = searchableFiles(projectId, branch);
+      return { read: readInputs(projectId, branch, paths, large), large };
+    });
     const r = await scanInWorker<ScanResult>(pattern, query.regex, { op: 'scan', files: read.inputs, limits: scanLimits() });
     large.sort((a, b) => a.localeCompare(b));
     return {

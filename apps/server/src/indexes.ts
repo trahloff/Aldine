@@ -3,6 +3,7 @@ import { flushBranchDocs, contentVersion } from './collab.js';
 import { parseBib, type BibEntry } from './bib.js';
 import { latexWordCount, documentFiles } from './wordcount.js';
 import { isHiddenPath } from './util.js';
+import { betweenRewrites } from './rewriting.js';
 
 /**
  * Per-branch derived indexes (\cite keys, \label targets, document word
@@ -66,12 +67,16 @@ export function labelIndex(projectId: string, branch: string): LabelEntry[] {
  *  per-file count misleads on multi-file projects (the root is mostly
  *  preamble and \input lines). */
 export async function wordCount(projectId: string, branch: string): Promise<WordCount> {
+  const meta = await store.readMeta(projectId);
+  return betweenRewrites(projectId, () => countWords(projectId, branch, meta.rootFile));
+}
+
+function countWords(projectId: string, branch: string, rootFile: string): WordCount {
   const { key: branchKey, v } = versionKey(projectId, branch);
   // The root file is project metadata, not branch content: switching it
   // (PATCH /api/projects/:id) does not bump the version, so it is part of
   // the key — a stale hit would count the previous root's graph.
-  const meta = await store.readMeta(projectId);
-  const key = `${branchKey}::${meta.rootFile}`;
+  const key = `${branchKey}::${rootFile}`;
   const hit = wordCountCache.get(key);
   if (hit && hit.v === v) return hit.body;
   const read = (p: string): string | null => {
@@ -80,12 +85,12 @@ export async function wordCount(projectId: string, branch: string): Promise<Word
   };
   const files: Record<string, number> = {};
   let total = 0;
-  for (const f of documentFiles(meta.rootFile, read)) {
+  for (const f of documentFiles(rootFile, read)) {
     const n = latexWordCount(read(f) ?? '');
     files[f] = n;
     total += n;
   }
-  const body = { rootFile: meta.rootFile, total, files };
+  const body = { rootFile, total, files };
   wordCountCache.set(key, { v, body });
   return body;
 }

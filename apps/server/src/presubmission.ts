@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
+import { readSettled } from './rewriting.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, docView } from './collab.js';
 import { isHiddenPath } from './util.js';
 import { lintWarnings } from './results-lint.js';
@@ -304,7 +305,9 @@ export async function projectSnapshot(projectId: string, branch: string): Promis
 }
 
 /** Every check's flagged items on `branch` with the marks applied, and what the view adds to them. Flushes open documents once. */
-async function itemsOf(projectId: string, branch: string) {
+const itemsOf = (projectId: string, branch: string) => readSettled(projectId, branch, () => readItems(projectId, branch));
+
+async function readItems(projectId: string, branch: string) {
   await gitops.ensureWorktree(projectId, branch);
   // lintWarnings flushes the open documents for everything read below
   const warnings = await lintWarnings(projectId, branch);

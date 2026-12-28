@@ -23,9 +23,13 @@ export function archiveFolderName(name: string): string {
 export async function branchArchive(meta: ProjectMeta, branch: string, author?: gitops.CommitAuthor): Promise<Buffer> {
   let tree = branch;
   if (fs.existsSync(branchDir(meta.id, branch))) {
-    flushBranchDocs(meta.id, branch);
-    if (meta.manualCommits) tree = await gitops.workingTreeId(meta.id, branch);
-    else await gitops.autoCommit(meta.id, branch, 'aldine: autosave', author).catch(() => {});
+    if (meta.manualCommits) {
+      // reads the files themselves: under the lock, or a pull is just replacing them
+      tree = await gitops.withRepoLock(meta.id, () => { flushBranchDocs(meta.id, branch); return gitops.workingTreeId(meta.id, branch); });
+    } else {
+      flushBranchDocs(meta.id, branch);
+      await gitops.autoCommit(meta.id, branch, 'aldine: autosave', author).catch(() => {});
+    }
   }
   return gitops.archiveZip(meta.id, branch, tree);
 }

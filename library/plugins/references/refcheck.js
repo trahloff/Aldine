@@ -81,8 +81,13 @@ export function createReferenceCheck(aldine, h) {
     const runsWhenSent = runs;
     await readAccess();
     if (access.guest) { view = null; draw(); return; }
+    let refused = false;
+    let wait = 0; // seconds the server asks for
     try {
       const res = await aldine.fetch(`${base()}?branch=${encodeURIComponent(branch())}`);
+      // too many requests or a slow one pass by themselves
+      refused = res.status >= 400 && res.status < 500 && res.status !== 429 && res.status !== 408;
+      wait = Number(res.headers.get('retry-after')) || 0;
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
       const next = await res.json();
       if (seq !== loadSeq) return;
@@ -94,13 +99,15 @@ export function createReferenceCheck(aldine, h) {
     } catch (err) {
       if (seq !== loadSeq) return;
       unread = `Could not read the reference check: ${err.message}`;
+      // the check goes on without this answer: ask again, unless the server will not have it
+      if (phase === 'running' && !refused) schedulePoll(wait);
     }
     draw();
   }
 
-  function schedulePoll() {
+  function schedulePoll(wait = 0) {
     if (pollTimer) return;
-    pollTimer = setTimeout(() => { pollTimer = null; load(); }, 2000);
+    pollTimer = setTimeout(() => { pollTimer = null; load(); }, Math.min(Math.max(2, wait), 300) * 1000);
   }
 
   /** "Check references": the consent line first when this project's lookups have none yet. */

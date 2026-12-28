@@ -66,7 +66,7 @@ test.describe('keyboard flow', () => {
       await expect(skip).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(page.locator('.cm-content')).toBeFocused();
-      await expect(page.getByTestId('typeset-announce')).toHaveText(/^Editor/);
+      await expect(page.getByTestId('said')).toHaveText(/^Editor/);
 
       // Skip to PDF lands on the pages
       await fromTheTop(page);
@@ -74,7 +74,7 @@ test.describe('keyboard flow', () => {
       await page.keyboard.press('Tab');
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('pdf-pane')).toBeFocused();
-      await expect(page.getByTestId('typeset-announce')).toHaveText(/^PDF/);
+      await expect(page.getByTestId('said')).toHaveText(/^PDF/);
 
       // Typeset from the keyboard keeps focus on the button while it runs
       const typesetButton = page.getByTestId('typeset-button');
@@ -107,13 +107,13 @@ test.describe('keyboard flow', () => {
       await expect(page.getByTestId('skip-to-pdf')).toBeFocused();
       await page.keyboard.press('Enter');
       expect(await focusIn(page, '.pane--preview')).toBe(true);
-      await expect(page.getByTestId('typeset-announce')).toHaveText(/^PDF/);
+      await expect(page.getByTestId('said')).toHaveText(/^PDF/);
 
       await fromTheTop(page);
       await page.keyboard.press('Tab');
       await page.keyboard.press('Enter');
       await expect(page.locator('.cm-content')).toBeFocused();
-      await expect(page.getByTestId('typeset-announce')).toHaveText(/^Editor/);
+      await expect(page.getByTestId('said')).toHaveText(/^Editor/);
     } finally { await cleanup(request, id); }
   });
 
@@ -122,7 +122,7 @@ test.describe('keyboard flow', () => {
     try {
       await openProject(page, id);
       await expectTypesetOk(page);
-      const said = page.getByTestId('typeset-announce');
+      const said = page.getByTestId('said');
       await fromTheTop(page);
 
       await page.keyboard.press('F6');
@@ -264,7 +264,7 @@ test.describe('keyboard flow', () => {
       await page.locator('.cm-line', { hasText: 'More words.' }).click();
       const before = await content.textContent();
       await page.keyboard.press('Escape');
-      await expect(page.getByTestId('typeset-announce')).toHaveText(/^Tab now leaves the editor/);
+      await expect(page.getByTestId('said')).toHaveText(/^Tab now leaves the editor/);
       // no clock on it: Tab still leaves well after CodeMirror's own two seconds
       await page.waitForTimeout(2600);
       await page.keyboard.press('Tab');
@@ -317,10 +317,25 @@ test.describe('keyboard flow', () => {
       await openProject(page, id);
       await expect(content).toBeFocused();
       await page.keyboard.press('Escape');
-      await expect(page.getByTestId('typeset-announce')).toHaveText(/^Tab now leaves the editor/);
+      await expect(page.getByTestId('said')).toHaveText(/^Tab now leaves the editor/);
       await page.keyboard.press('Tab');
       await expect(content).not.toBeFocused();
       await expect.poll(() => content.textContent()).toBe(before);
+    } finally { await cleanup(request, id); }
+  });
+
+  test('what a key did stays to be read out when a typeset ends right after it', async ({ page, request }) => {
+    const id = await seed(request, 'Keys Said');
+    try {
+      let end = () => {};
+      const held = new Promise<void>((r) => { end = r; });
+      await page.route('**/api/projects/*/compile', async (route) => { const answer = await route.fetch(); await held; await route.fulfill({ response: answer }); });
+      await openProject(page, id);
+      await expect(page.locator('.cm-content')).toBeFocused();
+      await page.keyboard.press('Escape');
+      end();
+      await expect(page.getByTestId('typeset-announce')).toHaveText(/^Typeset/);
+      await expect(page.getByTestId('said')).toHaveText('Tab now leaves the editor');
     } finally { await cleanup(request, id); }
   });
 
@@ -576,7 +591,7 @@ test.describe('keyboard flow', () => {
       await page.keyboard.press('Enter');
       await expect(pill).toContainText('my-draft', { timeout: 15_000 });
       await expect(pill).toHaveAccessibleName('Branch: my-draft');
-      await expect(page.getByTestId('typeset-announce')).toHaveText(/^Switched to my-draft/);
+      await expect(page.getByTestId('said')).toHaveText(/^Switched to my-draft/);
       const made = page.getByTestId('toasts').locator('.toast', { hasText: 'Created branch my-draft' });
       await expect(made).toBeVisible();
       await expect(made).not.toHaveAttribute('role', 'alert');

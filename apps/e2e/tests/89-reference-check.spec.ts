@@ -209,6 +209,33 @@ test.describe('Reference check', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('a running check whose progress cannot be read for a moment still shows its result', async ({ page, request }) => {
+    const id = await createProject(request, 'Reference Check Gap');
+    try {
+      await seed(request, id);
+      expect((await request.post(`/api/projects/${id}/references/check/consent`, { data: { consent: true } })).ok()).toBeTruthy();
+      await openProject(page, id);
+      await openPluginTab(page, 'references');
+      await expect(page.getByTestId('refcheck-start')).toBeVisible();
+      // not ready, then too many requests with a time to wait: asked again after both, and not before the time is up
+      const asked: number[] = [];
+      await page.route(/\/references\/check\?/, (route) => {
+        asked.push(Date.now());
+        if (asked.length === 1) return route.fulfill({ status: 503, json: { error: 'The server is not ready' } });
+        if (asked.length === 2) return route.fulfill({ status: 429, headers: { 'retry-after': '5' }, json: { error: 'Too many requests' } });
+        return route.continue();
+      });
+      await page.getByTestId('refcheck-start').click();
+      await expect(page.getByTestId('refcheck-error')).toHaveText('Could not read the reference check: The server is not ready');
+      await expect(page.getByTestId('refcheck-error')).toHaveText('Could not read the reference check: Too many requests');
+      await expect(page.getByTestId('refcheck-result')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('refcheck-error')).toHaveCount(0);
+      expect(asked[2] - asked[1]).toBeGreaterThanOrEqual(4900);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('the palette starts a check while the panel is still reading the last one', async ({ page, request }) => {
     const id = await createProject(request, 'Reference Check Race');
     try {
