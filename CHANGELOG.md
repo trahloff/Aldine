@@ -173,6 +173,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   because a command builds a path, the dialog gives the reason, names the path
   and its line, and offers the ZIP with folders. The box starts empty, since arXiv accepts
   folders. Assistants use `flat` in `export_submission`.
+- `ALDINE_ACCESSIBILITY_URL` links your accessibility statement beside the
+  privacy policy, legal notice and terms. Public bodies in the EU have to
+  publish one.
 
 ### Changed
 - Someone who can view or review a project, and not edit it, starts on the PDF
