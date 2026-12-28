@@ -1431,6 +1431,98 @@ test.describe('visual editor: widgets, formulas and keys', () => {
     }
   });
 
+  /** Presses `button` of the grid, then edits the text as a co-author would: where the focus is once the grid is drawn anew. */
+  const editAfterPress = (page: import('@playwright/test').Page, button: string, doc: string, edits: Array<{ at: string; remove?: boolean; insert?: string }>) => page.evaluate(async ({ button, doc, edits }) => {
+    const frames = async (n: number) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
+    const { view } = (document.querySelector('.cm-content') as unknown as { cmTile: { root: { view: { state: { doc: { toString(): string; length: number } }; dispatch(s: unknown): void } } } }).cmTile.root;
+    const grid = () => document.querySelector('[data-testid="vis-table"]');
+    if (view.state.doc.toString() !== doc) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } });
+    (document.activeElement as HTMLElement).blur();
+    // what an earlier press keeps for a second is over
+    await new Promise((r) => setTimeout(r, 1100));
+    grid()!.querySelector<HTMLElement>(`[data-testid="${button}"]`)!.click();
+    await frames(4);
+    const pressed = document.activeElement?.tagName;
+    const before = grid();
+    const text = view.state.doc.toString();
+    view.dispatch({ changes: edits.map(({ at, remove, insert }) => {
+      const from = text.indexOf(at);
+      if (from < 0) throw new Error(`not in the text: ${at}`);
+      return { from, to: remove ? from + at.length : from, insert };
+    }) });
+    await frames(6);
+    const el = document.activeElement as HTMLTableCellElement;
+    const cell = el.closest('td');
+    return { pressed, anew: before !== grid(), on: cell ? [cell.closest('tr')!.rowIndex, cell.cellIndex] : el.tagName };
+  }, { button, doc, edits });
+
+  test('the focus after "+ row" and "+ column" follows its row, or goes to no cell, when someone else changes the table', async ({ page, request }) => {
+    const id = await seedDoc(request, 'Visual Table Shared', TABLE_DOC);
+    const added = '&  \\\\\n';
+    const row: Array<[string, Parameters<typeof editAfterPress>[3], number[] | 'BODY']> = [
+      ['a row above the first', [{ at: 'a & b', insert: 'n & m \\\\\n' }], [3, 0]],
+      ['a row right above the new one', [{ at: added, insert: 'n & m \\\\\n' }], [3, 0]],
+      ['a row below it', [{ at: '\\end{tabular}', insert: 'n & m \\\\\n' }], [2, 0]],
+      ['a row above removed', [{ at: 'a & b \\\\\n', remove: true }], [1, 0]],
+      ['two rows above swapped', [{ at: 'a & b \\\\\n', remove: true }, { at: added, insert: 'a & b \\\\\n' }], [2, 0]],
+      ['the new row removed', [{ at: added, remove: true }], 'BODY'],
+      ['the new row moved to the top', [{ at: 'a & b', insert: added }, { at: added, remove: true }], 'BODY'],
+      ['a column in front', [{ at: 'll}', insert: 'l' }, { at: 'a & b', insert: 'x & ' }, { at: 'c & d', insert: 'y & ' }, { at: added, insert: ' & ' }], 'BODY'],
+      ['the first column removed', [{ at: 'l}\na & ', remove: true, insert: '}\n' }, { at: 'c & ', remove: true }, { at: added, remove: true, insert: ' \\\\\n' }], 'BODY'],
+      ['text in the new row', [{ at: added, insert: 'q ' }], 'BODY'],
+    ];
+    const column: typeof row = [
+      ['a row above the first', [{ at: 'a & b', insert: 'n & m & o \\\\\n' }], [1, 2]],
+      ['its row removed', [{ at: 'a & b &  \\\\\n', remove: true }], 'BODY'],
+      ['rows swapped', [{ at: 'a & b &  \\\\\n', remove: true }, { at: '\\end{tabular}', insert: 'a & b &  \\\\\n' }], 'BODY'],
+      ['a column in front', [{ at: 'lll}', insert: 'l' }, { at: 'a & b', insert: 'x & ' }, { at: 'c & d', insert: 'y & ' }], 'BODY'],
+      ['the first column removed', [{ at: 'l}\na & ', remove: true, insert: '}\n' }, { at: 'c & ', remove: true }], 'BODY'],
+    ];
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      await expect(page.getByTestId('vis-table')).toBeVisible();
+      for (const [button, cases] of [['vis-table-addrow', row], ['vis-table-addcol', column]] as const) {
+        for (const [what, edits, on] of cases) {
+          expect.soft(await editAfterPress(page, button, TABLE_DOC, edits), `${button}: ${what}`).toEqual({ pressed: 'TD', anew: true, on });
+        }
+      }
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('a table drawn anew does not scroll the page back to the row just added', async ({ page, request }) => {
+    const doc = TABLE_DOC + 'A line of text.\n\n'.repeat(80);
+    const id = await seedDoc(request, 'Visual Table Scrolled', doc);
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      await expect(page.getByTestId('vis-table')).toBeVisible();
+      for (const byWheel of [false, true]) {
+        const at = await page.evaluate(async (byWheel) => {
+          const frames = async (n: number) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
+          const { view } = (document.querySelector('.cm-content') as unknown as { cmTile: { root: { view: { scrollDOM: HTMLElement; state: { doc: { toString(): string } }; dispatch(s: unknown): void } } } }).cmTile.root;
+          view.scrollDOM.scrollTop = 0;
+          await frames(4);
+          document.querySelector<HTMLElement>('[data-testid="vis-table-addrow"]')!.click();
+          await frames(4);
+          const pressed = document.activeElement?.tagName;
+          if (byWheel) view.scrollDOM.dispatchEvent(new WheelEvent('wheel', { deltaY: 700, bubbles: true }));
+          view.scrollDOM.scrollTop = 700;
+          await frames(2);
+          const before = view.scrollDOM.scrollTop;
+          view.dispatch({ changes: { from: view.state.doc.toString().indexOf('c & d'), insert: 'c' } });
+          await frames(6);
+          return { pressed, scrolled: before > 600, moved: Math.abs(view.scrollDOM.scrollTop - before) > 60, on: document.activeElement?.tagName };
+        }, byWheel);
+        expect.soft(at, byWheel ? 'scrolled by the person' : 'scrolled otherwise').toEqual({ pressed: 'TD', scrolled: true, moved: false, on: byWheel ? 'BODY' : 'TD' });
+      }
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('the table grid works from the keyboard (VIS-18)', async ({ page, request }) => {
     const id = await seedDoc(request, 'Visual Table Keys', TABLE_DOC);
     try {

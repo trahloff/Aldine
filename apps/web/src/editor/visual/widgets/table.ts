@@ -347,6 +347,9 @@ export function editable(cell: CellSpan): { from: number; to: number; text: stri
  *  widget. A cell edited as source has none: Tab passes it without opening it. */
 const openers = new WeakMap<HTMLElement, (initial?: string) => void>();
 
+/** Each grid's widget: what it was drawn from. */
+const drawn = new WeakMap<HTMLElement, TableWidget>();
+
 /** Each grid's cell the row and column operations act on: the one focused or edited last. */
 const current = new WeakMap<HTMLElement, { r: number; c: number }>();
 
@@ -482,8 +485,8 @@ function nameField(ed: CellEditor) {
   ed.input.setAttribute('aria-label', `Row ${ed.pos.r + 1}, column ${Number(ed.td.dataset.g ?? ed.pos.c) + 1}`);
 }
 
-function enter(td: HTMLElement, open: boolean) {
-  td.focus();
+function enter(td: HTMLElement, open: boolean, preventScroll = false) {
+  td.focus({ preventScroll });
   if (open) openers.get(td)?.();
 }
 
@@ -544,49 +547,93 @@ function move(view: EditorView, at: number, r: number, c: number, dir: Move, ope
 }
 
 /** Applies a table operation's changes as one undo step of its own, then puts focus on the cell it names. */
-function applyEdit(view: EditorView, at: number, edit: TableEdit, open = false) {
+function applyEdit(view: EditorView, at: number, { body }: TableModel, edit: TableEdit, open = false) {
   const boundary = view.state.facet(undoBoundary);
   boundary();
-  view.dispatch({ changes: edit.changes.map((c) => ({ from: at + c.from, to: at + c.to, insert: c.insert })), userEvent: 'input.visual' });
+  const tr = view.state.update({ changes: edit.changes.map((c) => ({ from: at + c.from, to: at + c.to, insert: c.insert })), userEvent: 'input.visual' });
+  view.dispatch(tr);
   boundary();
-  focusGrid(view, at, edit.focus.r, edit.focus.g, open);
-  // The grid may be drawn anew some frames later (the synced edit, a measure, a parse that took long),
-  // taking the focused cell with it: the focus then goes to the new grid's
-  // cell, so the table keeps its tools, on a touch screen too, where they show
-  // only while a cell has focus. Only focus that went nowhere is put back, and
-  // only until the person's next press: a cell or the text they chose since
-  // keeps it, and with it the cell the table's menu acts on.
-  if (!open) keepGridFocus(view, at, edit.focus.r, edit.focus.g);
+  // read from the text: the parser may not have come this far yet
+  const from = tr.changes.mapPos(at + body.from, -1);
+  const now = parseTabular(tr.newDoc.sliceString(from, tr.changes.mapPos(at + body.to, 1)), from);
+  const range = now && rowRange(now, edit.focus.r);
+  if (range) focusRow(view, at, range, edit.focus.g, open);
+  else view.focus();
+}
+
+/** Where row `r` is written, from its first cell to the end of its `\\`. */
+function rowRange({ rows, rowEnds, breaks }: Pick<TableModel, 'rows' | 'rowEnds' | 'breaks'>, r: number): [number, number] | null {
+  return rows[r] ? [rows[r][0].from, breaks[r]?.[1] ?? rowEnds[r]] : null;
 }
 
 const KEEP_FOCUS_MS = 1000;
 
-function keepGridFocus(view: EditorView, at: number, r: number, g: number) {
+/**
+ * Focus (or, `open`, edit) the cell at grid column `g` of the row written at
+ * `range`, once the grid drawn is the one written. A grid can be drawn anew
+ * some frames after an edit (the synced edit, a measure, a parse that took
+ * long) and takes the focused cell with it: for a moment the focus is then
+ * put on the new grid's cell, so the table keeps its tools, on a touch screen
+ * too, where they show only while a cell has focus. Only focus that went
+ * nowhere is put back, and only until the person presses or scrolls.
+ *
+ * The next key replaces the focused cell's text, so the row is followed by
+ * its place in the text, never by its number, and must still be a whole row
+ * that reads the same: after any other change to it no cell gets the focus.
+ */
+function focusRow(view: EditorView, at: number, range: [number, number], g: number, open: boolean) {
+  const text = view.state.sliceDoc(...range);
+  const anchor = trackRange(view, at, at);
+  const row = trackRange(view, ...range);
   const until = performance.now() + KEEP_FOCUS_MS;
-  let done = false;
-  const stop = () => { done = true; };
-  window.addEventListener('pointerdown', stop, { capture: true, once: true });
-  window.addEventListener('keydown', stop, { capture: true, once: true });
-  const end = () => {
-    window.removeEventListener('pointerdown', stop, { capture: true });
-    window.removeEventListener('keydown', stop, { capture: true });
+  let placed = false;
+  let over = false;
+  let scrolled = false;
+  const pressed = () => { over = true; };
+  // a key can come before the first focus: it is typed for that cell
+  const typed = () => { over ||= placed; };
+  const scroll = () => { scrolled = true; over ||= placed; };
+  const listeners = { pointerdown: pressed, keydown: typed, wheel: scroll, touchmove: scroll };
+  for (const [type, fn] of Object.entries(listeners)) window.addEventListener(type, fn, { capture: true, passive: true });
+
+  /** The row's element, null while the grid is not drawn as written, or 'gone'. */
+  const find = (): Element | null | 'gone' => {
+    if (!anchor.live || view.state.sliceDoc(row.from, row.to) !== text) return 'gone';
+    const start = anchor.from;
+    const wrap = tableDomAt(view, start);
+    const widget = wrap && drawn.get(wrap);
+    if (!widget || view.state.sliceDoc(start, start + widget.source.length) !== widget.source) return null;
+    const r = widget.model.rows.findIndex((_, i) => {
+      const [from, to] = rowRange(widget.model, i)!;
+      return start + from === row.from && start + to === row.to;
+    });
+    return wrap.querySelectorAll('tr')[r] ?? 'gone';
   };
-  const keep = () => {
-    if (done) return end();
+  const step = () => {
     const focused = document.activeElement;
-    if (!focused || focused === document.body || !focused.isConnected) {
-      if (tableDomAt(view, at)) focusGrid(view, at, r, g, false);
+    const lost = !focused || focused === document.body || !focused.isConnected;
+    if (!over && (!placed || lost)) {
+      const tr = find();
+      if (tr === 'gone') over = true;
+      else if (tr) {
+        enter(cellAtColumn(tr, g), open, placed || scrolled);
+        placed = true;
+        over = open;
+      }
     }
-    if (performance.now() < until) requestAnimationFrame(keep);
-    else end();
+    if (!over && performance.now() < until) return void requestAnimationFrame(step);
+    if (!over && !placed) view.focus();
+    for (const [type, fn] of Object.entries(listeners)) window.removeEventListener(type, fn, { capture: true });
+    untrack(view, anchor);
+    untrack(view, row);
   };
-  requestAnimationFrame(keep);
+  step();
 }
 
 function runOp(view: EditorView, anchor: TrackedRange, r: number, c: number, op: TableOp) {
   const now = anchor.live ? tableNow(view, anchor.from) : null;
   const edit = now && tableEdit(now.model, now.src, op, r, c);
-  if (edit) applyEdit(view, anchor.from, edit);
+  if (edit) applyEdit(view, anchor.from, now.model, edit);
 }
 
 /** A row of empty cells after the last one: what "+ row" and Tab in the last cell write. */
@@ -674,6 +721,7 @@ export class TableWidget extends WidgetType {
     // a table set with booktabs rules is drawn with them, as the PDF has it
     wrap.className = /\\(?:top|mid|bottom)rule(?![A-Za-z])/.test(this.source) ? 'cm-vis-table cm-vis-table--booktabs' : 'cm-vis-table';
     wrap.setAttribute('data-testid', 'vis-table');
+    drawn.set(wrap, this);
     const table = document.createElement('table');
     table.className = 'cm-vis-table__grid';
     let flat = 0;
@@ -762,14 +810,14 @@ export class TableWidget extends WidgetType {
     const { model } = this;
     btn('Add row', 'Add a row after the last one', () => {
       const at = this.locate(view, wrap);
-      if (at != null) applyEdit(view, at, addRowEdit(model));
+      if (at != null) applyEdit(view, at, model, addRowEdit(model));
     }, 'vis-table-addrow');
     // Spec and rows move together in one change: rows without the spec break
     // every row at the next compile.
     btn('Add column', 'Add a column after the last one', () => {
       const at = this.locate(view, wrap);
       if (at == null || model.colInsert == null) return;
-      applyEdit(view, at, {
+      applyEdit(view, at, model, {
         changes: [
           { from: model.colInsert.at, to: model.colInsert.at, insert: model.colInsert.insert },
           ...model.rowEnds.map((end) => ({ from: end, to: end, insert: ' & ' })),
@@ -895,7 +943,7 @@ export class TableWidget extends WidgetType {
     const row = now?.model.rows[r];
     if (!now || !row?.[c]) return;
     const edit = spreadEdit(now.model, now.src, r, cellStarts(row)[c], cells);
-    applyEdit(view, at, edit);
+    applyEdit(view, at, now.model, edit);
     if (edit.dropped) say(tableDomAt(view, at), `${edit.dropped} pasted column${edit.dropped === 1 ? ' was' : 's were'} left out: this table has no column spec to add columns to.`);
   }
 
@@ -943,7 +991,7 @@ export class TableWidget extends WidgetType {
           else if (then === 'next' || then === 'prev') focusCell(view, where, ed.pos.index + (then === 'next' ? 1 : -1));
           else if (then === 'newRow') {
             const now = tableNow(view, where);
-            if (now) applyEdit(view, where, addRowEdit(now.model), true);
+            if (now) applyEdit(view, where, now.model, addRowEdit(now.model), true);
           } else if (then) move(view, where, ed.pos.r, ed.pos.c, then, true);
         });
       },
