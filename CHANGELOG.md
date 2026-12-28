@@ -45,6 +45,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   the next time you press **Typeset**.
 - What minted reports (an unknown language, a file that is not there) shows in
   **Problems** with its reason; the row ended after "Package minted Error:".
+- A `minted` listing has its colours on live pages while you type in it, also in
+  a paper that was never typeset. It turned black, with an error, until the
+  next full typeset.
 - The dry run of the move from Overleaf promised too little time and disk space,
   and after a restart the move said that far too little time was left.
 - In a project with manual commits, the ZIP download, the download for

@@ -24,6 +24,7 @@ const { TooLarge, Part, Fonts, single } = require('./livepdf');
 const { Xdv, Maker, cut } = require('./livexdv');
 
 const LIB = process.env.LIVE_PAGES_LIB;
+const MINTED = path.join(__dirname, 'liveminted.py');
 /** Sleeping copies per document. Each is a process: the container has 256 for everything (docker-compose.yml). */
 const MAX_COPIES = Math.max(8, Number(process.env.LIVE_COPIES) || 40);
 /** Milliseconds of typesetting between two copies in a first pass. */
@@ -80,6 +81,12 @@ const ENGINES = {
   },
   xelatex: { out: 'xdv', args: ['-no-pdf'], first: '' },
 };
+/**
+ * Without a cache minted leaves a mark where a listing belongs and colours them all at the end, for the next
+ * typeset. Here the first pass is what the reader sees. And it sets itself up at the end of the first listing,
+ * where no copy can sleep: every key in that listing would do it again.
+ */
+const MINTED_FIRST = String.raw`\PassOptionsToPackage{highlightmode=immediate}{minted}\AddToHook{begindocument/end}{\csname minted@detectconfig\endcsname}`;
 const OUT_SUBDIR = '.aldine-out';
 /** What the engine reads back from its last run; anything larger is no reference file. */
 const AUX_MAX = 32 * 1024 * 1024;
@@ -171,15 +178,15 @@ class Engine {
     fs.mkdirSync(path.join(this.dir, `r.${id}`), { recursive: true });
     this.newRun(id, 0, null);
     const engine = ENGINES[s.engineName];
-    const first = `${engine.first}\\input ${JSON.stringify(path.relative(s.runIn, s.rootFile))}`;
+    const first = `${MINTED_FIRST}${engine.first}\\input ${JSON.stringify(path.relative(s.runIn, s.rootFile))}`;
     const args = [`LD_PRELOAD=${LIB}`, s.engineName, '-interaction=nonstopmode', '-file-line-error', '-synctex=0', ...(engine.args ?? []), `-output-directory=${this.out}`, `-jobname=${s.base}`, first];
     const env = {
       ...process.env, ...sandbox.runEnv(this.dir), ...engine.env, ...this.texmfVar(), ...(s.runIn === s.rootDir ? {} : topfolder.env(s.rootDir)), max_print_line: '10000',
-      ALDINE_LIVE_DIR: this.dir, ALDINE_LIVE_OUT: this.out, ALDINE_LIVE_SRC: path.join(s.absDir, s.runIn), ALDINE_LIVE_PROJECT: s.absDir, ALDINE_LIVE_RUN: id, ALDINE_LIVE_EVERY: String(EVERY_MS),
+      ALDINE_LIVE_DIR: this.dir, ALDINE_LIVE_OUT: this.out, ALDINE_LIVE_SRC: path.join(s.absDir, s.runIn), ALDINE_LIVE_PROJECT: s.absDir, ALDINE_LIVE_MINTED: MINTED, ALDINE_PROJECT_DIR: s.absDir, ALDINE_LIVE_RUN: id, ALDINE_LIVE_EVERY: String(EVERY_MS),
     };
     delete env.SOURCE_DATE_EPOCH;
     delete env.FORCE_SOURCE_DATE;
-    const child = spawn(...sandbox.command('env', args, { read: [s.absDir, LIB], write: [this.dir] }), { cwd: path.join(s.absDir, s.runIn), detached: true, stdio: ['ignore', 'ignore', 'pipe', 'pipe'], env });
+    const child = spawn(...sandbox.command('env', args, { read: [s.absDir, LIB, MINTED], write: [this.dir] }), { cwd: path.join(s.absDir, s.runIn), detached: true, stdio: ['ignore', 'ignore', 'pipe', 'pipe'], env });
     this.child = child;
     this.group = child.pid;
     this.s.tell({ group: child.pid });
