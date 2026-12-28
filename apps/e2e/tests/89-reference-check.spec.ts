@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { createProject, openProject, cleanup, openPluginTab } from './helpers';
+import { createProject, openProject, cleanup, openPluginTab, openSidebarTab } from './helpers';
 
 /**
  * Reference check (docs/REFERENCE_CHECK.md) against the mock indexes in
@@ -193,6 +193,20 @@ test.describe('Reference check', () => {
     } finally {
       await cleanup(request, id);
     }
+  });
+
+  test('a check that could not be read says so until the panel, shown again, reads it', async ({ page, request }) => {
+    const id = await createProject(request, 'Reference Check Unread');
+    try {
+      await page.route('**/references/check?*', (route) => route.fulfill({ status: 503, json: { error: 'The server is not ready' } }));
+      await openProject(page, id);
+      await openPluginTab(page, 'references');
+      await expect(page.getByTestId('refcheck-error')).toHaveText('Could not read the reference check: The server is not ready');
+      await page.unroute('**/references/check?*');
+      await openSidebarTab(page, 'files');
+      await openPluginTab(page, 'references');
+      await expect(page.getByTestId('refcheck-error')).toHaveCount(0);
+    } finally { await cleanup(request, id); }
   });
 
   test('the palette starts a check while the panel is still reading the last one', async ({ page, request }) => {

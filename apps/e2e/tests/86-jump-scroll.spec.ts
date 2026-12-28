@@ -180,6 +180,28 @@ for (const mode of ['source', 'visual'] as const) {
       }
     });
 
+    test('a press on an Outline heading opens it, also when the caret\'s heading changes before the release', async ({ page, request }) => {
+      const id = await seed(request, `Outline press ${mode}`);
+      try {
+        await page.setViewportSize({ width: 1440, height: 600 });
+        await openProject(page, id);
+        const items = page.getByTestId('outline-item');
+        await expect(items).toHaveCount(18);
+        await items.nth(2).hover();
+        await page.mouse.down();
+        await page.locator('.cm-content').focus();
+        await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
+        await expect(items.last()).toHaveAttribute('aria-current', 'location');
+        await page.mouse.up();
+        await expectCaretOnScreen(page, 'Main section 3');
+        // and the list goes on following the caret
+        await page.locator('.cm-content').press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
+        await expect(items.last()).toBeInViewport();
+      } finally {
+        await cleanup(request, id);
+      }
+    });
+
     test('a deep link to a line puts it on screen', async ({ page, request }) => {
       const id = await seed(request, `Deep link jump ${mode}`);
       try {
