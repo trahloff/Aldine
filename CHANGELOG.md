@@ -271,6 +271,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   printed "?? 1" instead of "claim 1", with only a warning. This too came with
   LaTeX of June 2026. A name set with `\crefname` is used as before, and
   several claims in one `\cref` still need one: `cleveref` makes no plurals.
+- A click on a heading in the **Outline** no longer does nothing now and then:
+  the list could scroll to the heading the caret is in between the press and
+  the release.
+- **Check references** no longer keeps saying "Could not read the reference
+  check" after the server answers again: the panel drops it as soon as it is
+  shown and has read the check.
 - `\bibliography{./refs}`, `\bibliographystyle{./bst/style}` and names that
   begin with `../` work: BibTeX looked for them in the output folder, so the
   references stayed "?".
@@ -290,12 +296,6 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   compose files together.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
-- A click on a heading in the **Outline** no longer does nothing now and then:
-  the list could scroll to the heading the caret is in between the press and
-  the release.
-- **Check references** no longer keeps saying "Could not read the reference
-  check" after the server answers again: the panel drops it as soon as it is
-  shown and has read the check.
 - The note over the PDF no longer tells a guest that it is being typeset again
   or which key to press.
 - A right click in the PDF no longer makes **Comment** forget the words you
