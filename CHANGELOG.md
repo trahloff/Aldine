@@ -220,6 +220,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- A project whose deletion for good stopped halfway no longer keeps text that
+  could not be saved in the server's memory until a restart.
 - Renaming a file or folder to a place inside a file, a folder into itself
   written in other capitals, or to a name too long for the server's disk is
   refused with the reason. It answered "Internal server error", and could

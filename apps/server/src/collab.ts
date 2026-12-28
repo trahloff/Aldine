@@ -5,7 +5,7 @@ import { isUtf8 } from 'node:buffer';
 import { IncomingMessage, MessageType, Server as HocuspocusServer } from '@hocuspocus/server';
 import type { Hocuspocus } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { BranchGoneError, assertUtf8, branchDir, fileExists, projectDeleted, readMeta } from './store.js';
+import { BranchGoneError, assertUtf8, beingPurged, branchDir, fileExists, projectDeleted, readMeta } from './store.js';
 import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
 import { NotUtf8Error, safeJoin, debouncePerKey, importPath, isHiddenPath } from './util.js';
@@ -1234,7 +1234,7 @@ function retrySave(name: string, f: FailedSave): void {
 /** Whether a project or branch whose folder is missing was deleted, by another
  *  server or behind this one. Only the store and git can say so. */
 async function deletedElsewhere(at: { projectId: string; branch: string }): Promise<boolean> {
-  try { await readMeta(at.projectId); } catch (err) { return (err as Error).message === 'project not found'; }
+  try { if (beingPurged(await readMeta(at.projectId))) return true; } catch (err) { return (err as Error).message === 'project not found'; }
   if (at.branch === 'main' || !fs.existsSync(branchDir(at.projectId, 'main'))) return false; // the volume is away
   try { await ensureWorktree(at.projectId, at.branch); return false; } catch (err) { return err instanceof BranchGoneError; }
 }

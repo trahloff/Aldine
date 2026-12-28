@@ -317,7 +317,11 @@ export const projectDeleted = (id: string): boolean => deleted.has(id);
 
 export async function deleteProject(id: string): Promise<void> {
   deleted.add(id);
-  try { await removeProject(id); } catch (err) { deleted.delete(id); throw err; }
+  try { await removeProject(id); } catch (err) {
+    // One claimed for the purge never comes back, however far this got.
+    if (!(await readMeta(id).then(beingPurged, (e) => (e as Error).message === 'project not found'))) deleted.delete(id);
+    throw err;
+  }
 }
 
 async function removeProject(id: string): Promise<void> {
