@@ -4192,7 +4192,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // string-replace, and write it back — which rebuilt the live doc from a
   // stale snapshot and destroyed every collaborator's unflushed edits, and
   // failed spuriously whenever the commented text hadn't autosaved yet.
-  app.post<{ Params: { id: string; cid: string }; Body: { branch?: string } }>(
+  app.post<{ Params: { id: string; cid: string }; Body: { branch?: string; /** What the person was shown: nothing else is accepted. */ suggestion?: string } }>(
     '/api/projects/:id/comments/:cid/accept', (req, reply) => comments.oneAccept(req.params.cid, async () => {
       // An access token is an assistant's credential here as on /mcp.
       if ((req as any)._tokenScope && !assistantsMayAccept(await store.readMeta(req.params.id))) return reply.code(403).send({ error: PERSON_ACCEPTS, code: 'person_accepts' });
@@ -4213,6 +4213,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       let kept: ReturnType<typeof appliedAt> = null;
       const lost = first.other ? new comments.NothingToAcceptError('other-words') : !isCertain(first.at) ? first.at : await comments.resolvedByApplying(req.params.id, c.id, (applied, thread) => betweenRewrites(req.params.id, () => {
         flushBranchDocs(req.params.id, branch);
+        if (typeof req.body?.suggestion === 'string' && req.body.suggestion !== thread.suggestion) throw new comments.NothingToAcceptError('rewritten');
         const suggestion = thread.suggestion!.replace(/\r\n?/g, '\n');
         const { now, at, other } = look({ ...thread, resolved: false }); // the text may have changed while the thread was saved
         if (other) throw new comments.NothingToAcceptError('other-words');
@@ -4224,6 +4225,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (lost instanceof comments.NothingToAcceptError) {
         if (lost.why === 'gone') return reply.code(404).send({ error: 'comment not found' });
         if (lost.why === 'other-words') return reply.code(409).send({ error: `${MADE_FOR_OTHER_WORDS} Make the change by hand, then resolve the comment.`, reason: 'other-words' });
+        if (lost.why === 'rewritten') return reply.code(409).send({ error: 'The suggestion was rewritten since you saw it, so it was not accepted. Read the new one first.', reason: 'rewritten' });
         if (lost.why === 'no-suggestion') return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
         return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
       }

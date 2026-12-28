@@ -62,6 +62,21 @@ res = await accept(onOpen);
 check(res.statusCode === 200, `the same in an open document (got ${res.statusCode} ${res.body})`);
 eq(conn.document.getText('content').toString(), 'A The results are new.\nOur findings hold.\n', 'the live doc is edited at the same occurrence');
 
+// ---- rewritten since the person read it: refused, and still open ----
+{
+  const { editComment, listComments } = await import('../src/comments.ts');
+  await store.writeFile(id, 'main', 'rewritten.tex', TEXT);
+  const cid = await suggest('rewritten.tex');
+  await editComment(id, cid, { suggestion: 'numbers' });
+  const seen = (suggestion) => app.inject({ method: 'POST', url: `/api/projects/${id}/comments/${cid}/accept`, payload: { branch: 'main', suggestion } });
+  res = await seen('findings');
+  eq([res.statusCode, res.json().reason], [409, 'rewritten'], 'another suggestion than the one shown is not accepted');
+  eq(disk('rewritten.tex'), TEXT, 'the text stays');
+  eq((await listComments(id, 'main')).find((c) => c.id === cid).resolved, false, 'the thread is open');
+  eq((await seen('numbers')).statusCode, 200, 'the one shown is');
+  eq(disk('rewritten.tex'), 'The results are new.\nOur numbers hold.\n', 'and it is the new one');
+}
+
 // ---- the text is gone: refused ----
 const gone = await suggest('closed.tex');
 fs.writeFileSync(path.join(store.branchDir(id, 'main'), 'closed.tex'), 'Rewritten entirely.\n');

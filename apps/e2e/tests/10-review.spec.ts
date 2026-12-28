@@ -1,3 +1,5 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { test, expect } from '../fixtures';
 import { createProject, openProject, cleanup, expectTypesetOk } from './helpers';
 
@@ -591,4 +593,35 @@ test('Reopen shows the card where it is among the open ones', async ({ page, req
     await expect(card).toBeFocused();
     await expect(card).toBeInViewport({ ratio: 0.9 });
   } finally { await cleanup(request, id); }
+});
+
+test('a suggestion rewritten while the reply goes out is not accepted unread', async ({ page, request, baseURL }) => {
+  const id = await createProject(request, 'Rewritten Suggestion');
+  const assistant = new Client({ name: 'aldine-e2e', version: '0.0.0' });
+  try {
+    const text = 'The wells in the north are deep.\n';
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: text } });
+    await assistant.connect(new StreamableHTTPClientTransport(new URL('/mcp', baseURL), { requestInit: { headers: { authorization: `Bearer ${process.env.ALDINE_MCP_TOKEN || 'aldine-e2e-mcp'}` } } }));
+    const call = async (name: string, args: object) => {
+      const res = await assistant.callTool({ name, arguments: { project: id, ...args } });
+      expect(res.isError, JSON.stringify(res.content)).toBeFalsy();
+    };
+    await call('add_comment', { path: 'main.tex', quote: 'in the north', body: 'Other side', suggestion: 'in the east' });
+    const [c] = await (await request.get(`/api/projects/${id}/comments?branch=main`)).json();
+    await openProject(page, id);
+    await page.getByTestId('tab-review').click();
+    await page.getByTestId(`reply-${c.id}`).fill('Fine.');
+    // the assistant rewrites its suggestion while the reply is on its way
+    await page.route('**/reply', async (route) => {
+      await call('edit_comment', { comment_id: c.id, suggestion: 'in the far west' });
+      await route.continue();
+    });
+    await page.getByTestId(`accept-${c.id}`).click();
+    await expect(page.locator('.toast', { hasText: 'The suggestion was rewritten since you saw it' })).toBeVisible();
+    await expect(page.getByTestId(`comment-${c.id}`)).toContainText('far west');
+    await expect(page.getByTestId(`accept-${c.id}`)).toHaveText('Accept');
+    expect(await (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text()).toBe(text);
+    await page.getByTestId(`accept-${c.id}`).click();
+    await expect(page.locator('.cm-content')).toContainText('The wells in the far west are deep.');
+  } finally { await assistant.close(); await cleanup(request, id); }
 });

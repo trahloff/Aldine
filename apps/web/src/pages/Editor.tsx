@@ -2915,7 +2915,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     });
     if (again) accepts.ask(again, 'accepting');
     try {
-      const { undo } = await api.acceptSuggestion(id, c.id, branch);
+      const { undo } = await api.acceptSuggestion(id, c.id, branch, c.suggestion);
       const pressed = accepts.accepted(step, undo ?? null, !!again);
       if (pressed === 'turn') void takeBack(step);
       // The change comes back from the server like someone else's edit, but it is this person's.
