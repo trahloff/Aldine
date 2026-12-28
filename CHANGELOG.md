@@ -236,6 +236,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - **Typeset with XeLaTeX and a font that has these characters** changed only
   the engine when the main file was not open and had to load first. It now
   changes the preamble too.
+- Settings in `.env` that `deploy/docker-compose.full.yml` dropped without a
+  word now reach the server: every setting `deploy/README.md` and `docs/` offer
+  for `.env`, about 60 more than before. Among them are `ALDINE_ADMIN_EMAILS`,
+  `ALDINE_TRASH_DAYS`, `OIDC_LOGOUT`, `ALDINE_REFERENCE_CHECK`,
+  `ALDINE_AVATARS`, `ALDINE_ALLOWED_ORIGINS`, `ALDINE_PRIVATE_GIT_HOSTS`,
+  `ALDINE_SUPPORT`, the quotas and the rate limits. **Look through your `.env`
+  before you update:** a line that did nothing until now takes effect. One needs
+  care: with `ALDINE_ATTESTATION_SECRET`, marks and sign-offs made without it
+  stop counting, so take the line out if you want to keep them. The runner's
+  overlay passes on its limits too, and a test keeps the docs, the code and the
+  compose files together.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
 - The note over the PDF no longer tells a guest that it is being typeset again
