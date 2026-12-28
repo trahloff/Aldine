@@ -865,6 +865,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   footer.
 - At 400 % zoom, and in a very low window, an open list of problems no longer
   takes all the room from the text: the page scrolls instead.
+- Marking words in the PDF while a typeset ends no longer jumps the selection
+  to the top of the page, so **Comment** no longer takes the wrong words. The
+  new pages wait until you let go of the button, and the words stay selected
+  if they read the same there.
 
 ## [1.28.1] — 2026-12-22
 
