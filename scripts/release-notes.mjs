@@ -34,7 +34,9 @@ for (const line of lines.slice(start + 1, end)) {
   } else joined.push(line);
 }
 // The changelog's ### headings sit one level below the release title.
-const body = joined.join('\n').trim().replace(/^### /gm, '## ');
+// A link to a file in the repository leads nowhere from a release page.
+const body = joined.join('\n').trim().replace(/^### /gm, '## ')
+  .replace(/\]\((?![a-z]+:|#|\/)([^)\s]+)\)/gi, `](https://github.com/${repo}/blob/v${version}/$1)`);
 const out = [body || 'Maintenance release: no changes you would notice. The pull requests below list what moved.', ''];
 out.push(`**Install or upgrade:** [quick start](https://github.com/${repo}#quick-start) · [upgrading](https://github.com/${repo}/blob/v${version}/docs/STABILITY.md) · [full changelog](https://github.com/${repo}/blob/v${version}/CHANGELOG.md)`);
 if (previous) out.push(`**Pull requests since ${previous}:** https://github.com/${repo}/compare/v${previous}...v${version}`);
