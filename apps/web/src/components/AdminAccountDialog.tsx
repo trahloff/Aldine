@@ -273,6 +273,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
           <span>{signsInWith(user)}</span>
           <span>{user.lastSeenAt ? `Last seen ${since(user.lastSeenAt)}` : 'Last seen never'}</span>
           <span>{projects}</span>
+          <span>Account ID <code data-testid="admin-account-id">{user.id}</code></span>
           {user.storageBytes !== undefined && (
             <span className={overStorage(user) ? 'admin__over' : undefined} data-testid="admin-account-storage">
               {storageLine(user.storageBytes, user.storageLimitBytes ?? 0)}{overStorage(user) ? ', over the limit' : ''}

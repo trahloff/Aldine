@@ -30,6 +30,8 @@ services:
       AUTH_ENABLED: ${AUTH_ENABLED:-}
       # ALDINE_SSO_ONLY=1 disables password sign-in entirely (SSO only; no SMTP needed).
       ALDINE_SSO_ONLY: ${ALDINE_SSO_ONLY:-}
+      # The client address in the sign-in log: short (blank), full or none.
+      ALDINE_SIGNIN_LOG_ADDRESS: ${ALDINE_SIGNIN_LOG_ADDRESS:-}
       # ALDINE_SIGNUP=approval: new accounts wait until an administrator
       # (ALDINE_ADMIN_EMAILS, set in an override) approves them on /admin.
       ALDINE_SIGNUP: ${ALDINE_SIGNUP:-}
