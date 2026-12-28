@@ -22,6 +22,8 @@ export function createReferenceCheck(aldine, h) {
   let view = null;
   let phase = 'idle'; // idle | consent | starting | running
   let error = '';
+  // why the last read failed; the next one that gets through ends it
+  let unread = '';
   let pollTimer = null;
   let loadSeq = 0;
   // the newest read: one that a later read replaced leaves `view` as it was
@@ -85,12 +87,13 @@ export function createReferenceCheck(aldine, h) {
       const next = await res.json();
       if (seq !== loadSeq) return;
       view = next;
+      unread = '';
       if (view.running) { phase = 'running'; schedulePoll(); }
       else if (phase === 'running' && runsWhenSent !== runs) schedulePoll();
       else if (phase === 'running') phase = 'idle';
     } catch (err) {
       if (seq !== loadSeq) return;
-      error = `Could not read the reference check: ${err.message}`;
+      unread = `Could not read the reference check: ${err.message}`;
     }
     draw();
   }
@@ -239,7 +242,7 @@ export function createReferenceCheck(aldine, h) {
         access.canEdit ? h('button', { class: 'link-button', dataset: { testid: 'refcheck-allow' }, onclick: allowLookups }, 'Allow lookups') : null));
     }
     if (running && view?.running) kids.push(h('p', { class: 'panel__note', dataset: { testid: 'refcheck-progress' } }, `Checking ${view.running.done} of ${view.running.total}…`));
-    if (error) kids.push(h('p', { class: 'panel__note panel__note--error', dataset: { testid: 'refcheck-error' } }, error));
+    for (const why of [error, unread]) if (why) kids.push(h('p', { class: 'panel__note panel__note--error', dataset: { testid: 'refcheck-error' } }, why));
     if (view?.result && !running) kids.push(resultBlock(view.result));
     root.replaceChildren(...kids);
     if (refocus) {

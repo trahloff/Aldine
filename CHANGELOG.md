@@ -290,6 +290,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   compose files together.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
+- A click on a heading in the **Outline** no longer does nothing now and then:
+  the list could scroll to the heading the caret is in between the press and
+  the release.
+- **Check references** no longer keeps saying "Could not read the reference
+  check" after the server answers again: the panel drops it as soon as it is
+  shown and has read the check.
 - The note over the PDF no longer tells a guest that it is being typeset again
   or which key to press.
 - A right click in the PDF no longer makes **Comment** forget the words you
@@ -889,9 +895,6 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   footer.
 - At 400 % zoom, and in a very low window, an open list of problems no longer
   takes all the room from the text: the page scrolls instead.
-- A click on a heading in the **Outline** no longer does nothing now and then:
-  the list could scroll to the heading the caret is in between the press and
-  the release.
 
 ## [1.28.1] — 2026-12-22
 
