@@ -137,6 +137,34 @@ try {
   db().updateMeta = real;
   eq((await store.readMeta(race)).ownerId, ben.id, 'it ends with someone who is still there');
 
+  // ---- two people leave at the same moment: the removals settle each project once ----
+  for (const [stays, title] of [[['Gil'], 'the last co-author who stays keeps it'], [['Hal', 'Ida'], 'the first who stays keeps it, and nobody takes it from them']]) {
+    const [amy, bob] = [await signUp(`Amy${stays[0]}`), await signUp(`Bob${stays[0]}`)];
+    const left = [];
+    for (const n of stays) left.push(await signUp(n));
+    const joint = await project(amy, 'Joint');
+    await share(joint, [bob, ...left].map((u) => u.email));
+    const leaves = async (u) => removeAccount(await db().getUser(u.id), 'delete', true);
+    // Bob leaves right after Amy's removal has made him the owner.
+    db().updateMeta = async (id, fn) => { const r = await real(id, fn); if (id === joint) { db().updateMeta = real; await leaves(bob); } return r; };
+    await leaves(amy);
+    db().updateMeta = real;
+    const m = await db().readMeta(joint);
+    eq([m?.ownerId, m?.share.collaborators, m?.deletedAt], [left[0].id, left.slice(1).map((u) => u.email), undefined], title);
+    eq([await db().getUser(amy.id), await db().getUser(bob.id)], [null, null], 'both accounts are gone');
+  }
+
+  // ---- someone who can edit joins while the removal is at another project ----
+  const [jan, kim] = [await signUp('Jan'), await signUp('Kim')];
+  const joined = await project(jan, 'Joined late');
+  const late = await invited(jan, 'kim@example.org', joined);
+  await project(jan, 'Worked on first');
+  const purge = db().deleteMeta.bind(db());
+  db().deleteMeta = async (id) => { db().deleteMeta = purge; await ok('POST', `/api/invitations/${late.id}/accept`, kim, {}); return purge(id); };
+  await removeAccount(await db().getUser(jan.id), 'delete', true);
+  db().deleteMeta = purge;
+  eq((await db().readMeta(joined))?.ownerId, kim.id, 'an invitation accepted meanwhile counts');
+
   // ---- the administrator's choice ----
   const fay = await signUp('Fay');
   const [shared, own] = [await project(fay, 'Shared'), await project(fay, 'Own')];

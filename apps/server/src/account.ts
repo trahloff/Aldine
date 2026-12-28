@@ -18,7 +18,7 @@ import { deprovisionProject } from './provision.js';
 import { readAvatar } from './avatars.js';
 import { loadPersonalRepos, personalView } from './templaterepos.js';
 import { isOrcidId, normalizeEntry, recipientKeys } from './invites.js';
-import { isGuestId, linkActive, linksOf, rolesOf } from './sharelinks.js';
+import { isGuestId, linkActive, linksOf, normalizeMeta, rolesOf } from './sharelinks.js';
 import { branchArchive } from './archive.js';
 import { ZipStream } from './zipstream.js';
 import { clientKey, exportGate, exportLimiter, loginLimiter } from './ratelimit.js';
@@ -82,18 +82,37 @@ export async function successorOf(meta: ProjectMeta, not: ReadonlySet<string> = 
   return null;
 }
 
-/** Hands the project to its successor and says who that is, or null. Someone
- *  whose own account ends in the same moment is passed over. */
-async function handOn(meta: ProjectMeta): Promise<User | null> {
-  const gone = new Set<string>(meta.ownerId ? [meta.ownerId] : []);
-  for (let m = meta; ;) {
-    const next = await successorOf(m, gone);
-    if (!next) return null;
-    await transferProject(m, next);
+/** What handOn did with a project: `to` owns it now; `nobody` can take it over
+ *  and it is in the trash, so nobody joins it any more; or it was `settled`
+ *  by the removal of a co-author who left in the same moment. */
+type HandedOn = { to: User } | 'nobody' | 'settled';
+
+/** Hands the project of `ownerId` to its successor. Each step is taken only
+ *  while the project still has the owner and the people it was decided for:
+ *  someone may accept an invitation meanwhile, and a co-author whose own
+ *  account ends in the same moment is passed over by both removals. */
+async function handOn(id: string, ownerId: string): Promise<HandedOn> {
+  const gone = new Set<string>();
+  // The other removal may delete it between the read and the write.
+  const missing = async (err: unknown) => { if (await db().readMeta(id)) throw err; return false; };
+  for (let holder = ownerId; ;) {
+    const stored = await db().readMeta(id);
+    if (stored?.ownerId !== holder) return 'settled';
+    const meta = normalizeMeta(stored);
+    if (meta.deletedAt) return 'nobody';
+    const unchanged = (m: ProjectMeta) => m.ownerId === holder && JSON.stringify(m.share) === JSON.stringify(meta.share);
+    gone.add(holder);
+    const next = await successorOf(meta, gone);
+    if (!next) {
+      let shut = false;
+      await store.updateMeta(id, (m) => ((shut = unchanged(m)) ? { ...m, deletedAt: new Date().toISOString() } : null)).catch(missing);
+      if (shut) return 'nobody';
+      continue;
+    }
+    if (!(await transferProject(meta, next, unchanged).catch(missing))) continue;
     const still = await db().getUser(next.id);
-    if (still && !still.disabledAt) return still;
-    gone.add(next.id);
-    m = await store.readMeta(meta.id);
+    if (still && !still.disabledAt) return { to: still };
+    holder = next.id;
   }
 }
 
@@ -103,9 +122,12 @@ async function withdrawOpen(invitations: Invitation[]): Promise<void> {
   for (const inv of invitations) if (inv.status === 'pending') await store.settleInvitation(inv.id, 'withdrawn', at);
 }
 
-async function transferProject(meta: ProjectMeta, to: User): Promise<void> {
+/** Makes `to` the owner, unless `when` says no to the project as it is now. */
+async function transferProject(meta: ProjectMeta, to: User, when: (m: ProjectMeta) => boolean = () => true): Promise<boolean> {
   const orcid = await auth.orcidFor(to);
+  let done = false;
   await store.updateMeta(meta.id, (m) => {
+    if (!(done = when(m))) return null;
     const share = m.share ?? { collaborators: [], links: [] };
     const roles = share.roles && Object.fromEntries(Object.entries(share.roles).filter(([k]) => !namesAccount(to, orcid, k)));
     const next: ProjectMeta = { ...m, ownerId: to.id, share: { ...share, collaborators: share.collaborators.filter((c) => !namesAccount(to, orcid, c)), ...(roles ? { roles } : {}) } };
@@ -115,7 +137,8 @@ async function transferProject(meta: ProjectMeta, to: User): Promise<void> {
     return next;
   });
   // The new owner invited nobody.
-  await withdrawOpen(await store.listProjectInvitations(meta.id));
+  if (done) await withdrawOpen(await store.listProjectInvitations(meta.id));
+  return done;
 }
 
 /** Take the account off every project it was let into: share-list entries
@@ -205,15 +228,16 @@ export async function removeAccount(user: User, fate: ProjectFate, coauthors = f
       out.transferred++;
       continue;
     }
-    const next = coauthors && !meta.deletedAt ? await handOn(meta) : null;
-    if (next) {
+    const next = coauthors && !meta.deletedAt ? await handOn(meta.id, user.id) : 'nobody';
+    if (next === 'settled') continue;
+    if (next !== 'nobody') {
       out.transferred++;
-      const h = handed.get(next.id) ?? { to: next, projects: [] };
+      const h = handed.get(next.to.id) ?? { to: next.to, projects: [] };
       h.projects.push(meta.name);
-      handed.set(next.id, h);
+      handed.set(next.to.id, h);
       continue;
     }
-    if (!meta.deletedAt) await trashProject(meta);
+    if (!meta.deletedAt) await trashProject(meta).catch(async (err) => { if (await db().readMeta(meta.id)) throw err; });
     else if (fate === 'delete') await deprovisionProject(meta).catch((err) => console.error(`[aldine] remote clean-up of ${meta.id} failed`, err?.message || err));
     if (fate === 'delete') {
       // The trash above refuses new typesets; one still running writes into
