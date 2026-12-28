@@ -220,6 +220,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- The message about a file you renamed or deleted yourself says "in another
+  window or on another device". It named only the window, also when you did it
+  on another computer.
 - When someone deletes a file you have open in another tab of the editor, a
   message says who deleted which file. The tab closed without a word.
 - A link to a file that was renamed or moved since opens the file under its new
