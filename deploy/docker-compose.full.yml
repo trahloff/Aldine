@@ -109,11 +109,13 @@ services:
       ALDINE_INSTANCE_NAME: ${ALDINE_INSTANCE_NAME:-}
       ALDINE_INSTANCE_URL: ${ALDINE_INSTANCE_URL:-}
       ALDINE_SUPPORT: ${ALDINE_SUPPORT:-}
-      # Your privacy policy, legal notice and terms of use (https), linked on
+      # Your privacy policy, legal notice, terms of use and accessibility
+      # statement (https), linked on
       # the sign-in page, in the account menu and in About (docs/BRANDING.md).
       ALDINE_PRIVACY_URL: ${ALDINE_PRIVACY_URL:-}
       ALDINE_LEGAL_URL: ${ALDINE_LEGAL_URL:-}
       ALDINE_TERMS_URL: ${ALDINE_TERMS_URL:-}
+      ALDINE_ACCESSIBILITY_URL: ${ALDINE_ACCESSIBILITY_URL:-}
       # ALDINE_TOUR=0: no onboarding tour.
       ALDINE_TOUR: ${ALDINE_TOUR:-}
       # Days a deleted project stays in the trash (blank = 30).
