@@ -296,6 +296,7 @@ export async function writeExport(u: auth.PublicUser, zip: ZipStream, author?: g
   const methods = await auth.signInMethods(u.id, undefined);
   const tokens = await db().listTokensForUser(u.id);
 
+  const lastSignInAt = await auth.lastSignIn(u.id);
   const avatar = readAvatar(u.id);
   let avatarFile: string | null = null;
   if (avatar) {
@@ -318,6 +319,7 @@ export async function writeExport(u: auth.PublicUser, zip: ZipStream, author?: g
       commitEmail: user.commitEmail ?? null,
       createdAt: user.createdAt,
       lastSeenAt: user.lastSeenAt ?? null,
+      ...(lastSignInAt ? { lastSignInAt } : {}),
       signupNote: user.signupNote ?? null,
       commentEmails: user.commentMail !== 'off',
       tour: user.tour ?? null,

@@ -47,6 +47,9 @@ function StorageGroup() {
   );
 }
 
+/** A key stored under another ALDINE_SECRETS_KEY than the server has now. */
+const KEY_UNREADABLE = 'This server can no longer read the key it saved. Disconnect and connect again, or ask the administrator.';
+
 /** The git host accounts this user connected, each with Disconnect. A
  *  replacement token is entered where it is used: Clone from a host, or a
  *  project's Git access. */
@@ -75,7 +78,7 @@ function GitHosts() {
           key={r.provider}
           testId={`account-git-${r.provider}`}
           label={remoteDescriptor(r.provider).label}
-          hint={<>{r.login}{r.baseUrl && <> on {r.baseUrl.replace(/^https?:\/\//, '')}</>}</>}
+          hint={<>{r.login}{r.baseUrl && <> on {r.baseUrl.replace(/^https?:\/\//, '')}</>}{r.unreadable && <span data-testid={`account-git-${r.provider}-unreadable`}>. {KEY_UNREADABLE}</span>}</>}
         >
           <button className="btn" onClick={() => disconnect(r)} aria-label={`Disconnect ${remoteDescriptor(r.provider).label}`} data-testid={`account-git-${r.provider}-disconnect`}>Disconnect</button>
         </SettingsRow>
@@ -267,7 +270,7 @@ function ZoteroKey({ focus }: { focus: boolean }) {
         {!failed && key?.saved && (
           <SettingsRow
             label="Zotero"
-            hint={<>{key.viaOAuth ? 'Connected' : 'Key saved'}{key.username ? <> for {key.username}</> : null}</>}
+            hint={<>{key.viaOAuth ? 'Connected' : 'Key saved'}{key.username ? <> for {key.username}</> : null}{key.unreadable && <span data-testid="account-zotero-unreadable">. {KEY_UNREADABLE}</span>}</>}
             testId="account-zotero-saved"
           >
             {key.viaOAuth

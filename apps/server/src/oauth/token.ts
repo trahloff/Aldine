@@ -119,10 +119,10 @@ export async function exchangeCode(issuer: string, p: Params): Promise<TokenResp
   return res;
 }
 
-/** The account exists and an administrator has not disabled it. */
+/** The account exists, an administrator has not disabled it, and its person signed in lately enough (ALDINE_TOKENS_NEED_SIGNIN_DAYS). */
 async function accountActive(userId: string): Promise<boolean> {
   const user = await db().getUser(userId);
-  return !!user && !user.disabledAt;
+  return !!user && !user.disabledAt && !(await auth.awaitsSignIn(userId));
 }
 
 async function lookupRefresh(secret: string): Promise<RefreshTokenRecord | null> {
@@ -151,7 +151,7 @@ export async function refreshTokens(issuer: string, p: Params): Promise<TokenRes
   if (param(p, 'client_id') !== rec.clientId) throw invalid();
   if (Date.parse(rec.expiresAt) <= Date.now()) throw invalid();
   // Refused before the rotation, so the token works again once the account
-  // is enabled.
+  // is enabled, or its person signed in.
   if (!(await accountActive(rec.userId))) throw invalid();
   const now = new Date().toISOString();
   // The mark is a compare-and-set: of two concurrent rotations of one token

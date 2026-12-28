@@ -1,4 +1,5 @@
 import { db } from './db/index.js';
+import { SecretUnreadableError, isSealed } from './db/vault.js';
 import { github } from './github.js';
 import { gitlab } from './gitlab.js';
 import { gitea } from './gitea.js';
@@ -98,7 +99,25 @@ async function activeConnection(userId: string, provider: RemoteProviderId): Pro
 
 export async function getConnection(userId: string, provider: RemoteProviderId): Promise<RemoteConnection | null> {
   const c = await db().getConnection(userId, provider);
-  return c && typeof c.token === 'string' ? (c as unknown as RemoteConnection) : null;
+  return c && typeof c.token === 'string' && !isSealed(c.token) ? (c as unknown as RemoteConnection) : null;
+}
+/** The connection is there, but its token is encrypted with a key this server does not have; its other fields are readable. */
+export async function unreadableConnection(userId: string, provider: RemoteProviderId): Promise<Omit<RemoteConnection, 'token'> | null> {
+  const c = await db().getConnection(userId, provider);
+  if (!c || !isSealed(c.token)) return null;
+  const { token: _sealed, ...rest } = c as unknown as RemoteConnection;
+  return rest;
+}
+/** Why `userId` has no usable connection: `otherwise`, or that the stored token cannot be read. */
+export async function notConnected(userId: string, provider: RemoteProvider, otherwise: string): Promise<string> {
+  return (await unreadableConnection(userId, provider.id)) ? new SecretUnreadableError(`your saved ${provider.label} token`, `Connect ${provider.label} again`).message : otherwise;
+}
+/** Whether a token the ladder above would try for `link` is stored but cannot be read. */
+export async function ladderUnreadable(link: RemoteLink, actingUserId: string | undefined, projectId: string): Promise<boolean> {
+  for (const owner of [projectOwner(projectId), actingUserId, link.connectedBy]) {
+    if (owner && await unreadableConnection(owner, link.provider)) return true;
+  }
+  return false;
 }
 export function setConnection(userId: string, provider: RemoteProviderId, conn: RemoteConnection): Promise<void> {
   return db().setConnection(userId, provider, conn as unknown as Record<string, unknown>);
