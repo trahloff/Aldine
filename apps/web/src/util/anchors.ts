@@ -553,7 +553,9 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
       // in one place, was in no other then, and no other place fits better than any did.
       const most = twin + (1 - twin) * LEAD;
       const same = all.filter((s) => s.has && text.endsWith(before, s.from) && text.startsWith(after, s.to));
-      if (same.length === 1 && !all.some((s) => s !== same[0] && s.score > most)) return settle(a, same[0].from);
+      // With only blanks between, a place without the text is no other one: the text around it is the same.
+      const beside = (s: Spot, { from, to } = same[0]) => !s.has && !text.slice(Math.min(to, s.from), Math.max(from, s.to)).trim();
+      if (same.length === 1 && !all.some((s) => s !== same[0] && s.score > most && !beside(s))) return settle(a, same[0].from);
     }
     const near = (s: Spot) => !known || (s.from < known.hi && s.to > known.lo);
     const best = all.reduce<Spot | null>((m, s) => (s.has && near(s) && (!m || s.score > m.score) ? s : m), null);

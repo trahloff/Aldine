@@ -173,12 +173,14 @@ for (const [what, from, to] of [['with its line break', 6, 12], ['with the one b
   const entry = (n) => `\n@article{ref${n},\n  author = {Lovelace, Ada},\n  title = {Notes on the engine},\n  journal = {Memoirs},\n  volume = {3},\n  year = {1843},\n}\n`;
   const bib = Array.from({ length: 12 }, (_, n) => entry(n)).join('');
   const cell = 'Year & 1 & 0 & 0 & 7 \\\\\n';
+  const [twins, last] = [`${TEXT}% The first line was written so\n% The first line was written so`, '\n% Whatever else is at the end.'];
   const rows = `\\begin{tabular}{ccccc}\n${'Head & a & b & c & d \\\\\n'.repeat(3)}${cell}\\end{tabular}\n`;
   for (const [what, t, quote, from] of [
     ['a list entry', bib, entry(4), bib.indexOf(entry(4))],
     ['its first line, with the break before it', bib, '\n@article{ref4,', bib.indexOf('\n@article{ref4,')],
     ['one of two equal digits', rows, '0', rows.indexOf(cell) + cell.indexOf('0')],
     ['the other', rows, '0', rows.indexOf(cell) + cell.lastIndexOf('0')],
+    ['the line below two equal ones, at the end of the file', twins + last, last, twins.length],
   ]) {
     const a = makeAnchor(t, from, from + quote.length);
     check(a.twin < 1, `${what}: no other place is as good as its own (${a.twin})`);
