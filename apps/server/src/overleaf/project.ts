@@ -229,8 +229,8 @@ export function ident(people: People, id: string | null): Ident {
 const AUTHORLESS: Ident = { name: 'Overleaf', email: 'overleaf@aldine.local' };
 export const FINAL_SUBJECT = 'State of the project when it was moved from Overleaf';
 
-/** `unread`: versions of Overleaf's that could not be read. `extra`: 1 when the history did not end in the current files. */
-export interface HistoryCounts { version: number; unread: number; changes: number; commits: number; labels: number; extra: number }
+/** `unread`: versions of Overleaf's that could not be read. `extra`: 1 when the history did not end in the current files. `older`: it is there in the form of before version 3.5 only. */
+export interface HistoryCounts { version: number; unread: number; changes: number; commits: number; labels: number; extra: number; older?: true }
 
 /** A pause between two edits that ends a commit; Overleaf's own history list uses the same. */
 const GAP_MS = 5 * 60_000;
@@ -285,10 +285,15 @@ export async function writeHistory(source: OverleafSource, p: Project, people: P
     if (other) { p.files.set(f, other); p.notes.push({ kind: 'info', text: `“${f}” comes from Overleaf's history: the database dump does not hold it.` }); }
   }
   const last = { author: AUTHORLESS, at: time(p.updatedAt) ?? time(p.createdAt) ?? 0, message: `${FINAL_SUBJECT}\n`, tree: p.files };
+  const older = source.olderHistory(source.project(p.id));
+  if (older) {
+    counts.older = true;
+    p.notes.push({ kind: 'missing', text: 'Overleaf has this project\'s older versions in the form of before version 3.5, which is not read. They are not here. docs/OVERLEAF_MOVE.md says how to bring them.' });
+  }
   if (await sink.commit(last, !sink.commits && !opts.continues)) {
     counts.extra = 1;
     if (counts.commits) p.notes.push({ kind: 'info', text: 'Overleaf\'s history does not end in the current files. One more version, by “Overleaf”, holds them.' });
-    else if (!opts.continues && p.files.size && !counts.unread) p.notes.push({ kind: 'missing', text: 'Overleaf\'s history of this project is empty. It begins here with its current files.' });
+    else if (!opts.continues && p.files.size && !counts.unread && !older) p.notes.push({ kind: 'missing', text: 'Overleaf\'s history of this project is empty. It begins here with its current files.' });
   }
   for (const l of result ? result.labels : opts.labels) await label(l, false);
   return counts;

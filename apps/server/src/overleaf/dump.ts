@@ -20,6 +20,8 @@ const KEYS: Record<string, string> = {
   docs: 'project_id', rooms: 'project_id', messages: 'room_id', projectInvites: 'projectId',
   projectHistoryLabels: 'project_id', projectHistoryChunks: 'projectId',
   projectHistoryGlobalBlobs: '_id', projectHistoryFailures: 'project_id',
+  // The history of before version 3.5: only whether a project has any.
+  docHistory: 'project_id', docHistoryIndex: 'project_id',
 };
 
 const ARCHIVE_MAGIC = 0x8199e26d;
@@ -214,6 +216,8 @@ export class Dump {
   }
 
   keys(collection: string): string[] { return [...(this.index.get(collection)?.keys() ?? [])]; }
+
+  has(collection: string, key: string): boolean { return !!this.index.get(collection)?.has(key); }
 
   /** The raw bytes of every document of `collection` under `key`. */
   raw(collection: string, key: string): Buffer[] {

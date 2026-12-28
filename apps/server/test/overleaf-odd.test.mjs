@@ -87,7 +87,7 @@ for (const missing of ['overleaf-project-blobs', 'overleaf-chunks']) for (const 
   const all = [1, 2, 3].map((n) => { const P = L.o.project(a, `P${n}`, { docs: { 'main.tex': 'x' } }); L.o.chunk(P.id, 0, {}, [{ operations: [{ pathname: 'main.tex', file: { hash: L.o.blob(P.id, 'x') } }], timestamp: when(1), authors: [], v2Authors: [a] }]); return P; });
   L.o.dump();
   fs.rmSync(path.join(L.exp, 'data/history/overleaf-chunks'), { recursive: true });
-  for (const cmd of ['plan', 'move']) { const r = L.run(cmd); check(r.code === 1 && /history of none of 3 projects/.test(r.err), `the wrong data folder stops the ${cmd} before it begins: ${r.all}`); }
+  for (const cmd of ['plan', 'move']) { const r = L.run(cmd); check(r.code === 1 && /history of none of 3 projects.*S3 or another cloud storage.*Only if .*--history-lost/.test(r.err), `the wrong data folder stops the ${cmd} before it begins: ${r.all}`); }
   eq(L.ask('return (await db().listUsers()).length'), 0, 'and nothing was made');
   const r = L.run('move', '--history-lost');
   check(/3 projects moved/.test(r.out) && fs.existsSync(path.join(L.dir(all[0].id), 'main.tex')), `asked for, the files come alone: ${r.all}`);
@@ -243,6 +243,45 @@ for (const how of ['gone', 'in deletedUsers']) {
   const r = L.run('move');
   check(r.code === 0 && /0 projects moved, [01] brought up to date/.test(r.out) && /First Admin \(admin@example\.org\) was deleted/.test(r.out), `${how}: the runs go on: ${r.all}`);
   eq([fs.readdirSync(path.dirname(root)), L.ask('return [(await db().listMeta()).length, (await db().loadComments((await db().listMeta())[0].id)).length]')], [[path.basename(root)], [1, 1]], `${how}: with one record of them, and nothing twice`);
+}
+
+// ---- a history in the form of before version 3.5, and the same Overleaf after its own migration ----
+for (const worked of [false, true]) {
+  const what = `an older history${worked ? ', worked on here' : ''}`;
+  const L = lab(`older-${worked}`);
+  const a = L.o.user('ada@example.org', 'Ada', 'X');
+  const P = L.o.project(a, 'Thesis', { docs: { 'main.tex': 'one two' }, files: { 'fig.png': PNG } });
+  const picture = P.project.rootFolder[0].fileRefs[0];
+  const blobs = path.join(L.exp, 'data/history');
+  delete picture.hash; // uploads had no hash, and a folder of their own; in a bucket, one for each project
+  fs.rmSync(blobs, { recursive: true });
+  fs.mkdirSync(path.join(L.exp, 'data/user_files', P.id), { recursive: true });
+  fs.writeFileSync(path.join(L.exp, 'data/user_files', ...(worked ? [P.id, picture._id.hex] : [`${P.id}_${picture._id.hex}`])), PNG);
+  const { overleaf } = P.project;
+  delete P.project.overleaf;
+  L.o.db.docHistory = [{ _id: newOid(), project_id: oid(P.id), doc_id: oid(P.docs['main.tex']), pack: [{ op: [{ i: 'one', p: 0 }], meta: { start_ts: 1, end_ts: 2, user_id: oid(a) }, v: 0 }], n: 1, v: 0, v_end: 0 }];
+  L.o.dump();
+  for (const cmd of ['plan', 'move', 'move']) {
+    const r = L.run(cmd);
+    check(/Of 1 project only the current files.*Do not delete that Overleaf/.test(r.out) && !/history of this project is empty|If Overleaf was running/.test(r.out) && (cmd === 'plan' || (r.code === 3 && !/Both sides agree/.test(r.out))), `${what}: ${cmd} says that versions are missing: ${r.all}`);
+  }
+  const dir = L.dir(P.id);
+  check(fs.readFileSync(path.join(dir, 'fig.png')).equals(PNG), `${what}: an upload without a hash`);
+  if (worked) { fs.writeFileSync(path.join(dir, 'main.tex'), 'written here'); git(dir, '-c', 'user.name=x', '-c', 'user.email=x@x', 'commit', '-qam', 'here'); }
+  P.project.overleaf = overleaf ?? { history: { id: oid(P.id) } };
+  picture.hash = L.o.blob(P.id, PNG);
+  const file = (pathname, content) => ({ pathname, file: { hash: L.o.blob(P.id, content) } });
+  L.o.chunk(P.id, 0, {}, [
+    { operations: [file('main.tex', 'one')], timestamp: when(1), authors: [], v2Authors: [a] },
+    { operations: [file('main.tex', 'one two'), file('fig.png', PNG)], timestamp: when(2), authors: [], v2Authors: [a] },
+  ]);
+  L.o.dump();
+  const r = L.run('move');
+  const branch = L.state(P.id).branch;
+  eq([r.code, branch.startsWith('overleaf-')], [0, worked], `${what}: after the migration: ${r.all}`);
+  eq(git(dir, 'log', '--reverse', '--format=%s', branch).split('\n'), ['Add main.tex', 'Add main.tex, fig.png'], `${what}: the versions are here`);
+  eq(fs.readFileSync(path.join(dir, 'main.tex'), 'utf8'), worked ? 'written here' : 'one two', `${what}: the files`);
+  check(/1 did not change/.test(L.run('move').out), `${what}: and once`);
 }
 
 // ---- a run that waited for another one takes the accounts that one made ----

@@ -129,6 +129,7 @@ export function writerFor(p: Project, dir: string | null, ref = 'refs/heads/main
 
 /** Whether something that could not be read at the last run can be read now. Goes through the history once, and only for a project with such a gap. */
 export async function readsMore(source: OverleafSource, s: ProjectState, people: People): Promise<boolean> {
+  if (s.historyId === null && source.historyId(source.project(s.overleafId))) return true; // Overleaf has migrated it since
   if (!s.unread.length) return false;
   const p = readProject(source, s.overleafId, people);
   await writeHistory(source, p, people, writerFor(p, null), { after: -1, labels: p.labels, takenTags: new Set(), continues: false });
@@ -547,7 +548,7 @@ export class Mover {
         const branch = mine ?? branchName(new Set(heads));
         if (!mine) await git(dir, ['branch', branch, next.head]);
         p.notes.push({ kind: 'changed', text: anew
-          ? `More of this project could be read from Overleaf's data folder than at the last run, and somebody has worked on it here. Its whole history and its files are on the branch “${branch}”.`
+          ? `More of this project could be read from Overleaf than at the last run, and somebody has worked on it here. Its whole history and its files are on the branch “${branch}”.`
           : `The files changed in Overleaf since the last run, and somebody has worked on the project here. Overleaf's newer version is on the branch “${branch}”; merge it into main when it suits.` });
         s.branch = branch;
       }
@@ -558,8 +559,9 @@ export class Mover {
     s.version = Math.max(s.version, h.version);
     s.history = anew ? h : {
       version: s.version, unread: s.history.unread + h.unread, changes: s.history.changes + h.changes, commits: s.history.commits + h.commits,
-      labels: s.history.labels + h.labels, extra: s.history.extra + h.extra,
+      labels: s.history.labels + h.labels, extra: s.history.extra + h.extra, ...(h.older ? { older: true } : {}),
     };
+    s.historyId = p.historyId;
     s.unread = anew ? p.unread : [...new Set([...s.unread, ...p.unread])];
     const on = s.branch;
     s.labels = p.labels.map((l) => l.id);

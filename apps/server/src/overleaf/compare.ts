@@ -49,6 +49,7 @@ export async function compareProject(source: OverleafSource, people: People, s: 
   const newest = Math.max(s.history.version, ...covered);
   versions.aldine = newest - s.history.unread;
   if (newest !== versions.overleaf) versions.differ.push(`The newest version in Overleaf is ${versions.overleaf}, here ${newest}`);
+  if (source.olderHistory(source.project(s.overleafId))) versions.differ.push('The history is in the form of before version 3.5 and was not moved');
   if (s.history.unread) versions.differ.push(`${s.history.unread} could not be read from Overleaf's data folder`);
   else if (s.unread.length) versions.differ.push(`${s.unread.length === 1 ? 'A file, or an older version of one,' : `${s.unread.length} files or older versions of files`} could not be read from Overleaf's data folder`);
 

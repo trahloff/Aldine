@@ -5,8 +5,9 @@ rights, files, history, comments and tracked changes. It is written for
 Overleaf Community Edition. Server Pro stores its data in the same form as far
 as its public code shows; it has not been tested against a Server Pro.
 
-Bring Overleaf to its current version first. The importer reads the data of
-version 6; older versions keep history and files in other places.
+It reads the data of Overleaf 3.5 and later. Nobody has to upgrade Overleaf
+first. From older versions the files, comments and rights come over, but not
+the history; see [Older versions of Overleaf](#older-versions-of-overleaf).
 
 To move a single project, no administrator is needed: download the ZIP in
 Overleaf and import it in Aldine.
@@ -143,6 +144,42 @@ The importer also needs Overleaf's data folder, the one that Overleaf mounts at
 (`rsync -a`). It needs `data/history`; `data/compiles` and `data/output` are
 not used. A copy has to be complete: what is missing in it is missing in
 Aldine, until you complete it and run the move again.
+
+### Overleaf with S3 or another cloud storage
+
+If Overleaf keeps history and files in buckets, copy each bucket into the data
+folder first, with the tool of your storage. The keys in a bucket are the paths
+in the folder.
+
+| The bucket named in | goes to |
+|---|---|
+| `OVERLEAF_HISTORY_CHUNKS_BUCKET` | `data/history/overleaf-chunks` |
+| `OVERLEAF_HISTORY_PROJECT_BLOBS_BUCKET` | `data/history/overleaf-project-blobs` |
+| `OVERLEAF_HISTORY_BLOBS_BUCKET` | `data/history/overleaf-global-blobs` |
+| `OVERLEAF_FILESTORE_USER_FILES_BUCKET_NAME`, before version 6 | `data/user_files` |
+
+Before Overleaf 5 these names begin with `SHARELATEX_`. Do not use
+`--history-lost` in place of the copy: it leaves the history behind.
+
+### Older versions of Overleaf
+
+Before version 3.5, Overleaf kept the history in another form, which the
+importer does not read. A later Overleaf still has it for each project whose
+history was never migrated. The dry run and the report name these projects.
+Their files, comments and rights come over, their older versions do not. Keep
+that Overleaf until you have them, or do not need them.
+
+To bring them, let Overleaf convert its own history. Work on a copy of the
+server if you can.
+
+1. Upgrade Overleaf to 3.5.13, one main version after the other, as its release
+   notes ask.
+2. Run Overleaf's
+   [history migration](https://github.com/overleaf/overleaf/wiki/Full-Project-History-Migration)
+   until it says `Projects failed: 0`.
+3. Take the dump and the data folder from this Overleaf. If you moved before,
+   run the move again: each such project gets its whole history. One that
+   somebody has worked on in Aldine gets it on a branch.
 
 ## 3. The dry run
 
@@ -300,8 +337,10 @@ version, as Overleaf leaves it out of the PDF. Versions that changed no file
 are part of the next commit, with their authors.
 
 If a part of Overleaf's history is damaged or missing, the rest comes over and
-the report names the gap. If the files of the history are lost altogether, the
-move does not begin; with `--history-lost` it brings the current files alone.
+the report names the gap. If no file of the history is in the data folder, the
+move does not begin. With `--history-lost` it brings the current files alone;
+use that only when the history is lost for good, and not when it is in
+[another storage](#overleaf-with-s3-or-another-cloud-storage).
 
 ### Tracked changes
 

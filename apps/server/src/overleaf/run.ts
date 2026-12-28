@@ -62,10 +62,16 @@ function progress(c: Context, total: number) {
   };
 }
 
-/** Overleaf keeps the last edits in memory until it is stopped; the dump then lacks their history. */
+/** Versions that did not come. Overleaf keeps the last edits in memory until it is stopped; the dump then lacks their history. */
 function unfinished(lines: Line[]): string[] {
-  const n = lines.filter((l) => l.result.state && l.result.outcome !== 'unchanged' && l.result.state.history.extra > 0 && l.result.state.counts.files > 0 && !l.result.state.unread.length && !l.result.state.history.unread).length;
-  return n ? [`In ${count(n, 'project')} the history does not end in the current files. The files are complete. If Overleaf was running while the dump was made, stop it and make the dump again: it writes the last versions when it stops.`] : [];
+  const states = lines.flatMap((l) => l.result.state ?? []);
+  const older = states.filter((s) => s.history.older).length;
+  const n = lines.filter((l) => l.result.outcome !== 'unchanged').flatMap((l) => l.result.state ?? [])
+    .filter((s) => s.history.extra > 0 && s.counts.files > 0 && !s.unread.length && !s.history.unread && !s.history.older).length;
+  return [
+    ...(older ? [`Of ${count(older, 'project')} only the current files, comments and rights come over: Overleaf has the older versions in the form of before version 3.5. Do not delete that Overleaf. docs/OVERLEAF_MOVE.md says how to bring them.`] : []),
+    ...(n ? [`In ${count(n, 'project')} the history does not end in the current files. The files are complete. If Overleaf was running while the dump was made, stop it and make the dump again: it writes the last versions when it stops.`] : []),
+  ];
 }
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const errorText = (err: unknown) => (err as Error).message || String(err);
@@ -102,7 +108,11 @@ function lookAtHistory(c: Context): void {
   }
   if (seen.yes) return;
   if (seen.refused) throw Object.assign(new SourceError('The importer may not read the history in Overleaf\'s data folder.'), { code: 'EACCES' });
-  if (seen.missing > 2) throw new SourceError(`The history of none of ${seen.missing} projects is in the data folder. Is it Overleaf's, and complete? It needs “history/overleaf-chunks”. If Overleaf's history is lost, add --history-lost: then only the current files come over.`);
+  if (seen.missing > 2) {
+    throw new SourceError(`The history of none of ${seen.missing} projects is in the data folder, which needs “history/overleaf-chunks”. `
+      + 'If Overleaf keeps it in S3 or another cloud storage, copy the buckets into the folder first; docs/OVERLEAF_MOVE.md says where. Otherwise check that the folder is Overleaf\'s, and complete. '
+      + 'Only if the history is lost for good, add --history-lost: then only the current files come over.');
+  }
 }
 
 export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | null): Promise<number> {

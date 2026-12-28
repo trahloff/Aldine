@@ -188,6 +188,12 @@ export class OverleafSource {
     return OBJECT_ID.test(h) || /^[1-9][0-9]{0,9}$/.test(h) ? h : null;
   }
 
+  /** Whether the project's history is only there in the form of before version 3.5, which is not read. */
+  olderHistory(project: BsonDoc): boolean {
+    const id = String(project._id), history = this.historyId(project);
+    return (this.dump.has('docHistory', id) || this.dump.has('docHistoryIndex', id)) && !(history && this.chunks(history).some((c) => c.endVersion > 0));
+  }
+
   chunks(historyId: string): Chunk[] {
     return this.dump.find('projectHistoryChunks', historyId)
       .filter((c) => c.state === 'active' || c.state === 'closed')
@@ -247,11 +253,12 @@ export class OverleafSource {
     let why: unknown = null;
     if (f.hash && historyId) try { return this.blob(historyId, f.hash); } catch (err) { why = err; }
     if (OBJECT_ID.test(f.id)) {
-      try {
-        const data = this.read(path.join('user_files', `${projectId}_${f.id}`), 'A file');
+      // The second is how a bucket of a cloud storage has them.
+      for (const name of [`${projectId}_${f.id}`, path.join(projectId, f.id)]) try {
+        const data = this.read(path.join('user_files', name), 'A file');
         if (f.hash && blobHash(data) !== f.hash) throw new Error('its content in Overleaf\'s data folder is damaged');
         return data;
-      } catch (err: any) { if (err?.code !== 'ENOENT') throw err; }
+      } catch (err: any) { if (err?.code !== 'ENOENT' && err?.code !== 'ENOTDIR') throw err; }
     }
     throw why ?? new Error('it is missing from Overleaf\'s data folder');
   }
