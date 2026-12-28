@@ -460,7 +460,21 @@ test('a link with a name the file had before opens it under its new one, at the 
     await expect(page.locator('.toast', { hasText: 'is not in this project' })).toHaveCount(0);
     await remove(request, id, 'parts/approach.tex');
     await page.goto(`/p/${id}?file=parts/approach.tex`);
-    await expect(page.locator('.toast')).toContainText('"parts/approach.tex" is not in this project');
+    await expect(page.locator('.toast', { hasText: 'Dovran deleted parts/approach.tex' })).toBeVisible();
+    // the name was given to another file, and that one deleted: the link is not to the first
+    await put(request, id, 'a.tex', 'First.\n');
+    await rename(request, id, 'a.tex', 'b.tex');
+    await put(request, id, 'a.tex', 'Second.\n');
+    await remove(request, id, 'a.tex');
+    // deleted, and a file whose path ends the same
+    await put(request, id, 'sections/m.tex', 'Deep.\n');
+    await put(request, id, 'm.tex', 'Wrong file.\n');
+    await remove(request, id, 'sections/m.tex');
+    for (const gone of ['a.tex', 'sections/m.tex']) {
+      await page.goto(`/p/${id}?file=${gone}&line=1`);
+      await expect(page.locator('.toast', { hasText: `Dovran deleted ${gone}` })).toBeVisible();
+      await expect(editor(page)).not.toHaveAttribute('aria-label', /Text of (b|m)\.tex/);
+    }
   } finally { await cleanup(request, id); }
 });
 

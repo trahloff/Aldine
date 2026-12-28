@@ -243,7 +243,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - When someone deletes a file you have open in another tab of the editor, a
   message says who deleted which file. The tab closed without a word.
 - A link to a file that was renamed or moved since opens the file under its new
-  name. It said that the file is not in the project.
+  name. It said that the file is not in the project. A link to a deleted file
+  says who deleted it, and no longer opens another file of the same name in a
+  different folder.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
 - The note over the PDF no longer tells a guest that it is being typeset again

@@ -2579,7 +2579,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       }
       return there;
     };
-    const trails = trailsOf(req.params.id, branch, norm);
+    const all = trailsOf(req.params.id, branch, norm);
+    // Without a document, as from a link, only the last file of that name can be meant.
+    const last = clients.length ? -1 : all.findIndex((t) => t.itself);
+    const trails = last < 0 ? all : all.slice(0, last + 1);
     if (isThere(norm)) return { known: true, now: norm };
     const found = trails.find((t) => t.path !== null && isThere(t.path)) ?? trails.find((t) => t.path === null);
     if (!found) return { known: false, now: null };

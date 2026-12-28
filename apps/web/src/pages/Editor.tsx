@@ -1167,23 +1167,26 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     else return;
     toast(`Connected your ${remoteDescriptor(r.provider).label} account`, 'ok');
   };
-  /** The name the linked file has now, when the link has an earlier one; null otherwise. */
-  const linkedFileNow = async (f: TreeEntry[]): Promise<string | null> => {
+  /** What became of a linked file that is not listed; null when it is, or nobody knows. */
+  const whereLinked = async (f: TreeEntry[]): Promise<Whereabouts | null> => {
     const norm = normalizeDeepLinkPath(deepLinkRef.current?.file ?? '');
     if (!norm || f.some((e) => e.type === 'file' && e.path === norm)) return null;
-    return whereIs(id, branch, norm).then((w) => w.now, () => null);
+    return whereIs(id, branch, norm).then((w) => (w.known ? w : null), () => null);
   };
-  const applyDeepLink = (p: ProjectDetail, f: TreeEntry[], now: string | null) => {
+  const applyDeepLink = (p: ProjectDetail, f: TreeEntry[], went: Whereabouts | null) => {
     const dl = deepLinkRef.current;
     if (!dl) return;
     deepLinkRef.current = null;
     const norm = normalizeDeepLinkPath(dl.file);
-    const match = resolveDeepLinkFile(f, norm, now);
+    // a deleted file is not another one whose path ends the same
+    const deleted = went !== null && went.now === null;
+    const match = deleted ? null : resolveDeepLinkFile(f, norm, went?.now);
     const target = match && 'path' in match ? match.path : null;
     if (norm && !target) {
       toast(match && 'ambiguous' in match
         ? `"${norm}" matches ${match.ambiguous.length} files (${match.ambiguous.join(', ')}) — pick one in the file tree`
-        : `"${norm}" is not in this project`, 'error');
+        : deleted ? (isMine(went) ? `${norm} was deleted` : goneSentence(norm, branch, went).replace(/\.$/, ''))
+          : `"${norm}" is not in this project`, 'error');
     }
     const open = target ?? (dl.line != null ? p.rootFile : null);
     if (open && f.some((e) => e.type === 'file' && e.path === open)) setActiveFile(open);
@@ -1257,7 +1260,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       setListing(false);
       setListError(null);
       const f = await loadFiles(listed);
-      const linkedNow = await linkedFileNow(f);
+      const linkWent = await whereLinked(f);
       if (over) return;
       const last = lastOpenFile(id, branch);
       const first = (last && f.find((e) => e.type === 'file' && e.path === last)) || f.find((e) => e.path === p.rootFile) || f.find((e) => e.type === 'file' && e.path.endsWith('.tex')) || f.find((e) => isUserFile(e) && !e.binary);
@@ -1269,7 +1272,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         requestAnimationFrame(() => focus(40));
       }
       if (!first && window.matchMedia(PHONE).matches) setSidebarHidden(false);
-      applyDeepLink(p, f, linkedNow);
+      applyDeepLink(p, f, linkWent);
       applyReopen(p);
       setFilesLoaded(true);
       // One nudge per browser, on the first unlinked project opened: work on
