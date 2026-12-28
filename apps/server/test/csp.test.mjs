@@ -5,6 +5,7 @@
  * That nothing the app does is blocked is watched by every end-to-end spec
  * (apps/e2e/fixtures.ts).
  */
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -110,11 +111,29 @@ check(/only reported.*plugins of its own \("hello"\).*ALDINE_CSP=on/.test(told('
 check(/only reported.*\(ALDINE_CSP\)/.test(told('report', ['hello'])) && /: off \(ALDINE_CSP\)/.test(told('off')), 'or what the setting says');
 
 // ---- the PDF viewer ----
-const viewer = withViewerPolicy(fs.readFileSync(path.join(repo, 'apps/server/viewer/index.html'), 'utf8'), 'https://aldine.example');
-const own = /<meta charset="utf-8">\s*<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(viewer);
-check(own, 'the viewer carries its policy before anything else');
+// the page as it is built, not its source: what the build puts out is what an assistant gets
+const built = path.join(tmp, 'pdf-viewer.html');
+execFileSync(process.execPath, [path.join(repo, 'apps/server/viewer/build.mjs'), built], { stdio: 'pipe' });
+const viewer = withViewerPolicy(fs.readFileSync(built, 'utf8'), 'https://aldine.example');
+const own = /^<!doctype html>\s*<html[^>]*>\s*<head>\s*<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(viewer);
+check(own, `the viewer carries its policy first in its head (${viewer.slice(0, 200)})`);
+check(viewer.slice(0, 1024).includes('<meta charset="utf-8">'), 'and its encoding is still where browsers look for it');
 const v = directives(own[1]);
 eq([v['default-src'], v['connect-src'], v['img-src'], v['base-uri'], v['form-action']], [["'none'"], ['https://aldine.example'], ['data:', 'blob:'], ["'none'"], ["'none'"]], 'it asks the instance and nobody else');
+const POLICY = /<meta http-equiv="Content-Security-Policy"/;
+for (const [what, page] of Object.entries({
+  'another charset tag': '<!DOCTYPE html><html><HEAD lang="en"><meta charset=UTF-8><script>1</script></HEAD></html>',
+  'no head': '<!doctype html><script>1</script>',
+  'a head named in a script before it': '<!doctype html><script>"<head>"</script>',
+  'a head in a comment': '<!doctype html><!-- <head> --><html><head><script>1</script></head></html>',
+  'no doctype': '<script>1</script>',
+  'a header and no head': '<!doctype html><header>x</header><script>1</script>',
+})) {
+  const out = withViewerPolicy(page, 'https://aldine.example');
+  const seen = out.replace(/<!--[\s\S]*?-->/g, '');
+  check(POLICY.test(seen) && seen.search(POLICY) < seen.search(/<script/), `a page with ${what} gets the policy before its code all the same (${out})`);
+}
+eq(directives(/content="([^"]+)"/.exec(withViewerPolicy('<head>', null))[1])['connect-src'], ["'none'"], 'without a known address of the instance it asks nobody');
 
 // ---- aldine.dev ----
 const site = path.join(repo, 'apps/site');

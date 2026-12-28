@@ -62,7 +62,10 @@ export function cspBootLine(env: NodeJS.ProcessEnv = process.env, own: () => str
   return `[aldine] Content-Security-Policy: only reported, nothing is blocked, because this server has plugins of its own (${own().map((n) => JSON.stringify(n.slice(0, 60))).join(', ')}). Use them once with the browser's console open: it names what would be blocked. Put the origins they need into ALDINE_CSP_ALLOW and set ALDINE_CSP=on`;
 }
 
-/** Hashes of the scripts that stand in the page itself. JSON blocks do not run and need none. */
+/**
+ * Hashes of the scripts that stand in the page itself. JSON blocks do not run and need none.
+ * Nothing from a request, a person or a setting may ever go into an inline script of index.html: its hash would authorise it.
+ */
 export function inlineScriptHashes(html: string): string[] {
   const out: string[] = [];
   for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {

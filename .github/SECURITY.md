@@ -73,8 +73,8 @@ you in the fix's release notes unless you prefer otherwise.
   `eval`, no script put into the page as text, and connects to the instance
   alone. Styles may stand inline, because the editor, formulas and the PDF
   view write them while they work. The PDF viewer inside an assistant carries
-  a policy of its own that lets it ask the instance for the PDF and nothing
-  else. JSON answers allow nothing. On an instance with plugins of its own the
+  a policy of its own, whatever `ALDINE_CSP` says, that lets it ask the instance
+  for the PDF and nothing else. JSON answers allow nothing. On an instance with plugins of its own the
   policy of the app's pages is only reported until `ALDINE_CSP=on` is set, so
   that no plugin stops working with an update. `report` or `off` relaxes it, and
   `ALDINE_CSP_ALLOW` adds origins for a plugin (deploy/README.md). The
