@@ -12,6 +12,7 @@ import { LiveBook, type LiveFrame } from '../live/pages';
 import { livePage, liveStage, liveWorker, type LivePage } from '../live/pdfPage';
 import type { DrawParts, LiveClient } from '../live/client';
 import { outputFileName } from '../util/outputFiles';
+import { isMac } from '../platform';
 import PdfFindBar from './PdfFindBar';
 import PdfOutline, { type PdfOutlineItem } from './PdfOutline';
 import { IconFile, IconFileAlert } from './Icons';
@@ -88,6 +89,8 @@ interface Props {
   stale?: boolean;
   /** What the banner over the pages says (util/pdfNote.ts). */
   staleNote?: string;
+  /** A button in that note. */
+  staleAction?: { label: string; onClick(): void; testId: string };
   /** What the pane says, and offers, when a run left no page to show and
    *  there are no errors to point at: a failed request, a stopped run. */
   notice?: { title: string; text: string; action?: { label: string; onClick(): void; testId: string } };
@@ -666,7 +669,7 @@ const shownScale = (info: PageInfo) => info.el.offsetHeight / info.view.height;
 
 const WAITING = 'Waiting for new commits before typesetting…';
 
-const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, document: shownDocument = null, status, waiting = false, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false, outlineOpen = false, closeOutlineOnNavigate = false, onOutlineClose, onOutlineAvailable, live = null, liveRev }, ref) {
+const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, branch, document: shownDocument = null, status, waiting = false, zoom = 1, hasErrors = false, errorCount = 0, onTypeset, onFirstError, onShowLog, onFit, stale = false, staleNote, staleAction, notice, ready = true, hasTex = true, onFirstOpen, onInverse, onShowErrors, pages, onZoom, darkPage = false, outlineOpen = false, closeOutlineOnNavigate = false, onOutlineClose, onOutlineAvailable, live = null, liveRev }, ref) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const typesetKeys = useShortcutLabel('typeset');
   const innerRef = useRef<HTMLDivElement>(null);
@@ -818,15 +821,27 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
       });
       selection.current = { ...passage, ...start, inside };
     };
+    // In the PDF, a press for the context menu or a second finger selects
+    // nothing new, and nor does the focus it brings: what is selected stays.
+    let aside = false;
+    const press = (e: PointerEvent) => {
+      aside = (!e.isPrimary || e.button !== 0 || (isMac && e.ctrlKey))
+        && e.target instanceof Element && !!e.target.closest('.pdf-pane');
+      if (!aside) forget(e);
+    };
     const forget = (e: Event) => {
+      if (e.type === 'focusin' && aside) return;
       if (e.target instanceof Element && e.target.closest('.pdf-pane, .cm-editor')) selection.current = null;
     };
     document.addEventListener('selectionchange', read);
-    document.addEventListener('pointerdown', forget, true);
+    document.addEventListener('pointerdown', press, true);
+    const key = () => { aside = false; };
+    document.addEventListener('keydown', key, true);
     document.addEventListener('focusin', forget);
     return () => {
       document.removeEventListener('selectionchange', read);
-      document.removeEventListener('pointerdown', forget, true);
+      document.removeEventListener('pointerdown', press, true);
+      document.removeEventListener('keydown', key, true);
       document.removeEventListener('focusin', forget);
     };
   }, []);
@@ -1442,7 +1457,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
   useLayoutEffect(() => {
     if (!findOpen) return;
     setBarTop((scrollRef.current?.querySelector<HTMLElement>('.pdf-stale')?.offsetHeight ?? 0) + 8);
-  }, [findOpen, stale, rendered, staleNote]);
+  }, [findOpen, stale, rendered, staleNote, staleAction?.label]);
 
   // A single click follows a link; the rest of a double-click on one does
   // nothing. Its second click would open a second tab, and after an internal
@@ -1545,7 +1560,11 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
         {waiting && rendered ? (
           <div className="pdf-stale" role="status" data-testid="pdf-waiting">{WAITING}</div>
         ) : staleNote && rendered && (
-          <div className="pdf-stale" data-testid={stale ? 'pdf-stale' : 'pdf-with-errors'}>{staleNote}</div>
+          <div className="pdf-stale" data-testid={stale ? 'pdf-stale' : 'pdf-with-errors'}>
+            {staleNote}
+            {/* the button goes once it is pressed: focus stays in the pane */}
+            {staleAction && <> <button className="btn btn--text btn--small" onClick={() => { scrollRef.current?.focus({ preventScroll: true }); staleAction.onClick(); }} data-testid={staleAction.testId}>{staleAction.label}</button></>}
+          </div>
         )}
         <div className="pdf-pane__inner" ref={innerRef} onClick={handleClick} onDoubleClick={handleDblClick} title={onInverse ? 'Double-click to jump to source' : undefined} />
         {!rendered && (() => {

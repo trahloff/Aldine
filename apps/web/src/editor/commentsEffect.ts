@@ -11,6 +11,8 @@ export interface CommentRange {
   quote?: string;
   /** Drawn where its text probably is (util/anchors): marked as such, and not offered as an edit in the text. */
   guess?: true;
+  /** Words of its text were changed since it was made on `quote`: not offered as an edit in the text either. */
+  changed?: true;
   /** What the commented text's card shows (editor/commentTips). */
   author?: string;
   body?: string;
@@ -26,6 +28,6 @@ export interface CommentRange {
 export type AnchoredComment = Omit<CommentRange, 'from' | 'to' | 'quote'> & { anchor: Anchor };
 
 /** Where each comment of the open file is now, by id. */
-export type CommentPlaces = Map<string, { from: number; to: number; guess?: true } | { lost: 'gone' | 'unclear' }>;
+export type CommentPlaces = Map<string, { from: number; to: number; guess?: true; changed?: true } | { lost: 'gone' | 'unclear' }>;
 
 export const setComments = StateEffect.define<CommentRange[]>();

@@ -28,4 +28,18 @@ describe('pdfNote', () => {
     expect(pdfNote({ ...at, outdated: true, stale: true, errors: true, auto: true })).toBe('Out of date: the newest typeset made no PDF. This is an earlier one, and it had errors. Typesetting again…');
     expect(pdfNote({ ...at, outdated: 'numbers' })).toMatch(/^Page and line numbers/);
   });
+
+  it('never tells a guest of a typeset that is not running, or of a key they cannot use', () => {
+    expect(pdfNote({ ...at, guest: true, outdated: true, auto: true })).toBe('This is the last typeset PDF. It may be older than the text.');
+    expect(pdfNote({ ...at, guest: true, outdated: true, auto: true, errors: true })).toBe('This is the last typeset PDF, and that typeset had errors. It may be older than the text.');
+    expect(pdfNote({ ...at, guest: true, outdated: true, stale: true })).toBe('The newest typeset made no PDF. This is an earlier one without errors.');
+    expect(pdfNote({ ...at, guest: true, outdated: 'numbers' })).toBe('Page and line numbers from another document may be old.');
+  });
+
+  it('says that a request came to nothing, until the next one runs', () => {
+    const failed = { ...at, failed: true, outdated: true, auto: true } as const;
+    expect(pdfNote(failed)).toBe('Could not typeset. This PDF is out of date.');
+    expect(pdfNote({ ...failed, stale: true, errors: true })).toBe('Could not typeset. This PDF is out of date, and its typeset had errors.');
+    expect(pdfNote({ ...failed, compiling: true })).toBe('Out of date: this is the last typeset PDF. Typesetting it again…');
+  });
 });

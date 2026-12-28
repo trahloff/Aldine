@@ -4,8 +4,9 @@ import { fileIcon, IconChevronRight, IconEllipsis, IconFilePlus, IconFilter, Ico
 import Panel from './Panel';
 import { useDialogs } from './Dialogs';
 import { MenuButton, useContextMenu, type MenuEntry } from './Menu';
+import MoveDialog from './MoveDialog';
 import { useToast } from './Toast';
-import { buildTree, entryPathError, filesIn, hiddenCount, holdsOnlyKeep, moveTarget, normalizeEntryPath, rowIndent, sourceTree, treeKey, typeaheadRow, visibleRows, withTexExtension, within, type TreeNode } from '../util/fileTree';
+import { buildTree, entryPathError, filesIn, hiddenCount, holdsOnlyKeep, moveFolders, moveTarget, normalizeEntryPath, renameTarget, rowIndent, sourceTree, treeKey, typeaheadRow, visibleRows, withTexExtension, within, type TreeNode } from '../util/fileTree';
 import { dropRoots, gatherDrop, pickedFolder, runPool, toBase64, type DropRoot, type Picked } from '../util/upload';
 import { safeStorage } from '../util/safeStorage';
 
@@ -529,6 +530,9 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
   // ---------- row actions ----------
   // ---------- rename in the row ----------
   const [renaming, setRenaming] = useState<Renaming | null>(null);
+  /** The field on screen now, for an answer that arrives late. */
+  const renamingNow = useRef(renaming);
+  renamingNow.current = renaming;
   const [newName, setNewName] = useState('');
   const [renameError, setRenameError] = useState<string | null>(null);
   const renameInput = useRef<HTMLInputElement | null>(null);
@@ -571,15 +575,16 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
   const commitRename = async () => {
     if (!renaming || renameSettled.current) return;
     const { path, dir } = renaming;
-    const parent = parentOf(path);
-    const typed = normalizeEntryPath(newName);
-    const to = typed && (parent ? `${parent}/${typed}` : typed);
-    if (!to || to === path) { stopRename(true); return; }
-    const error = entryPathError(newName) ?? (dir && within(to, path) ? `${path} cannot move into a folder inside itself` : null);
-    if (error) { setRenameError(error); return; }
+    const target = renameTarget(path, newName, dir);
+    if (target && 'error' in target) { setRenameError(target.error); return; }
+    if (!target || target.to === path) { stopRename(true); return; }
+    const { to } = target;
     // answered while the server decides: a blur meanwhile is not a second answer
     renameSettled.current = true;
     const done = await rename(path, to, true);
+    // The row has its new name before the answer is here, and another field may be open by then: that one is not ours to close.
+    const mine = renamingNow.current === renaming;
+    if (done !== true && !mine) { toast(done, 'error'); return; }
     if (done !== true) {
       // refused (taken, or only the case differs on a disk that ignores case): the typed name stays, with the reason
       renameSettled.current = false;
@@ -587,15 +592,41 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
       renameInput.current?.focus();
       return;
     }
-    setRenaming(null);
-    setRenameError(null);
     reveal(dir ? to : parentOf(to));
-    setFocusWanted(to);
+    if (mine) {
+      setRenaming(null);
+      setRenameError(null);
+      setFocusWanted(to);
+    }
+    if (parentOf(to) !== parentOf(path)) sayMoved(path, to);
   };
   useEffect(() => {
     if (!renameRequest || readOnly) return;
     if (files.some((f) => f.path === renameRequest.path)) startRename(renameRequest.path, false);
   }, [renameRequest?.n]);
+
+  /** A slip of the pointer can move a file: the move says so, and can be taken back. */
+  const sayMoved = (from: string, to: string) => {
+    const dir = parentOf(to);
+    toast(`Moved ${to.slice(nameStart(to))} to ${dir ? `${dir}/` : 'the top level'}`, 'ok', {
+      label: 'Undo', testId: 'undo-move', key: 'tree-move',
+      onClick: () => { void latest.current.rename(to, from).then((ok) => { if (ok === true) reveal(parentOf(from)); }); },
+    });
+  };
+
+  // ---------- "Move to…": what a drag does, for whoever cannot drag ----------
+  const [moving, setMoving] = useState<string | null>(null);
+  const moveTo = async (path: string, dir: string): Promise<true | string> => {
+    const to = moveTarget(path, dir);
+    if (!to) return `${path} is there already`;
+    const done = await rename(path, to, true);
+    if (done !== true) return done.replace(/^Could not rename/, 'Could not move');
+    setMoving(null);
+    reveal(dir);
+    setFocusWanted(to);
+    sayMoved(path, to);
+    return true;
+  };
 
   /** `after`: the row focus moves to once it is deleted. No question: the
    *  toast that follows has Undo. */
@@ -621,6 +652,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     // needs no offer: project settings uses the same /\.tex$/i test.
     ...(onSetRoot && /\.tex$/i.test(path) && path !== rootFile ? [{ id: 'root', label: 'Set as main document', onSelect: () => onSetRoot(path), testId: 'file-menu-set-root' } as MenuEntry] : []),
     { id: 'rename', label: 'Rename', testId: 'file-menu-rename', onSelect: () => startRename(path, false) },
+    { id: 'move', label: 'Move to…', testId: 'file-menu-move', onSelect: () => setMoving(path) },
     { id: 'download', label: 'Download', testId: 'file-menu-download', onSelect: () => downloadFile(path) },
     { kind: 'separator' },
     { id: 'delete', label: 'Delete', danger: true, testId: 'file-menu-delete', onSelect: () => deleteFile(path) },
@@ -656,6 +688,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
     { id: 'upload', label: 'Upload files to folder…', testId: 'folder-menu-upload', onSelect: () => chooseUpload(dir) },
     { id: 'upload-folder', label: 'Upload folder to folder…', testId: 'folder-menu-upload-folder', onSelect: () => chooseFolder(dir) },
     { id: 'rename', label: 'Rename folder', testId: 'folder-menu-rename', onSelect: () => startRename(dir, true) },
+    { id: 'move', label: 'Move folder to…', testId: 'folder-menu-move', onSelect: () => setMoving(dir) },
     { kind: 'separator' },
     { id: 'delete', label: 'Delete folder…', danger: true, testId: 'folder-menu-delete', onSelect: () => { void deleteFolder(dir); } },
   ];
@@ -723,11 +756,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
         const to = moveTarget(from, dir);
         if (to && (await rename(from, to)) === true) {
           reveal(dir);
-          // A slip of the pointer can move a file: the move says so, and can be taken back.
-          toast(`Moved ${to.split('/').pop()} to ${dir ? `${dir}/` : 'the top level'}`, 'ok', {
-            label: 'Undo', testId: 'undo-move', key: 'tree-move',
-            onClick: () => { void latest.current.rename(to, from).then((ok) => { if (ok === true) reveal(parentOf(from)); }); },
-          });
+          sayMoved(from, to);
         }
         return;
       }
@@ -823,6 +852,7 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
       ref={renameInput}
       className="tree__field" spellCheck={false} autoComplete="off"
       aria-label={`Rename ${node.path}`}
+      title={parentOf(node.path) ? 'A name starting with "/" moves it to the top level' : undefined}
       aria-invalid={renameError ? true : undefined}
       aria-describedby={renameError ? errorId : undefined}
       value={newName}
@@ -979,6 +1009,15 @@ export default function FileTree({ files, active, rootFile, projectId, branch, o
           else if (list.length) await uploadPicked(list, dir);
         }} />
 
+      {moving && (
+        <MoveDialog
+          path={moving}
+          folders={moveFolders(files, moving)}
+          onMove={(dir) => moveTo(moving, dir)}
+          onClose={() => setMoving(null)}
+          fallbackFocus={() => rowEls.current.get(tabStop ?? '') ?? null}
+        />
+      )}
       {fileMenu.element}
       {folderMenu.element}
     </Panel>

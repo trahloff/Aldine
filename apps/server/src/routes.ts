@@ -10,7 +10,7 @@ import * as zotero from './zotero.js';
 import * as zoteroOAuth from './zotero-oauth.js';
 import { bibLoadState, addBibLoad, referenceTarget, paperBibFormat } from './bibload.js';
 import { runnerConfigured, runnerAllowed, mayRunIn, commandProblem, enqueue, queueProblem, jobView, lastJob, stopJob } from './runner.js';
-import { compileProject, compileStatus, documentPathProblem, synctexLookup, formatText, type FormatRefusal, forgetPdfUrls, compilerInfo, typesetsSettled, withBranchTypesetsClosed, isBranchClosed, stopTypeset, CompilerUnavailableError } from './compile.js';
+import { compileProject, compileStatus, lastPdfOnDisk, documentPathProblem, synctexLookup, formatText, type FormatRefusal, forgetPdfUrls, compilerInfo, typesetsSettled, withBranchTypesetsClosed, isBranchClosed, stopTypeset, CompilerUnavailableError } from './compile.js';
 import * as usage from './usage.js';
 import { EDIT_ALLOWANCE_BYTES, storageRefusal, storageUsageFor, type StorageAction } from './storage.js';
 import * as remotes from './remotes.js';
@@ -54,7 +54,7 @@ import { detectEngine, decodeText } from './detect.js';
 import { multipartBoundary, parseMultipart } from './multipart.js';
 import { aiAutoFix, aiConfigured, aiModel, diagnose } from './ai.js';
 import * as comments from './comments.js';
-import { ALREADY_RESOLVED, anchorFrom, isCertain, notApplied, shownAt, whyNot, withPlaces } from './commentPlaces.js';
+import { ALREADY_RESOLVED, MADE_FOR_OTHER_WORDS, anchorFrom, appliedAt, isCertain, notApplied, onItsWords, placeOf, shownAt, touched, whyNot, withPlaces } from './commentPlaces.js';
 import { excerpt } from './excerpt.js';
 import { askDecision, byBlocking, decide, DecisionError, isOpen as isOpenDecision, keepDecisions, readDecision, type Choice } from './decisions.js';
 import { attesterOf } from './attestation-read.js';
@@ -322,7 +322,7 @@ const TYPESET_ROUTES = new Set(['/api/projects/:id/compile', '/api/projects/:id/
 const REVIEWER_WRITES = new Set([
   ...VIEWER_WRITES,
   '/api/projects/:id/comments', '/api/projects/:id/comments/:cid/reply', '/api/projects/:id/comments/:cid/resolve', '/api/projects/:id/comments/:cid',
-  '/api/projects/:id/comments/:cid/assign',
+  '/api/projects/:id/comments/:cid/assign', '/api/projects/:id/comments/:cid/attach',
 ]);
 /** Reads closed to viewers: they reach the owner's linked accounts only to
  *  change the document (a citation search inserts what it finds). */
@@ -340,7 +340,7 @@ const GUEST_ROUTES = new Set([
   ...['', '/files', '/file', '/file/moved', '/comments', '/output', '/output/exists', '/compile-status', '/labels', '/bib', '/search', '/wordcount',
     '/branches', '/branches/unmerged', '/log', '/git-tags', '/changes', '/commit/:hash/diff', '/diff-baseline', '/baseline-changes', '/memory/warnings', '/thumbnail', '/archive',
   ].map((r) => `GET /api/projects/:id${r}`),
-  ...['/synctex', '/comments', '/comments/:cid/reply', '/comments/:cid/resolve', '/comments/:cid/accept', '/file/rename', '/replace', '/commit'].map((r) => `POST /api/projects/:id${r}`),
+  ...['/synctex', '/comments', '/comments/:cid/reply', '/comments/:cid/resolve', '/comments/:cid/accept', '/comments/:cid/accept/undo', '/comments/:cid/attach', '/file/rename', '/replace', '/commit'].map((r) => `POST /api/projects/:id${r}`),
   'DELETE /api/projects/:id/comments/:cid', 'PUT /api/projects/:id/file', 'DELETE /api/projects/:id/file',
 ]);
 const guestMay = (method: string, route: string | undefined) => GUEST_ROUTES.has(`${method === 'HEAD' ? 'GET' : method} ${route ?? ''}`);
@@ -3185,11 +3185,17 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // What the branch's last typeset was, so a client can adopt a run somebody
   // else's browser or the agent made instead of rebuilding the same PDF. The
   // shared preHandler above already enforces project access and token scope
-  // for every /api/projects/:id/* route, and this handler is an in-memory map
-  // read — it must stay one (no disk stat, no compiler call, no git call), so
-  // it cannot become a cheap amplification target.
-  app.get<{ Params: { id: string }; Querystring: Q & { rootFile?: string } }>('/api/projects/:id/compile-status', async (req) =>
-    compileStatus(req.params.id, req.query.branch || 'main', typeof req.query.rootFile === 'string' ? req.query.rootFile : undefined));
+  // for every /api/projects/:id/* route, as it does for the PDF itself, and a
+  // remembered run is an in-memory map read — it must stay one (no disk stat,
+  // no compiler call, no git call), so it cannot become a cheap amplification
+  // target. Without one (this server restarted since) two small files beside
+  // the PDF are looked at, never the compiler or git.
+  app.get<{ Params: { id: string }; Querystring: Q & { rootFile?: string } }>('/api/projects/:id/compile-status', async (req) => {
+    const of = [req.params.id, req.query.branch || 'main', typeof req.query.rootFile === 'string' ? req.query.rootFile : undefined] as const;
+    const status = compileStatus(...of);
+    const lastPdf = status.result ? null : await lastPdfOnDisk(...of);
+    return lastPdf ? { ...status, lastPdf } : status;
+  });
 
   // per-user plan usage (compile-minutes this month) — for a billing/plan UI
   app.get('/api/usage', async (req, reply) => {
@@ -4122,6 +4128,63 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       return c || reply.code(404).send({ error: 'comment not found' });
     });
 
+  // A comment whose text is gone, put on words a person chose: it is theirs
+  // to say where it belongs, never the server's to guess.
+  app.post<{ Params: { id: string; cid: string }; Body: { file?: string; anchor?: { from: number; to: number; quote?: string } } }>(
+    '/api/projects/:id/comments/:cid/attach', async (req, reply) => {
+      const { file, anchor: sent } = req.body || {};
+      if (!file || !sent) return reply.code(400).send({ error: 'file and anchor required' });
+      if (!namesEntry(file)) return reply.code(400).send({ error: NOT_AN_ENTRY });
+      if (isHiddenPath(file)) return reply.code(403).send({ error: 'forbidden path' });
+      const c = await comments.getComment(req.params.id, req.params.cid);
+      if (!c) return reply.code(404).send({ error: 'comment not found' });
+      if (c.decision) return reply.code(400).send({ error: 'A decision cannot be attached to other words. Ask for it again on the text.' });
+      const { from, to } = sent;
+      if (typeof from !== 'number' || typeof to !== 'number' || from < 0 || to <= from) return reply.code(400).send({ error: 'Invalid comment anchor' });
+      await gitops.ensureWorktree(req.params.id, c.branch);
+      if (!store.fileExists(req.params.id, c.branch, file)) return reply.code(404).send({ error: 'File not found' });
+      const refused = (error: string, reason: string) => Object.assign(new Error(error), { statusCode: 409, reason });
+      const RESOLVED = refused('This thread is resolved. Reopen it, then attach it.', 'resolved');
+      const HAS_PLACE = refused('This comment has a place in the text already. Nothing was changed.', 'attached');
+      try {
+        if (c.resolved) throw RESOLVED;
+        if (!('lost' in placeOf(c, commentText(req.params.id, c.branch, c.file)))) throw HAS_PLACE;
+        let anchor;
+        try { anchor = anchorFrom(req.params.id, c.branch, file, sent); } catch (err: any) {
+          throw err?.statusCode === 409 ? refused('The selected text is not in the file as it is now. Select it again, then attach the comment.', 'text_changed') : err;
+        }
+        const next = await comments.attachComment(req.params.id, c.id, file, anchor, (now) => {
+          if (now.resolved) throw RESOLVED;
+          if (JSON.stringify(now.anchor) !== JSON.stringify(c.anchor)) throw HAS_PLACE; // attached by someone else meanwhile
+        });
+        if (!next) return reply.code(404).send({ error: 'comment not found' });
+        await signalViewerComment(req, next);
+        return next;
+      } catch (err: any) {
+        if (!err?.reason) throw err;
+        return reply.code(409).send({ error: err.message, reason: err.reason });
+      }
+    });
+
+  /** Puts `text` in the place of `at`, in the open document or, with nobody in the file, on disk; `done` once it holds. */
+  const replacePassage = (req: any, branch: string, file: string, now: NonNullable<ReturnType<typeof commentText>>, at: { from: number; to: number }, text: string, done: () => void) => {
+    store.assertUtf8(req.params.id, branch, file);
+    if (now.live) done(); // the open document takes the change even if its file cannot be written
+    signNextSave(req, branch, [importPath(file) ?? file]);
+    if (applySuggestionToDoc(req.params.id, branch, file, { ...at, quote: now.text.slice(at.from, at.to) }, text) !== 'no-doc') return;
+    // nobody has the file open — the disk copy is authoritative, edit it directly
+    const { crlf } = docView(store.readFile(req.params.id, branch, file).toString('utf8'));
+    const next = now.text.slice(0, at.from) + text + now.text.slice(at.to);
+    store.writeFile(req.params.id, branch, file, crlf ? withCrlf(next) : next);
+    done();
+    refreshBranchDocsFromDisk(req.params.id, branch, [file]);
+  };
+  const passageReplaced = (req: any, branch: string, file: string) => {
+    markPathsChanged(req.params.id, branch, [file]);
+    scheduleCommit(req.params.id, branch);
+    noteEdit(req.params.id, branch, editorOf(reqUser(req)));
+  };
+
   // Accept a suggestion server-side. The client used to read the disk copy,
   // string-replace, and write it back — which rebuilt the live doc from a
   // stale snapshot and destroyed every collaborator's unflushed edits, and
@@ -4137,40 +4200,73 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (c.suggestion === undefined) return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
       if (c.resolved) return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
       if (!namesEntry(c.file) || isHiddenPath(c.file)) return reply.code(403).send({ error: 'forbidden path' });
-      const look = (anchor = c.anchor) => {
+      const look = (stored = c) => {
         const now = commentText(req.params.id, branch, c.file);
-        return { now, at: now?.place(anchor) ?? { lost: 'gone' as const } };
+        const { anchor, madeOn } = onItsWords(stored, now);
+        return { now, at: now?.place(anchor) ?? { lost: 'gone' as const }, other: madeOn !== undefined };
       };
       const first = look();
       if (!first.now) return reply.code(404).send({ error: 'File not found' });
-      const lost = !isCertain(first.at) ? first.at : await comments.resolvedByApplying(req.params.id, c.id, (applied, thread) => betweenRewrites(req.params.id, () => {
+      let kept: ReturnType<typeof appliedAt> = null;
+      const lost = first.other ? new comments.NothingToAcceptError('other-words') : !isCertain(first.at) ? first.at : await comments.resolvedByApplying(req.params.id, c.id, (applied, thread) => betweenRewrites(req.params.id, () => {
         flushBranchDocs(req.params.id, branch);
-        const suggestion = thread.suggestion!;
-        const { now, at } = look(thread.anchor); // the text may have changed while the thread was saved
+        const suggestion = thread.suggestion!.replace(/\r\n?/g, '\n');
+        const { now, at, other } = look({ ...thread, resolved: false }); // the text may have changed while the thread was saved
+        if (other) throw new comments.NothingToAcceptError('other-words');
         if (!now || !isCertain(at)) return at;
-        store.assertUtf8(req.params.id, branch, c.file);
-        if (now.live) applied(); // the open document takes the change even if its file cannot be written
-        signNextSave(req, branch, [importPath(c.file) ?? c.file]);
-        const outcome = applySuggestionToDoc(req.params.id, branch, c.file, { ...at, quote: now.text.slice(at.from, at.to) }, suggestion);
-        if (outcome === 'no-doc') {
-          // nobody has the file open — the disk copy is authoritative, edit it directly
-          const { crlf } = docView(store.readFile(req.params.id, branch, c.file).toString('utf8'));
-          const next = now.text.slice(0, at.from) + suggestion.replace(/\r\n?/g, '\n') + now.text.slice(at.to);
-          store.writeFile(req.params.id, branch, c.file, crlf ? withCrlf(next) : next);
-          applied();
-          refreshBranchDocsFromDisk(req.params.id, branch, [c.file]);
-        }
+        replacePassage(req, branch, c.file, now, at, suggestion, applied);
+        try { kept = appliedAt(req.params.id, branch, c.file, at.from, suggestion, now.text.slice(at.from, at.to)); } catch (err) { req.log.warn({ err }, 'an accepted suggestion cannot be undone'); }
         return null;
       })).catch((err) => { if (err instanceof comments.NothingToAcceptError) return err; throw err; });
       if (lost instanceof comments.NothingToAcceptError) {
         if (lost.why === 'gone') return reply.code(404).send({ error: 'comment not found' });
+        if (lost.why === 'other-words') return reply.code(409).send({ error: `${MADE_FOR_OTHER_WORDS} Make the change by hand, then resolve the comment.`, reason: 'other-words' });
         if (lost.why === 'no-suggestion') return reply.code(400).send({ error: 'This comment has no suggestion to apply' });
         return reply.code(409).send({ error: ALREADY_RESOLVED, reason: 'resolved' });
       }
       if (lost) return reply.code(409).send({ error: `${notApplied(lost)} Make the change by hand, then resolve the comment.`, reason: whyNot(lost) });
-      markPathsChanged(req.params.id, branch, [c.file]);
-      scheduleCommit(req.params.id, branch);
-      noteEdit(req.params.id, branch, editorOf(reqUser(req)));
+      passageReplaced(req, branch, c.file);
+      // the suggestion is applied: without this there is only no undo
+      const undo = kept && await comments.keepApplied(req.params.id, c.id, kept, reqUser(req)?.id).catch((err) => { req.log.warn({ err }, 'an accepted suggestion cannot be undone'); return null; });
+      return { ok: true, undo };
+    }));
+
+  // The undo of an Accept: the text it put in goes, if it still stands there
+  // as it was put in, and the thread is an open suggestion again. Anything
+  // typed into it since stays, and nothing is undone.
+  app.post<{ Params: { id: string; cid: string }; Body: { token?: string } }>(
+    '/api/projects/:id/comments/:cid/accept/undo', (req, reply) => comments.oneAccept(req.params.cid, async () => {
+      const token = req.body?.token;
+      if (typeof token !== 'string') return reply.code(400).send({ error: 'token required' });
+      const no = (code: number, error: string, reason: string) => reply.code(code).send({ error, reason });
+      let where: { branch: string; file: string } | null = null;
+      let refused;
+      try {
+        refused = await comments.reopenedByTakingBack(req.params.id, req.params.cid, token, reqUser(req)?.id, ({ anchor, gap, was }, thread, restored) => betweenRewrites(req.params.id, () => {
+          const { branch, file } = thread;
+          flushBranchDocs(req.params.id, branch);
+          const now = commentText(req.params.id, branch, file);
+          if (!now) return 'file' as const;
+          const at = now.place(anchor);
+          if (!isCertain(at)) return 'changed' as const;
+          const spot = gap === undefined ? at : { from: at.from + gap, to: at.from + gap };
+          if (touched(now.text, spot, { anchor, gap })) return 'changed' as const;
+          replacePassage(req, branch, file, now, spot, was, () => restored(null));
+          try { restored(anchorsAt(req.params.id, branch, file, [{ from: spot.from, to: spot.from + was.length }])[0]); } catch (err) { req.log.warn({ err }, 'a suggestion taken back keeps its old anchor'); }
+          where = { branch, file };
+          return 'done' as const;
+        }));
+      } catch (err) {
+        if (err instanceof comments.NothingToTakeBackError) return err.why === 'not-yours'
+          ? no(403, 'Only the person who accepted this suggestion can undo it. Nothing was changed.', err.why)
+          : no(409, 'This suggestion was taken back, accepted again or attached to other words since. Nothing was changed.', err.why);
+        throw err;
+      }
+      if (refused === null) return no(404, 'The comment thread was deleted, so its suggestion can no longer be undone. Change the text by hand.', 'deleted');
+      if (refused === 'file') return no(409, 'The file was deleted or renamed, so the suggestion can no longer be undone.', 'file');
+      if (refused === 'changed') return no(409, 'The text was changed since the suggestion was accepted, so it can no longer be undone. Nothing was changed: edit the text by hand.', 'changed');
+      const { branch, file } = where!;
+      passageReplaced(req, branch, file);
       return { ok: true };
     }));
 

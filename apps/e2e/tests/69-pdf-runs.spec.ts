@@ -174,6 +174,64 @@ test.describe('the PDF preview across typesets', () => {
     } finally { await cleanup(request, id); }
   });
 
+  for (const phone of [false, true]) {
+    test(`while the compiler does not answer, the last PDF stays on ${phone ? 'a phone' : 'a desktop'}, and comes up to date without a reload`, async ({ page, request }) => {
+      test.setTimeout(180_000);
+      const id = await createProject(request, 'Pane Keeps PDF');
+      const compiles = '**/api/projects/*/compile';
+      const down = () => page.route(compiles, (route) => route.fulfill({ status: 503, json: { error: 'The typesetting service isn’t answering.' } }));
+      const pages = page.locator('canvas.pdf-page').first();
+      const note = page.getByTestId('pdf-stale');
+      const failed = async () => {
+        await expect(note).toContainText('Could not typeset. This PDF is out of date.');
+        await expect(note.getByTestId('pdf-retry')).toBeInViewport();
+        await expect(pages).toBeVisible();
+        await expect(page.getByTestId('preview')).toHaveAttribute('data-pdf', /.+/);
+        await expect(page.getByTestId('pdf-status')).toContainText('Failed');
+      };
+      const type = async (words: string) => {
+        if (phone) await page.getByTestId('phone-show-editor').click();
+        await typeOnLine(page, 'Some text.', words);
+        if (phone) await page.getByTestId('phone-show-pdf').click();
+      };
+      try {
+        await put(request, id, 'main.tex', doc('Some text.'));
+        expect((await (await request.post(`/api/projects/${id}/compile`, { data: { branch: 'main' } })).json()).ok).toBe(true);
+        if (phone) {
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.addInitScript(() => localStorage.setItem('aldine.phonePane', 'pdf'));
+        }
+        // the refusal is there before the word of the last PDF
+        await down();
+        let refused = false;
+        page.on('response', (r) => { if (r.status() === 503) refused = true; });
+        await page.route('**/compile-status?*', async (route) => {
+          await expect.poll(() => refused, { timeout: 30_000 }).toBe(true);
+          await route.continue();
+        });
+        await page.goto(`/p/${id}`);
+        await expect(pages).toBeVisible({ timeout: 60_000 });
+        await failed();
+
+        await page.getByTestId('pdf-retry').click();
+        await failed();
+        await page.unroute(compiles);
+        await page.getByTestId('pdf-retry').click();
+        await expect(note).toHaveCount(0, { timeout: 60_000 });
+        await expect(page.getByTestId('pdf-status')).toContainText('Typeset in');
+
+        // the typeset that typing starts: refused, then answered again
+        await down();
+        await type(' More.');
+        await failed();
+        await page.unroute(compiles);
+        await type(' And more.');
+        await expect(note).toHaveCount(0, { timeout: 60_000 });
+        await expect(page.locator('.pdf-text').first()).toContainText('And more.');
+      } finally { await cleanup(request, id); }
+    });
+  }
+
   test('a run that left no PDF and named no error offers its log', async ({ page, request }) => {
     const id = await createProject(request, 'Pane No PDF');
     try {
