@@ -3,10 +3,10 @@ import type { EditorView } from '@codemirror/view';
 import type { ChangeDesc } from '@codemirror/state';
 import { atomicField } from './atomicField';
 import { widgetPos } from './positions';
-import { TableWidget, findCell, gridWidget, tableDomAt } from './widgets/table';
+import { TableWidget, gridWidget, rowRange, tableDomAt } from './widgets/table';
 
-/** The cell the person came to: its column and how its row reads (see rowReads), and its slot, following every edit since. */
-interface FocusedCell { c: number; row: string; slot: { from: number; to: number }; slotHadText: boolean }
+/** The cell the person came to: its place in its row, and that row as it read then, following every edit since. */
+interface FocusedCell { c: number; text: string; from: number; to: number }
 
 /** What has focus in a grid, and where that is once the update at hand is drawn. */
 interface Held {
@@ -23,22 +23,15 @@ interface Held {
 
 const nowhere = (el: Element | null) => !el || el === document.body;
 
-function rowReads({ model, source }: TableWidget, r: number): string {
-  const row = model.rows[r];
-  return source.slice(row[0].slot[0], row[row.length - 1].slot[1]).trim();
-}
-
 function focusedCell(el: HTMLElement, wrap: HTMLElement, was: number): FocusedCell | null {
   const widget = gridWidget(wrap);
-  if (!widget || !(el instanceof HTMLTableCellElement)) return null;
-  const r = Number(el.dataset.r);
-  const cell = widget.model.rows[r]?.[el.cellIndex];
-  return cell ? { c: el.cellIndex, row: rowReads(widget, r), slot: { from: was + cell.slot[0], to: was + cell.slot[1] }, slotHadText: cell.slot[1] > cell.slot[0] } : null;
+  const range = widget && el instanceof HTMLTableCellElement && rowRange(widget.model, Number(el.dataset.r));
+  return range ? { c: (el as HTMLTableCellElement).cellIndex, text: widget.source.slice(...range), from: was + range[0], to: was + range[1] } : null;
 }
 
 function follow(cell: FocusedCell, changes: ChangeDesc): FocusedCell {
-  const from = changes.mapPos(cell.slot.from, 1);
-  return { ...cell, slot: { from, to: Math.max(from, changes.mapPos(cell.slot.to, -1)) } };
+  const from = changes.mapPos(cell.from, 1);
+  return { ...cell, from, to: Math.max(from, changes.mapPos(cell.to, -1)) };
 }
 
 /**
@@ -50,8 +43,11 @@ function follow(cell: FocusedCell, changes: ChangeDesc): FocusedCell {
 function counterpart(wrap: HTMLElement, { el, at, cell }: Held): HTMLElement | null {
   if (!cell) return el.dataset.testid ? wrap.querySelector<HTMLElement>(`button[data-testid="${el.dataset.testid}"]`) : null;
   const widget = gridWidget(wrap);
-  const hit = widget && findCell(widget.model, at, cell);
-  return hit && hit.c === cell.c && rowReads(widget, hit.r) === cell.row ? wrap.querySelectorAll<HTMLElement>('td')[hit.index] ?? null : null;
+  const r = widget?.model.rows.findIndex((_row, i) => {
+    const range = rowRange(widget.model, i);
+    return !!range && at + range[0] === cell.from && at + range[1] === cell.to && widget.source.slice(...range) === cell.text;
+  }) ?? -1;
+  return r < 0 ? null : (wrap.querySelectorAll('tr')[r]?.children[cell.c] as HTMLElement | undefined) ?? null;
 }
 
 /**

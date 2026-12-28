@@ -410,9 +410,10 @@ function notWritten(outcome: keyof typeof NOT_WRITTEN, value: string): string {
   return `Your text "${text}" ${NOT_WRITTEN[outcome]}`;
 }
 
-/** The cell in `model` (the table at `at`) that `slot` followed there, or null when it was deleted, split or merged. */
-export function findCell(model: TableModel, at: number, { slot, slotHadText }: { slot: { from: number; to: number }; slotHadText: boolean }): CellAt | null {
-  if (slotHadText && slot.from === slot.to) return null;
+/** The editor's cell in `model` (the table at `at`), or null when it was deleted, split or merged. */
+function findCell(model: TableModel, at: number, ed: CellEditor): CellAt | null {
+  const { slot } = ed;
+  if (ed.slotHadText && slot.from === slot.to) return null;
   let index = 0;
   for (let r = 0; r < model.rows.length; r++) {
     for (let c = 0; c < model.rows[r].length; c++, index++) {
@@ -568,7 +569,7 @@ function applyEdit(view: EditorView, at: number, { body }: TableModel, edit: Tab
 }
 
 /** Where row `r` is written, from its first cell to the end of its `\\`. */
-function rowRange({ rows, rowEnds, breaks }: Pick<TableModel, 'rows' | 'rowEnds' | 'breaks'>, r: number): [number, number] | null {
+export function rowRange({ rows, rowEnds, breaks }: Pick<TableModel, 'rows' | 'rowEnds' | 'breaks'>, r: number): [number, number] | null {
   return rows[r] ? [rows[r][0].from, breaks[r]?.[1] ?? rowEnds[r]] : null;
 }
 
