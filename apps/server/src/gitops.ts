@@ -2343,9 +2343,12 @@ async function clearForms(dir: string, from: string, target: string, changed: st
 /** Writes the files of `target` that went from the disk with another form of their name. */
 async function fillForms(dir: string, from: string, target: string): Promise<void> {
   if (!from) return;
-  const now = byKey((await blobsAt(dir, target)).keys());
-  const touched = new Set([...(await gitPlumb(dir, ['diff', '--name-only', '--no-renames', '-z', from, target])).split('\0').filter(hasOtherForms)].map(nameKey));
-  const missing = [...touched].flatMap((k) => now.get(k) ?? []).filter((p) => !fs.existsSync(path.join(dir, p)));
+  const changed = (await gitPlumb(dir, ['diff', '--name-only', '--no-renames', '-z', from, target])).split('\0').filter(hasOtherForms);
+  if (!changed.length) return;
+  const now = byKey((await blobsAt(dir, target)).keys()), before = await blobsAt(dir, from);
+  const touched = new Set(changed.map(nameKey));
+  const missing = [...touched].filter((k) => new Set([...(now.get(k) ?? []), ...before.keys()].filter((p) => nameKey(p) === k)).size > 1)
+    .flatMap((k) => now.get(k) ?? []).filter((p) => !fs.existsSync(path.join(dir, p)));
   if (missing.length) await checkoutFiles(dir, target, missing);
 }
 async function checkoutFiles(dir: string, commit: string, paths: string[]): Promise<void> {
@@ -2373,11 +2376,15 @@ export async function fastForwardHeld(id: string, target: string, changed: strin
  * written, and the next save would commit that as somebody's edit. A file that
  * is none of these was written since, and stays, as does whatever lies where an
  * old file would have to go back. False when the branch moved, which git does last:
- * then the files are all there.
+ * then the files are all there, but for one that went with another form of its name.
  */
 export async function undoFastForwardHeld(id: string, from: string, target: string, branch = 'main'): Promise<boolean> {
-  if ((await branchHead(id, branch)) !== from) return false;
+  const head = await branchHead(id, branch);
   const dir = await ensureWorktree(id, branch);
+  if (head !== from) {
+    if (head === target) await fillForms(dir, from, target);
+    return false;
+  }
   const [before, after] = await Promise.all([blobsAt(dir, from), blobsAt(dir, target)]);
   const olds = byKey(before.keys()), news = byKey(after.keys());
   // With each file all forms of its name that `from` has: they are one file on macOS.

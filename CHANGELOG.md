@@ -704,7 +704,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   merged, reverted and reset again when nothing in it was edited. Aldine took
   the file for one that is in no commit, and advised deleting it. A push that
   only spells the accent another way comes in too, and two people in such a
-  file always write in the same text.
+  file always write in the same text. Edits made offline, comments and the
+  choice of the main document stay with the file.
 - Names with invisible characters are checked like the names they look like.
 - When the server is stopped by force while it deletes a branch, the branch is
   there in full afterwards, what was not in History yet included, or gone.

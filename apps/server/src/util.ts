@@ -23,6 +23,10 @@ export function newId(len = 10): string {
  *  from the disk or a request. On macOS git lists names composed whatever form
  *  the disk has, and both forms name one file; on Linux they are two files. */
 export const nameKey: (p: string) => string = process.platform === 'darwin' ? (p) => p.normalize('NFC') : (p) => p;
+/** The rest of `p` from the slash on when it lies in the folder `dir`, else null; each may have a form of its own. */
+export function below(p: string, dir: string): string | null {
+  return nameKey(p).startsWith(`${nameKey(dir)}/`) ? `/${p.split('/').slice(dir.split('/').length).join('/')}` : null;
+}
 /** Whether `rel` may be spelled in more than one way on this system. */
 export const hasOtherForms = (rel: string): boolean => process.platform === 'darwin' && /[^\0-\x7f]/.test(rel);
 

@@ -60,7 +60,9 @@ export function git(dir: string, extra: string[] = [], opts: Pick<Partial<Simple
 export async function readMeta(id: string): Promise<ProjectMeta> {
   const m = await db().readMeta(id);
   if (!m) throw new Error('project not found');
-  return normalizeMeta(m);
+  const meta = normalizeMeta(m);
+  // As the file list has it, which this is compared with.
+  return meta.rootFile && hasOtherForms(meta.rootFile) ? { ...meta, rootFile: listedName(id, 'main', meta.rootFile) } : meta;
 }
 
 /** Read, change and write one project's metadata with no write in between

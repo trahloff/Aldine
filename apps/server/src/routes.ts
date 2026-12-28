@@ -81,7 +81,7 @@ import { commentNews, fileDiff, forgetBranchMarks, keepMark, markLooked, markRev
 import { loginLimiter, registerLimiter, signInBackoff, ldapBackoff, ldapStrangerBackoff, samlLimiter, samlTotalLimiter, samlCost, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
 import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, isOrcidId, isEmailAddress, normalizeEntry, INVITE_ID_RE, type InviteReport } from './invites.js';
 import { searchProject, replaceInProject, SearchError, type ReplaceBody } from './search.js';
-import { nameKey, safeJoin, isTextFile, rawFileType, RAW_FILE_CSP, importPath, wrapperFolder, isHiddenPath, optionLikePath, cleanCommitMessage, overlongPath, pathConflict, seedError, newId, rootSiblingPath, BRANCH_RE, PROJECT_ID_RE, invalidRootFile, invalidBranchName, publicBase } from './util.js';
+import { below, nameKey, safeJoin, isTextFile, rawFileType, RAW_FILE_CSP, importPath, wrapperFolder, isHiddenPath, optionLikePath, cleanCommitMessage, overlongPath, pathConflict, seedError, newId, rootSiblingPath, BRANCH_RE, PROJECT_ID_RE, invalidRootFile, invalidBranchName, publicBase } from './util.js';
 import { registerOAuth } from './oauth/routes.js';
 import { registerRequestGuards } from './requestguard.js';
 import { verifyOutputSignature, isOutputPath } from './output-signing.js';
@@ -2723,7 +2723,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const { by } = found;
     const account = by?.id && !by.name ? await db().getUser(by.id).catch(() => null) : null;
     const name = by?.name ?? account?.name;
-    return { known: true, now: found.path, ...(name ? { by: name } : {}), ...(by?.id && by.id === reqUser(req)?.id ? { mine: true } : {}), ...(by?.token ? { token: true } : {}) };
+    return { known: true, now: found.path && store.listedName(req.params.id, branch, found.path), ...(name ? { by: name } : {}), ...(by?.id && by.id === reqUser(req)?.id ? { mine: true } : {}), ...(by?.token ? { token: true } : {}) };
   });
 
   // The project's source as a ZIP a person can keep, send to a journal or
@@ -2898,10 +2898,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       try {
         let movedRoot: string | null = null;
         const meta = await store.updateMeta(req.params.id, (m) => {
-          movedRoot = m.rootFile && normFrom && normTo
-            ? m.rootFile === normFrom ? normTo
-              : wasDir && m.rootFile.startsWith(`${normFrom}/`) ? normTo + m.rootFile.slice(normFrom.length) : null
-            : null;
+          const rest = !m.rootFile || !normFrom ? null : nameKey(m.rootFile) === nameKey(normFrom) ? '' : wasDir ? below(m.rootFile, normFrom) : null;
+          movedRoot = normTo && rest !== null ? normTo + rest : null;
           return movedRoot ? { ...m, rootFile: movedRoot } : null;
         });
         if (movedRoot) {
@@ -3055,7 +3053,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // .tex left the root is unset, so the next .tex created becomes it.
     let newRoot: string | undefined;
     try {
-      const gone = (m: store.ProjectMeta) => !!m.rootFile && !!norm && (m.rootFile === norm || (wasDir && m.rootFile.startsWith(`${norm}/`)));
+      const gone = (m: store.ProjectMeta) => !!m.rootFile && !!norm && (nameKey(m.rootFile) === nameKey(norm) || (wasDir && below(m.rootFile, norm) !== null));
       if (gone(await store.readMeta(req.params.id))) {
         const root = detectRoot(req.params.id, branch);
         await store.updateMeta(req.params.id, (m) => {

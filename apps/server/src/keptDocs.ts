@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { PROJECT_ID_RE } from './util.js';
+import { PROJECT_ID_RE, nameKey } from './util.js';
 
 /**
  * What a deleted or renamed file's Yjs doc held, kept on disk for a while so
@@ -50,7 +50,7 @@ function branchDirOf(projectId: string, branch: string): string | null {
 }
 function fileOf(projectId: string, branch: string, filePath: string): string | null {
   const b = branchDirOf(projectId, branch);
-  return b && path.join(b, `${sha1(filePath)}.ybin`);
+  return b && path.join(b, `${sha1(nameKey(filePath))}.ybin`);
 }
 
 function parseHeader(json: Buffer): Header | null {
@@ -159,7 +159,7 @@ export function keptPaths(projectId: string, branch: string, now = Date.now()): 
     for (const n of names) {
       if (!n.endsWith('.ybin')) continue;
       const h = readHeader(path.join(dir, n));
-      if (h && h.branch === branch && `${sha1(h.path)}.ybin` === n) entries.push({ path: h.path, at: h.at });
+      if (h && h.branch === branch && `${sha1(nameKey(h.path))}.ybin` === n) entries.push({ path: h.path, at: h.at });
     }
     cached = { mtimeMs, entries };
     listCache.set(dir, cached);
@@ -181,7 +181,7 @@ export function takeDocState(projectId: string, branch: string, filePath: string
   if (len > HEADER_MAX || 8 + len > bytes.length) return null;
   const h = parseHeader(bytes.subarray(8, 8 + len));
   if (!h || bytes.length !== 8 + len + h.n) return null;
-  if (h.branch !== branch || h.path !== filePath || !(now - h.at <= KEPT_TTL_MS)) return null;
+  if (h.branch !== branch || nameKey(h.path) !== nameKey(filePath) || !(now - h.at <= KEPT_TTL_MS)) return null;
   return new Uint8Array(bytes.subarray(8 + len));
 }
 

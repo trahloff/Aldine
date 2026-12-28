@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import { BranchGoneError, assertUtf8, beingPurged, branchDir, fileExists, listedName, projectDeleted, readMeta } from './store.js';
 import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
-import { NotUtf8Error, nameKey, safeJoin, debouncePerKey, importPath, isHiddenPath, overlongName } from './util.js';
+import { NotUtf8Error, hasOtherForms, nameKey, safeJoin, debouncePerKey, importPath, isHiddenPath, overlongName } from './util.js';
 import { replaceFileDurable } from './durable.js';
 import { TEXT_KEY, YJS_DIR, docName, savePath, snapPath, typedPath } from './docFiles.js';
 import { writeProjectFile } from './projectwrite.js';
@@ -635,7 +635,7 @@ function textIn(state: Uint8Array): string {
 export function recoverTyped(project?: string): void {
   let files: string[] = [];
   try { files = fs.readdirSync(YJS_DIR).filter((f) => f.endsWith('.typed')); } catch { return; }
-  for (const f of files) {
+  for (let f of files) {
     const doc = new Y.Doc();
     try {
       const bytes = fs.readFileSync(path.join(YJS_DIR, f));
@@ -643,6 +643,7 @@ export function recoverTyped(project?: string): void {
       const name = bytes.subarray(0, end).toString();
       const at = parseDocName(name);
       if (at && passOver(at, project)) continue;
+      f = path.basename(typedPath(name)); // an older one may just have been moved there
       const dir = at && branchDir(at.projectId, at.branch);
       if (at && dir && fs.existsSync(dir)) {
         const abs = safeJoin(dir, at.filePath);
@@ -819,10 +820,10 @@ export function finishSaves(project?: string): void {
     const file = path.join(YJS_DIR, f);
     try {
       const rec = readSaveRecord(file);
-      if (!rec || path.basename(savePath(rec.name)) !== f) { fs.rmSync(file, { force: true }); continue; }
+      if (!rec || (path.basename(savePath(rec.name)) !== f && fs.existsSync(file))) { fs.rmSync(file, { force: true }); continue; }
       const at = parseDocName(rec.name);
       if (at && passOver(at, project)) continue;
-      if (process.env.REDIS_URL && Date.now() - fs.statSync(file).mtimeMs < SAVE_UNDER_WAY_MS) { unfinished.set(rec.name, rec.states); continue; }
+      if (process.env.REDIS_URL && Date.now() - fs.statSync(savePath(rec.name)).mtimeMs < SAVE_UNDER_WAY_MS) { unfinished.set(rec.name, rec.states); continue; }
       finishSave(rec.name);
     } catch (err) { console.error(`[collab] could not finish the save in ${f}: ${(err as Error).message}`); }
   }
@@ -929,16 +930,27 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
   }
   if (!changed.size) return;
   // Git wrote the file under another form of its name: the document goes on there, as after a rename.
-  for (const [name, { doc }] of hold.docs) {
-    const { filePath } = parseDocName(name)!;
-    const listed = listedName(projectId, branch, filePath);
-    if (listed === filePath || hocuspocus.documents.get(name) !== doc || failing.has(name)) continue;
-    const state = dropDoc(name);
-    placeDocs(projectId, branch, new Map(state ? [[listed, state]] : []), [listed]);
-  }
+  for (const p of openPaths(projectId, branch)) followForm(docName(projectId, branch, p));
+  if ([...changed].some(hasOtherForms)) bumpCommentsSignal(projectId, branch);
   reviveDocs(projectId, branch);
   bumpFilesSignal(projectId, branch);
   markPathsChanged(projectId, branch, [...changed]);
+}
+
+/** A document whose file the disk has under another form of its name goes on
+ *  under that one. Not while it cannot be stored: saveDone does it then. */
+function followForm(name: string): void {
+  const at = parseDocName(name)!;
+  if (!hasOtherForms(at.filePath) || isSignalDoc(at.filePath)) return;
+  const { projectId, branch, filePath } = at;
+  const doc = loadedDoc(name);
+  const listed = listedName(projectId, branch, filePath);
+  if (!doc || listed === filePath || failing.has(name) || holds.has(changesKey(projectId, branch))) return;
+  storeOrRetry(name, doc); // the file is what the next one opens with
+  if (failing.has(name) || hocuspocus.documents.get(name) !== doc) return;
+  const state = dropDoc(name);
+  placeDocs(projectId, branch, new Map(state ? [[listed, state]] : []), [listed]);
+  bumpFilesSignal(projectId, branch);
 }
 
 /** Stores one of several documents. One that fails is kept and tried again;
@@ -1263,6 +1275,7 @@ function saveDone(name: string): void {
   textSafe(f);
   letGo(f);
   console.log(`[collab] ${name} is stored again`);
+  setImmediate(() => { if (loadedDoc(name)) followForm(name); });
 }
 
 /** The document is gone, or stored: nothing is left to try. */
@@ -1594,6 +1607,14 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     // One file, one document: under two, each save would overwrite the other's
     // words. The client asks what became of the name (routes: file/moved).
     if (listedName(projectId, branch, filePath) !== filePath) throw new DocEnded('doc-replaced');
+    if (hasOtherForms(filePath)) {
+      const others = (p: string) => p !== filePath && nameKey(p) === nameKey(filePath);
+      for (const p of openPaths(projectId, branch).filter(others)) {
+        followForm(docName(projectId, branch, p));
+        if (hocuspocus.documents.has(docName(projectId, branch, p))) throw new Error('the file is open under another form of its name and cannot be stored now');
+      }
+      for (const name of unfinished.keys()) if (name !== documentName && nameKey(name) === nameKey(documentName)) unfinished.delete(name);
+    }
     const abs = safeJoin(branchDir(projectId, branch), filePath); // no document for a path safeJoin refuses
     if (!mayOpen(parsed) || noPlaceFor(branchDir(projectId, branch), filePath)) throw new Error(`invalid document name: ${documentName}`);
     // Absent is a new file (or one git deleted while the doc was unloaded):
@@ -1921,12 +1942,11 @@ function hasTextOf(state: Uint8Array, abs: string): boolean {
 function reviveDocs(projectId: string, branch: string): void {
   const reused: string[] = [];
   for (const filePath of keptPaths(projectId, branch)) {
-    const name = docName(projectId, branch, filePath);
+    const name = docName(projectId, branch, listedName(projectId, branch, filePath));
     let abs: string;
     try { abs = safeJoin(branchDir(projectId, branch), filePath); } catch { takeDocState(projectId, branch, filePath); continue; }
     if (!fs.existsSync(abs) || beingDeleted(name)) continue;
     const state = takeDocState(projectId, branch, filePath);
-    if (listedName(projectId, branch, filePath) !== filePath) continue; // no document has this name any more
     // Renamed, and the document with it: this is another file under the old name.
     const wentTo = trailsOf(projectId, branch, filePath)[0]?.path;
     const movedOn = !!wentTo && wentTo !== filePath && fileExists(projectId, branch, wentTo);

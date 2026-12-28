@@ -3,7 +3,7 @@ import path from 'node:path';
 import { config } from './config.js';
 import { branchDir, fileExists, listFiles, readFile, readMeta, updateMeta, type ProjectMeta } from './store.js';
 import { detectRoot, isDocument, refusedRootCandidate } from './root.js';
-import { invalidRootFile, isHiddenPath, safeJoin } from './util.js';
+import { invalidRootFile, isHiddenPath, nameKey, safeJoin } from './util.js';
 import { betweenRewrites, branchesSettled, FilesBusyError, isRewriting, rewriteCount, rewriting, rewritingSince } from './rewriting.js';
 import { externalDocuments, MAX_EXTERNAL_DOCUMENTS } from './externaldocs.js';
 import { changedSinceRun, documentsRead, labelsHash, readsOldLabels } from './auxfiles.js';
@@ -816,7 +816,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
     const next = renamed ?? (best && standsAlone(best) ? best : null);
     if (!next) throw new MainDocumentGoneError(gone);
     // The main document is one for all branches: a draft that lacks it changes it for nobody.
-    meta.rootFile = branch !== 'main' ? next : (await updateMeta(projectId, (m) => (m.rootFile !== gone ? null : { ...m, rootFile: next }))).rootFile;
+    meta.rootFile = branch !== 'main' ? next : (await updateMeta(projectId, (m) => (nameKey(m.rootFile ?? '') !== nameKey(gone) ? null : { ...m, rootFile: next }))).rootFile;
   }
   // A main document named before the compiler refused such names.
   const rootFile = root ?? meta.rootFile;

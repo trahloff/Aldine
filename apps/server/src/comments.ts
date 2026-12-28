@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import { db } from './db/index.js';
 import type { Applied, Comment } from './db/types.js';
-import { firstOf, importPath, queued } from './util.js';
+import { below, firstOf, importPath, nameKey, queued } from './util.js';
+import { listedName } from './store.js';
 import { hashText, type Anchor } from './anchors.js';
 
 /**
@@ -226,10 +227,15 @@ export async function attachComment(projectId: string, id: string, file: string,
   });
 }
 
+/** As readers get it: with the quote an old one can lack, and its file as the disk spells it now. */
+const forReader = (projectId: string) => (c: Comment): Comment => {
+  const file = typeof c.file === 'string' ? listedName(projectId, c.branch, c.file) : c.file;
+  return typeof c.anchor.quote === 'string' && file === c.file ? c : { ...c, file, anchor: { ...c.anchor, quote: c.anchor.quote ?? '' } };
+};
+
 export async function listComments(projectId: string, branch: string): Promise<Comment[]> {
   return (await load(projectId)).filter((c) => c.branch === branch).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-    // stored before the route filled in a missing quote; every reader slices it
-    .map((c) => (typeof c.anchor.quote === 'string' ? c : { ...c, anchor: { ...c.anchor, quote: '' } }));
+    .map(forReader(projectId));
 }
 
 const shownOn = (branch: string) => (c: Comment): boolean => c.branch === branch || !!c.decision;
@@ -237,7 +243,7 @@ const shownOn = (branch: string) => (c: Comment): boolean => c.branch === branch
 /** What a branch shows: its own threads and every decision of the project (decisions.ts), each with the branch it is on. */
 export async function threadsOn(projectId: string, branch: string): Promise<Comment[]> {
   return (await load(projectId)).filter(shownOn(branch))
-    .map((c) => (typeof c.anchor.quote === 'string' ? c : { ...c, anchor: { ...c.anchor, quote: '' } }));
+    .map(forReader(projectId));
 }
 
 /** The decisions on `from`, now on `to`. */
@@ -316,12 +322,11 @@ export async function movePath(projectId: string, branch: string, from: string, 
       if (c.branch !== branch) continue;
       const file = importPath(c.file);
       if (!file) continue;
-      const next = !wasDir ? (file === from ? to : null)
-        : file.startsWith(`${from}/`) ? to + file.slice(from.length) : null;
-      if (next === null) continue;
+      const rest = wasDir ? below(file, from) : nameKey(file) === nameKey(from) ? '' : null;
+      if (rest === null) continue;
       const anchor = anchors?.get(c.id);
       if (anchor) c.anchor = capped(anchor);
-      c.file = next;
+      c.file = to + rest;
       moved++;
     }
     return moved ? list : null;
