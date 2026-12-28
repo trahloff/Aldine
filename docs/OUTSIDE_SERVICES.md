@@ -18,8 +18,9 @@ uncited entries. Existing projects stay as they are; one that is linked to a
 public git host or a Zotero library stops syncing and says why.
 
 `on` or nothing is the default. Any other value counts as `off`, and the log at
-start says so. The setting wins over the ones named below, except that a git
-host in `ALDINE_PRIVATE_GIT_HOSTS` stays.
+start says so. The setting wins over the ones in the last column below, except
+that a git host in `ALDINE_PRIVATE_GIT_HOSTS` and an AI service in
+`ALDINE_AI_BASE_URL` stay.
 
 ## What is asked, and by what
 
@@ -37,8 +38,7 @@ host in `ALDINE_PRIVATE_GIT_HOSTS` stays.
 | Personal template repositories | A git fetch | Someone adds one, then regularly | The host of the address | `ALDINE_PERSONAL_TEMPLATE_REPOS=0` |
 | Assistants that connect by address | A request for the assistant's own description | Someone connects one (`ALDINE_MCP=1`) | The host of the assistant, for example `claude.ai` | `ALDINE_OAUTH_REGISTRATION=closed` |
 
-With `off`, an AI service inside your own network is off as well, and an
-assistant registers itself or gets a client ID from you
+With `off`, an assistant registers itself or gets a client ID from you
 ([AGENT_API.md](AGENT_API.md)).
 
 ### Publishers' hosts
@@ -61,9 +61,30 @@ you set it up:
 | Single sign-on | `OIDC_ISSUER`, or the client of Google (`accounts.google.com`, `oauth2.googleapis.com`, `openidconnect.googleapis.com`), GitHub (`github.com`, `api.github.com`) or ORCID (`orcid.org`, `pub.orcid.org`), or your own directory: `LDAP_URL`, or `SAML_IDP_METADATA` where it is an address |
 | Mail | `SMTP_HOST`, or `SES_FROM` |
 | Your own git host | `ALDINE_PRIVATE_GIT_HOSTS`, or your own instance in `GITLAB_URL`, `GITHUB_URL`, `GITEA_URL`. To keep a public one, name it in the first: `ALDINE_PRIVATE_GIT_HOSTS=gitlab.com` |
+| [Your own AI service](#your-own-ai-service) | `ALDINE_AI_BASE_URL` |
 | Template repositories of the server | `TEMPLATE_REPOS` |
 | Error reports | `SENTRY_DSN` |
 | Postgres, Redis | `DATABASE_URL`, `REDIS_URL` |
+
+### Your own AI service
+
+A language model on a server of your own can go on explaining failed typesets,
+if it speaks the format of OpenAI's chat completions (vLLM, Ollama and many
+gateways do):
+
+```dotenv
+ALDINE_OUTSIDE_SERVICES=off
+ALDINE_AI_BASE_URL=https://ai.example.org/v1
+ALDINE_AI_MODEL=the-name-of-your-model
+OPENAI_API_KEY=its-key
+```
+
+`OPENAI_API_KEY` has to hold something, also when the service asks for no key.
+The log at start names the host. **Whatever address you put there is asked**,
+so check that a gateway does not pass the text on to a provider outside. OpenAI,
+OpenRouter and Anthropic stay off, also with their address in this setting, and
+the service cannot redirect to another address. `ANTHROPIC_API_KEY` alone keeps
+the AI fix off, because Aldine asks Anthropic with it.
 
 Nothing goes to Aldine's maintainer: no usage figures, no look for updates.
 The typesetter has no way out at all: its network is internal in every compose

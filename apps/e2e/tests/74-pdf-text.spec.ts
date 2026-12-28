@@ -124,6 +124,35 @@ test.describe('PDF text', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('a typeset that ends during a drag leaves the pages until the button is up, then keeps the words selected', async ({ page, request }) => {
+    const id = await createProject(request, 'PDF Text Drag');
+    const write = (end: string) => request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: DOC.replace('Far}\\label', `${end}}\\label`) } });
+    try {
+      await write('Far');
+      await openProject(page, id);
+      await expectTypesetOk(page);
+      await expect.poll(() => charBoxes(page, SENTENCE)).not.toBeNull();
+      const words = 'brown fox jumps over';
+      const [first, last] = (await charBoxes(page, words))!;
+      const old = page.locator('canvas.pdf-page[data-before]');
+      await page.locator('canvas.pdf-page').first().evaluate((el) => { el.dataset.before = '1'; });
+      await write('Farther');
+      await page.mouse.move(first.x + 1, first.y + first.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(first.x + first.width * 6, first.y + first.height / 2, { steps: 4 });
+      // the new PDF is here and drawn, the button still down
+      const pdf = page.waitForResponse((r) => r.request().resourceType() === 'fetch' && /\.pdf/.test(r.url()) && r.ok());
+      await page.getByTestId('typeset-button').evaluate((b) => (b as HTMLElement).click());
+      await pdf;
+      await page.waitForTimeout(1500);
+      await expect(old).toHaveCount(1);
+      await page.mouse.move(last.x + last.width - 1, last.y + last.height / 2, { steps: 8 });
+      await page.mouse.up();
+      await expect(old).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => String(getSelection()))).toBe(words);
+    } finally { await cleanup(request, id); }
+  });
+
   test('Find in the PDF counts and steps through matches, and the editor keeps its own Find', async ({ page, request }) => {
     const id = await createProject(request, 'PDF Text Find');
     try {

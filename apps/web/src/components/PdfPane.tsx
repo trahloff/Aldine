@@ -4,7 +4,7 @@ import { pagesAt, pagesInView, pagesOnScreen, scrollTopForPage, scrollToSpot, sp
 import { cMapUrl, pdfjs } from '../util/pdfjs';
 import { linkText, pageLinks, rectToBox, resolveDest, toPage, type DestTarget, type PageBox } from '../util/pdfLinks';
 import { findCount, findMatches, findPattern, pageText, type Match, type PageText } from '../util/pdfFind';
-import { bindSelection, markHits, linesOf, passageOf, unbindSelection, type TextSpans } from '../util/pdfText';
+import { bindSelection, carrySelection, markHits, linesOf, passageOf, unbindSelection, type TextSpans } from '../util/pdfText';
 import type { Passage } from '../util/pdfPassage';
 import { clampZoom, PDF_ZOOM_RANGE, PDF_ZOOM_STEPS, wheelZoom } from '../util/filePreview';
 import { usePdfFrame } from '../pdfFrame';
@@ -1174,6 +1174,34 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
     return () => { live = false; };
   }, [visiblePdf, onOutlineAvailable]);
 
+  // A press in the pages, until it ends: pages replaced under a drag leave its
+  // selection starting at the top of the first one, and a click on a link lost.
+  const press = useRef<Promise<void> | null>(null);
+  useEffect(() => {
+    const ends = ['pointerup', 'pointercancel', 'pointermove', 'blur'];
+    let end: (() => void) | null = null;
+    const over = (e: Event) => {
+      // a release outside the window is seen only by the next move without a button
+      if (e.type === 'pointermove' && (e as PointerEvent).buttons) return;
+      if (e.type === 'blur' && e.target !== window) return;
+      for (const t of ends) window.removeEventListener(t, over, true);
+      // the click the release makes comes after it
+      setTimeout(() => { press.current = null; end?.(); end = null; });
+    };
+    const down = (e: PointerEvent) => {
+      if (press.current || !(e.target instanceof Node) || !innerRef.current?.contains(e.target)) return;
+      press.current = new Promise((ok) => { end = ok; });
+      for (const t of ends) window.addEventListener(t, over, true);
+    };
+    window.addEventListener('pointerdown', down, true);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      for (const t of ends) window.removeEventListener(t, over, true);
+      press.current = null;
+      end?.();
+    };
+  }, []);
+
   // Each layout draws the pages it will put on screen before they replace
   // the ones there, and holds the spot in the middle of the view: a zoom, a
   // width change and a new typeset all keep the page being read, drawn.
@@ -1209,7 +1237,9 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
         const gap = inset ? 16 : 8; // .pdf-pane__inner's gap once this layout shows
         // The view can move while pages draw: whatever came on screen meanwhile
         // is drawn too, a few rounds at most.
-        for (let round = 0; round < 3; round++) {
+        for (let round = 0; round < 3 || press.current; round++) {
+          await press.current;
+          if (!current()) return;
           const { spot } = spotNow();
           const heights = layout.info.map(({ el }) => Number(el.dataset.h) * ratio());
           const due = pagesAt(heights, gap, spot, scroller.clientHeight / 2, scroller.clientHeight, DRAW_MARGIN)
@@ -1222,6 +1252,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
         if (!current()) return;
         const { at, spot } = spotNow();
         const prev = shown.current;
+        const reselect = carrySelection(prev?.spans ?? new Map());
         container.toggleAttribute('data-framed', inset > 0);
         container.replaceChildren(layout.frag);
         pageInfo.current = layout.info;
@@ -1233,6 +1264,7 @@ const PdfPane = forwardRef<PdfPaneHandle, Props>(function PdfPane({ pdfUrl, bran
         collect();
         // Find's matches can have arrived while the layout drew its text.
         for (const [i, s] of layout.spans) markPage(i, s, layout.pdf);
+        reselect(layout.spans);
         setRendered(true);
         // Live pages can have arrived while it was drawn; those it holds have served.
         for (const p of book.current.drop(doc.rev)) p.close();

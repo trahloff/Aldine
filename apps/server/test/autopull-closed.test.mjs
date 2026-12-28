@@ -142,6 +142,8 @@ async function linked(files, extra = {}) {
 }
 /** Every file on main is in its history. Reads objects only: a `git status` would lock the index against the autosave. */
 const saved = async (p) => check(await until(() => fs.readdirSync(p.work).filter((f) => f.endsWith('.tex')).every((f) => { try { return git(p.work, 'show', `main:${f}`) === p.disk(f); } catch { return false; } })), 'the edits are saved to the history');
+/** Runs `fn` between pulls: git writes the files one after the other, and the merge commit after them. */
+const between = (p, fn) => gitops.withRepoLock(p.id, async () => fn());
 /** Looked at no more: later tests count what runs. */
 const done = async (p) => { await store.updateMeta(p.id, (m) => ({ ...m, autopull: false })); await until(() => !collab.branchOpen(p.id, 'main')); };
 
@@ -230,7 +232,7 @@ for (const manualCommits of [false, true]) {
   fs.writeFileSync(path.join(p.work, 'main.tex'), append('UNSAVED', 2)(paper));
   p.push({ [manualCommits ? 'b.tex' : 'main.tex']: append('PUSHED', 20), 'c.tex': 'New.\n' });
   check(await until(() => p.disk('c.tex')), 'the pull comes');
-  const all = p.disk('main.tex') + p.disk('b.tex');
+  const all = await between(p, () => p.disk('main.tex') + p.disk('b.tex'));
   eq(['COMMITTED', 'UNSAVED', 'PUSHED'].map((m) => count(all, m)), [1, 1, 1], 'beside the edits made here');
   if (manualCommits) eq(await gitops.uncommittedPaths(p.id, 'main'), ['main.tex'], 'which stay uncommitted where people commit by hand');
   await done(p);
@@ -555,7 +557,7 @@ const timer2 = setInterval(() => autopull.closedTick(), 25);
   p.push({ 'main.tex': append('PUSHED', 12) });
   const at = host();
   check(await until(() => p.disk('main.tex').includes('PUSHED')), 'the pull comes');
-  check(git(p.work, 'log', '--format=%P', '-1', 'main').trim().split(' ').length === 2, 'as a merge');
+  check((await between(p, () => git(p.work, 'log', '--format=%P', '-1', 'main'))).trim().split(' ').length === 2, 'as a merge');
   await rounds();
   eq([host(), autopush.autopushStats(p.id).pending], [at, false], 'neither its merge nor the edits it committed are pushed');
   const a = await tab(p, 'main.tex'); a.type(0, 'TYPED '); await a.close();
