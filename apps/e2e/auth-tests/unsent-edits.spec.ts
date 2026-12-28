@@ -150,6 +150,14 @@ async function closeAsks(page: Page) {
 /** Whether closing would ask, for a page that has to stay open. */
 const wouldAsk = (page: Page) => page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
 const role = (s: Awaited<ReturnType<typeof benWaiting>>, to: string) => s.ada.page.request.put(`/api/projects/${s.id}/collaborators/${encodeURIComponent(s.ben.email)}`, { data: { role: to } });
+const ROOT = path.join(__dirname, '..', '..', '..');
+/** Takes the server its right to write main.tex and the collab snapshots, or gives it back. */
+function diskWritable(id: string, yes: boolean) {
+  const pending = path.join(ROOT, '.data-auth', '.pending-writes');
+  fs.mkdirSync(pending, { recursive: true });
+  for (const dir of [pending, path.join(ROOT, '.secrets-auth', 'yjs')]) fs.chmodSync(dir, yes ? 0o755 : 0o555);
+  fs.chmodSync(path.join(ROOT, '.data-auth', 'projects', id, 'main.tex'), yes ? 0o644 : 0o444);
+}
 const TITLE = 'Your last edits to main.tex could not be saved';
 
 for (const [to, ip] of [['review', 127], ['view', 129]] as const) {
@@ -484,17 +492,11 @@ for (const [role, ip] of [['view', 123], ['review', 125]] as const) test(`undo d
 test('the disk is full and the author may only read by now: the edits stay "Not saved" until they are stored, and offline nothing is promised', async ({ browser }) => {
   test.skip(!!process.env.ALDINE_AUTH_URL, 'needs the folders of the server this suite starts');
   test.skip(process.getuid?.() === 0, 'root may write everywhere');
-  const root = path.join(__dirname, '..', '..', '..');
   const s = await benWaiting(browser, 155, false);
   const p = s.ben.page;
   const status = p.getByTestId('sync-status');
-  const file = path.join(root, '.data-auth', 'projects', s.id, 'main.tex');
-  const writable = (yes: boolean) => {
-    const pending = path.join(root, '.data-auth', '.pending-writes');
-    fs.mkdirSync(pending, { recursive: true });
-    for (const dir of [pending, path.join(root, '.secrets-auth', 'yjs')]) fs.chmodSync(dir, yes ? 0o755 : 0o555);
-    fs.chmodSync(file, yes ? 0o644 : 0o444);
-  };
+  const file = path.join(ROOT, '.data-auth', 'projects', s.id, 'main.tex');
+  const writable = (yes: boolean) => diskWritable(s.id, yes);
   try {
     await s.online();
     await expect.poll(s.main, { timeout: 40_000 }).toBe('First line.\nBEN-OFFLINE ');
@@ -516,4 +518,50 @@ test('the disk is full and the author may only read by now: the edits stay "Not 
     await expect(status).toHaveText('Offline');
     await expect(status).toHaveAttribute('data-tip', 'Changes by others show here once the connection is back.');
   } finally { writable(true); await s.done(); }
+});
+
+test('the disk was full, and what was typed after it is refused: the status stops blaming the disk once that works again', async ({ browser }) => {
+  test.skip(!!process.env.ALDINE_AUTH_URL, 'needs the folders of the server this suite starts');
+  test.skip(process.getuid?.() === 0, 'root may write everywhere');
+  const s = await benWaiting(browser, 159, false);
+  const p = s.ben.page;
+  const status = p.getByTestId('sync-status');
+  try {
+    await s.online();
+    await expect.poll(s.main, { timeout: 40_000 }).toBe('First line.\nBEN-OFFLINE ');
+    await expect(status).toHaveText('Saved');
+    diskWritable(s.id, false);
+    await p.locator('.cm-content').click();
+    await p.keyboard.type('IN-MEMORY ');
+    await expect(status).toHaveText('Not saved', { timeout: 40_000 });
+    await s.cut();
+    await expect(status).toHaveAttribute('data-state', 'offline');
+    await p.keyboard.type('REFUSED ');
+    await status.getByRole('button').click();
+    const why = p.getByTestId('toasts').getByText(/could not write to its disk before/);
+    await expect(why).toBeVisible();
+    expect((await role(s, 'view')).ok()).toBeTruthy();
+    diskWritable(s.id, true);
+    await expect.poll(s.main, { timeout: 40_000 }).toContain('IN-MEMORY');
+    await s.online();
+    await expect(p.getByTestId('dialog-title')).toHaveText(TITLE, { timeout: 40_000 });
+    await expect(why).toHaveCount(0);
+    await p.keyboard.press('Escape');
+    await expect(p.getByTestId('unsent-edits')).toBeVisible();
+    await expect(status).toHaveCount(0);
+  } finally { diskWritable(s.id, true); await s.done(); }
+});
+
+test('an explanation that promises saving goes once the edits are refused', async ({ browser }) => {
+  const s = await benWaiting(browser, 161, false);
+  const p = s.ben.page;
+  try {
+    await p.getByTestId('sync-status').getByRole('button', { name: /^Not saved/ }).click();
+    const why = p.getByTestId('toasts').getByText(/saved once the connection is back/);
+    await expect(why).toBeVisible();
+    expect((await role(s, 'view')).ok()).toBeTruthy();
+    await s.online();
+    await expect(p.getByTestId('dialog-title')).toHaveText(TITLE, { timeout: 40_000 });
+    await expect(why).toHaveCount(0);
+  } finally { await s.done(); }
 });

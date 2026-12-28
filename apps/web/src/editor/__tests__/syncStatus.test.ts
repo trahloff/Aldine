@@ -232,6 +232,23 @@ describe('a server that cannot write to its disk', () => {
     expect(w.current().unstored).toBe(false);
     w.dispose(); stored.dispose();
   });
+  it('gives way to edits the server refuses, which it never answers for', () => {
+    const { doc, w, auth, provider, says, stored } = setup();
+    const type = (t: string) => { doc.getText('content').insert(0, t); };
+    type('first'); provider.ack(); says(false);
+    provider.drop(); type('second');
+    provider.authorizedScope = 'readonly'; auth(); provider.link();
+    provider.emit('refused');
+    expect(w.current()).toMatchObject({ unstored: false, refused: true });
+    says(false);
+    expect(syncPhase(w.current())).toBe('refused');
+    provider.drop(); auth(); provider.link(); provider.emit('refused');
+    expect(syncPhase(w.current())).toBe('refused');
+    // the right to edit is back, and the disk still full
+    provider.drop(); provider.authorizedScope = 'read-write'; auth(); provider.link(); provider.ack(); says(false);
+    expect(syncPhase(w.current())).toBe('unstored');
+    w.dispose(); stored.dispose();
+  });
   it('lets go when disposed', () => {
     const { w, win, says, stored, provider } = setup();
     says(false);

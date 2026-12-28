@@ -97,8 +97,10 @@ export function watchStored(provider: StoredProvider, ydoc: DocLike): Stored {
     if (atRisk()) atRiskDocs.add(me); else atRiskDocs.delete(me);
     for (const fn of [...listeners, ...anyListeners]) fn();
   };
-  // Nothing of someone who can only read waits to be saved, unless they typed it before they lost the right to.
-  const reader = () => provider.authorizedScope === 'readonly' && !pending();
+  // Nothing of someone who can only read waits to be saved, unless they typed it before they lost the right to
+  // and the server has it. What it refused is told apart from that (editor/syncStatus).
+  let refused = false;
+  const reader = () => provider.authorizedScope === 'readonly' && (refused || !pending());
   const answered = () => { storedTo = Math.max(storedTo, asked ?? 0); asked = null; };
   const wait = () => { clearTimeout(hold); if (!answers) hold = setTimeout(silent, UNSTORED_HOLD_MS); };
   // Only once the server has confirmed what this tab sent it: the answer is about that text.
@@ -127,7 +129,8 @@ export function watchStored(provider: StoredProvider, ydoc: DocLike): Stored {
     ask();
   };
   const anew = () => { heard = false; asked = null; clearTimeout(hold); };
-  const onAuthed = () => { answers = false; anew(); if (reader()) { unstored = false; changed(); } };
+  const onRefused = () => { refused = true; if (reader()) { unstored = false; changed(); } };
+  const onAuthed = () => { answers = false; anew(); if (provider.authorizedScope !== 'readonly') refused = false; if (reader()) { unstored = false; changed(); } };
   const onSynced = () => {
     if (!provider.isSynced) { anew(); return; }
     if (!heard && unstored) wait();
@@ -149,13 +152,14 @@ export function watchStored(provider: StoredProvider, ydoc: DocLike): Stored {
   const onEdit = (_u: Uint8Array, origin: unknown) => { if (origin !== provider) { edits++; changed(); } };
   provider.on('stateless', onStateless);
   provider.on('authenticated', onAuthed);
+  provider.on('refused', onRefused);
   provider.on('synced', onSynced);
   provider.on('unsyncedChanges', ask);
   provider.on('status', onStatus);
   provider.on('close', onClose);
   ydoc.on('update', onEdit);
   if (typeof window !== 'undefined') for (const e of ['online', 'offline']) window.addEventListener(e, changed);
-  const forget = () => { storedTo = edits; asked = null; unstored = false; changed(); };
+  const forget = () => { refused = false; storedTo = edits; asked = null; unstored = false; changed(); };
   const me: Stored = {
     unstored: () => unstored,
     pending,
@@ -166,6 +170,7 @@ export function watchStored(provider: StoredProvider, ydoc: DocLike): Stored {
       clearTimeout(hold);
       provider.off('stateless', onStateless);
       provider.off('authenticated', onAuthed);
+      provider.off('refused', onRefused);
       provider.off('synced', onSynced);
       provider.off('unsyncedChanges', ask);
       provider.off('status', onStatus);
