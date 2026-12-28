@@ -425,6 +425,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     if (was !== now) view.setTabFocusMode(now);
   };
   const pendingEdits = useRef<Array<() => void>>([]);
+  /** The text has loaded and takes edits. 'synced' comes a little earlier: an edit made then is dropped by the load gate. */
+  const takesEdits = useRef(false);
 
   const applyRange = (view: EditorView, from: number, to: number, opts: RangeOptions) => {
     const r = reanchor(view.state.doc, { from, to, quote: opts.quote }, opts.context);
@@ -688,11 +690,13 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
         if (!view || !changes?.length) { done?.(false); return; }
         undoRef.current?.stopCapturing();
         // a deliberate edit of the source (a rename, a fix): hidden lines may change with it
+        const before = view.state.doc;
         view.dispatch({ changes, userEvent: 'input', annotations: structureAware.of(true) });
         undoRef.current?.stopCapturing();
-        done?.(true);
+        // a read-only editor lets no change through
+        done?.(!view.state.doc.eq(before));
       };
-      if (viewRef.current && syncedRef.current) run();
+      if (viewRef.current && takesEdits.current) run();
       else pendingEdits.current.push(run);
     },
     openFind(field) {
@@ -1056,7 +1060,6 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
         // take it for one coming out of the preamble, onto the first heading's LaTeX.
         view.dispatch({ ...(s.anchor || s.head ? { selection: spotSelection(s) } : {}), effects: spotScroll(s) });
       }
-      for (const run of pendingEdits.current.splice(0)) run();
       // Compared only against the server's text: the empty doc before it
       // would mark the whole baseline removed.
       if (baselineRef.current) view.dispatch({ effects: setDiffBaseline.of(baselineRef.current) });
@@ -1101,6 +1104,8 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
     providerRef.current = provider;
     // A kept doc is synced already: it opens without the load gate.
     let gated = !provider.isSynced;
+    const nowTakesEdits = () => { takesEdits.current = true; for (const run of pendingEdits.current.splice(0)) run(); };
+    if (!gated) nowTakesEdits();
     if (!gated) view.dom.parentElement?.setAttribute('data-loaded', 'true');
     else view.dom.parentElement?.setAttribute('aria-busy', 'true');
     // Back on a file whose edits still wait: their text to read, outside the
@@ -1127,6 +1132,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
         view.dom.parentElement?.setAttribute('data-loaded', 'true');
         view.dom.parentElement?.removeAttribute('aria-busy');
         heldText?.remove();
+        nowTakesEdits();
       }
       cbRef.current.onSync?.(s);
     };
@@ -1163,6 +1169,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>(function CodePane({ projectId
       document.removeEventListener('visibilitychange', keepSpot);
       undoManager.off('stack-item-popped', onPopped);
       pendingEdits.current = [];
+      takesEdits.current = false;
       ytext.unobserve(onYChange);
       ydoc.off('afterTransaction', onYDone);
       provider.off('synced', initialStats);

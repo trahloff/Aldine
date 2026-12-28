@@ -63,7 +63,7 @@ export function OperatorCredit({ info = INSTANCE }: { info?: InstanceInfo | null
   );
 }
 
-/** "Privacy · Legal notice · Terms": the operator's pages (ALDINE_PRIVACY_URL, ALDINE_LEGAL_URL, ALDINE_TERMS_URL), or nothing. */
+/** "Privacy · Legal notice · Terms · Accessibility": the operator's pages (ALDINE_PRIVACY_URL, ALDINE_LEGAL_URL, ALDINE_TERMS_URL, ALDINE_ACCESSIBILITY_URL), or nothing. */
 export function LegalLinks({ info = INSTANCE }: { info?: InstanceInfo | null }) {
   const links = legalLinks(info);
   if (!links.length) return null;
