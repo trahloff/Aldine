@@ -1493,7 +1493,7 @@ test.describe('visual editor: widgets, formulas and keys', () => {
   });
 
   test('a table drawn anew does not scroll the page back to the row just added', async ({ page, request }) => {
-    const doc = TABLE_DOC + 'A line of text.\n\n'.repeat(80);
+    const doc = 'A line above.\n\n'.repeat(8) + TABLE_DOC + 'A line of text.\n\n'.repeat(80);
     const id = await seedDoc(request, 'Visual Table Scrolled', doc);
     try {
       await openProject(page, id);
