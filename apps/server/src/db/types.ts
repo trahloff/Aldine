@@ -49,6 +49,9 @@ export interface User {
   /** How far this person got through the onboarding tour (TourRecord).
    *  Absent: never offered or never answered. */
   tour?: TourRecord;
+  /** When a sign-in through a directory (LDAP, SAML) last found the person in
+   *  its administrators' group; removed by a sign-in that does not. */
+  groupAdmin?: string;
   /** Further addresses besides `email`, oldest first; absent when there are
    *  none. Only the address methods (addUserEmail …) change them: createUser
    *  stores those given, updateUser leaves the stored ones as they are. */

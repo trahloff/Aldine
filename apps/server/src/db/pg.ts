@@ -85,6 +85,8 @@ const SCHEMA_DDL = `
       -- 1.20: 'off' when the account wants no mention and assignment emails.
       ALTER TABLE users ADD COLUMN IF NOT EXISTS comment_mail text;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS tour jsonb;
+      -- When a directory (LDAP, SAML) last named the person an administrator.
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS group_admin text;
       -- Each person's own tags on the projects of their list.
       ALTER TABLE project_opens ADD COLUMN IF NOT EXISTS tags jsonb;
       -- 1.3: invitations, staged before they become share entries.
@@ -296,7 +298,7 @@ export class PgStore implements DataStore {
     return { ...this.rowToUserOnly(r), ...(emails.length ? { emails } : {}) };
   }
   private rowToUserOnly(r: any): User {
-    return { id: r.id, email: r.email, name: r.name, salt: r.salt, hash: r.hash, createdAt: r.created_at, provider: r.provider ?? undefined, subject: r.subject ?? undefined, lastSeenAt: r.last_seen_at ?? undefined, ...(r.email_pending ? { emailPending: r.email_pending } : {}), ...(r.disabled_at ? { disabledAt: r.disabled_at } : {}), ...(r.commit_email ? { commitEmail: r.commit_email } : {}), ...(r.signup_note ? { signupNote: r.signup_note } : {}), ...(r.comment_mail === 'off' ? { commentMail: 'off' as const } : {}), ...(r.tour ? { tour: r.tour } : {}) };
+    return { id: r.id, email: r.email, name: r.name, salt: r.salt, hash: r.hash, createdAt: r.created_at, provider: r.provider ?? undefined, subject: r.subject ?? undefined, lastSeenAt: r.last_seen_at ?? undefined, ...(r.email_pending ? { emailPending: r.email_pending } : {}), ...(r.disabled_at ? { disabledAt: r.disabled_at } : {}), ...(r.commit_email ? { commitEmail: r.commit_email } : {}), ...(r.signup_note ? { signupNote: r.signup_note } : {}), ...(r.comment_mail === 'off' ? { commentMail: 'off' as const } : {}), ...(r.tour ? { tour: r.tour } : {}), ...(r.group_admin ? { groupAdmin: r.group_admin } : {}) };
   }
   // The account and its further addresses together or not at all.
   async createUser(u: User) {
@@ -304,8 +306,8 @@ export class PgStore implements DataStore {
     try {
       await client.query('BEGIN');
       await client.query(
-        `INSERT INTO users(id,email,name,salt,hash,created_at,provider,subject,last_seen_at,email_pending,disabled_at,commit_email,signup_note,comment_mail,tour) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-        [u.id, u.email, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? jsonb(u.emailPending) : null, u.disabledAt ?? null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? jsonb(u.tour) : null],
+        `INSERT INTO users(id,email,name,salt,hash,created_at,provider,subject,last_seen_at,email_pending,disabled_at,commit_email,signup_note,comment_mail,tour,group_admin) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+        [u.id, u.email, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? jsonb(u.emailPending) : null, u.disabledAt ?? null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? jsonb(u.tour) : null, u.groupAdmin ?? null],
       );
       for (const e of u.emails ?? []) {
         await client.query(`INSERT INTO user_emails(user_id,email,added_at,pending) VALUES($1,$2,$3,$4)`, [u.id, e.email, e.addedAt, e.pending ? jsonb(e.pending) : null]);
@@ -337,8 +339,8 @@ export class PgStore implements DataStore {
       const u = change(this.rowToUser(row));
       if (!u) { await client.query('ROLLBACK'); return this.rowToUser(row); }
       await client.query(
-        `UPDATE users SET email=$2,name=$3,salt=$4,hash=$5,created_at=$6,provider=$7,subject=$8,last_seen_at=$9,email_pending=$10,commit_email=$11,signup_note=$12,comment_mail=$13,tour=$14 WHERE id=$1`,
-        [id, u.email, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? jsonb(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? jsonb(u.tour) : null],
+        `UPDATE users SET email=$2,name=$3,salt=$4,hash=$5,created_at=$6,provider=$7,subject=$8,last_seen_at=$9,email_pending=$10,commit_email=$11,signup_note=$12,comment_mail=$13,tour=$14,group_admin=$15 WHERE id=$1`,
+        [id, u.email, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? jsonb(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? jsonb(u.tour) : null, u.groupAdmin ?? null],
       );
       const stored = await read();
       await client.query('COMMIT');

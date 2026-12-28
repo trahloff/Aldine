@@ -276,6 +276,16 @@ async function runSuite(store, label) {
   await store.createUser(toured);
   eq(await store.getUser(toured.id), toured, `${label}: tour roundtrips through createUser/getUser`);
 
+  // ---- groupAdmin: when a directory last named the person an administrator ----
+  await put({ ...(await store.getUser(user.id)), groupAdmin: '2026-12-28T09:00:00.000Z' });
+  eq((await store.getUser(user.id)).groupAdmin, '2026-12-28T09:00:00.000Z', `${label}: updateUser writes groupAdmin`);
+  const { groupAdmin: _noAdmin, ...withoutAdmin } = await store.getUser(user.id);
+  await put(withoutAdmin);
+  check((await store.getUser(user.id)).groupAdmin === undefined, `${label}: updateUser without it clears groupAdmin`);
+  const directed = { id: `ug-${t}`, email: `g-${t}@example.com`, name: 'Gus', salt: 's', hash: '', createdAt: new Date().toISOString(), provider: 'ldap', subject: `ldap:entryuuid:${t}`, groupAdmin: '2026-12-28T09:00:00.000Z' };
+  await store.createUser(directed);
+  eq(await store.getUser(directed.id), directed, `${label}: groupAdmin roundtrips through createUser/getUser`);
+
   // ---- commitEmail: the account's own author address for commits ----
   check((await store.getUser(user.id)).commitEmail === undefined, `${label}: commitEmail absent by default`);
   await put({ ...(await store.getUser(user.id)), commitEmail: 'ada@users.noreply.github.com' });
