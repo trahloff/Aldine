@@ -491,15 +491,23 @@ export function readFile(id: string, branch: string, rel: string): Buffer {
 }
 
 /** `rel` as the disk spells it, which listFiles shows and documents are named
- *  after; what is not there keeps its spelling. */
-export function listedName(id: string, branch: string, rel: string): string {
+ *  after; what is not there keeps its spelling. `folders`, for many names at
+ *  once: what was read of each folder, by nameKey. */
+export function listedName(id: string, branch: string, rel: string, folders = new Map<string, Map<string, string[]>>()): string {
   const norm = hasOtherForms(rel) ? importPath(rel) : null;
   if (!norm) return rel;
   const out: string[] = [];
   for (const seg of norm.split('/')) {
-    let there: string[] = [];
-    try { there = fs.readdirSync(path.join(branchDir(id, branch), ...out)); } catch { /* new from here on */ }
-    out.push(there.includes(seg) ? seg : there.find((e) => nameKey(e) === nameKey(seg)) ?? seg);
+    const key = [branch, ...out].join('\0');
+    let there = folders.get(key);
+    if (!there) {
+      folders.set(key, there = new Map());
+      try {
+        for (const e of fs.readdirSync(path.join(branchDir(id, branch), ...out))) there.set(nameKey(e), [...there.get(nameKey(e)) ?? [], e]);
+      } catch { /* new from here on */ }
+    }
+    const same = there.get(nameKey(seg)) ?? [];
+    out.push(same.includes(seg) ? seg : same[0] ?? seg);
   }
   return out.join('/');
 }

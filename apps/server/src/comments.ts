@@ -228,9 +228,12 @@ export async function attachComment(projectId: string, id: string, file: string,
 }
 
 /** As readers get it: with the quote an old one can lack, and its file as the disk spells it now. */
-const forReader = (projectId: string) => (c: Comment): Comment => {
-  const file = typeof c.file === 'string' ? listedName(projectId, c.branch, c.file) : c.file;
-  return typeof c.anchor.quote === 'string' && file === c.file ? c : { ...c, file, anchor: { ...c.anchor, quote: c.anchor.quote ?? '' } };
+const forReader = (projectId: string) => {
+  const folders: Parameters<typeof listedName>[3] = new Map();
+  return (c: Comment): Comment => {
+    const file = typeof c.file === 'string' ? listedName(projectId, c.branch, c.file, folders) : c.file;
+    return typeof c.anchor.quote === 'string' && file === c.file ? c : { ...c, file, anchor: { ...c.anchor, quote: c.anchor.quote ?? '' } };
+  };
 };
 
 export async function listComments(projectId: string, branch: string): Promise<Comment[]> {

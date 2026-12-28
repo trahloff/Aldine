@@ -10,7 +10,7 @@ import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
 import { NotUtf8Error, hasOtherForms, nameKey, safeJoin, debouncePerKey, importPath, isHiddenPath, overlongName } from './util.js';
 import { replaceFileDurable } from './durable.js';
-import { TEXT_KEY, YJS_DIR, docName, savePath, snapPath, typedPath } from './docFiles.js';
+import { TEXT_KEY, YJS_DIR, docName, inPlace, savePath, snapPath, typedPath } from './docFiles.js';
 import { writeProjectFile } from './projectwrite.js';
 import { mergeBoth, mergeCutOffSave, readSaveRecord, writeSaveRecord } from './unfinishedSaves.js';
 import { beginRewrite, branchesSettled, outlivedRewrite, rewriting } from './rewriting.js';
@@ -635,6 +635,7 @@ function textIn(state: Uint8Array): string {
 export function recoverTyped(project?: string): void {
   let files: string[] = [];
   try { files = fs.readdirSync(YJS_DIR).filter((f) => f.endsWith('.typed')); } catch { return; }
+  const later = new Set<string>();
   for (let f of files) {
     const doc = new Y.Doc();
     try {
@@ -643,6 +644,15 @@ export function recoverTyped(project?: string): void {
       const name = bytes.subarray(0, end).toString();
       const at = parseDocName(name);
       if (at && passOver(at, project)) continue;
+      if (at && !inPlace(name, f)) {
+        // Another form of the name has something pending too, which comes first.
+        if (!fs.existsSync(typedPath(name))) finishSave(name);
+        if (!inPlace(name, f)) {
+          if (!later.has(f)) files.push(f);
+          later.add(f);
+          continue;
+        }
+      }
       f = path.basename(typedPath(name)); // an older one may just have been moved there
       const dir = at && branchDir(at.projectId, at.branch);
       if (at && dir && fs.existsSync(dir)) {
@@ -816,13 +826,19 @@ export function finishSaves(project?: string): void {
   try { files = fs.readdirSync(YJS_DIR); } catch { return; }
   for (const f of files) if (f.endsWith('.saving.tmp') && !project) fs.rmSync(path.join(YJS_DIR, f), { force: true });
   files = files.filter((f) => f.endsWith('.saving'));
+  const later = new Set<string>();
   for (const f of files) {
     const file = path.join(YJS_DIR, f);
     try {
       const rec = readSaveRecord(file);
-      if (!rec || (path.basename(savePath(rec.name)) !== f && fs.existsSync(file))) { fs.rmSync(file, { force: true }); continue; }
-      const at = parseDocName(rec.name);
-      if (at && passOver(at, project)) continue;
+      const at = rec && parseDocName(rec.name);
+      if (!at) { fs.rmSync(file, { force: true }); continue; }
+      if (passOver(at, project)) continue;
+      if (!inPlace(rec.name, f)) { // as in recoverTyped
+        if (!later.has(f)) files.push(f);
+        later.add(f);
+        continue;
+      }
       if (process.env.REDIS_URL && Date.now() - fs.statSync(savePath(rec.name)).mtimeMs < SAVE_UNDER_WAY_MS) { unfinished.set(rec.name, rec.states); continue; }
       finishSave(rec.name);
     } catch (err) { console.error(`[collab] could not finish the save in ${f}: ${(err as Error).message}`); }

@@ -25,7 +25,7 @@ const pull = await import('../src/pull.ts');
 const comments = await import('../src/comments.ts');
 const moved = await import('../src/movedFiles.ts');
 const { snapPath, savePath, typedPath, YJS_DIR } = await import('../src/docFiles.ts');
-const { keepDocState, takeDocState } = await import('../src/keptDocs.ts');
+const { keepDocState, keptPaths, takeDocState } = await import('../src/keptDocs.ts');
 const { writeSaveRecord } = await import('../src/unfinishedSaves.ts');
 const { registerRoutes } = await import('../src/routes.ts');
 const app = Fastify();
@@ -137,7 +137,7 @@ if (process.platform !== 'darwin') {
 
   // ---- the server was killed in a save, or with typing set aside; the file has the other form at the start ----
   for (const older of [false, true]) {
-    // Up to 1.28 each form had files of its own.
+    // Up to 1.29.0 each form had files of its own.
     const own = (n, ext) => (older ? path.join(YJS_DIR, `${sha1(n)}${ext}`) : { '.ybin': snapPath, '.saving': savePath, '.typed': typedPath }[ext](n));
     const state = (s, on) => { const d = new Y.Doc(); if (on) Y.applyUpdate(d, on); d.getText('content').insert(0, s); return Y.encodeStateAsUpdate(d); };
     const what = older ? 'files of an older version' : 'files of this version';
@@ -168,6 +168,113 @@ if (process.platform !== 'darwin') {
       const d = new Y.Doc(); Y.applyUpdate(d, first);
       check(collab.docHasClient(id, 'main', NFC, [...d.store.clients.keys()]), `${what}: the document is known under the other form`);
     }
+  }
+
+  // ---- an older version left files under both forms ----
+  {
+    const old = (n, ext) => path.join(YJS_DIR, `${sha1(n)}${ext}`);
+    const state = (s, on) => { const d = new Y.Doc(); if (on) Y.applyUpdate(d, on); d.getText('content').insert(0, s); return Y.encodeStateAsUpdate(d); };
+    const put = (n, s, secondsAgo) => { fs.writeFileSync(old(n, '.ybin'), s); const t = new Date(Date.now() - secondsAgo * 1000); fs.utimesSync(old(n, '.ybin'), t, t); };
+    const aside = (file, n, s) => fs.writeFileSync(old(file, '.typed'), Buffer.concat([Buffer.from(`${n}\n`), s]));
+    const cutOff = (n, snap) => writeSaveRecord(old(n, '.saving'), { name: n, states: [sha1(snap)], base: Buffer.from(paper) });
+    const start = () => { collab.recoverTyped(); collab.finishSaves(); };
+    const left = (id) => fs.readdirSync(YJS_DIR).filter((f) => [NFC, NFD].some((n) => f.startsWith(sha1(name(id, n))))).sort();
+    const settled = (id) => [`${sha1(name(id, NFC))}.ybin`];
+
+    for (const [listedForm, other] of [[NFC, NFD], [NFD, NFC]]) {
+      for (const [age, otherAge] of [[1000, 0], [0, 1000]]) {
+        const what = `${listedForm === NFC ? 'composed' : 'decomposed'} on the disk, its snapshot the ${age ? 'older' : 'newer'} one`;
+        const id = await project({ [listedForm]: paper });
+        const mine = state(paper);
+        put(name(id, listedForm), mine, age);
+        put(name(id, other), state(paper), otherAge);
+        const d = new Y.Doc(); Y.applyUpdate(d, mine); d.getText('content').insert(0, 'OFFLINE ');
+        eq(await back(id, listedForm, { doc: d, clients: [...d.store.clients.keys()].filter((n) => n !== d.clientID) }, listedForm, what), `OFFLINE ${paper}`, `${what}: an open tab goes on with its document`);
+        eq(left(id), settled(id), `${what}: the other snapshot does not come up again at the next start`);
+      }
+      for (const [age, otherAge] of [[1000, 0], [0, 1000]]) {
+        for (const form of [NFC, NFD]) {
+          const what = `${form === listedForm ? 'the listed' : 'the other'} form, ${age ? 'older' : 'newer'}`;
+          const against = form === NFC ? NFD : NFC;
+          {
+            const id = await project({ [listedForm]: paper });
+            const n = name(id, form), snap = state(paper);
+            put(n, snap, age); put(name(id, against), state(paper), otherAge);
+            aside(n, n, state('TYPED ', snap));
+            start();
+            eq(read(id, listedForm), `TYPED ${paper}`, `typing set aside under ${what}`);
+            eq(left(id), settled(id), `typing set aside under ${what}: nothing is left behind`);
+          }
+          {
+            const id = await project({ [listedForm]: paper });
+            const n = name(id, form), snap = state(`TYPED ${paper}`);
+            put(n, snap, age); put(name(id, against), state(paper), otherAge);
+            cutOff(n, snap);
+            start();
+            eq(read(id, listedForm), `TYPED ${paper}`, `a save cut off under ${what}`);
+            eq(left(id), settled(id), `a save cut off under ${what}: nothing is left behind`);
+          }
+        }
+      }
+      // under both
+      for (const [c, d] of [['typed', 'typed'], ['typed', 'saving'], ['saving', 'typed'], ['saving', 'saving']]) {
+        const what = `${c} under the composed form, ${d} under the other`;
+        const id = await project({ [listedForm]: paper });
+        for (const [form, kind, word] of [[NFC, c, 'ONE '], [NFD, d, 'TWO ']]) {
+          const n = name(id, form), first = state(paper), snap = kind === 'saving' ? state(word, first) : first;
+          put(n, snap, 10);
+          if (kind === 'saving') cutOff(n, snap); else aside(n, n, state(word, first));
+        }
+        start();
+        check([`ONE TWO ${paper}`, `TWO ONE ${paper}`].includes(read(id, listedForm)), `${what}: both are in the file once: ${read(id, listedForm).slice(0, 30)}`);
+        eq(left(id), settled(id), `${what}: nothing is left behind`);
+      }
+      // killed while the files were being brought together
+      {
+        const id = await project({ [listedForm]: paper });
+        const n = name(id, NFD), snap = state(paper);
+        put(name(id, NFC), state(paper), 1000); put(n, snap, 0);
+        aside(name(id, NFC), n, state('TYPED ', snap));
+        start();
+        eq(read(id, listedForm), `TYPED ${paper}`, 'killed halfway: the typing goes with the snapshot it was made on');
+        eq(left(id), settled(id), 'killed halfway: nothing is left behind');
+      }
+    }
+  }
+
+  // ---- kept by an older version for a deleted file ----
+  {
+    const id = await project({});
+    const dir = path.join(tmp, 'meta', 'kept-docs', id, sha1('main'));
+    const older = (f, bytes, at) => {
+      keepDocState(id, 'main', f, new Uint8Array(bytes), { now: at });
+      fs.renameSync(path.join(dir, `${sha1(f.normalize('NFC'))}.ybin`), path.join(dir, `${sha1(f)}.ybin`));
+    };
+    older(NFD, [1], Date.now());
+    eq(keptPaths(id, 'main'), [NFD], 'a state under the decomposed name is listed');
+    eq([...takeDocState(id, 'main', NFC) ?? []], [1], 'and found by either form');
+    eq(keptPaths(id, 'main'), [], 'once');
+    older(NFD, [1], Date.now() - 1000);
+    keepDocState(id, 'main', NFC, new Uint8Array([2]));
+    eq(keptPaths(id, 'main'), [NFC], 'a newer one replaces it');
+    eq([...takeDocState(id, 'main', NFD) ?? []], [2], 'and is the one that comes back');
+  }
+
+  // ---- many comments in a large folder ----
+  {
+    const files = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`${FD}/Lo\u0308sung-${i}.tex`, 'x\n']));
+    const id = await project(files);
+    for (const f of Object.keys(files)) await comments.addComment(id, { branch: 'main', file: f.normalize('NFC'), author: 'Kim', body: 'Hm.', anchor: { from: 0, to: 1, quote: 'x' } });
+    const { readdirSync } = fs;
+    let reads = 0;
+    fs.readdirSync = (p, ...a) => { if (String(p).normalize('NFC').endsWith(`/${FC}`)) reads++; return readdirSync(p, ...a); };
+    try {
+      for (const list of [comments.listComments, comments.threadsOn]) {
+        reads = 0;
+        eq((await list(id, 'main')).map((c) => c.file).sort(), Object.keys(files).sort(), 'each comment is on the file as it is listed');
+        eq(reads, 1, 'and the folder is read once for all of them');
+      }
+    } finally { fs.readdirSync = readdirSync; }
   }
 
   // ---- deleted, and brought back by git ----

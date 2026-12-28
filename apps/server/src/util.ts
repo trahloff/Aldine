@@ -29,6 +29,8 @@ export function below(p: string, dir: string): string | null {
 }
 /** Whether `rel` may be spelled in more than one way on this system. */
 export const hasOtherForms = (rel: string): boolean => process.platform === 'darwin' && /[^\0-\x7f]/.test(rel);
+/** `rel` in each form an older version may have stored something under. */
+export const formsOf = (rel: string): string[] => (hasOtherForms(rel) ? [...new Set([nameKey(rel), rel, rel.normalize('NFD')])] : [rel]);
 
 
 export const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,80}$/;
