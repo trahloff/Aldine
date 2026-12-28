@@ -23,7 +23,11 @@ eq(decode(bson(doc)), { ...doc, _id: id.hex, at: new Date(1e12), bin: Buffer.fro
 eq(peek(bson(doc), ['n']), { n: 7 }, 'peek reads the fields asked for');
 check(!('s' in decode(bson({ a: { s: 'secret' }, s: 'secret' }), new Set(['s'])).a), 'a dropped field is not read, at any depth');
 eq(Object.keys(decode(bson({ ['__proto__x']: 1 }))), ['__proto__x'], 'names are only names');
-check(Object.getPrototypeOf(decode(bson(JSON.parse('{"__proto__":{"evil":true}}')))) === null, '__proto__ is a field, not a prototype');
+{
+  const evil = decode(bson(JSON.parse('{"__proto__":{"evil":true},"toString":"x","valueOf":1}')));
+  eq([evil.evil, 'evil' in evil, evil.__proto__.evil, evil.hasOwnProperty], [undefined, false, true, undefined], '__proto__ is a field, not a prototype');
+  eq([String(evil), [evil].join(), Number(evil)], ['', '', 0], 'a document in place of a word is no word, and no error');
+}
 for (const [what, b] of [
   ['a length past the end', (() => { const x = bson({ s: 'abc' }); x.writeInt32LE(9999, 7); return x; })()],
   ['a negative length', (() => { const x = bson({ s: 'abc' }); x.writeInt32LE(-5, 7); return x; })()],
@@ -121,14 +125,14 @@ eq(['Submitted to Journal', 'submitted to journal', '--force', 'v1.0', '../..', 
       return true;
     } };
     await writeHistory(src, project, people, sink, { after: -1, labels: project.labels, takenTags: new Set(), continues: false });
-    return { log, review: project.review('main') };
+    return { log, review: await project.review('main') };
   };
   const w = await written(paper.id);
   eq(w.log, ['Ann A | 1-1', 'Ann A | 2-3 | Bob B', 'Bob B | 4-5', 'tag With-the-draft-gone', 'Ann A | 6-6'], 'versions that changed no file keep their author, and a label its own version');
   eq((await written(none.id)).log, ['Bob B | 1-2'], 'a file added and deleted again is still in the history');
   eq([w.review.threads.map((c) => [c.anchor.quote, c.suggestion]), w.review.counts.insertions, w.review.counts.deletions], [[['new text', 'years']], 1, 1], 'a deletion right before an insertion is used once');
   eq(w.review.threads.map((c) => c.tracked), [{ kind: 'replace' }], 'and marked as a change that is in the text');
-  const bare = readProject(src, emptied.id, people).review('main');
+  const bare = await readProject(src, emptied.id, people).review('main');
   eq([bare.threads.map((c) => [c.anchor.from, c.anchor.to, c.anchor.quote, c.suggestion, c.tracked.kind]), bare.kept.length], [[[0, 0, '', 'All of it', 'delete']], 0], 'a deletion in an emptied file stands on the empty file');
   d.close();
 }
@@ -178,6 +182,28 @@ eq(['Submitted to Journal', 'submitted to journal', '--force', 'v1.0', '../..', 
   const notes = (await told(away.id)).notes.map((n) => n.text);
   check(notes.includes('Version 1 of the history cannot be read: their file is missing from Overleaf\'s data folder.') && notes.some((n) => n.endsWith('The people the project is shared with can open it.')), `a history file that is gone: ${notes}`);
   d.close();
+}
+
+// ---- positions in a text with other line ends, and what is worked out for many changes at once ----
+{
+  const { lines, review } = await import('../src/overleaf/review.ts');
+  let seed = 7;
+  const rnd = (n) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+  for (let run = 0; run < 300; run++) {
+    const raw = Array.from({ length: rnd(12) }, () => ['a', '\r', '\n', '\r\n', 'bc'][rnd(5)]).join('');
+    const { text, at } = lines(raw);
+    const lf = (s) => s.replace(/\r\n?/g, '\n');
+    eq([text, ...Array.from({ length: raw.length + 1 }, (_, p) => at(p))], [lf(raw), ...Array.from({ length: raw.length + 1 }, (_, p) => lf(raw.slice(0, p)).length)], `positions in ${JSON.stringify(raw)}`);
+  }
+  const text = 'one two three four five six seven';
+  const change = (id, op, user) => ({ id, op, metadata: { user_id: user, ts: new Date(1e12) } });
+  const r = await review('s', 'p', 'main', [{ path: 'a.tex', doc: { id: 'd', lines: [text], deleted: false, name: 'a.tex', ranges: { changes: [
+    change('1', { i: 'two', p: 4 }, 'u'), change('2', { i: ' three', p: 7 }, 'v'), change('3', { d: 'zwei', p: 7 }, 'u'),
+    change('4', { d: 'vier', p: 14 }, 'w'), change('5', { i: 'four', p: 14 }, 'u'), change('6', { d: 'x ', p: 8 }, 'w'),
+  ] } } }], [], (id) => ({ name: id }));
+  eq(r.threads.map((c) => [c.author, c.tracked.kind, c.anchor.quote, c.suggestion]).sort(), [
+    ['u', 'insert', 'four', ''], ['u', 'replace', 'two', 'zwei'], ['v', 'insert', ' three', ''], ['w', 'delete', 'two ', 'two x '], ['w', 'delete', 'three ', 'three vier'],
+  ].sort(), 'only the same person\'s deletion beside an insertion is one replacement with it');
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

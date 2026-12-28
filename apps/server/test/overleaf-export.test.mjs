@@ -30,6 +30,7 @@ const work = o.project(ada, 'Paper: one/two', { docs: { 'thesis.tex': DOC, 'a.te
 const thread = o.thread(work.id, [[ben, 'Is this right?', '2023-05-01T10:00:00.000Z'], [ada, 'Yes.', '2023-05-01T11:00:00.000Z']]);
 work.doc('thesis.tex').ranges = { comments: [{ id: thread.thread_id, op: { c: 'Hello', p: DOC.indexOf('Hello'), t: thread.thread_id } }], changes: [{ id: 'c1', op: { d: 'gone ', p: DOC.indexOf('Hello') }, metadata: { user_id: ada, ts: new Date('2023-05-01T12:00:00Z') } }] };
 o.project(ben, 'Same', { docs: { 'main.tex': 'x' } });
+o.project(ben, '论'.repeat(200), { docs: { 'main.tex': 'x' } }); // more bytes than a file name may have
 o.dump();
 eq(run('overleaf-import', 'move', '--from', o.dir).code, 0, 'moved');
 
@@ -51,12 +52,12 @@ const out = path.join(tmp, 'out');
 fs.mkdirSync(out);
 const r = run('overleaf-export', '--to', out);
 eq(r.code, 0, r.err);
-check(/3 projects,/.test(r.out) && /1 changed or made in Aldine/.test(r.out) && /2 as they came/.test(r.out), r.out);
+check(/4 projects,/.test(r.out) && /1 changed or made in Aldine/.test(r.out) && /3 as they came/.test(r.out), r.out);
 const after = snapshot(tmp);
 eq(Object.fromEntries(Object.entries(after).filter(([f]) => !f.startsWith('out/'))), before, 'nothing in Aldine or in the export of Overleaf changed');
 
 const top = path.join(out, fs.readdirSync(out)[0]);
-eq(fs.readdirSync(top, { recursive: true }).filter((f) => !fs.statSync(path.join(top, f)).isDirectory()).sort(), ['changed/ada@example.org/Paper_ one_two.zip', 'comments.csv', 'projects.csv', 'stays-behind.csv', 'unchanged/ada@example.org/Same.zip', 'unchanged/ben@example.org/Same.zip'], 'a ZIP for each project, by owner');
+eq(fs.readdirSync(top, { recursive: true }).filter((f) => !fs.statSync(path.join(top, f)).isDirectory()).sort(), ['changed/ada@example.org/Paper_ one_two.zip', 'comments.csv', 'projects.csv', 'stays-behind.csv', 'unchanged/ada@example.org/Same.zip', 'unchanged/ben@example.org/Same.zip', `unchanged/ben@example.org/${'论'.repeat(50)}.zip`], 'a ZIP for each project, by owner');
 const zip = unzip(fs.readFileSync(path.join(top, 'changed/ada@example.org/Paper_ one_two.zip')));
 eq(Object.keys(zip).sort(), ['.latexmkrc', '_constructor', '_odd_name.tex', 'a.tex', 'chapters/b.tex', 'emoji.tex', 'fig/plot.png', 'latin.tex', 'thesis.tex'].map((f) => `project/${f}`).sort(), 'the files as Overleaf takes them');
 eq([zip['project/chapters/b.tex'].toString(), [...zip['project/fig/plot.png']], [...zip['project/latin.tex']]], ['B changed', [0x89, 0x50, 0, 255], [0x63, 0x61, 0x66, 0xe9]], 'with the work done here, byte for byte');
@@ -68,7 +69,7 @@ check(row.includes('Set the main document to thesis.tex; Overleaf takes a.tex.')
 for (const s of ['1 file that Overleaf leaves out of an upload: refs.bbl', '2 file names that Overleaf refuses:', '1 text file that Overleaf does not open in its editor: emoji.tex', '1 text file that is not UTF-8: latin.tex', '1 comment', '1 open tracked change', '1 person']) check(csv('stays-behind.csv').includes(s), `${s} in ${csv('stays-behind.csv')}`);
 check(/"thesis\.tex","3","Hello","Ben Bitdiddle","2023-05-01T10:00:00\.000Z","comment","open","Is this right\?"/.test(csv('comments.csv')) && csv('comments.csv').includes('"reply","open","Yes."'), `the comments to read: ${csv('comments.csv')}`);
 
-eq(run('overleaf-export', '--to', out, '--owner', 'Ben@example.org').out.split(' ')[0], '1', 'one person\'s projects only');
+eq(run('overleaf-export', '--to', out, '--owner', 'Ben@example.org').out.split(' ')[0], '2', 'one person\'s projects only');
 put('thesis.tex', '\\documentclass{article}\\title{Done 🎓}');
 run('overleaf-export', '--to', out, '--owner', 'ada@example.org');
 const last = fs.readdirSync(out).map((d) => path.join(out, d)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
