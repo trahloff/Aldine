@@ -570,3 +570,25 @@ test('Accept on the card in the text does not leave a begun reply behind', async
     expect(await (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text()).toBe(text);
   } finally { await cleanup(request, id); }
 });
+
+test('Reopen shows the card where it is among the open ones', async ({ page, request }) => {
+  const id = await createProject(request, 'Reopen Far Down');
+  try {
+    const text = Array.from({ length: 30 }, (_, i) => `Sentence number ${i + 10} of it.`).join('\n\n');
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: text } });
+    const ids: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      const quote = `number ${i + 10}`, from = text.indexOf(quote);
+      ids.push((await (await request.post(`/api/projects/${id}/comments`, { data: { branch: 'main', file: 'main.tex', anchor: { from, to: from + quote.length, quote }, body: `About ${quote}`, author: 'Bea' } })).json()).id);
+    }
+    await request.post(`/api/projects/${id}/comments/${ids[0]}/resolve`, { data: { resolved: true } });
+    await openProject(page, id);
+    await page.getByTestId('tab-review').click();
+    await expect(page.getByTestId('review-panel')).toContainText('Resolved (1)');
+    const card = page.getByTestId(`comment-${ids[0]}`);
+    await page.getByTestId(`resolve-${ids[0]}`).click(); // the last card of the list
+    await expect(page.getByTestId(`resolve-${ids[0]}`)).toHaveText('Resolve');
+    await expect(card).toBeFocused();
+    await expect(card).toBeInViewport({ ratio: 0.9 });
+  } finally { await cleanup(request, id); }
+});

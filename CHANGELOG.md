@@ -220,6 +220,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- After **Reopen** the list of comments scrolls to the card, which moves back
+  among the open ones. The focus could be on a card off the screen.
 - Accept no longer leaves a reply behind. With text in the reply box the button
   says **Reply and accept**: the reply goes first, and if it cannot be saved
   the suggestion stays open. Accept on a suggestion's card in the text says so

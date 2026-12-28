@@ -331,18 +331,19 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
   useEffect(() => {
     if (!resolvedFrom) return;
     setResolvedFrom(null);
-    if (!focusNextOpen(resolvedFrom.id, resolvedFrom.order)) setRefocus(resolvedFrom.id);
+    if (!focusNextOpen(resolvedFrom.id, resolvedFrom.order)) setRefocus({ id: resolvedFrom.id, moved: true });
   }, [resolvedFrom]); // eslint-disable-line react-hooks/exhaustive-deps
   const [said, setSaid] = useState('');
   /** The button pressed went with the options, or came back without them: focus goes on within the card. */
-  const [refocus, setRefocus] = useState<string | null>(null);
+  const [refocus, setRefocus] = useState<{ id: string; /** The card went to another place in the list. */ moved?: true } | null>(null);
   useEffect(() => {
     if (!refocus) return;
     setRefocus(null);
-    const el = listRef.current?.querySelector<HTMLElement>(`[data-comment-card="${CSS.escape(refocus)}"]`);
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-comment-card="${CSS.escape(refocus.id)}"]`);
     const at = document.activeElement;
     if (!el || (at && at !== document.body && !el.contains(at))) return;
     (el.querySelector<HTMLElement>('[data-refocus]') ?? el).focus({ preventScroll: true });
+    if (refocus.moved) el.scrollIntoView({ block: 'nearest' });
   }, [refocus]);
 
   // A thread's fold never grows while the project is open: a reply that arrives
@@ -412,7 +413,7 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
           canDecide={canDecide && !readOnly && !!onDecide}
           blocked="Someone with edit access decides this."
           changing={!!changing[c.id]}
-          onChanging={(on) => { setChanging((x) => ({ ...x, [c.id]: on })); setRefocus(c.id); }}
+          onChanging={(on) => { setChanging((x) => ({ ...x, [c.id]: on })); setRefocus({ id: c.id }); }}
           onDecide={async (x, choice) => {
             await onDecide!(x, choice);
             setSaid(`Decided: ${choice.text ?? x.decision!.options[choice.option!].label}.`);
@@ -457,12 +458,12 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
       {!readOnly && <div className="review__actions">
         {d ? (
           <>
-            {d.answer && canDecide && !changing[c.id] && !draftOf(c) && <button className="btn btn--text btn--small" data-refocus data-testid={`decision-change-${c.id}`} onClick={() => { setChanging((x) => ({ ...x, [c.id]: true })); setRefocus(c.id); }}>Change decision</button>}
-            {!d.answer && c.resolved && mayClose && <button className="btn btn--text btn--small" data-testid={`resolve-${c.id}`} onClick={() => onResolve(c, false)}>Reopen</button>}
+            {d.answer && canDecide && !changing[c.id] && !draftOf(c) && <button className="btn btn--text btn--small" data-refocus data-testid={`decision-change-${c.id}`} onClick={() => { setChanging((x) => ({ ...x, [c.id]: true })); setRefocus({ id: c.id }); }}>Change decision</button>}
+            {!d.answer && c.resolved && mayClose && <button className="btn btn--text btn--small" data-testid={`resolve-${c.id}`} onClick={() => void onResolve(c, false).then((done) => { if (done) setRefocus({ id: c.id, moved: true }); })}>Reopen</button>}
             {!c.resolved && !replying[c.id] && <button className="btn btn--text btn--small" data-testid={`decision-reply-${c.id}`} onClick={() => { replyTo.current = c.id; setReplying((x) => ({ ...x, [c.id]: true })); }}>Reply</button>}
             <span />
           </>
-        ) : <ResolveButton {...reply} onResolve={onResolve} onDone={(done) => { if (done) setResolvedFrom({ id: c.id, order: [...decisions, ...open].map((x) => x.id) }); else setRefocus(c.id); }} />}
+        ) : <ResolveButton {...reply} onResolve={onResolve} onDone={(done) => { if (done) setResolvedFrom({ id: c.id, order: [...decisions, ...open].map((x) => x.id) }); else setRefocus({ id: c.id, moved: true }); }} />}
         {more().length > 0 && (
           <MenuButton className="btn btn--ghost btn--small btn--icon" label="Thread actions" ariaLabel="More actions for this thread" tip="More" placement="bottom-end" testId={`thread-more-${c.id}`} menuTestId={`thread-more-${c.id}-menu`} items={more}>
             <IconEllipsis />
