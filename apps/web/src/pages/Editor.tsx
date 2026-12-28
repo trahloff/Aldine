@@ -1167,12 +1167,18 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     else return;
     toast(`Connected your ${remoteDescriptor(r.provider).label} account`, 'ok');
   };
-  const applyDeepLink = (p: ProjectDetail, f: TreeEntry[]) => {
+  /** The name the linked file has now, when the link has an earlier one; null otherwise. */
+  const linkedFileNow = async (f: TreeEntry[]): Promise<string | null> => {
+    const norm = normalizeDeepLinkPath(deepLinkRef.current?.file ?? '');
+    if (!norm || f.some((e) => e.type === 'file' && e.path === norm)) return null;
+    return whereIs(id, branch, norm).then((w) => w.now, () => null);
+  };
+  const applyDeepLink = (p: ProjectDetail, f: TreeEntry[], now: string | null) => {
     const dl = deepLinkRef.current;
     if (!dl) return;
     deepLinkRef.current = null;
     const norm = normalizeDeepLinkPath(dl.file);
-    const match = resolveDeepLinkFile(f, norm);
+    const match = resolveDeepLinkFile(f, norm, now);
     const target = match && 'path' in match ? match.path : null;
     if (norm && !target) {
       toast(match && 'ambiguous' in match
@@ -1251,6 +1257,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       setListing(false);
       setListError(null);
       const f = await loadFiles(listed);
+      const linkedNow = await linkedFileNow(f);
+      if (over) return;
       const last = lastOpenFile(id, branch);
       const first = (last && f.find((e) => e.type === 'file' && e.path === last)) || f.find((e) => e.path === p.rootFile) || f.find((e) => e.type === 'file' && e.path.endsWith('.tex')) || f.find((e) => isUserFile(e) && !e.binary);
       setActiveFile((cur) => (cur && f.some((e) => e.path === cur) ? cur : first?.path || null));
@@ -1261,7 +1269,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         requestAnimationFrame(() => focus(40));
       }
       if (!first && window.matchMedia(PHONE).matches) setSidebarHidden(false);
-      applyDeepLink(p, f);
+      applyDeepLink(p, f, linkedNow);
       applyReopen(p);
       setFilesLoaded(true);
       // One nudge per browser, on the first unlinked project opened: work on

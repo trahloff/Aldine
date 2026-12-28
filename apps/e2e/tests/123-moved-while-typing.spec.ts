@@ -445,3 +445,21 @@ test('a double-click in a PDF from before a rename opens the renamed file, and f
     await opened(page, 'main.tex');
   } finally { await cleanup(request, id); }
 });
+
+test('a link with a name the file had before opens it under its new one, at the line', async ({ page, request }) => {
+  const id = await createProject(request, 'Old Link');
+  try {
+    await put(request, id, 'sections/methods.tex', SECTION);
+    // the trap: another file whose path ends the same
+    await put(request, id, 'methods.tex', 'Wrong file.\n');
+    await rename(request, id, 'sections/methods.tex', 'sections/approach.tex');
+    await rename(request, id, 'sections', 'parts');
+    await page.goto(`/p/${id}?file=sections/methods.tex&line=${SECTION.split('\n').indexOf('HERE') + 1}`);
+    await opened(page, 'parts/approach.tex');
+    await expect(page.locator('.cm-line', { hasText: /^HERE$/ })).toBeVisible();
+    await expect(page.locator('.toast', { hasText: 'is not in this project' })).toHaveCount(0);
+    await remove(request, id, 'parts/approach.tex');
+    await page.goto(`/p/${id}?file=parts/approach.tex`);
+    await expect(page.locator('.toast')).toContainText('"parts/approach.tex" is not in this project');
+  } finally { await cleanup(request, id); }
+});

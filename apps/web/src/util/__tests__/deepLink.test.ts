@@ -34,6 +34,10 @@ describe('resolveDeepLinkFile', () => {
   it('reports an ambiguous suffix instead of picking the first hit', () => {
     expect(resolveDeepLinkFile(tree, 'intro.tex')).toEqual({ ambiguous: ['notes/intro.tex', 'a/intro.tex'] });
   });
+  it('goes to the name the file has now, before a file whose path only ends the same', () => {
+    expect(resolveDeepLinkFile(tree, 'thesis/b/chapter.tex', 'notes/intro.tex')).toEqual({ path: 'notes/intro.tex' });
+    expect(resolveDeepLinkFile(tree, 'missing/chapter.tex', 'gone.tex')).toBeNull();
+  });
   it('is null for a missing file or an empty path', () => {
     expect(resolveDeepLinkFile(tree, 'missing/chapter.tex')).toBeNull();
     expect(resolveDeepLinkFile(tree, '')).toBeNull();
