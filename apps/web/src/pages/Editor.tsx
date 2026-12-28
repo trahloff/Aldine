@@ -2625,10 +2625,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (first) toast(`${movedSentence(first.from, first.to, first.w, isMine(first.w))}${told.length > 1 ? `, and ${told.length - 1} more open ${told.length === 2 ? 'file' : 'files'}` : ''}`, 'info', { key: 'file-moved' });
     // The main document moves with its file or folder, and is another one after a deletion.
     if (went.length && mainRef.current && !f.some((e) => e.path === mainRef.current)) void loadProject();
+    const goneText = (w: Went) => {
+      const nearby = [...removedNearby.current].some(([p, at]) => Date.now() - at < 30_000 && within(w.path, p));
+      return goneSentence(w.path, branch, w, nearby || isMine(w));
+    };
+    // Their tabs close; the open file's text stays, with a line of its own.
+    const closed = went.filter((w) => w.now === null && w.path !== open && openTabsRef.current.includes(w.path));
+    if (closed.length) toast(`${goneText(closed[0]).replace(/\.$/, '')}${closed.length > 1 ? `, and ${closed.length - 1} more open ${closed.length === 2 ? 'file is' : 'files are'} gone` : ''}`, 'info', { key: 'tabs-closed' });
     const lost = went.find((w) => w.path === open && w.now === null);
     if (!lost || !open) return;
-    const nearby = [...removedNearby.current].some(([p, at]) => Date.now() - at < 30_000 && within(open, p));
-    const text = goneSentence(open, branch, lost, nearby || isMine(lost));
+    const text = goneText(lost);
     const doc = shownDoc(`${id}::${branch}::${open}`);
     if (doc) {
       doc.pause();

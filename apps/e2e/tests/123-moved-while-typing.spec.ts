@@ -463,3 +463,25 @@ test('a link with a name the file had before opens it under its new one, at the 
     await expect(page.locator('.toast')).toContainText('"parts/approach.tex" is not in this project');
   } finally { await cleanup(request, id); }
 });
+
+test('files deleted while they are open in background tabs: their tabs close, and a message says who did it', async ({ page, request }) => {
+  const id = await createProject(request, 'Background Tab');
+  try {
+    await put(request, id, 'sections/a.tex', 'One.\n');
+    await put(request, id, 'sections/b.tex', 'Two.\n');
+    await put(request, id, 'c.tex', 'Three.\n');
+    await openProject(page, id);
+    await page.getByTestId('dir-sections').click();
+    for (const [file, path] of [['a.tex', 'sections/a.tex'], ['b.tex', 'sections/b.tex'], ['c.tex', 'c.tex'], ['main.tex', 'main.tex']]) {
+      await page.getByTestId('file-tree').getByText(file, { exact: true }).click();
+      await opened(page, path);
+    }
+    await remove(request, id, 'c.tex');
+    await expect(page.locator('.toast', { hasText: 'Dovran deleted c.tex' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /c\.tex/ })).toHaveCount(0);
+    await remove(request, id, 'sections');
+    await expect(page.locator('.toast', { hasText: /Dovran deleted sections\/[ab]\.tex, and 1 more open file is gone/ })).toBeVisible();
+    await opened(page, 'main.tex');
+    await expect(page.getByTestId('deleted-file-banner')).toHaveCount(0);
+  } finally { await cleanup(request, id); }
+});

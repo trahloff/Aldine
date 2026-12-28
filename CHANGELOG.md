@@ -220,6 +220,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- When someone deletes a file you have open in another tab of the editor, a
+  message says who deleted which file. The tab closed without a word.
 - A link to a file that was renamed or moved since opens the file under its new
   name. It said that the file is not in the project.
 - While the typesetting service does not answer, the last PDF stays on screen,
