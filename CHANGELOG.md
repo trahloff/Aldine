@@ -15,10 +15,24 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   typed right against it, it stays and Aldine says so. With accounts, only the
   person who accepted a suggestion can undo it, until they close or reload the
   page.
+- When someone leaves: `ALDINE_SESSION_MAX_DAYS` and `ALDINE_SESSION_IDLE_DAYS`
+  set how long a sign-in lasts (still 90 and 30 days unless you change them), and
+  with `ALDINE_TOKENS_NEED_SIGNIN_DAYS` access tokens and assistants stop once
+  their owner has not signed in for that long, until they do. On `/admin`,
+  **Manage → Sign out everywhere** ends a person's sessions, and their tokens if
+  you want, without locking the account. **Disable account** locks it, as before
+  ([deploy/README.md](deploy/README.md#when-someone-leaves)).
 - A comment whose text was deleted can be put on other words: select them and
   press **Attach to the selected words** on its card. The card keeps the words
   it was first made on. A suggestion moved this way is neither shown as an edit
   nor applied there.
+- `ALDINE_SECRETS_KEY` encrypts the keys people leave for Zotero, GitHub, GitLab,
+  Gitea and Forgejo in the datastore, and so in backups. Keys already stored are
+  encrypted at the next start. Without the setting everything works as before,
+  and the log and `/admin` say how many keys are stored readable. If the value is
+  lost, Aldine still starts, says which keys it cannot read, and people connect
+  again ([deploy/README.md](deploy/README.md#keys-of-outside-services)). To go
+  back to an earlier release, make the keys readable first, as described there.
 - **Move to…** in the menu of a file or folder moves it without dragging, also
   by keyboard and on a phone. It lists the project's folders and the top
   level, and offers Undo.
@@ -176,6 +190,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - `ALDINE_ACCESSIBILITY_URL` links your accessibility statement beside the
   privacy policy, legal notice and terms. Public bodies in the EU have to
   publish one.
+- The server log has a line for each sign-in, refused sign-in, sign-out and
+  change of password, with the reason of a refusal. It names the account by its
+  id, which **Manage** on `/admin` now shows, and the address of the network and
+  not of the person (`ALDINE_SIGNIN_LOG_ADDRESS`: `short`, `full` or `none`).
+  An address without an account is not written down, nor is any secret
+  ([deploy/README.md](deploy/README.md#the-sign-in-log), also on how long the
+  lines stay).
 
 ### Changed
 - Someone who can view or review a project, and not edit it, starts on the PDF
@@ -223,6 +244,42 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- Papers that load `thmtools` or `thm-restate` and let two kinds of theorem
+  share one counter, as `\newtheorem{claim}[theorem]{Claim}` does, typeset
+  without "Command \c@claim already defined" again. LaTeX of June 2026 brought
+  the error. Numbers and names in the PDF stay as they were.
+- `\cref` names theorems again. With `amsthm`, a reference to a claim, a
+  conjecture or any other theorem that `cleveref` has no name of its own for
+  printed "?? 1" instead of "claim 1", with only a warning. This too came with
+  LaTeX of June 2026. A name set with `\crefname` is used as before, and
+  several claims in one `\cref` still need one: `cleveref` makes no plurals.
+- `\bibliography{./refs}`, `\bibliographystyle{./bst/style}` and names that
+  begin with `../` work: BibTeX looked for them in the output folder, so the
+  references stayed "?".
+- **Typeset with XeLaTeX and a font that has these characters** changed only
+  the engine when the main file was not open and had to load first. It now
+  changes the preamble too.
+- Settings in `.env` that `deploy/docker-compose.full.yml` dropped without a
+  word now reach the server: every setting `deploy/README.md` and `docs/` offer
+  for `.env`, about 60 more than before. Among them are `ALDINE_ADMIN_EMAILS`,
+  `ALDINE_TRASH_DAYS`, `OIDC_LOGOUT`, `ALDINE_REFERENCE_CHECK`,
+  `ALDINE_AVATARS`, `ALDINE_ALLOWED_ORIGINS`, `ALDINE_PRIVATE_GIT_HOSTS`,
+  `ALDINE_SUPPORT`, the quotas and the rate limits. **Look through your `.env`
+  before you update:** a line that did nothing until now takes effect. One needs
+  care: with `ALDINE_ATTESTATION_SECRET`, marks and sign-offs made without it
+  stop counting, so take the line out if you want to keep them. The runner's
+  overlay passes on its limits too, and a test keeps the docs, the code and the
+  compose files together.
+- While the typesetting service does not answer, the last PDF stays on screen,
+  with a note that it is out of date and **Try again**. It went away.
+- The note over the PDF no longer tells a guest that it is being typeset again
+  or which key to press.
+- A right click in the PDF no longer makes **Comment** forget the words you
+  selected there.
+- **Show**, after you add a comment or a suggestion with the sidebar closed,
+  goes to the new thread and marks it, instead of opening the top of the list.
+- An assistant's edit above the part you are reading no longer moves the text
+  under your eyes, in source and in Visual.
 - After the typesetting service was stopped in the middle of a run, the note
   over the PDF no longer calls the pages of that run the last successful
   typeset. It says they are from an earlier one.
@@ -235,19 +292,6 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   edit.
 - In Visual, the focus stays in a table after you add a row or column by
   keyboard on a slow computer.
-- **Typeset with XeLaTeX and a font that has these characters** changed only
-  the engine when the main file was not open and had to load first. It now
-  changes the preamble too.
-- While the typesetting service does not answer, the last PDF stays on screen,
-  with a note that it is out of date and **Try again**. It went away.
-- The note over the PDF no longer tells a guest that it is being typeset again
-  or which key to press.
-- A right click in the PDF no longer makes **Comment** forget the words you
-  selected there.
-- **Show**, after you add a comment or a suggestion with the sidebar closed,
-  goes to the new thread and marks it, instead of opening the top of the list.
-- An assistant's edit above the part you are reading no longer moves the text
-  under your eyes, in source and in Visual.
 - In **Rename**, `/name` moves a file to the top level and a name with a slash
   at the end moves it into that folder. Before, `/name` closed the field and
   did nothing.

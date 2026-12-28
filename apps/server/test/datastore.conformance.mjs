@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { Vault, resealStore, sealed } from '../src/db/vault.ts';
 import { check, eq, throws } from './assert.mjs';
 import { firstExpiry, renewIfDue } from '../src/sessions.ts';
 
@@ -1065,6 +1066,22 @@ async function runSuite(store, label) {
   const cAlias = await store.getConnection(user.id, 'github');
   cAlias.token = 'TAMPERED';
   eq((await store.getConnection(user.id, 'github')).token, 'secret', `${label}: getConnection result is a copy`);
+  eq((await store.listConnections()).filter((c) => c.userId === user.id), [{ userId: user.id, provider: 'github', data: conn }], `${label}: listConnections`);
+  // Keys at rest (vault.ts): through the wrapper as before, sealed underneath.
+  const vault = new Vault({ ALDINE_SECRETS_KEY: 'k'.repeat(40) });
+  const wrapped = sealed(store, vault);
+  await resealStore(store, vault);
+  check((await store.getConnection(user.id, 'github')).token.startsWith('enc:v1:'), `${label}: resealStore seals what was readable`);
+  eq(await wrapped.getConnection(user.id, 'github'), conn, `${label}: and the wrapper opens it`);
+  eq((await resealStore(store, vault)).changed, 0, `${label}: once`);
+  const zid = `z${Date.now().toString(36)}`;
+  await wrapped.writeMeta({ id: zid, name: 'Z', rootFile: 'main.tex', engine: 'pdf', createdAt: new Date().toISOString(), zotero: { apiKey: 'zkey', userId: 1, libraryPrefix: 'users/1', bibFile: 'z.bib' } });
+  await wrapped.updateMeta(zid, (m) => ({ ...m, name: `${m.name}-${m.zotero.apiKey}` }));
+  eq([(await wrapped.readMeta(zid)).name, (await wrapped.readMeta(zid)).zotero.apiKey, (await store.readMeta(zid)).zotero.apiKey.startsWith('enc:v1:')], ['Z-zkey', 'zkey', true], `${label}: a project's Zotero key likewise, inside an update too`);
+  check((await wrapped.listMeta()).some((m) => m.id === zid && m.zotero.apiKey === 'zkey'), `${label}: and in the list`);
+  await wrapped.deleteMeta(zid);
+  await store.dropFreed();
+  await store.setConnection(user.id, 'github', conn);
   await store.deleteConnection(user.id, 'github');
   check((await store.getConnection(user.id, 'github')) === null, `${label}: deleteConnection`);
 

@@ -13,7 +13,7 @@ import { overStorage, signsInWith } from '../util/adminAccounts';
  * why an action is not offered.
  */
 
-type View = 'main' | 'disable' | 'enable' | 'approve' | 'confirm-email' | 'reset' | 'reset-done' | 'delete';
+type View = 'main' | 'sign-out' | 'disable' | 'enable' | 'approve' | 'confirm-email' | 'reset' | 'reset-done' | 'delete';
 
 interface Props {
   user: AdminUserRow;
@@ -27,6 +27,8 @@ interface Props {
   passwordAuth: boolean;
   onChanged(row: AdminUserRow): void;
   onDeleted(message: string): void;
+  /** Done with nothing left to show here: closes the dialog and says so on the page. */
+  onNotice(message: string): void;
   onClose(): void;
 }
 
@@ -34,7 +36,7 @@ const errorText = (err: unknown) => (err instanceof ApiError ? err.message : 'So
 
 const since = (iso: string) => dateTime(iso);
 
-export default function AdminAccountDialog({ user, accounts, meId, admins, sendsEmail, passwordAuth, onChanged, onDeleted, onClose }: Props) {
+export default function AdminAccountDialog({ user, accounts, meId, admins, sendsEmail, passwordAuth, onChanged, onDeleted, onNotice, onClose }: Props) {
   const [view, setView] = useState<View>('main');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -128,6 +130,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
 
   const resetLink = view === 'reset-done' && reset?.link ? new URL(reset.link, window.location.origin).toString() : null;
   const title = view === 'disable' ? `Disable ${user.name}?`
+    : view === 'sign-out' ? `Sign ${user.name} out everywhere?`
     : view === 'enable' ? `Enable ${user.name}?`
       : view === 'approve' ? `Approve ${user.name}?`
         : view === 'confirm-email' ? `Confirm ${user.email}?`
@@ -146,6 +149,17 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
       <label className="admin-account__check">
         <input type="checkbox" checked={revoke} onChange={(e) => setRevoke(e.target.checked)} data-testid="admin-disable-revoke" />
         <span>Also revoke their access tokens and agent connections for good, so enabling the account does not bring them back</span>
+      </label>,
+    );
+  } else if (view === 'sign-out') {
+    content = confirmStep(
+      'Every browser they are signed in with is signed out at once, and open documents close. They can sign in again.',
+      'Sign out everywhere',
+      async () => { onChanged(await api.adminSignOut(user.id, revoke)); onNotice(`${label} is signed out everywhere${revoke ? ', and their access tokens and agent connections are revoked' : ''}.`); },
+      false,
+      <label className="admin-account__check">
+        <input type="checkbox" checked={revoke} onChange={(e) => setRevoke(e.target.checked)} data-testid="admin-sign-out-revoke" />
+        <span>Also revoke their access tokens and agent connections for good</span>
       </label>,
     );
   } else if (view === 'enable') {
@@ -273,6 +287,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
           <span>{signsInWith(user)}</span>
           <span>{user.lastSeenAt ? `Last seen ${since(user.lastSeenAt)}` : 'Last seen never'}</span>
           <span>{projects}</span>
+          <span>Account ID <code data-testid="admin-account-id">{user.id}</code></span>
           {user.storageBytes !== undefined && (
             <span className={overStorage(user) ? 'admin__over' : undefined} data-testid="admin-account-storage">
               {storageLine(user.storageBytes, user.storageLimitBytes ?? 0)}{overStorage(user) ? ', over the limit' : ''}
@@ -297,6 +312,11 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
           ) : (
             <SettingsRow label="Disable account" hint={keepWhy ?? 'Signs them out everywhere and stops every sign-in. Reversible.'} disabled={!!keepWhy}>
               <button className="btn" onClick={() => go('disable')} disabled={!!keepWhy} data-action="admin-account-state" data-testid="admin-disable">Disable…</button>
+            </SettingsRow>
+          )}
+          {!user.disabledAt && !user.awaitingApproval && (
+            <SettingsRow label="Sign out everywhere" hint={self ? 'This is your own account. Another administrator can do this, and so does changing your password.' : 'Ends every session. They can sign in again.'} disabled={self}>
+              <button className="btn" onClick={() => { setRevoke(true); go('sign-out'); }} disabled={self} data-action="admin-sign-out" data-testid="admin-sign-out">Sign out…</button>
             </SettingsRow>
           )}
           {user.emailPending && (

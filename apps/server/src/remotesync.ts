@@ -1,4 +1,5 @@
 import * as remotes from './remotes.js';
+import { SecretUnreadableError } from './db/vault.js';
 import * as store from './store.js';
 import { getUser, pubFull } from './auth.js';
 import { isMember } from './authz.js';
@@ -19,7 +20,7 @@ export type Linked = {
 };
 
 /** Why a project cannot sync: a sentence for the person, and a code where the UI acts on one. */
-export type NotLinked = { error: string; code?: string; linkerLeft?: true };
+export type NotLinked = { error: string; code?: string; linkerLeft?: true; unreadable?: true };
 
 /**
  * The link as a token is looked up for it. The account of whoever linked the
@@ -52,6 +53,9 @@ export async function linkedRemote(meta: store.ProjectMeta, userId: string): Pro
     // A connection to another instance of the same host does not count, so the instance is named.
     const at = provider.selfHosted ? remotes.linkInstance(link) : null;
     const left = lending !== link;
+    if (await remotes.ladderUnreadable(lending, userId, meta.id)) {
+      return { error: new SecretUnreadableError(`the saved ${provider.label} token this project syncs with`, `Connect ${provider.label} again, or add a token for this project in Git access`).message, code: 'no-connection', unreadable: true };
+    }
     return { ...(left ? { linkerLeft: true as const } : {}), error: `${left ? `${LINKER_LEFT} ` : ''}Connect ${provider.label}${at ? ` on ${at}` : ''} to sync`, code: 'no-connection' };
   }
   const { conn, source } = resolved;
@@ -64,6 +68,7 @@ export async function unattendedRemote(meta: store.ProjectMeta, verb: 'pull' | '
   const l = await linkedRemote(meta, '');
   if (isLinked(l)) return { ...l, unattended: true };
   if (l.code !== 'no-connection') return l;
+  if (l.unreadable) return { code: l.code, error: `This server can no longer read the token this project syncs with. ${ADD_TOKEN}` };
   return { code: l.code, error: l.linkerLeft
     ? `${LINKER_LEFT} ${ADD_TOKEN}`
     : `The account that linked this project can no longer ${verb} it. ${ADD_TOKEN}` };

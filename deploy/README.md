@@ -651,6 +651,13 @@ the action and the account
   work again, unless you ticked "Also revoke …" when disabling, which ends
   those for good (do that when the account may be compromised, and send a
   reset link before enabling it).
+- **Sign out everywhere** ends every session of the account and closes its
+  open documents, without locking it: the person signs in again. "Also revoke
+  their access tokens and agent connections for good" is ticked; untick it to
+  leave scripts and assistants running. Use it when a device was lost or an
+  account may be in other hands (then send a reset link too). It works on
+  another administrator's account, not on your own (changing your password does
+  the same).
 - **Confirm address** marks a pending address confirmed, in place of the
   link the server logs when it sends no email. Shares to that address apply
   at once. An address on `ALDINE_ADMIN_EMAILS` cannot be confirmed here:
@@ -688,6 +695,60 @@ and a signed-in browser session (access tokens are refused), accept only a
 JSON body, so a form on another site cannot trigger them, and are limited
 to `RL_ADMIN_BURST` (default 30) in a row per administrator.
 
+### The sign-in log
+
+With accounts on, the server writes one line to its log for each sign-in,
+refused sign-in, sign-out and change of password:
+
+```
+[aldine] sign-in signed-in account=kJ3vX0aQ2mZp method=oidc from=192.0.2.0/24
+[aldine] sign-in refused reason=wrong-password account=kJ3vX0aQ2mZp method=password from=192.0.2.0/24
+[aldine] sign-in refused reason=unknown-account account=unknown method=password from=2001:db8:12::/48
+[aldine] sign-in signed-out account=kJ3vX0aQ2mZp from=192.0.2.0/24
+```
+
+- The other events are `signed-up`, `password-changed` and `password-reset`.
+- A refusal gives its reason: `wrong-password`, `unknown-account`,
+  `disabled`, `awaiting-approval`, `too-many-tries` (at most one line a minute
+  for each address, so that a flood of tries cannot push older lines out),
+  and for single sign-on `provider-refused` (refused or cancelled there),
+  `provider-answer` (its answer did not pass, a missing group for example),
+  `state` (the browser came back without the sign-in it began) and
+  `account-conflict` (another account has the address).
+- `account` is the account's id, never its address or name. **Manage** on
+  `/admin` shows the id of each account. An address without an account is not
+  written down: people sometimes type their password there. No line holds a
+  password, a token, a session or a text from the request or the provider.
+- `from` is shortened to the network (an IPv4 /24, an IPv6 /48).
+  `ALDINE_SIGNIN_LOG_ADDRESS=full` writes the whole address, for a tool that
+  blocks attackers by address; `none` leaves it out.
+- A session that runs out leaves no line, nor does an access token, a
+  connected assistant or a guest of a share link.
+
+What administrators do on `/admin` is in the same log, with the
+administrator's and the account's address and id ([above](#managing-accounts)).
+`docker compose … logs -t app | grep -E '\] (sign-in|admin|account) '` lists
+all of it with times.
+
+**How long the lines stay** is up to Docker; Aldine deletes none. With
+`deploy/docker-compose.prod.yml` each container keeps five files of 10 MB,
+so the age depends on how much is logged, and without it Docker keeps
+everything. Either way the log goes with the container, which an update
+replaces. For a fixed number of days, and a log that outlives updates, hand it
+to the system's journal in an override file:
+
+```yaml
+services:
+  app:
+    logging:
+      driver: journald
+      options: { tag: aldine }
+```
+
+and set the days in `/etc/systemd/journald.conf`, for the whole machine
+(`MaxRetentionSec=14day`, then `systemctl restart systemd-journald`). Your
+privacy notice should name the figure.
+
 ### What people do themselves
 
 Everyone with an account has **Your data** at the bottom of Account settings,
@@ -719,6 +780,37 @@ so a request to export or delete an account never has to go through you:
 
 Both take a browser session (access tokens are refused) and the delete
 accepts only a JSON body.
+
+### When someone leaves
+
+Aldine asks an identity provider only when somebody signs in. A person you
+lock or delete there can no longer sign in, but what they are already signed in
+with goes on. Three things end it:
+
+1. **At once, by hand:** **Disable account** on `/admin` locks the account and
+   ends its sessions, access tokens and assistants on every path. Projects and
+   comments stay. To pass on or remove their projects, use **Delete account**.
+2. **By itself, for sessions:** no session lasts longer than
+   `ALDINE_SESSION_MAX_DAYS` (90) from the sign-in, or `ALDINE_SESSION_IDLE_DAYS`
+   (30) from its last use. Where the identity provider decides who may work,
+   `ALDINE_SESSION_MAX_DAYS=7` means that a person who left is out within a
+   week, and everyone else signs in once a week, with single sign-on usually
+   without typing anything.
+3. **By itself, for access tokens and assistants:** they have no end of their
+   own unless their owner gave them one. With
+   `ALDINE_TOKENS_NEED_SIGNIN_DAYS=30` they are refused once their owner has
+   not signed in for 30 days. Nothing is deleted: after the next sign-in they
+   work again. A script that runs on somebody's token then needs that person to
+   sign in now and then. While the setting is on, Aldine keeps the date of the
+   last sign-in with the account; accounts it has no date for yet start
+   counting on the day you switch it on.
+
+A maximum set lower applies to sessions that exist already, the time from the
+last use to new ones and those used again. Neither ends an account: compare the
+list on `/admin` with your directory now and then, for example once a term.
+What a disabled person connected for others stops with them: a project that
+syncs with a git host or a Zotero library through their key needs one of
+somebody else.
 
 ## When the disk is full
 
@@ -760,6 +852,55 @@ was. The log says which file and why.
 
 With several app nodes (`REDIS_URL`), only people connected to the node that
 could not store the text see **Not saved**, and only that node tries again.
+
+## Keys of outside services
+
+A person who connects Zotero, GitHub, GitLab, Gitea or Forgejo leaves a key
+with Aldine: their Zotero key, their git host token, the token an owner
+stores for one project, and the Zotero key a linked project syncs with. They
+are in the datastore (`aldine.db`, the JSON files or Postgres), so also in
+every backup. Unless you set a key of your own, whoever can read those can use
+them.
+
+**Encrypt them.** Make a value and put it into `.env`:
+
+```bash
+echo "ALDINE_SECRETS_KEY=$(openssl rand -base64 32)" >> .env
+```
+
+Then start Aldine again. It encrypts the keys it has (AES-256-GCM) and every
+new one, and says how many in its log. People notice nothing. A start that is
+interrupted goes on where it stopped with the next one. With Postgres, this first start
+also rewrites the two tables the keys were in, so that no readable copy stays
+in the files; they are locked while it does, a short while on a large instance.
+
+- **Keep the value in a second place that is not the backup**, your password
+  store for example. `deploy/backup.sh` does not save `.env`. A backup without
+  the value restores everything except these keys.
+- **Backups from before are as they were**, readable. Delete them when you can,
+  or have people replace their keys. With Postgres, its write-ahead log and
+  any archive of it are such copies too.
+- Without the setting nothing changes. `/admin` and the log at start then say
+  how many keys are stored readable.
+
+**If the value is lost or wrong**, Aldine starts and everything else works. The
+log and `/admin` name how many keys cannot be read; a sync or a search that
+needs one says so, and Account settings shows it at the connection. Put the
+earlier value back and restart, and they work again: nothing is deleted. If it
+is gone for good, each person connects Zotero or their git host once more, and
+owners link the Zotero library of their projects again.
+
+**To change the value**, move the old one to `ALDINE_SECRETS_KEY_OLD` and set a
+new `ALDINE_SECRETS_KEY`. After one start all keys are encrypted with the new
+one, and you can take the old one out. **To go back** to readable keys, before
+you return to a release without this setting for instance, leave
+`ALDINE_SECRETS_KEY` empty and start once with the value in
+`ALDINE_SECRETS_KEY_OLD`.
+
+Not covered: Aldine's own access tokens, sessions and reset links are stored as
+digests, passwords as scrypt hashes. The links of share links are stored
+readable, because the share dialog shows them again. The keys in `.env` itself
+(mail, single sign-on, `GITLAB_TOKEN`) are yours to protect.
 
 ## Scaling notes
 
@@ -864,13 +1005,20 @@ same arithmetic.
 ## All configuration
 
 Everything is env-gated; blank/unset means "off" or the listed default. The
-compose files hand a variable to a container only when they name it:
-`deploy/docker-compose.full.yml` passes most of the table through from `.env`. For
-`ALDINE_ADMIN_EMAILS`, `ALDINE_TRASH_DAYS`, `PG_POOL_MAX`, `LOG_LEVEL`,
-`CACHE_DIR`, `PLUGINS_DIR`, the `RL_*` limits and the compiler's
-`ALDINE_PREAMBLE_CACHE`, `ALDINE_THUMBNAILS` and `THUMBNAIL_TIMEOUT_MS`, add
-the line under `environment:` of the `app` (or `compiler`) service in an
-override file.
+compose files hand a variable to a container only when they name it, and
+nothing warns about one they do not name:
+
+- `deploy/docker-compose.full.yml` passes on everything in this table that
+  `.env` can set. What it cannot are paths inside the container (`CACHE_DIR`,
+  `PLUGINS_DIR`, `THEMES_DIR`, the logo files of
+  [docs/BRANDING.md](../docs/BRANDING.md)), which need a volume too: set both
+  under the `app` service in an override file.
+- `deploy/docker-compose.yml`, the small one, passes on `AUTH_ENABLED`,
+  `ALDINE_PUBLIC_URL`, `COMPILE_SANDBOX` and `LIVE_PAGES` only. Add a line
+  under `environment:` for anything else, or use the full file.
+
+`docker compose … exec app env` (the same files as at start) shows what
+arrived.
 
 | Variable | Purpose |
 |---|---|
@@ -882,12 +1030,16 @@ override file.
 | `ALDINE_MCP_TOKEN` | Static bearer for `/mcp` when `AUTH_ENABLED` is off (single-tenant); ignored with auth on. Sent as `Authorization: Bearer …` or `X-Aldine-Token` |
 | `ALDINE_OAUTH_REGISTRATION` | `open` (default) = any OAuth client can connect, by registering itself at `/oauth/register` or by presenting a client metadata URL; `closed` = only clients an administrator added with `npm run oauth:add-client -w apps/server` (`node dist/cli/oauth-add-client.js` in the image). Closed answers `/oauth/register` with 403, drops `registration_endpoint` from discovery and never fetches client metadata. See [Only clients you registered](../docs/AGENT_API.md#only-clients-you-registered). Any other value counts as `closed` and is warned about at boot |
 | `ALDINE_SIGNING_SECRET` | Signs the connector's 15-minute PDF links and the browser cookie that exempts a known browser from the per-account sign-in wait; at least 32 characters (`openssl rand -base64 32`), shorter refuses to boot. Blank = generated once into `META_DIR`; set it when app nodes do not share that volume, rotate it to expire every outstanding link (and that exemption) |
+| `ALDINE_SECRETS_KEY`, `ALDINE_SECRETS_KEY_OLD` | Encrypts people's keys for Zotero and their git host tokens in the datastore, and so in backups; at least 32 characters (`openssl rand -base64 32`), shorter refuses to boot. Unset = they are stored readable, and the log and `/admin` say so. The second holds earlier values, comma-separated, while the key is changed. See [Keys of outside services](#keys-of-outside-services) |
 | `ALDINE_BASE_PATH` | URL prefix to serve under (`/internal/aldine`) when Aldine shares a host with other apps. Defaults to the path of `ALDINE_PUBLIC_URL`, else the root. The proxy passes the prefix through unchanged; `/api/health` also answers at the root for healthchecks. The Claude connector URL is `<ALDINE_PUBLIC_URL>/mcp`; OAuth discovery also lives at the origin root with the prefix inserted (`/.well-known/oauth-authorization-server<prefix>`, `/.well-known/oauth-protected-resource<prefix>/mcp`), so the proxy must forward those two paths to Aldine as well as the prefix itself |
 | `ALDINE_APP_BIND` | Host interface for the app port (set `127.0.0.1` behind a proxy) |
 | `ALDINE_PORT` | Host port for the app in `deploy/docker-compose.full.yml` (default `8080`). The bundled Caddy reaches the container directly and ignores it; if you run the nginx sample, change its two `proxy_pass` upstreams to match, and use the same port in a local `ALDINE_PUBLIC_URL` |
 | `AUTH_ENABLED` | `1` (or `true`, `yes`, `on`) = multi-user login, ownership, sharing. Unset (or `0`, `false`, `no`, `off`) = single-tenant, no login. Any other value stops the server at start. With accounts off and `ALDINE_PUBLIC_URL` naming a host other than this machine (or `TRUST_PROXY` set), the server logs a warning at start |
+| `ALDINE_SESSION_MAX_DAYS`, `ALDINE_SESSION_IDLE_DAYS` | How long a sign-in lasts: at most this many days from the sign-in (default `90`), and from its last use (default `30`). Fractions work: `0.5` is twelve hours. A lower maximum also ends older sessions at the next start. See [When someone leaves](#when-someone-leaves) |
+| `ALDINE_TOKENS_NEED_SIGNIN_DAYS` | Access tokens and connected assistants of an account are refused once its person has not signed in for this many days, and work again after the next sign-in (default: they do not depend on it). See [When someone leaves](#when-someone-leaves) |
 | `ALDINE_ADMIN_EMAILS` | Comma-separated emails that may open `/admin` (accounts, active users, projects, compile time) and disable, confirm, reset or delete accounts there (see [Managing accounts](#managing-accounts)). Never project content; needs `AUTH_ENABLED=1` to mean anything. A password account counts only once it has confirmed its address (see [Sign-up and invites](#sign-up-and-invites)) |
 | `ALDINE_SSO_ONLY` | `1` = disable password auth entirely (SSO only) |
+| `ALDINE_SIGNIN_LOG_ADDRESS` | The client's address in [the sign-in log](#the-sign-in-log): `short` (default) = the network only, `full`, or `none` |
 | `ALDINE_SIGNUP` | `open` (default) = anyone who reaches the instance can create an account; `approval` = every account created from then on, password or single sign-on, waits until an administrator approves it on `/admin`, unless an open project invitation is for its proven address or ORCID iD (see [Approving new accounts](#approving-new-accounts)). Accounts that already exist are not affected. Any other value counts as `approval` and is warned about at boot |
 | `GOOGLE_OAUTH_CLIENT_ID/SECRET` | Google SSO |
 | `GITHUB_LOGIN_CLIENT_ID/SECRET` | GitHub SSO (login), on github.com; `GITHUB_URL` does not move sign-in |
@@ -896,6 +1048,7 @@ override file.
 | `OIDC_LABEL`, `OIDC_SCOPES` | Button text (default `Single sign-on`); scopes (default `openid email profile`, `openid` always added) |
 | `OIDC_ALLOWED_GROUPS`, `OIDC_GROUPS_CLAIM` | Comma-separated groups allowed to sign in (unset = everyone the IdP authenticates); the claim holding them (default `groups`) |
 | `OIDC_EMAIL_VERIFIED` | `require` (default): use the IdP's address only when `email_verified` is true; `trust`: always (only if users cannot edit their address at the IdP) |
+| `ALDINE_AVATARS` | `0` = no profile pictures from the identity provider: Aldine fetches none and shows initials (default on). See [docs/OIDC.md](../docs/OIDC.md#profile-pictures) |
 | `OIDC_LOGOUT`, `OIDC_POST_LOGOUT_REDIRECT_URI`, `OIDC_LOGOUT_URL` | `local` (default): Sign out ends the Aldine session only; `idp`: then continue at the IdP's `end_session_endpoint` (or `OIDC_LOGOUT_URL`), returning to `OIDC_POST_LOGOUT_REDIRECT_URI` (default `<ALDINE_PUBLIC_URL>/`). See [docs/OIDC.md](../docs/OIDC.md#signing-out) |
 | `GITHUB_URL` | GitHub instance the sync OAuth connect talks to, and the one a token connect without a URL reaches (default `https://github.com`). Set it to a GitHub Enterprise Server (`https://github.example.edu`) whose OAuth app is in `GITHUB_CLIENT_ID/SECRET`; the API is then `<GITHUB_URL>/api/v3`. Users connecting with a personal access token can point the dialog at any GitHub Enterprise Server without it ("Using GitHub Enterprise Server?"). Clone, push and pull go to the clone URL the instance returns, never github.com, and the token is passed inline per operation. Changing it later leaves links made on another instance to connections made there |
 | `GITHUB_CLIENT_ID/SECRET` | GitHub **sync** OAuth app (repo import/push/pull) — separate from login, registered on `GITHUB_URL`'s instance. Its redirect URL stays `<ALDINE_PUBLIC_URL>/api/github/oauth/callback`. Unset = token connect only |
@@ -936,7 +1089,7 @@ override file.
 | `SENTRY_RELEASE` | Build an error belongs to. Defaults to `ALDINE_VERSION`, then the package version |
 | `TRUST_PROXY` | How many reverse proxies stand in front of the app; the client address is the one the outermost of them adds to `X-Forwarded-For`. `1` = one proxy (set by the prod overlay; needed behind any proxy), `2` = a CDN or load balancer in front of your proxy. A count is honoured only when the proxy connects from a loopback, private or link-local address; a proxy that connects from a public address has to be named. Or the proxies' addresses and CIDR ranges, comma-separated (`loopback,10.0.0.0/8`). Unset, `0`, `false`, `no` or `off` = off |
 | `COOKIE_SECURE` | `1` = Secure session cookies (prod overlay sets it) |
-| `RL_LOGIN_BURST`, `RL_REGISTER_BURST`, `RL_AI_BURST`, `RL_AI_REFILL_PER_MIN`, `RL_REF_BURST`, `RL_SEARCH_BURST`, `RL_REPLACE_BURST`, `RL_COPY_BURST`, `RL_TEMPLATE_REPO_BURST` | Rate-limit tuning (sane defaults) |
+| `RL_LOGIN_BURST`, `RL_REGISTER_BURST`, `RL_AI_BURST`, `RL_AI_REFILL_PER_MIN`, `RL_REF_BURST`, `RL_SEARCH_BURST`, `RL_REPLACE_BURST`, `RL_COPY_BURST`, `RL_TEMPLATE_REPO_BURST`, `RL_FORMAT_BURST`, `RL_PRESUBMISSION_BURST` | Rate-limit tuning (sane defaults) |
 | `RL_ADMIN_BURST` | Account actions on `/admin` one administrator may take in a row (default 30, then one every 2 seconds) |
 | `RL_EXPORT_BURST` | "Export your data" downloads one account may start in a row (default 3, then one every 10 minutes) |
 | `RL_INVITE_BURST` | Invitation mails a project owner may send per hour when sharing by email, Resend included (default 20). Over it, the invitation is still made and the owner is told who was not mailed |

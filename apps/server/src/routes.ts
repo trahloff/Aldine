@@ -61,10 +61,12 @@ import { attesterOf } from './attestation-read.js';
 import { canDecide, earlierNamesHere, projectPeople, mentionedIn, collaboratorAccounts } from './people.js';
 import { notifyComment } from './commentmail.js';
 import * as auth from './auth.js';
+import { isSealed } from './db/vault.js';
 import * as oauth from './oauth.js';
 import { issuerIsLoopback, oidcLogoutRedirect } from './oidc.js';
 import { readAvatar, syncAvatar } from './avatars.js';
 import { instance } from './instance.js';
+import { logRefusal, logSignIn } from './signinlog.js';
 import * as email from './email.js';
 import { assistantsMayAccept, canAccess, canEdit, isAdmin, isMember, isOwner, listingAccess, ownerName, PERSON_ACCEPTS, roleOf, type ListAccess } from './authz.js';
 import { ADDRESS_LINK_ID, LINK_ID_RE, isGuestId, LINK_TOKEN_RE, MAX_ACTIVE_LINKS, MAX_LINK_LABEL, MAX_LINK_MEMBERS, anyActiveLink, isShareRole, linkActive, linkByToken, linkExpired, linksOf, newLinkId, newLinkToken, ownerLinkView, pruneLinks, rolesOf, type ShareLink, type ShareRole } from './sharelinks.js';
@@ -603,6 +605,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       const { user, confirmToken, awaiting, hash } = await auth.signUp(req.body.email, req.body.password, req.body.name, req.body.note);
       // An account waiting for approval gets no session: it could not use one.
       if (!awaiting) reply.header('set-cookie', auth.sessionCookie(await auth.createSession(user.id, undefined, undefined, hash)));
+      logSignIn(req, { event: 'signed-up', account: user.id, method: 'password' });
       const returnTo = await inviteReturn(req.body.invite, user.email);
       // Told only to someone holding the invitation's link: whether an
       // invitation exists for a typed address is not the typist's to learn.
@@ -628,13 +631,19 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Body: { email: string; password: string; confirmToken?: string } }>('/api/auth/login', async (req, reply) => {
     if (!auth.AUTH_ENABLED) return reply.code(400).send({ error: 'Auth is not enabled' });
     if (auth.SSO_ONLY) return passwordDisabled(reply);
-    if (!(await loginLimiter.take(clientKey(req)))) return reply.code(429).send({ error: 'Too many attempts — wait a moment and try again' });
+    if (!(await loginLimiter.take(clientKey(req)))) {
+      logSignIn(req, { event: 'refused', reason: 'too-many-tries', method: 'password' });
+      return reply.code(429).send({ error: 'Too many attempts — wait a moment and try again' });
+    }
     if (badCredentials(req.body)) return reply.code(400).send({ error: 'Email and password are required' });
     const account = await accountKey(req.body.email);
     const device = await auth.trustedDevice(req.headers.cookie, req.body.email);
     const key = device ? `d:${device}` : account;
     const wait = await signInBackoff.attempt(key);
-    if (wait > 0) return tooManyForAccount(reply, wait);
+    if (wait > 0) {
+      logSignIn(req, { event: 'refused', reason: 'too-many-tries', account: (await auth.findAccountByAddress(req.body.email.trim().toLowerCase()))?.id, method: 'password' });
+      return tooManyForAccount(reply, wait);
+    }
     try {
       const confirmToken = typeof req.body.confirmToken === 'string' && req.body.confirmToken.length <= 256 ? req.body.confirmToken : undefined;
       const { user, emailConfirmed, hash } = await auth.passwordSignIn(req.body.email, req.body.password, confirmToken);
@@ -643,8 +652,10 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       if (key !== account) await signInBackoff.clear(account);
       const trust = await auth.deviceCookie(req.headers.cookie, user.id);
       reply.header('set-cookie', [auth.sessionCookie(sid), ...(trust ? [trust] : [])]);
+      logSignIn(req, { event: 'signed-in', account: user.id, method: 'password' });
       return emailConfirmed ? { user, emailConfirmed } : { user };
     } catch (err: any) {
+      logRefusal(req, 'password', err, 'wrong-password');
       if (err instanceof auth.AwaitingApprovalError) {
         // Thrown only after the password matched: a person who keeps asking
         // whether they are approved yet is not guessing it.
@@ -657,7 +668,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/auth/logout', async (req, reply) => {
+    const left = await auth.userFromRequest(req.headers.cookie);
     const idToken = await auth.destroySession(auth.sidFromRequest(req.headers.cookie)); // revoke this session server-side
+    if (left) logSignIn(req, { event: 'signed-out', account: left.id });
     // A shared computer's next person is no guest of this one's projects either.
     reply.header('set-cookie', [auth.clearCookie(), clearGuestCookie()]);
     // Only a session that began with an OpenID Connect sign-in holds an ID token.
@@ -677,6 +690,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       const { revokedTokens, hash } = await auth.changePassword(user.id, req.body?.currentPassword || '', req.body?.newPassword || '');
       const trust = await auth.deviceCookie(req.headers.cookie, user.id);
       reply.header('set-cookie', [auth.sessionCookie(await auth.createSession(user.id, undefined, undefined, hash)), ...(trust ? [trust] : [])]);
+      logSignIn(req, { event: 'password-changed', account: user.id });
       return { ok: true, revokedTokens };
     } catch (err: any) { return reply.code(400).send({ error: err.message }); }
   });
@@ -843,7 +857,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     if (!auth.AUTH_ENABLED) return reply.code(400).send({ error: 'Auth is not enabled' });
     if (auth.SSO_ONLY) return passwordDisabled(reply);
     try {
-      const revokedTokens = await auth.resetPassword(req.body?.token || '', req.body?.newPassword || '');
+      const { userId, revokedTokens } = await auth.resetPassword(req.body?.token || '', req.body?.newPassword || '');
+      logSignIn(req, { event: 'password-reset', account: userId });
       return { ok: true, revokedTokens };
     } catch (err: any) { return reply.code(400).send({ error: err.message }); }
   });
@@ -938,6 +953,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       const q = req.query;
       if (typeof q.state !== 'string' || !q.state || !cookieState || !secret || q.state !== cookieState || cookieProvider !== provider.id
         || extra !== undefined || (purpose !== undefined && purpose !== 'link')) {
+        logSignIn(req, { event: 'refused', reason: 'state', method: provider.id });
         return signInFailed(req, reply, 400, 'OAuth state mismatch — please try again');
       }
       const linking = purpose === 'link';
@@ -954,6 +970,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (typeof q.error === 'string' && q.error) {
         const why = /^[a-z_]{1,40}$/.test(q.error) ? q.error : 'error';
         if (linking) return connectFailed(400, `${signInName(provider.label)} was cancelled or refused (${why}). Nothing was connected.`);
+        logSignIn(req, { event: 'refused', reason: 'provider-refused', method: provider.id });
         return signInFailed(req, reply, 400, `${signInName(provider.label)} was cancelled or refused (${why}) — please try again`);
       }
       if (typeof q.code !== 'string' || !q.code) return signInFailed(req, reply, 400, 'OAuth state mismatch — please try again');
@@ -978,8 +995,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const user = await auth.findOrCreateOAuth(profile, provider.id);
         syncAvatar(user.id, provider.id, profile.picture, { allowLoopbackHttp: provider.id === 'oidc' && issuerIsLoopback() }).catch(() => {});
         reply.header('set-cookie', auth.sessionCookie(await auth.createSession(user.id, Date.now(), profile.idToken)));
+        logSignIn(req, { event: 'signed-in', account: user.id, method: provider.id });
         return reply.redirect(`${config.basePath}/`);
       } catch (err: any) {
+        logRefusal(req, provider.id, err, 'provider-answer');
         if (err instanceof auth.AwaitingApprovalError) return signInFailed(req, reply, 403, err.message, 'Waiting for approval', undefined, err.noteToken);
         return signInFailed(req, reply, 400, `${signInName(provider.label)} failed: ${err.message}`);
       }
@@ -3660,7 +3679,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // The count reads every project's meta: limited like a search.
     if (req.query?.linked === '1' && !(await searchLimiter.take(clientKey(req, account)))) return reply.code(429).send({ error: 'Too many requests. Wait a moment and try again.' });
     return {
-      saved: true, userID: saved.userID, username: saved.username ?? null, oauth, viaOAuth: saved.oauth === true,
+      saved: true, userID: saved.userID, username: saved.username ?? null, oauth, viaOAuth: saved.oauth === true, ...(isSealed(saved.apiKey) ? { unreadable: true } : {}),
       ...(req.query?.linked === '1' ? { linkedProjects: await zotero.projectsOnKey(saved.apiKey, (meta) => isOwner(meta, reqUser(req))) } : {}),
     };
   });
@@ -4403,7 +4422,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   providerRoute('get', 'owners', async (p, req, reply) => {
     if (requireSignIn(req, reply)) return;
     const conn = await remotes.getConnection(remoteUserId(req), p.id);
-    if (!conn) return reply.code(400).send({ error: `${p.label} is not connected` });
+    if (!conn) return reply.code(400).send({ error: await remotes.notConnected(remoteUserId(req), p, `${p.label} is not connected`) });
     try {
       const { owners, hint } = await p.listOwners(conn);
       return { owners, ...(hint ? { hint } : {}) };
@@ -4471,7 +4490,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   providerRoute('get', 'repos', async (p, req, reply) => {
     if (requireSignIn(req, reply)) return;
     const conn = await remotes.getConnection(remoteUserId(req), p.id);
-    if (!conn) return reply.code(400).send({ error: `${p.label} is not connected` });
+    if (!conn) return reply.code(400).send({ error: await remotes.notConnected(remoteUserId(req), p, `${p.label} is not connected`) });
     const q = repoQuery(req.query?.q);
     try {
       if (!q) return await p.listRepos(conn);
@@ -4521,7 +4540,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       }
     } else {
       conn = await remotes.getConnection(remoteUserId(req), p.id);
-      if (!conn) return reply.code(400).send({ error: `Connect ${p.label} first` });
+      if (!conn) return reply.code(400).send({ error: await remotes.notConnected(remoteUserId(req), p, `Connect ${p.label} first`) });
     }
     const fullName = (ownToken ? repoQuery(req.body?.fullName) : String(req.body?.fullName || '').trim()).replace(/^\/+|\/+$/g, '');
     if (!fullName.includes('/') || fullName.includes('..')) return reply.code(400).send({ error: p.pathHint });
@@ -4966,7 +4985,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const out = [];
     for (const p of remotes.providers()) {
       const conn = await remotes.getConnection(remoteUserId(req), p.id);
-      if (conn) out.push({ provider: p.id, login: conn.login, ...(conn.baseUrl ? { baseUrl: conn.baseUrl } : {}) });
+      const lost = conn ? null : await remotes.unreadableConnection(remoteUserId(req), p.id);
+      const c = conn ?? lost;
+      if (c) out.push({ provider: p.id, login: c.login, ...(c.baseUrl ? { baseUrl: c.baseUrl } : {}), ...(lost ? { unreadable: true } : {}) });
     }
     return out;
   });

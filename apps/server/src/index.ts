@@ -23,12 +23,14 @@ import { ensureSigningSecret } from './output-signing.js';
 import { AUTH_ENABLED, authBootLines, signupConfigWarnings } from './auth.js';
 import { IMPORT_LIMIT, IMPORT_DEFAULT_MB, proxyBodyMb } from './importlimit.js';
 import { registrationConfigWarnings } from './oauth/registration.js';
+import { sessionConfigWarnings } from './sessions.js';
 import { backfillMissingLastEdits, flushActivity } from './activity.js';
 import { discover, oidcBootLine, oidcConfig, oidcConfigWarnings, oidcLogoutWarning } from './oidc.js';
 import { startTemplatePreviews } from './templatepreviews.js';
 import { logRunnerReadiness } from './runner.js';
 import { originConfigWarnings, upgradeAllowed } from './requestguard.js';
 import { dangerousFlagWarnings, defaultCredentialWarnings } from './deploywarnings.js';
+import { signInLogWarnings } from './signinlog.js';
 
 // Never let a stray rejection take down the collaboration server.
 process.on('unhandledRejection', (reason) => { console.error('[aldine] unhandledRejection', reason); captureError(reason); });
@@ -93,10 +95,11 @@ console.log(`[aldine] server on :${config.port}${config.basePath} — data=${con
 for (const warning of signupConfigWarnings()) console.warn(warning);
 if (IMPORT_LIMIT.warning) console.warn(IMPORT_LIMIT.warning);
 if (IMPORT_LIMIT.mb !== IMPORT_DEFAULT_MB) console.log(`[aldine] ZIP import up to ${IMPORT_LIMIT.mb} MB; a reverse proxy in front has to allow ${proxyBodyMb()} MB bodies`);
+for (const warning of sessionConfigWarnings()) console.warn(warning);
 for (const warning of registrationConfigWarnings()) console.warn(warning);
 for (const warning of originConfigWarnings()) console.warn(warning);
 for (const warning of instance.warnings) console.warn(warning);
-for (const warning of [...dangerousFlagWarnings(), ...defaultCredentialWarnings()]) console.warn(warning);
+for (const warning of [...dangerousFlagWarnings(), ...defaultCredentialWarnings(), ...signInLogWarnings()]) console.warn(warning);
 if (AUTH_ENABLED) {
   for (const warning of oidcConfigWarnings()) console.warn(warning);
   const line = oidcBootLine();

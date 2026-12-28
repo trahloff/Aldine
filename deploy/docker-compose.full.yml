@@ -4,6 +4,10 @@ name: aldine
 #   docker compose --project-directory . -f deploy/docker-compose.full.yml up -d --build
 # Without --project-directory, compose reads deploy/.env and the build fails.
 
+# A setting in .env reaches a container only when `environment:` names it here,
+# and nothing warns about one that does not. apps/server/test/compose-settings.test.mjs
+# holds this list against deploy/README.md and the code.
+
 services:
   app:
     build:
@@ -30,8 +34,18 @@ services:
       AUTH_ENABLED: ${AUTH_ENABLED:-}
       # ALDINE_SSO_ONLY=1 disables password sign-in entirely (SSO only; no SMTP needed).
       ALDINE_SSO_ONLY: ${ALDINE_SSO_ONLY:-}
+      # How long a sign-in lasts, in days: from its last use (blank = 30), and at
+      # most from the sign-in (90). The third refuses access tokens and assistants
+      # of someone who has not signed in for that long (blank = never).
+      ALDINE_SESSION_IDLE_DAYS: ${ALDINE_SESSION_IDLE_DAYS:-}
+      ALDINE_SESSION_MAX_DAYS: ${ALDINE_SESSION_MAX_DAYS:-}
+      ALDINE_TOKENS_NEED_SIGNIN_DAYS: ${ALDINE_TOKENS_NEED_SIGNIN_DAYS:-}
+      # Addresses, comma-separated, whose accounts may open /admin.
+      ALDINE_ADMIN_EMAILS: ${ALDINE_ADMIN_EMAILS:-}
+      # The client address in the sign-in log: short (blank), full or none.
+      ALDINE_SIGNIN_LOG_ADDRESS: ${ALDINE_SIGNIN_LOG_ADDRESS:-}
       # ALDINE_SIGNUP=approval: new accounts wait until an administrator
-      # (ALDINE_ADMIN_EMAILS, set in an override) approves them on /admin.
+      # approves them on /admin.
       ALDINE_SIGNUP: ${ALDINE_SIGNUP:-}
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
@@ -53,11 +67,19 @@ services:
       OIDC_ALLOWED_GROUPS: ${OIDC_ALLOWED_GROUPS:-}
       OIDC_GROUPS_CLAIM: ${OIDC_GROUPS_CLAIM:-}
       OIDC_EMAIL_VERIFIED: ${OIDC_EMAIL_VERIFIED:-}
+      # OIDC_LOGOUT=idp: signing out continues at the identity provider.
+      OIDC_LOGOUT: ${OIDC_LOGOUT:-}
+      OIDC_LOGOUT_URL: ${OIDC_LOGOUT_URL:-}
+      OIDC_POST_LOGOUT_REDIRECT_URI: ${OIDC_POST_LOGOUT_REDIRECT_URI:-}
+      # ALDINE_AVATARS=0: no profile pictures from the identity provider.
+      ALDINE_AVATARS: ${ALDINE_AVATARS:-}
       # An IdP whose certificate comes from a private CA or is self-signed:
       # mount the CA certificate and point Node at it, e.g.
       #   NODE_EXTRA_CA_CERTS: /etc/aldine/ca.pem
       # with the volume ./ca.pem:/etc/aldine/ca.pem:ro on this service.
       # GitHub sync (repo import/push/pull) — OAuth app with repo scope.
+      # GITHUB_URL moves it to a GitHub Enterprise Server.
+      GITHUB_URL: ${GITHUB_URL:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       # GitLab sync — OAuth application with scope `api` on GITLAB_URL; token
@@ -65,7 +87,11 @@ services:
       GITLAB_URL: ${GITLAB_URL:-https://gitlab.com}
       GITLAB_CLIENT_ID: ${GITLAB_CLIENT_ID:-}
       GITLAB_CLIENT_SECRET: ${GITLAB_CLIENT_SECRET:-}
+      # Gitea or Forgejo instance the connect form starts from.
+      GITEA_URL: ${GITEA_URL:-}
       REMOTE_PROVIDERS: ${REMOTE_PROVIDERS:-}
+      # Internal git hosts people may connect by URL (private addresses).
+      ALDINE_PRIVATE_GIT_HOSTS: ${ALDINE_PRIVATE_GIT_HOSTS:-}
       # Connect to Zotero: an application from zotero.org/oauth/apps, callback
       # <ALDINE_PUBLIC_URL>/api/zotero/oauth/callback; needs ALDINE_PUBLIC_URL.
       # Unset = users paste a key.
@@ -84,6 +110,13 @@ services:
       AUTOPULL_CLOSED_AT_ONCE: ${AUTOPULL_CLOSED_AT_ONCE:-}
       ALDINE_PUBLIC_URL: ${ALDINE_PUBLIC_URL:-}
       ALDINE_BASE_PATH: ${ALDINE_BASE_PATH:-}
+      # More origins browsers may use, for an instance under a second name.
+      ALDINE_ALLOWED_ORIGINS: ${ALDINE_ALLOWED_ORIGINS:-}
+      # Who runs this instance and whom to ask (docs/BRANDING.md). The logo is a
+      # file: set ALDINE_INSTANCE_LOGO in an override together with its volume.
+      ALDINE_INSTANCE_NAME: ${ALDINE_INSTANCE_NAME:-}
+      ALDINE_INSTANCE_URL: ${ALDINE_INSTANCE_URL:-}
+      ALDINE_SUPPORT: ${ALDINE_SUPPORT:-}
       # Your privacy policy, legal notice, terms of use and accessibility
       # statement (https), linked on
       # the sign-in page, in the account menu and in About (docs/BRANDING.md).
@@ -91,15 +124,46 @@ services:
       ALDINE_LEGAL_URL: ${ALDINE_LEGAL_URL:-}
       ALDINE_TERMS_URL: ${ALDINE_TERMS_URL:-}
       ALDINE_ACCESSIBILITY_URL: ${ALDINE_ACCESSIBILITY_URL:-}
+      # ALDINE_TOUR=0: no onboarding tour.
+      ALDINE_TOUR: ${ALDINE_TOUR:-}
+      # Days a deleted project stays in the trash (blank = 30).
+      ALDINE_TRASH_DAYS: ${ALDINE_TRASH_DAYS:-}
+      # Per person: typesetting minutes a month, MB of storage (blank = no limit).
+      # Largest project ZIP the import accepts, and largest project Duplicate copies.
+      ALDINE_COMPILE_QUOTA_MIN: ${ALDINE_COMPILE_QUOTA_MIN:-}
+      ALDINE_STORAGE_QUOTA_MB: ${ALDINE_STORAGE_QUOTA_MB:-}
+      ALDINE_IMPORT_MAX_MB: ${ALDINE_IMPORT_MAX_MB:-}
+      COPY_MAX_BYTES: ${COPY_MAX_BYTES:-}
+      # Check references (docs/REFERENCE_CHECK.md): off = no lookups at outside services.
+      ALDINE_REFERENCE_CHECK: ${ALDINE_REFERENCE_CHECK:-}
+      ALDINE_CROSSREF_MAILTO: ${ALDINE_CROSSREF_MAILTO:-}
+      ALDINE_REFERENCE_CHECK_CACHE_HOURS: ${ALDINE_REFERENCE_CHECK_CACHE_HOURS:-}
+      ALDINE_REFERENCE_CHECK_MAX_LOOKUPS: ${ALDINE_REFERENCE_CHECK_MAX_LOOKUPS:-}
+      ALDINE_REFERENCE_CHECK_MAX_MINUTES: ${ALDINE_REFERENCE_CHECK_MAX_MINUTES:-}
+      # Check of the typeset PDF (docs/PRESUBMISSION.md): auto, on-demand or off.
+      ALDINE_PDF_CHECK: ${ALDINE_PDF_CHECK:-}
+      ALDINE_PDF_CHECK_MAX_MB: ${ALDINE_PDF_CHECK_MAX_MB:-}
+      ALDINE_PDF_CHECK_MAX_PAGES: ${ALDINE_PDF_CHECK_MAX_PAGES:-}
+      ALDINE_PDF_CHECK_TIMEOUT_S: ${ALDINE_PDF_CHECK_TIMEOUT_S:-}
+      ALDINE_PDF_CHECK_MAX_STREAM_MB: ${ALDINE_PDF_CHECK_MAX_STREAM_MB:-}
       # MCP endpoint for Claude (docs/AGENT_API.md). ALDINE_MCP=1 serves /mcp;
       # with AUTH_ENABLED off, ALDINE_MCP_TOKEN is the credential. The signing
       # secret (>= 32 chars) is generated into META_DIR when blank.
       ALDINE_MCP: ${ALDINE_MCP:-}
+      ALDINE_MCP_SYNC: ${ALDINE_MCP_SYNC:-}
       ALDINE_MCP_TOKEN: ${ALDINE_MCP_TOKEN:-}
+      ALDINE_MCP_TYPING_GRACE_MS: ${ALDINE_MCP_TYPING_GRACE_MS:-}
       # closed = only OAuth clients an administrator added with
       # `docker compose exec -u aldine app node dist/cli/oauth-add-client.js`.
       ALDINE_OAUTH_REGISTRATION: ${ALDINE_OAUTH_REGISTRATION:-}
       ALDINE_SIGNING_SECRET: ${ALDINE_SIGNING_SECRET:-}
+      # Keys the marks and sign-offs in the history; generated the same way.
+      ALDINE_ATTESTATION_SECRET: ${ALDINE_ATTESTATION_SECRET:-}
+      # Encrypts people's keys for Zotero and git hosts in the datastore and so in
+      # backups (deploy/README.md, "Keys of outside services"). At least 32
+      # characters; keep it outside the server too. _OLD: earlier ones, to change it.
+      ALDINE_SECRETS_KEY: ${ALDINE_SECRETS_KEY:-}
+      ALDINE_SECRETS_KEY_OLD: ${ALDINE_SECRETS_KEY_OLD:-}
       # Optional outbound email for password resets: SMTP (any provider) or AWS
       # SES (SES_FROM + AWS_REGION). Without a transport, reset tokens are
       # logged server-side instead of emailed.
@@ -115,6 +179,8 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      # debug, info (blank), warn or error.
+      LOG_LEVEL: ${LOG_LEVEL:-}
       # Public-demo hardening: comma-separated project ids everyone may read
       # and typeset but nobody may edit; per-client typeset budget per minute.
       ALDINE_PROTECTED_PROJECTS: ${ALDINE_PROTECTED_PROJECTS:-}
@@ -124,6 +190,8 @@ services:
       # visitor's address instead of the proxy's. Leave it unset when clients
       # reach the app port directly: they could then pick their own address.
       TRUST_PROXY: ${TRUST_PROXY:-}
+      # 1 = session cookies over HTTPS only; also on when ALDINE_PUBLIC_URL is https.
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
       # Optional template repositories (library/templates/README.md): a JSON array, or a
       # path to one. A private repo's read token is the env var its "tokenEnv"
       # names, so add that variable here as well.
@@ -131,6 +199,8 @@ services:
       TEMPLATE_REPOS_FILE: ${TEMPLATE_REPOS_FILE:-}
       TEMPLATE_REPOS_REFRESH_MS: ${TEMPLATE_REPOS_REFRESH_MS:-}
       TEMPLATE_REPO_MAX_BYTES: ${TEMPLATE_REPO_MAX_BYTES:-}
+      ALDINE_TEMPLATE_PREVIEWS: ${ALDINE_TEMPLATE_PREVIEWS:-}
+      ALDINE_PERSONAL_TEMPLATE_REPOS: ${ALDINE_PERSONAL_TEMPLATE_REPOS:-}
       # Optional: share rate limits across app nodes (see the `redis` profile).
       REDIS_URL: ${REDIS_URL:-}
       # Datastore: blank = SQLite, /secrets/aldine.db, filled from the JSON
@@ -139,6 +209,34 @@ services:
       # horizontally-scalable backend (see `postgres` profile).
       ALDINE_DATASTORE: ${ALDINE_DATASTORE:-}
       DATABASE_URL: ${DATABASE_URL:-}
+      PG_POOL_MAX: ${PG_POOL_MAX:-}
+      # Rate limits: how much one person or address may do in a row
+      # (deploy/README.md, "All configuration", has each default).
+      RL_LOGIN_BURST: ${RL_LOGIN_BURST:-}
+      RL_REGISTER_BURST: ${RL_REGISTER_BURST:-}
+      RL_AI_BURST: ${RL_AI_BURST:-}
+      RL_AI_REFILL_PER_MIN: ${RL_AI_REFILL_PER_MIN:-}
+      RL_REF_BURST: ${RL_REF_BURST:-}
+      RL_REFCHECK_BURST: ${RL_REFCHECK_BURST:-}
+      RL_PRESUBMISSION_BURST: ${RL_PRESUBMISSION_BURST:-}
+      RL_SEARCH_BURST: ${RL_SEARCH_BURST:-}
+      RL_REPLACE_BURST: ${RL_REPLACE_BURST:-}
+      RL_FORMAT_BURST: ${RL_FORMAT_BURST:-}
+      RL_COPY_BURST: ${RL_COPY_BURST:-}
+      RL_TEMPLATE_REPO_BURST: ${RL_TEMPLATE_REPO_BURST:-}
+      RL_ADMIN_BURST: ${RL_ADMIN_BURST:-}
+      RL_EXPORT_BURST: ${RL_EXPORT_BURST:-}
+      RL_INVITE_BURST: ${RL_INVITE_BURST:-}
+      RL_SHARE_BURST: ${RL_SHARE_BURST:-}
+      RL_GUEST_JOIN_BURST: ${RL_GUEST_JOIN_BURST:-}
+      RL_GUEST_LINK_BURST: ${RL_GUEST_LINK_BURST:-}
+      RL_VISIT_BURST: ${RL_VISIT_BURST:-}
+      RL_COMPILE_CONCURRENCY: ${RL_COMPILE_CONCURRENCY:-}
+      RL_MCP_BURST: ${RL_MCP_BURST:-}
+      RL_OAUTH_TOKEN_BURST: ${RL_OAUTH_TOKEN_BURST:-}
+      RL_OAUTH_REGISTER_BURST: ${RL_OAUTH_REGISTER_BURST:-}
+      RL_OAUTH_CLIENT_BURST: ${RL_OAUTH_CLIENT_BURST:-}
+      ALDINE_SEARCH_MS: ${ALDINE_SEARCH_MS:-}
     volumes:
       - aldine-data:/data
       - aldine-secrets:/secrets
@@ -193,6 +291,14 @@ services:
       # it off for everyone.
       LIVE_PAGES: ${LIVE_PAGES:-on}
       LIVE_SESSIONS: ${LIVE_SESSIONS:-2}
+      LIVE_COPIES: ${LIVE_COPIES:-}
+      LIVE_MEMORY_MB: ${LIVE_MEMORY_MB:-}
+      # More folders typesets may read, separated by colons.
+      COMPILE_SANDBOX_READ: ${COMPILE_SANDBOX_READ:-}
+      # 0 = no precompiled preamble; 0 = no page-1 pictures in the project list.
+      ALDINE_PREAMBLE_CACHE: ${ALDINE_PREAMBLE_CACHE:-}
+      ALDINE_THUMBNAILS: ${ALDINE_THUMBNAILS:-}
+      THUMBNAIL_TIMEOUT_MS: ${THUMBNAIL_TIMEOUT_MS:-}
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:4020/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 10s
