@@ -1,4 +1,5 @@
 import type { BsonDoc } from './bson.js';
+import { breathe } from './pause.js';
 import { blobHash, iso, str, time, type Label, type OverleafSource } from './source.js';
 
 /**
@@ -103,9 +104,14 @@ export interface Step {
 
 export interface Contents { hash: string; bytes(): Buffer }
 export interface ReplayResult {
+  /** The newest version there was, read or not. */
   version: number;
+  /** How many of the versions could not be read. */
+  unread: number;
   changes: number;
   damage: string[];
+  /** The parts whose files could not be read; a later run may find them. */
+  broken: string[];
   /** Labels on versions the history does not reach. */
   labels: Label[];
   /** The files after the last version, as `commit` gets them. */
@@ -176,7 +182,7 @@ export async function replay(source: OverleafSource, historyId: string, opts: Re
   let begun = 0;
   let now = new Map<string, HistoryFile>();
   const tree = () => new Map([...now].map(([p, f]): [string, Contents] => [p, files.contents(f)]));
-  const result: ReplayResult = { version: Math.max(0, opts.after), changes: 0, damage: [], labels, tree };
+  const result: ReplayResult = { version: Math.max(0, opts.after), unread: 0, changes: 0, damage: [], broken: [], labels, tree };
   const close = async () => {
     if (!open) return;
     const step = open;
@@ -186,13 +192,16 @@ export async function replay(source: OverleafSource, historyId: string, opts: Re
   };
   const chunks = source.chunks(historyId).filter((c) => c.endVersion > opts.after || c.endVersion === 0);
   while (labels.length && labels[0].version <= opts.after) labels.shift();
-  let expected = chunks[0]?.startVersion ?? 0;
+  let expected = opts.after < 0 ? 0 : chunks[0]?.startVersion ?? 0;
   for (const c of chunks) {
     let version = c.startVersion;
     try {
       const raw = source.chunk(historyId, c.id);
       const history = raw.snapshot ? raw : raw.history ?? raw;
-      if (version !== expected) result.damage.push(`Versions ${expected} to ${version} are missing from Overleaf's history.`);
+      if (version !== expected) {
+        result.damage.push(`Versions ${expected} to ${version} are missing from Overleaf's history.`);
+        result.unread += Math.max(0, version - expected);
+      }
       await close();
       now = new Map(Object.entries(history.snapshot?.files ?? {}).map(([p, f]) => [p, files.from(f as BsonDoc)]));
       const changes: BsonDoc[] = Array.isArray(history.changes) ? history.changes : [];
@@ -203,6 +212,7 @@ export async function replay(source: OverleafSource, historyId: string, opts: Re
         }
       }
       for (const change of changes) {
+        await breathe();
         const at = time(change.timestamp) ?? begun;
         const authors: Array<string | null> = (Array.isArray(change.v2Authors) && change.v2Authors.length ? change.v2Authors : Array.isArray(change.authors) ? change.authors : []).map((a: unknown) => (a === null || a === 0 ? null : String(a)));
         const o = origin(change);
@@ -231,12 +241,17 @@ export async function replay(source: OverleafSource, historyId: string, opts: Re
         version++;
         if (mine && step) { step.last = version; step.at = Math.max(step.at, at); result.changes++; }
       }
-      if (version !== c.endVersion) result.damage.push(`Overleaf's history should reach version ${c.endVersion} here and ends at ${version}.`);
+      if (version !== c.endVersion) {
+        result.damage.push(`Overleaf's history should reach version ${c.endVersion} here and ends at ${version}.`);
+        result.unread += Math.max(0, c.endVersion - version);
+      }
       expected = Math.max(version, c.endVersion);
       result.version = expected;
     } catch (err) {
       await close();
       result.damage.push(`${version + 1 === c.endVersion ? `Version ${c.endVersion}` : `Versions ${version + 1} to ${c.endVersion}`} of the history cannot be read: ${(err as Error).message}.`);
+      result.unread += Math.max(0, c.endVersion - Math.max(version, opts.after));
+      result.broken.push(c.id);
       expected = c.endVersion;
       result.version = c.endVersion;
       now = new Map();

@@ -2,6 +2,7 @@ import { authorEmail, commitSafeName } from '../gitops.js';
 import { cleanTag, normalizeTags, TAG_MAX_LENGTH, TAGS_MAX_PER_PROJECT } from '../projecttags.js';
 import { isEmailAddress } from '../invites.js';
 import { cleanCommitMessage, invalidRootFile } from '../util.js';
+import { MAX_LINK_MEMBERS } from '../sharelinks.js';
 import type { ProjectMeta, ShareRole } from '../db/types.js';
 import type { BsonDoc } from './bson.js';
 import { tagName, type HistoryWriter, type Ident } from './gitwrite.js';
@@ -40,17 +41,20 @@ export interface Project {
   labels: Label[];
   historyId: string | null;
   /** Without `places`, for counting: the anchors hold no text. */
-  review(branch: string, places?: boolean): Review;
+  review(branch: string, places?: boolean): Promise<Review>;
   /** A document's text as the editor holds it. */
   text(file: string): string | undefined;
   notes: Note[];
   kept: Kept[];
+  /** What could not be read, by hash or part of the history: another run may find it. */
+  unread: string[];
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const cleanName = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
 const ROLE: Record<string, ShareRole> = { readAndWrite: 'edit', readOnly: 'view', review: 'review' };
-const objectIdTime = (id: string) => new Date(parseInt(id.slice(0, 8), 16) * 1000).toISOString();
+/** A Mongo id begins with the second it was made in. */
+export const objectIdTime = (id: string) => new Date(parseInt(id.slice(0, 8), 16) * 1000).toISOString();
 const textContents = (text: string): Contents => {
   const data = Buffer.from(text, 'utf8');
   return { hash: blobHash(data), bytes: () => data };
@@ -74,7 +78,7 @@ export function readProject(source: OverleafSource, id: string, people: People):
   all.forEach((f, k) => {
     if (f.kind === 'doc') {
       const doc = docs.get(f.id);
-      if (!doc?.lines) { files.set(to[k], { hash: `lost ${f.id}`, bytes: () => { throw new Error('its text is not in the database dump'); } }); return; }
+      if (!doc?.lines) { files.set(to[k], { hash: `lost text ${f.id}`, bytes: () => { throw new Error('its text is not in the database dump'); } }); return; }
       files.set(to[k], textContents(doc.lines.join('\n')));
       placed.push({ doc, path: to[k] });
     } else {
@@ -137,6 +141,7 @@ export function readProject(source: OverleafSource, id: string, people: People):
     links.push({ role, members: all.filter((u) => !low.has(u) || role === 'view'), old: '' });
     if (role !== 'view') give(all.filter((u) => low.has(u)), 'view');
   }
+  for (const l of links) for (const u of l.members.splice(MAX_LINK_MEMBERS)) members.set(u, l.role); // a link here lists no more
   if (p.workspace_ref) note('missing', 'The project belongs to a workspace. Aldine has none: share it with the people of the workspace by name.');
   const pending = [...ids(p.pendingEditor_refs), ...ids(p.pendingReviewer_refs)];
   if (pending.length) note('info', `${pending.map((u) => people.person(u).name).join(', ')} could only view in Overleaf because of its limit on collaborators, and can only view here. The owner can change that.`);
@@ -179,7 +184,7 @@ export function readProject(source: OverleafSource, id: string, people: People):
   return {
     id, name: name || 'Untitled project', createdAt: objectIdTime(id), updatedAt: iso(p.lastUpdated), updatedBy: p.lastUpdatedBy ? String(p.lastUpdatedBy) : null,
     owner, rootFile, engine, members, links, invites, archivedBy, trashedBy, tags, files, folders, paths,
-    labels: source.labels(id), historyId, notes, kept,
+    labels: source.labels(id), historyId, notes, kept, unread: [],
     review: (branch, places) => review(source.id, id, branch, placed, source.rooms(id), (u) => people.person(u), places),
     text: (file) => { const at = placed.find((x) => x.path === file); return at && lines((at.doc.lines ?? []).join('\n')).text; },
   };
@@ -220,7 +225,8 @@ export function ident(people: People, id: string | null): Ident {
 const AUTHORLESS: Ident = { name: 'Overleaf', email: 'overleaf@aldine.local' };
 export const FINAL_SUBJECT = 'State of the project when it was moved from Overleaf';
 
-export interface HistoryCounts { version: number; changes: number; commits: number; labels: number; extra: number }
+/** `unread`: versions of Overleaf's that could not be read. `extra`: 1 when the history did not end in the current files. */
+export interface HistoryCounts { version: number; unread: number; changes: number; commits: number; labels: number; extra: number }
 
 /** A pause between two edits that ends a commit; Overleaf's own history list uses the same. */
 const GAP_MS = 5 * 60_000;
@@ -228,7 +234,7 @@ const SPAN_MS = 60 * 60_000;
 
 /** Writes the versions after `after` (all of them for -1) and then the files as they are now. */
 export async function writeHistory(source: OverleafSource, p: Project, people: People, sink: HistoryWriter, opts: { after: number; labels: Label[]; takenTags: Set<string>; continues: boolean }): Promise<HistoryCounts> {
-  const counts: HistoryCounts = { version: Math.max(0, opts.after), changes: 0, commits: 0, labels: 0, extra: 0 };
+  const counts: HistoryCounts = { version: Math.max(0, opts.after), unread: 0, changes: 0, commits: 0, labels: 0, extra: 0 };
   const label = async (l: Label, exact = true) => {
     const name = tagName(l.text, opts.takenTags);
     await sink.tag(name, ident(people, l.userId || null), time(l.at) ?? 0, `${l.text}\n\nOverleaf-version: ${l.version}\n`);
@@ -259,7 +265,9 @@ export async function writeHistory(source: OverleafSource, p: Project, people: P
     });
     if (undone && await sink.commit(undone, true)) counts.commits++;
     counts.version = result.version;
+    counts.unread = result.unread;
     counts.changes = result.changes;
+    p.unread.push(...result.broken);
     for (const d of result.damage) p.notes.push({ kind: 'missing', text: d });
   }
   // A text the dump lacks may still be in the history.
@@ -273,7 +281,7 @@ export async function writeHistory(source: OverleafSource, p: Project, people: P
   if (await sink.commit(last, !sink.commits && !opts.continues)) {
     counts.extra = 1;
     if (counts.commits) p.notes.push({ kind: 'info', text: 'Overleaf\'s history does not end in the current files. One more version, by “Overleaf”, holds them.' });
-    else if (!opts.continues && p.files.size) p.notes.push({ kind: 'missing', text: 'Overleaf\'s history of this project is empty. It begins here with its current files.' });
+    else if (!opts.continues && p.files.size && !counts.unread) p.notes.push({ kind: 'missing', text: 'Overleaf\'s history of this project is empty. It begins here with its current files.' });
   }
   for (const l of result ? result.labels : opts.labels) await label(l, false);
   return counts;

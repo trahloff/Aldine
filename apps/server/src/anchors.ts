@@ -382,16 +382,21 @@ export function makeAnchor(text: string, from: number, to: number, use = shared(
   return { ...a, twin: Math.round(twin * 1000) / 1000, ...(alone ? { alone } : {}), repeats: repeats(text, from, to), textHash: fileHash(text) };
 }
 
-/** How many lines right above and right below the lines of text[from, to) repeat them. */
-function repeats(text: string, from: number, to: number): [number, number] {
+/** The lines text[from, to) is on: where they start and end. */
+function linesOf(text: string, from: number, to: number): [number, number] {
   // the line breaks at the ends of what was commented on belong to no further line
   if (text.slice(from, to).trim()) {
     while (text[to - 1] === '\n') to--;
     while (text[from] === '\n') from++;
   }
-  const start = text.lastIndexOf('\n', from - 1) + 1;
   const nl = text.indexOf('\n', to);
-  const lines = text.slice(start, nl === -1 ? text.length : nl);
+  return [text.lastIndexOf('\n', from - 1) + 1, nl === -1 ? text.length : nl];
+}
+
+/** How many lines right above and right below the lines of text[from, to) repeat them. */
+function repeats(text: string, from: number, to: number): [number, number] {
+  const [start, end] = linesOf(text, from, to);
+  const lines = text.slice(start, end);
   const step = lines.length + 1;
   let above = 0, below = 0;
   while (start - step * (above + 1) >= 0 && text.startsWith(`${lines}\n`, start - step * (above + 1))
@@ -399,6 +404,41 @@ function repeats(text: string, from: number, to: number): [number, number] {
   while (text.startsWith(`\n${lines}`, start + lines.length + step * below)
     && [undefined, '\n'].includes(text[start + lines.length + step * (below + 1)])) below++;
   return [above, below];
+}
+
+/** Whether the lines of the anchor at `at`, which repeated each other, still stand one for one between
+ *  the same two lines, with words of them changed: then each is the one it was. None came or went. */
+function sameRow(text: string, a: Anchor, at: number, [above, below]: [number, number]): boolean {
+  if (!above && !below) return false;
+  const { before = '', after = '', quote } = a;
+  if (a.to - a.from !== quote.length) return false;
+  const old = before + quote + after;
+  const [start, end] = linesOf(old, before.length, before.length + quote.length);
+  const [nowStart, nowEnd] = linesOf(text, at, at + quote.length);
+  const lines = old.slice(start, end), step = lines.length + 1, rows = lines.split('\n').length;
+  const top = start - step * above, bottom = end + step * below;
+  // what stood around them has to be known, or to be the file's edge
+  if (top < 0 || bottom > old.length || (!top && before.length === CONTEXT) || (bottom === old.length && after.length === CONTEXT)) return false;
+  const copies: string[] = [text.slice(nowStart, nowEnd)];
+  let up = nowStart, down = nowEnd;
+  for (let n = 0; n < above; n++) {
+    const was = up;
+    for (let r = 0; r < rows; r++) { if (!up) return false; up = text.lastIndexOf('\n', up - 2) + 1; }
+    copies.push(text.slice(up, was - 1));
+  }
+  for (let n = 0; n < below; n++) {
+    const was = down;
+    for (let r = 0; r < rows; r++) { if (down >= text.length) return false; const nl = text.indexOf('\n', down + 1); down = nl === -1 ? text.length : nl; }
+    copies.push(text.slice(was + 1, down));
+  }
+  if (top > 0 !== up > 0 || bottom < old.length !== down < text.length) return false;
+  // text typed at the edge of the commented lines may stand on the line beside them
+  const over = top > 0 ? old.slice(top > 1 ? old.lastIndexOf('\n', top - 2) + 1 : 0, top - 1) : '';
+  const under = old.slice(bottom + 1, (old.indexOf('\n', bottom + 1) + 1 || old.length + 1) - 1);
+  const nowOver = up > 0 ? text.slice(up > 1 ? text.lastIndexOf('\n', up - 2) + 1 : 0, up - 1) : '';
+  const nowUnder = text.slice(down + 1, (text.indexOf('\n', down + 1) + 1 || text.length + 1) - 1);
+  const beside = (then: string, now: string, meets: boolean) => then === now || (!!then.trim() && meets);
+  return beside(over, nowOver, nowOver.startsWith(over)) && beside(under, nowUnder, nowUnder.endsWith(under)) && copies.every((c) => isEdited(lines, c, false));
 }
 
 /** Where the comments of one text are. Holds what it read of the text and its history, so it serves one state of both. */
@@ -416,10 +456,11 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
   const use = shared(text);
   let ytext: Y.Text | null | undefined;
   let starts: Map<Y.Item, number>;
-  const settle = (a: Anchor, from: number): Place => {
+  /** `held`: the history itself names the place. Without it, two copies may have changed places. */
+  const settle = (a: Anchor, from: number, held = false): Place => {
     const len = a.to - a.from;
     const now = repeats(text, from, from + len), then = a.repeats ?? now;
-    return now[0] === then[0] && now[1] === then[1] ? { from, to: from + len } : { lost: 'unclear' };
+    return (now[0] === then[0] && now[1] === then[1]) || (held && sameRow(text, a, from, then)) ? { from, to: from + len } : { lost: 'unclear' };
   };
   const inHistory = (a: Anchor) => {
     if (!a.start || !a.end) return { known: null, held: -1 };
@@ -479,7 +520,7 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
     const { known, held } = inHistory(a);
     if (held !== -1) {
       return a.before.slice(-PROBE) === text.slice(Math.max(0, held - PROBE), held).slice(-a.before.length || PROBE)
-        && text.startsWith(a.after.slice(0, PROBE), held + len) ? settle(a, held) : null;
+        && text.startsWith(a.after.slice(0, PROBE), held + len) ? settle(a, held, true) : null;
     }
     return known && !within(a, known.lo, known.hi) ? changed(a, known) : null;
   };
@@ -505,7 +546,7 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
       // take new text for the old beside it: no other place may fit better, and
       // better than any did when the comment was made.
       const here = Math.max(all.find((s) => s.has && s.from === held)?.score ?? 0, twin + (1 - twin) * LEAD);
-      return all.some((s) => s.has && s.from !== held && s.score >= here) ? { lost: 'unclear' } : settle(a, held);
+      return all.some((s) => s.has && s.from !== held && s.score >= here) ? { lost: 'unclear' } : settle(a, held, true);
     }
     if (!known && a.alone) {
       // Its neighbours may be as good as alike. The text on either side is there to the letter

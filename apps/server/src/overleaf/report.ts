@@ -23,6 +23,9 @@ export interface Report {
   summary: string[];
 }
 
+/** Projects written out on the page. */
+const LISTED = 2000;
+
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** A cell that starts like a formula would be run by a spreadsheet. */
 const cell = (v: unknown) => { const s = String(v ?? '').replace(/[\r\n]+/g, ' '); return `"${(/^[=+\-@\t]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
@@ -34,7 +37,7 @@ export const NEVER = [
   'Links to Overleaf: old project addresses and share links do not lead here. links.csv has the new link for each old one.',
   'Projects and accounts deleted in Overleaf. They stay in the database dump.',
   'Colours of tags, spelling languages, personal dictionaries, editor settings, and the choice of a TeX Live version for each project.',
-  'Administrators. Aldine takes them from its ADMIN_EMAILS setting; Overleaf\'s are named above.',
+  'Administrators. Aldine takes them from its ALDINE_ADMIN_EMAILS setting; Overleaf\'s are named above.',
   'Connections to GitHub, Dropbox, Mendeley or Zotero. Each person connects those again.',
   'When a member of a share link joined. Aldine shows the time of the project\'s last change in Overleaf.',
 ];
@@ -72,6 +75,17 @@ export function writeReport(dir: string, r: Report): string {
   const listed = r.lines.filter((l) => l.result.outcome === 'not moved' || notes(l).some((n) => n.kind !== 'info') || l.compared?.rows.some((x) => x.differ.length));
   const admins = accounts.filter((a) => a.overleaf.admin);
   const none = accounts.filter((a) => a.state === 'unusable');
+  const others = accounts.filter((a) => a.otherName);
+  const problem = (l: Line) => {
+    const s = state(l);
+    const where = s?.id && !r.dry ? `, here <code>${esc(s.id)}</code>` : '';
+    const lines = [
+      ...(l.result.why ? [l.result.why] : []),
+      ...notes(l).filter((n) => n.kind !== 'info').map((n) => n.text),
+      ...(l.compared?.rows.filter((x) => x.differ.length) ?? []).map((x) => `${x.what} differ: ${x.differ.slice(0, 5).join('; ')}${x.differ.length > 5 ? ` and ${x.differ.length - 5} more` : ''}`),
+    ];
+    return `<h3>${esc(l.name)}</h3><p>${esc(l.owner)}, <code>${esc(l.overleafId)}</code>${where}${l.compared?.worked ? ', changed here since the move' : ''}</p>${some(lines, esc)}`;
+  };
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(r.title)}</title><style>
 body{font:15px/1.5 system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem;color:#1a1a1a}h1{font-size:1.6rem}h2{font-size:1.2rem;margin-top:2rem}h3{font-size:1rem;margin:1.2rem 0 .3rem}table{border-collapse:collapse;margin:.5rem 0}td,th{border-bottom:1px solid #ccc;padding:.25rem .8rem .25rem 0;text-align:left;vertical-align:top}ul{margin:.3rem 0;padding-left:1.2rem}code{font-size:.9em;overflow-wrap:anywhere}</style></head><body>
 <h1>${esc(r.title)}</h1><p>${esc(r.at)}. ${r.dry ? 'Nothing was changed, in Overleaf or in Aldine.' : 'Overleaf was only read.'}</p>
@@ -79,8 +93,9 @@ body{font:15px/1.5 system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding
 <h2>Projects</h2>${table(['Result', 'Projects'], Object.entries(outcomes).map(([k, n]) => [esc(k), n]))}
 ${r.dry ? '' : `<h2>Both sides compared</h2><p>Counted again after the move: Overleaf from the dump and its files, Aldine from what it stores now.</p>${table(['', 'Overleaf', 'Aldine', 'Projects that differ'], all.map((t) => [esc(t.what), t.overleaf, t.aldine, t.differing]))}`}
 <h2>People</h2><p>${accounts.length} accounts in Overleaf: ${accounts.filter((a) => a.state === 'existing' && !a.made).length} were in Aldine, ${accounts.filter((a) => a.made || a.state === 'new').length} ${r.dry ? 'would be' : 'were'} made, ${none.length} cannot be used. ${r.signIn === 'sso' ? 'New accounts have no password. The first sign-in with your sign-on and the same address opens the account.' : 'New accounts have no password. Each person asks for a reset link with “Forgot password”, which goes to their address.'}</p>
-${none.length ? some(none, (a) => `${esc(a.overleaf.email || a.name)}: ${esc(a.note)}`, 200) : ''}${admins.length ? `<p>Administrators in Overleaf: ${admins.map((a) => esc(a.overleaf.email)).join(', ')}.</p>` : ''}
-<h2>What to look at</h2>${listed.length ? listed.slice(0, 2000).map((l) => `<h3>${esc(l.name)}</h3><p>${esc(l.owner)}, <code>${esc(l.overleafId)}</code>${state(l)?.id && !r.dry ? `, here <code>${esc(state(l)!.id)}</code>` : ''}${l.compared?.worked ? ', changed here since the move' : ''}</p>${some([...(l.result.why ? [l.result.why] : []), ...notes(l).filter((n) => n.kind !== 'info').map((n) => n.text), ...(l.compared?.rows.filter((x) => x.differ.length).map((x) => `${x.what} differ: ${x.differ.slice(0, 5).join('; ')}${x.differ.length > 5 ? ` and ${x.differ.length - 5} more` : ''}`) ?? [])], esc)}`).join('') : '<p>Nothing.</p>'}
+${none.length ? some(none, (a) => `${esc(a.overleaf.email || a.name)}: ${esc(a.note)}`, 200) : ''}${others.length ? `<h3>Is it the same person?</h3><p>These accounts were in Aldine and have an address that somebody with another name has in Overleaf. They get that person's projects and comments.</p>${some(others, (a) => `${esc(a.overleaf.email)}: ${esc(a.note)}`, 1000)}` : ''}
+${admins.length ? `<p>Administrators in Overleaf: ${admins.map((a) => esc(a.overleaf.email)).join(', ')}.</p>` : ''}
+<h2>What to look at</h2>${listed.slice(0, LISTED).map(problem).join('') || '<p>Nothing.</p>'}${listed.length > LISTED ? `<p>And ${listed.length - LISTED} more projects. All are in report.json and projects.csv.</p>` : ''}
 <h2>What does not come over</h2>${some(NEVER, esc, 50)}<p>What a single project had and Aldine has no place for, such as its chat, is in the folder “kept” beside this report's folder, one file for each project.</p>
 <h2>The way back</h2><p>The move writes nothing to Overleaf. To go back, start Overleaf again: it is as it was when it was stopped. Keep its data folder and the dump until nobody needs them. Of the work done in Aldine, only the files can go back: <code>node dist/cli/overleaf-export.js --to &lt;folder&gt;</code> writes each project as a ZIP that Overleaf takes by upload, with lists of what stays behind, such as history, comments and rights.</p>
 <h2>What was read</h2>${table(['File', 'Bytes', 'SHA-256'], r.source.dump.files.slice(0, 100).map((f) => [esc(f.name), f.bytes, `<code>${f.sha256}</code>`]))}</body></html>`;

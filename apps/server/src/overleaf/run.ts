@@ -1,18 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { ADMIN_EMAILS } from '../auth.js';
 import { config } from '../config.js';
 import type { DatastoreKind } from '../db/index.js';
 import { db } from '../db/index.js';
 import { storageQuotaBytes, treeBytes } from '../storage.js';
 import { compareProject, type Compared } from './compare.js';
+import { emailConfigured } from '../email.js';
 import { SourceError, Stop } from './errors.js';
 import { readAccounts, toExisting } from './existing.js';
-import { HistoryWriter } from './gitwrite.js';
-import { build, Mover, unreadable, type Result } from './move.js';
-import { People } from './people.js';
+import { build, Mover, readsMore, writerFor, type ProjectState, type Result } from './move.js';
+import { People, type Account } from './people.js';
 import { readProject, writeHistory, type Project } from './project.js';
-import { writeReport, type Line, type Report } from './report.js';
-import { ids, type OverleafSource } from './source.js';
+import { NEVER, writeReport, type Line, type Report } from './report.js';
+import { ids, str, type OverleafSource } from './source.js';
 
 /** The two things an administrator runs: the dry run, and the move with its comparison. */
 
@@ -22,6 +23,8 @@ export interface Context {
   /** Only some projects were asked for, so only their people get accounts. */
   some: boolean;
   signIn: 'sso' | 'password';
+  /** Overleaf's history files are lost: only the current files come over. */
+  historyLost: boolean;
   provider: string;
   /** Where a dry run writes its report, if anywhere. */
   report?: string;
@@ -61,35 +64,74 @@ function progress(c: Context, total: number) {
 
 /** Overleaf keeps the last edits in memory until it is stopped; the dump then lacks their history. */
 function unfinished(lines: Line[]): string[] {
-  const n = lines.filter((l) => l.result.state && l.result.outcome !== 'unchanged' && l.result.state.history.extra > 0 && l.result.state.counts.files > 0).length;
+  const n = lines.filter((l) => l.result.state && l.result.outcome !== 'unchanged' && l.result.state.history.extra > 0 && l.result.state.counts.files > 0 && !l.result.state.unread.length && !l.result.state.history.unread).length;
   return n ? [`In ${count(n, 'project')} the history does not end in the current files. The files are complete. If Overleaf was running while the dump was made, stop it and make the dump again: it writes the last versions when it stops.`] : [];
 }
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const errorText = (err: unknown) => (err as Error).message || String(err);
 const ownerOf = (c: Context, people: People, id: string) => { const u = String(c.source.project(id).owner_ref ?? ''); return people.accounts.get(u)?.overleaf.email ?? people.person(u).name; };
 
+/** What would keep people out of the new accounts, or make the lists useless. */
+function settings(c: Context): string[] {
+  const out: string[] = [];
+  if (!['1', 'true', 'yes', 'on'].includes((process.env.AUTH_ENABLED ?? '').trim().toLowerCase())) out.push('This Aldine runs without accounts. Set AUTH_ENABLED=1 before the move.');
+  if (c.signIn === 'sso' && c.provider === 'oidc' && !process.env.OIDC_ISSUER?.trim()) out.push('OIDC_ISSUER is not set here, so nobody can sign in to a new account.');
+  if (c.signIn === 'password' && !emailConfigured()) {
+    out.push(ADMIN_EMAILS.size ? 'This Aldine sends no email: an administrator has to make a reset link for each new account and pass it on.'
+      : 'Nobody could sign in to a new account: this Aldine has no email (SMTP_HOST), no sign-on (OIDC_ISSUER) and no administrator (ALDINE_ADMIN_EMAILS). docs/OVERLEAF_MOVE.md says how to set them.');
+  }
+  if (!config.publicUrl) out.push('ALDINE_PUBLIC_URL is not set: the new share links in links.csv lack the server\'s address.');
+  return out;
+}
+
+const others = (people: People): Account[] => [...people.accounts.values()].filter((a) => a.otherName);
+const whose = (people: People) => {
+  const n = others(people).length;
+  return n ? [`${count(n, 'account')} of Aldine ${n === 1 ? 'has' : 'have'} the address of somebody with another name in Overleaf. Make sure that it is the same person: they get that person's projects and comments.`] : [];
+};
+
+/** A data folder that is not Overleaf's, or only half of it, shows in the first projects. */
+function lookAtHistory(c: Context): void {
+  if (c.historyLost) return;
+  const seen = { yes: 0, missing: 0, refused: 0 };
+  const step = Math.max(1, Math.floor(c.chosen.length / 50));
+  for (let k = 0; k < c.chosen.length; k += step) {
+    const h = c.source.historyId(c.source.project(c.chosen[k]));
+    const chunk = h && c.source.chunks(h)[0];
+    if (chunk) seen[c.source.hasChunk(h, chunk.id)]++;
+  }
+  if (seen.yes) return;
+  if (seen.refused) throw Object.assign(new SourceError('The importer may not read the history in Overleaf\'s data folder.'), { code: 'EACCES' });
+  if (seen.missing > 2) throw new SourceError(`The history of none of ${seen.missing} projects is in the data folder. Is it Overleaf's, and complete? It needs “history/overleaf-chunks”. If Overleaf's history is lost, add --history-lost: then only the current files come over.`);
+}
+
 export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | null): Promise<number> {
   const existing = metaRoot || kind === 'postgres' ? await readAccounts(kind, metaRoot ?? '') : [];
   const root = metaRoot ? path.join(metaRoot, 'overleaf-import', c.source.id) : null;
   const people = new People([...c.source.users.values()], existing, root ? Mover.known(root) : {});
   const orphansTo = orphans(c, people);
+  lookAtHistory(c);
   const lines: Line[] = [];
   const show = progress(c, c.chosen.length);
   const every = Math.max(1, Math.floor(c.chosen.length / SAMPLE));
   let dry = 0, real = 0, dryOfReal = 0, sampled = 0, raw = 0, rawOfSample = 0, disk = 0, moved = 0;
   for (const [k, id] of c.chosen.entries()) {
     if (c.stopping()) throw new Stop('Stopped. Nothing was changed.');
-    const name = String(c.source.project(id).name ?? '');
+    const name = str(c.source.project(id).name);
     const line: Line = { overleafId: id, name, owner: ownerOf(c, people, id), result: { overleafId: id, name, outcome: 'moved' } };
     lines.push(line);
-    const before = root && fs.existsSync(path.join(root, 'projects', `${id}.json`)) ? JSON.parse(fs.readFileSync(path.join(root, 'projects', `${id}.json`), 'utf8')) : null;
-    if (before?.stage === 'done' && before.fingerprint === c.source.fingerprint(id, c.source.project(id))) { line.result = { ...line.result, outcome: 'unchanged', state: before }; continue; }
     try {
+      const file = root ? path.join(root, 'projects', `${id}.json`) : '';
+      const before: ProjectState | null = file && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+      if (before?.stage === 'done' && before.fingerprint === c.source.fingerprint(id, c.source.project(id)) && !await readsMore(c.source, before, people)) {
+        line.result = { ...line.result, outcome: 'unchanged', state: before };
+        continue;
+      }
       const from = performance.now();
       const p = readProject(c.source, id, people);
       if (!people.usable(p.owner) && !orphansTo) { line.result.outcome = 'not moved'; line.result.why = `Its owner, ${people.person(p.owner).name}, has no account that can be used here. ${people.accounts.get(p.owner)?.note ?? ''}`.trim(); continue; }
-      const review = p.review('main');
-      const sink = new HistoryWriter(null, '', null, new Map(), unreadable(p));
+      const review = await p.review('main');
+      const sink = writerFor(p, null);
       const history = await writeHistory(c.source, p, people, sink, { after: -1, labels: p.labels, takenTags: new Set(), continues: false });
       const took = (performance.now() - from) / 1000;
       let now = 0;
@@ -98,7 +140,7 @@ export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | n
       raw += sink.bytes + now;
       moved++;
       line.result.state = {
-        overleafId: id, id: '', name: p.name, stage: 'done', fingerprint: '', head: '', branch: 'main', historyId: p.historyId, version: history.version, history,
+        overleafId: id, id: '', name: p.name, stage: 'done', fingerprint: '', head: '', branch: 'main', historyId: p.historyId, version: history.version, history, unread: p.unread,
         base: { owner: p.owner, name: p.name, rootFile: p.rootFile, engine: p.engine, members: {}, tags: {}, archivedBy: [] }, threads: {}, labels: [], invites: {}, links: [],
         counts: { ...review.counts, files: sink.files.size, bytes: now, people: p.members.size }, notes: p.notes, kept: p.kept.length + review.kept.length, seconds: took, at: '',
       };
@@ -106,7 +148,7 @@ export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | n
         const dir = path.join(c.work, 'sample');
         const start = performance.now();
         const again = readProject(c.source, id, people);
-        again.review('main');
+        await again.review('main');
         await build(c.source, dir, again, people);
         real += (performance.now() - start) / 1000;
         dryOfReal += took;
@@ -131,7 +173,8 @@ export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | n
     `${sum((l) => l.result.state!.counts.files)} files, ${sum((l) => l.result.state!.history.version)} versions as ${sum((l) => l.result.state!.history.commits + l.result.state!.history.extra)} commits, ${sum((l) => l.result.state!.history.labels)} version labels, ${sum((l) => l.result.state!.counts.comments)} comments, ${sum((l) => l.result.state!.counts.insertions + l.result.state!.counts.deletions)} tracked changes.`,
     `It would take about ${c.duration(seconds)} and ${c.size(bytes)} of disk, judged by ${sampled} projects that were written to a temporary folder and removed.`,
     ...unfinished(lines),
-    ...(process.env.AUTH_ENABLED ? [] : ['This Aldine runs without accounts. Set AUTH_ENABLED=1 before the move.']),
+    ...whose(people),
+    ...settings(c),
     'Overleaf stays as it is. Of the work done in Aldine later, only the files can go back to Overleaf, not history, comments or rights.',
   ];
   const report: Report = { title: 'Overleaf to Aldine: dry run', at: new Date().toISOString(), dry: true, source: c.source, people, signIn: c.signIn, lines, seconds: c.ago(c.began), summary };
@@ -148,8 +191,10 @@ function tell(c: Context, r: Report, dir: string | null): number {
   const list = (head: string, lines: string[], max = 50) => { if (lines.length) { out(`\n${head}`); for (const s of lines.slice(0, max)) out(`- ${s.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')}`); if (lines.length > max) out(`- and ${lines.length - max} more`); } };
   list(r.dry ? 'Cannot move:' : 'Not moved:', bad.map((l) => `“${l.name}” of ${l.owner}: ${l.result.why}`));
   list('Missing or different in a project:', r.lines.flatMap((l) => (l.result.state?.notes ?? []).filter((n) => n.kind !== 'info').map((n) => `“${l.name}”: ${n.text}`)));
+  list('Is it the same person?', others(r.people).map((a) => `${a.overleaf.email}: ${a.note}`));
   list('Accounts that cannot be used:', [...r.people.accounts.values()].filter((a) => a.state === 'unusable').map((a) => `${a.overleaf.email || a.name}: ${a.note}`));
   if (!r.dry) list('Differences between both sides:', r.lines.flatMap((l) => l.compared?.rows.filter((x) => x.differ.length).map((x) => `“${l.name}”${l.compared!.worked ? ' (changed here since)' : ''}, ${x.what.toLowerCase()}: ${x.differ[0]}${x.differ.length > 1 ? ` and ${x.differ.length - 1} more` : ''}`) ?? []));
+  if (r.dry) list('What does not come over, from any project:', NEVER);
   if (dir) out(`\nReport: ${dir}`);
   return bad.length ? 3 : 0;
 }
@@ -167,18 +212,23 @@ export async function move(c: Context, onlyCompare: boolean): Promise<number> {
   const mover = new Mover(c.source, root, { signIn: c.signIn, provider: c.provider, stopped: c.stopped, orphansTo, reserve: c.reserve });
   const lines: Line[] = [];
   let made = 0;
+  let shut: string[] = [];
+  let gone: ProjectState[] = [];
   let stopped = '';
+  if (!onlyCompare) lookAtHistory(c);
   await mover.begin(c.say);
   try {
     if (!onlyCompare) {
       const only = c.some ? new Set(c.chosen.flatMap((id) => { try { return involved(readProject(c.source, id, people), c.source, orphansTo); } catch { return []; } })) : undefined;
       made = await mover.accounts(people, only);
       if (made) c.say(`${count(made, 'account')} made.`);
+      shut = await mover.shut();
     }
+    if (!c.some) gone = await mover.gone();
     const show = progress(c, c.chosen.length);
     for (const [k, id] of c.chosen.entries()) {
       if (c.stopping()) { stopped = 'Stopped on request. Run the same command again: it goes on where it stopped.'; break; }
-      const name = String(c.source.project(id).name ?? '');
+      const name = str(c.source.project(id).name);
       let result: Result;
       if (onlyCompare) {
         const s = mover.state(id);
@@ -210,6 +260,10 @@ export async function move(c: Context, onlyCompare: boolean): Promise<number> {
     differ.length ? `${count(differ.length, 'project differs', 'projects differ')} between both sides.` : 'Both sides agree in everything that was compared.',
     ...(work.length ? [`${c.duration(c.ago(c.began))} in all, ${(work.reduce((t, l) => t + l.result.state!.seconds, 0) / work.length).toFixed(2)} seconds for a project on average.`] : []),
     ...unfinished(lines),
+    ...shut,
+    ...(gone.length ? [`${count(gone.length, 'project is', 'projects are')} not in Overleaf any more and still here: ${gone.slice(0, 20).map((s) => `“${s.name}” (${s.id})`).join(', ')}${gone.length > 20 ? ` and ${gone.length - 20} more` : ''}. Move to the trash here what should go.`] : []),
+    ...whose(people),
+    ...settings(c),
     ...(over.length ? [`Over the storage limit already, so they cannot upload: ${over.join(', ')}.`] : []),
   ];
   const dir = path.join(root, 'reports', stamp());

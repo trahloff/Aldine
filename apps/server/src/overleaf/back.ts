@@ -58,7 +58,13 @@ function guessedRoot(files: Array<{ path: string; size: number; head: string }>)
   return (order.find((f) => /^\s*\\documentclass/m.test(f.head)) ?? order.find((f) => !f.path.includes('/')))?.path ?? null;
 }
 
-const fileName = (s: string, most = 120) => s.replace(/[\\/:*?"<>|\u0000-\u001f\u007f-\u009f\ud800-\udfff]/g, '_').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, most).trim();
+const short = (s: string, most: number) => {
+  let bytes = 0, end = 0;
+  for (const c of s) { bytes += Buffer.byteLength(c); if (bytes > most) break; end += c.length; }
+  return s.slice(0, end);
+};
+/** At most `most` bytes: a file system counts those, and allows 255. */
+const fileName = (s: string, most = 120) => short(s.replace(/[\\/:*?"<>|\u0000-\u001f\u007f-\u009f\ud800-\udfff]/g, '_').replace(/^[.\s]+|[.\s]+$/g, ''), most).trim();
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const COMPILER = { pdf: 'pdfLaTeX', xelatex: 'XeLaTeX', lualatex: 'LuaLaTeX' } as Record<string, string>;

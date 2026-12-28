@@ -43,8 +43,11 @@ export async function compareProject(source: OverleafSource, people: People, s: 
   const chunks = p.historyId ? source.chunks(p.historyId) : [];
   const versions = row('Versions', chunks.length ? chunks[chunks.length - 1].endVersion : 0);
   const covered = (await git(dir, ['log', '--format=%(trailers:key=Overleaf-versions,valueonly)', s.head])).split('\n').map((l) => Number(l.split('-')[1]) || 0);
-  versions.aldine = s.history.version > Math.max(0, ...covered) ? s.history.version : Math.max(0, ...covered);
-  if (versions.aldine !== versions.overleaf) versions.differ.push(`The newest version in Overleaf is ${versions.overleaf}, here ${versions.aldine}`);
+  const newest = Math.max(s.history.version, ...covered);
+  versions.aldine = newest - s.history.unread;
+  if (newest !== versions.overleaf) versions.differ.push(`The newest version in Overleaf is ${versions.overleaf}, here ${newest}`);
+  if (s.history.unread) versions.differ.push(`${s.history.unread} could not be read from Overleaf's data folder`);
+  else if (s.unread.length) versions.differ.push(`${s.unread.length === 1 ? 'A file, or an older version of one,' : `${s.unread.length} files or older versions of files`} could not be read from Overleaf's data folder`);
 
   const labels = row('Version labels', p.labels.length);
   const tags = (await git(dir, ['for-each-ref', '--format=%(contents)%00', 'refs/tags'])).split('\0').map((t) => t.trim());
@@ -88,7 +91,7 @@ export async function compareProject(source: OverleafSource, people: People, s: 
   const open = await db().listProjectInvitations(s.id);
   for (const i of p.invites) { if (open.some((o) => o.to === i.email)) invites.aldine++; else invites.differ.push(i.email); }
 
-  const review = p.review(s.branch, false);
+  const review = await p.review(s.branch, false);
   const stored = new Map((await db().loadComments(s.id)).map((c) => [c.id, c]));
   const comments = row('Comments', review.counts.comments);
   const messages = row('Messages in comments', review.counts.messages);

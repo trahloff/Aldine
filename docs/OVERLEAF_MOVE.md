@@ -19,10 +19,33 @@ Overleaf and import it in Aldine.
   only what is new.
 - At the end both sides are counted again and a report is written.
 
+## Before you decide: what does not come over
+
+- **Passwords.** Everybody signs in with your sign-on, or sets a new password
+  by a link. See [Passwords](#passwords).
+- **Links to Overleaf.** Its addresses and share links do not lead to Aldine.
+  A list has the new link for each old one.
+- **Project chat, project descriptions, the place a linked file came from, and
+  who resolved a comment and when.** They are written to a file for each
+  project, beside the report.
+- **Colours of tags, spelling settings and personal dictionaries, the TeX Live
+  version of a project, templates.**
+- **Connections** to GitHub, Dropbox, Mendeley or Zotero. Each person connects
+  those again.
+- **Administrator rights.** Aldine takes them from `ALDINE_ADMIN_EMAILS`.
+- **Projects and accounts deleted in Overleaf.**
+
+The dry run and the report say so too.
+
 ## Before you decide: the way back
 
-The move itself can be undone at any time: Overleaf is unchanged, so start it
-again. Keep its data folder and the dump until you are sure.
+Overleaf stays as it was. If you decide against Aldine, start it again. Keep
+its data folder and the dump until you are sure.
+
+To take what was moved out of Aldine again, restore the backup of Aldine that
+you make before the move
+([deploy/README.md](../deploy/README.md#4-backups-systemd-timer)). Everything
+that anybody did in Aldine after that backup is then lost.
 
 Work done in Aldine after the move is another matter. **Only the files go
 back.** Overleaf Community Edition has no way to take in history, comments,
@@ -61,16 +84,54 @@ What does not go back:
 - a ZIP over 50 MB, or a project with more than 2,000 files, which Overleaf
   refuses. The list says so.
 
-## 1. Try it first
+## 1. Set up Aldine
+
+People have to be able to sign in to the accounts that are made for them.
+That needs one of these, and it has to be there before the move:
+
+- **Sign-on** with your university's or company's account
+  ([OIDC.md](OIDC.md)). People then need no new password.
+- **Email**, so that **Forgot password** can send a link.
+- An **administrator**, who makes such a link for each person on the
+  administration page and passes it on. This works for a few people.
+
+The small `docker-compose.yml` hands none of these settings to Aldine. Put a
+file `docker-compose.override.yml` beside it, which `docker compose` reads by
+itself, with the lines you need:
+
+```yaml
+services:
+  app:
+    environment:
+      AUTH_ENABLED: "1"
+      ALDINE_PUBLIC_URL: https://aldine.uni.example
+      ALDINE_ADMIN_EMAILS: you@uni.example
+      # sign-on
+      OIDC_ISSUER: https://sso.uni.example/realms/uni
+      OIDC_CLIENT_ID: aldine
+      OIDC_CLIENT_SECRET: "…"
+      # or email
+      SMTP_HOST: smtp.uni.example
+      SMTP_FROM: Aldine <aldine@uni.example>
+```
+
+Then run `docker compose up -d` and sign in once yourself. All settings are in
+[deploy/README.md](../deploy/README.md). The dry run says when nobody could
+sign in, or when `ALDINE_PUBLIC_URL` is missing, which the new share links need.
+
+## 2. Try it first
 
 You can take a dump while Overleaf runs, and try the whole move on a second
 Aldine or with one person's projects. Edits of the last minutes may be missing
 from such a dump, so take a new one for the real move.
 
 ```sh
-mkdir -p /srv/overleaf-export
+mkdir -m 700 -p /srv/overleaf-export && chown 10001 /srv/overleaf-export
 docker exec mongo mongodump --quiet --db sharelatex --archive > /srv/overleaf-export/mongo.archive
 ```
+
+The dump holds everybody's password hash. The folder above is closed to other
+users of the server; 10001 is the user the importer runs as.
 
 `mongo` is the name of the container in Overleaf's own compose file. With the
 Overleaf Toolkit, `bin/docker-compose exec -T mongo mongodump …` does the same.
@@ -80,9 +141,10 @@ The importer also needs Overleaf's data folder, the one that Overleaf mounts at
 `/var/lib/overleaf`. It is `~/sharelatex_data` in the example compose file and
 `data/overleaf` in the Toolkit. If it is on another server, copy it
 (`rsync -a`). It needs `data/history`; `data/compiles` and `data/output` are
-not used.
+not used. A copy has to be complete: what is missing in it is missing in
+Aldine, until you complete it and run the move again.
 
-## 2. The dry run
+## 3. The dry run
 
 In the folder with Aldine's `docker-compose.yml`, with the version of Aldine
 that has the importer:
@@ -112,9 +174,18 @@ is only compared, in about a third of the time. With many projects, do the move
 once some days before, tell nobody the address yet, and do it again when
 Overleaf is closed.
 
-If the importer cannot read the files, let uid 10001 read them, or mount a copy.
+If the importer may not read Overleaf's folder, allow it for this one user:
+`setfacl -R -m u:10001:rX ~/sharelatex_data`. That does not open it to
+everybody, and Overleaf keeps its rights.
 
-## 3. The move
+**Read the list “Is it the same person?”** An account in Aldine gets the
+projects and comments of whoever has its address in Overleaf. In Overleaf
+Community Edition anybody can enter any free address in their account settings,
+also yours. So the dry run and the report name each account that was in Aldine
+and has another name in Overleaf. If it is somebody else, correct the address
+in Overleaf before the move.
+
+## 4. The move
 
 Decide first how people sign in, because new accounts are made for that:
 
@@ -122,7 +193,7 @@ Decide first how people sign in, because new accounts are made for that:
 |---|---|
 | `sso` | Open at the first sign-in with your OpenID Connect provider, when it sends the same address. The default when `OIDC_ISSUER` is set ([OIDC.md](OIDC.md)). |
 | `google`, `github` | The same with these providers. |
-| `password` | Have no password. **Forgot password** sends a link to the address, and the person sets one. The default otherwise. It needs an email transport, or you pass the links on yourself from the admin page. |
+| `password` | Have no password. **Forgot password** sends a link to the address, and the person sets one. The default otherwise. Without email, an administrator makes the links on the administration page. |
 
 1. Tell people when Overleaf closes.
 2. Stop Overleaf, not its database: `docker stop -t 600 sharelatex`. It writes
@@ -130,7 +201,10 @@ Decide first how people sign in, because new accounts are made for that:
    this way. Do not kill it.
 3. Take the dump again, as above.
 4. Back up Aldine ([deploy/README.md](../deploy/README.md#4-backups-systemd-timer)).
-5. Run the move. It is the same command as the dry run, with `move`:
+   This backup is the only way to take the move out of Aldine again.
+5. Open `tmux` or `screen`, so that the run does not end with your connection.
+   With thousands of projects it takes hours.
+6. Run the move. It is the same command as the dry run, with `move`:
 
 ```sh
 docker compose run --rm --no-deps \
@@ -139,19 +213,26 @@ docker compose run --rm --no-deps \
   app node dist/cli/overleaf-import.js move --from /overleaf
 ```
 
+7. Read the report, below. Then tell people the new address.
+8. Leave Overleaf stopped. Whoever still wrote there would write into the old
+   copy. To keep Overleaf from starting with the server, run `docker update --restart=no
+   sharelatex`.
+
 Aldine may keep running, except with `ALDINE_DATASTORE=json`. Accounts have to
 be on (`AUTH_ENABLED=1`). Each project appears for its people once it is
 complete. No email is sent to anybody.
 
 To begin small, add `--owner ada@uni.example` or `--project <Overleaf id>`.
-Only the people of these projects get accounts.
+Only the people of these projects get accounts. `--without <Overleaf id>` leaves
+one project out.
 
 If the run stops, run the same command again. It goes on with the next project.
+Press Ctrl-C to stop after the project at hand, and once more to stop at once.
 
 Exit codes: `0` all moved and both sides agree, `1` it did not run, `3` look at
 the report, `4` it stopped early.
 
-## 4. The report
+## 5. The report
 
 The report is in Aldine's secrets volume, because it holds names and share
 links. Copy it out:
@@ -169,7 +250,8 @@ place for.
 
 ## A later run
 
-A project that did not change in Overleaf is left alone. For one that did:
+Run the same command as often as you like. A project that did not change in
+Overleaf is left alone. For one that did:
 
 - Nobody has opened it in Aldine: its new versions, files, comments and rights
   come over.
@@ -180,11 +262,19 @@ A project that did not change in Overleaf is left alone. For one that did:
 - A project, comment, tag or right that somebody deleted or changed in Aldine
   stays that way.
 
+If something could not be read at the first run, complete the data folder and
+run the move again: such a project is looked at anew each time.
+
+People follow Overleaf too. Who lost access to a project there loses it here. An
+account that the move made is disabled when Overleaf has deleted or suspended
+that person since; the report names it. A project deleted in Overleaf since
+stays in Aldine, and the report names it.
+
 ## What comes over
 
 | In Overleaf | In Aldine |
 |---|---|
-| Account | The account with the same address, if that address is confirmed. Otherwise a new one. A suspended account is disabled. |
+| Account | The account with the same address, if that address is confirmed in Aldine. Otherwise a new one. A suspended account is disabled. Of two with the same address, only the older one gets an account; the report names the other. |
 | Owner, editor, reviewer, viewer | Owner, can edit, can review, can view. |
 | Link sharing | A new link with the same right. Who came in by the old link is in by the new one. |
 | Open invitation | An open invitation with the same end date. |
@@ -193,7 +283,7 @@ A project that did not change in Overleaf is left alone. For one that did:
 | Files and folders | The same, byte for byte. |
 | Main document, compiler | The same. LaTeX with DVI becomes pdfLaTeX. |
 | History | Git commits with author and time. |
-| Version label | Version label. Git allows no spaces in one, so “Sent to journal” is called `Sent-to-journal`. |
+| Version label | Version label. Git allows no spaces in one, so “Sent to journal” is called `Sent-to-journal`. One called “main” becomes `version-main`: that name is taken. |
 | Comment | Comment in the same place, with replies, authors, times and whether it is resolved. |
 | Tracked change | Tracked change, with **Keep** and **Undo**. See below. |
 
@@ -207,8 +297,9 @@ in it. Text that was marked as deleted by a tracked change is left out of each
 version, as Overleaf leaves it out of the PDF. Versions that changed no file
 are part of the next commit, with their authors.
 
-If a part of Overleaf's history is damaged, the rest comes over and the report
-names the gap.
+If a part of Overleaf's history is damaged or missing, the rest comes over and
+the report names the gap. If the files of the history are lost altogether, the
+move does not begin; with `--history-lost` it brings the current files alone.
 
 ### Tracked changes
 
@@ -239,15 +330,6 @@ like a password file and delete it when you no longer need it.
 If someone signed up in Aldine with an address and never confirmed it, that
 account does not get the projects of the person with that address in Overleaf.
 The report names it. Confirm or delete the account, then run the move again.
-
-### What does not come over
-
-Project chat, project descriptions, the place a linked file came from, and who
-resolved a comment and when are written to the project's file under `kept`.
-Tags' colours, spelling settings, the TeX Live version of a project,
-templates, connections to other services, administrator rights
-(`ADMIN_EMAILS` sets them in Aldine) and deleted projects are left behind. The
-report says so too.
 
 ## Safety
 

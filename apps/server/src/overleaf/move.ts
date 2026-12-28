@@ -5,7 +5,7 @@ import { config, projectsDir } from '../config.js';
 import { db } from '../db/index.js';
 import type { Comment, Invitation, ProjectMeta, ShareLink, ShareRole, User } from '../db/types.js';
 import { replaceFileDurable } from '../durable.js';
-import { cleanName } from '../auth.js';
+import { ADMIN_EMAILS, cleanName, disableAccount } from '../auth.js';
 import { newInvitationId } from '../invites.js';
 import { MAX_LINK_MEMBERS, newLinkId, newLinkToken } from '../sharelinks.js';
 import { newProjectMeta } from '../store.js';
@@ -13,8 +13,9 @@ import { newId, safeJoin } from '../util.js';
 import { Stop } from './errors.js';
 import { blobHash } from './source.js';
 import { filesAt, git, HistoryWriter, initRepo } from './gitwrite.js';
-import type { People } from './people.js';
-import { readProject, writeHistory, type HistoryCounts, type Link, type Note, type Project } from './project.js';
+import type { Contents } from './history.js';
+import type { Known, People } from './people.js';
+import { objectIdTime, readProject, writeHistory, type HistoryCounts, type Link, type Note, type Project } from './project.js';
 import { nameCharacters } from './characters.js';
 import type { Kept, Review } from './review.js';
 import type { OverleafSource } from './source.js';
@@ -33,6 +34,8 @@ export interface ProjectState {
   historyId: string | null;
   version: number;
   history: HistoryCounts;
+  /** What could not be read. A later run looks whether it can be now. */
+  unread: string[];
   /** What Aldine was given, for telling its people's changes from Overleaf's. */
   base: { owner: string; name: string; rootFile: string; engine: ProjectMeta['engine']; members: Record<string, ShareRole>; tags: Record<string, string[]>; archivedBy: string[] };
   threads: Record<string, { messages: number; resolved: boolean }>;
@@ -40,8 +43,8 @@ export interface ProjectState {
   invites: Record<string, Invitation>;
   links: Array<{ old: string; id: string; link: string; role: ShareRole; members: string[] }>;
   counts: Review['counts'] & { files: number; bytes: number; people: number };
-  /** Of an unfinished later run: the git tags from before it, and the links it makes. */
-  under?: { tags: string[]; links: Record<string, ShareLink> };
+  /** Of an unfinished later run: the git tags from before it, the links it makes, and whether it makes the whole history anew. */
+  under?: { tags: string[]; links: Record<string, ShareLink>; anew?: true };
   notes: Note[];
   kept: number;
   seconds: number;
@@ -82,12 +85,12 @@ const linkKey = (l: Link) => `${l.role} ${l.old}`;
 export interface Built { history: HistoryCounts; head: string; files: number; bytes: number }
 
 /** The repository of a project and its files, in the new folder `dir`. */
-export async function build(source: OverleafSource, dir: string, p: Project, people: People): Promise<Built> {
+export async function build(source: OverleafSource, dir: string, p: Project, people: People, takenTags = new Set<string>()): Promise<Built> {
   await initRepo(dir);
-  const writer = new HistoryWriter(dir, 'refs/heads/main', null, new Map(), unreadable(p));
+  const writer = writerFor(p, dir);
   let history: HistoryCounts;
   try {
-    history = await writeHistory(source, p, people, writer, { after: -1, labels: p.labels, takenTags: new Set(), continues: false });
+    history = await writeHistory(source, p, people, writer, { after: -1, labels: p.labels, takenTags, continues: false });
     await writer.finish();
   } catch (err) { await writer.abandon(); throw err; }
   const out: Built = { history, head: (await git(dir, ['rev-parse', 'refs/heads/main'])).trim(), files: 0, bytes: 0 };
@@ -104,12 +107,31 @@ export async function build(source: OverleafSource, dir: string, p: Project, peo
   return out;
 }
 
-/** A file is left out of each version whose content of it cannot be read. */
-export const unreadable = (p: Project) => (f: string, err: Error, hash: string) => {
-  const now = p.files.get(f)?.hash === hash;
-  p.notes.push({ kind: 'missing', text: now ? `“${f}” could not be read: ${err.message}.${p.historyId && !hash.startsWith('lost ') ? ' It is not in the history here either.' : ''}`
-    : `An older version of “${f}” could not be read: ${err.message}. The history here is without it.` });
-};
+/** The writer for a project's history. A file is left out of each version whose content of it cannot be read. */
+export function writerFor(p: Project, dir: string | null, ref = 'refs/heads/main', from: string | null = null, before = new Map<string, string>()): HistoryWriter {
+  const now = new Map([...p.files.values()].map((c): [string, Contents] => [c.hash, c]));
+  return new HistoryWriter(dir, ref, from, before, (f, err, hash) => {
+    p.notes.push({
+      kind: 'missing',
+      text: p.files.get(f)?.hash === hash
+        ? `“${f}” could not be read: ${err.message}.${p.historyId && !hash.startsWith('lost ') ? ' It is not in the history here either.' : ''}`
+        : `An older version of “${f}” could not be read: ${err.message}. The history here is without it.`,
+    });
+    // A text the dump lacks is not in the data folder either.
+    if (!hash.startsWith('lost text ')) p.unread.push(hash);
+  }, now);
+}
+
+/** Whether something that could not be read at the last run can be read now. Goes through the history once, and only for a project with such a gap. */
+export async function readsMore(source: OverleafSource, s: ProjectState, people: People): Promise<boolean> {
+  if (!s.unread.length) return false;
+  const p = readProject(source, s.overleafId, people);
+  await writeHistory(source, p, people, writerFor(p, null), { after: -1, labels: p.labels, takenTags: new Set(), continues: false });
+  return s.unread.some((x) => !p.unread.includes(x));
+}
+
+/** Where a later run got to: the commit with Overleaf's newest version, its files, and what is new in the history. */
+interface Next { head: string; files: ReadonlyMap<string, string>; history: HistoryCounts }
 
 export class Mover {
   private readonly states: string;
@@ -160,8 +182,8 @@ export class Mover {
 
   // ---- accounts ----
 
-  /** Overleaf id to account id, "+" in front of one that was about to be made. */
-  static known(root: string): Record<string, string> {
+  /** By Overleaf id, the accounts here that the runs so far found or made. */
+  static known(root: string): Record<string, Known> {
     try { return JSON.parse(fs.readFileSync(path.join(root, 'people.json'), 'utf8')); } catch (err: any) {
       if (err?.code === 'ENOENT') return {};
       throw new Stop(`${path.join(root, 'people.json')} cannot be read: ${err.message}. Restore it from a backup before you go on.`);
@@ -173,28 +195,66 @@ export class Mover {
     const known = Mover.known(this.root);
     const put = () => replaceFileDurable(path.join(this.root, 'people.json'), json(known), PRIVATE);
     const fresh = [...people.accounts.values()].filter((a) => a.state === 'new' && (!only || only.has(a.overleaf.id)));
-    for (const a of people.accounts.values()) if (a.state === 'existing') known[a.overleaf.id] = a.id!;
+    for (const a of people.accounts.values()) {
+      if (a.state !== 'existing') continue;
+      const { planned: _p, ...was } = known[a.overleaf.id] ?? {};
+      known[a.overleaf.id] = { ...was, id: a.id! };
+    }
     // Written down first: after a crash an account made here is known from one a stranger opened.
-    for (const a of fresh) known[a.overleaf.id] = `+${crypto.randomBytes(9).toString('base64url')}`;
+    for (const a of fresh) known[a.overleaf.id] = { id: crypto.randomBytes(9).toString('base64url'), planned: true, made: true };
     put();
     for (const a of fresh) {
+      const createdAt = a.overleaf.signedUp ?? objectIdTime(a.overleaf.id);
       const user: User = {
-        id: known[a.overleaf.id].slice(1), email: a.email, name: cleanName(a.name) || cleanName(a.email.split('@')[0]),
-        salt: crypto.randomBytes(16).toString('hex'), hash: '', createdAt: a.overleaf.signedUp ?? new Date().toISOString(),
-        ...(a.overleaf.suspended ? { disabledAt: new Date().toISOString() } : {}),
+        id: known[a.overleaf.id].id, email: a.email, name: cleanName(a.name) || cleanName(a.email.split('@')[0]),
+        salt: crypto.randomBytes(16).toString('hex'), hash: '', createdAt,
+        // Not the time it was made: that would mean it waits for approval, which an invitation gives (auth.awaitingApproval).
+        ...(a.overleaf.suspended ? { disabledAt: new Date(Math.max(Date.now(), Date.parse(createdAt) + 1)).toISOString() } : {}),
       };
       // Sign-on: the first sign-in with this address binds the account to that identity.
       if (this.opts.signIn === 'sso') user.provider = this.opts.provider;
       // Password: nobody can sign in before a reset link, sent to the address, set one.
       else user.emailPending = { hash: crypto.randomBytes(32).toString('hex'), expiresAt: new Date(0).toISOString() };
       await db().createUser(user);
-      a.id = known[a.overleaf.id] = user.id;
+      a.id = user.id;
+      known[a.overleaf.id] = { id: user.id, made: true, ...(a.overleaf.suspended ? { shut: true } : {}) };
       a.name = user.name;
       a.state = 'existing';
       a.made = true;
     }
     if (fresh.length) put();
     return fresh.length;
+  }
+
+  /** Shuts the accounts the move made for people whom Overleaf has suspended or deleted since. */
+  async shut(): Promise<string[]> {
+    const known = Mover.known(this.root);
+    const out: string[] = [];
+    for (const [id, k] of Object.entries(known)) {
+      const u = this.source.users.get(id);
+      const why = !u || u.deleted ? 'deleted' : u.suspended ? 'suspended' : null;
+      if (!why || !k.made || k.shut) continue;
+      const here = await db().getUser(k.id);
+      if (!here) continue;
+      const admin = !!here.email && ADMIN_EMAILS.has(here.email.toLowerCase());
+      if (!here.disabledAt && !admin) await disableAccount(here.id, true);
+      k.shut = true;
+      out.push(`${here.name} (${here.email}) was ${why} in Overleaf since the last run. ${admin ? 'The account here is an administrator\'s and stays open.' : 'The account here is disabled.'}`);
+      replaceFileDurable(path.join(this.root, 'people.json'), json(known), PRIVATE);
+    }
+    return out;
+  }
+
+  /** Projects an earlier run brought that are not in Overleaf any more, and still here. */
+  async gone(): Promise<ProjectState[]> {
+    const there = new Set(this.source.projectIds());
+    const out: ProjectState[] = [];
+    for (const f of fs.readdirSync(this.states).filter((x) => /^[0-9a-f]{24}\.json$/.test(x) && !there.has(x.slice(0, 24)))) {
+      const s = this.state(f.slice(0, 24))!;
+      const meta = await db().readMeta(s.id);
+      if (meta && !meta.deletedAt) out.push(s);
+    }
+    return out;
   }
 
   // ---- one project ----
@@ -213,10 +273,12 @@ export class Mover {
     const was = this.state(id);
     const name = String(raw.name ?? '');
     if (was?.stage === 'done' || was?.stage === 'update') {
-      if (was.stage === 'done' && was.fingerprint === fingerprint) return { overleafId: id, name: was.name, outcome: 'unchanged', state: was };
+      const same = was.stage === 'done' && was.fingerprint === fingerprint;
+      const anew = was.stage === 'update' ? !!was.under?.anew : await readsMore(this.source, was, people);
+      if (same && !anew) return { overleafId: id, name: was.name, outcome: 'unchanged', state: was };
       const meta = await db().readMeta(was.id);
-      if (!meta || meta.deletedAt) return { overleafId: id, name: was.name, outcome: 'not moved', state: was, why: 'It changed in Overleaf, but was deleted in Aldine since the last run. It stays deleted.' };
-      return this.update(id, was, fingerprint, people, meta);
+      if (!meta || meta.deletedAt) return { overleafId: id, name: was.name, outcome: 'not moved', state: was, why: `${same ? 'More of it can be read now' : 'It changed in Overleaf'}, but it was deleted in Aldine since the last run. It stays deleted.` };
+      return this.update(id, was, fingerprint, people, meta, anew);
     }
     const started = Date.now();
     const p = readProject(this.source, id, people);
@@ -225,7 +287,7 @@ export class Mover {
     if (owner !== p.owner) p.notes.push({ kind: 'changed', text: `The project belongs to ${people.person(owner).name} here: its owner in Overleaf has no account.` });
     const s: ProjectState = was ?? {
       overleafId: id, id: newId(12), name: p.name, stage: 'files', fingerprint, head: '', branch: 'main', historyId: p.historyId, version: 0,
-      history: { version: 0, changes: 0, commits: 0, labels: 0, extra: 0 },
+      history: { version: 0, unread: 0, changes: 0, commits: 0, labels: 0, extra: 0 }, unread: [],
       base: { owner, name: p.name, rootFile: p.rootFile, engine: p.engine, members: {}, tags: {}, archivedBy: [] },
       threads: {}, labels: [], invites: {}, links: [], counts: { files: 0, bytes: 0, people: 0, comments: 0, messages: 0, resolved: 0, unplaced: 0, insertions: 0, deletions: 0 },
       notes: [], kept: 0, seconds: 0, at: '',
@@ -243,6 +305,7 @@ export class Mover {
       try {
         const b = await build(this.source, dir, p, people);
         s.history = b.history;
+        s.unread = p.unread;
         s.version = b.history.version;
         s.head = b.head;
         s.counts.files = b.files;
@@ -256,7 +319,7 @@ export class Mover {
       fs.renameSync(dir, target);
       await db().writeMeta(meta);
     }
-    const review = p.review('main');
+    const review = await p.review('main');
     nameCharacters(s.id, 'main', review.threads, p.text, false);
     await this.records(p, people, s, review);
     for (const n of s.notes) if (!p.notes.some((x) => x.text === n.text)) p.notes.push(n);
@@ -282,7 +345,6 @@ export class Mover {
       const link = this.link(l, inside, p, people);
       share.links!.push(link);
       this.linked(l, link, inside, s);
-      for (const u of inside.slice(MAX_LINK_MEMBERS)) { add(people.usable(u)!.email, l.role); s.base.members[u] = l.role; }
     }
     for (const i of Object.values(s.invites)) {
       const role = p.invites.find((x) => x.email === i.to)!.role;
@@ -377,12 +439,42 @@ export class Mover {
     return true;
   }
 
-  private async update(id: string, s: ProjectState, fingerprint: string, people: People, meta: ProjectMeta): Promise<Result> {
+  /** Overleaf's versions since the last run, on top of the commit that held the newest one then. */
+  private async newer(dir: string, s: ProjectState, p: Project, people: People, takenTags: Set<string>, old: Map<string, string>): Promise<Next> {
+    const temp = 'refs/overleaf-import/next';
+    const writer = writerFor(p, dir, temp, s.head, old);
+    let history: HistoryCounts;
+    try {
+      const fresh = p.labels.filter((l) => !s.labels.includes(l.id));
+      const late = fresh.filter((l) => l.version <= s.version);
+      if (late.length) p.notes.push({ kind: 'missing', text: `${late.map((l) => `“${l.text}”`).join(', ')}: put on an older version in Overleaf after the first run. The label is not in Aldine; add it there by hand.` });
+      history = await writeHistory(this.source, p, people, writer, { after: s.version, labels: fresh.filter((l) => l.version > s.version), takenTags, continues: true });
+      await writer.finish();
+    } catch (err) { await writer.abandon(); throw err; }
+    if (!writer.commits) return { head: s.head, files: writer.files, history };
+    const head = (await git(dir, ['rev-parse', temp])).trim();
+    await git(dir, ['update-ref', '-d', temp]);
+    return { head, files: writer.files, history };
+  }
+
+  /** The whole history once more, in a folder of its own, and its commits brought into the project. */
+  private async whole(dir: string, s: ProjectState, p: Project, people: People, takenTags: Set<string>): Promise<Next> {
+    const beside = path.join(this.work, s.id);
+    fs.rmSync(beside, { recursive: true, force: true });
+    const b = await build(this.source, beside, p, people, takenTags);
+    await git(dir, ['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', beside, 'refs/heads/main']);
+    s.counts.bytes = b.bytes;
+    return { head: b.head, files: await filesAt(beside, b.head), history: b.history };
+  }
+
+  private async update(id: string, s: ProjectState, fingerprint: string, people: People, meta: ProjectMeta, anew: boolean): Promise<Result> {
     const started = Date.now();
     const p = readProject(this.source, id, people);
     const dir = path.join(projectsDir, s.id);
     const refs = (await git(dir, ['for-each-ref', '--format=%(refname)'])).split('\n').filter(Boolean);
-    const tags = refs.filter((r) => r.startsWith('refs/tags/')).map((r) => r.slice(10));
+    const named = (kind: string) => refs.filter((r) => r.startsWith(kind)).map((r) => r.slice(kind.length));
+    const tags = named('refs/tags/');
+    const heads = named('refs/heads/');
     // A run that was cut off here has written some of what follows. Each step knows its own work again.
     const resumed = s.stage === 'update';
     if (resumed) {
@@ -390,51 +482,50 @@ export class Mover {
       fs.rmSync(path.join(dir, '.git', 'index.lock'), { force: true });
     } else {
       s.stage = 'update';
-      s.under = { tags, links: {} };
+      s.under = { tags, links: {}, ...(anew ? { anew } : {}) };
       this.save(s);
     }
     const under = s.under!;
-    const temp = 'refs/overleaf-import/next';
     const old = await filesAt(dir, s.head).catch(() => { throw new Error('The version that came from Overleaf last time is not in the project\'s history any more.'); });
-    const writer = new HistoryWriter(dir, temp, s.head, old, unreadable(p));
-    const known = new Set(s.labels);
-    let history: HistoryCounts;
-    try {
-      const taken = new Set<string>();
-      for (const t of tags) if (under.tags.includes(t) || !/^Overleaf-version: \d+$/m.test(await git(dir, ['for-each-ref', '--format=%(contents)', `refs/tags/${t}`]))) taken.add(t.toLowerCase());
-      const fresh = p.labels.filter((l) => !known.has(l.id));
-      const late = fresh.filter((l) => l.version <= s.version);
-      if (late.length) p.notes.push({ kind: 'missing', text: `${late.map((l) => `“${l.text}”`).join(', ')}: put on an older version in Overleaf after the first run. The label is not in Aldine; add it there by hand.` });
-      history = await writeHistory(this.source, p, people, writer, { after: s.version, labels: fresh.filter((l) => l.version > s.version), takenTags: taken, continues: true });
-      await writer.finish();
-    } catch (err) { await writer.abandon(); throw err; }
-    const head = writer.commits ? (await git(dir, ['rev-parse', temp])).trim() : s.head;
+    const taken = new Set(heads.map((h) => h.toLowerCase()));
+    for (const t of tags) if ((under.tags.includes(t) && !anew) || !/^Overleaf-version: \d+$/m.test(await git(dir, ['for-each-ref', '--format=%(contents)', `refs/tags/${t}`]))) taken.add(t.toLowerCase());
+    const strange = heads.length > 1 || tags.some((t) => taken.has(t.toLowerCase())); // branches or tags that no run made
+    const next = anew ? await this.whole(dir, s, p, people, taken) : await this.newer(dir, s, p, people, taken, old);
     // An open editor would write its older text over a file changed under it.
-    const forward = (this.opts.stopped || !(await db().lastProjectOpens()).has(s.id)) && await this.untouched(dir, [s.head, head], [old, writer.files]);
-    if (writer.commits) {
-      await git(dir, ['update-ref', '-d', temp]);
+    const forward = (this.opts.stopped || !(await db().lastProjectOpens()).has(s.id))
+      && !(anew && strange)
+      && await this.untouched(dir, [s.head, next.head], [old, next.files]);
+    if (next.head !== s.head) {
       if (forward) {
         // A merge refuses to touch what somebody writes at this moment; after a cut-off run the files are half ours.
-        await git(dir, resumed ? ['reset', '--quiet', '--hard', head] : ['merge', '--quiet', '--ff-only', head]);
-        for (const [f, hash] of writer.files) {
+        await git(dir, resumed || anew ? ['reset', '--quiet', '--hard', next.head] : ['merge', '--quiet', '--ff-only', next.head]);
+        for (const [f, hash] of next.files) {
           const abs = safeJoin(dir, f);
-          if (old.get(f) !== hash) fs.writeFileSync(abs, p.files.get(f)!.bytes());
+          // .gitattributes may have had git change the line ends; after a hard reset that can be any file.
+          if (resumed || anew ? blobHash(fs.readFileSync(abs)) !== hash : old.get(f) !== hash) fs.writeFileSync(abs, p.files.get(f)!.bytes());
         }
+        if (anew) await git(dir, ['fetch', '--quiet', '--no-tags', path.join(this.work, s.id), '+refs/tags/*:refs/tags/*']);
         s.branch = 'main';
       } else {
-        const heads = refs.filter((r) => r.startsWith('refs/heads/')).map((r) => r.slice(11));
-        const mine = (await git(dir, ['for-each-ref', `--points-at=${head}`, '--format=%(refname)', 'refs/heads/overleaf-*'])).split('\n').find(Boolean)?.slice(11);
+        const mine = (await git(dir, ['for-each-ref', `--points-at=${next.head}`, '--format=%(refname)', 'refs/heads/overleaf-*'])).split('\n').find(Boolean)?.slice(11);
         const branch = mine ?? branchName(new Set(heads));
-        if (!mine) await git(dir, ['branch', branch, head]);
-        p.notes.push({ kind: 'changed', text: `The files changed in Overleaf since the last run, and somebody has worked on the project here. Overleaf's newer version is on the branch “${branch}”; merge it into main when it suits.` });
+        if (!mine) await git(dir, ['branch', branch, next.head]);
+        p.notes.push({ kind: 'changed', text: anew
+          ? `More of this project could be read from Overleaf's data folder than at the last run, and somebody has worked on it here. Its whole history and its files are on the branch “${branch}”.`
+          : `The files changed in Overleaf since the last run, and somebody has worked on the project here. Overleaf's newer version is on the branch “${branch}”; merge it into main when it suits.` });
         s.branch = branch;
       }
-      s.head = head;
-      s.counts.files = writer.files.size;
+      s.head = next.head;
+      s.counts.files = next.files.size;
     }
+    const h = next.history;
+    s.version = Math.max(s.version, h.version);
+    s.history = anew ? h : {
+      version: s.version, unread: s.history.unread + h.unread, changes: s.history.changes + h.changes, commits: s.history.commits + h.commits,
+      labels: s.history.labels + h.labels, extra: s.history.extra + h.extra,
+    };
+    s.unread = anew ? p.unread : [...new Set([...s.unread, ...p.unread])];
     const on = s.branch;
-    s.version = Math.max(s.version, history.version);
-    s.history = { version: s.version, changes: s.history.changes + history.changes, commits: s.history.commits + history.commits, labels: s.history.labels + history.labels, extra: s.history.extra + history.extra };
     s.labels = p.labels.map((l) => l.id);
     s.notes = p.notes;
     for (const l of p.links) if (!s.links.some((x) => x.old === l.old && x.role === l.role)) under.links[linkKey(l)] ??= this.link(l, l.members, p, people);
@@ -443,7 +534,7 @@ export class Mover {
     await db().updateMeta(s.id, (m) => this.mergeMeta(m, p, people, s));
     s.notes = p.notes;
     this.save(s);
-    const review = p.review(on);
+    const review = await p.review(on);
     nameCharacters(s.id, on, review.threads, p.text, forward);
     await db().updateComments(s.id, (list) => this.mergeThreads(list, review, s, forward ? p : null));
     for (const [email, i] of Object.entries(s.invites)) {
@@ -486,9 +577,10 @@ export class Mover {
       else p.notes.push({ kind: 'info', text: `The project changed its owner both in Overleaf and here. It stays with its owner here.` });
     }
     for (const u of new Set([...Object.keys(base.members), ...p.members.keys()])) {
-      const a = people.usable(u);
-      if (!a || a.id === next.ownerId) continue;
       const was = base.members[u], is = p.members.get(u);
+      // Somebody Overleaf has deleted since is no member there, and has an account here.
+      const a = is ? people.usable(u) : people.account(u);
+      if (!a?.email || a.id === next.ownerId) continue;
       const here: ShareRole | undefined = list.includes(a.email) ? roles[a.email] ?? 'edit' : undefined;
       if (was === is || here === is) continue;
       if (here !== was) { p.notes.push({ kind: 'info', text: `The access of ${a.name} changed both in Overleaf and here. It stays as it is here.` }); continue; }
@@ -523,7 +615,7 @@ export class Mover {
       const at = out.findIndex((x) => x.id === was.id);
       if (at < 0) continue;
       const fresh = inside.filter((u) => !was.members.includes(u)).map((u) => this.member(u, p, people));
-      const left = new Set(was.members.filter((u) => !inside.includes(u)).map((u) => people.usable(u)?.id));
+      const left = new Set(was.members.filter((u) => !inside.includes(u)).map((u) => people.account(u)?.id));
       const members = [...(out[at].members ?? []).filter((x) => !left.has(x.id)), ...fresh.filter((x) => !out[at].members?.some((y) => y.id === x.id))].slice(0, MAX_LINK_MEMBERS);
       const { members: _m, ...rest } = out[at];
       out[at] = { ...rest, ...(members.length ? { members } : {}) };

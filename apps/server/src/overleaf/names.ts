@@ -18,10 +18,15 @@ function cut(name: string, max: number): string {
   return `${head}-${digest(name)}${ext}`;
 }
 
+/** What HFS+ leaves out when it compares two names. */
+const UNSEEN = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
+/** A name that git on Windows or macOS would take for its own folder; git writes none of them into a history (verify_path). */
+const isGitsOwn = (s: string) => /^(\.git|git~\d+)[ .]*(:|$)/i.test(s.replace(UNSEEN, ''));
+
 function segment(raw: string): string {
   let s = raw.replace(/[\u0000-\u001f\u007f\\]|\p{Surrogate}/gu, '_');
   if (!s || s === '.' || s === '..') s = '_'.repeat(Math.max(1, s.length));
-  if (s.startsWith('-') || isHiddenPath(s) || /^[A-Za-z]:/.test(s)) s = `_${s}`;
+  if (s.startsWith('-') || isHiddenPath(s) || isGitsOwn(s) || /^[A-Za-z]:/.test(s)) s = `_${s}`;
   return cut(s, 255);
 }
 

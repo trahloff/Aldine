@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
-import { hashText, locator, type Anchor, type Locator } from '../anchors.js';
+import { CONTEXT, hashText, locator, type Anchor } from '../anchors.js';
 import { MAX_COMMENT_TEXT, MAX_QUOTE } from '../comments.js';
 import type { Comment, Reply, Tracked } from '../db/types.js';
 import type { BsonDoc } from './bson.js';
+import { breathe } from './pause.js';
 import { iso, str, type Room, type SourceDoc } from './source.js';
 
 /**
@@ -30,24 +31,51 @@ const MAX_REPLIES = 500;
 
 export const threadId = (source: string, ...of: string[]) => crypto.createHash('sha256').update([source, ...of].join('\0')).digest('base64url').slice(0, 11);
 
-/** `file` is one for all comments of a text: each would read the text's repeated passages again. Without it only the offsets are told. */
-const anchorOf = (file: Locator | null, from: number, to: number): Anchor => {
-  if (!file) return { from, to, quote: '' };
-  const a = file.anchor(from, to);
-  return a.quote.length > MAX_QUOTE ? { ...a, quote: a.quote.slice(0, MAX_QUOTE), quoteHash: hashText(a.quote) } : a;
-};
+/** How long (ms) one project's anchors may be compared with every other passage like theirs.
+ *  A text made of one word over and over takes half a second for each of them. */
+const COMPARING_MS = 30_000;
+
+type AnchorOf = (from: number, to: number) => Anchor;
+
+/** Makes the anchors of one text. It is read once for all of them. */
+function anchorsOf(text: string, time: { left: number }): AnchorOf {
+  const file = locator(text);
+  let hash: string | undefined;
+  return (from, to) => {
+    const began = performance.now();
+    // The short way is found by the history of its characters, or where nothing around it changed: `twin` 1 allows no other place.
+    const a = time.left > 0 ? file.anchor(from, to) : {
+      from, to, quote: text.slice(from, to), before: text.slice(Math.max(0, from - CONTEXT), from), after: text.slice(to, to + CONTEXT),
+      twin: 1, textHash: hash ??= hashText(text),
+    };
+    time.left -= performance.now() - began;
+    return a.quote.length > MAX_QUOTE ? { ...a, quote: a.quote.slice(0, MAX_QUOTE), quoteHash: hashText(a.quote) } : a;
+  };
+}
+/** For counting: only the offsets. */
+const offsets: AnchorOf = (from, to) => ({ from, to, quote: '' });
 const clip = (s: string) => { const line = s.replace(/\s+/g, ' ').trim(); return line.length > 200 ? `${line.slice(0, 199)}…` : line; };
 
 /** Positions count in a text with LF only, as the editor holds it. */
 export function lines(raw: string): { text: string; at(p: number): number } {
   if (!raw.includes('\r')) return { text: raw, at: (p) => p };
-  const lf = (s: string) => s.replace(/\r\n?/g, '\n');
-  return { text: lf(raw), at: (p) => lf(raw.slice(0, p)).length };
+  // Where a character is left out: the CR of each CRLF. A position between the two is after the break.
+  const cut: number[] = [];
+  for (let i = raw.indexOf('\r\n'); i !== -1; i = raw.indexOf('\r\n', i + 2)) cut.push(i + 1);
+  return {
+    text: raw.replace(/\r\n?/g, '\n'),
+    at: (p) => {
+      let lo = 0, hi = cut.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (cut[mid] < p) lo = mid + 1; else hi = mid; }
+      return Math.min(p, raw.length) - lo;
+    },
+  };
 }
 
-export function review(source: string, projectId: string, branch: string, docs: Array<{ doc: SourceDoc; path: string | null }>, rooms: Room[], person: (id: string) => Person, places = true): Review {
+export async function review(source: string, projectId: string, branch: string, docs: Array<{ doc: SourceDoc; path: string | null }>, rooms: Room[], person: (id: string) => Person, places = true): Promise<Review> {
   const out: Review = { threads: [], kept: [], counts: { comments: 0, messages: 0, resolved: 0, unplaced: 0, insertions: 0, deletions: 0 } };
   const by = (id: string) => { const p = person(id); return { author: p.name, ...(p.id ? { authorId: p.id } : {}) }; };
+  const time = { left: COMPARING_MS };
   const threads = new Map(rooms.filter((r) => r.threadId).map((r) => [r.threadId!, r]));
   const seen = new Set<string>();
 
@@ -71,9 +99,10 @@ export function review(source: string, projectId: string, branch: string, docs: 
   for (const { doc, path } of docs) {
     if (path === null) continue;
     const { text, at } = lines((doc.lines ?? []).join('\n'));
-    const file = places ? locator(text) : null;
+    const anchor = places ? anchorsOf(text, time) : offsets;
     const comments: BsonDoc[] = Array.isArray(doc.ranges.comments) ? doc.ranges.comments : [];
     for (const c of comments) {
+      await breathe();
       const id = String(c.op?.t ?? c.id);
       const room = threads.get(id);
       if (seen.has(id) || !room?.messages.length) continue; // a mark without a word: Overleaf does not show it either
@@ -83,12 +112,12 @@ export function review(source: string, projectId: string, branch: string, docs: 
       let place = quote && text.startsWith(quote, from) ? from : -1;
       if (quote && place < 0) { const only = text.indexOf(quote); if (only >= 0 && text.indexOf(quote, only + 1) < 0) place = only; }
       if (place < 0) out.counts.unplaced++;
-      out.threads.push(discussion(room, path, place < 0 ? { from: Math.min(from, text.length), to: Math.min(from, text.length) + quote.length, quote: quote.slice(0, MAX_QUOTE) } : anchorOf(file, place, place + quote.length)));
+      out.threads.push(discussion(room, path, place < 0 ? { from: Math.min(from, text.length), to: Math.min(from, text.length) + quote.length, quote: quote.slice(0, MAX_QUOTE) } : anchor(place, place + quote.length)));
     }
-    tracked(doc, path, text, at, file);
+    await tracked(doc, path, text, at, anchor);
   }
 
-  function tracked(doc: SourceDoc, file: string, text: string, at: (p: number) => number, anchors: Locator | null): void {
+  async function tracked(doc: SourceDoc, file: string, text: string, at: (p: number) => number, anchorOf: AnchorOf): Promise<void> {
     const raw: BsonDoc[] = Array.isArray(doc.ranges.changes) ? doc.ranges.changes : [];
     const times = new Map<string, number>();
     const changes = raw.map((c) => {
@@ -98,20 +127,37 @@ export function review(source: string, projectId: string, branch: string, docs: 
       const ins = typeof c.op?.i === 'string';
       return { id: n ? `${id} ${n}` : id, ins, s: str(ins ? c.op.i : c.op?.d).replace(/\r\n?/g, '\n'), p: at(Number(c.op?.p) || 0), user: String(c.metadata?.user_id ?? ''), ts: iso(c.metadata?.ts) };
     }).filter((c) => c.s).sort((a, b) => a.p - b.p || Number(b.ins) - Number(a.ins)); // an insertion looks for its deletion first
-    const inserted = changes.filter((c) => c.ins && text.startsWith(c.s, c.p));
-    const inside = (p: number) => inserted.some((c) => p >= c.p && p < c.p + c.s.length);
+    const inserted = new Set(changes.filter((c) => c.ins && text.startsWith(c.s, c.p)));
+    // The stretches somebody inserted, in order and without overlap.
+    const stretches: Array<[number, number]> = [];
+    for (const c of inserted) {
+      const last = stretches[stretches.length - 1];
+      if (last && c.p <= last[1]) last[1] = Math.max(last[1], c.p + c.s.length); else stretches.push([c.p, c.p + c.s.length]);
+    }
+    const inside = (p: number) => {
+      let lo = 0, hi = stretches.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (stretches[mid][1] <= p) lo = mid + 1; else hi = mid; }
+      return lo < stretches.length && stretches[lo][0] <= p;
+    };
+    const deletedAt = new Map<number, typeof changes>();
+    for (const c of changes) if (!c.ins) { const list = deletedAt.get(c.p); if (list) list.push(c); else deletedAt.set(c.p, [c]); }
     const joined = new Set<unknown>();
     const add = (c: (typeof changes)[number], from: number, to: number, kind: Tracked['kind'], suggestion: string) => {
-      out.threads.push({ id: threadId(source, projectId, 'change', doc.id, c.id), branch, file, anchor: anchorOf(anchors, from, to), ...by(c.user), body: 'Tracked change from Overleaf.', suggestion, tracked: { kind }, resolved: false, createdAt: c.ts ?? new Date(0).toISOString(), replies: [] });
+      out.threads.push({ id: threadId(source, projectId, 'change', doc.id, c.id), branch, file, anchor: anchorOf(from, to), ...by(c.user), body: 'Tracked change from Overleaf.', suggestion, tracked: { kind }, resolved: false, createdAt: c.ts ?? new Date(0).toISOString(), replies: [] });
     };
     const keep = (c: (typeof changes)[number], why: string) => out.kept.push({ what: c.ins ? 'A tracked insertion' : 'A tracked deletion', why, file, by: person(c.user).name, at: c.ts, text: c.s, data: { position: c.p } });
     for (const c of changes) {
+      await breathe();
       if (joined.has(c)) continue;
       if (c.ins) {
         out.counts.insertions++;
-        if (!inserted.includes(c)) { keep(c, 'Its text is not where Overleaf says it is.'); continue; }
+        if (!inserted.has(c)) { keep(c, 'Its text is not where Overleaf says it is.'); continue; }
         // What the same person took out right beside it is one replacement.
-        const swap = changes.find((d) => !d.ins && !joined.has(d) && d.user === c.user && (d.p === c.p + c.s.length || d.p === c.p) && d.s.length <= MAX_COMMENT_TEXT);
+        let swap: (typeof changes)[number] | undefined;
+        for (const list of [deletedAt.get(c.p), deletedAt.get(c.p + c.s.length)]) {
+          const k = swap || !list ? -1 : list.findIndex((d) => d.user === c.user && d.s.length <= MAX_COMMENT_TEXT);
+          if (k >= 0) [swap] = list!.splice(k, 1);
+        }
         if (swap) { joined.add(swap); out.counts.deletions++; }
         add(c, c.p, c.p + c.s.length, swap ? 'replace' : 'insert', swap?.s ?? '');
       } else {
@@ -127,8 +173,8 @@ export function review(source: string, projectId: string, branch: string, docs: 
         else if (after) to += after.length;
         else if (c.p > 0) from = Math.max(0, c.p - 1);
         else to = Math.min(text.length, 1);
-        if (/[\ud800-\udbff]$/.test(text.slice(0, from))) from--;
-        if (/^[\udc00-\udfff]/.test(text.slice(to))) to++;
+        if (/[\ud800-\udbff]/.test(text.charAt(from - 1))) from--;
+        if (/[\udc00-\udfff]/.test(text.charAt(to))) to++;
         const suggestion = text.slice(from, c.p) + c.s + text.slice(c.p, to);
         if (suggestion.length > MAX_COMMENT_TEXT) { keep(c, `It is longer than the ${MAX_COMMENT_TEXT} characters a suggestion can hold.`); continue; }
         add(c, from, to, 'delete', suggestion);

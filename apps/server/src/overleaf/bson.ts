@@ -68,10 +68,13 @@ function readValue(b: Buffer, type: number, at: number, to: number, drop: Readon
   }
 }
 
+/** What every document inherits: nothing by name, so that a field called __proto__ is only a field.
+ *  As text it is empty, where a hostile database has a document in place of a word. */
+const BARE = Object.freeze(Object.assign(Object.create(null), { [Symbol.toPrimitive]: () => '' }));
+
 function readDoc(b: Buffer, at: number, end: number, drop: ReadonlySet<string> | undefined, depth: number): BsonDoc {
   if (depth > MAX_DEPTH) bad('it is nested too deeply');
-  // no prototype: a field called __proto__ is only a field
-  const out: BsonDoc = Object.create(null);
+  const out: BsonDoc = Object.create(BARE);
   let p = at + 4;
   const last = end - 1;
   while (p < last) {
@@ -100,7 +103,7 @@ export function decode(b: Buffer, drop?: ReadonlySet<string>): BsonDoc {
 /** Only the top-level fields `names`: an index over large documents needs no more. */
 export function peek(b: Buffer, names: readonly string[]): BsonDoc {
   const last = checked(b) - 1;
-  const out: BsonDoc = Object.create(null);
+  const out: BsonDoc = Object.create(BARE);
   let p = 4;
   let left = names.length;
   while (p < last && left) {

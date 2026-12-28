@@ -36,6 +36,8 @@ export interface SourceUser {
   email: string;
   /** Further addresses, and whether Overleaf had them confirmed. */
   further: Array<{ email: string; confirmed: boolean }>;
+  /** Whether Overleaf had the main address confirmed. */
+  confirmed: boolean;
   name: string;
   signedUp: string | null;
   admin: boolean;
@@ -106,11 +108,11 @@ export class OverleafSource {
   private addUser(id: string, u: BsonDoc, deleted: boolean): void {
     if (!OBJECT_ID.test(id)) return;
     const email = str(u.email).trim().toLowerCase();
-    const further = (Array.isArray(u.emails) ? u.emails : [])
-      .map((e: BsonDoc) => ({ email: str(e?.email).trim().toLowerCase(), confirmed: !!iso(e?.confirmedAt) }))
-      .filter((e: { email: string }) => e.email && e.email !== email);
+    const all: SourceUser['further'] = (Array.isArray(u.emails) ? u.emails : [])
+      .map((e: BsonDoc) => ({ email: str(e?.email).trim().toLowerCase(), confirmed: !!iso(e?.confirmedAt) }));
+    const further = all.filter((e) => e.email && e.email !== email);
     this.users.set(id, {
-      id, email, further, deleted,
+      id, email, further, deleted, confirmed: all.some((e) => e.email === email && e.confirmed),
       name: `${str(u.first_name)} ${str(u.last_name)}`.replace(/\s+/g, ' ').trim(),
       signedUp: iso(u.signUpDate), admin: u.isAdmin === true, suspended: u.suspended === true,
     });
@@ -191,15 +193,6 @@ export class OverleafSource {
       .sort((a, b) => a.startVersion - b.startVersion);
   }
 
-  /** Bytes the history holds for the project, for the estimate. */
-  blobBytes(historyId: string): number {
-    let n = 0;
-    const add = (d: BsonDoc) => { for (const bucket of Object.values(d.blobs ?? {})) for (const r of (Array.isArray(bucket) ? bucket : [])) n += Number(r?.b) || 0; };
-    this.dump.find('projectHistoryBlobs', historyId).forEach(add);
-    if (OBJECT_ID.test(historyId)) for (const s of '0123456789abcdef') this.dump.find('projectHistoryShardedBlobs', `${historyId}0${s}`).forEach(add);
-    return n;
-  }
-
   /** What changed since an earlier dump shows in these bytes. */
   fingerprint(projectId: string, project: BsonDoc): string {
     const h = crypto.createHash('sha256');
@@ -233,11 +226,18 @@ export class OverleafSource {
   blob(historyId: string, hash: string): Buffer {
     if (!HASH.test(hash)) throw new Error('it has no valid hash');
     if (hash === 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391') return Buffer.alloc(0);
-    const project = path.join('history', 'overleaf-project-blobs', keyed(historyId), hash.slice(0, 2), hash.slice(2));
-    const global = path.join('history', 'overleaf-global-blobs', hash.slice(0, 2), hash.slice(2, 4), hash.slice(4));
-    const data = this.read(this.globals.has(hash) ? global : project, 'A file');
-    if (blobHash(data) !== hash) throw new Error('its content in Overleaf\'s data folder is damaged');
-    return data;
+    const own = path.join('history', 'overleaf-project-blobs', keyed(historyId), hash.slice(0, 2), hash.slice(2));
+    const shared = path.join('history', 'overleaf-global-blobs', hash.slice(0, 2), hash.slice(2, 4), hash.slice(4));
+    const get = (rel: string) => {
+      const data = this.read(rel, 'A file');
+      if (blobHash(data) !== hash) throw new Error('its content in Overleaf\'s data folder is damaged');
+      return data;
+    };
+    const [first, second] = this.globals.has(hash) ? [shared, own] : [own, shared];
+    try { return get(first); } catch (err) {
+      if (err instanceof SourceError) throw err;
+      try { return get(second); } catch { throw err; }
+    }
   }
 
   /** An upload: by its hash, or from the folder older versions of Overleaf kept uploads in. */
@@ -252,6 +252,13 @@ export class OverleafSource {
       } catch (err: any) { if (err?.code !== 'ENOENT') throw err; }
     }
     throw why ?? new Error('it is missing from Overleaf\'s data folder');
+  }
+
+  /** Whether the file of a part of the history is there and may be read. */
+  hasChunk(historyId: string, chunkId: string): 'yes' | 'missing' | 'refused' {
+    if (!this.dataDir || !OBJECT_ID.test(chunkId)) return 'missing';
+    const file = path.join(this.dataDir, 'history', 'overleaf-chunks', keyed(historyId), chunkId);
+    try { fs.accessSync(file, fs.constants.R_OK); return 'yes'; } catch (err: any) { return err?.code === 'EACCES' ? 'refused' : 'missing'; }
   }
 
   /** One stretch of history: a snapshot and the changes after it. */

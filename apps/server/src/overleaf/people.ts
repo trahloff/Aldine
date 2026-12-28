@@ -25,33 +25,68 @@ export interface Account {
   made?: true;
   /** Why there is no account, or what to know about the one there is. */
   note?: string;
+  /** The account was here before the move, and its name is not the one Overleaf has. */
+  otherName?: true;
+}
+
+const words = (name: string) => name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).sort().join(' ');
+/** Anybody can type a free address into Overleaf's settings: a person with another name may be another person. */
+function otherName(u: SourceUser, here: ExistingUser): Partial<Account> {
+  if (!u.name || words(u.name) === words(here.name)) return {};
+  return { otherName: true, note: `“${u.name}” in Overleaf, “${here.name}” here${u.confirmed ? '' : '; Overleaf never confirmed the address'}. Is it the same person?${here.disabled ? ' The account here is disabled.' : ''}` };
+}
+
+/** What the runs so far know of the accounts: by Overleaf id, the account here. */
+export interface Known {
+  id: string;
+  /** Written down, but not made yet when the run ended. */
+  planned?: true;
+  /** The move made it, so it follows Overleaf until the last run. */
+  made?: true;
+  /** Overleaf had it suspended or deleted at the last run. */
+  shut?: true;
 }
 
 export class People {
   readonly accounts = new Map<string, Account>();
   private names: Map<string, string>;
+  private hereById: Map<string, ExistingUser>;
 
-  constructor(users: SourceUser[], existing: ExistingUser[], private known: Record<string, string> = {}) {
-    const byId = new Map(existing.map((u) => [u.id, u]));
+  constructor(users: SourceUser[], existing: ExistingUser[], private known: Record<string, Known> = {}) {
+    const byId = this.hereById = new Map(existing.map((u) => [u.id, u]));
     const byEmail = new Map<string, ExistingUser>();
     for (const u of existing) for (const e of u.further) byEmail.set(e, u);
     for (const u of existing) if (u.email) byEmail.set(u.email, u);
-    const taken = new Set<string>();
+    // Of several with one address, one is that person here: who has the account already, else the oldest.
+    const first = new Map<string, SourceUser>();
+    const has = (u: SourceUser) => byId.has(this.known[u.id]?.id ?? '');
+    for (const u of users) {
+      if (u.deleted) continue;
+      const other = first.get(u.email);
+      if (!other || (has(u) !== has(other) ? has(u) : u.id < other.id)) first.set(u.email, u);
+    }
     for (const u of users) {
       if (u.deleted) continue;
       const name = u.name || u.email.split('@')[0] || 'Unnamed';
       const make = (state: Account['state'], more: Partial<Account> = {}) => { this.accounts.set(u.id, { overleaf: u, state, email: u.email, name, ...more }); };
-      const before = this.known[u.id] ?? '';
-      const here = byId.get(before.replace(/^\+/, '')) ?? byEmail.get(u.email);
-      const ours = !!here && before.replace(/^\+/, '') === here.id;
+      const before = this.known[u.id];
+      const known = byId.get(before?.id ?? '');
+      const here = known ?? byEmail.get(u.email);
+      const holder = first.get(u.email)!;
       if (!isEmailAddress(u.email)) make('unusable', { note: 'The address in Overleaf is not a complete email address.' });
-      else if (here?.pending && !ours) make('unusable', { note: 'Somebody made an account here with this address and never confirmed it. Confirm or delete that account, then run the move again.' });
-      else if (here) make('existing', { id: here.id, name: here.name, email: here.email ?? u.email, ...(here.commitEmail ? { commitEmail: here.commitEmail } : {}), ...(here.disabled ? { disabled: true, note: 'The account here is disabled.' } : {}) });
-      else if (before && !before.startsWith('+')) make('unusable', { note: 'The account was deleted here since the last run.' });
-      else if (taken.has(u.email)) make('unusable', { note: 'Two accounts in Overleaf have this address.' });
-      else { taken.add(u.email); make('new', u.suspended ? { disabled: true, note: 'Suspended in Overleaf. The account here is disabled until an administrator enables it.' } : {}); }
+      else if (holder !== u && !known) make('unusable', { note: `Another account in Overleaf has this address too, that of ${holder.name || holder.id}. Give one of them another address in Overleaf, then make the dump and run the move again.` });
+      else if (here?.pending && !known) make('unusable', { note: 'Somebody made an account here with this address and never confirmed it. Confirm or delete that account, then run the move again.' });
+      else if (here) make('existing', { id: here.id, name: here.name, email: here.email ?? u.email, ...(here.commitEmail ? { commitEmail: here.commitEmail } : {}), ...(here.disabled ? { disabled: true, note: 'The account here is disabled.' } : {}), ...(before?.made ? {} : otherName(u, here)) });
+      else if (before && !before.planned) make('unusable', { note: 'The account was deleted here since the last run.' });
+      else make('new', u.suspended ? { disabled: true, note: 'Suspended in Overleaf. The account here is disabled until an administrator enables it.' } : {});
     }
     this.names = new Map(users.map((u) => [u.id, u.name || u.email.split('@')[0]]));
+  }
+
+  /** The account here of somebody an earlier run brought, also when Overleaf has deleted them since. */
+  account(id: string): { id: string; email: string | null; name: string } | null {
+    const a = this.accounts.get(id);
+    return (a?.id ? { id: a.id, email: a.email, name: a.name } : null) ?? this.hereById.get(this.known[id]?.id ?? '') ?? null;
   }
 
   usable(id: string): Account | null {

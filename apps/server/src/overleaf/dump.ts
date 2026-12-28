@@ -18,8 +18,8 @@ import { BsonError, MAX_DOC_BYTES, decode, peek, type BsonDoc } from './bson.js'
 const KEYS: Record<string, string> = {
   users: '_id', deletedUsers: '_id', projects: '_id', deletedProjects: '_id', tags: 'user_id',
   docs: 'project_id', rooms: 'project_id', messages: 'room_id', projectInvites: 'projectId',
-  projectHistoryLabels: 'project_id', projectHistoryChunks: 'projectId', projectHistoryBlobs: '_id',
-  projectHistoryShardedBlobs: '_id', projectHistoryGlobalBlobs: '_id', projectHistoryFailures: 'project_id',
+  projectHistoryLabels: 'project_id', projectHistoryChunks: 'projectId',
+  projectHistoryGlobalBlobs: '_id', projectHistoryFailures: 'project_id',
 };
 
 const ARCHIVE_MAGIC = 0x8199e26d;

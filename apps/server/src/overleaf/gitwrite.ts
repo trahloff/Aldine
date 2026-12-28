@@ -38,6 +38,9 @@ export interface NewCommit { author: Ident; at: number; message: string; tree: M
 const seconds = (ms: number) => Math.min(Math.max(0, Math.floor(ms / 1000)), 253402300799);
 const quoted = (p: string) => `"${p.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\n')}"`;
 
+/** Hears of a file whose contents cannot be had; the commit goes on without it. */
+export type Unreadable = (path: string, err: Error, hash: string) => void;
+
 export class HistoryWriter {
   private child: ChildProcessWithoutNullStreams | null = null;
   private ended: Promise<void> = Promise.resolve();
@@ -52,9 +55,9 @@ export class HistoryWriter {
   commits = 0;
 
   /** `before`: the files of commit `from`, which the first commit follows.
-   *  `unreadable` hears of a file whose contents cannot be had; the commit goes
-   *  on without it. Without a `dir` everything is read and nothing written. */
-  constructor(dir: string | null, private ref: string, private from: string | null, private before: Map<string, string>, private unreadable: (path: string, err: Error, hash: string) => void) {
+   *  `elsewhere`: contents by hash that have a source of their own.
+   *  Without a `dir` everything is read and nothing written. */
+  constructor(dir: string | null, private ref: string, private from: string | null, private before: Map<string, string>, private unreadable: Unreadable, private elsewhere: ReadonlyMap<string, Contents> = new Map()) {
     for (const h of before.values()) this.blobs.add(h);
     if (dir === null) return;
     assertGitSafe(dir);
@@ -85,6 +88,15 @@ export class HistoryWriter {
     if (!room) await Promise.race([new Promise<void>((r) => { pipe.once('drain', r); }), this.ended]);
   }
 
+  /** What the history lacks may be a file of today, which has another source. */
+  private read(f: Contents): Buffer {
+    try { return f.bytes(); } catch (err) {
+      const other = this.elsewhere.get(f.hash);
+      if (!other) throw err;
+      try { return other.bytes(); } catch { throw err; }
+    }
+  }
+
   /** False, and no commit, when nothing changed and `always` is not set. */
   async commit(c: NewCommit, always = false): Promise<boolean> {
     const changes: string[] = [];
@@ -93,7 +105,7 @@ export class HistoryWriter {
       if (this.bad.has(f.hash)) continue;
       if (!this.blobs.has(f.hash)) {
         let data: Buffer;
-        try { data = f.bytes(); } catch (err) { this.bad.add(f.hash); this.unreadable(p, err as Error, f.hash); continue; }
+        try { data = this.read(f); } catch (err) { this.bad.add(f.hash); this.unreadable(p, err as Error, f.hash); continue; }
         await this.send(`blob\ndata ${data.length}\n`, data, '\n');
         this.blobs.add(f.hash);
       }
@@ -139,6 +151,8 @@ export function tagName(text: string, taken: Set<string>): string {
   let base = text.normalize('NFC').replace(/[\u0000-\u0020\u007f-\u00a0~^:?*[\]\\{}<>|"'`$!;&()#%]+|\p{Surrogate}/gu, '-').replace(/\/+/g, '-')
     .replace(/\.{2,}/g, '.').replace(/@/g, '-at-').replace(/-{2,}/g, '-').replace(/^[-.]+|[-.]+$/g, '');
   base = [...base].slice(0, 60).join('').replace(/[-.]+$/, '').replace(/\.lock$/i, '-lock') || 'version';
+  // Git finds a tag before a branch of the same name, and these are names of branches or commits here.
+  if (/^(main|head|overleaf-\d{4}-.*|[0-9a-f]{40})$/i.test(base)) base = `version-${base}`;
   let name = base;
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base}-${n}`;
   taken.add(name.toLowerCase());
