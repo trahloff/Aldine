@@ -575,6 +575,14 @@ function invalidRootFile(rootFile) {
  * output folder; a project uploaded with old ones of the same name would
  * have those read instead, and every citation could be undefined. So the
  * output folder goes first when it holds such a file and the project does too.
+ *
+ * run_bibtex goes into the output folder, and a name that begins with ./ or
+ * ../ is looked up from there and never along the search path. When such a
+ * .bib or .bst is there as seen from the main document, BibTeX stays in that
+ * folder instead. Not when the document wrote a ./ file of that name into the
+ * output folder. openout_any=p refuses every name in a hidden folder; BibTeX
+ * writes only the .bbl and .blg beside the .aux file latexmk names, so that one
+ * run goes without it.
  */
 const LATEXMK_ARGV = [
   'no warnings "redefine";',
@@ -585,6 +593,15 @@ const LATEXMK_ARGV = [
   'my $aldine_aux = \\&parse_aux1;',
   '*parse_aux1 = sub { if ($_[0] =~ /[|<>&]|^\\s|\\s$/) { warn "Aldine: not reading aux file \'$_[0]\'\\n"; return 0; } return $aldine_aux->(@_); };',
   'if (defined &path_fudge) { my $aldine_fudge = \\&path_fudge; *path_fudge = sub { my @r = $aldine_fudge->(@_); if (opendir(my $d, $aux_dir)) { $ENV{BIBINPUTS} = ".:$ENV{BIBINPUTS}" if grep { /(?:-blx|Notes)\\.bib$|^acs-.*\\.bib$/ && -e "./$_" } readdir $d; closedir $d; } return @r; }; }',
+  'if (defined &run_bibtex && defined &path_fudge) { my $aldine_bibtex = \\&run_bibtex; *run_bibtex = sub {',
+  'my ($dir) = $$Psource =~ m{^(.*/)}s; return $aldine_bibtex->(@_) unless $dir;',
+  'my ($there, $made, %seen) = (0, 0); my @aux = ($$Psource);',
+  'while (@aux) { my $f = shift @aux; next if $seen{$f}++; open(my $fh, "<", $f) or next; while (my $l = <$fh>) {',
+  'if ($l =~ /^\\\\\\@input\\{(.*)\\}/) { push @aux, "$dir$1"; } elsif ($l =~ /^\\\\bib(data|style)\\{(.*)\\}/) { my $ext = $1 eq "data" ? ".bib" : ".bst";',
+  'for my $n (split /,/, $2) { next unless $n =~ m{^\\.\\.?/}; $n .= $ext unless $n =~ /\\Q$ext\\E$/; $there = 1 if -f $n; $made = 1 if $n =~ m{^\\./} && -e "$dir$n"; } } } close $fh; }',
+  'return $aldine_bibtex->(@_) if $made || !$there;',
+  'local $bibtex_fudge = 0; local %ENV = %ENV; my $abs = rel2abs($dir); path_fudge("BIBINPUTS", "BSTINPUTS");',
+  '$ENV{BIBINPUTS} =~ s/^\\.:/$abs:/; $ENV{BSTINPUTS} =~ s/^([^:]*:)/$1$abs:/; $ENV{openout_any} = "a"; return $aldine_bibtex->(@_); }; }',
 ].join(' ');
 
 /**
