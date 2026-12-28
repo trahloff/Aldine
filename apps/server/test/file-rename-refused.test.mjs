@@ -1,12 +1,13 @@
 /**
  * A rename to a place where nothing can be: inside a file, inside the folder
  * itself under another spelling, or under a name the disk refuses. Each gets a
- * sentence, and the project is as it was, down to its empty folders.
+ * sentence, and the project is as it was, down to its empty folders. A name
+ * the disk does take opens, however many bytes it has.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { check, eq } from './assert.mjs';
-const { START, app, finish, part, project, tab, type, until } = await import('./disk-full-tabs.mjs');
+const { START, app, collab, finish, part, project, tab, type, until } = await import('./disk-full-tabs.mjs');
 
 const tree = (dir) => fs.readdirSync(dir, { recursive: true }).filter((f) => !f.startsWith('.git')).sort();
 const rename = async (p, from, to) => {
@@ -53,6 +54,22 @@ await part('a name the disk refuses', async () => {
   const put = await app.inject({ method: 'PUT', url: `/api/projects/${p.id}/file`, payload: { branch: 'main', path: long, content: 'x' } });
   eq([put.statusCode, put.json().error], [400, 'The name is too long for the server’s disk'], 'a new file');
   eq(tree(p.dir), before, 'nothing moved, and no folder was left');
+});
+
+await part('a long name the disk takes', async () => {
+  const p = await project(FILES, `${'ü'.repeat(200)}.tex`);
+  const put = await app.inject({ method: 'PUT', url: `/api/projects/${p.id}/file`, payload: { branch: 'main', path: `${'ü'.repeat(200)}.tex`, content: START, createOnly: true } });
+  if (put.statusCode === 400) { eq(put.json().error, 'The name is too long for the server’s disk', 'most disks refuse it'); return; }
+  eq(put.statusCode, 200, 'it is there');
+  const t = await tab(p);
+  eq(t.text.toString(), START, 'it opens');
+  await type(t, 'LONG ');
+  await until('typing to be stored', () => p.disk() === `LONG ${START}`);
+  fs.rmSync(p.file);
+  fs.mkdirSync(p.file);
+  await type(t, 'ASIDE ');
+  await until('the text beside it', () => tree(p.dir).some((f) => f.includes('-unsaved-edits')));
+  check(!collab.hocuspocus.documents.get(p.name), 'and the document has ended');
 });
 
 finish('file-rename-refused');

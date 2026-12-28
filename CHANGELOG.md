@@ -220,6 +220,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- On a Mac, a file whose name has more than 255 bytes but not more than 255
+  letters, such as a long name with umlauts, opens.
 - When the latest edits to a file cannot be saved to the project history,
   deleting the file asks first. It went at once, and **Undo** brought back an
   older text. Over the API, a deletion that loses unsaved edits says so in its
