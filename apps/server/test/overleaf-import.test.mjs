@@ -234,7 +234,7 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   fs.writeFileSync(file, JSON.stringify({ ...half, stage: 'files' }));
   fs.rmSync(path.join(evil, 'main.tex'));
   const known = JSON.parse(fs.readFileSync(path.join(root, 'people.json'), 'utf8'));
-  fs.writeFileSync(path.join(root, 'people.json'), JSON.stringify({ ...known, [w.ada]: `+${ada.id}` }));
+  fs.writeFileSync(path.join(root, 'people.json'), JSON.stringify({ ...known, [w.ada]: { id: ada.id, planned: true, made: true } }));
   const dan = byEmail('dan@example.org');
   ask(env, `await db().deleteUser('${dan.id}');`);
   const third = run(env, 'move', '--from', exp, ...stopped);
