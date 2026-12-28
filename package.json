@@ -14,6 +14,7 @@
     "build": "npm run build -w apps/web && npm run build -w apps/server",
     "notices": "node scripts/gen-notices.mjs",
     "notices:check": "node scripts/gen-notices.mjs --check",
+    "plugins:digests": "node --import tsx scripts/plugin-digests.mjs",
     "templates:check": "node scripts/check-templates.mjs",
     "templates:previews": "npm run templates:previews -w apps/server --",
     "test:e2e": "npx playwright test -c apps/e2e",

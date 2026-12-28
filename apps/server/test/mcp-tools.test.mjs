@@ -272,6 +272,10 @@ check(listedBuilt.filter((t) => t._meta?.ui).length === 2, 'only compile and get
 const read = await client.readResource({ uri: PDF_VIEWER_URI });
 check(read.contents.length === 1 && read.contents[0].mimeType === MCP_APP_MIME && read.contents[0].text.includes('viewer fixture'), 'resources/read returns the built HTML as text');
 check(read.contents[0]._meta?.ui?.csp?.connectDomains?.length === 1, 'the read contents repeat the CSP metadata');
+process.env.ALDINE_CSP = 'off'; // for the app's pages: the viewer keeps its own
+const policed = (await client.readResource({ uri: PDF_VIEWER_URI })).contents[0].text;
+delete process.env.ALDINE_CSP;
+check(policed.includes(`http-equiv="Content-Security-Policy"`) && policed.includes(`connect-src ${viewer._meta.ui.csp.connectDomains[0]};`) && policed === read.contents[0].text, `the viewer carries its own policy, whatever ALDINE_CSP says (got ${policed.slice(0, 300)})`);
 // stdio without ALDINE_PUBLIC_URL: no absolute origin, so pdfUrl/deepLink are
 // root-relative and the sandbox could not fetch them — the tools must not
 // advertise the viewer (the text result still carries the links).

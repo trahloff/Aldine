@@ -1,0 +1,8 @@
+{
+  "id": "from-elsewhere",
+  "name": "From elsewhere",
+  "description": "Test fixture: an operator's own plugin that loads a script and data from another server.",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "slots": ["sidebarPanel"]
+}

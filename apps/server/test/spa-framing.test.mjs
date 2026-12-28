@@ -28,7 +28,7 @@ for (const url of ['/', '/oauth/authorize?client_id=aldc_x&redirect_uri=https%3A
   const res = await app.inject({ method: 'GET', url });
   eq(res.statusCode, 200, `${url} serves the app`);
   check(res.body.includes('<div id="root">'), `${url} is the index`);
-  eq(res.headers['content-security-policy'], "frame-ancestors 'none'", `${url} forbids framing by CSP`);
+  check(String(res.headers['content-security-policy']).split('; ').includes("frame-ancestors 'none'"), `${url} forbids framing by CSP`);
   eq(res.headers['x-frame-options'], 'DENY', `${url} forbids framing for browsers without frame-ancestors`);
   eq(res.headers['referrer-policy'], 'same-origin', `${url} sends no Referer to other sites`);
 }

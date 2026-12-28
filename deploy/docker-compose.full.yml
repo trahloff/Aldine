@@ -190,6 +190,11 @@ services:
       ALDINE_INSTANCE_NAME: ${ALDINE_INSTANCE_NAME:-}
       ALDINE_INSTANCE_URL: ${ALDINE_INSTANCE_URL:-}
       ALDINE_SUPPORT: ${ALDINE_SUPPORT:-}
+      # Which scripts a page may run (.github/SECURITY.md): on, report or off.
+      # Blank = on, and report while plugins of your own are loaded. The second:
+      # further origins such a plugin needs, comma-separated.
+      ALDINE_CSP: ${ALDINE_CSP:-}
+      ALDINE_CSP_ALLOW: ${ALDINE_CSP_ALLOW:-}
       # Your privacy policy, legal notice, terms of use and accessibility
       # statement (https), linked on
       # the sign-in page, in the account menu and in About (docs/BRANDING.md).

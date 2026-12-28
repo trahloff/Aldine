@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
+import { withViewerPolicy } from '../../server/src/viewercsp';
 import { build } from 'esbuild';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -109,7 +110,8 @@ test.describe('MCP App PDF viewer', () => {
       if (url.startsWith('/host.js')) { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(hostBundle); }
       if (url.startsWith('/host.html')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(HOST_HTML); }
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      res.end(fs.readFileSync(VIEWER_HTML));
+      // with the policy the server sends it with: the PDF comes from the instance, nothing from elsewhere
+      res.end(withViewerPolicy(fs.readFileSync(VIEWER_HTML, 'utf8'), new URL(BASE).origin));
     });
     await new Promise<void>((r) => viewerServer.listen(0, '127.0.0.1', r));
     viewerOrigin = `http://127.0.0.1:${(viewerServer.address() as AddressInfo).port}`;
