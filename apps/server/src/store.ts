@@ -387,7 +387,8 @@ export async function purgeExpiredTrash(days: number, beforeDelete?: (meta: Proj
       const claimed = await claimForPurge(m.id, due);
       if (!claimed) continue;
       if (beforeDelete) await beforeDelete(claimed).catch((err) => console.error(`[aldine] trash purge: remote clean-up of ${m.id} failed`, err?.message || err));
-      await deleteProject(m.id);
+      // one that cannot be removed must not keep the later ones: the next sweep tries it again
+      try { await deleteProject(m.id); } catch (err) { console.error(`[aldine] trash purge: ${m.id} could not be removed`, (err as Error)?.message || err); continue; }
       purged.push(m.id);
     }
   }
