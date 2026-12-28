@@ -103,4 +103,19 @@ test.describe('typeset from scratch', () => {
       await cleanup(request, id);
     }
   });
+
+  test('a bibliography named ./refs is found', async ({ request }) => {
+    test.setTimeout(300_000);
+    const id = await createProject(request, 'Bibliography With A Dot');
+    try {
+      const doc = '\\documentclass{article}\n\\begin{document}\nSee \\cite{leaf}.\n\\bibliographystyle{plain}\\bibliography{./refs}\n\\end{document}\n';
+      expect((await put(request, id, 'main.tex', doc)).ok()).toBeTruthy();
+      expect((await put(request, id, 'refs.bib', '@misc{leaf, title={On Tea}, author={Ada Leaf}, year={1999}}\n')).ok()).toBeTruthy();
+      const run = await typesetApi(request, id);
+      expect(run.ok).toBe(true);
+      expect(run.log).not.toMatch(/Citation .leaf. .*undefined/);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
 });
