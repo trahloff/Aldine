@@ -86,7 +86,7 @@ eq(lost(verse.replace('la.', '[[la]].'), `A line above.\n${verse}`), 'A line abo
 eq(lost('\\begin{itemize}\n\\item TODO\n\\item TODO\n\\item TODO\n[[\\item TODO\n]]\\end{itemize}\n', '\\begin{itemize}\n\\item TODO\n\\item TODO\n\\item TODO\n\\item TODO\n\\end{itemize}\n\\end{itemize}\nA line below.\n'), 'none', 'to the letter in one place, and another fits as well: neither');
 eq(lost('\\begin{itemize}\n\\item One of these.\n\\item TODO\n\\item TODO\n[[\\item TODO\n]]\\end{itemize}\n', '\\begin{itemize}\n\\item One of these.\n\\item One of these.\n\\item TODO\n\\item TODO\n\\end{itemize}\n'), 'none', 'of three equal lines two are left: without the history nobody can say which');
 // The break at the end of a line and the one of the empty line below it have the same words around them.
-eq(lost('A text.\n[[\n]]More of it.\n', 'A new text.\n\nMore of it.\n'), 'none', 'two places that fit as well as each other, as they did when the comment was made: neither');
+eq(lost('A first line.\nA text.\n[[\n]]More of it.\n', 'A first line. A text.\n\nMore of it.\n'), 'none', 'two places that fit as well as each other, as they did when the comment was made: neither');
 
 // Text that repeats for longer than an anchor keeps of it: what stood around the deleted text stands around the one beside it now.
 const pair = 'First row & 1 \\\\\nSecond row & 2 \\\\\n';
