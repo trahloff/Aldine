@@ -109,6 +109,8 @@ export class People {
     if (id === null) return { name: 'Anonymous' };
     const a = this.accounts.get(id);
     if (a) return { name: a.name, ...(a.id && a.state !== 'unusable' ? { id: a.id } : {}) };
-    return { name: this.names.get(id) || 'Former Overleaf user' };
+    // Deleted there since an earlier run: what they wrote stays theirs.
+    const here = this.account(id);
+    return here ? { name: here.name, id: here.id } : { name: this.names.get(id) || 'Former Overleaf user' };
   }
 }

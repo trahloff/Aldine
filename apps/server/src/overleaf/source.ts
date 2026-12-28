@@ -80,7 +80,7 @@ export class OverleafSource {
   private tagsByProject = new Map<string, Array<{ userId: string; name: string }>>();
   readonly deletedProjects: number;
   /** Names what was moved from: the same Overleaf gives the same id in a later dump. */
-  readonly id: string;
+  id: string;
 
   constructor(readonly dump: Dump, private dataDir: string | null) {
     for (const key of dump.keys('users')) for (const u of dump.find('users', key, SECRET_FIELDS)) this.addUser(String(u._id), u, false);
@@ -101,7 +101,7 @@ export class OverleafSource {
       }
     }
     this.deletedProjects = dump.counts.get('deletedProjects') ?? 0;
-    // Mongo ids begin with their time: the oldest account is there in every later dump.
+    // A name for the first run; later ones go on under it (Mover.folder), also when this account is gone.
     this.id = crypto.createHash('sha256').update([...this.users.values()].filter((u) => !u.deleted).map((u) => u.id).sort()[0] ?? 'empty').digest('hex').slice(0, 12);
   }
 

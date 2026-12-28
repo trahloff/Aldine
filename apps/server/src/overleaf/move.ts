@@ -185,6 +185,20 @@ export class Mover {
   }
   private save(s: ProjectState): void { replaceFileDurable(this.file(s.overleafId), json(s), PRIVATE); }
 
+  /** The folder of the runs so far: the one that knows people or projects of this dump, whose ids no other Overleaf has. Else a new one. */
+  static folder(metaRoot: string, source: OverleafSource): string {
+    const base = path.join(metaRoot, 'overleaf-import');
+    const names = (dir: string) => { try { return fs.readdirSync(dir); } catch (err: any) { if (err?.code === 'ENOENT') return []; throw err; } };
+    const here = new Set([...source.users.keys(), ...source.projectIds()]);
+    let most = 0;
+    for (const name of names(base).filter((n) => /^[0-9a-f]{12}$/.test(n)).sort()) {
+      const root = path.join(base, name);
+      const shared = [...Object.keys(Mover.known(root)), ...names(path.join(root, 'projects')).map((f) => f.slice(0, 24))].filter((id) => here.has(id)).length;
+      if (shared > most) { most = shared; source.id = name; }
+    }
+    return path.join(base, source.id);
+  }
+
   // ---- accounts ----
 
   /** By Overleaf id, the accounts here that the runs so far found or made. */

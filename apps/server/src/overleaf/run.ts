@@ -107,7 +107,7 @@ function lookAtHistory(c: Context): void {
 
 export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | null): Promise<number> {
   const existing = metaRoot || kind === 'postgres' ? await readAccounts(kind, metaRoot ?? '') : [];
-  const root = metaRoot ? path.join(metaRoot, 'overleaf-import', c.source.id) : null;
+  const root = metaRoot ? Mover.folder(metaRoot, c.source) : null;
   const people = new People([...c.source.users.values()], existing, root ? Mover.known(root) : {});
   const orphansTo = orphans(c, people);
   lookAtHistory(c);
@@ -222,7 +222,7 @@ function involved(p: Project, source: OverleafSource, orphansTo?: string): strin
 }
 
 export async function move(c: Context, onlyCompare: boolean): Promise<number> {
-  const root = path.join(config.metaRoot, 'overleaf-import', c.source.id);
+  const root = Mover.folder(config.metaRoot, c.source);
   const opts: MoveOptions = { signIn: c.signIn, provider: c.provider, stopped: c.stopped, reserve: c.reserve };
   const mover = new Mover(c.source, root, opts);
   const lines: Line[] = [];

@@ -225,6 +225,26 @@ for (const [how, here] of [['password', false], ['password', true], ['sso', fals
   check(compared.code === 3 && /open in Overleaf, not here/.test(compared.out) && /files: other\.png/.test(compared.out), `both are named: ${compared.all}`);
 }
 
+// ---- the first administrator leaves, the oldest account of all ----
+for (const how of ['gone', 'in deletedUsers']) {
+  const L = lab(`oldest-${how}`);
+  const first = L.o.user('admin@example.org', 'First', 'Admin');
+  const a = L.o.user('ada@example.org', 'Ada', 'X');
+  const P = L.o.project(a, 'Paper', { docs: { 'main.tex': 'one' } });
+  const T = L.o.thread(P.id, [[first, 'Good.', when(2)]]);
+  P.doc('main.tex').ranges = { comments: [{ id: T.thread_id, op: { c: 'one', p: 0, t: T.thread_id } }] };
+  L.o.dump();
+  eq(L.run('move').code, 0, `${how}: the trial run`);
+  const root = L.root();
+  const [user] = L.o.db.users.splice(0, 1);
+  if (how !== 'gone') L.o.db.deletedUsers.push({ _id: newOid(), deleterData: { deletedUserId: user._id }, user });
+  L.o.dump();
+  check(/0 of 1 projects would move, 1 are here already/.test(L.run('plan').out), `${how}: the dry run knows what is here`);
+  const r = L.run('move');
+  check(r.code === 0 && /0 projects moved, [01] brought up to date/.test(r.out) && /First Admin \(admin@example\.org\) was deleted/.test(r.out), `${how}: the runs go on: ${r.all}`);
+  eq([fs.readdirSync(path.dirname(root)), L.ask('return [(await db().listMeta()).length, (await db().loadComments((await db().listMeta())[0].id)).length]')], [[path.basename(root)], [1, 1]], `${how}: with one record of them, and nothing twice`);
+}
+
 // ---- a run that waited for another one takes the accounts that one made ----
 {
   const L = lab('waited');
