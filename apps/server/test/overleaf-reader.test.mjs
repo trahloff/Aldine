@@ -207,6 +207,11 @@ eq(['Submitted to Journal', 'submitted to journal', '--force', 'v1.0', '../..', 
   eq(r.threads.map((c) => [c.author, c.tracked.kind, c.anchor.quote, c.suggestion]).sort(), [
     ['u', 'insert', 'four', ''], ['u', 'replace', 'two', 'zwei'], ['v', 'insert', ' three', ''], ['w', 'delete', 'two ', 'two x '], ['w', 'delete', 'three ', 'three vier'],
   ].sort(), 'only the same person\'s deletion beside an insertion is one replacement with it');
+  const word = { id: 'w', resolved: null, threadId: 'w', messages: [{ userId: 'u', content: 'c', at: new Date(1e12).toISOString() }] };
+  const twice = [{ path: 'a.tex', doc: { id: 'd', lines: ['same', 'same'], deleted: false, name: 'a.tex', ranges: { comments: [{ id: 'w', op: { c: 'same', p: 5, t: 'w' } }] } } }];
+  const anchor = async (ms) => (await review('s', 'p', 'main', twice, [word], (id) => ({ name: id }), true, ms)).threads[0].anchor;
+  const [full, plain] = [await anchor(1000), await anchor(0)];
+  eq([plain.from, plain.quote, plain.twin, full.twin === 1], [5, 'same', 1, false], 'with no time left, a place is written down without a look at the others like it');
   const rooms = Array.from({ length: 2002 }, (_, n) => ({ threadId: `t${n}`, resolved: [1, 5, 9].includes(n), messages: [{ userId: 'u', content: `c${n}`, at: new Date(1e12 + n).toISOString() }] }));
   const many = await review('s', 'p', 'main', [{ path: 'a.tex', doc: { id: 'd', lines: ['word'], deleted: false, name: 'a.tex', ranges: { comments: rooms.map((x) => ({ id: x.threadId, op: { c: 'word', p: 0, t: x.threadId } })) } } }], rooms, (id) => ({ name: id }));
   eq([many.threads.length, many.threads.filter((c) => c.resolved).length, many.kept.filter((k) => k.what === 'A comment thread').map((k) => k.text)], [2000, 1, ['c5', 'c9']], 'more threads than a project holds: the resolved ones are kept aside');

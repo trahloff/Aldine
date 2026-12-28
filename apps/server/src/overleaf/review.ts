@@ -72,10 +72,10 @@ export function lines(raw: string): { text: string; at(p: number): number } {
   };
 }
 
-export async function review(source: string, projectId: string, branch: string, docs: Array<{ doc: SourceDoc; path: string | null }>, rooms: Room[], person: (id: string) => Person, places = true): Promise<Review> {
+export async function review(source: string, projectId: string, branch: string, docs: Array<{ doc: SourceDoc; path: string | null }>, rooms: Room[], person: (id: string) => Person, places = true, comparing = COMPARING_MS): Promise<Review> {
   const out: Review = { threads: [], kept: [], counts: { comments: 0, messages: 0, resolved: 0, unplaced: 0, insertions: 0, deletions: 0 } };
   const by = (id: string) => { const p = person(id); return { author: p.name, ...(p.id ? { authorId: p.id } : {}) }; };
-  const time = { left: COMPARING_MS };
+  const time = { left: comparing };
   const threads = new Map(rooms.filter((r) => r.threadId).map((r) => [r.threadId!, r]));
   const seen = new Set<string>();
 

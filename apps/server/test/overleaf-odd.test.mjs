@@ -227,7 +227,8 @@ for (const [how, here] of [['password', false], ['password', true], ['sso', fals
 
 // ---- the first administrator leaves, the oldest account of all ----
 for (const how of ['gone', 'in deletedUsers']) {
-  const L = lab(`oldest-${how}`);
+  const admin = how === 'gone';
+  const L = lab(`oldest-${how}`, admin ? { ALDINE_ADMIN_EMAILS: 'admin@example.org' } : {});
   const first = L.o.user('admin@example.org', 'First', 'Admin');
   const a = L.o.user('ada@example.org', 'Ada', 'X');
   const P = L.o.project(a, 'Paper', { docs: { 'main.tex': 'one' } });
@@ -242,6 +243,7 @@ for (const how of ['gone', 'in deletedUsers']) {
   check(/0 of 1 projects would move, 1 are here already/.test(L.run('plan').out), `${how}: the dry run knows what is here`);
   const r = L.run('move');
   check(r.code === 0 && /0 projects moved, [01] brought up to date/.test(r.out) && /First Admin \(admin@example\.org\) was deleted/.test(r.out), `${how}: the runs go on: ${r.all}`);
+  eq([/administrator's and stays open/.test(r.out), L.ask(`return !(await db().findUserByEmail('admin@example.org')).disabledAt`)], [admin, admin], `${how}: an administrator here is not shut out`);
   eq([fs.readdirSync(path.dirname(root)), L.ask('return [(await db().listMeta()).length, (await db().loadComments((await db().listMeta())[0].id)).length]')], [[path.basename(root)], [1, 1]], `${how}: with one record of them, and nothing twice`);
 }
 
