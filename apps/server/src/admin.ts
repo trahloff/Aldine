@@ -303,6 +303,20 @@ export async function registerAdminRoutes(app: FastifyInstance, reqUser: (req: F
       return adminUser(t.user.id);
     });
 
+    // Ends what the account is signed in with, without locking it. An
+    // administrator on the list may be signed out too: whoever holds their
+    // session signs in again, and nothing else changes.
+    admin.post<Act>('/api/admin/users/:userId/sign-out', async (req, reply) => {
+      const t = await target(req, reply);
+      if (!t) return;
+      if (t.user.id === t.actor.id) return reply.code(403).send({ error: 'This is your own account. Another administrator can sign you out everywhere, and so does changing your password.' });
+      const agents = req.body?.revokeAgentAccess === true;
+      await auth.signOutEverywhere(t.user.id, agents);
+      endSockets(t.user.id);
+      audit(t.actor, 'signed out', t.user, agents ? 'every session; access tokens and agent connections revoked' : 'every session');
+      return adminUser(t.user.id);
+    });
+
     // Enabling an account that waits for approval approves it.
     admin.post<Act>('/api/admin/users/:userId/enable', async (req, reply) => {
       const t = await target(req, reply);

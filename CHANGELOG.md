@@ -15,6 +15,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   typed right against it, it stays and Aldine says so. With accounts, only the
   person who accepted a suggestion can undo it, until they close or reload the
   page.
+- When someone leaves: `ALDINE_SESSION_MAX_DAYS` and `ALDINE_SESSION_IDLE_DAYS`
+  set how long a sign-in lasts (still 90 and 30 days unless you change them), and
+  with `ALDINE_TOKENS_NEED_SIGNIN_DAYS` access tokens and assistants stop once
+  their owner has not signed in for that long, until they do. On `/admin`,
+  **Manage → Sign out everywhere** ends a person's sessions, and their tokens if
+  you want, without locking the account. **Disable account** locks it, as before
+  ([deploy/README.md](deploy/README.md#when-someone-leaves)).
 - A comment whose text was deleted can be put on other words: select them and
   press **Attach to the selected words** on its card. The card keeps the words
   it was first made on. A suggestion moved this way is neither shown as an edit
