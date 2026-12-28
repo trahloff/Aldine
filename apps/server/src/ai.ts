@@ -1,8 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { assertOutside, outsideFetch, outsideOff } from './outside.js';
+import { assertOutside, outsideFetch, outsideOff, ownAiHost } from './outside.js';
 
 const AI = 'The AI error fix';
-const fetch = outsideFetch(AI);
+const fetch = outsideFetch(AI, () => ownAiHost() !== null);
 
 /**
  * AI error-fix helper. Bring-your-own key, server-side only (never reaches the
@@ -23,7 +23,7 @@ function provider(): Provider {
 }
 
 export function aiConfigured(): boolean {
-  return provider() !== null && !outsideOff();
+  return provider() !== null && (!outsideOff() || ownAiHost() !== null);
 }
 
 function model(): string {

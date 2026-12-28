@@ -214,7 +214,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   service: literature search, DOI and arXiv look-up, Zotero, reference look-ups,
   profile pictures, publishers' templates, the AI error fix and public git
   hosts, all with one setting. What cannot work then is taken off the page. Your
-  identity provider, mail server and own git host stay
+  identity provider, mail server and own git host stay, and so does an AI
+  service of your own in `ALDINE_AI_BASE_URL`
   ([docs/OUTSIDE_SERVICES.md](docs/OUTSIDE_SERVICES.md), with every host).
 - `ALDINE_ACCESSIBILITY_URL` links your accessibility statement beside the
   privacy policy, legal notice and terms. Public bodies in the EU have to
@@ -289,6 +290,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   printed "?? 1" instead of "claim 1", with only a warning. This too came with
   LaTeX of June 2026. A name set with `\crefname` is used as before, and
   several claims in one `\cref` still need one: `cleveref` makes no plurals.
+- A click on a heading in the **Outline** no longer does nothing now and then:
+  the list could scroll to the heading the caret is in between the press and
+  the release.
+- **Check references** no longer keeps saying "Could not read the reference
+  check" after the server answers again: the panel drops it as soon as it is
+  shown and has read the check.
 - `\bibliography{./refs}`, `\bibliographystyle{./bst/style}` and names that
   begin with `../` work: BibTeX looked for them in the output folder, so the
   references stayed "?".
