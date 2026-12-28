@@ -184,6 +184,8 @@ export class Mover {
       throw new Stop(`${this.file(id)} cannot be read: ${err.message}. It says what was moved already; restore it from a backup before you go on.`);
     }
   }
+  /** Whether an earlier run brought it, in full or in part. */
+  done(id: string): boolean { return fs.existsSync(this.file(id)); }
   private save(s: ProjectState): void { replaceFileDurable(this.file(s.overleafId), json(s), PRIVATE); }
 
   /** The folder of the runs so far: the one that knows people or projects of this dump, whose ids no other Overleaf has. Else a new one. */

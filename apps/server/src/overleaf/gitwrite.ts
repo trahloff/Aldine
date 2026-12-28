@@ -1,6 +1,7 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { assertGitSafe, gitHardeningArgs } from '../gitguard.js';
 import type { Contents } from './history.js';
 
@@ -38,14 +39,21 @@ export interface NewCommit { author: Ident; at: number; message: string; tree: M
 const seconds = (ms: number) => Math.min(Math.max(0, Math.floor(ms / 1000)), 253402300799);
 const quoted = (p: string) => `"${p.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\n')}"`;
 
+/** Judged by its beginning, and only for what is not text. */
+function isSolid(data: Buffer): boolean {
+  const head = data.subarray(0, 64 * 1024);
+  return head.length > 1024 && head.includes(0) && zlib.deflateRawSync(head).length > head.length * 0.9;
+}
+
 /** Hears of a file whose contents cannot be had; the commit goes on without it. */
 export type Unreadable = (path: string, err: Error, hash: string) => void;
 
 export class HistoryWriter {
   private child: ChildProcessWithoutNullStreams | null = null;
   private ended: Promise<void> = Promise.resolve();
-  /** Bytes given to git, before it packs them. */
+  /** Bytes given to git, before it packs them, and how many of them are pictures and the like, which do not get smaller. */
   bytes = 0;
+  solid = 0;
   private problem = '';
   private failed: Error | null = null;
   private blobs = new Set<string>();
@@ -106,6 +114,7 @@ export class HistoryWriter {
       if (!this.blobs.has(f.hash)) {
         let data: Buffer;
         try { data = this.read(f); } catch (err) { this.bad.add(f.hash); this.unreadable(p, err as Error, f.hash); continue; }
+        if (isSolid(data)) this.solid += data.length;
         await this.send(`blob\ndata ${data.length}\n`, data, '\n');
         this.blobs.add(f.hash);
       }
