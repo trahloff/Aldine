@@ -6,7 +6,9 @@ import { ADMIN_EMAILS } from '../auth.js';
 import { config } from '../config.js';
 import type { DatastoreKind } from '../db/index.js';
 import { db } from '../db/index.js';
-import { storageQuotaBytes, treeBytes } from '../storage.js';
+import { replaceFileDurable } from '../durable.js';
+import { storageQuotaBytes } from '../storage.js';
+import { safeJoin } from '../util.js';
 import { compareProject, type Compared } from './compare.js';
 import { emailConfigured } from '../email.js';
 import { SourceError, Stop } from './errors.js';
@@ -15,7 +17,8 @@ import { build, Mover, readsMore, writerFor, type MoveOptions, type ProjectState
 import { People, type Account } from './people.js';
 import { readProject, writeHistory, type Project } from './project.js';
 import { NEVER, writeReport, type Line, type Report } from './report.js';
-import { ids, str, type OverleafSource } from './source.js';
+import { filesAt, git } from './gitwrite.js';
+import { blobHash, ids, str, type OverleafSource } from './source.js';
 
 /** The two things an administrator runs: the dry run, and the move with its comparison. */
 
@@ -53,13 +56,27 @@ function orphans(c: Context, people: People): string | undefined {
   return a.overleaf.id;
 }
 
-function progress(c: Context, total: number) {
+/** `known`: projects an earlier run brought already. They go by quickly and most of them come first, so they say nothing about the time of the others. */
+function progress(c: Context, total: number, known: ReadonlySet<string> = new Set()) {
   let last = Date.now();
   const from = Date.now();
-  return (done: number, name: string) => {
+  let before = from;
+  const quick = { n: 0, s: 0, left: known.size }, whole = { n: 0, s: 0, left: total - known.size };
+  // Until this run has moved one itself, the earlier run's times stand in, and for a while they weigh in.
+  const past = { n: 0, s: 0 };
+  return (done: number, name: string, id = '', took = 0) => {
+    const kind = known.has(id) ? quick : whole;
+    kind.n++;
+    kind.left--;
+    kind.s += c.ago(before);
+    before = Date.now();
+    if (kind === quick && past.n < 50 && took) { past.n++; past.s += took; }
     if (Date.now() - last < 5_000 && done !== total) return;
     last = Date.now();
-    const left = (c.ago(from) / done) * (total - done);
+    const each = quick.n ? quick.s / quick.n : 0;
+    // What a run counts as a project's time is without the comparison after it, which is all that a quick one takes.
+    const one = whole.n + past.n ? (whole.s + past.s + past.n * each) / (whole.n + past.n) : c.ago(from) / done;
+    const left = 1.25 * (each * quick.left + one * whole.left); // rather too much, as in the dry run
     c.say(`${done} of ${total}: ${name.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').slice(0, 60)}${done < total ? `. About ${c.duration(left)} left.` : ''}`);
   };
 }
@@ -75,6 +92,50 @@ function unfinished(lines: Line[]): string[] {
     ...(n ? [`In ${count(n, 'project')} the history does not end in the current files. The files are complete. If Overleaf was running while the dump was made, stop it and make the dump again: it writes the last versions when it stops.`] : []),
   ];
 }
+
+const BLOCK = 4096;
+const blocks = (n: number) => Math.ceil(n / BLOCK) * BLOCK;
+/** What a project takes besides its folder: the run's own record of it, rows of the datastore, the snapshots that comments need. */
+const RECORDS = 24 * 1024;
+
+/** The room git takes: packs, and everything else with its folders. */
+async function gitBlocks(dir: string): Promise<{ packs: number; rest: number }> {
+  const out = { packs: 0, rest: BLOCK };
+  for (const e of await fs.promises.readdir(dir, { withFileTypes: true, recursive: true })) {
+    if (e.isDirectory()) { out.rest += BLOCK; continue; }
+    const size = blocks((await fs.promises.lstat(path.join(e.parentPath, e.name))).size);
+    if (e.name.endsWith('.pack')) out.packs += size; else out.rest += size;
+  }
+  return out;
+}
+
+/** What the move does with a project once its repository is there, as far as that takes time: it is recorded, read again and compared. */
+async function afterwards(c: Context, id: string, people: People, dir: string, head: string, state: unknown): Promise<void> {
+  const file = path.join(c.work, 'record.json');
+  for (let n = 0; n < WRITES; n++) replaceFileDurable(file, JSON.stringify(state));
+  c.source.fingerprint(id, c.source.project(id));
+  const p = readProject(c.source, id, people);
+  await p.review('main', false);
+  await git(dir, ['rev-parse', 'refs/heads/main']);
+  await filesAt(dir, head);
+  await git(dir, ['log', '--format=%(trailers:key=Overleaf-versions,valueonly)', head]);
+  await git(dir, ['for-each-ref', '--format=%(contents)%00', 'refs/tags']);
+  for (const f of p.files.keys()) try { blobHash(fs.readFileSync(safeJoin(dir, f))); } catch { /* it could not be read before either */ }
+}
+/** How much longer than `dry`, the time of reading, moving `moved` projects takes. Every project needs a while, and one with a long
+ *  history more: apart, or a single large one in the sample would count for hundreds. */
+function more(times: Array<{ read: number; more: number }>, moved: number, dry: number): number {
+  const sum = (l: typeof times, f: (t: (typeof times)[number]) => number) => l.reduce((n, t) => n + f(t), 0);
+  if (!times.length) return 0;
+  const small = [...times].sort((a, b) => a.read - b.read).slice(0, Math.ceil(times.length / 2));
+  const each = sum(small, (t) => t.more) / small.length;
+  const read = sum(times, (t) => t.read);
+  return moved * each + (read ? dry * Math.max(0, sum(times, (t) => t.more - each)) / read : 0);
+}
+
+/** Writes that wait for the disk: the records of a project and its rows. */
+const WRITES = 9;
+
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const errorText = (err: unknown) => (err as Error).message || String(err);
 const ownerOf = (c: Context, people: People, id: string) => { const u = String(c.source.project(id).owner_ref ?? ''); return people.accounts.get(u)?.overleaf.email ?? people.person(u).name; };
@@ -128,7 +189,11 @@ export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | n
   const lines: Line[] = [];
   const show = progress(c, c.chosen.length);
   const every = Math.max(1, Math.floor(c.chosen.length / SAMPLE));
-  let dry = 0, real = 0, dryOfReal = 0, sampled = 0, raw = 0, rawOfSample = 0, disk = 0, moved = 0;
+  let dry = 0, sampled = 0, moved = 0;
+  /** For each project of the sample: how long reading it took, and how much longer moving it did. */
+  const times: Array<{ read: number; more: number }> = [];
+  // Disk: files as they lie there, pictures in git, which stay as large as they are, and everything else in git, which gets much smaller.
+  let lying = 0, solid = 0, text = 0, textOfSample = 0, packedText = 0, beside = 0;
   for (const [k, id] of c.chosen.entries()) {
     if (c.stopping()) throw new Stop('Stopped. Nothing was changed.');
     const name = str(c.source.project(id).name);
@@ -153,9 +218,11 @@ export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | n
       const history = await writeHistory(c.source, p, people, sink, { after: -1, labels: p.labels, takenTags: new Set(), continues: false });
       const took = (performance.now() - from) / 1000;
       let now = 0;
-      for (const f of sink.files.keys()) now += p.files.get(f)?.bytes().length ?? 0;
+      for (const f of sink.files.keys()) { const n = p.files.get(f)?.bytes().length ?? 0; now += n; lying += blocks(n); }
+      lying += BLOCK * (1 + new Set([...sink.files.keys()].map((f) => path.dirname(f))).size);
       dry += took;
-      raw += sink.bytes + now;
+      solid += sink.solid;
+      text += sink.bytes - sink.solid;
       moved++;
       line.result.state = {
         overleafId: id, id: '', name: p.name, stage: 'done', fingerprint: '', head: '', branch: 'main', historyId: p.historyId, version: history.version, history, unread: p.unread,
@@ -167,11 +234,13 @@ export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | n
         const start = performance.now();
         const again = readProject(c.source, id, people);
         await again.review('main');
-        await build(c.source, dir, again, people);
-        real += (performance.now() - start) / 1000;
-        dryOfReal += took;
-        rawOfSample += sink.bytes + now;
-        disk += await treeBytes(dir);
+        const b = await build(c.source, dir, again, people);
+        await afterwards(c, id, people, dir, b.head, line.result.state);
+        times.push({ read: took, more: Math.max(0, (performance.now() - start) / 1000 - took) });
+        const room = await gitBlocks(path.join(dir, '.git'));
+        packedText += Math.max(0, room.packs - sink.solid);
+        beside += room.rest;
+        textOfSample += sink.bytes - sink.solid;
         sampled++;
         fs.rmSync(dir, { recursive: true, force: true });
       }
@@ -181,8 +250,9 @@ export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | n
       line.result.why = errorText(err);
     } finally { show(k + 1, name); }
   }
-  const seconds = sampled ? dry + moved * Math.max(0, (real - dryOfReal) / sampled) : 0;
-  const bytes = rawOfSample ? (raw / rawOfSample) * disk : 0;
+  // Too much is better than too little: who plans a night for it must not find it at work in the morning.
+  const seconds = 1.2 * (dry + more(times, moved, dry));
+  const bytes = sampled ? 1.1 * (lying + solid + (textOfSample ? (text / textOfSample) * packedText : 0) + moved * (beside / sampled + RECORDS)) : 0;
   const sum = (f: (l: Line) => number) => lines.filter((l) => l.result.outcome === 'moved').reduce((n, l) => n + f(l), 0);
   const n = (o: string) => lines.filter((l) => l.result.outcome === o).length;
   const accounts = [...people.accounts.values()];
@@ -258,7 +328,7 @@ export async function move(c: Context, onlyCompare: boolean): Promise<number> {
       shut = await mover.shut();
     }
     if (!c.some) gone = await mover.gone();
-    const show = progress(c, c.chosen.length);
+    const show = progress(c, c.chosen.length, new Set(c.chosen.filter((id) => mover.done(id))));
     for (const [k, id] of c.chosen.entries()) {
       if (c.stopping()) { stopped = 'Stopped on request. Run the same command again: it goes on where it stopped.'; break; }
       const name = str(c.source.project(id).name);
@@ -278,7 +348,7 @@ export async function move(c: Context, onlyCompare: boolean): Promise<number> {
         try { compared = await compareProject(c.source, people, result.state); } catch (err) { compared = { worked: false, rows: [{ what: 'Files', overleaf: 0, aldine: 0, differ: [`Could not be compared: ${errorText(err)}`] }] }; }
       }
       lines.push({ overleafId: id, name: result.state?.name ?? name, owner: ownerOf(c, people, id), result, ...(compared ? { compared } : {}) });
-      show(k + 1, name);
+      show(k + 1, name, id, result.state?.seconds);
     }
   } finally { mover.end(); }
   const quota = storageQuotaBytes();
