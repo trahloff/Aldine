@@ -10,11 +10,20 @@ export interface PdfState {
   auto: boolean;
   /** The Typeset shortcut as the person has it. */
   keys: string;
+  /** Cannot typeset, and hears nothing of a typeset until it is done. */
+  guest?: boolean;
+  /** The last request to typeset came to nothing: the service did not answer. */
+  failed?: boolean;
 }
 
 /** The note over the pages, or undefined when there is nothing to say. */
-export function pdfNote({ stale, errors, outdated, compiling, auto, keys }: PdfState): string | undefined {
-  if (outdated === 'numbers' && !compiling) return `Page and line numbers from another document may be old. Press ${keys} to typeset again.`;
+export function pdfNote({ stale, errors, outdated, compiling, auto, keys, guest, failed }: PdfState): string | undefined {
+  if (failed && !compiling) return `Could not typeset. This PDF is out of date${errors ? ', and its typeset had errors' : ''}.`;
+  if (outdated === 'numbers' && !compiling) return `Page and line numbers from another document may be old.${guest ? '' : ` Press ${keys} to typeset again.`}`;
+  if (outdated && guest) {
+    if (stale) return `The newest typeset made no PDF. This is an earlier one${errors ? ', and it had errors' : errors === null ? '' : ' without errors'}.`;
+    return `This is the last typeset PDF${errors ? ', and that typeset had errors' : ''}. It may be older than the text.`;
+  }
   if (outdated) {
     const which = stale ? `the newest typeset made no PDF. This is an earlier one${errors ? ', and it had errors' : errors === null ? '' : ' without errors'}.`
       : errors ? 'this is the last typeset PDF, and that typeset had errors.'

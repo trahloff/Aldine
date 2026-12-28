@@ -6,7 +6,10 @@ import * as Y from 'yjs';
  * 1. The document's own history (Yjs) names the first and last character the
  *    comment was made on. They still enclose the quote: that is the place,
  *    whatever was typed, pulled or copied around it.
- * 2. The history says those characters went, or knows nothing of them (a
+ * 2. They do not enclose the quote, but text that still is mostly the quote:
+ *    words of it were changed. That is the place too, marked `changed`: enough
+ *    to show the comment, never to replace the text.
+ * 3. The history says those characters went, or knows nothing of them (a
  *    renamed file, a lost snapshot): the
  *    text stored on either side decides, among all places alike, and a place
  *    counts only when it is clearly the one. Two that fit alike, neither.
@@ -48,8 +51,9 @@ export interface CharId { client: number; clock: number }
 
 /** `gone`: the text was changed or deleted. `unclear`: it cannot be told from a similar place.
  *  `partial`: only the start of a long text is known. `guess`: a comment from before the context was
- *  stored, whose text occurs once, but not where it was. Both are enough to show and not to replace. */
-export type Place = { from: number; to: number; partial?: true; guess?: true } | { lost: 'gone' | 'unclear' };
+ *  stored, whose text occurs once, but not where it was. `changed`: words of the text were changed
+ *  since; what stands there is no longer the quote. All three are enough to show and not to replace. */
+export type Place = { from: number; to: number; partial?: true; guess?: true; changed?: true } | { lost: 'gone' | 'unclear' };
 
 export const CONTEXT = 400;
 /** What a place must keep of the difference between the commented one and its closest twin. */
@@ -60,6 +64,13 @@ const LEAD = 0.2;
 const HALF = 50;
 const PROBE = 24;
 const PROBE_AT = [0, 40, 110, 230];
+/** What a changed text must keep of the commented one's words to pass for it, by their length. */
+const SAME_WORDS = 0.4;
+/** The same in letters, for a text of a word or two, where one word is most of it. */
+const SAME_LETTERS = 0.65;
+const SHORT = 40;
+/** Room for text added beside a comment, when what stood there is counted. */
+const SLACK = 100;
 /** Occurrences compared in full; past it, those whose nearest text fits best. */
 const MAX_SCORED = 200;
 
@@ -95,10 +106,12 @@ function kept<K, V>(m: Map<K, V>, k: K, make: () => V): V {
   if (v === undefined) m.set(k, v = make());
   return v;
 }
+const WORDS = /[\p{L}\p{N}]+|[^\s\p{L}\p{N}]/gu;
+const LETTERS = /\S/gu;
 /** Words and single symbols from the quote outwards. Spacing is left out, so rewrapped lines still match. */
 function tokens(side: string, backwards: boolean): Token[] {
   const out: Token[] = [];
-  for (const m of side.matchAll(/[\p{L}\p{N}]+|[^\s\p{L}\p{N}]/gu)) {
+  for (const m of side.matchAll(WORDS)) {
     const away = backwards ? side.length - m.index - m[0].length : m.index;
     out.push({ t: m[0], w: m[0].length / (1 + away / HALF) });
   }
@@ -122,6 +135,19 @@ function common(a: Token[], { seen, length }: Side): number {
     }
   }
   return best[length];
+}
+
+const units = (s: string, re: RegExp): Token[] => Array.from(s.matchAll(re), ([t]) => ({ t, w: t.length }));
+
+/** Whether `now` still is the text `quote`, with words of it changed. A `cut` quote is only the start of its text. */
+function isEdited(quote: string, now: string, cut: boolean): boolean {
+  if (now.length > 3 * quote.length + 100 && !cut) return false;
+  const kept = (re: RegExp, least: number) => {
+    const was = units(quote, re), is = units(cut ? now.slice(0, 2 * quote.length) : now, re);
+    return common(was, side(is)) >= least * (re === LETTERS ? Math.max(weight(was), weight(is)) : weight(was));
+  };
+  if (!quote.trim() || !now.trim()) return false;
+  return kept(WORDS, SAME_WORDS) || (quote.length <= SHORT && now.length <= SHORT && kept(LETTERS, SAME_LETTERS));
 }
 
 /** Where `quote` stands in `text`. */
@@ -222,8 +248,9 @@ const joined = (a: Y.Item, b: Y.Item) => a.id.client === b.id.client
   && (a.id.clock + a.length === b.id.clock || b.id.clock + b.length === a.id.clock);
 
 /** Where a document's history puts an anchor: the stretch from its first to its last
- *  character, and, when both went, the bounds of what may have replaced it. */
-export interface Trail { from: number; to: number; lo: number; hi: number }
+ *  character, and, when both went, the bounds of what may have replaced it.
+ *  `cutStart`, `cutEnd`: that character itself was deleted. */
+export interface Trail { from: number; to: number; lo: number; hi: number; cutStart?: boolean; cutEnd?: boolean }
 
 /** Where each item of `ytext` starts. Yjs finds one by walking there, for every comment again. */
 export function itemStarts(ytext: Y.Text): Map<Y.Item, number> {
@@ -247,12 +274,13 @@ export function trail(ytext: Y.Text, a: Anchor, starts = itemStarts(ytext)): Tra
     const it = Y.getItem(store, Y.createID(id.client, id.clock)) as Y.Item;
     const start = starts.get(it);
     if (start === undefined) return null;
-    return it.deleted || !it.countable ? start : start + id.clock - it.id.clock + (after ? 1 : 0);
+    const cut = it.deleted || !it.countable;
+    return { cut, pos: cut ? start : start + id.clock - it.id.clock + (after ? 1 : 0) };
   };
-  const from = at(a.start, false), last = at(a.end, true);
-  if (from === null || last === null) return null;
-  const to = Math.max(from, last);
-  if (to > from) return { from, to, lo: from, hi: to };
+  const first = at(a.start, false), last = at(a.end, true);
+  if (!first || !last) return null;
+  const from = first.pos, to = Math.max(from, last.pos);
+  if (to > from) return { from, to, lo: from, hi: to, cutStart: first.cut, cutEnd: last.cut };
   // Text a revert, an undo or a pull put in its place is one insertion beside
   // what was deleted, however long. Text older than that is another place.
   const gone = Y.getItem(store, Y.createID(a.start.client, a.start.clock)) as Y.Item;
@@ -335,6 +363,40 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
     return false;
   };
 
+  /** The commented text with words of it changed, where the history has it; `gone` when what stands there is another text. */
+  const changed = (a: Anchor, known: Trail | null | undefined): Place => {
+    if (!known || known.to <= known.from) return { lost: 'gone' };
+    let { from, to } = known;
+    // A new first or last word stands beside the old one's remains, inside or
+    // outside them: it reaches to the text that stood around the comment. Where
+    // that is gone as well, nothing says where the changed text ends.
+    const far = Math.min(CONTEXT / 2, Math.max(SHORT, (a.to - a.from) / 2));
+    if (known.cutStart) {
+      const edge = a.before!.slice(-PROBE / 2);
+      const near = text.slice(Math.max(0, from - far - edge.length), from);
+      const i = near.lastIndexOf(edge);
+      if (edge ? i === -1 : from > far) return { lost: 'gone' };
+      from -= edge ? near.length - i - edge.length : from;
+    }
+    if (known.cutEnd) {
+      const edge = a.after!.slice(0, PROBE / 2);
+      const near = text.slice(to, to + far + edge.length);
+      const i = near.indexOf(edge);
+      if (edge ? i === -1 : text.length - to > far) return { lost: 'gone' };
+      to += edge ? i : text.length - to;
+    }
+    if (known.cutStart) while (from < to && /\s/.test(text[from])) from++;
+    if (known.cutEnd) while (to > from && /\s/.test(text[to - 1])) to--;
+    const now = text.slice(from, to);
+    if (!isEdited(a.quote, now, a.to - a.from !== a.quote.length)) return { lost: 'gone' };
+    // One of two similar passages deleted, as a comparison of two texts tells
+    // it, reads as the first turned into the second. The second stood beside
+    // it before, and would stand there still if the first had been changed.
+    const beside = occurrences(a.before!, now).length + occurrences(a.after!, now).length;
+    if (beside && occurrences(text.slice(Math.max(0, from - CONTEXT - SLACK), to + CONTEXT + SLACK), now).length <= beside) return { lost: 'gone' };
+    return { from, to, changed: true };
+  };
+
   const glance = (a: Anchor): Place | null => {
     const len = a.to - a.from;
     if (!a.quote || len <= 0) return { lost: 'gone' };
@@ -345,7 +407,7 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
       return a.before.slice(-PROBE) === text.slice(Math.max(0, held - PROBE), held).slice(-a.before.length || PROBE)
         && text.startsWith(a.after.slice(0, PROBE), held + len) ? settle(a, held) : null;
     }
-    return known && !within(a, known.lo, known.hi) ? { lost: 'gone' } : null;
+    return known && !within(a, known.lo, known.hi) ? changed(a, known) : null;
   };
 
   const place = (a: Anchor): Place => {
@@ -380,7 +442,7 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
     }
     const near = (s: Spot) => !known || (s.from < known.hi && s.to > known.lo);
     const best = all.reduce<Spot | null>((m, s) => (s.has && near(s) && (!m || s.score > m.score) ? s : m), null);
-    if (!best) return { lost: 'gone' };
+    if (!best) return changed(a, known);
     const keep = twin > 0 ? KEEP : KEEP / (1 + len / 100);
     const rival = all.reduce<Spot | null>((m, s) => (s !== best && (!m || s.score > m.score) ? s : m), null);
     if (best.score < twin + (1 - twin) * keep) return { lost: all.filter((s) => s.has).length > 1 && twin > 0 ? 'unclear' : 'gone' };

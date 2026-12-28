@@ -2,6 +2,7 @@ import * as Y from 'yjs';
 import { ChangeSet, type ChangeSpec } from '@codemirror/state';
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { wsUrl } from '../basePath';
+import { accepts } from './acceptSteps';
 import { fileSpots, type SpotStore } from './fileSpots';
 import { reconnectProvider } from './syncStatus';
 import { hasAtRiskDocs, hasUnstoredDocs, watchStored, type Stored } from './stored';
@@ -88,6 +89,7 @@ export function connectDoc(openedAs: string): CollabDoc {
   });
   const ytext = ydoc.getText('content');
   const undoManager = new Y.UndoManager(ytext);
+  accepts.track(undoManager, () => name);
   // Registered after the provider's own handler, which has counted the edit by now.
   ydoc.on('update', (_u: Uint8Array, origin: unknown) => { if (origin !== provider) unsentDocs.set(ydoc, name); });
   // The socket queues what is typed while it is down and sends it ahead of the

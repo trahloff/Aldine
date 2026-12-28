@@ -312,17 +312,17 @@ test.describe('layout on a phone', () => {
       await expect(editor).toBeVisible();
       await expect(preview).toBeHidden();
 
-      // for this visit only: a phone opens on the editor
+      // the pane chosen is there again after a reload
       await page.getByTestId('phone-show-pdf').tap();
       await page.reload();
-      await openProject(page, id);
-      await expect(preview).toBeHidden();
-      await expect(editor).toBeVisible();
+      await expect(preview).toBeVisible();
+      await expect(editor).toBeHidden();
 
-      // a file opened from the tree while the PDF shows brings the editor back
-      await page.getByTestId('phone-show-pdf').tap();
+      // a file opened from the tree while the PDF shows brings the editor back, and that is remembered too
       await phoneMore(page, 'sidebar-toggle', 'tap');
       await page.getByTestId('file-main.tex').tap();
+      await expect(editor).toBeVisible();
+      await page.reload();
       await expect(editor).toBeVisible();
 
       // the open file's name is a 44px button that opens the drawer on Files

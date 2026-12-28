@@ -17,6 +17,8 @@ export interface TourTarget {
   /** In the sidebar: the stop opens it on this tab, so what the text calls
    *  "here" is on screen, and puts the person's own tab back after. */
   tab?: string;
+  /** In this pane of a phone: the stop shows it, and puts the person's own back after. */
+  pane?: 'editor' | 'pdf';
 }
 
 export interface TourStop {
@@ -79,6 +81,7 @@ export const STOPS: readonly TourStop[] = [
     text: 'The project’s files. The funnel at the top shows only your sources; turn it off to see every file, the PDF and images too.',
     desktop: (c) => one('tab-files', { tab: 'files', ...(c.memoryFiles?.length ? { title: 'Files and project memory', text: `The project’s files. ${MEMORY}` } : {}) }),
     phone: (c) => one('phone-files', {
+      pane: 'editor',
       text: c.memoryFiles?.length
         ? `The files are behind the file name: tap it for the list. ${MEMORY}`
         : 'The files are behind the file name: tap it for the list, and tap a file to open it.',

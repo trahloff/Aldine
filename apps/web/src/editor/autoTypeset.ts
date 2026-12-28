@@ -59,3 +59,9 @@ export function shouldAdoptRun(shownRunId: number | undefined, runId: number | u
   if (busy || runId === undefined) return false;
   return shownRunId === undefined || runId > shownRunId;
 }
+
+/** Whether what the server has of a branch on opening it goes on screen. A PDF
+ *  whose run nobody remembers (no `runId`) only does before any run has. */
+export function mayShowOnOpen(shownRunId: number | undefined, runId: number | undefined): boolean {
+  return runId === undefined ? shownRunId === undefined : shouldAdoptRun(shownRunId, runId, false);
+}

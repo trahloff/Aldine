@@ -8,6 +8,20 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- Undo an accepted suggestion: the undo key right after **Accept** takes the
+  suggestion back out of the text and opens its thread again, also in a file
+  you do not have open. It used to undo what you had typed before. The notice
+  has an **Undo** too. If the accepted text was changed since, or letters were
+  typed right against it, it stays and Aldine says so. With accounts, only the
+  person who accepted a suggestion can undo it, until they close or reload the
+  page.
+- A comment whose text was deleted can be put on other words: select them and
+  press **Attach to the selected words** on its card. The card keeps the words
+  it was first made on. A suggestion moved this way is neither shown as an edit
+  nor applied there.
+- **Move to…** in the menu of a file or folder moves it without dragging, also
+  by keyboard and on a phone. It lists the project's folders and the top
+  level, and offers Undo.
 - Live pages (experimental, off): the page you are writing on changes while
   you type, also in a thesis or book of several hundred pages. The usual
   typeset still runs behind it and makes the PDF you download. New labels,
@@ -161,6 +175,24 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   folders. Assistants use `flat` in `export_submission`.
 
 ### Changed
+- Someone who can view or review a project, and not edit it, starts on the PDF
+  instead of the LaTeX source, on a computer and on a phone. Without a PDF they
+  start on the text as **Visual** shows it. **Show the text**, the layout
+  buttons and the Editor/PDF switch bring up the text, and the browser remembers
+  what they choose. Links to a line or a comment still open that place.
+- On a phone, the pane you choose with the Editor/PDF switch is still there
+  after a reload. A project without a PDF opens on the text all the same.
+- After a restart or an update of the server, a project opens with its last PDF
+  again, before anyone typesets it. `compile-status` names it as `lastPdf` when
+  the server no longer remembers a run.
+- For reviewers the toolbar's comment button says **Comment**, and on a phone
+  the notice says where to find it: **Comment on the selection** in the … menu,
+  which the PDF's own … menu has now too.
+- A comment stays with its sentence when words of it change, the first and
+  the last one included, and its card says that the text was changed since. It
+  used to lose its place. A suggestion on a text that was changed is still not
+  applied. Assistants see such a comment with its line, `place: changed` and
+  the text as it reads now.
 - Aldine sends its own scripts and styles compressed, also without a reverse
   proxy that compresses, and browsers keep them until an update changes them.
   The first visit loads faster on a slow connection, and later visits no longer
@@ -193,6 +225,21 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   it is, for example after a backup was restored without the editing history.
   Any edit elsewhere in the file made it say that its text was changed or
   deleted.
+- While the typesetting service does not answer, the last PDF stays on screen,
+  with a note that it is out of date and **Try again**. It went away.
+- The note over the PDF no longer tells a guest that it is being typeset again
+  or which key to press.
+- A right click in the PDF no longer makes **Comment** forget the words you
+  selected there.
+- **Show**, after you add a comment or a suggestion with the sidebar closed,
+  goes to the new thread and marks it, instead of opening the top of the list.
+- An assistant's edit above the part you are reading no longer moves the text
+  under your eyes, in source and in Visual.
+- In **Rename**, `/name` moves a file to the top level and a name with a slash
+  at the end moves it into that folder. Before, `/name` closed the field and
+  did nothing.
+- On a slow connection, a rename that finished late closed the name field of the
+  next file you were already renaming. It stays open now.
 - A project uploaded with old generated bibliography files, such as
   `main-blx.bib` from biblatex or `mainNotes.bib` from REVTeX, gets its
   citations and footnotes again. BibTeX read the old file instead of the one

@@ -212,6 +212,37 @@ export function entryPathError(raw: string): string | null {
   return null;
 }
 
+/**
+ * Where a rename field's text puts the entry at `path`: a name or a path below
+ * its folder, "./name" the same, "/name" from the top level. A file named with
+ * a slash at the end goes into that folder and keeps its name. null for an
+ * empty field, which leaves everything as it is.
+ */
+export function renameTarget(path: string, typed: string, isDir: boolean): { to: string } | { error: string } | null {
+  const raw = typed.trim();
+  if (!raw) return null;
+  const rel = normalizeEntryPath(raw);
+  const into = /[\\/]$/.test(raw);
+  const error = rel ? entryPathError(raw.replace(/^[\\/]+/, '')) : into ? null : 'Enter a name';
+  if (error) return { error };
+  const at = path.lastIndexOf('/');
+  const base = /^[\\/]/.test(raw) ? '' : path.slice(0, Math.max(0, at));
+  const to = [base, rel, into && (!isDir || !rel) ? path.slice(at + 1) : ''].filter(Boolean).join('/');
+  return isDir && to !== path && within(to, path) ? { error: `${path} cannot move into a folder inside itself` } : { to };
+}
+
+/** The folders `path` can be moved to besides the one it is in, '' the top
+ *  level: none inside itself, none whose name starts with a dot. */
+export function moveFolders(files: TreeEntry[], path: string): string[] {
+  const dirs = new Set<string>(['']);
+  for (const f of files) {
+    const parts = f.path.split('/');
+    const depth = f.type === 'dir' ? parts.length : parts.length - 1;
+    for (let i = 1; i <= depth && !parts[i - 1].startsWith('.'); i++) dirs.add(parts.slice(0, i).join('/'));
+  }
+  return [...dirs].filter((d) => moveTarget(path, d) !== null).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
 /** One level is the chevron plus the gap, so a child's chevron sits under its folder's icon. */
 const LEVEL = 18;
 /** The deepest level always drawn with whole steps. */
