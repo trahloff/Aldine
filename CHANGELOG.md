@@ -7,6 +7,55 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+## [1.29.0] — 2026-12-28
+
+A whole self-hosted Overleaf can now move to Aldine, universities can sign in
+with the accounts they have, and text that people type is much harder to lose.
+
+**What is new, in short**
+- **Move from Overleaf:** one command brings people, rights, files, history,
+  comments and tracked changes. A dry run comes first, and Overleaf is only read
+  ([docs/OVERLEAF_MOVE.md](docs/OVERLEAF_MOVE.md)). It has not been tried with a
+  real Server Pro yet, and Aldine does not run a project's own `latexmkrc`: a
+  glossary that depends on one is missing from the PDF.
+- **Sign in with LDAP, Active Directory or SAML 2.0**, for Shibboleth and
+  DFN-AAI for instance ([docs/LDAP.md](docs/LDAP.md),
+  [docs/SAML.md](docs/SAML.md)). Tried with OpenLDAP and Keycloak so far; tell us
+  how it goes with yours.
+- **For administrators:** how long sign-ins last, sign out everywhere, a sign-in
+  log, encrypted keys, and one setting that keeps the server from asking any
+  outside service.
+- **Papers with `thmtools`, `thm-restate` or `cleveref` typeset right again.**
+  LaTeX of June 2026 broke theorems that share a counter, and their names in
+  `\cref`. Many mathematics papers were affected.
+- **What changed since you last looked**, for the paper and its comments, and
+  **decisions**: questions that only a person can answer, with their options.
+- **Answer your reviewers:** paste their comments and get a response letter with
+  room for every answer and page numbers that stay current.
+- **Autopull:** commits from GitHub, GitLab, Gitea or Forgejo come into the open
+  editor by themselves.
+- **Live pages** (experimental, off): the page you write on changes while you
+  type.
+- **Typed text is safer:** a full disk, a killed server, a lost connection, a
+  renamed or deleted file, a pull or a branch switch could each lose the last
+  words. They are kept now, or the editor says what is not saved.
+
+**Before you upgrade**
+- Make a backup. Going back to an earlier release means restoring it.
+- Look through your `.env`. About 60 settings that the full compose file dropped
+  without a word now take effect. With `ALDINE_ATTESTATION_SECRET` in it, marks
+  and sign-offs made without that key stop counting.
+- Take the new compose file, or add `stop_grace_period: 120s` to the app in your
+  own, so that a stop has time to save open documents.
+- If a proxy adds a script to your pages (web analytics, for instance), name its
+  origin in `ALDINE_CSP_ALLOW`, or browsers block it from now on. With plugins of
+  your own nothing is blocked yet; the log says what to do.
+- In new projects, assistants can suggest changes and no longer accept them. The
+  owner can allow it in **Project settings**.
+- People new to your server get their system's light or dark theme. If your logo
+  is light on transparent, set a dark one as `ALDINE_INSTANCE_LOGO` and the
+  light one as `ALDINE_INSTANCE_LOGO_DARK`.
+
 ### Added
 - Sign in with LDAP or Active Directory: people use their university's
   username and password, over an encrypted connection with your own
