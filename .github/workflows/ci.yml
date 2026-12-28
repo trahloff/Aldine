@@ -251,7 +251,7 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}${{ startsWith(matrix.id, 'main') && '-firefox' || '' }}
-      # The main suite's firefox project (playwright.config.ts) runs 95-begin-enter in Firefox too
+      # The main suite's firefox project (playwright.config.ts) runs 95-begin-enter and 136-real-paste in Firefox too
       - name: Install the browsers
         if: steps.browsers.outputs.cache-hit != 'true'
         timeout-minutes: 10
