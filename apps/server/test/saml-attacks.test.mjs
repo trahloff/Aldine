@@ -36,7 +36,8 @@ const refused = async (what, xml, why, config = c) => { attacks++; await throws(
   const a = id(), r2 = id();
   eq((await verify(sign(responseXml(sign(assertionXml({ id: a, inResponseTo: REQ }), a, idp), { id: r2, inResponseTo: REQ }), r2, idp))).nameId, 'ada@example.org', 'both signed');
   const e = id();
-  eq((await verify(responseXml(await encrypt(sign(assertionXml({ id: e, inResponseTo: REQ }), e, idp), sp), { inResponseTo: REQ }))).nameId, 'ada@example.org', 'a signed assertion, encrypted');
+  const name = 'Zoë Äß 李 𝒳 & <b>';
+  eq((await verify(responseXml(await encrypt(sign(assertionXml({ id: e, inResponseTo: REQ, attributes: { displayName: name } }), e, idp), sp), { inResponseTo: REQ }))).attributes.get('displayName'), [name], 'a signed assertion, encrypted, with a name in UTF-8');
   const r3 = id();
   eq((await verify(sign(responseXml(await encrypt(assertionXml({ inResponseTo: REQ }), sp), { id: r3, inResponseTo: REQ }), r3, idp))).nameId, 'ada@example.org', 'a signed response around an encrypted assertion (Shibboleth)');
   // Two certificates while the identity provider changes its key.
