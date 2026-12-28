@@ -1499,15 +1499,17 @@ check(body.ok === true, 'a fresh read of the recreated branch writes');
   res = await call('edit_file', { project: p4.id, path: 'Sections/-a.tex', edits: [{ quote: 'irrelevant quote', replacement: '' }] });
   check(res.isError === true && /cannot start with "-"/.test(res.body), 'edit_file refuses a "-" segment at any depth');
   {
-    await gitops.autoCommit(p4.id, 'main');
-    const before = await gitops.log(p4.id, 'main');
-    store.writeFile(p4.id, 'main', '--amend', 'planted\n');
-    const dash = await gitops.commitPaths(p4.id, 'main', ['--amend'], 'Agent intent', 'Assistant');
-    const after = await gitops.log(p4.id, 'main');
+    // a project nobody has edited: no autosave is due that would commit the file first
+    const pa = await store.createProject('Dash name', undefined, user.id);
+    store.writeFile(pa.id, 'main', 'main.tex', 'Hello.\n');
+    await gitops.commitAll(pa.id, 'main', 'seed');
+    const before = await gitops.log(pa.id, 'main');
+    store.writeFile(pa.id, 'main', '--amend', 'planted\n');
+    check(!collab.autosavePending(pa.id, 'main'), 'nothing else is about to commit');
+    const dash = await gitops.commitPaths(pa.id, 'main', ['--amend'], 'Agent intent', 'Assistant');
+    const after = await gitops.log(pa.id, 'main');
     check(dash.committed === true && after.length === before.length + 1 && after[1].hash === before[0].hash, `a "--amend" pathspec at the primitive adds a commit and leaves the previous one in place (got ${after.length} vs ${before.length})`);
-    check((await gitops.commitDiff(p4.id, after[0].hash)).stat.includes('--amend'), 'the planted file is what got committed');
-    store.deleteFile(p4.id, 'main', '--amend');
-    await gitops.autoCommit(p4.id, 'main');
+    check((await gitops.commitDiff(pa.id, after[0].hash)).stat.includes('--amend'), 'the planted file is what got committed');
   }
   // Control characters in message: a NUL fails git's spawn and, re-queued
   // verbatim, would block every later autosave on the branch; ESC/C1 would
