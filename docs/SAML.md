@@ -103,8 +103,9 @@ for as long as the person is there and never go to somebody else.
 - **`pairwise-id`** (`urn:oasis:names:tc:SAML:attribute:pairwise-id`) is made
   for this and is what Shibboleth and DFN-AAI recommend.
 - `subject-id`, or `eduPersonUniqueId`, work as well.
-- The address, which is what you get without `SAML_ID_FIELD` as with Overleaf, breaks when somebody marries and is dangerous when addresses
-  are given out again.
+- The address is what you get without `SAML_ID_FIELD`, as with Overleaf. It
+  breaks when somebody's address changes and is dangerous when addresses are
+  given out again.
 - A *transient* NameID is new at every sign-in. Aldine refuses it and the log
   says what to set.
 
