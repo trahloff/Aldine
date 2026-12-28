@@ -11,9 +11,8 @@
 /** A replacement of a[from, to) by `insert`, in the old text's offsets. */
 export interface TextSpan { from: number; to: number; insert: string }
 
-/** Line edit distance past which only lines that stand once on both sides are
- *  matched, and what is between them: the search is O((N+M)·D) on the server's
- *  event loop. */
+/** Line edit distance past which the changed region becomes one span: the
+ *  search is O((N+M)·D) on the server's event loop. */
 const MAX_LINE_EDITS = 500;
 
 /** Lines with their newline, so joining them gives the text back. */
@@ -98,37 +97,6 @@ function trimmed(a: string, from: number, to: number, insert: string): TextSpan 
   return atLineStart(a, { from: from + p, to: to - s, insert: insert.slice(p, insert.length - s) }, from);
 }
 
-/** Pairs for texts too far apart to match in one go: the longest run of lines
- *  that stand once in each, and the matches between them. null when there is
- *  no such line. */
-function matchAround(a: number[], b: number[]): Array<[number, number]> | null {
-  const once = (l: number[]) => { const at = new Map<number, number>(); l.forEach((x, i) => at.set(x, at.has(x) ? -1 : i)); return at; };
-  const inA = once(a), inB = once(b);
-  // longest increasing run of their places in b
-  const all: Array<{ i: number; j: number; prev: number }> = [], tops: number[] = [];
-  a.forEach((x, i) => {
-    const j = inA.get(x)! < 0 ? -1 : inB.get(x) ?? -1;
-    if (j < 0) return;
-    let lo = 0, hi = tops.length;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (all[tops[mid]].j < j) lo = mid + 1; else hi = mid; }
-    all.push({ i, j, prev: lo ? tops[lo - 1] : -1 });
-    tops[lo] = all.length - 1;
-  });
-  if (!tops.length) return null;
-  const anchors: Array<[number, number]> = [];
-  for (let k = tops[tops.length - 1]; k >= 0; k = all[k].prev) anchors.push([all[k].i, all[k].j]);
-  anchors.reverse();
-  const out: Array<[number, number]> = [];
-  let i = 0, j = 0;
-  for (const [ni, nj] of [...anchors, [a.length, b.length] as [number, number]]) {
-    if (ni > i && nj > j) for (const [x, y] of matchLines(a.slice(i, ni), b.slice(j, nj), MAX_LINE_EDITS) ?? []) out.push([i + x, j + y]);
-    if (ni < a.length) out.push([ni, nj]);
-    i = ni + 1;
-    j = nj + 1;
-  }
-  return out;
-}
-
 /** The spans turning `a` into `b`, ascending and disjoint, in `a`'s offsets. */
 export function diffSpans(a: string, b: string): TextSpan[] {
   if (a === b) return [];
@@ -147,8 +115,7 @@ export function diffSpans(a: string, b: string): TextSpan[] {
   const bLines = splitLines(b.slice(start, b.length - tail));
   const ids = new Map<string, number>();
   const id = (l: string) => { let v = ids.get(l); if (v === undefined) { v = ids.size; ids.set(l, v); } return v; };
-  const aIds = aLines.map(id), bIds = bLines.map(id);
-  const pairs = matchLines(aIds, bIds, MAX_LINE_EDITS) ?? matchAround(aIds, bIds);
+  const pairs = matchLines(aLines.map(id), bLines.map(id), MAX_LINE_EDITS);
   if (!pairs) return whole();
   const spans: TextSpan[] = [];
   let i = 0, j = 0, aAt = start;

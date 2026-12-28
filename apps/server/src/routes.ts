@@ -3360,11 +3360,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       flushBranchDocs(req.params.id, branch);
       const pending = { message: cleanCommitMessage(String(checkpoint ?? ''), 'aldine: checkpoint before revert'), author };
       await gitops.autoCommit(req.params.id, branch, pending.message, author).catch(() => {});
+      const gone = new AbortController();
+      reply.raw.once('close', () => { if (!reply.raw.writableFinished) gone.abort(); });
+      if (req.raw.socket?.destroyed) gone.abort();
       try {
         // a token's revert may not change a marks file, whichever commits it names (the route guard reads them too)
         const refuse = (req as any)._tokenScope ? (paths: string[]) => paths.map(marksFileOf).find(Boolean) ?? null : undefined;
         const result = await gitops.revertCommits(req.params.id, branch, hashes, message, author, {
-          client: clientKey(req, reqUser(req)?.id), refuse, around: underDocs(req.params.id, branch, pending), partial: partial === true, whole: (p) => marksFileOf(p) !== null,
+          client: clientKey(req, reqUser(req)?.id), gone: gone.signal, refuse, around: underDocs(req.params.id, branch, pending), partial: partial === true, whole: (p) => marksFileOf(p) !== null,
         });
         if (result.ok) {
           noteEdit(req.params.id, branch, editorOf(reqUser(req)));

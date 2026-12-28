@@ -26,7 +26,7 @@ export function whyLeft(p: LeftPlace): string {
       const what = p.why === 'edited' && p.text ? 'This passage was edited since' : 'Text in or beside this paragraph was edited, moved or taken out since';
       return p.back ? `${what}. Before the change: “${p.back}”` : `${what}. The change had added this text`;
     }
-    case 'not-back': return `Moved, taken out or written again since, so not put back${p.back ? `: “${p.back}”` : ''}`;
+    case 'not-back': return `This, or something very like it, was moved, taken out or written since, so not put back${p.back ? `: “${p.back}”` : ''}`;
     case 'together': return `It shares words or a file with a change that stays${p.back && !p.text ? `. Removed text not put back: “${p.back}”` : ''}`;
     case 'needed': return 'Text that stays uses it, or may need it';
     case 'moved': return 'Moved or written here since the change';

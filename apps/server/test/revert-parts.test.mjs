@@ -21,7 +21,6 @@ const store = await import('../src/store.ts');
 const gitops = await import('../src/gitops.ts');
 const { REVERT_LIMITS } = await import('../src/revertWorker.ts');
 const { revertTurns } = await import('../src/ratelimit.ts');
-const { underDocs } = await import('../src/pull.ts');
 const collab = await import('../src/collab.ts');
 const { registerRoutes } = await import('../src/routes.ts');
 const app = (await import('fastify')).default();
@@ -250,17 +249,29 @@ try {
     }
   }
 
-  // ---- typed while a revert of many lines runs ----
+  // ---- what stands again, and what only looks like it ----
   {
-    const lines = Array.from({ length: 900 }, (_, i) => `Line ${i} of the log.`), body = (l) => `${l.join('\n')}\n`;
-    const after = lines.map((l, i) => (i % 3 === 0 ? l.replace('log', 'record') : l));
-    const p = await project({ 'main.tex': body(lines) }, { 'main.tex': body(after) });
-    const name = collab.docName(p.id, 'main', 'main.tex'), conn = await collab.hocuspocus.openDirectConnection(name, {});
-    const text = collab.hocuspocus.documents.get(name).getText('content');
-    const refuse = () => { text.insert(text.toString().indexOf('Line 451 of') + 'Line 451 of'.length, ' MINE'); return null; };
-    await gitops.revertCommits(p.id, 'main', p.hashes, 'Back', 'Ada', { refuse, around: underDocs(p.id, 'main') });
-    eq(text.toString(), body(lines).replace('Line 451 of', 'Line 451 of MINE'), 'the words are on the line they were typed on');
-    await conn.disconnect();
+    const seen = 'Crews had walked the site before.';
+    const run = async (before, after, now) => {
+      const p = await project({ 'main.tex': tex(before) }, { 'main.tex': tex(after) });
+      await p.person({ 'main.tex': tex(now) });
+      const r = await p.revert({ partial: true });
+      return { status: r.status, left: r.left?.map((l) => [l.text, l.why]), text: p.read('main.tex'), now: tex(now) };
+    };
+    const [first, second] = ['The first sample was heated to 40 degrees.', 'The second sample was heated to 60 degrees.'];
+    let r = await run(`${first}\n${seen}`, seen, `${seen} ${second}`);
+    eq([r.status, r.left, r.text], [200, undefined, tex(`${first}\n${seen} ${second}`)], 'a sentence about another sample keeps the first one from nothing');
+    r = await run(`${first}\n${seen}`, seen, `${seen} ${first.replace('heated', 'slowly heated')}`);
+    eq([r.status, r.left, r.text], [409, [['', 'not-back']], r.now], 'the same one, slightly edited, does');
+    const rain = 'The mast was raised in autumn.', wet = rain.replace('autumn', 'autumn despite heavy rain');
+    r = await run(`${rain}\n${seen}`, `${wet}\n${seen.replace('walked', 'seen')}`, `${rain}\n${seen.replace('walked', 'seen').replace('before', 'before despite heavy rain')}`);
+    eq([r.status, r.left?.some(([text, why]) => why === 'moved' && text.includes('despite heavy rain'))], [200, true], `a short phrase someone moved is named: ${JSON.stringify(r)}`);
+    r = await run(`${rain}\n${seen}`, `${wet}\n${seen.replace('walked', 'seen')}`, `${rain}\n${seen.replace('walked', 'seen')} It was dry.`);
+    eq([r.status, r.left, r.text], [200, undefined, tex(`${rain}\n${seen} It was dry.`)], 'one someone took out is not');
+    r = await run(`The pump failed. ${rain}\n${seen}`, `${wet}\n${seen}`, `${wet}\n${seen} The pump failed.`);
+    eq([r.text.split('The pump failed.').length, r.left?.map(([, why]) => why)], [2, ['not-back']], `a very short sentence someone wrote again stands once: ${JSON.stringify(r)}`);
+    r = await run(`Depth rises (see Fig. 3). ${rain}\n${seen}`, `${rain}\n${seen}`, `${rain}\n${seen} It fell later (see Fig. 5).`);
+    eq([r.status, r.left], [200, undefined], 'an abbreviation does not end a sentence');
   }
 
   // ---- one comparison at a time ----
@@ -275,12 +286,33 @@ try {
     await new Promise((r) => setTimeout(r, 500));
     const second = await b.revert();
     eq([second.status, await b.head()], [429, 'By hand'], 'a second one of the same person is refused');
-    check(second.error.startsWith('Could not revert yet — another revert of yours'), `that says why: ${second.error}`);
+    check(second.error.startsWith('Could not revert yet — another revert from your network address is'), `that says why: ${second.error}`);
     b.write({ 'main.tex': EDITED.replace('round.', 'round. Mine, too.') });
     eq((await Promise.race([gitops.commitAll(b.id, 'main', 'Go on', 'Ada'), new Promise((r) => setTimeout(r, 5000))]))?.hash?.length > 0, true, 'the project is not locked meanwhile');
     done();
     await held;
     eq((await first).status, 200, 'the first had its turn');
+    const { NoTurnError } = await import('../src/ratelimit.ts');
+    const hers = revertTurns.run('u:ada', () => new Promise((r) => { done = r; }));
+    const refused = await gitops.revertCommits(b.id, 'main', b.hashes, 'Back', 'Ada', { client: 'u:ada' }).catch((e) => e);
+    check(refused.message.includes('another revert of yours'), `someone signed in is told it is theirs: ${refused.message}`);
+    // someone who leaves while waiting
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const c = await make(), leave = new AbortController();
+    const url = `http://127.0.0.1:${app.server.address().port}/api/projects/${c.id}/revert`, body = JSON.stringify({ branch: 'main', hashes: c.hashes });
+    const asked = fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: leave.signal }).catch((e) => e.name);
+    await new Promise((r) => setTimeout(r, 1000));
+    const other = ['x', 'y'].map((k) => revertTurns.run(k, async () => {}).catch((e) => e));
+    check(await other[1] instanceof NoTurnError, 'they had a place');
+    leave.abort();
+    eq(await asked, 'AbortError', 'they leave');
+    await new Promise((r) => setTimeout(r, 200));
+    const third = revertTurns.run('z', async () => 'ran').catch((e) => e);
+    done();
+    eq([await hers, await third], [undefined, 'ran'], 'their place is free');
+    await other[0];
+    await new Promise((r) => setTimeout(r, 1000));
+    eq(await c.head(), 'By hand', 'and their revert is not carried out');
     // another two wait, a third is told
     const ran = [];
     const hold = revertTurns.run('a', () => new Promise((r) => { done = r; }));

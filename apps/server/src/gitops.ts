@@ -1524,6 +1524,8 @@ export class RevertBusyError extends Error {}
 export interface RevertOptions {
   /** Whose turn a comparison takes, of which each has one at a time. */
   client?: string;
+  /** Aborted when the caller left: a revert still waiting is then not carried out. */
+  gone?: AbortSignal;
   /** The one of these paths this caller may not change, if any. */
   refuse?: (paths: string[]) => string | null;
   around?: Around;
@@ -1547,10 +1549,10 @@ export async function revertCommits(id: string, branch: string, hashes: string[]
   const clean = await revertHeld(id, branch, hashes, message, author, options, false);
   if (clean) return clean;
   // waiting for a turn must not hold the project's lock, so git is asked again once it comes
-  return revertTurns.run(options.client ?? id, async () => (await revertHeld(id, branch, hashes, message, author, options, true))!).catch((err) => {
+  return revertTurns.run(options.client ?? id, async () => (await revertHeld(id, branch, hashes, message, author, options, true))!, options.gone).catch((err) => {
     if (!(err instanceof NoTurnError)) throw err;
     throw new RevertBusyError(err.own
-      ? 'Could not revert yet — another revert of yours is still being compared with later edits. Try again when it is done'
+      ? `Could not revert yet — another revert ${options.client?.startsWith('u:') ? 'of yours' : 'from your network address'} is still being compared with later edits. Try again when it is done`
       : 'Could not revert yet — the server is busy comparing other reverts with later edits. Try again in a moment');
   });
 }
@@ -1558,8 +1560,9 @@ export async function revertCommits(id: string, branch: string, hashes: string[]
 type RevertResult = { ok: boolean; hash?: string; left?: LeftPlace[] };
 
 /** null: later edits are in git's way and `compare` is not set. Nothing was changed. */
-async function revertHeld(id: string, branch: string, hashes: string[], message: string, author: CommitAuthor | undefined, { refuse, around = plain, partial = false, whole }: RevertOptions, compare: boolean): Promise<RevertResult | null> {
+async function revertHeld(id: string, branch: string, hashes: string[], message: string, author: CommitAuthor | undefined, { refuse, around = plain, partial = false, whole, gone }: RevertOptions, compare: boolean): Promise<RevertResult | null> {
   return withRepoLock(id, () => around(async () => {
+    if (compare) gone?.throwIfAborted();
     const dir = await ensureWorktree(id, branch);
     const g = git(dir);
     // Only the branch's own history: reverting another branch's commit here

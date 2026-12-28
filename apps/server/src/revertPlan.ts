@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { applied, contentBeyond, isSame, loads, meaningOf, movedBy, namesIn, scan, sentencesOf, setsUp, takeBack, undoParts, type Names, type Part, type Sentence, type TakenBack } from './takeback.js';
+import { applied, contentBeyond, isSame, isShortSentence, loads, meaningOf, movedBy, namesIn, scan, sentencesOf, setsUp, takeBack, undoParts, type Names, type Part, type Sentence, type TakenBack } from './takeback.js';
 
 /** A place a revert left as it is. `why`: `edited` its words were changed since, `near` its paragraph was;
  *  `together` it is part of a change that stays; `needed` what stays uses what it defines; `moved` its words are somewhere
- *  else now; `not-back` words it would put back were moved, taken out or written again since;
+ *  else now; `not-back` words it would put back, or a sentence much like them, were moved, taken out or written since;
  *  `file-changed`, `file-gone`, `file-taken` and `file-moved` say it of the whole file. */
 export interface LeftPlace {
   file: string;
@@ -193,22 +193,24 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
   const has = (c: Counts, x: string) => (c.get(x) ?? 0) > 0;
   const more = (c: Counts, x: string, ...than: Counts[]) => than.every((t) => (c.get(x) ?? 0) > (t.get(x) ?? 0));
 
-  const read4 = new Map<string, string[]>();
+  /** From this many words on, what stands between two full stops counts as a sentence whatever it looks like. */
+  const WHOLE = 4;
+  const isWhole = (text: string, s: Sentence) => s.words.length >= WHOLE || isShortSentence(text, s);
+  const wholeOf = (text: string) => sentencesOf(text).filter((s) => isWhole(text, s));
+  const parted = new Map<string, { all: string[]; whole: string[] }>();
   /** The sentences of each paragraph, read once: from commit to commit nearly all of them stay. */
-  const paragraphs = (text: string): string[][] => text.split(/\n(?:[^\S\n]{0,99}\n)+/).map((x) => {
-    let s = read4.get(x);
-    if (!s) read4.set(x, s = sentencesOf(x).map((q) => q.words.join(' ')));
+  const readParagraphs = (text: string) => text.split(/\n(?:[^\S\n]{0,99}\n)+/).map((x) => {
+    let s = parted.get(x);
+    if (!s) parted.set(x, s = { all: sentencesOf(x).map((q) => q.words.join(' ')), whole: wholeOf(x).map((q) => q.words.join(' ')) });
     return s;
   });
-  /** How often each whole sentence stands in some files. Shorter ones repeat by nature. */
-  const WHOLE = 4;
-  const isWhole = (w: string) => w.split(' ', WHOLE).length === WHOLE;
-  const whole4 = (s: Sentence) => { const w = s.words.join(' '); return isWhole(w) ? w : ''; };
+  const paragraphs = (text: string): string[][] => readParagraphs(text).map((s) => s.all);
+  /** How often each whole sentence stands in some files. */
   const tally = async (files: Map<string, Draft>, only?: Set<string>): Promise<Counts> => {
     const n: Counts = new Map();
     for (const [p, d] of files) {
       const text = BY_WORDS.test(p) ? await textOf(d) : null;
-      if (text) for (const s of paragraphs(text)) for (const w of s) if (only ? only.has(w) : isWhole(w)) n.set(w, (n.get(w) ?? 0) + 1);
+      if (text) for (const s of readParagraphs(text)) for (const w of s.whole) if (!only || only.has(w)) n.set(w, (n.get(w) ?? 0) + 1);
     }
     return n;
   };
@@ -237,13 +239,14 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
     for (const [p, d] of found) { const text = BY_WORDS.test(p) ? await textOf(d) : null; if (text) for (const s of paragraphs(text)) for (const w of s) first.add(w); }
     return first;
   };
-  const wasIn = new Map<string, Set<string>>();
-  /** The sentences of a file before a change. */
-  const sentencesBefore = async (key: string): Promise<Set<string>> => {
-    let s = wasIn.get(key);
-    if (!s) { const b = byKey.get(key)!.before; wasIn.set(key, s = new Set(b ? paragraphs(await textOf(b) ?? '').flat() : [])); }
+  const inBlob = new Map<Blob | null, Set<string>>();
+  /** The sentences of a file before or after a change. */
+  const sentencesIn = async (b: Blob | null): Promise<Set<string>> => {
+    let s = inBlob.get(b);
+    if (!s) inBlob.set(b, s = new Set(b ? paragraphs(await textOf(b) ?? '').flat() : []));
     return s;
   };
+  const sentencesBefore = (key: string) => sentencesIn(byKey.get(key)!.before);
   /** The sentences that did not stand before the oldest of the commits, by the words in them. */
   const freshIn = async (now: Counts): Promise<Map<string, string[][]>> => {
     const old = await sentencesFirst();
@@ -268,16 +271,29 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
       const { added } = factsOf(c), change = byKey.get(c.change)!;
       const after = added.size && change.after ? await textOf(change.after) ?? '' : '';
       const own = sentences(after).filter((s) => (!c.at || (s.from < c.at.to && s.to > c.at.from)) && s.words.some((w) => added.has(w)));
-      const pieces = sentencesOf(c.gone).map(whole4).filter(Boolean);
+      const cutOut = !('why' in c);
+      const pieces = sentencesOf(c.gone).filter((s) => s.words.length >= WHOLE).map((s) => s.words.join(' '));
+      // a phrase, by the words that carry its meaning; a single word only where the paper did not have it
+      const telling = [...meaningOf(c.gone).keys()], phrase = cutOut && !pieces.length && (telling.length > 1 || (telling.length === 1 && !has(before.words, telling[0]))) ? telling.join(' ') : '';
+      const holds = (w: string) => !!phrase && ` ${[...meaningOf(w).keys()].join(' ')} `.includes(` ${phrase} `);
       let place: { file: string; from: number; to: number } | null = null;
       // edited where it stood
       const l = 'why' in c ? c as Left : null;
       const stands = l && sentences(await textOf(r.files.get(l.file)!) ?? '').some((s) => s.from < l.to && s.to > l.from && own.some((o) => isSame(o.words, s.words)));
       if (own.length && !stands) {
         const old = await sentencesFirst(), was = await sentencesBefore(c.change);
+        const left = await sentencesIn(change.after), mine = new Set(own.map((o) => o.words.join(' ')));
+        /** Stood there with the change, beside its own. */
+        const beside = (w: string) => left.has(w) && !mine.has(w);
+        let had: string[][] | null = null;
+        /** The phrase stands in a sentence that did not have it before. */
+        const came = (q: Sentence) => holds(q.words.join(' ')) && !(had ??= [...old, ...was, ...[...left].filter(beside)].filter(holds).map((w) => w.split(' '))).some((w) => isSame(w, q.words));
         for (const [file, d] of r.files) {
           const text = BY_WORDS.test(file) ? await textOf(d) : null;
-          const s = text ? sentences(text).find((q) => q.words.some((w) => added.has(w)) && !old.has(q.words.join(' ')) && !was.has(q.words.join(' ')) && (own.some((o) => isSame(o.words, q.words)) || pieces.some((x) => ` ${q.words.join(' ')} `.includes(` ${x} `)))) : null;
+          const s = text ? sentences(text).find((q) => {
+            const w = q.words.join(' ');
+            return q.words.some((x) => added.has(x)) && !old.has(w) && !was.has(w) && !beside(w) && (own.some((o) => isSame(o.words, q.words)) || pieces.some((x) => ` ${w} `.includes(` ${x} `)) || came(q));
+          }) : null;
           if (s) { place = { file, from: s.from, to: s.to }; break; }
         }
       }
@@ -334,7 +350,7 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
     if (fresh.size) for (const t of now.keys()) if (!standing.has(t)) for (const x of meaningOf(t).keys()) { const l = holding.get(x); if (l) l.push(t); else holding.set(x, [t]); }
     if (fresh.size) for (const s of r.done) {
       if (!open.has(s)) continue;
-      const had = new Set(sentencesOf(s.gone).map(whole4)), was = await sentencesBefore(s.change);
+      const had = new Set(wholeOf(s.gone).map((x) => x.words.join(' '))), was = await sentencesBefore(s.change);
       const again = (b: Sentence) => {
         const w = b.words.join(' ');
         if (had.has(w)) return false;
@@ -343,7 +359,7 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
         // the sentence it is a part of
         const [key] = meaningOf(w).keys();
         if (key && holding.get(key)?.some((t) => ` ${t} `.includes(` ${w} `) && near(t.split(' '), t).some((q) => standing.has(q)))) return true;
-        if (!isWhole(w)) return false;
+        if (!isWhole(s.back, b)) return false;
         const like = near(b.words, w);
         // one that is not there today may be this very sentence, with what else changes in it
         const own = like.filter((t) => !standing.has(t));

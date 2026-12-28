@@ -157,15 +157,21 @@ export class TurnQueue {
   private waiting: Array<() => void> = [];
   private clients = new Set<string>();
   constructor(private length: number, private waitMs: number) {}
-  async run<T>(client: string, fn: () => Promise<T>): Promise<T> {
+  /** `gone`: the client left. One that does while it waits gives up its place, and `fn` is not run. */
+  async run<T>(client: string, fn: () => Promise<T>, gone?: AbortSignal): Promise<T> {
+    gone?.throwIfAborted();
     if (this.clients.has(client)) throw new NoTurnError(true);
     if (this.busy && this.waiting.length >= this.length) throw new NoTurnError(false);
     this.clients.add(client);
     try {
       if (this.busy) {
         await new Promise<void>((resolve, reject) => {
-          const go = () => { clearTimeout(timer); resolve(); };
-          const timer = setTimeout(() => { this.waiting = this.waiting.filter((w) => w !== go); reject(new NoTurnError(false)); }, this.waitMs);
+          const settled = () => { clearTimeout(timer); gone?.removeEventListener('abort', left); };
+          const leave = (why: unknown) => { settled(); this.waiting = this.waiting.filter((w) => w !== go); reject(why); };
+          const go = () => { settled(); resolve(); };
+          const left = () => leave(gone!.reason);
+          const timer = setTimeout(() => leave(new NoTurnError(false)), this.waitMs);
+          gone?.addEventListener('abort', left);
           this.waiting.push(go);
         });
       }

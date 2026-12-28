@@ -779,8 +779,8 @@ the stored answer, never from what a comment says.
   and opens it. If nothing else is left to take back, nothing is committed. The comparison
   runs beside the server's other work and ends after 15 seconds; then nothing
   is changed and the answer says so. The server makes one such comparison at a
-  time, two more wait, and each person has one: past that the revert is
-  refused with a request to try again. The same prompt reaches you when you were
+  time, two more wait, and each person has one (without sign-in, each network
+  address): past that the revert is refused with a request to try again. The same prompt reaches you when you were
   not watching at all: open a project whose branch carries Claude commits
   newer than your last visit and the toast says "Claude edited N files while
   you were away" — "in this project" if you had never opened it. The mark is

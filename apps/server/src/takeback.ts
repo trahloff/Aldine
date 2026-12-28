@@ -526,12 +526,25 @@ export function sentencesOf(s: string): Sentence[] {
   return out;
 }
 
-/** Whether two sentences are one with a few words changed. */
+const NUMBER = /^\d|^(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last)$/;
+/** Whether two sentences may be one with a few words changed. Two that say the like of two things ("the first … 40", "the second … 60") are not. */
 export function isSame(a: Iterable<string>, b: Iterable<string>): boolean {
   const x = new Set(a), y = new Set(b);
-  let both = 0;
-  for (const w of x) if (y.has(w)) both++;
-  return both > 0 && both * 2 >= 0.7 * (x.size + y.size);
+  const alike = (p: string[], q: string[]) => { const both = p.filter((w) => y.has(w)).length; return both > 0 && both * 2 >= 0.7 * (p.length + q.length); };
+  if (!alike([...x], [...y])) return false;
+  const telling = (s: Set<string>) => [...s].filter((w) => !SMALL_WORDS.has(w));
+  const p = telling(x), q = telling(y);
+  const [mine, theirs] = [p.filter((w) => !y.has(w)), q.filter((w) => !x.has(w))];
+  const other = mine.length > 1 && theirs.length > 1 && mine.some((w) => NUMBER.test(w)) && theirs.some((w) => NUMBER.test(w));
+  return !other || alike(p, q);
+}
+
+const ABBREVIATED = /(?:^|\s)(?:dr|mr|mrs|ms|st|prof|figs?|eqs?|secs?|refs?|tab|no|vs|al|cf)\.$/i;
+/** Whether a sentence of few words is one of its own, and not what a full stop in "see Fig. 3" cuts off. */
+export function isShortSentence(text: string, s: Sentence): boolean {
+  const own = text.slice(s.from, s.to).trim();
+  if (/^\\(?:chapter|(?:sub){0,2}section|paragraph)\b/.test(own)) return true;
+  return /^\p{Lu}[^]*[.!?]$/u.test(own) && !ABBREVIATED.test(own) && /^\s*(?:$|\p{Lu}|\\(?:item|begin|end|section)\b)|^[^\S\n]*\n[^\S\n]*\n/u.test(text.slice(s.to, s.to + 200));
 }
 
 export interface Names { defines: Map<string, number>; uses: Map<string, number>; /** The arguments that name files. */ loads: string }

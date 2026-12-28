@@ -318,6 +318,40 @@ for (let t = first; t < first + CASES; t++) {
   terms++;
   if ((got.left.length || got.text !== text(wanted)) && failed++ < 5) console.error(`case ${t} in terms: not in full\n--- before\n${B}--- after\n${changes.map((c) => c[1]).join('--- then\n')}--- now\n${N}--- got ${JSON.stringify(got.left)}\n${got.text}`);
 }
+// ---- sentences that are alike, phrases moved, very short sentences ----
+const NTH = ['first', 'second', 'third', 'fourth'], alike = (k) => `The ${NTH[k]} sample was heated to ${40 + 20 * k} degrees.`;
+const PHRASES = ['despite heavy rain', 'with great care', 'before the storm', 'after long talks'], SHORT = ['The pump failed.', 'Nobody was hurt.', 'It works.', 'We agree.'];
+const close = {};
+for (let t = first; t < first + CASES; t++) {
+  seed = Math.imul(t, 32452843);
+  ids = 0;
+  const own = () => sentence(5 + rnd(4)).map((x) => x.s).join(' ');
+  const rows = Array.from({ length: 5 }, () => [own(), own()]), put = (r, i, s) => r[i].splice(at(r[i]), 0, s);
+  const text = (r) => `\\begin{document}\n${r.map((s) => s.join(' ')).join('\n\n')}\n\\end{document}\n`;
+  const kind = pick(['parallel', 'parallel moved', 'phrase moved', 'phrase cut', 'short again', 'short cut']), i = rnd(5), j = (i + 1 + rnd(4)) % 5, k = rnd(4), phrase = PHRASES[k];
+  const sentenceOf = /^parallel/.test(kind) ? alike(k) : SHORT[k], add = (s) => s.replace(/\.$/, ` ${phrase}.`);
+  if (!/^phrase/.test(kind)) put(rows, i, sentenceOf);
+  const B = text(rows), after = structuredClone(rows);
+  if (/^phrase/.test(kind)) after[i][0] = add(after[i][0]); else after[i] = after[i].filter((s) => s !== sentenceOf);
+  // something else to take back in every case
+  after[j][1] = after[j][1].replace(/ \S+\.$/, ' changed.');
+  const A = text(after), now = structuredClone(after), wanted = structuredClone(rows);
+  if (kind === 'parallel') { const s = alike((k + 1 + rnd(3)) % 4), n = rnd(2) * 2; for (const r of [now, wanted]) if (n) r[j].push(s); else r[j].unshift(s); }
+  if (kind === 'parallel moved') put(now, j, alike(k).replace('heated', pick(['slowly heated', 'warmed', 'heated'])));
+  if (/^phrase/.test(kind)) now[i][0] = rows[i][0];
+  if (kind === 'phrase moved') now[j][0] = add(now[j][0]);
+  if (kind === 'short again') put(now, j, SHORT[k]);
+  const N = text(now), got = await revertText(B, A, N), bad = [];
+  const times = (s) => got.text.split(s).length - 1, why = got.left.map((l) => l.why);
+  if (/^(?:parallel|phrase cut|short cut)$/.test(kind) && (got.left.length || got.text !== text(wanted))) bad.push('not in full');
+  if (kind === 'parallel moved' && (times(`The ${NTH[k]} sample`) !== 1 || !why.includes('not-back'))) bad.push('it stands twice or is not named');
+  if (kind === 'phrase moved' && (times(phrase) !== 1 || !got.left.some((l) => l.why === 'moved' && l.text.includes(phrase)))) bad.push('the phrase is not named');
+  if (kind === 'short again' && (times(SHORT[k]) !== 1 || !why.includes('not-back'))) bad.push('it stands twice or is not named');
+  if (got.text.includes('changed.')) bad.push('the rest did not come back');
+  close[kind] = (close[kind] ?? 0) + 1;
+  if (bad.length && failed++ < 5) console.error(`case ${t} alike (${kind}): ${bad.join('; ')}\n--- before\n${B}--- after\n${A}--- now\n${N}--- got ${JSON.stringify(got.left)}\n${got.text}`);
+}
+console.log(`revert-structures: alike ${JSON.stringify(close)}`);
 console.log(`revert-structures: in steps ${JSON.stringify(steps)}, with repeated terms ${terms}`);
 check(steps.plainFull > steps.plain / 2, 'most edits to plain prose in steps go in full');
 console.log(`revert-structures: ${JSON.stringify(tally)}, words in plain prose taken back in full ${plain.full} of ${plain.all}`);
