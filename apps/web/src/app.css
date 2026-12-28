@@ -900,6 +900,8 @@ select.input {
 .login__submit { width: 100%; height: var(--control-xl); justify-content: center; margin-top: 4px; }
 /* the one centred line: the other mode, or the way back */
 .login__alt { margin: 16px 0 0; text-align: center; font-size: var(--text-m); line-height: var(--lh-m); color: var(--text-2); }
+.login__alt--lead { margin: 0 0 16px; }
+.login__directory { margin: 0 0 16px; }
 .login__choice { display: flex; gap: 8px; }
 .login__choice > .login__submit { flex: 1 1 0; width: auto; }
 .login__error { color: var(--error); font-size: var(--text-s); line-height: var(--lh-s); margin: -8px 0 12px; animation: login-message-in 180ms var(--ease-out); }

@@ -78,6 +78,7 @@ await refused('a SHA-1 digest under a SHA-256 signature', answer(idp, REQ, { sig
   const e = id();
   const signed = sign(assertionXml({ id: e, inResponseTo: REQ }), e, idp);
   await refused('the key encrypted with RSA PKCS #1 v1.5', responseXml(await encrypt(signed, sp, { keyEncryptionAlgorithm: 'http://www.w3.org/2001/04/xmlenc#rsa-1_5' }), { inResponseTo: REQ }), 'rsa-1_5 is not accepted');
+  await refused('the key encrypted in a way the library cannot read (Keycloak\'s default)', responseXml((await encrypt(signed, sp)).replace('http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p', 'http://www.w3.org/2009/xmlenc11#rsa-oaep'), { inResponseTo: REQ }), 'RSA-OAEP-MGF1P');
   await refused('encrypted with triple DES', responseXml(await encrypt(signed, sp, { encryptionAlgorithm: 'http://www.w3.org/2001/04/xmlenc#tripledes-cbc' }), { inResponseTo: REQ }), 'tripledes-cbc is not accepted');
   await refused('encrypted for another server', responseXml(await encrypt(signed, other), { inResponseTo: REQ }), 'cannot be decrypted');
 }

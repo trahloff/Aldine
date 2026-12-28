@@ -371,7 +371,8 @@ async function withClient<T>(c: LdapConfig, work: (client: Client, lib: Ldapts) 
   let socket: net.Socket | null = null;
   for (const s of c.servers) {
     try { socket = await dial(c, s, lib); break; } catch (err: any) {
-      const hint = /^(CERT_|DEPTH_ZERO|SELF_SIGNED|UNABLE_TO_|ERR_TLS_)/.test(err?.code ?? '') ? '. If the directory uses its own certificate authority, point LDAP_TLS_OPTS_CA_PATH at that certificate' : '';
+      const hint = err?.code === 'ERR_TLS_CERT_ALTNAME_INVALID' ? '. LDAP_URL must use a name the directory\'s certificate is made out to'
+        : /^(DEPTH_ZERO|SELF_SIGNED|UNABLE_TO_)/.test(err?.code ?? '') ? '. If the directory uses its own certificate authority, point LDAP_TLS_OPTS_CA_PATH at that certificate' : '';
       console.warn(`[aldine] LDAP: ${s.href} failed: ${err?.code ? `${err.code} ` : ''}${err?.message ?? err}${hint}`);
     }
   }

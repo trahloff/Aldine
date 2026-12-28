@@ -37,7 +37,9 @@ const CONTENT_CIPHERS = new Set([
   `${NS.xenc}aes128-cbc`, `${NS.xenc}aes256-cbc`,
   'http://www.w3.org/2009/xmlenc11#aes128-gcm', 'http://www.w3.org/2009/xmlenc11#aes256-gcm',
 ]);
-/** PKCS #1 v1.5 key transport answers a decryption oracle (Bleichenbacher), so only OAEP. */
+/** PKCS #1 v1.5 key transport answers a decryption oracle (Bleichenbacher), so only OAEP.
+ *  xml-encryption knows neither xmlenc11#rsa-oaep nor OAEP with another digest than SHA-1,
+ *  whose weakness in signatures does not touch OAEP. */
 const KEY_CIPHERS = new Set([`${NS.xenc}rsa-oaep-mgf1p`]);
 
 export const SAML_RESPONSE_MAX = 512 * 1024;
@@ -118,8 +120,13 @@ function checkEncrypted(enc: Element): void {
   for (const e of walk(enc)) {
     if (!is(e, NS.xenc, 'EncryptionMethod')) continue;
     const algorithm = att(e, 'Algorithm') ?? '';
-    const allowed = is(e.parentNode as Element, NS.xenc, 'EncryptedKey') ? KEY_CIPHERS : CONTENT_CIPHERS;
-    if (!allowed.has(algorithm)) refuse(`the encryption algorithm ${algorithm.slice(0, 100)} is not accepted: set the identity provider to AES with RSA-OAEP`);
+    if (!is(e.parentNode as Element, NS.xenc, 'EncryptedKey')) {
+      if (!CONTENT_CIPHERS.has(algorithm)) refuse(`the encryption algorithm ${algorithm.slice(0, 100)} is not accepted: set the identity provider to AES`);
+      continue;
+    }
+    const digests = kids(e, NS.dsig, 'DigestMethod').map((d) => att(d, 'Algorithm') ?? '');
+    const other = !KEY_CIPHERS.has(algorithm) ? algorithm : digests.find((d) => d !== `${NS.dsig}sha1`);
+    if (other !== undefined) refuse(`the key encryption algorithm ${other.slice(0, 100)} is not accepted: set the identity provider to RSA-OAEP-MGF1P (xmlenc#rsa-oaep-mgf1p) with SHA-1`);
   }
 }
 
