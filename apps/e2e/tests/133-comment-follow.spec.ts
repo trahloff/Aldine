@@ -255,22 +255,55 @@ test.describe('undo after Accept', () => {
       await marked(page, cid).toBe('north');
       await expect(page.getByTestId('accept-undo'), 'no second way to undo it').toHaveCount(0);
 
+      // the text can change before the answer is there, and until then another press does nothing
+      const undoAccept = async (key = UNDO) => {
+        const answer = page.waitForResponse(/\/accept\/undo$/);
+        await page.keyboard.press(key);
+        await (await answer).finished();
+        await lines(page).toBe(TEXT.replace('line.', 'line. Mine'));
+        await expect(page.getByTestId(`accept-${cid}`)).toBeVisible();
+      };
       await page.keyboard.press(REDO);
       await lines(page).toBe(accepted);
-      await page.keyboard.press(UNDO);
-      await lines(page).toBe(TEXT.replace('line.', 'line. Mine'));
+      await undoAccept();
       // the other key for redo; outside the text also what Caps Lock makes of the keys
       const more = [...(process.platform === 'darwin' ? [] : [['Control+y', UNDO]]), ...(click ? [] : [['ControlOrMeta+Shift+z', 'ControlOrMeta+Z']])];
       for (const [redo, undo] of more) {
         await page.keyboard.press(redo);
         await lines(page).toBe(accepted);
-        await page.keyboard.press(undo);
-        await lines(page).toBe(TEXT.replace('line.', 'line. Mine'));
+        await undoAccept(undo);
       }
       if (!click) await page.locator('.cm-line').last().click();
       await page.keyboard.press(UNDO);
       await lines(page).toBe(TEXT);
       await expect.poll(() => read(request, id)).toBe(TEXT);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('an undo that went through with Try again can be done again with redo', async ({ page, request }) => {
+    const id = await createProject(request, 'Undo accept again');
+    try {
+      await write(request, id, TEXT);
+      const cid = await comment(request, id, 'north', 'east');
+      await openProject(page, id);
+      await openSidebarTab(page, 'review');
+      await marked(page, cid).toBe('north');
+      await page.getByTestId(`accept-${cid}`).click();
+      const accepted = TEXT.replace('north', 'east');
+      await lines(page).toBe(accepted);
+      let failed = 0;
+      await page.route(/\/api\/projects\/[^/]+\/comments\/[^/]+\/accept\/undo/, (route) => (failed++ ? route.continue() : route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"The server is busy."}' })));
+      await page.getByTestId('accept-undo').click();
+      await page.getByTestId('accept-undo-again').click();
+      await expect(toast(page, 'Suggestion undone. It is open again.')).toBeVisible();
+      await lines(page).toBe(TEXT);
+      await page.locator('.cm-line').last().click();
+      await page.keyboard.press(REDO);
+      await lines(page).toBe(accepted);
+      await page.keyboard.press(UNDO);
+      await lines(page).toBe(TEXT);
     } finally {
       await cleanup(request, id);
     }

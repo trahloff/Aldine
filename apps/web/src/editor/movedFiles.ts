@@ -25,10 +25,13 @@ function someClients(ydoc: Y.Doc): number[] {
 const who = (w: Whereabouts): string | null => (w.by ? (w.token ? `An assistant or script of ${w.by}` : w.by) : null);
 const folder = (path: string) => path.slice(0, path.lastIndexOf('/') + 1);
 
+/** The same account can be signed in on several computers, and nothing says which one it was. */
+const ELSEWHERE = 'in another window or on another device';
+
 /** "Ada renamed a.tex to b.tex" */
 export function movedSentence(from: string, to: string, w: Whereabouts, mine: boolean): string {
   const verb = folder(from) === folder(to) ? 'renamed' : 'moved';
-  if (mine && !w.token) return `${from} was ${verb} to ${to} in another window`;
+  if (mine && !w.token) return `${from} was ${verb} to ${to} ${ELSEWHERE}`;
   const by = who(w);
   return by ? `${by} ${verb} ${from} to ${to}` : `${from} was ${verb} to ${to}`;
 }
@@ -36,7 +39,7 @@ export function movedSentence(from: string, to: string, w: Whereabouts, mine: bo
 /** "Ada deleted a.tex." */
 export function goneSentence(path: string, branch: string, w: Whereabouts, mine = false): string {
   if (!w.known) return `${path} is no longer on ${branch}: it was deleted or renamed.`;
-  if ((mine || w.mine) && !w.token) return `${path} was deleted in another window.`;
+  if ((mine || w.mine) && !w.token) return `${path} was deleted ${ELSEWHERE}.`;
   const by = who(w);
   return by ? `${by} deleted ${path}.` : `${path} was deleted.`;
 }

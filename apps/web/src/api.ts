@@ -1221,8 +1221,9 @@ export const api = {
   forMe: () => req<ForMeRow[]>('/api/for-me'),
   resolveComment: (id: string, cid: string, resolved: boolean) =>
     req<Comment>(`/api/projects/${id}/comments/${cid}/resolve`, { method: 'POST', body: JSON.stringify({ resolved }) }),
-  acceptSuggestion: (id: string, cid: string, branch: string) =>
-    req<{ ok: boolean; /** Takes it back (undoAccept); null when nothing can. */ undo?: string | null }>(`/api/projects/${id}/comments/${cid}/accept`, { method: 'POST', signal: AbortSignal.timeout(ACCEPT_WAIT_MS), body: JSON.stringify({ branch }) }),
+  /** `suggestion`: the one on screen; another is refused. */
+  acceptSuggestion: (id: string, cid: string, branch: string, suggestion: string) =>
+    req<{ ok: boolean; /** Takes it back (undoAccept); null when nothing can. */ undo?: string | null }>(`/api/projects/${id}/comments/${cid}/accept`, { method: 'POST', signal: AbortSignal.timeout(ACCEPT_WAIT_MS), body: JSON.stringify({ branch, suggestion }) }),
   undoAccept: (id: string, cid: string, token: string) =>
     req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}/accept/undo`, { method: 'POST', signal: AbortSignal.timeout(ACCEPT_WAIT_MS), body: JSON.stringify({ token }) }),
   /** Puts a comment that lost its text on other words. */

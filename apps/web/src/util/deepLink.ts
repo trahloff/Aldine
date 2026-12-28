@@ -9,14 +9,15 @@ export type DeepLinkMatch = { path: string } | { ambiguous: string[] } | null;
 
 /**
  * Resolves a normalized `?file=` path against the tree: the exact path, else
+ * `now`, the name the server says that file was given since, else
  * a suffix match in either direction (`a/b/main.tex` ↔ `b/main.tex`) that hits
  * exactly one file. Directories never match — opening one as a file would
  * create a collab doc at a directory path.
  */
-export function resolveDeepLinkFile(entries: TreeEntry[], norm: string): DeepLinkMatch {
+export function resolveDeepLinkFile(entries: TreeEntry[], norm: string, now: string | null = null): DeepLinkMatch {
   if (!norm) return null;
   const files = entries.filter((e) => e.type === 'file');
-  const exact = files.find((e) => e.path === norm);
+  const exact = files.find((e) => e.path === norm) ?? files.find((e) => e.path === now);
   if (exact) return { path: exact.path };
   const hits = files.filter((e) => norm.endsWith('/' + e.path) || e.path.endsWith('/' + norm));
   if (hits.length === 1) return { path: hits[0].path };
