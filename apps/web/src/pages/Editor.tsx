@@ -722,11 +722,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced && !deletedOpen) || hasUnsentDocs() || hasUnstoredDocs(), hasAtRiskDocs);
   const unstored = useUnstoredDocs();
   const atRisk = useAtRiskDocs();
-  const explainUnsaved = useCallback((text: string) => toast(text, 'info', { key: 'unsaved', sticky: true }), [toast]);
-  const unsaved = unstored || atRisk || (sync?.key === paneKey && sync.state.unsynced);
-  useEffect(() => {
-    if (unsaved) return () => dismissToast('unsaved');
-  }, [unsaved, dismissToast]);
+  const explainUnsaved = useCallback((text: string | null) => {
+    if (text === null) dismissToast('unsaved');
+    else toast(text, 'info', { key: 'unsaved', sticky: true });
+  }, [toast, dismissToast]);
   // The Zotero sync rewrites its .bib whole: a hand edit there would be lost.
   const zoteroBib = !!activeFile && project?.zotero?.bibFile === activeFile;
   const notUtf8 = !!activeEntry?.notUtf8;

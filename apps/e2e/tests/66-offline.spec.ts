@@ -214,3 +214,42 @@ test.describe('offline and unsaved edits', () => {
     } finally { await cleanup(request, id); }
   });
 });
+
+test('the explanation of "Not saved" goes when the edits are saved, also from another file, and the keyboard keeps its place', async ({ page, request }) => {
+  const id = await createProject(request, 'Offline Explained');
+  try {
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: DOC } });
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'other.tex', content: 'Other file.\n' } });
+    let down = false;
+    const cuts: Array<() => void> = [];
+    await page.routeWebSocket(/\/collab$/, (ws) => {
+      if (down) { void ws.close({ code: 1011, reason: 'down' }); return; }
+      const server = ws.connectToServer();
+      cuts.push(() => { void ws.close(); void server.close(); });
+    });
+    await openProject(page, id);
+    const open = async (file: string) => {
+      await page.getByTestId(`file-${file}`).click();
+      await expect(page.locator('.cm-content')).toHaveAttribute('aria-label', `Text of ${file}`);
+    };
+    const status = page.getByTestId('sync-status');
+    const why = page.getByTestId('toasts').getByText(/kept in this tab and saved once the connection is back/);
+    await open('other.tex');
+    await expect(status).toHaveText('Saved');
+    for (const file of ['main.tex', 'other.tex']) { // where the status is read
+      await open('main.tex');
+      await expect(status).toHaveText('Saved', { timeout: 40_000 });
+      down = true;
+      for (const cut of cuts.splice(0)) cut();
+      await typeAfter(page, 'First paragraph.', ` In ${file.replace('.tex', '')}.`);
+      if (file !== 'main.tex') await open(file);
+      await expect(status).toHaveText('Not saved · reconnecting');
+      await status.getByRole('button').press('Enter');
+      await expect(why).toBeVisible();
+      down = false;
+      await expect(status).toHaveText('Saved', { timeout: 40_000 });
+      await expect(why, `read in ${file}`).toHaveCount(0);
+      await expect.soft(status).toBeFocused();
+    }
+  } finally { await cleanup(request, id); }
+});

@@ -233,7 +233,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   the server's memory.
 - On a phone, press **Maybe not saved** or **Not saved** in the line over the
   text to read what happened and what to do. The explanation was only in a tip
-  that a phone does not show.
+  that a phone does not show. It goes away once it is no longer true.
 - Someone who can only view a project is no longer told that their edits will
   be saved while the connection is gone. The tip says when changes by others
   show again.
