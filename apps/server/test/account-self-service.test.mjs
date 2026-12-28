@@ -225,6 +225,18 @@ try {
   eq((await db().loadComments(bens)).length, 1, 'her comment stays in Ben\'s project, under her name');
   eq((await call('POST', '/api/auth/login', null, { email: 'ann@example.org', password: 'password123' })).json().error, 'Incorrect email or password', 'nobody can sign in to it');
 
+  // ---- a project whose removal stops halfway is left to the next sweep ----
+  const { removeAccount } = await import('../src/account.ts');
+  const dan = await auth.register('dan@example.org', 'password123', 'Dan');
+  const half = (await store.createProject('Half', { 'main.tex': 'x' }, dan.id)).id;
+  const { rm } = fs.promises;
+  const { error } = console;
+  fs.promises.rm = async () => { throw new Error('refused by the test'); };
+  console.error = () => {};
+  try { await removeAccount(dan, 'delete'); } finally { fs.promises.rm = rm; console.error = error; }
+  check(store.beingPurged(await store.readMeta(half)), 'nobody can restore it meanwhile');
+  eq(await store.purgeExpiredTrash(30), [half], 'and it goes with the next sweep, not after 30 days');
+
   // ---- a disabled account has no session to do either with ----
   await auth.disableAccount(cat.id, false);
   eq((await call('GET', '/api/account/export', cat.cookie)).statusCode, 401, 'a disabled account cannot export');
