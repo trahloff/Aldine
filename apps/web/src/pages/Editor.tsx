@@ -725,10 +725,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced && !deletedOpen) || hasUnsentDocs() || hasUnstoredDocs(), hasAtRiskDocs);
   const unstored = useUnstoredDocs();
   const atRisk = useAtRiskDocs();
-  const explainUnstored = useCallback((text: string) => toast(text, 'info', { key: 'unstored', sticky: true }), [toast]);
-  useEffect(() => {
-    if (unstored) return () => dismissToast('unstored');
-  }, [unstored, dismissToast]);
+  const explainUnsaved = useCallback((text: string | null) => {
+    if (text === null) dismissToast('unsaved');
+    else toast(text, 'info', { key: 'unsaved', sticky: true });
+  }, [toast, dismissToast]);
   // The Zotero sync rewrites its .bib whole: a hand edit there would be lost.
   const zoteroBib = !!activeFile && project?.zotero?.bibFile === activeFile;
   const notUtf8 = !!activeEntry?.notUtf8;
@@ -1053,19 +1053,19 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => { refreshDocWords(); }, [refreshDocWords]);
 
   /** What this tab is deleting: it says so itself, and moves off it. */
-  const localRemoval = useRef<string | null>(null);
+  const localRemovals = useRef(new Set<string>());
   const listings = useRef({ asked: 0, shown: 0 });
-  /** A rename made here, until the listing has it. */
-  const renamingHere = useRef<{ from: string; to: string } | null>(null);
+  /** The renames made here, until the listing has them. */
+  const renamingHere = useRef(new Set<{ from: string; to: string }>());
   /** The open files a new listing lacks, and what became of them. */
   const whereOpenFilesWent = useCallback(async (f: TreeEntry[]): Promise<Went[]> => {
     if (filesForRef.current !== `${id}::${branch}`) return [];
     const there = new Set(f.map((e) => e.path));
     const open = new Set([activeFileRef.current, ...openTabsRef.current, docRef.current]);
-    const lost = [...open].filter((p): p is string => !!p && !there.has(p) && !(p === goneRef.current?.path && !goneRef.current.unanswered) && !(localRemoval.current && within(p, localRemoval.current)));
+    const lost = [...open].filter((p): p is string => !!p && !there.has(p) && !(p === goneRef.current?.path && !goneRef.current.unanswered) && ![...localRemovals.current].some((r) => within(p, r)));
     return Promise.all(lost.map(async (path) => {
-      const own = renamingHere.current;
-      if (own && within(path, own.from)) return { path, known: true, now: own.to + path.slice(own.from.length), own: true };
+      const own = [...renamingHere.current].find((r) => within(path, r.from));
+      if (own) return { path, known: true, now: own.to + path.slice(own.from.length), own: true };
       // The new list is shown all the same: a file it lacks takes no more text.
       return whereIs(id, branch, path, shownDoc(`${id}::${branch}::${path}`)?.ydoc)
         .then((w): Went => ({ path, ...w }), (): Went => ({ path, known: false, now: null, unanswered: true }));
@@ -1170,17 +1170,26 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     else return;
     toast(`Connected your ${remoteDescriptor(r.provider).label} account`, 'ok');
   };
-  const applyDeepLink = (p: ProjectDetail, f: TreeEntry[]) => {
+  /** What became of a linked file that is not listed; null when it is, or nobody knows. */
+  const whereLinked = async (f: TreeEntry[]): Promise<Whereabouts | null> => {
+    const norm = normalizeDeepLinkPath(deepLinkRef.current?.file ?? '');
+    if (!norm || f.some((e) => e.type === 'file' && e.path === norm)) return null;
+    return whereIs(id, branch, norm).then((w) => (w.known ? w : null), () => null);
+  };
+  const applyDeepLink = (p: ProjectDetail, f: TreeEntry[], went: Whereabouts | null) => {
     const dl = deepLinkRef.current;
     if (!dl) return;
     deepLinkRef.current = null;
     const norm = normalizeDeepLinkPath(dl.file);
-    const match = resolveDeepLinkFile(f, norm);
+    // a deleted file is not another one whose path ends the same
+    const deleted = went !== null && went.now === null;
+    const match = deleted ? null : resolveDeepLinkFile(f, norm, went?.now);
     const target = match && 'path' in match ? match.path : null;
     if (norm && !target) {
       toast(match && 'ambiguous' in match
         ? `"${norm}" matches ${match.ambiguous.length} files (${match.ambiguous.join(', ')}) — pick one in the file tree`
-        : `"${norm}" is not in this project`, 'error');
+        : deleted ? (isMine(went) ? `${norm} was deleted` : goneSentence(norm, branch, went).replace(/\.$/, ''))
+          : `"${norm}" is not in this project`, 'error');
     }
     const open = target ?? (dl.line != null ? p.rootFile : null);
     if (open && f.some((e) => e.type === 'file' && e.path === open)) setActiveFile(open);
@@ -1254,6 +1263,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       setListing(false);
       setListError(null);
       const f = await loadFiles(listed);
+      const linkWent = await whereLinked(f);
+      if (over) return;
       const last = lastOpenFile(id, branch);
       const first = (last && f.find((e) => e.type === 'file' && e.path === last)) || f.find((e) => e.path === p.rootFile) || f.find((e) => e.type === 'file' && e.path.endsWith('.tex')) || f.find((e) => isUserFile(e) && !e.binary);
       setActiveFile((cur) => (cur && f.some((e) => e.path === cur) ? cur : first?.path || null));
@@ -1264,7 +1275,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         requestAnimationFrame(() => focus(40));
       }
       if (!first && window.matchMedia(PHONE).matches) setSidebarHidden(false);
-      applyDeepLink(p, f);
+      applyDeepLink(p, f, linkWent);
       applyReopen(p);
       setFilesLoaded(true);
       // One nudge per browser, on the first unlinked project opened: work on
@@ -2640,10 +2651,16 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     if (first) toast(`${movedSentence(first.from, first.to, first.w, isMine(first.w))}${told.length > 1 ? `, and ${told.length - 1} more open ${told.length === 2 ? 'file' : 'files'}` : ''}`, 'info', { key: 'file-moved' });
     // The main document moves with its file or folder, and is another one after a deletion.
     if (went.length && mainRef.current && !f.some((e) => e.path === mainRef.current)) void loadProject();
+    const goneText = (w: Went) => {
+      const nearby = [...removedNearby.current].some(([p, at]) => Date.now() - at < 30_000 && within(w.path, p));
+      return goneSentence(w.path, branch, w, nearby || isMine(w));
+    };
+    // Their tabs close; the open file's text stays, with a line of its own.
+    const closed = went.filter((w) => w.now === null && w.path !== open && openTabsRef.current.includes(w.path));
+    if (closed.length) toast(`${goneText(closed[0]).replace(/\.$/, '')}${closed.length > 1 ? `, and ${closed.length - 1} more open ${closed.length === 2 ? 'file is' : 'files are'} gone` : ''}`, 'info', { key: 'tabs-closed' });
     const lost = went.find((w) => w.path === open && w.now === null);
     if (!lost || !open) return;
-    const nearby = [...removedNearby.current].some(([p, at]) => Date.now() - at < 30_000 && within(open, p));
-    const text = goneSentence(open, branch, lost, nearby || isMine(lost));
+    const text = goneText(lost);
     const doc = shownDoc(`${id}::${branch}::${open}`);
     if (doc) {
       doc.pause();
@@ -2921,7 +2938,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     });
     if (again) accepts.ask(again, 'accepting');
     try {
-      const { undo } = await api.acceptSuggestion(id, c.id, branch);
+      const { undo } = await api.acceptSuggestion(id, c.id, branch, c.suggestion);
       const pressed = accepts.accepted(step, undo ?? null, !!again);
       if (pressed === 'turn') void takeBack(step);
       // The change comes back from the server like someone else's edit, but it is this person's.
@@ -2974,11 +2991,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       const { id: cid, action } = (e as CustomEvent<{ id: string; action: 'accept' | 'resolve' }>).detail;
       const c = comments.find((x) => x.id === cid);
       if (!c || !(action === 'accept' ? canAccept : canDismiss)) return;
-      if (action === 'accept') acceptSuggestion(c);
-      else if (replyDraft({ projectId: id, person: user?.id ?? '', id: c.id })?.text.trim()) {
+      if (replyDraft({ projectId: id, person: user?.id ?? '', id: c.id })?.text.trim()) {
         openCommentInReview(c.id);
-        toast('Your reply to this suggestion is not sent. Send it or clear the box, then dismiss the suggestion.', 'info');
-      } else void resolveComment(c, true);
+        toast(`Your reply to this suggestion is not sent. Send it or clear the box, then ${action === 'accept' ? 'accept' : 'dismiss'} the suggestion.`, 'info');
+      } else if (action === 'accept') void acceptSuggestion(c);
+      else void resolveComment(c, true);
     };
     window.addEventListener('aldine:suggestion', onAction);
     return () => window.removeEventListener('aldine:suggestion', onAction);
@@ -3433,7 +3450,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           // no question when the toast's Undo can take it back
           const rootBefore = project?.rootFile;
           // this window's own deletion: the listing that follows is no news from someone else
-          localRemoval.current = activeFile;
+          localRemovals.current.add(activeFile);
           let res: Awaited<ReturnType<typeof api.deleteFile>> | null;
           try {
             res = await deleteWithUndo(activeFile, false);
@@ -3444,7 +3461,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           } catch (err: any) {
             toast(`Could not delete ${activeFile}: ${err.message}`, 'error');
           } finally {
-            setTimeout(() => { if (localRemoval.current === activeFile) localRemoval.current = null; }, 0);
+            setTimeout(() => { localRemovals.current.delete(activeFile); }, 0);
           }
         },
       });
@@ -4268,7 +4285,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   noteIgnored(ignored);
                 }}
                 onDelete={async (path) => {
-                  localRemoval.current = path;
+                  localRemovals.current.add(path);
                   const rootBefore = project.rootFile;
                   try {
                     const res = await deleteWithUndo(path, files.some((f) => f.type === 'dir' && f.path === path) || files.some((f) => within(f.path, path) && f.path !== path));
@@ -4281,11 +4298,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   } catch (err: any) {
                     toast(`Could not delete ${path}: ${err.message}`, 'error');
                   } finally {
-                    setTimeout(() => { if (localRemoval.current === path) localRemoval.current = null; }, 0);
+                    setTimeout(() => { localRemovals.current.delete(path); }, 0);
                   }
                 }}
                 onRename={async (from, to) => {
-                  renamingHere.current = { from, to };
+                  const own = { from, to };
+                  renamingHere.current.add(own);
                   try {
                     const { ignored } = await api.renameFile(id, branch, from, to, identity.name);
                     noteIgnored(ignored);
@@ -4299,7 +4317,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   } catch (err: any) {
                     return /already exists/i.test(err?.message) ? `"${to}" already exists` : `Could not rename: ${err.message}`;
                   } finally {
-                    renamingHere.current = null;
+                    renamingHere.current.delete(own);
                   }
                 }}
                 onSetRoot={canSync && !locked ? setRootFile : undefined}
@@ -4333,7 +4351,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onResolve={resolveComment}
                 onDelete={deleteComment}
                 onReply={replyToComment}
-                onAccept={(c) => void acceptSuggestion(c)}
+                onAccept={(c) => acceptSuggestion(c)}
                 onAttach={attachComment}
                 canDelete={(c) => !authEnabled || (!!project.isMember && !viewOnly) || (!!c.authorId && c.authorId === (user?.id ?? (asGuest ? guest?.id : undefined)))}
                 canAccept={!locked}
@@ -4444,9 +4462,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} />}
             {unsent.stuck && <button type="button" className="sync-status sync-status--offline sync-status--ask" onClick={() => { unsent.ask(); void onAccessDenied(); }} data-testid="unsent-edits"><span className="dot dot--warn" aria-hidden="true" />Edits not saved…</button>}
             {activeFile && !previewing && !deletedOpen && sync?.key === paneKey && (unstored || !(unsent.stuck && sync.state.connected))
-              ? <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored, atRisk: atRisk || sync.state.atRisk }} readOnly={locked || notUtf8} onExplain={explainUnstored} />
-              : unstored ? <SyncStatus state={UNSTORED} onExplain={explainUnstored} />
-                : atRisk && !unsent.stuck && !deletedOpen && <SyncStatus state={{ ...UNSTORED, unstored: false, atRisk, online: navigator.onLine }} />}
+              ? <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored, atRisk: atRisk || sync.state.atRisk }} readOnly={locked || notUtf8} onExplain={explainUnsaved} />
+              : unstored ? <SyncStatus state={UNSTORED} onExplain={explainUnsaved} />
+                : atRisk && !unsent.stuck && !deletedOpen && <SyncStatus state={{ ...UNSTORED, unstored: false, atRisk, online: navigator.onLine }} onExplain={explainUnsaved} />}
             {activeFile && !previewing && shown === 'editor' && typesetShort}
             {activeFile && !previewing && (
               <button
@@ -4827,7 +4845,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               );
             })()}
             {live && <LiveStatus client={live} />}
-            {unstored && shown === 'pdf' && <SyncStatus state={UNSTORED} onExplain={explainUnstored} testId="sync-status-pdf" />}
+            {unstored && shown === 'pdf' && <SyncStatus state={UNSTORED} onExplain={explainUnsaved} testId="sync-status-pdf" />}
             <span className="toolbar__spacer" />
             {/* the two directions of SyncTeX, one pair */}
             <div className="pdf-head__group pdf-head__sync">
@@ -4977,7 +4995,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             onShowLog={() => setShowLog(true)}
             onFit={onPdfFit}
             stale={pdfStale || !!compile.outdated}
-            staleNote={pdfNote({ stale: pdfStale, errors: pdfErrorsRef.current, outdated: compile.outdated, compiling: compile.status === 'compiling', auto, keys: keys.typeset, guest: asGuest, failed: !!compile.requestError })}
+            staleNote={pdfNote({ stale: pdfStale, errors: pdfErrorsRef.current, outdated: compile.outdated, compiling: compile.status === 'compiling', auto, keys: keys.typeset, phone, guest: asGuest, failed: !!compile.requestError })}
             staleAction={compile.requestError && compile.status !== 'compiling' ? retry : undefined}
             notice={compile.requestError
               ? { title: 'Could not typeset', text: compile.requestError, action: retry }

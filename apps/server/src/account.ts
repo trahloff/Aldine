@@ -1,7 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { db } from './db/index.js';
 import type { Invitation, ProjectMeta, User } from './db/types.js';
+import crypto from 'node:crypto';
 import * as auth from './auth.js';
+import * as email from './email.js';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
 import * as remotes from './remotes.js';
@@ -15,8 +17,9 @@ import { typesetsSettled } from './compile.js';
 import { deprovisionProject } from './provision.js';
 import { readAvatar } from './avatars.js';
 import { loadPersonalRepos, personalView } from './templaterepos.js';
-import { normalizeEntry, recipientKeys } from './invites.js';
-import { linksOf, rolesOf } from './sharelinks.js';
+import { isOrcidId, normalizeEntry, recipientKeys } from './invites.js';
+import { editableByAddress, isGuestId, linkActive, linksOf, normalizeMeta, rolesOf } from './sharelinks.js';
+import { storageUsageFor } from './storage.js';
 import { branchArchive } from './archive.js';
 import { ZipStream } from './zipstream.js';
 import { clientKey, exportGate, exportLimiter, loginLimiter } from './ratelimit.js';
@@ -43,15 +46,100 @@ function namesAccount(u: User, orcid: string | undefined, entry: string): boolea
   return auth.addressesOf(u).includes(entry.toLowerCase()) || (!!orcid && entry.toUpperCase() === orcid.toUpperCase());
 }
 
+/** The account a share-list entry names, when it may take a project over: enabled, and the address confirmed. */
+async function accountOf(entry: string): Promise<User | null> {
+  if (!isOrcidId(entry)) {
+    const u = await auth.findAccountByAddress(entry.toLowerCase());
+    return u && !u.disabledAt && auth.addressesOf(u).includes(entry.toLowerCase()) ? u : null;
+  }
+  const subject = `orcid:${entry.toUpperCase()}`;
+  const link = await db().findSignInLink(subject);
+  const u = (await db().findUserBySubject(subject)) ?? (link ? await db().getUser(link.userId) : null);
+  return u && !u.disabledAt ? u : null;
+}
+
+/**
+ * Who a project goes on with when its owner's account is deleted: the first
+ * person on the share list who can edit (the list is in the order people
+ * joined), else the account that has been in longest through a share link
+ * that still gives edit rights. Null when nobody but the owner can edit it.
+ * The same rule stands in deploy/README.md, and the person deleting sees its
+ * answer first.
+ */
+export async function successorOf(meta: ProjectMeta, not: ReadonlySet<string> = new Set()): Promise<User | null> {
+  const free = (u: User | null) => (u && u.id !== meta.ownerId && !not.has(u.id) ? u : null);
+  const roles = rolesOf(meta);
+  for (const entry of meta.share?.collaborators ?? []) {
+    if (roles[normalizeEntry(entry)]) continue; // "Can comment" and "Can view"
+    const u = free(await accountOf(entry));
+    if (u) return u;
+  }
+  const joined = linksOf(meta).filter((l) => l.role === 'edit' && linkActive(l)).flatMap((l) => l.members ?? [])
+    .filter((m) => !isGuestId(m.id)).sort((a, b) => a.at.localeCompare(b.at));
+  for (const m of joined) {
+    const u = free(await db().getUser(m.id));
+    if (u && !u.disabledAt) return u;
+  }
+  return null;
+}
+
+/** Can people edit the project by its address alone, and nobody takes it over?
+ *  Its removal takes it from people Aldine cannot name, so the summaries say so. */
+export async function lostByAddress(meta: ProjectMeta): Promise<boolean> {
+  return !meta.deletedAt && editableByAddress(meta) && !(await successorOf(meta));
+}
+
+/** What handOn did with a project: `to` owns it now; `nobody` can take it over
+ *  and it is in the trash, so nobody joins it any more; or it was `settled`
+ *  by the removal of a co-author who left in the same moment. */
+type HandedOn = { to: User } | 'nobody' | 'settled';
+
+/** Hands the project of `ownerId` to its successor. Each step is taken only
+ *  while the project still has the owner and the people it was decided for:
+ *  someone may accept an invitation meanwhile, and a co-author whose own
+ *  account ends in the same moment is passed over by both removals. */
+async function handOn(id: string, ownerId: string): Promise<HandedOn> {
+  const gone = new Set<string>();
+  // The other removal may delete it between the read and the write.
+  const missing = async (err: unknown) => { if (await db().readMeta(id)) throw err; return false; };
+  for (let holder = ownerId; ;) {
+    const stored = await db().readMeta(id);
+    if (stored?.ownerId !== holder) return 'settled';
+    const meta = normalizeMeta(stored);
+    if (meta.deletedAt) return 'nobody';
+    const unchanged = (m: ProjectMeta) => m.ownerId === holder && JSON.stringify(m.share) === JSON.stringify(meta.share);
+    gone.add(holder);
+    const next = await successorOf(meta, gone);
+    if (!next) {
+      let shut = false;
+      await store.updateMeta(id, (m) => ((shut = unchanged(m)) ? { ...m, deletedAt: new Date().toISOString() } : null)).catch(missing);
+      if (shut) return 'nobody';
+      continue;
+    }
+    if (!(await transferProject(meta, next, unchanged).catch(missing))) continue;
+    const still = await db().getUser(next.id);
+    if (still && !still.disabledAt) return { to: still };
+    holder = next.id;
+  }
+}
+
 /** Withdraw the open ones: an invitation nobody may accept any more. */
 async function withdrawOpen(invitations: Invitation[]): Promise<void> {
   const at = new Date().toISOString();
   for (const inv of invitations) if (inv.status === 'pending') await store.settleInvitation(inv.id, 'withdrawn', at);
 }
 
-async function transferProject(meta: ProjectMeta, to: User): Promise<void> {
+/** Makes `to` the owner, unless `when` says no to the project as it is now. */
+async function transferProject(meta: ProjectMeta, to: User, when: (m: ProjectMeta) => boolean = () => true): Promise<boolean> {
   const orcid = await auth.orcidFor(to);
+  // The new owner invited nobody, and the token in Git access is the previous
+  // owner's own. Both first, because a removal cut short is repeated only for
+  // the projects the account still owns.
+  await remotes.clearProjectConnections(meta.id);
+  await withdrawOpen(await store.listProjectInvitations(meta.id));
+  let done = false;
   await store.updateMeta(meta.id, (m) => {
+    if (!(done = when(m))) return null;
     const share = m.share ?? { collaborators: [], links: [] };
     const roles = share.roles && Object.fromEntries(Object.entries(share.roles).filter(([k]) => !namesAccount(to, orcid, k)));
     const next: ProjectMeta = { ...m, ownerId: to.id, share: { ...share, collaborators: share.collaborators.filter((c) => !namesAccount(to, orcid, c)), ...(roles ? { roles } : {}) } };
@@ -60,8 +148,7 @@ async function transferProject(meta: ProjectMeta, to: User): Promise<void> {
     delete next.zotero;
     return next;
   });
-  // The new owner invited nobody.
-  await withdrawOpen(await store.listProjectInvitations(meta.id));
+  return done;
 }
 
 /** Take the account off every project it was let into: share-list entries
@@ -92,45 +179,85 @@ async function removeFromShares(u: User): Promise<number> {
     }).catch(() => {}); // a project deleted meanwhile has no sharing left to change
     changed++;
   }
+  // Answered ones too: they would go on naming the address.
   const keys = [...auth.addressesOf(u), ...recipientKeys({ email: null, orcid })];
-  if (keys.length) await withdrawOpen(await store.listInvitationsTo(keys));
+  for (const inv of keys.length ? await store.listInvitationsTo(keys) : []) await store.deleteInvitation(inv.id);
   return changed;
+}
+
+/**
+ * Drops answered and withdrawn invitations to an address or ORCID iD that no
+ * account has: those of accounts deleted by a release that kept them, and of
+ * addresses people took off their account. A withdrawn one stays until it
+ * would have expired, so that its link says why it does not work.
+ */
+export async function sweepAnsweredInvitations(now = Date.now()): Promise<number> {
+  let dropped = 0;
+  const known = new Map<string, boolean>();
+  for (const meta of await store.listProjects()) {
+    for (const inv of await store.listProjectInvitations(meta.id)) {
+      if (inv.status === 'pending' || (inv.status === 'withdrawn' && Date.parse(inv.expiresAt) > now)) continue;
+      let has = known.get(inv.to);
+      if (has === undefined) known.set(inv.to, has = await hasAccount(inv.to));
+      if (has) continue;
+      await store.deleteInvitation(inv.id);
+      dropped++;
+    }
+  }
+  return dropped;
+}
+async function hasAccount(to: string): Promise<boolean> {
+  if (!isOrcidId(to)) return !!(await auth.findAccountByAddress(to));
+  return !!(await db().findUserBySubject(`orcid:${to}`)) || !!(await db().findSignInLink(`orcid:${to}`));
 }
 
 /** What happens to the projects the account owns, the trashed ones included:
  *  another account takes them over, they go to the trash (purged on
  *  schedule), or they are deleted now with their history. */
 export type ProjectFate = { transferTo: User } | 'trash' | 'delete';
+/** `transferred`: to the account `fate` names, or to co-authors. */
 export interface Removal { transferred: number; trashed: number; deleted: number; sharesRemoved: number }
 
 /**
  * Remove an account and what exists only for it. Its credentials stop
  * working first, so nothing it holds acts while the rest runs; then its
- * projects meet `fate`, it comes off every project it was let into, and the
+ * projects meet `fate` (with `coauthors`, only those successorOf finds nobody
+ * for, and the trashed ones), it comes off every project it was let into, and the
  * account row and its personal files go (auth.deleteAccount). Comments and
  * commits keep the name they were written under, and compile seconds stay
  * in the instance totals. Who may do this to which account is the caller's.
  */
-export async function removeAccount(user: User, fate: ProjectFate): Promise<Removal> {
+export async function removeAccount(user: User, fate: ProjectFate, coauthors = false): Promise<Removal> {
   await auth.disableAccount(user.id, true);
   endSockets(user.id);
   const out: Removal = { transferred: 0, trashed: 0, deleted: 0, sharesRemoved: 0 };
+  const handed = new Map<string, { to: User; projects: string[] }>();
   for (const meta of (await store.listProjects()).filter((m) => m.ownerId === user.id)) {
     if (typeof fate === 'object') {
       await transferProject(meta, fate.transferTo);
       out.transferred++;
       continue;
     }
-    if (!meta.deletedAt) await trashProject(meta);
+    const next = coauthors && !meta.deletedAt ? await handOn(meta.id, user.id) : 'nobody';
+    if (next === 'settled') continue;
+    if (next !== 'nobody') {
+      out.transferred++;
+      const h = handed.get(next.to.id) ?? { to: next.to, projects: [] };
+      h.projects.push(meta.name);
+      handed.set(next.to.id, h);
+      continue;
+    }
+    if (!meta.deletedAt) await trashProject(meta).catch(async (err) => { if (await db().readMeta(meta.id)) throw err; });
     else if (fate === 'delete') await deprovisionProject(meta).catch((err) => console.error(`[aldine] remote clean-up of ${meta.id} failed`, err?.message || err));
     if (fate === 'delete') {
       // The trash above refuses new typesets; one still running writes into
       // the directory being removed.
       await typesetsSettled(meta.id);
       try {
+        await store.claimForPurge(meta.id);
         await store.deleteProject(meta.id);
       } catch (err: any) {
-        // Trashed already, so the daily sweep purges what is left; the
+        // Claimed, so the next daily sweep purges what is left; the
         // account must still go, its owner can no longer sign in to retry.
         console.error(`[aldine] deleting project ${meta.id} of a deleted account failed, the trash sweep purges it`, err?.message || err);
       }
@@ -146,6 +273,15 @@ export async function removeAccount(user: User, fate: ProjectFate): Promise<Remo
   const zoteroKey = await zotero.savedKey(user.id).catch(() => null);
   if (zoteroKey?.oauth) await zotero.revokeKey(zoteroKey.apiKey);
   await auth.deleteAccount(user.id);
+  if (email.emailConfigured() && config.publicUrl) {
+    for (const { to, projects } of handed.values()) {
+      if (!to.email || to.emailPending) continue;
+      const address = to.email;
+      storageUsageFor(to.id)
+        .then((s) => email.sendMail(email.handedOnMail(address, user.name, projects, `${config.publicUrl}/`, s.limitBytes && s.usedBytes >= s.limitBytes ? s : undefined)))
+        .catch((err) => console.error('[aldine] mail about projects handed on failed:', err?.message || err));
+    }
+  }
   return out;
 }
 
@@ -177,16 +313,28 @@ export interface DeletionPreview {
   /** What confirming it is you takes now: nothing (a recent sign-in), the
    *  password, or signing in again. */
   reauth: 'none' | 'password' | 'sign-in';
-  projects: Array<{ id: string; name: string; trashed: boolean; others: number }>;
+  /** `goesTo`: the co-author who becomes the owner; null when the project is deleted.
+   *  `byAddress`: it is deleted although anyone signed in who has its address can edit it (`others` cannot count them). */
+  projects: Array<{ id: string; name: string; trashed: boolean; others: number; goesTo: { name: string } | null; byAddress: boolean }>;
+  /** Names this outcome. Sent back with the deletion, which is refused when it is not the outcome any more. */
+  plan: string;
+}
+
+/** What becomes of each project the account owns, and a digest of it. */
+async function deletionPlan(userId: string): Promise<{ plan: string; projects: Array<{ meta: ProjectMeta; next: User | null }> }> {
+  const owned = (await store.listProjects()).filter((m) => m.ownerId === userId);
+  const projects = await Promise.all(owned.map(async (meta) => ({ meta, next: meta.deletedAt ? null : await successorOf(meta) })));
+  const plan = crypto.createHash('sha256').update(JSON.stringify(projects.map((p) => [p.meta.id, !!p.meta.deletedAt, p.next?.id ?? null]).sort())).digest('hex').slice(0, 32);
+  return { plan, projects };
 }
 
 export async function deletionPreview(u: auth.PublicUser, sid: string | undefined): Promise<DeletionPreview> {
   const user = await db().getUser(u.id);
   if (!user) throw new Error('User not found');
-  const owned = (await store.listProjects()).filter((m) => m.ownerId === u.id);
-  const projects = await Promise.all(owned.map(async (m) => ({ id: m.id, name: m.name, trashed: !!m.deletedAt, others: await othersIn(m) })));
+  const { plan, projects: planned } = await deletionPlan(u.id);
+  const projects = await Promise.all(planned.map(async ({ meta: m, next }) => ({ id: m.id, name: m.name, trashed: !!m.deletedAt, others: await othersIn(m), goesTo: next ? { name: next.name } : null, byAddress: !next && await lostByAddress(m) })));
   const reauth = (await auth.sessionIsRecent(sid)) ? 'none' : auth.hasPassword(user) && !auth.SSO_ONLY ? 'password' : 'sign-in';
-  return { confirm: deleteConfirmation(user), refused: selfDeleteRefusal(u), reauth, projects };
+  return { confirm: deleteConfirmation(user), refused: selfDeleteRefusal(u), reauth, projects, plan };
 }
 
 // ---------- export ----------
@@ -394,7 +542,7 @@ export async function registerAccountRoutes(app: FastifyInstance, reqUser: (req:
       return deletionPreview(user, auth.sidFromRequest(req.headers.cookie));
     });
 
-    acc.post<{ Body: { confirm?: unknown; password?: unknown } | undefined }>('/api/account/delete', async (req, reply) => {
+    acc.post<{ Body: { confirm?: unknown; password?: unknown; plan?: unknown } | undefined }>('/api/account/delete', async (req, reply) => {
       const user = reqUser(req)!;
       if (!(await loginLimiter.take(clientKey(req, user.id)))) return reply.code(429).send({ error: 'Too many attempts — wait a moment and try again' });
       const refused = selfDeleteRefusal(user);
@@ -412,10 +560,13 @@ export async function registerAccountRoutes(app: FastifyInstance, reqUser: (req:
         if (err instanceof auth.ReauthRequiredError) return reply.code(403).send({ error: err.message, code: err.code });
         throw err;
       }
-      const r = await removeAccount(record, 'delete');
-      console.log(`[aldine] account ${who(user)} deleted itself (${count(r.deleted, 'project')} deleted, taken off ${count(r.sharesRemoved, 'share list')})`);
+      if (req.body?.plan !== undefined && req.body.plan !== (await deletionPlan(record.id)).plan) {
+        return reply.code(409).send({ error: 'Your projects or the people in them changed since this page was opened. Look at what happens to them again, then confirm.', code: 'plan-changed' });
+      }
+      const r = await removeAccount(record, 'delete', true);
+      console.log(`[aldine] account ${who(user)} deleted itself (${count(r.deleted, 'project')} deleted${r.transferred ? `, ${r.transferred} handed on to co-authors` : ''}, taken off ${count(r.sharesRemoved, 'share list')})`);
       reply.header('set-cookie', auth.clearCookie());
-      return { ok: true, deleted: r.deleted, sharesRemoved: r.sharesRemoved };
+      return { ok: true, deleted: r.deleted, transferred: r.transferred, sharesRemoved: r.sharesRemoved };
     });
   });
 }

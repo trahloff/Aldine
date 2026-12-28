@@ -45,7 +45,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
   const [copied, setCopied] = useState<'no' | 'yes' | 'selected'>('no');
   const owned = user.projects + user.trashedProjects;
   const firstMode = owned === 0 ? 'trash' : null;
-  const [mode, setMode] = useState<'transfer' | 'trash' | null>(firstMode);
+  const [mode, setMode] = useState<'transfer' | 'coauthors' | 'trash' | null>(firstMode);
   const [heir, setHeir] = useState('');
   const [typed, setTyped] = useState('');
   const titleId = useId();
@@ -70,7 +70,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
       : null;
   const heirs = accounts.filter((a) => a.id !== user.id && !a.disabledAt);
   const expected = label.trim().toLowerCase();
-  const canDelete = !!mode && (mode === 'trash' || !!heir) && typed.trim().toLowerCase() === expected && !busy;
+  const canDelete = !!mode && (mode !== 'transfer' || !!heir) && typed.trim().toLowerCase() === expected && !busy;
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -222,7 +222,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
             const count = (n: number) => `${n} ${n === 1 ? 'project' : 'projects'}`;
             const what = mode === 'transfer'
               ? `${to?.email ?? to?.name ?? 'The new owner'} now owns ${count(r.transferred)}`
-              : `${count(r.trashed)} moved to the trash`;
+              : mode === 'coauthors' ? `${count(r.transferred)} went to co-authors, ${count(r.trashed)} to the trash` : `${count(r.trashed)} moved to the trash`;
             onDeleted(`Deleted ${label}. ${what}.`);
           });
         }}
@@ -239,7 +239,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
             </legend>
             <label>
               <input type="radio" name="admin-delete-projects" checked={mode === 'transfer'} onChange={() => setMode('transfer')} data-testid="admin-delete-transfer" disabled={!heirs.length} />
-              <span>Give them to another account. Their Zotero links are removed; the new owner links their own library.</span>
+              <span>Give them to another account. Their Zotero links and git tokens are removed; the new owner connects their own.</span>
             </label>
             {mode === 'transfer' && (
               <select className="input admin-account__heir" value={heir} onChange={(e) => setHeir(e.target.value)} aria-label="New owner" data-testid="admin-delete-transfer-to">
@@ -248,9 +248,18 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
               </select>
             )}
             <label>
+              <input type="radio" name="admin-delete-projects" checked={mode === 'coauthors'} onChange={() => setMode('coauthors')} data-testid="admin-delete-coauthors" />
+              <span>Give shared projects to a co-author: the first person on the share list who can edit. Projects without one go to the trash, and the trash purges them on schedule.</span>
+            </label>
+            <label>
               <input type="radio" name="admin-delete-projects" checked={mode === 'trash'} onChange={() => setMode('trash')} data-testid="admin-delete-trash" />
               <span>Move them to the trash. With the owner gone nobody can restore them, and the trash purges them on schedule.</span>
             </label>
+            {!!user.projectsByAddress && mode !== 'transfer' && (
+              <p className="modal__sub" data-testid="admin-delete-by-address">
+                {user.projectsByAddress} {user.projectsByAddress === 1 ? 'project' : 'projects'} can still be edited by anyone signed in who has {user.projectsByAddress === 1 ? 'its address, and it has' : 'their addresses, and they have'} no co-author to go to: only giving them to another account keeps {user.projectsByAddress === 1 ? 'it' : 'them'} out of the trash.
+              </p>
+            )}
           </fieldset>
         )}
         <label htmlFor="admin-delete-confirm" className="modal__sub admin-account__type">Type <strong>{label}</strong> to confirm</label>

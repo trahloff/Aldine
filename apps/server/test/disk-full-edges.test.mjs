@@ -207,6 +207,34 @@ await part('the project is deleted while its text is held', async () => {
   check(!a.heard.some((h) => h.stored), 'nobody hears that it is stored');
 });
 
+await part('a deletion for good that stops halfway', async () => {
+  const p = await project();
+  const a = await tab(p);
+  refuse('ENOSPC', 'ENOSPC');
+  await type(a, 'HALF ');
+  await failing(a);
+  await store.softDeleteProject(p.id);
+  await store.claimForPurge(p.id);
+  const { rm } = fs.promises;
+  fs.promises.rm = async (f, o) => { if (String(f).includes('worktrees')) throw Object.assign(new Error('EACCES: refused by the test'), { code: 'EACCES' }); return rm(f, o); };
+  try { check(await threw(() => store.deleteProject(p.id)), 'setup: it failed'); } finally { fs.promises.rm = rm; }
+  await gone(p);
+  heal();
+  check(!fs.existsSync(p.dir), 'and nothing is written back');
+});
+
+await part('a deletion for good on another server stops halfway', async () => {
+  const p = await project();
+  const a = await tab(p);
+  refuse('ENOSPC', 'ENOSPC');
+  await type(a, 'HALF ');
+  await failing(a);
+  await store.softDeleteProject(p.id);
+  await store.claimForPurge(p.id);
+  fs.rmSync(p.dir, { recursive: true });
+  await gone(p);
+});
+
 await part('the files recover before the snapshots', async () => {
   const p = await project();
   const a = await tab(p);

@@ -377,6 +377,8 @@ const s = await store.createProject('Replace all', {
 }, ada.id);
 const badBytes = Buffer.concat([Buffer.from('a'.repeat(9000)), Buffer.from([0xfc]), Buffer.from(' widget\n')]);
 store.writeFile(s.id, 'main', 'bad.tex', badBytes);
+// committed now: the autosave some seconds after an edit would do it between two counts of the commits
+await gitops.autosave(s.id, 'main');
 const sconn = await collab.hocuspocus.openDirectConnection(collab.docName(s.id, 'main', 'doc.tex'), {});
 let transactions = 0;
 sconn.document.on('afterTransaction', () => { transactions++; });

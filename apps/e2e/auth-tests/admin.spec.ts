@@ -555,4 +555,41 @@ test.describe('account actions on the admin page', () => {
     await heir.context().close();
     await page.context().close();
   });
+
+  test('delete an account and give its shared projects to a co-author', async ({ browser }) => {
+    const [ownerEmail, coauthorEmail] = [uniq('leaves'), uniq('coauthor')];
+    const owner = (await ownBrowser(browser)).context();
+    expect((await owner.request.post('/api/auth/register', { data: { email: ownerEmail, password: 'password123', name: 'Leaves' } })).ok()).toBeTruthy();
+    const create = async (name: string): Promise<string> => (await (await owner.request.post('/api/projects', { data: { name } })).json()).id;
+    const [joint, open, own] = [await create('Joint'), await create('Open'), await create('Own')];
+    expect((await owner.request.post(`/api/projects/${open}/share`, { data: { mode: 'link' } })).ok()).toBeTruthy();
+    const coauthor = await ownBrowser(browser);
+    await signIn(coauthor, coauthorEmail, 'Coauthor');
+    const { link } = await (await coauthor.request.get(`/api/test/confirmation-link?email=${encodeURIComponent(coauthorEmail)}`)).json();
+    const token = new URL(link, coauthor.url()).searchParams.get('confirm_email');
+    expect((await coauthor.request.post('/api/auth/confirm-email', { data: { token } })).ok()).toBeTruthy();
+    const { invitations } = await (await owner.request.post(`/api/projects/${joint}/invitations`, { data: { to: coauthorEmail } })).json();
+    expect((await coauthor.request.post(`/api/invitations/${invitations[0].id}/accept`, { data: {} })).ok()).toBeTruthy();
+
+    const page = await ownBrowser(browser);
+    await signIn(page, ADMIN_EMAIL, 'Admin');
+    await page.goto('/admin');
+    await page.getByTestId('admin-user-row').filter({ hasText: ownerEmail }).getByTestId('admin-manage').click();
+    await page.getByTestId('admin-delete').click();
+    await page.getByTestId('admin-delete-transfer').check();
+    await expect(page.getByTestId('admin-delete-by-address')).toHaveCount(0);
+    await page.getByTestId('admin-delete-coauthors').check();
+    await expect(page.getByTestId('admin-delete-by-address')).toContainText('1 project can still be edited by anyone signed in who has its address');
+    await page.getByTestId('admin-delete-confirm-input').fill(ownerEmail);
+    await page.getByTestId('admin-delete-submit').click();
+    await expect(page.getByTestId('admin-notice')).toHaveText(`Deleted ${ownerEmail}. 1 project went to co-authors, 2 projects to the trash.`);
+    await expect(page.getByTestId('admin-user-row').filter({ hasText: ownerEmail })).toHaveCount(0);
+
+    const projects = await (await coauthor.request.get('/api/projects')).json();
+    expect(projects.find((p: { id: string }) => p.id === joint).access).toBe('owner');
+    for (const id of [open, own]) expect((await coauthor.request.get(`/api/projects/${id}`)).status()).toBe(404);
+    await owner.close();
+    await coauthor.context().close();
+    await page.context().close();
+  });
 });

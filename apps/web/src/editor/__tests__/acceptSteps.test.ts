@@ -168,6 +168,20 @@ describe('accepted suggestions among the steps of undo', () => {
     expect([t.log, t.read('a')]).toEqual([['waits'], '']);
   });
 
+  it('is a step again when a second try takes it back', () => {
+    const t = tab('a');
+    t.type('a', 'one');
+    const s = t.accept('X', 'a', 'a');
+    t.press('undo', 'a', (x) => t.steps.failed(x));
+    t.steps.ask(s, 'undoing');
+    t.steps.takenBack(s);
+    t.press('redo', 'a');
+    expect([t.log, t.read('a')]).toEqual([['undo X', 'redo X'], 'one']);
+    t.press('undo', 'a');
+    t.press('undo', 'a');
+    expect([t.log.at(-1), t.read('a')]).toEqual(['undo X', '']);
+  });
+
   it('is of one branch only', () => {
     const t = tab('a');
     t.accept('X', 'a', 'a');

@@ -764,9 +764,15 @@ function DeleteAccountView({ onCancel, onBusy }: { onCancel(): void; onBusy(busy
 
   const matches = !!info && typed.trim().toLowerCase() === info.confirm.trim().toLowerCase();
   const canDelete = !!info && !info.refused && matches && info.reauth !== 'sign-in' && (info.reauth !== 'password' || password.length > 0) && !busy;
-  const live = info?.projects.filter((p) => !p.trashed) ?? [];
-  const trashed = info?.projects.filter((p) => p.trashed) ?? [];
-  const shared = info?.projects.filter((p) => p.others > 0) ?? [];
+  const kept = info?.projects.filter((p) => p.goesTo) ?? [];
+  const going = info?.projects.filter((p) => !p.goesTo) ?? [];
+  const live = going.filter((p) => !p.trashed);
+  const trashed = going.filter((p) => p.trashed);
+  const byAddress = going.filter((p) => p.byAddress);
+  const shared = going.filter((p) => p.others > 0 && !p.byAddress);
+  const inTrash = `the ${projectCount(trashed.length)} in your trash`;
+  const goingText = kept.length && !live.length ? inTrash.replace('the', 'The')
+    : `${kept.length ? 'Your other ' : 'Your '}${projectCount(live.length)}${trashed.length ? ` and ${inTrash}` : ''}`;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -774,8 +780,8 @@ function DeleteAccountView({ onCancel, onBusy }: { onCancel(): void; onBusy(busy
     setBusy(true);
     setError('');
     try {
-      await api.deleteAccount(typed, info.reauth === 'password' ? password : undefined);
-      safeSession.set(ACCOUNT_DELETED_KEY, '1');
+      await api.deleteAccount(typed, info.plan, info.reauth === 'password' ? password : undefined);
+      safeSession.set(ACCOUNT_DELETED_KEY, kept.length ? 'handed-on' : '1');
       window.location.assign(withBase('/'));
       return;
     } catch (err: any) {
@@ -783,6 +789,7 @@ function DeleteAccountView({ onCancel, onBusy }: { onCancel(): void; onBusy(busy
       if (err instanceof ApiError && err.code === 'reauth-required' && info.reauth === 'none') {
         setInfo({ ...info, reauth: /password/.test(err.message) ? 'password' : 'sign-in' });
       }
+      if (err instanceof ApiError && err.code === 'plan-changed') load();
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Try again.');
     }
     setBusy(false);
@@ -809,16 +816,36 @@ function DeleteAccountView({ onCancel, onBusy }: { onCancel(): void; onBusy(busy
       </p>
       {info.projects.length === 0 ? (
         <p className="settings-confirm__text" data-testid="account-delete-no-projects">You own no projects.</p>
-      ) : (
+      ) : going.length > 0 && (
         <p className="settings-confirm__text" data-testid="account-delete-projects">
-          Your {projectCount(live.length)}{trashed.length ? ` and the ${projectCount(trashed.length)} in your trash` : ''} {info.projects.length === 1 ? 'is' : 'are'} deleted for good, with {info.projects.length === 1 ? 'its' : 'their'} history.
+          {goingText} {going.length === 1 ? 'is' : 'are'} deleted for good, with {going.length === 1 ? 'its' : 'their'} history.
         </p>
       )}
+      {kept.length > 0 && (
+        <SettingsGroup title="These go on without you" testId="account-delete-kept" footer="The new owner is the first person on the share list who can edit, or else who came in first through a link that allows editing. To delete one of these instead, move it to the trash before you delete your account.">
+          {kept.map((p) => (
+            <SettingsRow key={p.id} testId={`account-delete-kept-${p.id}`} label={p.name}>
+              <span className="settings-row__value">{p.goesTo!.name} becomes the owner</span>
+            </SettingsRow>
+          ))}
+        </SettingsGroup>
+      )}
+      {byAddress.length > 0 && (
+        <SettingsGroup title="Anyone who has the address can edit these" testId="account-delete-by-address" footer={`${projectCount(byAddress.length)} can still be edited by anyone signed in who has ${byAddress.length === 1 ? 'its address; it is' : 'their addresses; they are'} deleted with the account. To let one go on, invite someone who can edit it, and wait until they accept.`}>
+          {byAddress.map((p) => (
+            <SettingsRow key={p.id} testId={`account-delete-by-address-${p.id}`} label={p.name}>
+              <span className="settings-row__value">Deleted</span>
+            </SettingsRow>
+          ))}
+        </SettingsGroup>
+      )}
       {shared.length > 0 && (
-        <SettingsGroup title="People lose access to these" testId="account-delete-shared" footer="Export your data first, or ask them to make a copy of the project from their project list.">
+        <SettingsGroup title="People lose access to these" testId="account-delete-shared" footer={shared.some((p) => p.trashed)
+          ? 'To let one go on, restore it from the trash and make sure someone else can edit it, or export your data.'
+          : 'Nobody in them can edit. To let one go on, give someone edit rights first, or export your data.'}>
           {shared.map((p) => (
             <SettingsRow key={p.id} testId={`account-delete-shared-${p.id}`} label={p.name}>
-              <span className="settings-row__value">{peopleCount(p.others)}</span>
+              <span className="settings-row__value">{p.trashed ? 'In your trash, ' : ''}{peopleCount(p.others)}</span>
             </SettingsRow>
           ))}
         </SettingsGroup>
@@ -880,7 +907,7 @@ function YourData({ onBusy }: { onBusy(busy: boolean): void }) {
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup>
-        <SettingsRow label="Delete account" hint="Removes your account and the projects you own">
+        <SettingsRow label="Delete account" hint="Removes your account and your projects. Shared ones go on with a co-author who can edit">
           <button type="button" className="btn btn--danger-quiet" onClick={remove} data-testid="account-delete">Delete…</button>
         </SettingsRow>
       </SettingsGroup>

@@ -52,6 +52,7 @@ const meta = await store.createProject('Tea', {
   'paper/main.tex': '\\documentclass{article}\n\\input{setup}\n\\begin{document}\nTea \\todo{Ada}{is this the right tea?} is hot.\n\\end{document}\n',
   'paper/setup.tex': '\\newcommand{\\todo}[2]{\\textbf{#1: #2}}\n',
   'paper/unused.tex': 'left over\n',
+  'paper/setup-unsaved-edits.tex': 'typed while the disk was full\n',
 });
 await store.updateMeta(meta.id, (m) => ({ ...m, rootFile: 'paper/main.tex' }));
 const dir = store.branchDir(meta.id, 'main');
@@ -67,6 +68,7 @@ await job.done;
 eq(job.state, 'done', `the export finishes (${job.error ?? ''})`);
 eq(job.summary.files, ['paper/main.tex', 'paper/setup.tex'], 'it holds what the document reads');
 check(job.summary.omitted.includes('paper/unused.tex'), 'a file the document does not read is named as left out');
+check(job.summary.omitted.includes('paper/setup-unsaved-edits.tex'), 'so is text that was put beside its file');
 check(!job.summary.omitted.some((f) => f.includes('.papyr-out')), 'typeset output from before the rename is not named among them: it is no file of the person’s');
 check(git('ls-files', 'paper/.papyr-out').includes('main.pdf') && git('log', '--oneline').trim().split('\n').length === 2, 'and stays in the repository as it was: an export commits no deletion');
 eq(job.summary.notes, 1, 'the note is counted');

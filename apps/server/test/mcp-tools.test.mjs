@@ -36,8 +36,18 @@ process.env.DOI_API_BASE = upstreamBase;
 process.env.ARXIV_API_BASE = upstreamBase;
 process.env.OPENALEX_API_BASE = upstreamBase;
 process.env.RL_REF_BURST = '3';
-// a short typing grace, so the tests can wait it out
 process.env.ALDINE_MCP_TYPING_GRACE_MS = '3000';
+
+// The typing grace and the lookup budget are about how long ago something was.
+// While the clock is held only passTime moves it, so a machine that is slow
+// between two steps changes nothing.
+const realNow = Date.now;
+let ahead = 0;
+let held = null;
+Date.now = () => held ?? realNow() + ahead;
+const holdClock = () => { held = Date.now(); };
+const passTime = (ms) => { if (held === null) ahead += ms; else held += ms; };
+const releaseClock = () => { ahead = Math.max(ahead, held - realNow()); held = null; };
 
 // Mock compiler: answers with the next queued body and, when that body names
 // a PDF, writes it (plus a .log) into the project dir the server asked for —
@@ -620,7 +630,8 @@ check((await gitops.autoCommit(p1.id, 'main')).committed === false || !(await gi
     const { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } = await import('y-protocols/awareness');
     const GRACE = collab.TYPING_GRACE_MS;
     check(GRACE === 3000, `the grace comes from ALDINE_MCP_TYPING_GRACE_MS (got ${GRACE})`);
-    const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+    const settle = () => new Promise((r) => setTimeout(r, 30));
+    holdClock();
     const rel = (i) => Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(ytext, i));
     /** A person's pane: its own Yjs client, so its keystrokes and cursor are its own. */
     const person = (name, color) => {
@@ -650,7 +661,7 @@ check((await gitops.autoCommit(p1.id, 'main')).committed === false || !(await gi
 
     // 1. an idle cursor inside the quote: the edit applies
     ben.caretAt(idx('human paragraph two') + 6);
-    await settle(GRACE + 50);
+    passTime(GRACE + 50);
     ({ body } = await call('edit_file', { project: pd.id, path: 'main.tex', edits: [{ quote: 'human paragraph two', replacement: 'Claude paragraph two' }] }));
     check(body.applied === 1 && ytext.toString().includes('Claude paragraph two'), `a cursor resting inside the quote blocks nothing (got ${JSON.stringify(body)})`);
 
@@ -667,13 +678,13 @@ check((await gitops.autoCommit(p1.id, 'main')).committed === false || !(await gi
     const top = (await gitops.log(pd.id, 'main'))[0];
     check(ytext.toString() === held && (top.hash === headBefore || top.author !== 'Assistant'), `nothing was applied and Claude committed nothing (the checkpoint may commit Ben's typing) (got ${JSON.stringify(top)})`);
     // ... and once their pause outlasts the hint, the same edit lands
-    await settle(body.retry_after_ms + 30);
+    passTime(body.retry_after_ms);
     ({ body } = await call('edit_file', { project: pd.id, path: 'main.tex', edits: [{ quote: 'Claude Ben paragraph two', replacement: 'Claude Ben paragraph 2' }] }));
     check(body.applied === 1, `after retry_after_ms the edit applies (got ${JSON.stringify(body)})`);
 
     // 3. typing inside the quote but away from what changes: applies, and the typing stays
     conn.document.transact(() => ytext.insert(ytext.length, '\nLONG alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon.\n'));
-    await settle(GRACE + 50);
+    passTime(GRACE + 50);
     await ben.type(idx('LONG alpha') + 'LONG '.length, 'NEW ');
     const line = 'LONG NEW alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon.';
     ({ body } = await call('edit_file', { project: pd.id, path: 'main.tex', edits: [{ quote: line, replacement: line.replace('beta', 'BETA') }] }));
@@ -686,12 +697,12 @@ check((await gitops.autoCommit(p1.id, 'main')).committed === false || !(await gi
     check(body.applied === 1, `a change on another line while someone types applies (got ${JSON.stringify(body)})`);
 
     // a fresh selection over the change holds it; once it rests, it does not
-    await settle(GRACE + 50);
+    passTime(GRACE + 50);
     const sel = idx('agent sentence, revised for the last time');
     ben.show({ anchor: rel(sel), head: rel(sel + 'agent sentence'.length) });
     ({ body } = await call('edit_file', { project: pd.id, path: 'main.tex', edits: [{ quote: 'agent sentence, revised for the last time', replacement: 'agent words, revised for the last time' }] }));
     check(body.error === 'user_editing', `a selection just made over the change holds it off (got ${JSON.stringify(body)})`);
-    await settle(GRACE + 50);
+    passTime(GRACE + 50);
     ({ body } = await call('edit_file', { project: pd.id, path: 'main.tex', edits: [{ quote: 'agent sentence, revised for the last time', replacement: 'agent words, revised for the last time' }] }));
     check(body.applied === 1, `a selection left resting blocks nothing (got ${JSON.stringify(body)})`);
 
@@ -758,6 +769,7 @@ check((await gitops.autoCommit(p1.id, 'main')).committed === false || !(await gi
     ({ body } = await call('edit_file', { project: pd.id, path: 'main.tex', edits: [{ quote: 'agent BENXYZ prose', replacement: 'agent BENXYZ words' }] }));
     check(body.applied === 1, 'a pane with no cursor blocks nothing');
     cleo.leave();
+    releaseClock();
   }
   await conn.disconnect();
 }
@@ -767,6 +779,7 @@ check((await gitops.autoCommit(p1.id, 'main')).committed === false || !(await gi
 // references_add: DOI → BibTeX appended to references.bib beside the root
 // file, attributed to Claude; the entry is compile-safe (&amp; decoded and
 // escaped); a second add of the same key reports duplicate and writes nothing
+holdClock();
 ({ body } = await call('references_add', { project: p1.id, query: '10.1145/mock.12345' }));
 check(body.key === 'doe2020' && body.bibFile === 'references.bib' && body.duplicate === false && body.created === false, `references_add returns {key, bibFile, duplicate, created} (got ${JSON.stringify(body)})`);
 check(body.note === undefined, 'no note when the root loads the .bib (\\addbibresource{references.bib})');
@@ -790,13 +803,13 @@ res = await call('references_add', { project: p1.id, query: '10.1145/mock.12345'
 check(res.isError === true && /must be a \.bib file/.test(res.body), `a non-.bib target is refused (got ${JSON.stringify(res.body)})`);
 res = await call('references_add', { project: p1.id, query: '10.1145/mock.12345', branch: 'no-such-branch' });
 check(res.isError === true && /No branch "no-such-branch" in this project — branches: main/.test(res.body), `an unknown branch is reported as such, not as an upstream outage (got ${JSON.stringify(res.body)})`);
-await new Promise((r) => setTimeout(r, 2100)); // refLimiter refill (0.5/s)
+passTime(2100); // refLimiter refill (0.5/s)
 res = await call('references_add', { project: p1.id, query: '10.1145/missing.1' });
 check(res.isError === true && /No reference found for "10.1145\/missing.1"/.test(res.body) && /not registered upstream/.test(res.body) && !/lookup failed/.test(res.body), `an unregistered DOI (404) is not found, not an outage (got ${JSON.stringify(res.body)})`);
-await new Promise((r) => setTimeout(r, 2100)); // refLimiter refill
+passTime(2100); // refLimiter refill
 res = await call('references_add', { project: p1.id, query: '10.1145/outage.1' });
 check(res.isError === true && /Reference lookup failed.*503/.test(res.body), `an upstream 5xx is relayed with its status (got ${JSON.stringify(res.body)})`);
-await new Promise((r) => setTimeout(r, 2100)); // refLimiter refill
+passTime(2100); // refLimiter refill
 ({ body } = await call('references_add', { project: p1.id, query: '10.1145/mock.12345', bibFile: 'nope/missing.bib' }));
 check(body.key === 'doe2020' && body.bibFile === 'nope/missing.bib' && body.created === true, `an explicit bibFile in a missing folder is created and says so (got ${JSON.stringify(body)})`);
 check(typeof body.note === 'string' && /No \.tex file on main loads nope\/missing\.bib/.test(body.note) && /addbibresource\{nope\/missing\.bib\}/.test(body.note), `a .bib no source loads carries a note with the fix (got ${JSON.stringify(body.note)})`);
@@ -814,18 +827,19 @@ check(refCommits.length === 2 && refCommits.every((c) => c.author === 'Assistant
   const pr = await store.createProject('Reference dedup', undefined, user.id);
   const legacy = '@article{Doe_2020,\n  title = {A Mock Paper},\n  author = {Doe, Jane},\n  year = {2020},\n  DOI = {10.1145/MOCK.12345},\n}\n';
   store.writeFile(pr.id, 'main', 'legacy.bib', legacy);
-  await new Promise((r) => setTimeout(r, 2100)); // refLimiter refill
+  passTime(2100); // refLimiter refill
   ({ body } = await call('references_add', { project: pr.id, query: '10.1145/mock.12345', bibFile: 'legacy.bib' }));
   check(body.duplicate === true && body.key === 'Doe_2020', `the same DOI under an upstream key is a duplicate, reported with the existing key (got ${JSON.stringify(body)})`);
   check(store.readFile(pr.id, 'main', 'legacy.bib').toString('utf8') === legacy, 'the duplicate add writes nothing');
   check(collab.agentSessionActive(pr.id, 'main') === false, 'a duplicate add leaves no agent presence');
-  await new Promise((r) => setTimeout(r, 2100)); // refLimiter refill
+  passTime(2100); // refLimiter refill
   res = await call('references_add', { project: pr.id, query: '10.1145/missing.1' });
   check(res.isError === true && collab.agentSessionActive(pr.id, 'main') === false, 'a lookup that finds nothing leaves no agent presence');
-  await new Promise((r) => setTimeout(r, 2100)); // refLimiter refill
+  passTime(2100); // refLimiter refill
   ({ body } = await call('references_add', { project: pr.id, query: '10.1145/mock.12345' }));
   check(body.duplicate === false && body.key === 'doe2020' && collab.agentSessionActive(pr.id, 'main') === true, `an add that writes marks the agent present (got ${JSON.stringify(body)})`);
 }
+releaseClock();
 
 // list_citations: the index the model must consult before writing \cite
 ({ body } = await call('list_citations', { project: p1.id }));
@@ -1485,15 +1499,17 @@ check(body.ok === true, 'a fresh read of the recreated branch writes');
   res = await call('edit_file', { project: p4.id, path: 'Sections/-a.tex', edits: [{ quote: 'irrelevant quote', replacement: '' }] });
   check(res.isError === true && /cannot start with "-"/.test(res.body), 'edit_file refuses a "-" segment at any depth');
   {
-    await gitops.autoCommit(p4.id, 'main');
-    const before = await gitops.log(p4.id, 'main');
-    store.writeFile(p4.id, 'main', '--amend', 'planted\n');
-    const dash = await gitops.commitPaths(p4.id, 'main', ['--amend'], 'Agent intent', 'Assistant');
-    const after = await gitops.log(p4.id, 'main');
+    // a project nobody has edited: no autosave is due that would commit the file first
+    const pa = await store.createProject('Dash name', undefined, user.id);
+    store.writeFile(pa.id, 'main', 'main.tex', 'Hello.\n');
+    await gitops.commitAll(pa.id, 'main', 'seed');
+    const before = await gitops.log(pa.id, 'main');
+    store.writeFile(pa.id, 'main', '--amend', 'planted\n');
+    check(!collab.autosavePending(pa.id, 'main'), 'nothing else is about to commit');
+    const dash = await gitops.commitPaths(pa.id, 'main', ['--amend'], 'Agent intent', 'Assistant');
+    const after = await gitops.log(pa.id, 'main');
     check(dash.committed === true && after.length === before.length + 1 && after[1].hash === before[0].hash, `a "--amend" pathspec at the primitive adds a commit and leaves the previous one in place (got ${after.length} vs ${before.length})`);
-    check((await gitops.commitDiff(p4.id, after[0].hash)).stat.includes('--amend'), 'the planted file is what got committed');
-    store.deleteFile(p4.id, 'main', '--amend');
-    await gitops.autoCommit(p4.id, 'main');
+    check((await gitops.commitDiff(pa.id, after[0].hash)).stat.includes('--amend'), 'the planted file is what got committed');
   }
   // Control characters in message: a NUL fails git's spawn and, re-queued
   // verbatim, would block every later autosave on the branch; ESC/C1 would

@@ -219,6 +219,36 @@ describe('a server that cannot write to its disk', () => {
     r.w.dispose(); r.stored.dispose();
     for (const p of ['', 'null', '{}', '{"type":"x","stored":false}', '{"type":"aldine-stored"}']) expect(readStored(p)).toBe(null);
   });
+  it('stays for someone who can only read by now and typed before, until it is stored', () => {
+    const { doc, w, auth, provider, says, stored } = setup();
+    doc.getText('content').insert(0, 'mine'); provider.ack(); says(false);
+    provider.drop(4205); provider.authorizedScope = 'readonly'; auth();
+    expect(w.current().unstored).toBe(true);
+    provider.link(); provider.ack(); says(false);
+    expect(syncLabel(w.current(), true).text).toBe('Not saved');
+    says(true);
+    expect(w.current()).toMatchObject({ unstored: false, pending: false });
+    says(false); // the text of others, from here on
+    expect(w.current().unstored).toBe(false);
+    w.dispose(); stored.dispose();
+  });
+  it('gives way to edits the server refuses, which it never answers for', () => {
+    const { doc, w, auth, provider, says, stored } = setup();
+    const type = (t: string) => { doc.getText('content').insert(0, t); };
+    type('first'); provider.ack(); says(false);
+    provider.drop(); type('second');
+    provider.authorizedScope = 'readonly'; auth(); provider.link();
+    provider.emit('refused');
+    expect(w.current()).toMatchObject({ unstored: false, refused: true });
+    says(false);
+    expect(syncPhase(w.current())).toBe('refused');
+    provider.drop(); auth(); provider.link(); provider.emit('refused');
+    expect(syncPhase(w.current())).toBe('refused');
+    // the right to edit is back, and the disk still full
+    provider.drop(); provider.authorizedScope = 'read-write'; auth(); provider.link(); provider.ack(); says(false);
+    expect(syncPhase(w.current())).toBe('unstored');
+    w.dispose(); stored.dispose();
+  });
   it('lets go when disposed', () => {
     const { w, win, says, stored, provider } = setup();
     says(false);
@@ -348,6 +378,28 @@ describe('edits the server has in its memory only', () => {
     stored.forget();
     expect(w.current()).toMatchObject({ pending: false, atRisk: false });
     expect(win.wouldAsk()).toBe(false);
+  });
+});
+
+describe('the tip for someone who can only read', () => {
+  it('promises nothing about edits, whatever the connection does', () => {
+    for (const s of [{ connected: false }, { connected: false, online: false }, { connected: false, loaded: false }, { connected: false, loaded: false, online: false }]) {
+      expect(syncLabel({ ...base, ...s }).title).toMatch(/edit/i);
+      expect(syncLabel({ ...base, ...s }, true).title).not.toMatch(/edit/i);
+    }
+    expect(syncLabel({ ...base, connected: false }, true)).toMatchObject({ text: 'Reconnecting…', title: 'Changes by others show here once the connection is back.' });
+    // typed before the right to edit went
+    expect(syncLabel({ ...base, connected: false, pending: true }, true).title).toMatch(/^The server has your latest edits and is saving them\. Changes/);
+  });
+});
+
+describe('the status line as a button', () => {
+  const html = (s: Partial<SyncState>, onExplain: (() => void) | undefined = () => {}) => renderToStaticMarkup(createElement(SyncStatus, { state: { ...base, ...s }, onExplain }));
+  it('is one wherever edits are not saved, and only there', () => {
+    for (const s of [{ connected: false, atRisk: true }, { connected: false, unsynced: true, stale: true }, { unstored: true }, { unsynced: true, refused: true }]) {
+      expect(html(s)).toMatch(/<button[^>]*>.*ot saved/);
+    }
+    for (const s of [{}, { connected: false }, { unsynced: true, stale: true }]) expect(html(s)).not.toContain('<button');
   });
 });
 

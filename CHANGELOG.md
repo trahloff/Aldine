@@ -67,6 +67,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   and nobody else can see when you last looked. It needs accounts. Assistants ask the same with the new
   read-only tool `changes_since`
   ([docs/SINCE_LAST_VISIT.md](docs/SINCE_LAST_VISIT.md)).
+- Deleting your account no longer deletes what you wrote with others. A project
+  that someone else can edit goes on, and the first person on its share list
+  who can edit becomes the owner, or whoever came in first through a link that
+  allows editing. **Delete account** shows the new owner of each project
+  before you confirm, and names projects that anyone who has their address can
+  still edit. The new owner gets an email. Projects nobody else can
+  edit, and those in your trash, are deleted as before. Administrators can
+  choose the same for an account they delete
+  ([deploy/README.md](deploy/README.md#what-people-do-themselves)).
+- When an administrator gives a deleted account's projects to another account,
+  the git tokens stored on them are removed, like the Zotero links.
 - Home says what is new in a paper's comments since you last looked, for
   example "2 new comments, 1 open question", so a co-author's comment that
   mentions nobody is no longer missed. The line opens the paper on those
@@ -297,10 +308,16 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   stop counting, so take the line out if you want to keep them. The runner's
   overlay passes on its limits too, and a test keeps the docs, the code and the
   compose files together.
+- Answered invitations no longer keep the email address of a deleted account.
+  Those left by earlier deletions are dropped at the next start.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
 - The note over the PDF no longer tells a guest that it is being typeset again
   or which key to press.
+- Marking words in the PDF while a typeset ends no longer jumps the selection
+  to the top of the page, so **Comment** no longer takes the wrong words. The
+  new pages wait until you let go of the button, and the words stay selected
+  if they read the same there.
 - A right click in the PDF no longer makes **Comment** forget the words you
   selected there.
 - **Show**, after you add a comment or a suggestion with the sidebar closed,
@@ -313,6 +330,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   list says which places stay and why, and opens them.
 - An assistant's edit above the part you are reading no longer moves the text
   under your eyes, in source and in Visual.
+- After the typesetting service was stopped in the middle of a run, the note
+  over the PDF no longer calls the pages of that run the last successful
+  typeset. It says they are from an earlier one.
+- On a phone the note over an old PDF names the **Typeset** button instead of a
+  key.
+- Links in the source are easier to read on the line you are on in the dark
+  theme, and so are comments you have selected.
+- In Visual, Backspace and Delete no longer take hidden markup, such as the
+  start of a heading, when a slow computer had not finished reading the last
+  edit.
+- In Visual, the focus stays in a table after you add a row or column by
+  keyboard on a slow computer.
 - In **Rename**, `/name` moves a file to the top level and a name with a slash
   at the end moves it into that folder. Before, `/name` closed the field and
   did nothing.
@@ -349,6 +378,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - The question whether to download edits that could not be saved no longer has
   a button in focus when it opens: a space or Enter meant for the text answered
   it. Press Tab to reach its buttons.
+- On a Mac, a file whose name has more than 255 bytes but not more than 255
+  letters, such as a long name with umlauts, opens.
+- When the latest edits to a file cannot be saved to the project history,
+  deleting the file asks first. It went at once, and **Undo** brought back an
+  older text. Over the API, a deletion that loses unsaved edits says so in its
+  answer (`warning` and `reason`).
+- A project whose deletion for good stopped halfway no longer keeps text that
+  could not be saved in the server's memory until a restart.
+- Renaming a file or folder to a place inside a file, a folder into itself
+  written in other capitals, or to a name too long for the server's disk is
+  refused with the reason. It answered "Internal server error", and could
+  leave an empty folder.
 - Text typed while the server's disk is full, or its folders are read-only, is
   no longer lost. The editor said "Saved" although nothing could be written,
   and closing the last tab threw the text away, even after there was room
@@ -404,6 +445,33 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   of a typeset that had errors. The preview now says when its pages come from
   one and that text or figures may be missing, also to someone who only opens
   the project.
+- After **Reopen** the list of comments scrolls to the card, which moves back
+  among the open ones. The focus could be on a card off the screen.
+- Accept no longer leaves a reply behind. With text in the reply box the button
+  says **Reply and accept**: the reply goes first, and if it cannot be saved
+  the suggestion stays open. So does one that was rewritten since you saw it.
+  Accept on a suggestion's card in the text says so
+  when a reply to it is not sent.
+- Redo works after an undo of an accepted suggestion that went through only
+  with **Try again**.
+- **Not saved** stays when the server's disk is full and you lose the right to
+  edit at the same moment. It went away although your last edits were only in
+  the server's memory.
+- On a phone, press **Maybe not saved** or **Not saved** in the line over the
+  text to read what happened and what to do. The explanation was only in a tip
+  that a phone does not show. It goes away once it is no longer true.
+- Someone who can only view a project is no longer told that their edits will
+  be saved while the connection is gone. The tip says when changes by others
+  show again.
+- The message about a file you renamed or deleted yourself says "in another
+  window or on another device". It named only the window, also when you did it
+  on another computer.
+- When someone deletes a file you have open in another tab of the editor, a
+  message says who deleted which file. The tab closed without a word.
+- A link to a file that was renamed or moved since opens the file under its new
+  name. It said that the file is not in the project. A link to a deleted file
+  says who deleted it, and no longer opens another file of the same name in a
+  different folder.
 - A typeset that ends without a PDF, for example because of a misspelt `\input`
   file, no longer takes the last PDF away from people who open or reload the
   project. They see it, marked as an earlier one, with the error beside it. With
