@@ -162,29 +162,39 @@ for (const [how, here] of [['password', false], ['password', true], ['sso', fals
 }
 
 // ---- between a trial run and the last one ----
-{
-  const L = lab('between');
+const pgUrl = process.env.TEST_DATABASE_URL;
+const pgName = `overleaf_odd_${crypto.randomBytes(4).toString('hex')}`;
+async function admin(sql) {
+  const c = new (await import('pg')).default.Client({ connectionString: pgUrl });
+  await c.connect();
+  try { await c.query(sql); } finally { await c.end(); }
+}
+if (pgUrl) await admin(`CREATE DATABASE ${pgName}`);
+for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
+  const L = lab(`between-${kind}`, kind === 'json' ? { ALDINE_DATASTORE: 'json' } : kind === 'postgres' ? { DATABASE_URL: Object.assign(new URL(pgUrl), { pathname: `/${pgName}` }).href } : {});
+  const move = () => L.run('move', ...(kind === 'json' ? ['--app-stopped'] : []));
   const [a, b, c, d] = ['ada', 'ben', 'cyd', 'dan'].map((n) => L.o.user(`${n}@example.org`, n, 'X'));
   const P = L.o.project(a, 'Secret', { docs: { 'main.tex': 'x' }, more: { collaberator_refs: [oid(b), oid(c)], publicAccesLevel: 'tokenBased', tokens: { readAndWrite: '1234567890abcdef' }, tokenAccessReadAndWrite_refs: [oid(d)] } });
   const Q = L.o.project(a, 'Deleted later', { docs: { 'main.tex': 'x' } });
   L.o.dump();
-  eq(L.run('move').code, 0, 'the trial run');
+  eq(move().code, 0, `${kind}: the trial run`);
   L.o.db.users = L.o.db.users.filter((u) => { if (u._id.hex !== b && u._id.hex !== d) return true; L.o.db.deletedUsers.push({ _id: newOid(), deleterData: { deletedUserId: u._id }, user: u }); return false; });
   L.o.db.users.find((u) => u._id.hex === c).suspended = true;
   P.project.collaberator_refs = [oid(c)];
   P.project.tokenAccessReadAndWrite_refs = [];
   L.o.db.projects = L.o.db.projects.filter((p) => p !== Q.project);
   L.o.dump();
-  const r = L.run('move');
-  eq(r.code, 0, `the last run: ${r.all}`);
-  check(/ben X \(ben@example\.org\) was deleted/.test(r.out) && /cyd X .* was suspended/.test(r.out), `who lost their account is named: ${r.out}`);
-  check(new RegExp(`1 project is not in Overleaf any more and still here: “Deleted later” \\(${L.state(Q.id).id}\\)`).test(r.out), `and what was deleted there: ${r.out}`);
+  const r = move();
+  eq(r.code, 0, `${kind}: the last run: ${r.all}`);
+  check(/ben X \(ben@example\.org\) was deleted/.test(r.out) && /cyd X .* was suspended/.test(r.out), `${kind}: who lost their account is named: ${r.out}`);
+  check(new RegExp(`1 project is not in Overleaf any more and still here: “Deleted later” \\(${L.state(Q.id).id}\\)`).test(r.out), `${kind}: and what was deleted there: ${r.out}`);
   const now = L.ask(`const m = await db().readMeta('${L.state(P.id).id}'); return { shut: (await db().listUsers()).filter((u) => u.disabledAt).map((u) => u.email).sort(), who: m.share.collaborators, link: m.share.links[0].members ?? [] };`);
-  eq(now, { shut: ['ben@example.org', 'cyd@example.org', 'dan@example.org'], who: ['cyd@example.org'], link: [] }, 'rights that Overleaf took away are gone here');
+  eq(now, { shut: ['ben@example.org', 'cyd@example.org', 'dan@example.org'], who: ['cyd@example.org'], link: [] }, `${kind}: rights that Overleaf took away are gone here`);
   const enabled = L.ask(`const u = await db().findUserByEmail('cyd@example.org'); await auth.enableAccount(u.id); return true;`);
-  L.run('move');
-  eq([enabled, L.ask(`return !!(await db().findUserByEmail('cyd@example.org')).disabledAt`)], [true, false], 'an account an administrator opened again stays open');
+  move();
+  eq([enabled, L.ask(`return !!(await db().findUserByEmail('cyd@example.org')).disabledAt`)], [true, false], `${kind}: an account an administrator opened again stays open`);
 }
+if (pgUrl) await admin(`DROP DATABASE ${pgName}`);
 
 // ---- more people behind a link than a link here lists ----
 {
