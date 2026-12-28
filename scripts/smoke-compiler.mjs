@@ -7,12 +7,13 @@
 //
 // Checks: /health answers with a real TeX Live and a biber that can run; a
 // biblatex document typesets through biber to a two-page PDF with its
-// citation resolved; a plain pdfLaTeX document typesets to a PDF; no document
-// reads, lists or writes another project's files (smoke-confinement.mjs),
-// which needs a kernel with Landlock: SMOKE_CONFINEMENT=0 leaves that out.
+// citation resolved; a plain pdfLaTeX document typesets to a PDF; theorems that
+// share a counter typeset without an error, and \cref names theorems, in every
+// engine; no document reads, lists or writes another project's files
+// (smoke-confinement.mjs), which needs a kernel with Landlock: SMOKE_CONFINEMENT=0 leaves that out.
 import fs from 'node:fs';
 import path from 'node:path';
-import { biblatexMain, biblatexRefs, plainMain, UNRESOLVED_CITATION, pagesWritten, fetchWithTimeout } from './smoke-documents.mjs';
+import { biblatexMain, biblatexRefs, plainMain, theoremsMain, THEOREM_NUMBERS, crefMain, CREF_BY_HAND, MISSING_CREF_NAME, UNRESOLVED_CITATION, pagesWritten, fetchWithTimeout } from './smoke-documents.mjs';
 import { attacks, ordinary, SECRETS, victimFiles } from './smoke-confinement.mjs';
 
 const COMPILER = (process.env.COMPILER_URL || 'http://compiler:4020').replace(/\/$/, '');
@@ -91,6 +92,15 @@ const plain = await typeset('plain', { 'main.tex': plainMain });
 const plainPages = pagesWritten(plain.log);
 if (plainPages < 1) fail('plain: the log reports no pages written', plain.trail);
 ok(`plain pdfLaTeX: ${plain.pdf.length} bytes, ${plainPages} page(s), ${plain.result.durationMs} ms`);
+
+for (const engine of ['pdf', 'xelatex', 'lualatex']) {
+  const theorems = await typeset(`theorems-${engine}`, { 'main.tex': theoremsMain }, engine);
+  if (!theorems.log.includes(THEOREM_NUMBERS)) fail(`theorems (${engine}): the log does not have "${THEOREM_NUMBERS}"`, theorems.trail);
+  ok(`thmtools, shared counter (${engine}): ${theorems.pdf.length} bytes, ${theorems.result.durationMs} ms`);
+  const names = await typeset(`cref-${engine}`, { 'main.tex': crefMain }, engine);
+  if (MISSING_CREF_NAME.test(names.log) || !names.log.includes(CREF_BY_HAND)) fail(`cref (${engine}): a theorem has no name, or not the one set by hand`, names.trail);
+  ok(`cleveref, theorem names (${engine}): ${names.pdf.length} bytes, ${names.result.durationMs} ms`);
+}
 
 if (process.env.SMOKE_CONFINEMENT !== '0') {
   if (health.sandbox?.available !== true) fail(`/health: typesets are not confined: ${JSON.stringify(health.sandbox)}`);
