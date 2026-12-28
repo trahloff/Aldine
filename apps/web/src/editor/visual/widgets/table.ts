@@ -550,7 +550,7 @@ function applyEdit(view: EditorView, at: number, edit: TableEdit, open = false) 
   view.dispatch({ changes: edit.changes.map((c) => ({ from: at + c.from, to: at + c.to, insert: c.insert })), userEvent: 'input.visual' });
   boundary();
   focusGrid(view, at, edit.focus.r, edit.focus.g, open);
-  // The grid may be drawn anew a frame later (the synced edit, a measure),
+  // The grid may be drawn anew some frames later (the synced edit, a measure, a parse that took long),
   // taking the focused cell with it: the focus then goes to the new grid's
   // cell, so the table keeps its tools, on a touch screen too, where they show
   // only while a cell has focus. Only focus that went nowhere is put back, and
@@ -559,10 +559,10 @@ function applyEdit(view: EditorView, at: number, edit: TableEdit, open = false) 
   if (!open) keepGridFocus(view, at, edit.focus.r, edit.focus.g);
 }
 
-const KEEP_FOCUS_FRAMES = 3;
+const KEEP_FOCUS_MS = 1000;
 
 function keepGridFocus(view: EditorView, at: number, r: number, g: number) {
-  let frames = KEEP_FOCUS_FRAMES;
+  const until = performance.now() + KEEP_FOCUS_MS;
   let done = false;
   const stop = () => { done = true; };
   window.addEventListener('pointerdown', stop, { capture: true, once: true });
@@ -577,7 +577,7 @@ function keepGridFocus(view: EditorView, at: number, r: number, g: number) {
     if (!focused || focused === document.body || !focused.isConnected) {
       if (tableDomAt(view, at)) focusGrid(view, at, r, g, false);
     }
-    if (frames-- > 0) requestAnimationFrame(keep);
+    if (performance.now() < until) requestAnimationFrame(keep);
     else end();
   };
   requestAnimationFrame(keep);

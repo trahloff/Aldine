@@ -1401,6 +1401,36 @@ test.describe('visual editor: widgets, formulas and keys', () => {
     }
   });
 
+  /** The grid has been the same element for half a second. */
+  const gridSettled = (page: import('@playwright/test').Page) => page.waitForFunction(() => {
+    const w = window as unknown as { grid?: { el: Element | null; since: number } };
+    const el = document.querySelector('[data-testid="vis-table"]');
+    if (!w.grid || w.grid.el !== el) w.grid = { el, since: performance.now() };
+    return !!el && performance.now() - w.grid.since > 500;
+  });
+
+  test('the focus stays in the table when a slow computer draws it anew late', async ({ page, request }) => {
+    const id = await seedDoc(request, 'Visual Table Late', TABLE_DOC);
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      await page.getByTestId('vis-table-addrow').focus();
+      const focused = await page.evaluate(async () => {
+        const frames = async (n: number) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
+        const { view } = (document.querySelector('.cm-content') as unknown as { cmTile: { root: { view: { state: { doc: { toString(): string } }; dispatch(s: unknown): void } } } }).cmTile.root;
+        document.querySelector<HTMLElement>('[data-testid="vis-table-addrow"]')!.click();
+        await frames(8);
+        const before = document.querySelector('[data-testid="vis-table"]');
+        view.dispatch({ changes: { from: view.state.doc.toString().indexOf('c & d'), insert: 'c' } });
+        await frames(4);
+        return { anew: before !== document.querySelector('[data-testid="vis-table"]'), on: document.activeElement?.tagName, row: document.activeElement?.closest('tr')?.rowIndex };
+      });
+      expect(focused).toEqual({ anew: true, on: 'TD', row: 2 });
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('the table grid works from the keyboard (VIS-18)', async ({ page, request }) => {
     const id = await seedDoc(request, 'Visual Table Keys', TABLE_DOC);
     try {
@@ -1410,9 +1440,12 @@ test.describe('visual editor: widgets, formulas and keys', () => {
       await page.keyboard.press('Enter');
       let expected = TABLE_DOC.replace('c & d \\\\\n', 'c & d \\\\\n&  \\\\\n');
       await expectStored(request, id, expected);
+      // the grid can be drawn anew some frames after the edit, which takes a button focused before it along
+      await gridSettled(page);
       await page.getByTestId('vis-table-addcol').focus();
       await page.keyboard.press('Space');
       await expect.poll(() => stored(request, id), { timeout: 20_000 }).toContain('\\begin{tabular}{lll}');
+      await gridSettled(page);
       expected = await stored(request, id);
       expect(expected).toContain('a & b &  \\\\\nc & d &  \\\\\n&   & \\\\\n\\end{tabular}');
 
