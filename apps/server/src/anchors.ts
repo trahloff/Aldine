@@ -238,6 +238,9 @@ function isQuote(text: string, a: Anchor, i: number): boolean {
 /** Whether the shorter of two texts is the end (or the start) of the other. */
 const alike = (a: string, b: string, ends: boolean): boolean => (a.length > b.length ? alike(b, a, ends) : ends ? b.endsWith(a) : b.startsWith(a));
 
+/** Whether `known`, a stretch of the old text that may be cut off, starts (or ends) with `now`, as far as it is known. */
+const reads = (known: string, now: string, cut: boolean, ends: boolean): boolean => (cut || known.length >= now.length) && alike(known, now, ends);
+
 interface Spot { from: number; to: number; has: boolean; score: number }
 
 /** Every place that may be the commented one: where the quote is, and, unless `quoted`, where the text around it is without it. */
@@ -420,16 +423,20 @@ function sameRow(text: string, a: Anchor, at: number, [above, below]: [number, n
   // what stood around them has to be known, or to be the file's edge
   if (top < 0 || bottom > old.length || (!top && before.length === CONTEXT) || (bottom === old.length && after.length === CONTEXT)) return false;
   const copies: string[] = [text.slice(nowStart, nowEnd)];
+  /** Where each row below ends and each above starts, the nearest first. */
+  const ends = [nowEnd], starts = [nowStart];
   let up = nowStart, down = nowEnd;
   for (let n = 0; n < above; n++) {
     const was = up;
     for (let r = 0; r < rows; r++) { if (!up) return false; up = text.lastIndexOf('\n', up - 2) + 1; }
     copies.push(text.slice(up, was - 1));
+    starts.push(up);
   }
   for (let n = 0; n < below; n++) {
     const was = down;
     for (let r = 0; r < rows; r++) { if (down >= text.length) return false; const nl = text.indexOf('\n', down + 1); down = nl === -1 ? text.length : nl; }
     copies.push(text.slice(was + 1, down));
+    ends.push(down);
   }
   if (top > 0 !== up > 0 || bottom < old.length !== down < text.length) return false;
   // text typed at the edge of the commented lines may stand on the line beside them
@@ -437,6 +444,11 @@ function sameRow(text: string, a: Anchor, at: number, [above, below]: [number, n
   const under = old.slice(bottom + 1, (old.indexOf('\n', bottom + 1) + 1 || old.length + 1) - 1);
   const nowOver = up > 0 ? text.slice(up > 1 ? text.lastIndexOf('\n', up - 2) + 1 : 0, up - 1) : '';
   const nowUnder = text.slice(down + 1, (text.indexOf('\n', down + 1) + 1 || text.length + 1) - 1);
+  // Where rows went, what stood past them moved up to them, and reads as rows that were changed.
+  const past = old.slice(bottom), ahead = old.slice(0, top);
+  const nowPast = down + 1 + nowUnder.length, nowBefore = up - 1 - nowOver.length;
+  if (bottom < old.length && ends.slice(0, -1).some((i) => reads(past, text.slice(i, nowPast), after.length === CONTEXT, false))) return false;
+  if (top > 0 && starts.slice(0, -1).some((i) => reads(ahead, text.slice(nowBefore, i), before.length === CONTEXT, true))) return false;
   const beside = (then: string, now: string, meets: boolean) => then === now || (!!then.trim() && meets);
   return beside(over, nowOver, nowOver.startsWith(over)) && beside(under, nowUnder, nowUnder.endsWith(under)) && copies.every((c) => isEdited(lines, c, false));
 }
