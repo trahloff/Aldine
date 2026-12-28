@@ -1516,8 +1516,35 @@ test.describe('visual editor: widgets, formulas and keys', () => {
           await frames(6);
           return { pressed, scrolled: before > 600, moved: Math.abs(view.scrollDOM.scrollTop - before) > 60, on: document.activeElement?.tagName };
         }, byWheel);
-        expect.soft(at, byWheel ? 'scrolled by the person' : 'scrolled otherwise').toEqual({ pressed: 'TD', scrolled: true, moved: false, on: 'TD' });
+        expect.soft(at, byWheel ? 'scrolled by the person' : 'scrolled otherwise').toEqual({ pressed: 'TD', scrolled: true, moved: false, on: byWheel ? 'BODY' : 'TD' });
       }
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
+  test('after a scroll by wheel a key replaces no cell of a table someone else has changed meanwhile', async ({ page, request }) => {
+    const doc = TABLE_DOC + 'A line of text.\n\n'.repeat(80);
+    const id = await seedDoc(request, 'Visual Table Wheel', doc);
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      const cell = page.getByTestId('vis-table').locator('td', { hasText: /^c$/ });
+      await cell.focus();
+      await page.locator('.cm-scroller').hover();
+      await page.mouse.wheel(0, 60);
+      await expect.poll(() => page.locator('.cm-scroller').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await expect(cell).toBeFocused();
+      const expected = doc.replace('a & b \\\\\n', 'a & b \\\\\nx & y \\\\\n');
+      await page.evaluate(() => {
+        const { view } = (document.querySelector('.cm-content') as unknown as { cmTile: { root: { view: { state: { doc: { toString(): string } }; dispatch(s: unknown): void } } } }).cmTile.root;
+        view.dispatch({ changes: { from: view.state.doc.toString().indexOf('c & d'), insert: 'x & y \\\\\n' } });
+      });
+      await expect(page.getByTestId('vis-table').locator('tr')).toHaveCount(3);
+      await page.keyboard.press('Z');
+      await expect(page.getByTestId('vis-table-cell-input')).toHaveCount(0);
+      await expect(page.getByTestId('vis-table').locator('td')).toHaveText(['a', 'b', 'x', 'y', 'c', 'd']);
+      await expectStored(request, id, expected);
     } finally {
       await cleanup(request, id);
     }

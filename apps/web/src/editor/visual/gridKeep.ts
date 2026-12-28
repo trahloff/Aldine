@@ -5,8 +5,8 @@ import { atomicField } from './atomicField';
 import { widgetPos } from './positions';
 import { TableWidget, findCell, gridWidget, tableDomAt } from './widgets/table';
 
-/** The cell the person came to: what it is known by (see identity), and its slot, following every edit since. */
-interface FocusedCell { reads: string; slot: { from: number; to: number }; slotHadText: boolean }
+/** The cell the person came to: its column and how its row reads (see rowReads), and its slot, following every edit since. */
+interface FocusedCell { c: number; row: string; slot: { from: number; to: number }; slotHadText: boolean }
 
 /** What has focus in a grid, and where that is once the update at hand is drawn. */
 interface Held {
@@ -23,10 +23,9 @@ interface Held {
 
 const nowhere = (el: Element | null) => !el || el === document.body;
 
-/** A cell's text; an empty one is like its neighbours, so its place in a row that reads the same tells it. */
-function identity({ model, source }: TableWidget, r: number, c: number): string {
+function rowReads({ model, source }: TableWidget, r: number): string {
   const row = model.rows[r];
-  return row[c].text || `${c} ${source.slice(row[0].slot[0], row[row.length - 1].slot[1])}`;
+  return source.slice(row[0].slot[0], row[row.length - 1].slot[1]).trim();
 }
 
 function focusedCell(el: HTMLElement, wrap: HTMLElement, was: number): FocusedCell | null {
@@ -34,7 +33,7 @@ function focusedCell(el: HTMLElement, wrap: HTMLElement, was: number): FocusedCe
   if (!widget || !(el instanceof HTMLTableCellElement)) return null;
   const r = Number(el.dataset.r);
   const cell = widget.model.rows[r]?.[el.cellIndex];
-  return cell ? { reads: identity(widget, r, el.cellIndex), slot: { from: was + cell.slot[0], to: was + cell.slot[1] }, slotHadText: cell.slot[1] > cell.slot[0] } : null;
+  return cell ? { c: el.cellIndex, row: rowReads(widget, r), slot: { from: was + cell.slot[0], to: was + cell.slot[1] }, slotHadText: cell.slot[1] > cell.slot[0] } : null;
 }
 
 function follow(cell: FocusedCell, changes: ChangeDesc): FocusedCell {
@@ -44,15 +43,15 @@ function follow(cell: FocusedCell, changes: ChangeDesc): FocusedCell {
 
 /**
  * `held`'s counterpart in the grid that now stands for its table. The next
- * key replaces a focused cell's text, so a cell counts only while it reads as
- * it did: a row someone else is still typing above it runs into it until its
- * `\\`, and what they write in the cell itself is theirs.
+ * key replaces a focused cell's text, so a cell counts only while its row
+ * reads as it did, like focusRow's: what someone else writes in it is theirs,
+ * and a row still being typed above runs into it until its `\\`.
  */
 function counterpart(wrap: HTMLElement, { el, at, cell }: Held): HTMLElement | null {
   if (!cell) return el.dataset.testid ? wrap.querySelector<HTMLElement>(`button[data-testid="${el.dataset.testid}"]`) : null;
   const widget = gridWidget(wrap);
   const hit = widget && findCell(widget.model, at, cell);
-  return hit && identity(widget, hit.r, hit.c) === cell.reads ? wrap.querySelectorAll<HTMLElement>('td')[hit.index] ?? null : null;
+  return hit && hit.c === cell.c && rowReads(widget, hit.r) === cell.row ? wrap.querySelectorAll<HTMLElement>('td')[hit.index] ?? null : null;
 }
 
 /**
@@ -67,8 +66,13 @@ function counterpart(wrap: HTMLElement, { el, at, cell }: Held): HTMLElement | n
  */
 export const gridKeeper = ViewPlugin.define((view: EditorView) => {
   let held: Held | null = null;
+  /** What had the focus when the person last scrolled: it may be out of sight since, so a new grid does not get it back. */
+  let scrolledFrom: Element | null = null;
   const pressed = () => { if (held?.lost) held = null; };
-  for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, pressed, true);
+  const scrolled = () => { pressed(); scrolledFrom = document.activeElement; };
+  const focused = () => { scrolledFrom = null; };
+  const listeners = { pointerdown: pressed, keydown: pressed, wheel: scrolled, touchmove: scrolled, focusin: focused };
+  for (const [type, fn] of Object.entries(listeners)) window.addEventListener(type, fn, { capture: true, passive: true });
   return {
     // runs before the DOM changes: the grids still stand where they did
     update(u) {
@@ -96,16 +100,18 @@ export const gridKeeper = ViewPlugin.define((view: EditorView) => {
       if (!held || !nowhere(document.activeElement)) return;
       if (!held.el.isConnected || widgetPos(view, held.wrap) !== held.at) {
         // an open cell's field that is gone is taken over by the new grid (adopt)
-        const wrap = held.selection ? null : tableDomAt(view, held.at);
+        const wrap = held.selection || held.el === scrolledFrom ? null : tableDomAt(view, held.at);
         const el = wrap && counterpart(wrap, held);
-        if (!el) { held.lost = true; return; }
+        if (!el) { held.lost = held.el !== scrolledFrom; return; }
         held = { ...held, el, wrap, lost: false };
       }
+      const from = scrolledFrom;
       held.el.focus({ preventScroll: true });
+      scrolledFrom = from;
       if (held.selection && held.el instanceof HTMLInputElement) held.el.setSelectionRange(...held.selection);
     },
     destroy() {
-      for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, pressed, true);
+      for (const [type, fn] of Object.entries(listeners)) window.removeEventListener(type, fn, { capture: true });
     },
   };
 });
