@@ -125,7 +125,14 @@ export async function back(o: BackOptions): Promise<BackResult> {
       await others(m, left);
       const comments = await withPlaces(m.id, await db().loadComments(m.id));
       talk(comments, left);
-      for (const c of comments) for (const x of [c, ...c.replies]) words.push([who, m.name, c.decision?.project ? '' : c.file, 'at' in c && c.at ? c.at.line : '', clip(c.anchor.quote ?? '', 200), x.author, x.createdAt, x !== c ? 'reply' : c.decision ? 'decision' : c.tracked ? 'tracked change' : c.suggestion !== undefined ? 'suggestion' : 'comment', c.resolved ? 'resolved' : 'open', x === c && c.suggestion !== undefined ? `${c.body} → ${c.suggestion || '(delete)'}` : x.body, m.id]);
+      for (const c of comments) {
+        const kind = c.decision ? 'decision' : c.tracked ? 'tracked change' : c.suggestion !== undefined ? 'suggestion' : 'comment';
+        const where = [who, m.name, c.decision?.project ? '' : c.file, 'at' in c && c.at ? c.at.line : '', clip(c.anchor.quote ?? '', 200)];
+        for (const x of [c, ...c.replies]) {
+          words.push([...where, x.author, x.createdAt, x === c ? kind : 'reply', c.resolved ? 'resolved' : 'open',
+            x === c && c.suggestion !== undefined ? `${c.body} → ${c.suggestion || '(delete)'}` : x.body, m.id]);
+        }
+      }
       const share = (m.share?.collaborators ?? []).map((e) => `${e} (${m.share?.roles?.[e] ?? 'edit'})`);
       rows.push([who, m.name, to, kind, (z.bytes / 1e6).toFixed(1), z.files, m.rootFile, COMPILER[m.engine ?? 'pdf'] ?? m.engine, share.join('; '), z.check.join(' '), s?.overleafId ?? '', m.id]);
       result.projects++;

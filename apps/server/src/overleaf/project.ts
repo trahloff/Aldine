@@ -113,7 +113,11 @@ export function readProject(source: OverleafSource, id: string, people: People):
   const give = (list: unknown, role: ShareRole) => {
     for (const u of ids(list)) {
       if (u === owner) continue;
-      if (!people.usable(u)) { note('missing', `${people.person(u).name} could ${role === 'edit' ? 'edit' : role === 'review' ? 'review' : 'view'} the project and has no account that can be used here${people.accounts.get(u)?.note ? `: ${people.accounts.get(u)!.note}` : '.'}`); continue; }
+      if (!people.usable(u)) {
+        const why = people.accounts.get(u)?.note;
+        note('missing', `${people.person(u).name} could ${role} the project and has no account that can be used here${why ? `: ${why}` : '.'}`);
+        continue;
+      }
       const had = members.get(u);
       if (!had || rank[role] > rank[had]) members.set(u, role);
     }
@@ -239,7 +243,10 @@ export async function writeHistory(source: OverleafSource, p: Project, people: P
     const name = tagName(l.text, opts.takenTags);
     await sink.tag(name, ident(people, l.userId || null), time(l.at) ?? 0, `${l.text}\n\nOverleaf-version: ${l.version}\n`);
     counts.labels++;
-    if (name !== l.text) p.kept.push({ what: 'A version label\'s full text', why: `It is called “${name}” here: git allows no spaces and some signs in such a name. The full text is stored with it.`, by: people.person(l.userId).name, at: l.at, text: l.text });
+    if (name !== l.text) {
+      const why = `It is called “${name}” here: git allows no spaces and some signs in such a name, and some names are taken. The full text is stored with it.`;
+      p.kept.push({ what: 'A version label\'s full text', why, by: people.person(l.userId).name, at: l.at, text: l.text });
+    }
     if (!exact) p.notes.push({ kind: 'changed', text: `The version label “${l.text}” stands on the newest version: Overleaf's history does not reach the version it was put on.` });
   };
   let result: ReplayResult | null = null;

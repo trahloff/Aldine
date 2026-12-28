@@ -12,7 +12,10 @@ import { blobHash, type OverleafSource } from './source.js';
 
 /** Both sides counted again, each from where it is stored now. */
 
-export const WHAT = ['Files', 'Versions', 'Version labels', 'Owner', 'People with access', 'Share links', 'Listed for people who came by a link', 'Open invitations', 'Comments', 'Messages in comments', 'Tracked changes', 'Tags', 'Archived for'] as const;
+export const WHAT = [
+  'Files', 'Versions', 'Version labels', 'Owner', 'People with access', 'Share links', 'Listed for people who came by a link', 'Open invitations',
+  'Comments', 'Messages in comments', 'Tracked changes', 'Tags', 'Archived for',
+] as const;
 export interface Row { what: (typeof WHAT)[number]; overleaf: number; aldine: number; differ: string[] }
 export interface Compared { rows: Row[]; /** Somebody has changed the project here since. */ worked: boolean }
 

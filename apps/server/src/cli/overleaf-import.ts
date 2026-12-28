@@ -118,7 +118,11 @@ try {
   const chosen = source.projectIds().filter((id) => !values.without?.includes(id)).filter((id) => !some || values.project?.includes(id) || owners.has(source.users.get(String(source.project(id).owner_ref))?.email ?? ''));
   say(`${[...source.users.values()].filter((u) => !u.deleted).length} accounts, ${chosen.length} projects to look at.`);
   const run = await import('../overleaf/run.js');
-  const ctx = { source, chosen, some, historyLost: !!values['history-lost'], signIn: signIn === 'password' ? 'password' as const : 'sso' as const, provider: PROVIDERS[signIn], report: values.report, orphansTo: values['orphans-to']?.trim().toLowerCase(), stopped: !!values['app-stopped'], reserve, work, say, stopping: () => stopping, began, ago, duration, size };
+  const ctx = {
+    source, chosen, some, historyLost: !!values['history-lost'], signIn: signIn === 'password' ? 'password' as const : 'sso' as const, provider: PROVIDERS[signIn],
+    report: values.report, orphansTo: values['orphans-to']?.trim().toLowerCase(), stopped: !!values['app-stopped'],
+    reserve, work, say, stopping: () => stopping, began, ago, duration, size,
+  };
   if (command === 'plan') exitCode = await run.plan(ctx, kind, metaRoot ?? null);
   else {
     const { initDb, closeDb } = await import('../db/index.js');

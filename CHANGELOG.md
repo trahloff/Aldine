@@ -13,11 +13,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   tracked changes. A dry run says what would move, what cannot, how long it
   takes and how much disk it needs. The move goes on after a crash, a second
   run brings only what is new, and at the end both sides are compared in a
-  report. A tracked change from Overleaf has two buttons in Comments and on its
-  card in the text: **Keep** leaves the text as it is, **Undo** takes the
-  change back. The undo key takes either of them back. Overleaf is only read. Passwords do not come over; people sign in
-  with your sign-on or set a new one. A second command writes every project as a ZIP
-  that Overleaf takes by upload, with lists of what does not go back
+  report. A tracked change from Overleaf has two buttons in Comments and on
+  its card in the text: **Keep** leaves the text as it is, **Undo** takes the
+  change back. The undo key takes either of them back. Overleaf is only read.
+  Passwords do not come over; people sign in with your sign-on or set a new
+  one. A second command writes every project as a ZIP that Overleaf takes by
+  upload, with lists of what does not go back
   ([docs/OVERLEAF_MOVE.md](docs/OVERLEAF_MOVE.md)).
 - Undo an accepted suggestion: the undo key right after **Accept** takes the
   suggestion back out of the text and opens its thread again, also in a file

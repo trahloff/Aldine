@@ -208,13 +208,18 @@ export async function replay(source: OverleafSource, historyId: string, opts: Re
       if (version > opts.after || (version === 0 && opts.after < 0)) {
         // The history begins with files in it: an import from before there was a history.
         if (now.size && c === chunks[0]) {
-          await commit({ first: version, last: version, at: time(history.snapshot?.timestamp) ?? time(changes[0]?.timestamp) ?? 0, authors: [], origin: null, edited: new Set(), added: new Set(now.keys()), removed: new Set(), renamed: [], labels: labels.splice(0, labels.findIndex((l) => l.version > version) + 1 || labels.length) }, tree);
+          const mine = labels.findIndex((l) => l.version > version);
+          await commit({
+            first: version, last: version, at: time(history.snapshot?.timestamp) ?? time(changes[0]?.timestamp) ?? 0, authors: [], origin: null,
+            edited: new Set(), added: new Set(now.keys()), removed: new Set(), renamed: [], labels: labels.splice(0, mine < 0 ? labels.length : mine),
+          }, tree);
         }
       }
       for (const change of changes) {
         await breathe();
         const at = time(change.timestamp) ?? begun;
-        const authors: Array<string | null> = (Array.isArray(change.v2Authors) && change.v2Authors.length ? change.v2Authors : Array.isArray(change.authors) ? change.authors : []).map((a: unknown) => (a === null || a === 0 ? null : String(a)));
+        const listed: unknown[] = [change.v2Authors, change.authors].find((l) => Array.isArray(l) && l.length) ?? [];
+        const authors = listed.map((a) => (a === null || a === 0 ? null : String(a)));
         const o = origin(change);
         const mine = version + 1 > opts.after;
         if (mine) {

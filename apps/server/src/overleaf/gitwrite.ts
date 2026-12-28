@@ -122,7 +122,9 @@ export class HistoryWriter {
     this.last = Math.max(this.last, at);
     const message = Buffer.from(c.message, 'utf8');
     const start = this.from && !this.commits ? `from ${this.from}\n` : '';
-    await this.send(`commit ${this.ref}\nmark :${++this.mark}\nauthor ${c.author.name} <${c.author.email}> ${at} +0000\ncommitter Aldine <aldine@localhost> ${this.last} +0000\ndata ${message.length}\n`, message, `\n${start}${changes.join('')}\n`);
+    const head = `commit ${this.ref}\nmark :${++this.mark}\nauthor ${c.author.name} <${c.author.email}> ${at} +0000\n`
+      + `committer Aldine <aldine@localhost> ${this.last} +0000\ndata ${message.length}\n`;
+    await this.send(head, message, `\n${start}${changes.join('')}\n`);
     this.commits++;
     return true;
   }

@@ -129,7 +129,11 @@ export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | n
       }
       const from = performance.now();
       const p = readProject(c.source, id, people);
-      if (!people.usable(p.owner) && !orphansTo) { line.result.outcome = 'not moved'; line.result.why = `Its owner, ${people.person(p.owner).name}, has no account that can be used here. ${people.accounts.get(p.owner)?.note ?? ''}`.trim(); continue; }
+      if (!people.usable(p.owner) && !orphansTo) {
+        line.result.outcome = 'not moved';
+        line.result.why = `Its owner, ${people.person(p.owner).name}, has no account that can be used here. ${people.accounts.get(p.owner)?.note ?? ''}`.trim();
+        continue;
+      }
       const review = await p.review('main');
       const sink = writerFor(p, null);
       const history = await writeHistory(c.source, p, people, sink, { after: -1, labels: p.labels, takenTags: new Set(), continues: false });
@@ -166,11 +170,14 @@ export async function plan(c: Context, kind: DatastoreKind, metaRoot: string | n
   const seconds = sampled ? dry + moved * Math.max(0, (real - dryOfReal) / sampled) : 0;
   const bytes = rawOfSample ? (raw / rawOfSample) * disk : 0;
   const sum = (f: (l: Line) => number) => lines.filter((l) => l.result.outcome === 'moved').reduce((n, l) => n + f(l), 0);
+  const n = (o: string) => lines.filter((l) => l.result.outcome === o).length;
   const accounts = [...people.accounts.values()];
+  const history = (k: 'version' | 'commits' | 'extra' | 'labels') => sum((l) => l.result.state!.history[k]);
+  const reviewed = (k: 'comments' | 'insertions' | 'deletions') => sum((l) => l.result.state!.counts[k]);
   const summary = [
-    `${moved} of ${c.chosen.length} projects would move${lines.some((l) => l.result.outcome === 'unchanged') ? `, ${lines.filter((l) => l.result.outcome === 'unchanged').length} are here already and did not change` : ''}. ${lines.filter((l) => l.result.outcome === 'not moved').length} cannot.`,
+    `${moved} of ${c.chosen.length} projects would move${n('unchanged') ? `, ${n('unchanged')} are here already and did not change` : ''}. ${n('not moved')} cannot.`,
     `${accounts.filter((a) => a.state === 'new').length} accounts would be made, ${accounts.filter((a) => a.state === 'existing').length} are here already, ${accounts.filter((a) => a.state === 'unusable').length} cannot be used.`,
-    `${sum((l) => l.result.state!.counts.files)} files, ${sum((l) => l.result.state!.history.version)} versions as ${sum((l) => l.result.state!.history.commits + l.result.state!.history.extra)} commits, ${sum((l) => l.result.state!.history.labels)} version labels, ${sum((l) => l.result.state!.counts.comments)} comments, ${sum((l) => l.result.state!.counts.insertions + l.result.state!.counts.deletions)} tracked changes.`,
+    `${sum((l) => l.result.state!.counts.files)} files, ${history('version')} versions as ${history('commits') + history('extra')} commits, ${history('labels')} version labels, ${reviewed('comments')} comments, ${reviewed('insertions') + reviewed('deletions')} tracked changes.`,
     `It would take about ${c.duration(seconds)} and ${c.size(bytes)} of disk, judged by ${sampled} projects that were written to a temporary folder and removed.`,
     ...unfinished(lines),
     ...whose(people),
@@ -188,12 +195,19 @@ function tell(c: Context, r: Report, dir: string | null): number {
   out(r.title);
   for (const s of r.summary) out(`- ${s}`);
   const bad = r.lines.filter((l) => l.result.outcome === 'not moved');
-  const list = (head: string, lines: string[], max = 50) => { if (lines.length) { out(`\n${head}`); for (const s of lines.slice(0, max)) out(`- ${s.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')}`); if (lines.length > max) out(`- and ${lines.length - max} more`); } };
+  const list = (head: string, lines: string[], max = 50) => {
+    if (!lines.length) return;
+    out(`\n${head}`);
+    for (const s of lines.slice(0, max)) out(`- ${s.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')}`);
+    if (lines.length > max) out(`- and ${lines.length - max} more`);
+  };
   list(r.dry ? 'Cannot move:' : 'Not moved:', bad.map((l) => `“${l.name}” of ${l.owner}: ${l.result.why}`));
   list('Missing or different in a project:', r.lines.flatMap((l) => (l.result.state?.notes ?? []).filter((n) => n.kind !== 'info').map((n) => `“${l.name}”: ${n.text}`)));
   list('Is it the same person?', others(r.people).map((a) => `${a.overleaf.email}: ${a.note}`));
   list('Accounts that cannot be used:', [...r.people.accounts.values()].filter((a) => a.state === 'unusable').map((a) => `${a.overleaf.email || a.name}: ${a.note}`));
-  if (!r.dry) list('Differences between both sides:', r.lines.flatMap((l) => l.compared?.rows.filter((x) => x.differ.length).map((x) => `“${l.name}”${l.compared!.worked ? ' (changed here since)' : ''}, ${x.what.toLowerCase()}: ${x.differ[0]}${x.differ.length > 1 ? ` and ${x.differ.length - 1} more` : ''}`) ?? []));
+  const differing = (l: Line) => (l.compared?.rows.filter((x) => x.differ.length) ?? [])
+    .map((x) => `“${l.name}”${l.compared!.worked ? ' (changed here since)' : ''}, ${x.what.toLowerCase()}: ${x.differ[0]}${x.differ.length > 1 ? ` and ${x.differ.length - 1} more` : ''}`);
+  if (!r.dry) list('Differences between both sides:', r.lines.flatMap(differing));
   if (r.dry) list('What does not come over, from any project:', NEVER);
   if (dir) out(`\nReport: ${dir}`);
   return bad.length ? 3 : 0;
@@ -201,7 +215,10 @@ function tell(c: Context, r: Report, dir: string | null): number {
 
 function involved(p: Project, source: OverleafSource, orphansTo?: string): string[] {
   const raw = source.project(p.id);
-  return [p.owner, ...(orphansTo ? [orphansTo] : []), ...p.members.keys(), ...p.links.flatMap((l) => l.members), ...p.archivedBy, ...p.trashedBy, ...p.tags.keys(), ...p.invites.map((i) => i.from), ...ids(raw.pendingEditor_refs), ...source.rooms(p.id).flatMap((r) => r.messages.map((m) => m.userId))];
+  return [
+    p.owner, ...(orphansTo ? [orphansTo] : []), ...p.members.keys(), ...p.links.flatMap((l) => l.members), ...p.archivedBy, ...p.trashedBy, ...p.tags.keys(),
+    ...p.invites.map((i) => i.from), ...ids(raw.pendingEditor_refs), ...source.rooms(p.id).flatMap((r) => r.messages.map((m) => m.userId)),
+  ];
 }
 
 export async function move(c: Context, onlyCompare: boolean): Promise<number> {
@@ -267,7 +284,10 @@ export async function move(c: Context, onlyCompare: boolean): Promise<number> {
     ...(over.length ? [`Over the storage limit already, so they cannot upload: ${over.join(', ')}.`] : []),
   ];
   const dir = path.join(root, 'reports', stamp());
-  const report: Report = { title: onlyCompare ? 'Overleaf and Aldine compared' : 'Overleaf to Aldine: the move', at: new Date().toISOString(), dry: false, source: c.source, people, signIn: c.signIn, lines, seconds: c.ago(c.began), summary };
+  const report: Report = {
+    title: onlyCompare ? 'Overleaf and Aldine compared' : 'Overleaf to Aldine: the move', at: new Date().toISOString(), dry: false,
+    source: c.source, people, signIn: c.signIn, lines, seconds: c.ago(c.began), summary,
+  };
   writeReport(dir, report);
   const code = tell(c, report, dir);
   return stopped ? 4 : code || (differ.length ? 3 : 0);

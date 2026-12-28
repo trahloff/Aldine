@@ -93,7 +93,10 @@ export async function review(source: string, projectId: string, branch: string, 
       out.counts.resolved++;
       out.kept.push({ what: 'Who resolved a comment', why: 'A thread here is resolved or not; it does not say by whom and when.', file, by: person(r.resolved.userId).name, at: r.resolved.at, text: clip(first.content) });
     }
-    return { id: threadId(source, projectId, 'thread', r.threadId!), branch, file, anchor, ...by(first.userId), body: cut(first), resolved: !!r.resolved, createdAt: first.at, replies, ...(first.editedAt ? { editedAt: first.editedAt } : {}) };
+    return {
+      id: threadId(source, projectId, 'thread', r.threadId!), branch, file, anchor, ...by(first.userId), body: cut(first),
+      resolved: !!r.resolved, createdAt: first.at, replies, ...(first.editedAt ? { editedAt: first.editedAt } : {}),
+    };
   };
 
   for (const { doc, path } of docs) {
@@ -143,7 +146,10 @@ export async function review(source: string, projectId: string, branch: string, 
     for (const c of changes) if (!c.ins) { const list = deletedAt.get(c.p); if (list) list.push(c); else deletedAt.set(c.p, [c]); }
     const joined = new Set<unknown>();
     const add = (c: (typeof changes)[number], from: number, to: number, kind: Tracked['kind'], suggestion: string) => {
-      out.threads.push({ id: threadId(source, projectId, 'change', doc.id, c.id), branch, file, anchor: anchorOf(from, to), ...by(c.user), body: 'Tracked change from Overleaf.', suggestion, tracked: { kind }, resolved: false, createdAt: c.ts ?? new Date(0).toISOString(), replies: [] });
+      out.threads.push({
+        id: threadId(source, projectId, 'change', doc.id, c.id), branch, file, anchor: anchorOf(from, to), ...by(c.user), body: 'Tracked change from Overleaf.',
+        suggestion, tracked: { kind }, resolved: false, createdAt: c.ts ?? new Date(0).toISOString(), replies: [],
+      });
     };
     const keep = (c: (typeof changes)[number], why: string) => out.kept.push({ what: c.ins ? 'A tracked insertion' : 'A tracked deletion', why, file, by: person(c.user).name, at: c.ts, text: c.s, data: { position: c.p } });
     for (const c of changes) {
@@ -193,7 +199,12 @@ export async function review(source: string, projectId: string, branch: string, 
     // Open discussions first, then open suggestions, then what is settled.
     const rank = (c: Comment) => (c.resolved ? 2 : c.suggestion === undefined ? 0 : 1);
     const order = [...out.threads].sort((a, b) => rank(a) - rank(b));
-    for (const c of order.slice(MAX_THREADS)) out.kept.push({ what: c.suggestion === undefined ? 'A comment thread' : 'A tracked change', why: `A project here holds at most ${MAX_THREADS} threads.`, file: c.file, by: c.author, at: c.createdAt, text: c.tracked ? c.suggestion || c.anchor.quote : c.body, data: c });
+    for (const c of order.slice(MAX_THREADS)) {
+      out.kept.push({
+        what: c.suggestion === undefined ? 'A comment thread' : 'A tracked change', why: `A project here holds at most ${MAX_THREADS} threads.`,
+        file: c.file, by: c.author, at: c.createdAt, text: c.tracked ? c.suggestion || c.anchor.quote : c.body, data: c,
+      });
+    }
     out.threads = order.slice(0, MAX_THREADS);
   }
   out.threads.sort((a, b) => a.createdAt.localeCompare(b.createdAt));

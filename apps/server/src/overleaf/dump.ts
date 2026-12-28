@@ -155,7 +155,9 @@ export class Dump {
     let from = dir;
     if (!has(dir)) {
       const inside = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && (!dbName || e.name === dbName) && has(path.join(dir, e.name)));
-      if (inside.length !== 1) throw new SourceError(inside.length ? `${dir} holds more than one database with accounts (${inside.map((e) => e.name).join(', ')}). Name Overleaf's with --db.` : `${dir} holds no dump of an Overleaf database: there is no users.bson in it.`);
+      if (inside.length !== 1) throw new SourceError(inside.length
+        ? `${dir} holds more than one database with accounts (${inside.map((e) => e.name).join(', ')}). Name Overleaf's with --db.`
+        : `${dir} holds no dump of an Overleaf database: there is no users.bson in it.`);
       from = path.join(dir, inside[0].name);
     }
     for (const name of fs.readdirSync(from).sort()) {

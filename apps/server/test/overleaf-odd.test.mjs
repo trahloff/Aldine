@@ -139,6 +139,10 @@ for (const [how, here] of [['password', false], ['password', true], ['sso', fals
   const P = L.o.project(a, 'Labels', { docs: { 'main.tex': 'b' } });
   L.o.chunk(P.id, 0, {}, ['a', 'b'].map((t, n) => ({ operations: [{ pathname: 'main.tex', file: { hash: L.o.blob(P.id, t) } }], timestamp: when(n + 1), authors: [], v2Authors: [a] })));
   for (const text of ['main', 'HEAD', 'overleaf-2026-12-28']) L.o.label(P.id, text, 1, a, when(1));
+  // a history that begins with files in it, and a label on what came after
+  const S = L.o.project(a, 'From before', { docs: { 'main.tex': 'ab' } });
+  L.o.chunk(S.id, 0, { 'main.tex': { hash: L.o.blob(S.id, 'a') } }, [{ operations: [{ pathname: 'main.tex', textOperation: [1, 'b'] }], timestamp: when(2), authors: [], v2Authors: [a] }]);
+  L.o.label(S.id, 'After', 1, a, when(2));
   const Q = L.o.project(a, 'Odd', { docs: { 'main.tex': 'x' } });
   Q.project.name = { a: 1 };
   Q.project.rootFolder[0].docs[0].name = { toString: 'x' };
@@ -146,7 +150,7 @@ for (const [how, here] of [['password', false], ['password', true], ['sso', fals
   L.o.db.tags.push({ _id: newOid(), user_id: a, name: 'T', project_ids: [{ a: 1 }, P.id] });
   L.o.dump();
   const r = L.run('move', '--without', R.id);
-  check(new RegExp(`${names.length + 2} projects moved`).test(r.out) && !/Left out/.test(r.out), `one odd record stops nothing else: ${r.all}`);
+  check(new RegExp(`${names.length + 3} projects moved`).test(r.out) && !/Left out/.test(r.out), `one odd record stops nothing else: ${r.all}`);
   for (const [k, p] of all.entries()) {
     eq(fs.readdirSync(L.dir(p.id)).filter((f) => f !== '.git' && f !== 'main.tex').map((f) => f[0]), ['_'], `${JSON.stringify(names[k])}: has a name git takes`);
     git(L.dir(p.id), 'fsck', '--strict');
@@ -154,6 +158,7 @@ for (const [how, here] of [['password', false], ['password', true], ['sso', fals
   }
   eq(git(L.dir(P.id), 'show', 'main:main.tex'), 'b', 'a label called main does not stand in for the branch');
   eq(git(L.dir(P.id), 'tag').split('\n'), ['version-HEAD', 'version-main', 'version-overleaf-2026-12-28'], 'and has a name of its own');
+  eq(git(L.dir(S.id), 'show', 'After:main.tex'), 'ab', 'a label stands on its version, not on the files the history began with');
 }
 
 // ---- between a trial run and the last one ----

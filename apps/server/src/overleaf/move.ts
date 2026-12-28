@@ -65,6 +65,11 @@ export interface MoveOptions {
   reserve: number;
 }
 
+const invitation = (i: Project['invites'][number], s: ProjectState, people: People, otherwise: string): Invitation => ({
+  id: newInvitationId(), projectId: s.id, to: i.email, invitedBy: people.usable(i.from)?.id ?? otherwise,
+  createdAt: i.createdAt, expiresAt: i.expiresAt, status: 'pending', respondedAt: null, emailedAt: null,
+});
+
 /** The name of a share link that stands for one of Overleaf's. */
 export const LINK_LABEL = 'From Overleaf';
 
@@ -283,7 +288,13 @@ export class Mover {
     const started = Date.now();
     const p = readProject(this.source, id, people);
     const owner = people.usable(p.owner)?.id ? p.owner : this.opts.orphansTo;
-    if (!owner) return { overleafId: id, name, outcome: 'not moved', why: `Its owner, ${people.person(p.owner).name}, has no account that can be used here${people.accounts.get(p.owner)?.note ? `: ${people.accounts.get(p.owner)!.note}` : '.'} Name somebody with --orphans-to, or mend the account and run the move again.` };
+    if (!owner) {
+      const why = people.accounts.get(p.owner)?.note;
+      return {
+        overleafId: id, name, outcome: 'not moved',
+        why: `Its owner, ${people.person(p.owner).name}, has no account that can be used here${why ? `: ${why}` : '.'} Name somebody with --orphans-to, or mend the account and run the move again.`,
+      };
+    }
     if (owner !== p.owner) p.notes.push({ kind: 'changed', text: `The project belongs to ${people.person(owner).name} here: its owner in Overleaf has no account.` });
     const s: ProjectState = was ?? {
       overleafId: id, id: newId(12), name: p.name, stage: 'files', fingerprint, head: '', branch: 'main', historyId: p.historyId, version: 0,
@@ -311,7 +322,7 @@ export class Mover {
         s.counts.files = b.files;
         s.counts.bytes = b.bytes;
       } catch (err) { fs.rmSync(dir, { recursive: true, force: true }); throw err; }
-      for (const i of p.invites) s.invites[i.email] = { id: newInvitationId(), projectId: s.id, to: i.email, invitedBy: people.usable(i.from)?.id ?? people.usable(owner)!.id!, createdAt: i.createdAt, expiresAt: i.expiresAt, status: 'pending', respondedAt: null, emailedAt: null };
+      for (const i of p.invites) s.invites[i.email] = invitation(i, s, people, people.usable(owner)!.id!);
       const meta = this.meta(p, people, owner, s);
       s.notes = p.notes;
       s.stage = 'records';
@@ -413,7 +424,9 @@ export class Mover {
     s.counts = { ...s.counts, ...review.counts };
     s.threads = Object.fromEntries(review.threads.map((c) => [c.id, { messages: 1 + c.replies.length, resolved: c.resolved }]));
     s.labels = p.labels.map((l) => l.id);
-    s.notes = [...p.notes, ...(review.counts.unplaced ? [{ kind: 'info' as const, text: `${review.counts.unplaced} comment${review.counts.unplaced === 1 ? ' stands' : 's stand'} on text that was deleted in Overleaf already, and ${review.counts.unplaced === 1 ? 'is' : 'are'} listed without a place.` }] : [])];
+    const n = review.counts.unplaced;
+    s.notes = [...p.notes];
+    if (n) s.notes.push({ kind: 'info', text: `${n} comment${n === 1 ? ' stands' : 's stand'} on text that was deleted in Overleaf already, and ${n === 1 ? 'is' : 'are'} listed without a place.` });
     s.kept = kept.length;
     const file = path.join(this.root, 'kept', `${s.overleafId}.json`);
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
@@ -544,8 +557,7 @@ export class Mover {
     }
     for (const i of p.invites) {
       if (s.invites[i.email]) continue;
-      const inv: Invitation = { id: newInvitationId(), projectId: s.id, to: i.email, invitedBy: people.usable(i.from)?.id ?? meta.ownerId!, createdAt: i.createdAt, expiresAt: i.expiresAt, status: 'pending', respondedAt: null, emailedAt: null };
-      s.invites[i.email] = inv;
+      s.invites[i.email] = invitation(i, s, people, meta.ownerId!);
     }
     this.save(s);
     for (const i of Object.values(s.invites)) if (!(await db().getInvitation(i.id))) await db().setInvitation(i);

@@ -175,7 +175,9 @@ export class OverleafSource {
   historyFailed(projectId: string): boolean { return this.dump.find('projectHistoryFailures', projectId).length > 0; }
 
   invites(projectId: string): Array<{ email: string; role: string; from: string; createdAt: string | null; expires: string | null }> {
-    return this.dump.find('projectInvites', projectId, SECRET_FIELDS).filter((i) => i.reusable !== true).map((i) => ({ email: str(i.email).trim().toLowerCase(), role: str(i.privileges), from: String(i.sendingUserId ?? ''), createdAt: iso(i.createdAt), expires: iso(i.expires) }));
+    return this.dump.find('projectInvites', projectId, SECRET_FIELDS).filter((i) => i.reusable !== true).map((i) => ({
+      email: str(i.email).trim().toLowerCase(), role: str(i.privileges), from: String(i.sendingUserId ?? ''), createdAt: iso(i.createdAt), expires: iso(i.expires),
+    }));
   }
 
   tags(projectId: string): Array<{ userId: string; name: string }> { return this.tagsByProject.get(projectId) ?? []; }

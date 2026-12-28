@@ -76,7 +76,12 @@ export class People {
       if (!isEmailAddress(u.email)) make('unusable', { note: 'The address in Overleaf is not a complete email address.' });
       else if (holder !== u && !known) make('unusable', { note: `Another account in Overleaf has this address too, that of ${holder.name || holder.id}. Give one of them another address in Overleaf, then make the dump and run the move again.` });
       else if (here?.pending && !known) make('unusable', { note: 'Somebody made an account here with this address and never confirmed it. Confirm or delete that account, then run the move again.' });
-      else if (here) make('existing', { id: here.id, name: here.name, email: here.email ?? u.email, ...(here.commitEmail ? { commitEmail: here.commitEmail } : {}), ...(here.disabled ? { disabled: true, note: 'The account here is disabled.' } : {}), ...(before?.made ? {} : otherName(u, here)) });
+      else if (here) {
+        make('existing', {
+          id: here.id, name: here.name, email: here.email ?? u.email, ...(here.commitEmail ? { commitEmail: here.commitEmail } : {}),
+          ...(here.disabled ? { disabled: true, note: 'The account here is disabled.' } : {}), ...(before?.made ? {} : otherName(u, here)),
+        });
+      }
       else if (before && !before.planned) make('unusable', { note: 'The account was deleted here since the last run.' });
       else make('new', u.suspended ? { disabled: true, note: 'Suspended in Overleaf. The account here is disabled until an administrator enables it.' } : {});
     }

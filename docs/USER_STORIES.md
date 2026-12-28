@@ -50,9 +50,13 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
   cannot, and the time and disk it takes. `move` brings people (matched by
   confirmed address), rights, files, history, labels, comments and tracked
   changes. After a crash, or when I run it again, it brings only what is new
-  and leaves work done in Aldine as it is. The report compares both sides
+  and leaves work done in Aldine as it is. What could not be read before is
+  brought once it can be, and who lost access, or their account, in Overleaf
+  meanwhile loses it here. The report compares both sides and names each
+  account here whose address has another name in Overleaf
   ([OVERLEAF_MOVE.md](OVERLEAF_MOVE.md)). *Automated in
-  `apps/server/test/overleaf-import.test.mjs` and `overleaf-reader.test.mjs`.*
+  `apps/server/test/overleaf-import.test.mjs`, `overleaf-odd.test.mjs` and
+  `overleaf-reader.test.mjs`.*
 - **PROJ-10** [auth] — As an administrator I can go back: `overleaf-export`
   writes every project as a ZIP that Overleaf takes by upload, tells what was
   changed in Aldine from what Overleaf still has, and lists what a ZIP cannot

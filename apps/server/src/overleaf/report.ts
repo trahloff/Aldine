@@ -62,15 +62,34 @@ export function writeReport(dir: string, r: Report): string {
   put('report.json', JSON.stringify({
     title: r.title, at: r.at, dryRun: r.dry, source: r.source.id, dump: r.source.dump.files, seconds: Math.round(r.seconds), outcomes, totals: all,
     collections: Object.fromEntries(r.source.dump.counts), neverMoved: NEVER,
-    projects: r.lines.map((l) => ({ overleafId: l.overleafId, aldineId: state(l)?.id, name: l.name, owner: l.owner, outcome: l.result.outcome, why: l.result.why, branch: state(l)?.branch, commit: state(l)?.head, history: state(l)?.history, seconds: state(l)?.seconds, notes: notes(l), kept: state(l)?.kept, changedHereSince: l.compared?.worked, compared: l.compared?.rows })),
+    projects: r.lines.map((l) => {
+      const s = state(l);
+      return {
+        overleafId: l.overleafId, aldineId: s?.id, name: l.name, owner: l.owner, outcome: l.result.outcome, why: l.result.why, branch: s?.branch, commit: s?.head,
+        history: s?.history, seconds: s?.seconds, notes: notes(l), kept: s?.kept, changedHereSince: l.compared?.worked, compared: l.compared?.rows,
+      };
+    }),
   }, null, 1));
   put('people.csv', csv([['Email', 'Name', 'Account', 'Administrator in Overleaf', 'Suspended in Overleaf', 'Further addresses', 'Note'],
-    ...accounts.map((a) => [a.overleaf.email, a.name, a.state === 'unusable' ? 'none' : a.made ? 'made' : a.state === 'new' ? 'to be made' : 'was there', a.overleaf.admin ? 'yes' : '', a.overleaf.suspended ? 'yes' : '', a.overleaf.further.map((f) => `${f.email}${f.confirmed ? '' : ' (not confirmed)'}`).join(' '), a.note ?? ''])]));
+    ...accounts.map((a) => [
+      a.overleaf.email, a.name, a.state === 'unusable' ? 'none' : a.made ? 'made' : a.state === 'new' ? 'to be made' : 'was there',
+      a.overleaf.admin ? 'yes' : '', a.overleaf.suspended ? 'yes' : '', a.overleaf.further.map((f) => `${f.email}${f.confirmed ? '' : ' (not confirmed)'}`).join(' '), a.note ?? '',
+    ])]));
   put('projects.csv', csv([['Project', 'Owner', 'Result', 'Why', 'Overleaf id', 'Aldine id', 'Files', 'Overleaf versions', 'Commits', 'Comments', 'Tracked changes', 'Kept aside', 'Seconds', 'Differs in'],
-    ...r.lines.map((l) => { const s = state(l); return [l.name, l.owner, l.result.outcome, l.result.why ?? '', l.overleafId, s?.id ?? '', s?.counts.files ?? '', s?.history.version ?? '', s?.history.commits ?? '', s?.counts.comments ?? '', s ? s.counts.insertions + s.counts.deletions : '', s?.kept ?? '', s ? s.seconds.toFixed(2) : '', l.compared?.rows.filter((x) => x.differ.length).map((x) => x.what).join('; ') ?? '']; })]));
+    ...r.lines.map((l) => {
+      const s = state(l);
+      return [
+        l.name, l.owner, l.result.outcome, l.result.why ?? '', l.overleafId, s?.id ?? '', s?.counts.files ?? '', s?.history.version ?? '', s?.history.commits ?? '',
+        s?.counts.comments ?? '', s ? s.counts.insertions + s.counts.deletions : '', s?.kept ?? '', s ? s.seconds.toFixed(2) : '',
+        l.compared?.rows.filter((x) => x.differ.length).map((x) => x.what).join('; ') ?? '',
+      ];
+    })]));
   if (!r.dry) put('links.csv', csv([['Project', 'Owner', 'Old link in Overleaf', 'New link', 'Allows'], ...r.lines.flatMap((l) => (state(l)?.links ?? []).map((k) => [l.name, l.owner, k.old || '(sharing link)', k.link, k.role]))]));
 
-  const table = (head: string[], rows: unknown[][]) => `<table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((x) => `<tr>${x.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const table = (head: string[], rows: unknown[][]) => {
+    const line = (kind: string, cells: unknown[]) => `<tr>${cells.map((c) => `<${kind}>${c}</${kind}>`).join('')}</tr>`;
+    return `<table><thead>${line('th', head.map(esc))}</thead><tbody>${rows.map((x) => line('td', x)).join('')}</tbody></table>`;
+  };
   const some = <T>(list: T[], show: (x: T) => string, max = 20) => `<ul>${list.slice(0, max).map((x) => `<li>${show(x)}</li>`).join('')}${list.length > max ? `<li>and ${list.length - max} more, in report.json</li>` : ''}</ul>`;
   const listed = r.lines.filter((l) => l.result.outcome === 'not moved' || notes(l).some((n) => n.kind !== 'info') || l.compared?.rows.some((x) => x.differ.length));
   const admins = accounts.filter((a) => a.overleaf.admin);
@@ -87,7 +106,14 @@ export function writeReport(dir: string, r: Report): string {
     return `<h3>${esc(l.name)}</h3><p>${esc(l.owner)}, <code>${esc(l.overleafId)}</code>${where}${l.compared?.worked ? ', changed here since the move' : ''}</p>${some(lines, esc)}`;
   };
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(r.title)}</title><style>
-body{font:15px/1.5 system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem;color:#1a1a1a}h1{font-size:1.6rem}h2{font-size:1.2rem;margin-top:2rem}h3{font-size:1rem;margin:1.2rem 0 .3rem}table{border-collapse:collapse;margin:.5rem 0}td,th{border-bottom:1px solid #ccc;padding:.25rem .8rem .25rem 0;text-align:left;vertical-align:top}ul{margin:.3rem 0;padding-left:1.2rem}code{font-size:.9em;overflow-wrap:anywhere}</style></head><body>
+body{font:15px/1.5 system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem;color:#1a1a1a}
+h1{font-size:1.6rem}
+h2{font-size:1.2rem;margin-top:2rem}
+h3{font-size:1rem;margin:1.2rem 0 .3rem}
+table{border-collapse:collapse;margin:.5rem 0}
+td,th{border-bottom:1px solid #ccc;padding:.25rem .8rem .25rem 0;text-align:left;vertical-align:top}
+ul{margin:.3rem 0;padding-left:1.2rem}
+code{font-size:.9em;overflow-wrap:anywhere}</style></head><body>
 <h1>${esc(r.title)}</h1><p>${esc(r.at)}. ${r.dry ? 'Nothing was changed, in Overleaf or in Aldine.' : 'Overleaf was only read.'}</p>
 <ul>${r.summary.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
 <h2>Projects</h2>${table(['Result', 'Projects'], Object.entries(outcomes).map(([k, n]) => [esc(k), n]))}
