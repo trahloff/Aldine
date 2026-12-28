@@ -223,6 +223,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- **Typeset with XeLaTeX and a font that has these characters** changed only
+  the engine when the main file was not open and had to load first. It now
+  changes the preamble too.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
 - The note over the PDF no longer tells a guest that it is being typeset again
