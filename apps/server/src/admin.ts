@@ -59,6 +59,8 @@ export interface AdminStats {
   admins: string[];
   /** Why typesets are not kept inside their project (docs/SANDBOX.md); null when they are, or the compiler does not say. */
   unconfined: string | null;
+  /** Nothing is typeset for that reason (COMPILE_SANDBOX=require). */
+  typesetsNothing: boolean;
   /** How keys for Zotero and git hosts are stored (db/index.ts). */
   storedKeys: StoredKeys;
 }
@@ -113,6 +115,7 @@ export async function adminStats(now = Date.now()): Promise<AdminStats> {
   const seconds = await db().totalUsageSeconds(month);
   const quotaSeconds = users[0] ? (await usageFor(users[0].id, new Date(now))).quotaSeconds : 0;
   const storage = [...(await storageByOwner()).values()].reduce((a, b) => a + b, 0);
+  const compiler = await compilerInfo();
   return {
     users: {
       total: users.length,
@@ -126,7 +129,8 @@ export async function adminStats(now = Date.now()): Promise<AdminStats> {
     compile: { month, seconds: Math.round(seconds), quotaSeconds, metering: meteringEnabled() },
     storage: { bytes: storage, quotaBytes: storageQuotaBytes() },
     admins: [...auth.ADMIN_EMAILS],
-    unconfined: (await compilerInfo()).unconfined,
+    unconfined: compiler.unconfined,
+    typesetsNothing: compiler.typesetsNothing,
     storedKeys: await storedKeys(),
   };
 }

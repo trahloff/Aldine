@@ -49,6 +49,10 @@ on that server**. That makes no difference if you use Aldine alone or everyone
 may read everything. Otherwise move the server to a machine with Landlock, or
 give each group its own server.
 
+With `COMPILE_SANDBOX=require` nothing is typeset there instead. People can
+write, and read the reason in place of the PDF; the compiler's log and `/admin`
+say it too.
+
 | `COMPILE_SANDBOX` (compiler container) | |
 |---|---|
 | `auto` (default) | Confine when the kernel can; otherwise typeset unconfined and warn |

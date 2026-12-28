@@ -191,6 +191,8 @@ export interface AdminStats {
   admins: string[];
   /** Why typesets are not kept inside their project; null when they are. Absent from older servers. */
   unconfined?: string | null;
+  /** Nothing is typeset for that reason. Absent from older servers. */
+  typesetsNothing?: boolean;
   /** Keys for Zotero and git hosts: `readable` in the datastore and in backups (no ALDINE_SECRETS_KEY), and `unreadable` for this server. Absent from older servers. */
   storedKeys?: { keySet: boolean; readable: number; unreadable: number };
 }

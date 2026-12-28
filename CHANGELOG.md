@@ -303,6 +303,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   Those left by earlier deletions are dropped at the next start.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
+- With `COMPILE_SANDBOX=require` on a server that cannot keep projects apart,
+  `/admin` and the compiler's log say that nothing is typeset, and why. They said
+  that anyone could read every project, which is what the setting prevents.
 - The note over the PDF no longer tells a guest that it is being typeset again
   or which key to press.
 - A right click in the PDF no longer makes **Comment** forget the words you

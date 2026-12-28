@@ -673,7 +673,13 @@ export default function Admin() {
           {notice && <p className="admin__notice" data-testid="admin-notice">{notice}</p>}
         </div>
 
-        {stats?.unconfined && stats.users.total > 1 && (
+        {stats?.unconfined && stats.typesetsNothing && (
+          <p className="admin__error" role="alert" data-testid="admin-typesets-nothing">
+            Nothing is typeset on this server: it cannot keep projects apart ({stats.unconfined}), and <code>COMPILE_SANDBOX=require</code> forbids typesetting without that.{' '}
+            <a href="https://github.com/trahloff/Aldine/blob/main/docs/SANDBOX.md" target="_blank" rel="noreferrer">What the server needs</a>
+          </p>
+        )}
+        {stats?.unconfined && !stats.typesetsNothing && stats.users.total > 1 && (
           <p className="admin__error" role="alert" data-testid="admin-unconfined">
             Typesetting is not confined on this server, so anyone who can typeset can read every project on it ({stats.unconfined}).{' '}
             <a href="https://github.com/trahloff/Aldine/blob/main/docs/SANDBOX.md" target="_blank" rel="noreferrer">How to switch it on</a>

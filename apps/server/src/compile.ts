@@ -351,6 +351,8 @@ export interface CompilerInfo {
   texlive: { release: string; scheme: string };
   /** Why typesets are not confined to their project (apps/compiler/sandbox.js); null when they are, or the compiler does not say. */
   unconfined: string | null;
+  /** COMPILE_SANDBOX=require on a server that cannot confine: the compiler refuses every typeset, for the reason in `unconfined`. */
+  typesetsNothing: boolean;
   /** Whether it typesets pages while someone types (apps/compiler/live.js); null when it does not say. */
   live: { available: boolean } | null;
 }
@@ -372,11 +374,11 @@ export function compilerInfo(): Promise<CompilerInfo> {
     let value: CompilerInfo;
     try {
       const res = await fetch(`${config.compilerUrl}/health`, { signal: AbortSignal.timeout(5_000) });
-      const raw = (await res.json()) as { ok?: boolean; texlive?: { release?: unknown; scheme?: unknown }; sandbox?: { available?: unknown; error?: unknown }; live?: { available?: unknown } };
+      const raw = (await res.json()) as { ok?: boolean; texlive?: { release?: unknown; scheme?: unknown }; sandbox?: { mode?: unknown; available?: unknown; error?: unknown }; live?: { available?: unknown } };
       const str = (v: unknown) => (typeof v === 'string' && v ? v : 'unknown');
-      value = { ok: !!raw.ok, texlive: { release: str(raw.texlive?.release), scheme: str(raw.texlive?.scheme) }, unconfined: raw.sandbox?.available === false ? str(raw.sandbox.error) : null, live: raw.live ? { available: raw.live.available === true } : null };
+      value = { ok: !!raw.ok, texlive: { release: str(raw.texlive?.release), scheme: str(raw.texlive?.scheme) }, unconfined: raw.sandbox?.available === false ? str(raw.sandbox.error) : null, typesetsNothing: raw.sandbox?.available === false && raw.sandbox.mode === 'require', live: raw.live ? { available: raw.live.available === true } : null };
     } catch {
-      value = { ok: false, texlive: UNKNOWN_TEXLIVE, unconfined: null, live: null };
+      value = { ok: false, texlive: UNKNOWN_TEXLIVE, unconfined: null, typesetsNothing: false, live: null };
     }
     compilerInfoCache = { until: Date.now() + (value.ok ? COMPILER_INFO_TTL_MS : COMPILER_INFO_RETRY_MS), value };
     return value;

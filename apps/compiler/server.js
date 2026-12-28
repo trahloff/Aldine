@@ -1362,7 +1362,7 @@ module.exports = { LATEXMK_ARGV, wellFormedPdf, parseLog, parseBibLog, latexmkFa
 if (require.main === module) {
   biber = parcache.probe(PAR_SHARED);
   const confined = sandbox.status();
-  if (!confined.available) console.warn(`[compiler] WARNING: typesets run unconfined, so a document can read every project on this server: ${confined.error}. ${confined.mode === 'require' ? 'COMPILE_SANDBOX=require: nothing will be typeset.' : 'Fine when everyone with access may read every project; otherwise see docs/SANDBOX.md.'}`);
+  if (!confined.available) console.warn(`[compiler] WARNING: ${sandbox.warning(confined)}`);
   if (!biber.available) console.warn(`[compiler] WARNING: biber cannot run, biblatex documents will fail: ${biber.error}`);
   Promise.allSettled([probeTexLive(), thumbnail.probe(), formatter.probe(), pdfcheck.probeGs()]).then(() => {
     const li = formatter.info();
