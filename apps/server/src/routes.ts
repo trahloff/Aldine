@@ -22,7 +22,7 @@ import { autopullStatus, closedMs, resetAutopull, retryFailedAutopulls } from '.
 import { latePush, pullIntoEditors, resetEditorsToRemote, switchEditorsTo, underDocs } from './pull.js';
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
 import { plainFailure, explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
-import { betweenRewrites, outlivedRewrite, ProjectShutError, settledOrShut } from './rewriting.js';
+import { betweenRewrites, branchesSettled, outlivedRewrite, ProjectShutError, settledOrShut } from './rewriting.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, bumpFilesSignal, evictDoc, evictTree, holdForDeletion, placeDocs, docHasClient, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal, signalThread } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject, restorableUntil } from './trash.js';
@@ -1210,9 +1210,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
   // A pull rewrites files under open documents for a moment (collab.rewriteUnderDocs);
   // what a request flushes, reads or typesets then would be half of each version.
-  app.addHook('preHandler', async (req) => {
+  const readsFiles = (req: FastifyRequest): string | null => {
     const id = (req.params as { id?: string } | undefined)?.id;
-    if (id && req.routeOptions.url?.startsWith('/api/projects/:id') && !TYPESET_ROUTES.has(req.routeOptions.url)) {
+    return id && req.routeOptions.url?.startsWith('/api/projects/:id') && !TYPESET_ROUTES.has(req.routeOptions.url) ? id : null;
+  };
+  app.addHook('preHandler', async (req) => {
+    const id = readsFiles(req);
+    if (id) {
       // The trash marks the project and moves none of its files; deleting it for good does.
       if (outlivedRewrite(id) && req.method === 'DELETE' && req.routeOptions.url === '/api/projects/:id' && (req.query as { permanent?: string }).permanent !== '1') return;
       // Said only after the guard below: not to someone the project is not open to.
@@ -1306,6 +1310,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   app.addHook('preHandler', async (req, reply) => {
     const shut = (req as any)._shut as ProjectShutError | undefined;
     if (shut) return reply.code(shut.statusCode).header('retry-after', '5').send({ error: shut.message, code: shut.code });
+    // The guard above read the project's record, and the database may take its
+    // time: a pull that began meanwhile is waited for as well.
+    const id = readsFiles(req);
+    if (id && !outlivedRewrite(id)) await branchesSettled(id);
   });
 
   // OAuth 2.1 authorization server for the MCP connector (src/oauth/). Wired
@@ -5203,13 +5211,16 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (!(await aiLimiter.take(clientKey(req, reqUser(req)?.id)))) return reply.code(429).send({ error: 'AI rate limit reached — please slow down' });
       const { branch = 'main', errors = [], log = '' } = req.body || {};
       const meta = await store.readMeta(req.params.id);
-      flushBranchDocs(req.params.id, branch);
-      const files: Array<{ path: string; content: string }> = [];
-      for (const f of store.listFiles(req.params.id, branch)) {
-        if (f.type === 'file' && f.path.endsWith('.tex')) {
-          try { files.push({ path: f.path, content: store.readFile(req.params.id, branch, f.path).toString('utf8') }); } catch { /* skip */ }
+      const files = await betweenRewrites(req.params.id, () => {
+        flushBranchDocs(req.params.id, branch);
+        const files: Array<{ path: string; content: string }> = [];
+        for (const f of store.listFiles(req.params.id, branch)) {
+          if (f.type === 'file' && f.path.endsWith('.tex')) {
+            try { files.push({ path: f.path, content: store.readFile(req.params.id, branch, f.path).toString('utf8') }); } catch { /* skip */ }
+          }
         }
-      }
+        return files;
+      });
       try {
         const result = await diagnose({ rootFile: files.find((f) => f.path === req.body?.rootFile)?.path ?? meta.rootFile, files, errors, log });
         return { ok: true, ...result };

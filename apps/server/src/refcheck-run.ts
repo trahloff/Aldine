@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { config } from './config.js';
 import * as store from './store.js';
 import * as gitops from './gitops.js';
+import { betweenRewrites, readSettled } from './rewriting.js';
 import * as comments from './comments.js';
 import { texSources, loadedBibFiles, bibFormatOf } from './bibload.js';
 import { anchorFrom } from './commentPlaces.js';
@@ -97,12 +98,16 @@ const utf8 = new TextDecoder('utf-8', { ignoreBOM: false });
 async function gather(projectId: string, branch: string): Promise<Gathered> {
   const meta = await store.readMeta(projectId);
   await gitops.ensureWorktree(projectId, branch);
+  return betweenRewrites(projectId, () => gatherNow(projectId, branch, meta.rootFile));
+}
+
+function gatherNow(projectId: string, branch: string, rootFile: string): Gathered {
   const sources = texSources(projectId, branch);
   const listed = store.listFiles(projectId, branch).filter((f) => f.type === 'file');
   const sizes = new Map(listed.map((f) => [f.path, f.size ?? 0]));
   const files = listed.map((f) => f.path);
   const existing = new Set(files);
-  const named = loadedBibFiles(sources, meta.rootFile, existing).filter((p) => !isHiddenPath(p));
+  const named = loadedBibFiles(sources, rootFile, existing).filter((p) => !isHiddenPath(p));
   const loaded = named.filter((p) => existing.has(p));
   const missing = named.filter((p) => !existing.has(p));
   const notLoaded = files.filter((p) => /\.bib$/i.test(p) && !loaded.includes(p) && !isHiddenPath(p));
@@ -127,7 +132,7 @@ async function gather(projectId: string, branch: string): Promise<Gathered> {
   for (const e of entries) if (!byKey.has(e.key)) byKey.set(e.key, e);
   const scan = scanCitations(sources);
   const toCheck = [...byKey.values()].filter((e) => scan.nociteAll || scan.cited.has(e.key));
-  return { rootFile: meta.rootFile, loaded, notLoaded, missing, texts, entries, byKey, errors, scan, format: bibFormatOf(sources), toCheck };
+  return { rootFile, loaded, notLoaded, missing, texts, entries, byKey, errors, scan, format: bibFormatOf(sources), toCheck };
 }
 
 /** Entries a run would send out: the consent line's N. */
@@ -357,7 +362,9 @@ export interface CheckView {
 const viewCache = new Map<string, { sig: string; g: Gathered; marks: Map<string, VerifiedLine & { by: string }> }>();
 const VIEW_CACHE_MAX = 200;
 
-async function viewInputs(projectId: string, branch: string, rootFile: string): Promise<{ g: Gathered; marks: Map<string, VerifiedLine & { by: string }> }> {
+const viewInputs = (projectId: string, branch: string, rootFile: string) => readSettled(projectId, branch, () => readInputs(projectId, branch, rootFile));
+
+async function readInputs(projectId: string, branch: string, rootFile: string): Promise<{ g: Gathered; marks: Map<string, VerifiedLine & { by: string }> }> {
   await gitops.ensureWorktree(projectId, branch);
   const files = store.listFiles(projectId, branch).filter((f) => f.type === 'file' && /\.(tex|bib|verified)$/i.test(f.path));
   const sig = [rootFile, await gitops.branchHead(projectId, branch), ...files.map((f) => `${f.path}:${f.mtime}:${f.size}`)].join('\n');

@@ -358,8 +358,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const pdfOnHand = useRef(false);
   /** What the screen reader last heard about a run's outcome (see the status region). */
   const [announce, setAnnounce] = useState('');
-  /** Says `text` in the status region, again even when it is what was said last. */
-  const say = useCallback((text: string) => setAnnounce((a) => (a === text ? `${text}\u00a0` : text)), []);
+  /** What a key or a command just did. A region of its own: a run that ends in
+   *  the same moment would replace it before it is read out. */
+  const [said, setSaid] = useState('');
+  /** Says `text` there, again even when it is what was said last. */
+  const say = useCallback((text: string) => setSaid((a) => (a === text ? `${text}\u00a0` : text)), []);
   const paneCycle = useRef<(dir: 1 | -1) => void>(() => {});
   /** A pane asked for on a phone while the other one showed: focused once it is drawn. */
   const paneAfterSwitch = useRef<PaneId | null>(null);
@@ -912,6 +915,15 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     setSessionEnded('other');
     return true;
   }, []);
+  // A request answered as if nobody were signed in. It can have been sent
+  // before a sign-in and answered after it: the session is asked first, or the
+  // card would come back over someone signed in, and stay.
+  const askingSession = useRef(false);
+  const signedOut = useCallback(async () => {
+    if (askingSession.current) return;
+    askingSession.current = true;
+    try { if (!account.current || await otherAccount() === null) setSessionEnded('ended'); } finally { askingSession.current = false; }
+  }, [otherAccount]);
   /** Bumped to put a new document in the place of the one on screen. */
   const [reopened, setReopened] = useState(0);
   const unsent = useUnsentDocs(id, !!sessionEnded, !!project && !project.readOnly && !(authEnabled && project.canEdit === false), otherAccount, () => {
@@ -981,7 +993,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       } else if (status === 403 && !open) {
         showInPlace('denied');
       } else if (status === 401 && !(open && guestRef.current)) {
-        if (open) setSessionEnded('ended');
+        if (open) void signedOut();
         else showInPlace('signed-out');
       } else {
         if (await otherAccount()) return null;
@@ -992,7 +1004,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       }
       return null;
     }
-  }, [id, linkProblem, giveUp, otherAccount, authEnabled, linkTo]);
+  }, [id, linkProblem, giveUp, otherAccount, signedOut, authEnabled, linkTo]);
 
   useEffect(() => {
     if (loadError?.reason !== 'shut') return;
@@ -1023,14 +1035,14 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     try {
       await api.getProject(id);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401 && !guestRef.current) { setSessionEnded('ended'); return; }
+      if (err instanceof ApiError && err.status === 401 && !guestRef.current) { void signedOut(); return; }
       if (!(err instanceof ApiError) || (err.status !== 401 && err.status !== 403 && err.status !== 404)) return;
       const why = err.code === 'guest-ended' || err.code === 'trashed' ? err.message : err.status === 404 ? 'Project not found' : `You no longer have access to “${project?.name ?? 'this project'}”`;
       if (!(await giveUp(`${why}.`))) return;
       toast(why, 'error');
       navigate('/');
     }
-  }, [id, project?.name, giveUp, otherAccount]);
+  }, [id, project?.name, giveUp, otherAccount, signedOut]);
 
   // The open document is over: its branch was deleted, and may have been made
   // again since. What was typed and not saved is offered, and nothing moves
@@ -1054,7 +1066,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   }, [id, branch, giveUp, toast, setParams]);
 
   // A guest has no session to end: their access ending is the project's 403.
-  useEffect(() => onSignedOut(() => { if (openedRef.current === id && !guestRef.current) setSessionEnded('ended'); }), [id]);
+  useEffect(() => onSignedOut(() => { if (openedRef.current === id && !guestRef.current) void signedOut(); }), [id, signedOut]);
 
   // The project list's "opened" and, for a share-link visitor, its listing.
   useEffect(() => { if (!asGuest) api.markOpened(id, branch).catch(() => { /* the list is a convenience */ }); }, [id, branch, asGuest]);
@@ -5053,6 +5065,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           auto-typeset only when its outcome changes, a run someone asked for
           every time (doCompile empties it first). */}
       <p className="visually-hidden" role="status" data-testid="typeset-announce">{announce}</p>
+      <p className="visually-hidden" role="status" data-testid="said">{said}</p>
       <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} idle={paletteIdle} />
       <TourHost
         part="editor"
