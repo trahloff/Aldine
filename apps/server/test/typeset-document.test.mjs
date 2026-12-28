@@ -19,6 +19,7 @@ import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { check, eq } from './assert.mjs';
+import { checkLinear } from './growth.mjs';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-typeset-document-')));
 process.env.DATA_DIR = path.join(tmp, 'data');
@@ -366,20 +367,22 @@ try {
   fs.writeFileSync(path.join(out, 'a.aux'), Array.from({ length: 100_000 }, (_, i) => `\\@input{x${i}.aux}\n`).join(''));
   fs.writeFileSync(path.join(out, 'b.aux'), '\\@input{\n'.repeat(200_000));
   fs.writeFileSync(path.join(out, 'c.fls'), `PWD ${gdir}\nINPUT xr.sty\n${Array.from({ length: 100_000 }, (_, i) => `INPUT .aldine-out/y${i}.aux\n`).join('')}`);
+  // CPU time between two turns of the event loop: a turn that is late because the machine is busy holds nothing up
   let longest = 0;
-  let last = performance.now();
-  const beat = setInterval(() => { const t = performance.now(); longest = Math.max(longest, t - last); last = t; }, 5);
-  const from = performance.now();
+  const cpu = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
+  let last = cpu();
+  const beat = setInterval(() => { const t = cpu(); longest = Math.max(longest, t - last); last = t; }, 5);
+  const from = cpu();
   await Promise.all([labelsHash(gdir, 'a.tex'), labelsHash(gdir, 'b.tex'), documentsRead(gdir, 'c.tex')]);
-  const took = performance.now() - from;
+  const took = cpu() - from;
   await new Promise((res) => setTimeout(res, 20));
   clearInterval(beat);
-  check(took < 60_000 && longest < 1000, `an .aux with 100,000 inputs takes ${Math.round(took)} ms and holds the server up for ${Math.round(longest)} ms at most`);
+  check(longest < 1000, `an .aux with 100,000 inputs holds the server up for ${Math.round(longest)} ms of its ${Math.round(took)} ms at most`);
   eq([await labelsHash(gdir, 'a.tex'), (await documentsRead(gdir, 'c.tex')).complete], [null, false], 'and says that it did not read everything');
-  const slow = performance.now();
-  externalDocuments('x.tex', (f) => (f === 'x.tex' ? '\\externaldocument['.repeat(50_000) : null));
-  externalDocuments('x.tex', (f) => (f === 'x.tex' ? Array.from({ length: 50_000 }, (_, i) => `\\externaldocument{n${i}}`).join('') : null));
-  check(performance.now() - slow < 2000, 'so is a source that names it 50,000 times');
+  for (const [name, source] of Object.entries({
+    'never closed': (n) => '\\externaldocument['.repeat(n),
+    'one after the other': (n) => Array.from({ length: n }, (_, i) => `\\externaldocument{n${i}}`).join(''),
+  })) checkLinear((n) => { const text = source(n); return () => externalDocuments('x.tex', (f) => (f === 'x.tex' ? text : null)); }, 50_000, `a source with 50,000 of them, ${name}`);
 
   // ---- reading \externaldocument ----
   const files = {

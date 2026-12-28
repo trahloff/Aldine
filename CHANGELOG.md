@@ -304,6 +304,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   list says which places stay and why, and opens them.
 - An assistant's edit above the part you are reading no longer moves the text
   under your eyes, in source and in Visual.
+- After the typesetting service was stopped in the middle of a run, the note
+  over the PDF no longer calls the pages of that run the last successful
+  typeset. It says they are from an earlier one.
+- On a phone the note over an old PDF names the **Typeset** button instead of a
+  key.
+- Links in the source are easier to read on the line you are on in the dark
+  theme, and so are comments you have selected.
+- In Visual, Backspace and Delete no longer take hidden markup, such as the
+  start of a heading, when a slow computer had not finished reading the last
+  edit.
+- In Visual, the focus stays in a table after you add a row or column by
+  keyboard on a slow computer.
 - In **Rename**, `/name` moves a file to the top level and a name with a slash
   at the end moves it into that folder. Before, `/name` closed the field and
   did nothing.

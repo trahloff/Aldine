@@ -37,7 +37,8 @@ const ratio = (a: Rgba, b: Rgba) => {
 };
 
 /** Every colour the highlighter gives a token, and plain text. */
-const syntax = ['var(--text)', ...new Set([...read('editor/latexHighlight.ts').matchAll(/color: '(var\(.+?\))' ?[,}]/g)].map((m) => m[1]))];
+const highlight = read('editor/latexHighlight.ts');
+const syntax = ['var(--text)', ...new Set([...highlight.matchAll(/color: '(var\(.+?\))' ?[,}]/g)].map((m) => m[1]))];
 
 describe.each(Object.entries(themes))('source text in the %s theme', (_, tokens) => {
   const page = color('var(--bg-panel)', tokens);
@@ -52,6 +53,18 @@ describe.each(Object.entries(themes))('source text in the %s theme', (_, tokens)
   const again = over(color('var(--accent-soft)', tokens), page);
   it.each(Object.entries({ ...lines, 'the selected word elsewhere': again }))('comments reach 4.5:1 on %s', (_line, under) => {
     expect(ratio(color('var(--syn-comment)', tokens), under)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(Object.entries(lines))('every token reaches 4.5:1 on %s', (_line, under) => {
+    const low = syntax.map((token) => [token, ratio(color(token, tokens), under)] as const).filter(([, r]) => r < 4.5);
+    expect(low).toEqual([]);
+  });
+
+  // the selection is drawn behind the lines, so the active line's band lies over it
+  it('comments reach 4.5:1 on one’s own selection, on the active line too', () => {
+    const own = highlight.match(/color: 'var\(--syn-comment\)'.*'&::selection': \{ color: '(var\(.+?\))' \}/)?.[1] ?? 'var(--syn-comment)';
+    const selected = over(color('var(--selection)', tokens), page);
+    for (const under of [selected, over(color('var(--bg-hover)', tokens), selected)]) expect(ratio(color(own, tokens), under)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('comments stay quieter than the text and the commands', () => {

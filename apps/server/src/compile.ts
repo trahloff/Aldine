@@ -992,9 +992,12 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
   // to hand the link out.
   const truncated = !!body.pdf && pdfFresh;
   const last = previous ?? (onDisk ? { url: mintUrl(compileId), compileId, pdf: body.pdf!, writtenAt: mtime(), errors: onDisk.errors } : null);
-  const kept = last && fs.existsSync(path.join(branchDir(projectId, branch), last.pdf)) ? last : null;
+  // No record of the file (null): a run the compiler did not live to finish may have
+  // written it, so what is remembered counts only while the file has the same date.
+  const sameFile = previous?.writtenAt !== undefined && Math.abs(previous.writtenAt - (mtime() ?? 0)) < 2;
+  const hadErrors = onDisk && (onDisk.errors !== null || !sameFile) ? onDisk.errors : last?.errors;
+  const kept = last && hadErrors !== undefined && fs.existsSync(path.join(branchDir(projectId, branch), last.pdf)) ? { ...last, errors: hadErrors } : null;
   if (kept) lastGoodPdfUrl.set(key, kept); else lastGoodPdfUrl.delete(key);
-  const hadErrors = onDisk?.errors ?? last?.errors;
   return {
     ...body,
     ...(onDisk?.kept && kept ? { pdfUrl: null, earlierPdfUrl: kept.url } : { pdfUrl: kept?.url ?? null }),
