@@ -716,7 +716,10 @@ so a request to export or delete an account never has to go through you:
     disabled accounts are passed over. The new owner gets an email if the
     server sends any, links their own Zotero library and git host (the old
     owner's Zotero link and the token they stored in **Git access** are
-    removed), and has the project counted in their storage from then on.
+    removed), and has the project counted in their storage from then on. With
+    `ALDINE_STORAGE_QUOTA_MB` that can put them over their limit: they can go
+    on writing, but uploads and new projects are refused, in their other
+    projects too, until they delete something. The email says so then.
   - **A project nobody else can edit is deleted at once**, history and an
     Aldine-created GitLab repository included (not moved to the trash: with
     the owner gone, nobody could restore it). So is what they had in their

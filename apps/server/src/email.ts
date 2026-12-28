@@ -1,4 +1,5 @@
 import { clip } from './invites.js';
+import { formatMb } from './storage.js';
 
 /**
  * Transactional email (password reset). Three backends, picked by env — the
@@ -138,14 +139,15 @@ export function approvedMail(to: string, instance: string, link: string, support
 }
 
 /** To the co-author who owns projects now because the account of
- *  `from` was deleted, by them or by an administrator. Names are people's own text: clipped to one line, escaped in HTML. */
-export function handedOnMail(to: string, from: string, projects: string[], link: string): Mail {
+ *  `from` was deleted, by them or by an administrator. Names are people's own text: clipped to one line, escaped in HTML.
+ *  `full`: what the new owner uses, when that has reached their limit. */
+export function handedOnMail(to: string, from: string, projects: string[], link: string, full?: { usedBytes: number; limitBytes: number }): Mail {
   const who = clip(from, 60) || 'the owner';
   const names = projects.slice(0, 20).map((p) => clip(p, 100) || 'Untitled project');
   const more = projects.length - names.length;
   const one = projects.length === 1;
   const intro = `The account of ${who} on Aldine was deleted. You could edit ${one ? 'this project' : 'these projects'} of theirs, so ${one ? 'it is' : 'they are'} yours now:`;
-  const what = `Everyone else in ${one ? 'it' : 'them'} keeps their access. As the owner you decide who that is, and you can delete ${one ? 'the project' : 'a project'}. A Zotero library or a git repository that ran on the old owner's account has to be connected again with yours.`;
+  const what = `Everyone else in ${one ? 'it' : 'them'} keeps their access. As the owner you decide who that is, and you can delete ${one ? 'the project' : 'a project'}. A Zotero library or a git repository that ran on the old owner's account has to be connected again with yours.${full ? ` ${one ? 'It counts' : 'They count'} toward your storage, and you now use ${formatMb(full.usedBytes)} of your ${formatMb(full.limitBytes)}: you can go on writing, but you cannot upload files or create projects until you delete some.` : ''}`;
   return {
     to,
     subject: one ? `“${names[0]}” is your project now` : `${projects.length} projects are yours now`,

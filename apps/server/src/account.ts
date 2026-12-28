@@ -19,6 +19,7 @@ import { readAvatar } from './avatars.js';
 import { loadPersonalRepos, personalView } from './templaterepos.js';
 import { isOrcidId, normalizeEntry, recipientKeys } from './invites.js';
 import { editableByAddress, isGuestId, linkActive, linksOf, normalizeMeta, rolesOf } from './sharelinks.js';
+import { storageUsageFor } from './storage.js';
 import { branchArchive } from './archive.js';
 import { ZipStream } from './zipstream.js';
 import { clientKey, exportGate, exportLimiter, loginLimiter } from './ratelimit.js';
@@ -274,7 +275,9 @@ export async function removeAccount(user: User, fate: ProjectFate, coauthors = f
   if (email.emailConfigured() && config.publicUrl) {
     for (const { to, projects } of handed.values()) {
       if (!to.email || to.emailPending) continue;
-      email.sendMail(email.handedOnMail(to.email, user.name, projects, `${config.publicUrl}/`))
+      const address = to.email;
+      storageUsageFor(to.id)
+        .then((s) => email.sendMail(email.handedOnMail(address, user.name, projects, `${config.publicUrl}/`, s.limitBytes && s.usedBytes >= s.limitBytes ? s : undefined)))
         .catch((err) => console.error('[aldine] mail about projects handed on failed:', err?.message || err));
     }
   }
