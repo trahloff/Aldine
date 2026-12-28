@@ -104,9 +104,10 @@ That needs one of these, and it has to be there before the move:
 - An **administrator**, who makes such a link for each person on the
   administration page and passes it on. This works for a few people.
 
-The small `docker-compose.yml` hands none of these settings to Aldine. Put a
-file `docker-compose.override.yml` beside it, which `docker compose` reads by
-itself, with the lines you need:
+With `deploy/docker-compose.full.yml` the settings go into `.env`. The small
+`docker-compose.yml` hands only the first two of these to Aldine. Put a file
+`docker-compose.override.yml` beside it, which `docker compose` reads by itself,
+with the lines you need:
 
 ```yaml
 services:
