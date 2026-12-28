@@ -220,6 +220,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- Redo works after an undo of an accepted suggestion that went through only
+  with **Try again**.
 - **Not saved** stays when the server's disk is full and you lose the right to
   edit at the same moment. It went away although your last edits were only in
   the server's memory.

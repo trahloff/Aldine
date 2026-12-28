@@ -276,6 +276,33 @@ test.describe('undo after Accept', () => {
     }
   });
 
+  test('an undo that went through with Try again can be done again with redo', async ({ page, request }) => {
+    const id = await createProject(request, 'Undo accept again');
+    try {
+      await write(request, id, TEXT);
+      const cid = await comment(request, id, 'north', 'east');
+      await openProject(page, id);
+      await openSidebarTab(page, 'review');
+      await marked(page, cid).toBe('north');
+      await page.getByTestId(`accept-${cid}`).click();
+      const accepted = TEXT.replace('north', 'east');
+      await lines(page).toBe(accepted);
+      let failed = 0;
+      await page.route(/\/api\/projects\/[^/]+\/comments\/[^/]+\/accept\/undo/, (route) => (failed++ ? route.continue() : route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"The server is busy."}' })));
+      await page.getByTestId('accept-undo').click();
+      await page.getByTestId('accept-undo-again').click();
+      await expect(toast(page, 'Suggestion undone. It is open again.')).toBeVisible();
+      await lines(page).toBe(TEXT);
+      await page.locator('.cm-line').last().click();
+      await page.keyboard.press(REDO);
+      await lines(page).toBe(accepted);
+      await page.keyboard.press(UNDO);
+      await lines(page).toBe(TEXT);
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('typed since: that goes first; typed into the suggestion: it stays, and the page says why', async ({ page, request, browser }) => {
     const id = await createProject(request, 'Undo accept typed');
     const other = await browser.newContext();

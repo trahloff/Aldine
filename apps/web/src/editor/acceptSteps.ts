@@ -75,6 +75,8 @@ export function acceptSteps() {
     /** The server is asked to take a step back, or to accept it again. */
     ask(s: AcceptStep, state: 'accepting' | 'undoing'): void {
       s.pane?.stopCapturing();
+      // one that failed is tried again
+      if (!steps.includes(s)) { drop((x) => x.scope === s.scope && x.thread === s.thread); steps.push(s); }
       s.state = state;
       s.at = ++clock;
     },
