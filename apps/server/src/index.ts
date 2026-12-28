@@ -30,6 +30,7 @@ import { startTemplatePreviews } from './templatepreviews.js';
 import { logRunnerReadiness } from './runner.js';
 import { originConfigWarnings, upgradeAllowed } from './requestguard.js';
 import { dangerousFlagWarnings, defaultCredentialWarnings } from './deploywarnings.js';
+import { signInLogWarnings } from './signinlog.js';
 
 // Never let a stray rejection take down the collaboration server.
 process.on('unhandledRejection', (reason) => { console.error('[aldine] unhandledRejection', reason); captureError(reason); });
@@ -98,7 +99,7 @@ for (const warning of registrationConfigWarnings()) console.warn(warning);
 for (const line of outsideBootLines()) console.log(line);
 for (const warning of originConfigWarnings()) console.warn(warning);
 for (const warning of instance.warnings) console.warn(warning);
-for (const warning of [...dangerousFlagWarnings(), ...defaultCredentialWarnings()]) console.warn(warning);
+for (const warning of [...dangerousFlagWarnings(), ...defaultCredentialWarnings(), ...signInLogWarnings()]) console.warn(warning);
 if (AUTH_ENABLED) {
   for (const warning of oidcConfigWarnings()) console.warn(warning);
   const line = oidcBootLine();

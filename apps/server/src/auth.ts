@@ -4,6 +4,7 @@ import { trustProxyOff } from './util.js';
 import { db } from './db/index.js';
 import type { EmailPending, TokenRecord, TourRecord, User } from './db/types.js';
 import { config } from './config.js';
+import { refusedBecause } from './signinlog.js';
 import * as mail from './email.js';
 import { providers, type OAuthProfile } from './oauth.js';
 import { DEFAULT_LABEL as OIDC_DEFAULT_LABEL } from './oidc.js';
@@ -553,12 +554,12 @@ async function approvesItself(u: User): Promise<boolean> {
  *  refused: nobody else might be there to approve it. */
 async function refuseDisabled(user: User): Promise<void> {
   if (awaitingApproval(user)) {
-    if (!(await approvesItself(user))) throw new AwaitingApprovalError(AWAITING_APPROVAL, noteTokenFor(user));
+    if (!(await approvesItself(user))) throw refusedBecause(new AwaitingApprovalError(AWAITING_APPROVAL, noteTokenFor(user)), 'awaiting-approval', user.id);
     await enableAccount(user.id);
     delete user.disabledAt;
     return;
   }
-  if (user.disabledAt) throw new Error(ACCOUNT_DISABLED);
+  if (user.disabledAt) throw refusedBecause(new Error(ACCOUNT_DISABLED), 'disabled', user.id);
 }
 
 /**
@@ -592,19 +593,21 @@ export async function login(email: string, password: string): Promise<PublicUser
  *  password that signed in, for createSession. */
 export async function passwordSignIn(email: string, password: string, confirmToken?: string): Promise<{ user: PublicUser; emailConfirmed: boolean; hash: string }> {
   const user = await findAccountByAddress(email.trim().toLowerCase());
-  if (!user || user.provider || !user.hash || !(await verifyPassword(password, user))) throw new Error('Incorrect email or password');
+  const incorrect = 'Incorrect email or password';
+  if (!user) throw refusedBecause(new Error(incorrect), 'unknown-account');
+  if (user.provider || !user.hash || !(await verifyPassword(password, user))) throw refusedBecause(new Error(incorrect), 'wrong-password', user.id);
   let emailConfirmed = false;
   if (confirmToken && user.emailPending && awaitingApproval(user)) {
     try {
       await confirmEmail(user.id, confirmToken);
     } catch (err: any) {
-      throw new AwaitingApprovalError(`${err.message} ${AWAITING_APPROVAL}`);
+      throw refusedBecause(new AwaitingApprovalError(`${err.message} ${AWAITING_APPROVAL}`), 'awaiting-approval', user.id);
     }
     delete user.emailPending;
     emailConfirmed = true;
     if (!(await approvesItself(user))) {
       announceWaiting(user);
-      throw new AwaitingApprovalError(`Your email address is confirmed. ${AWAITING_APPROVAL}`);
+      throw refusedBecause(new AwaitingApprovalError(`Your email address is confirmed. ${AWAITING_APPROVAL}`), 'awaiting-approval', user.id);
     }
   }
   await refuseDisabled(user);
@@ -653,19 +656,19 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
   const holder = !existing && email ? await db().findUserByExtraEmail(email) : null;
   if (holder) {
     const how = holder.provider ? `sign in with ${providerLabel(holder.provider)}` : hasPassword(holder) ? 'sign in with your password' : 'sign in the way you usually do';
-    throw new Error(`An account with this email already exists — ${how} instead.`);
+    throw refusedBecause(new Error(`An account with this email already exists — ${how} instead.`), 'account-conflict', holder.id);
   }
   if (existing) {
     if (existing.provider !== provider) {
       const how = existing.provider ? `sign in with ${providerLabel(existing.provider)}` : 'sign in with your password';
-      throw new Error(`An account with this email already exists — ${how} instead.`);
+      throw refusedBecause(new Error(`An account with this email already exists — ${how} instead.`), 'account-conflict', existing.id);
     }
     // An account already bound to one identity is never rebound to another
     // that merely shares the address: at a self-hosted IdP an address can be
     // reassigned, or (OIDC_EMAIL_VERIFIED=trust) typed in by the user.
     const notAnothers = (u: User) => {
       if (profile.subject && u.subject && u.subject !== profile.subject) {
-        throw new Error(`An account with this email already belongs to a different ${providerLabel(provider)} identity — ask the administrator for help.`);
+        throw refusedBecause(new Error(`An account with this email already belongs to a different ${providerLabel(provider)} identity — ask the administrator for help.`), 'account-conflict', existing.id);
       }
     };
     notAnothers(existing);
@@ -681,7 +684,7 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
   const { user } = await createAccount(email, '', profile.name, provider, profile.subject);
   if (awaitingApproval(user)) {
     announceWaiting(user);
-    throw new AwaitingApprovalError(`Your account is created. ${AWAITING_APPROVAL}`, noteTokenFor(user));
+    throw refusedBecause(new AwaitingApprovalError(`Your account is created. ${AWAITING_APPROVAL}`, noteTokenFor(user)), 'awaiting-approval', user.id);
   }
   return pub(user);
 }
@@ -929,8 +932,8 @@ async function newReset(userId: string): Promise<string> {
   return token;
 }
 
-/** Returns how many access tokens were revoked with the old password. */
-export async function resetPassword(token: string, next: string): Promise<number> {
+/** `revokedTokens`: how many access tokens were revoked with the old password. */
+export async function resetPassword(token: string, next: string): Promise<{ userId: string; revokedTokens: number }> {
   if (next.length < 8) throw new Error('New password must be at least 8 characters');
   const invalid = 'This reset link is invalid or has expired';
   const r = await db().getReset(token);
@@ -959,7 +962,7 @@ export async function resetPassword(token: string, next: string): Promise<number
   await revokeUser(user.id);
   // An account that approvesItself does so at its next sign-in instead.
   if (confirms && awaitingApproval(user) && !(await approvesItself(user))) announceWaiting(user);
-  return revokeAgentAccess(user.id);
+  return { userId: user.id, revokedTokens: await revokeAgentAccess(user.id) };
 }
 
 // ---------- sessions (revocable) ----------
