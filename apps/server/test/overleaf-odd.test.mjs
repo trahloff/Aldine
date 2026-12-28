@@ -481,6 +481,40 @@ if (pgUrl) await admin(`DROP DATABASE ${pgName}`);
   check(/2 did not change/.test(again.out), `and once: ${again.all}`);
 }
 
+// ---- a latexmkrc is a program, and is not run here: the dry run and the move say so ----
+{
+  const L = lab('latexmkrc');
+  const a = L.o.user('ada@example.org', 'Ada', 'X');
+  L.o.project(a, 'With', { docs: { 'main.tex': 'x', latexmkrc: '$pdf_mode = 1;' } });
+  L.o.project(a, 'Without', { docs: { 'main.tex': 'x' } });
+  L.o.dump();
+  for (const cmd of ['plan', 'move']) {
+    const r = L.run(cmd);
+    check(r.code === 0 && /“With”: “latexmkrc” came over and has no effect here/.test(r.out) && !/“Without”: “latexmkrc”/.test(r.out), `${cmd} names the project with a latexmkrc: ${r.all}`);
+  }
+}
+
+// ---- the room a dry run asks for is there to move in, and not much more; a later run does not judge new projects by those it only compares ----
+{
+  const L = lab('estimate');
+  const a = L.o.user('ada@example.org', 'Ada', 'X');
+  const line = 'The quick brown fox jumps over the lazy dog. ';
+  const make = (n) => {
+    const text = `${n} ${line.repeat(40 + n * 20)}`;
+    const P = L.o.project(a, `P${n}`, { docs: { 'main.tex': text }, files: n % 4 ? {} : { 'photo.jpg': crypto.randomBytes(300_000) } });
+    L.o.chunk(P.id, 0, {}, Array.from({ length: 20 }, (_, k) => ({ operations: [{ pathname: 'main.tex', file: { hash: L.o.blob(P.id, k === 19 ? text : text.slice(0, 100 * (k + 1))) } }], timestamp: `2023-05-${String(k + 1).padStart(2, '0')}T06:00:00.000Z`, authors: [], v2Authors: [a] })));
+  };
+  for (let n = 0; n < 40; n++) make(n);
+  L.o.dump();
+  const said = L.run('plan');
+  const [, much, unit] = /and ([\d.]+) (kB|MB) of disk/.exec(said.out);
+  eq(L.run('move').code, 0, 'the move');
+  const used = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).reduce((n, e) => n + fs.lstatSync(path.join(e.parentPath, e.name)).blocks * 512, 0);
+  const real = used(L.env.DATA_DIR) + used(path.join(L.env.META_DIR, 'overleaf-import'));
+  const promised = Number(much) * (unit === 'kB' ? 1e3 : 1e6);
+  check(promised >= real && promised < real * 1.6, `the dry run says ${promised} bytes, the move took ${real}`);
+}
+
 // ---- a long report says that it is cut ----
 {
   const file = path.join(tmp, 'report.mts');
