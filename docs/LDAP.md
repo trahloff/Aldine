@@ -106,6 +106,7 @@ works unchanged.
 | `LDAP_STARTTLS` | off | `1`: encrypt an `ldap://` connection before anything is sent. If the directory refuses, the sign-in fails; it never goes on unencrypted. |
 | `LDAP_PLAINTEXT` | off | `1` allows `ldap://` without encryption. Every password then crosses the network readable. For a tunnel that is encrypted already. |
 | `LDAP_TLS_OPTS_CA_PATH` | system list | PEM file of the certificate authority, or a JSON list of files. |
+| `LDAP_TLS_OPTS_REJECT_UNAUTH` | — | Overleaf's; `false` is not followed, and the log says so at start. |
 | `LDAP_BIND_DN`, `LDAP_BIND_CREDENTIALS` | unset | The service account that searches. Unset: anonymous search, where the directory allows it. |
 | `LDAP_USER_DN` | unset | Signs in as the person without a search first: a DN or an Active Directory login name with `{{username}}`. |
 | `LDAP_SEARCH_BASE` | — | Where people are. |

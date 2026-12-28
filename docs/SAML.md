@@ -115,12 +115,12 @@ Decide before people sign in. Changing it later makes everybody a stranger.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `SAML_IDP_METADATA` | — | The identity provider's metadata: an `https` address (read again every hour; the last good copy is kept if it fails) or the absolute path of a mounted file. |
+| `SAML_IDP_METADATA` | — | The identity provider's metadata: an `https` address (read again every hour; the last good copy is kept if it fails, but never past the `validUntil` it names) or the absolute path of a mounted file. |
 | `SAML_IDP_ENTITY_ID` | unset | Which entity, when the metadata holds several. Without metadata: the issuer that answers must name. |
 | `SAML_ENTRYPOINT`, `SAML_CERT` | — | Instead of metadata: the sign-on address (HTTP-Redirect) and the signing certificate as one line of base64. Two certificates, separated by a comma, during a change of keys. |
 | `SAML_ISSUER` | `<ALDINE_PUBLIC_URL>/saml/meta` | Aldine's entity ID. |
 | `SAML_AUDIENCE` | the entity ID | The audience an answer must be for. |
-| `SAML_LABEL` | `Single sign-on` | The button's text ("Continue with …"). |
+| `SAML_LABEL`, `SAML_IDENTITY_SERVICE_NAME` | `Single sign-on` | The button's text ("Continue with …"). The second is Overleaf's name for it. |
 | `SAML_ID_FIELD` | `nameID` | The attribute that names a person for good. |
 | `SAML_IDENTIFIER_FORMAT` | `emailAddress` | The NameID format to ask for. `none`: do not ask. |
 | `SAML_EMAIL_FIELD`, `SAML_FIRST_NAME_FIELD`, `SAML_LAST_NAME_FIELD` | the usual names | Attributes for address and name. |
@@ -138,6 +138,9 @@ Decide before people sign in. Changing it later makes everybody a stranger.
 | `SAML_ADDITIONAL_AUTHORIZE_PARAMS` | unset | JSON object of parameters to add to the sign-on address. |
 | `SAML_ACCEPTED_CLOCK_SKEW_MS` | `60000` | How far the two clocks may differ. |
 | `SAML_LOGOUT`, `SAML_LOGOUT_URL` | `local` | See [Signing out](#signing-out). |
+| `SAML_EMAIL_FIELD_NAME` | unset | An older name for `SAML_EMAIL_FIELD`. |
+| `SAML_CALLBACK_URL`, `SAML_AUTHN_REQUEST_BINDING`, `SAML_VALIDATE_IN_RESPONSE_TO` | — | Overleaf's; not followed. The log says so at start if one asks for something Aldine does not do. |
+| `RL_SAML_BURST`, `RL_SAML_TOTAL_BURST` | `60`, `300` | Answers taken at once from one address (then one per second) and from everybody together (then five per second). Raise the second if more people than that sign in within a minute. |
 
 ## Identity providers
 
@@ -237,6 +240,7 @@ People see that the answer was not accepted. The reason is in the log, after
 |---|---|
 | `the signature … does not match the identity provider's certificate` | `SAML_CERT` is old or another one, or `SAML_IDP_METADATA` is a file that needs replacing. |
 | `the assertion is for …`, `the response was sent to …` | The identity provider has another entity ID or address for Aldine than Aldine has. Compare with `/saml/meta`; `ALDINE_PUBLIC_URL` is usually the cause. |
+| `the identity provider's metadata … expired on …` | Its `validUntil` has passed and no newer copy could be read. Fetch the file again, or have the address served anew. |
 | `the assertion has expired`, `the assertion is not valid yet` | One of the two clocks is wrong. |
 | `the key encryption algorithm … is not accepted` | See [Keycloak](#keycloak). |
 | `a transient NameID`, `no value for … (SAML_ID_FIELD)` | See [Which ID](#which-id). The log lists the attributes that arrived. |

@@ -222,9 +222,9 @@ export function samlConfigWarnings(env: NodeJS.ProcessEnv = process.env): string
   const c = r.config;
   if (val('SAML_ACCEPTED_CLOCK_SKEW_MS').startsWith('-')) say('SAML_ACCEPTED_CLOCK_SKEW_MS=-1 would accept expired assertions, so it is ignored; using 60000');
   if (text(env.SAML_CALLBACK_URL) && c.acsUrl.startsWith('http') && text(env.SAML_CALLBACK_URL) !== c.acsUrl) say(`SAML_CALLBACK_URL is ignored: the identity provider must send people to ${c.acsUrl}`);
-  if (val('SAML_AUTHN_REQUEST_BINDING') === 'http-post') say('SAML_AUTHN_REQUEST_BINDING=HTTP-POST is ignored: Aldine sends its request with HTTP-Redirect');
+  if ((env.SAML_AUTHN_REQUEST_BINDING ?? '').trim().toLowerCase() === 'http-post') say('SAML_AUTHN_REQUEST_BINDING=HTTP-POST is ignored: Aldine sends its request with HTTP-Redirect');
   if (val('SAML_SIGNATURE_ALGORITHM') === 'sha1') say('SAML_SIGNATURE_ALGORITHM=sha1 is ignored: Aldine signs with SHA-256');
-  if (['never', 'ifpresent', 'false'].includes(val('SAML_VALIDATE_IN_RESPONSE_TO'))) say('SAML_VALIDATE_IN_RESPONSE_TO is ignored: an assertion must always answer a request of the same browser');
+  if (['never', 'ifpresent', 'false'].includes((env.SAML_VALIDATE_IN_RESPONSE_TO ?? '').trim().toLowerCase())) say('SAML_VALIDATE_IN_RESPONSE_TO is ignored: an assertion must always answer a request of the same browser');
   if (text(env.SAML_IDP_METADATA) && (text(env.SAML_ENTRYPOINT) || text(env.SAML_CERT))) say('SAML_IDP_METADATA is set, so SAML_ENTRYPOINT and SAML_CERT are ignored');
   if (!!text(env.SAML_IS_ADMIN_FIELD) !== !!text(env.SAML_IS_ADMIN_FIELD_VALUE)) say('SAML_IS_ADMIN_FIELD and SAML_IS_ADMIN_FIELD_VALUE are only used together');
   if (c.privateKey && !c.signingCert) say('SAML_PRIVATE_CERT is set without SAML_SIGNING_CERT, so the metadata of this server does not name the key its requests are signed with');
