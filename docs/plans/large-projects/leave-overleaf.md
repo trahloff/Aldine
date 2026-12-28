@@ -46,6 +46,33 @@ university's own IT, on a copy of their server, has to follow.
   place for is listed per project and kept in a file.
 - Passwords are not carried over.
 
+## Measured in December 2026
+
+On a machine with 4 cores and 15 GB, with made-up projects unless it says
+otherwise:
+
+- 10,000 projects with 1,049,107 versions and 3.8 GB of pictures: 28 minutes,
+  at most 242 MB of memory, 11.2 GB of disk, no growth of the time per project.
+  Counted by a program that shares no code with the importer, without an error.
+  Killed at a random moment and continued, the result was the same down to the
+  commit hashes.
+- Overleaf 6.2 replayed 1,059 versions of such projects itself: all equal to
+  Aldine's commits.
+- 207 real or realistic documents, 4,256 pages, typeset on both sides with
+  Aldine's TeX Live: 202 the same on every page. The other five, and what
+  this does not show, are in [OVERLEAF_MOVE.md](../../OVERLEAF_MOVE.md#the-pdf).
+
+What did not work at first, and is worth a test in later work:
+
+- PostgreSQL refuses half a surrogate pair in `jsonb`. The context of a comment
+  could end in the middle of an emoji, and the project then did not move.
+  SQLite takes it, so a test on SQLite alone does not show it.
+- Estimating disk from one ratio for text and pictures, and time from the mean
+  of a sample: one project with 5,000 versions doubled the answer.
+
+Not measured: a real Server Pro, a real university's server, 10,000 projects on
+PostgreSQL, a full disk.
+
 ## Also needed for a university
 
 - SAML and LDAP sign-in: built, see [Sign-on](#sign-on). A university's own

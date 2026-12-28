@@ -7,7 +7,16 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Added
+- The dry run and the report of the move from Overleaf name each project with a
+  `latexmkrc`, which Aldine does not run, and the guide says what to write
+  instead ([docs/OVERLEAF_MOVE.md](docs/OVERLEAF_MOVE.md)). The guide also has a
+  backup for those who only have the small `docker-compose.yml`, and what was
+  compared of the PDFs before and after a move.
+
 ### Fixed
+- The dry run of the move from Overleaf promised too little time and disk space,
+  and after a restart the move said that far too little time was left.
 - In a project with manual commits, the ZIP download, the download for
   submission and the export of your account no longer hold half-written files
   when a pull is just bringing in new commits.

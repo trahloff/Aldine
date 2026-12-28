@@ -35,6 +35,9 @@ Overleaf and import it in Aldine.
   version of a project.**
 - **Published templates, groups, and access tokens for Git.** The project behind
   a template does come over.
+- **What a `latexmkrc` does.** The file comes over, but it is a program, and
+  Aldine runs none that a project brings. The dry run and the report name these
+  projects. See [Projects with a latexmkrc](#projects-with-a-latexmkrc).
 - **Connections** to GitHub, Dropbox, Mendeley or Zotero. Each person connects
   those again.
 - **Administrator rights.** Aldine takes them from `ALDINE_ADMIN_EMAILS`.
@@ -47,14 +50,13 @@ The dry run and the report say so too.
 Overleaf stays as it was. If you decide against Aldine, start it again. Keep
 its data folder and the dump until you are sure.
 
-To take what was moved out of Aldine again, restore the backup of Aldine that
-you make before the move
-([deploy/README.md](../deploy/README.md#4-backups-systemd-timer)). Everything
-that anybody did in Aldine after that backup is then lost.
+To take what was moved out of Aldine again, restore
+[the backup of Aldine that you make before the move](#a-backup-before-the-move).
+Everything that anybody did in Aldine after that backup is then lost.
 
 After the move, do not go back to an older version of Aldine without that
-backup. A version from before this importer shows an imported tracked change as
-an ordinary suggestion, and **Accept** there would undo the change.
+backup. A version before 1.29.0 shows an imported tracked change as an ordinary
+suggestion, and **Accept** there would undo the change.
 
 Work done in Aldine after the move is another matter. **Only the files go
 back.** Overleaf Community Edition has no way to take in history, comments,
@@ -80,6 +82,9 @@ Each run makes a folder of its own there, `overleaf-back-<time>`.
 | `projects.csv` | For each project: whom to share it with again, and what to set by hand, such as the compiler or the main document. |
 | `stays-behind.csv` | For each project: what does not go back. |
 | `comments.csv` | All comments, suggestions and replies, with file, line, author and date, to read. |
+
+Overleaf takes 20 uploads a minute from one person, then says “Rate limit
+reached”. Wait a minute and go on.
 
 What does not go back:
 
@@ -198,8 +203,7 @@ To bring them, let Overleaf convert its own history.
 
 ## 3. The dry run
 
-In the folder with Aldine's `docker-compose.yml`, with the version of Aldine
-that has the importer:
+In the folder with Aldine's `docker-compose.yml`, with Aldine 1.29.0 or later:
 
 ```sh
 mkdir -p /srv/overleaf-report && chown 10001 /srv/overleaf-report
@@ -260,8 +264,8 @@ it in Overleaf before the move.
    everything it still holds in memory to the database when it is stopped
    this way. Do not kill it.
 3. Take the dump again, as above.
-4. Back up Aldine ([deploy/README.md](../deploy/README.md#4-backups-systemd-timer)).
-   This backup is the only way to take the move out of Aldine again.
+4. Make [a backup of Aldine](#a-backup-before-the-move). It is the only way to
+   take the move out of Aldine again.
 5. Open `tmux` or `screen`, so that the run does not end with your connection.
    With thousands of projects it takes hours.
 6. Run the move. It is the same command as the dry run, with `move`:
@@ -291,6 +295,32 @@ Press Ctrl-C to stop after the project at hand, and once more to stop at once.
 
 Exit codes: `0` all moved and both sides agree, `1` it did not run, `3` look at
 the report, `4` it stopped early.
+
+### A backup before the move
+
+If you have the repository and its backups
+([deploy/README.md](../deploy/README.md#4-backups-systemd-timer)), use those.
+With Postgres they are the only way, because the database is not in the folders
+below. With only a `docker-compose.yml`, run this beside it. Aldine is stopped
+while the backup is made:
+
+```sh
+mkdir -m 700 -p /srv/aldine-backup
+docker compose stop
+docker compose run --rm --no-deps -v /srv/aldine-backup:/backup --entrypoint sh app \
+  -c 'umask 077 && tar czf /backup/before-overleaf.tar.gz -C / data secrets'
+docker compose start
+```
+
+The file holds everybody's projects and secrets. To go back to it, which
+deletes everything done in Aldine since:
+
+```sh
+docker compose stop
+docker compose run --rm --no-deps -v /srv/aldine-backup:/backup:ro --entrypoint sh app \
+  -c 'tar tzf /backup/before-overleaf.tar.gz >/dev/null && find /data /secrets -mindepth 1 -delete && tar xzf /backup/before-overleaf.tar.gz -C /'
+docker compose start
+```
 
 ## 5. The report
 
@@ -380,6 +410,41 @@ the word beside it carries the mark, and **Visual** shows the deleted text
 struck through. If somebody has changed the text of a tracked change since,
 **Undo** changes nothing and says so. New typing in Aldine is not tracked:
 people propose a change with a suggestion on a comment.
+
+### The PDF
+
+Documents under free licences and theses made for the test were put into an
+Overleaf 6.4 and moved. Then both sides were typeset with the TeX Live of
+Aldine, and compared page by page:
+
+| | Documents | Pages | The same on every page, in text and picture | Not the same |
+|---|---|---|---|---|
+| Small and medium | 187 | 946 | 184 | 1 differs each time it is typeset, 1 typesets on neither side, 1 had no main document in Overleaf |
+| Large: 57 to 589 pages, with parts, own fonts, Biber, index | 20 | 3,310 | 18 | 1 prints the time of typesetting, 1 needs its `latexmkrc` |
+
+The files were the same byte for byte in all 207, and so were the compiler and
+each main document that was set in Overleaf, also where it is not the one
+Overleaf would guess.
+
+This does not say that a PDF from Aldine is the same as the one Overleaf made.
+Aldine has one TeX Live for all projects. A project that was set to another year
+there gets the packages of this one, and may look different. The documents
+were also chosen because Aldine's TeX Live can typeset them: one that needs
+other packages or fonts can fail.
+
+### Projects with a latexmkrc
+
+What such a file did in Overleaf has to be written in the document:
+
+| The `latexmkrc` was there for | In Aldine |
+|---|---|
+| A glossary | `\makenoidxglossaries` in place of `\makeglossaries`, and `\printnoidxglossary` in place of `\printglossary`. The option `automake` does not help. |
+| Styles or pictures in a subfolder (`TEXINPUTS`) | The folder in the name, as in `\usepackage{styles/thesis}`. For pictures, `\graphicspath`. |
+| A list of symbols with `nomencl` | Not possible. A glossary can take its place. |
+| The compiler | The project's own setting. |
+
+A glossary that is missing is not an error: the PDF is made without it. An index
+with `\makeindex` and a bibliography with BibTeX or Biber need no `latexmkrc`.
 
 ### Passwords
 
