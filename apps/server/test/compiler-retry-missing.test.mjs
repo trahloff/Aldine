@@ -70,6 +70,8 @@ echo ok > "$out/verdict"
 case $kind in
   package) printf '%s\\n' "! LaTeX Error: File \\\`$want' not found." '' 'l.3 \\begin' > "$out/main.log"; rule=pdflatex ;;
   font) printf '%s\\n' './main.tex:3: Package fontspec Error: ' "(fontspec)                The font \\"$want\\" cannot be found; this may be but" '' 'l.3 \\begin' > "$out/main.log"; rule=xelatex ;;
+  program) printf '%s\\n' './main.tex:3: Package minted Error: minted v3+ executable is not installed, is not added to PATH' '' 'l.3 \\begin' > "$out/main.log"; rule=pdflatex ;;
+  extern) printf '%s\\n' '/tex/memoize.sty:1609: Package memoize Error: Extraction of externs from document "main.pdf" using method "perl" was unsuccessful.' '' 'l.1609 }' > "$out/main.log"; rule=pdflatex ;;
   syntax) printf '%s\\n' './main.tex:3: Undefined control sequence.' 'l.3 \\nosuch' '(./main.tex: Package x Info: File y not found)' > "$out/main.log"; rule=pdflatex ;;
   bst) echo "I couldn't open style file $want" > "$out/main.blg"; rule='bibtex .aldine-out/main' ;;
   bib) printf '%s\\n' 'Reason: I am configured only to use bibtex/biber if all .bib files exist,' "but the following didn't:" "  $want" 'Latexmk: All targets are up-to-date' > "$out/verdict"; cat "$out/verdict"; exit 0 ;;
@@ -95,7 +97,7 @@ exit 0
     };
 
     // The engine's own failures are looked at again on every request.
-    for (const [kind, want] of [['package', 'zz.sty'], ['font', 'zz.otf']]) {
+    for (const [kind, want] of [['package', 'zz.sty'], ['font', 'zz.otf'], ['program', 'zz'], ['extern', 'zy']]) {
       project(kind, kind, want);
       let t = await typeset(kind);
       eq(t.r.ok, false, `${kind}: missing at first`);

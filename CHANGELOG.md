@@ -31,6 +31,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   so that new branches and exports have the references too.
 - When BibTeX makes no list of references because the paper names no style,
   **Problems** says so and what to add, instead of naming a log file.
+- **`minted` and `memoize` work:** code listings typeset in colour, and pictures
+  are kept between typesets, with every engine. The compiler image had both
+  packages without the programs they start. A paper that failed on one typesets
+  the next time you press **Typeset**.
+- What minted reports (an unknown language, a file that is not there) shows in
+  **Problems** with its reason; the row ended after "Package minted Error:".
 - The dry run of the move from Overleaf promised too little time and disk space,
   and after a restart the move said that far too little time was left.
 - In a project with manual commits, the ZIP download, the download for

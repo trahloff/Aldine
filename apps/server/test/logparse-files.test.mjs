@@ -107,4 +107,9 @@ eq(quoted.map((e) => e.file), ['./my chapter.tex'], 'a quoted file name is the f
 const noLine = parseLog(['(./main.tex', 'LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.', ')'].join('\n'));
 eq(noLine.map((e) => [e.file ?? null, e.line]), [[null, null]], 'no line, no file');
 
+// minted breaks the line before it says anything, and names the place once more.
+const minted = parseLog(['./main.tex:8: Package minted Error: ', ' => ./main:6: Pygments lexer "nosuchlang" is unknown.', '', 'See the minted package documentation for explanation.', ' ...', '', 'l.8 \\end{minted}', ''].join('\n'));
+eq(minted.map((e) => [e.file, e.line, e.message]), [['main.tex', 8, 'Package minted Error: Pygments lexer "nosuchlang" is unknown.']], 'an error whose text starts on the next line');
+eq(parseLog('! Package minted Error: \n => ./my file:6: One.\n => ./my file:9: Two.\n\nl.9 x\n')[0].message, 'Package minted Error: One. Two.', 'and one with two faults');
+
 console.log('logparse-files: OK');

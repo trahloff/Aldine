@@ -67,6 +67,19 @@ Running the compiler from a checkout, without the image: biber as TeX Live
 ships it unpacks itself into the temporary folder and runs from there, which
 is refused. Set `COMPILE_SANDBOX=off` if you work alone, or use the image.
 
+## Programs a document starts
+
+TeX runs only the programs its restricted shell names: `kpsewhich`, `bibtex`,
+`epstopdf` and a few more. Two of them are `latexminted`, which colours code
+for `minted`, and `memoize-extract.pl`. They are confined like TeX itself.
+
+`latexminted` can run Python files of a project (custom lexers) once a settings
+file allows it. The image reads that file only from
+`/etc/latexminted/.latexminted_config`, which no typeset can write. It is not
+there by default, so no project's Python runs. To allow a lexer for everyone,
+add the file in an image built on ours, with the lexer's name and SHA-256 as
+[minted describes](https://ctan.org/pkg/minted).
+
 ## What it does not cover
 
 - The kernel does not check changes to a file's timestamps and permissions,
