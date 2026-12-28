@@ -4,7 +4,8 @@ One command moves a whole self-hosted Overleaf to Aldine: people, projects,
 rights, files, history, comments and tracked changes. It is written for
 Overleaf Community Edition. Server Pro stores its data in the same form as far
 as its public code and documentation show, and data made in that form moves; it
-has not been tested against a real Server Pro.
+has not been tested against a real Server Pro. The Community Editions 3.5.13,
+4.2.9, 5.0.7, 5.5.8 and 6.4 were each run, written in, moved and compared.
 
 It reads the data of Overleaf 3.5 and later. Nobody has to upgrade Overleaf
 first. From older versions the files, comments and rights come over, but not
@@ -152,7 +153,8 @@ Aldine, until you complete it and run the move again.
 
 If Overleaf keeps history and files in buckets, copy each bucket into the data
 folder first, with the tool of your storage. The keys in a bucket are the paths
-in the folder.
+in the folder. This was tested with a local S3 server, not with a cloud
+provider.
 
 | The bucket named in | goes to |
 |---|---|
@@ -386,6 +388,3 @@ Names, paths and contents come from Overleaf's users and are not trusted. A
 path that would leave its project, or that git or the typesetter would
 misread, is changed and listed. Each file's content is checked against its hash.
 The move stops while 1000 MB are left on the disk (`--keep-free`).
-
-Files in cloud storage (Overleaf's S3 settings) are not read. Copy the buckets
-to a folder with the layout of `data/history` first. This has not been tested.
