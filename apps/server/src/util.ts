@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
+import { withoutUnseen } from './unseen.js';
 
 /** Public origin for OAuth redirects and the OAuth issuer — ALDINE_PUBLIC_URL,
  *  else derived from the request. Behind a proxy set ALDINE_PUBLIC_URL: the
@@ -22,6 +23,7 @@ export function newId(len = 10): string {
  *  from the disk or a request. On macOS git lists names composed whatever form
  *  the disk has, and both forms name one file; on Linux they are two files. */
 export const nameKey: (p: string) => string = process.platform === 'darwin' ? (p) => p.normalize('NFC') : (p) => p;
+
 
 export const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,80}$/;
 export const PROJECT_ID_RE = /^[a-z0-9]{4,20}$/;
@@ -168,7 +170,7 @@ export function cleanCommitMessage(message: string | undefined | null, fallback:
 }
 
 export function isHiddenName(seg: string): boolean {
-  const s = seg.toLowerCase().replace(/[. ]+$/, '');
+  const s = withoutUnseen(seg).toLowerCase().replace(/[. ]+$/, '');
   // '.papyr-out': typeset output of a version from before the rename, which a repository may still track
   return s === '.git' || s === '.papyr-out' || s.startsWith('.aldine');
 }

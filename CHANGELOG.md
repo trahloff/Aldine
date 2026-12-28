@@ -700,6 +700,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   "Einführung.tex", are saved to the history before they are deleted, so the
   deletion can be undone with their latest text. New commits also reach such a
   file while it is open, instead of being overwritten by its next save.
+- Names with invisible characters are checked like the names they look like.
 - When the server is stopped by force while it deletes a branch, the branch is
   there in full afterwards, what was not in History yet included, or gone.
   Before, some of its files could be missing and the next automatic save
