@@ -310,6 +310,31 @@ test.describe('account actions on the admin page', () => {
     await page.context().close();
   });
 
+  test('sign out everywhere ends every session and token without locking the account', async ({ browser }) => {
+    const page = await ownBrowser(browser);
+    await signIn(page, ADMIN_EMAIL, 'Admin');
+    const email = `out${Date.now()}@test.com`;
+    const target = await ownBrowser(browser);
+    await signIn(target, email, 'Olga Out');
+    const { token } = await (await target.request.post('/api/tokens', { data: { name: 'script' } })).json();
+    const script = await browser.newContext({ extraHTTPHeaders: { authorization: `Bearer ${token}` } });
+    expect((await script.request.get('/api/projects')).status()).toBe(200);
+
+    await page.goto('/admin');
+    await page.getByTestId('admin-user-row').filter({ hasText: email }).getByTestId('admin-manage').click();
+    await page.getByTestId('admin-sign-out').click();
+    await expect(page.getByTestId('admin-action-message')).toContainText('They can sign in again.');
+    await expect(page.getByTestId('admin-sign-out-revoke')).toBeChecked();
+    await page.getByTestId('admin-action-confirm').click();
+    await expect(page.getByTestId('admin-notice')).toHaveText(`${email} is signed out everywhere, and their access tokens and agent connections are revoked.`);
+    expect((await (await target.request.get('/api/auth/me')).json()).user).toBeNull();
+    expect((await script.request.get('/api/projects')).status()).toBe(401);
+    await signIn(target, email, 'Olga Out');
+    await script.close();
+    await target.context().close();
+    await page.context().close();
+  });
+
   test('accounts show only exceptions and dates by name; a row opens Manage, which closes from its header; a phone gets list rows', async ({ browser }) => {
     const page = await ownBrowser(browser);
     await signIn(page, ADMIN_EMAIL, 'Admin');

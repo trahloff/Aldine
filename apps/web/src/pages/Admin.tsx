@@ -754,6 +754,7 @@ export default function Admin() {
             passwordAuth={passwordAuth}
             onChanged={(row) => setUsers((cur) => (cur || []).map((x) => (x.id === row.id ? row : x)))}
             onDeleted={(message) => { setManaging(null); setNotice(message); load(); }}
+            onNotice={(message) => { setManaging(null); setNotice(message); }}
             onClose={() => setManaging(null)}
           />
         );

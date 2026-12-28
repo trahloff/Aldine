@@ -1250,6 +1250,9 @@ export const api = {
   // Every account action sends a JSON body: the server refuses any other.
   adminDisable: (id: string, revokeAgentAccess: boolean) =>
     req<AdminUserRow>(`/api/admin/users/${encodeURIComponent(id)}/disable`, { method: 'POST', body: JSON.stringify({ revokeAgentAccess }) }),
+  /** Ends every session, and with `revokeAgentAccess` every access token and agent connection. */
+  adminSignOut: (id: string, revokeAgentAccess: boolean) =>
+    req<AdminUserRow>(`/api/admin/users/${encodeURIComponent(id)}/sign-out`, { method: 'POST', body: JSON.stringify({ revokeAgentAccess }) }),
   adminEnable: (id: string) => req<AdminUserRow>(`/api/admin/users/${encodeURIComponent(id)}/enable`, { method: 'POST', body: '{}' }),
   adminConfirmEmail: (id: string) => req<AdminUserRow>(`/api/admin/users/${encodeURIComponent(id)}/confirm-email`, { method: 'POST', body: '{}' }),
   adminResetLink: (id: string) => req<AdminResetResult>(`/api/admin/users/${encodeURIComponent(id)}/reset-link`, { method: 'POST', body: '{}' }),

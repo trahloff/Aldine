@@ -651,6 +651,13 @@ the action and the account
   work again, unless you ticked "Also revoke …" when disabling, which ends
   those for good (do that when the account may be compromised, and send a
   reset link before enabling it).
+- **Sign out everywhere** ends every session of the account and closes its
+  open documents, without locking it: the person signs in again. "Also revoke
+  their access tokens and agent connections for good" is ticked; untick it to
+  leave scripts and assistants running. Use it when a device was lost or an
+  account may be in other hands (then send a reset link too). It works on
+  another administrator's account, not on your own (changing your password does
+  the same).
 - **Confirm address** marks a pending address confirmed, in place of the
   link the server logs when it sends no email. Shares to that address apply
   at once. An address on `ALDINE_ADMIN_EMAILS` cannot be confirmed here:
@@ -719,6 +726,37 @@ so a request to export or delete an account never has to go through you:
 
 Both take a browser session (access tokens are refused) and the delete
 accepts only a JSON body.
+
+### When someone leaves
+
+Aldine asks an identity provider only when somebody signs in. A person you
+lock or delete there can no longer sign in, but what they are already signed in
+with goes on. Three things end it:
+
+1. **At once, by hand:** **Disable account** on `/admin` locks the account and
+   ends its sessions, access tokens and assistants on every path. Projects and
+   comments stay. To pass on or remove their projects, use **Delete account**.
+2. **By itself, for sessions:** no session lasts longer than
+   `ALDINE_SESSION_MAX_DAYS` (90) from the sign-in, or `ALDINE_SESSION_IDLE_DAYS`
+   (30) from its last use. Where the identity provider decides who may work,
+   `ALDINE_SESSION_MAX_DAYS=7` means that a person who left is out within a
+   week, and everyone else signs in once a week, with single sign-on usually
+   without typing anything.
+3. **By itself, for access tokens and assistants:** they have no end of their
+   own unless their owner gave them one. With
+   `ALDINE_TOKENS_NEED_SIGNIN_DAYS=30` they are refused once their owner has
+   not signed in for 30 days. Nothing is deleted: after the next sign-in they
+   work again. A script that runs on somebody's token then needs that person to
+   sign in now and then. While the setting is on, Aldine keeps the date of the
+   last sign-in with the account; accounts it has no date for yet start
+   counting on the day you switch it on.
+
+A maximum set lower applies to sessions that exist already, the time from the
+last use to new ones and those used again. Neither ends an account: compare the
+list on `/admin` with your directory now and then, for example once a term.
+What a disabled person connected for others stops with them: a project that
+syncs with a git host or a Zotero library through their key needs one of
+somebody else.
 
 ## When the disk is full
 
@@ -893,6 +931,8 @@ arrived.
 | `ALDINE_APP_BIND` | Host interface for the app port (set `127.0.0.1` behind a proxy) |
 | `ALDINE_PORT` | Host port for the app in `deploy/docker-compose.full.yml` (default `8080`). The bundled Caddy reaches the container directly and ignores it; if you run the nginx sample, change its two `proxy_pass` upstreams to match, and use the same port in a local `ALDINE_PUBLIC_URL` |
 | `AUTH_ENABLED` | `1` (or `true`, `yes`, `on`) = multi-user login, ownership, sharing. Unset (or `0`, `false`, `no`, `off`) = single-tenant, no login. Any other value stops the server at start. With accounts off and `ALDINE_PUBLIC_URL` naming a host other than this machine (or `TRUST_PROXY` set), the server logs a warning at start |
+| `ALDINE_SESSION_MAX_DAYS`, `ALDINE_SESSION_IDLE_DAYS` | How long a sign-in lasts: at most this many days from the sign-in (default `90`), and from its last use (default `30`). Fractions work: `0.5` is twelve hours. A lower maximum also ends older sessions at the next start. See [When someone leaves](#when-someone-leaves) |
+| `ALDINE_TOKENS_NEED_SIGNIN_DAYS` | Access tokens and connected assistants of an account are refused once its person has not signed in for this many days, and work again after the next sign-in (default: they do not depend on it). See [When someone leaves](#when-someone-leaves) |
 | `ALDINE_ADMIN_EMAILS` | Comma-separated emails that may open `/admin` (accounts, active users, projects, compile time) and disable, confirm, reset or delete accounts there (see [Managing accounts](#managing-accounts)). Never project content; needs `AUTH_ENABLED=1` to mean anything. A password account counts only once it has confirmed its address (see [Sign-up and invites](#sign-up-and-invites)) |
 | `ALDINE_SSO_ONLY` | `1` = disable password auth entirely (SSO only) |
 | `ALDINE_SIGNUP` | `open` (default) = anyone who reaches the instance can create an account; `approval` = every account created from then on, password or single sign-on, waits until an administrator approves it on `/admin`, unless an open project invitation is for its proven address or ORCID iD (see [Approving new accounts](#approving-new-accounts)). Accounts that already exist are not affected. Any other value counts as `approval` and is warned about at boot |
