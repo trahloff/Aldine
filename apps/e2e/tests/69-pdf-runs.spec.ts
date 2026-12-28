@@ -280,6 +280,26 @@ test.describe('the PDF preview across typesets', () => {
     } finally { await cleanup(request, id); }
   });
 
+  test('on a phone the note over an old PDF names the Typeset button, not a key', async ({ page, request }) => {
+    const id = await createProject(request, 'Phone Old PDF');
+    try {
+      await put(request, id, 'main.tex', doc('Some text for the last PDF.'));
+      expect((await request.post(`/api/projects/${id}/compile`, { data: { branch: 'main' } })).ok()).toBe(true);
+      await withoutAutoTypeset(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/p/${id}`);
+      await page.getByTestId('phone-show-pdf').click();
+      const note = page.getByTestId('pdf-stale');
+      await put(request, id, 'main.tex', doc('Newer text.'));
+      await page.reload();
+      await page.getByTestId('phone-show-pdf').click();
+      await expect(note).toContainText('Tap Typeset to update it.', { timeout: 20_000 });
+      await expect(note).not.toContainText('Press');
+      await page.getByRole('button', { name: 'Typeset', exact: true }).click();
+      await expect(note).toHaveCount(0, { timeout: 60_000 });
+    } finally { await cleanup(request, id); }
+  });
+
   test('a co-author’s preview follows the typesets someone else makes', async ({ browser, request }) => {
     test.setTimeout(180_000);
     const id = await createProject(request, 'Pane Follow');

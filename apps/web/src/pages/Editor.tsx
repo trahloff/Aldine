@@ -4951,7 +4951,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             onShowLog={() => setShowLog(true)}
             onFit={onPdfFit}
             stale={pdfStale || !!compile.outdated}
-            staleNote={pdfNote({ stale: pdfStale, errors: pdfErrorsRef.current, outdated: compile.outdated, compiling: compile.status === 'compiling', auto, keys: keys.typeset, guest: asGuest, failed: !!compile.requestError })}
+            staleNote={pdfNote({ stale: pdfStale, errors: pdfErrorsRef.current, outdated: compile.outdated, compiling: compile.status === 'compiling', auto, keys: keys.typeset, phone, guest: asGuest, failed: !!compile.requestError })}
             staleAction={compile.requestError && compile.status !== 'compiling' ? retry : undefined}
             notice={compile.requestError
               ? { title: 'Could not typeset', text: compile.requestError, action: retry }

@@ -29,6 +29,13 @@ describe('pdfNote', () => {
     expect(pdfNote({ ...at, outdated: 'numbers' })).toMatch(/^Page and line numbers/);
   });
 
+  it('names the Typeset button on a phone, which has no keys', () => {
+    const phone = { ...at, phone: true } as const;
+    expect(pdfNote({ ...phone, outdated: true })).toBe('Out of date: this is the last typeset PDF. Tap Typeset to update it.');
+    expect(pdfNote({ ...phone, outdated: true, errors: true })).toBe('Out of date: this is the last typeset PDF, and that typeset had errors. Tap Typeset to update the PDF.');
+    expect(pdfNote({ ...phone, outdated: 'numbers' })).toBe('Page and line numbers from another document may be old. Tap Typeset to update the PDF.');
+  });
+
   it('never tells a guest of a typeset that is not running, or of a key they cannot use', () => {
     expect(pdfNote({ ...at, guest: true, outdated: true, auto: true })).toBe('This is the last typeset PDF. It may be older than the text.');
     expect(pdfNote({ ...at, guest: true, outdated: true, auto: true, errors: true })).toBe('This is the last typeset PDF, and that typeset had errors. It may be older than the text.');
