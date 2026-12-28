@@ -392,7 +392,7 @@ export class Mover {
   private link(l: Link, inside: string[], p: Project, people: People): ShareLink {
     return {
       id: newLinkId(), token: newLinkToken(), role: l.role, label: LINK_LABEL, createdAt: new Date().toISOString(),
-      ...(inside.length ? { members: inside.slice(0, MAX_LINK_MEMBERS).map((u) => this.member(u, p, people)) } : {}),
+      ...(inside.length ? { members: inside.map((u) => this.member(u, p, people)) } : {}),
     };
   }
   private linked(l: Link, link: ShareLink, inside: string[], s: ProjectState): void { s.links.push({ old: l.old, id: link.id, link: `${config.publicUrl}/p/${s.id}#link=${link.token}`, role: l.role, members: inside }); }

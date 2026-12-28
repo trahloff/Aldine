@@ -54,6 +54,8 @@ for (const [how, file] of [['archive', o.dump()], ['archive, gzip', o.dump('z.gz
   d.close();
 }
 await throws(() => Dump.open(o.dump('cut', { cut: 40 }), work), 'cut off', 'a dump that was cut off is refused');
+const lastBlock = bson({ db: 'sharelatex', collection: Object.keys(o.db).pop(), EOF: true, CRC: 0 }).length + 4;
+await throws(() => Dump.open(o.dump('cut', { cut: lastBlock }), work), 'did not end', 'also when it ends between two blocks');
 fs.writeFileSync(path.join(tmp, 'text'), 'not a dump at all');
 await throws(() => Dump.open(path.join(tmp, 'text'), work), 'mongodump --archive', 'another file is refused with the command to use');
 fs.mkdirSync(path.join(tmp, 'empty'));
