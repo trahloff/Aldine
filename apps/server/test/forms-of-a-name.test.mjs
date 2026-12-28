@@ -25,6 +25,7 @@ const pull = await import('../src/pull.ts');
 const comments = await import('../src/comments.ts');
 const moved = await import('../src/movedFiles.ts');
 const { snapPath, savePath, typedPath, YJS_DIR } = await import('../src/docFiles.ts');
+const { keepDocState, takeDocState } = await import('../src/keptDocs.ts');
 const { writeSaveRecord } = await import('../src/unfinishedSaves.ts');
 const { registerRoutes } = await import('../src/routes.ts');
 const app = Fastify();
@@ -81,7 +82,7 @@ if (process.platform !== 'darwin') {
   };
 
   // ---- git writes the file under the other form while a tab is offline ----
-  for (const [what, was, now] of [['a file', NFD, NFC], ['a file in a folder', `${FD}/Lo\u0308sung.tex`, `${FD}/L\u00f6sung.tex`]]) {
+  for (const [what, was, now, inGit] of [['a file', NFD, NFC, NFC], ['a file whose name was composed', NFC, NFD, NFD], ['a file in a folder', `${FD}/Lo\u0308sung.tex`, `${FD}/L\u00f6sung.tex`, `${FC}/L\u00f6sung.tex`]]) {
     for (const how of ['closed', 'open']) {
       const id = await project({ [was]: paper });
       const c = await open(id, was);
@@ -91,8 +92,9 @@ if (process.platform !== 'darwin') {
       const t = tab(c);
       if (how === 'closed') await close(id, was, c);
       t.type('OFFLINE ');
-      eq(await pullTip(id, foreign(id, { [was.normalize('NFC')]: `ONLINE ${paper}`.replace('Line 15.', 'PUSHED.') })), 'pulled', what);
+      eq(await pullTip(id, foreign(id, { ...(was === NFC ? { [was]: null } : {}), [inGit]: `ONLINE ${paper}`.replace('Line 15.', 'PUSHED.') })), 'pulled', what);
       eq(listed(id), [now], `${what}, ${how}: it has the other form now`);
+      eq([...collab.hocuspocus.documents.keys()].filter((n) => n.startsWith(id)), [], `${what}, ${how}: no document stays under the old one`);
       eq(await back(id, was, t, now, `${what}, ${how}`), `OFFLINE ONLINE ${paper}`.replace('Line 15.', 'PUSHED.'), `${what}, ${how}: nothing is lost and nothing is there twice`);
     }
   }
@@ -180,6 +182,8 @@ if (process.platform !== 'darwin') {
     const back1 = await app.inject({ method: 'POST', url: `/api/projects/${id}/revert`, payload: { branch: 'main', hashes: [r.json().commit] } });
     eq(back1.statusCode, 200, back1.body);
     eq(listed(id), [NFC], 'the file is back in the other form');
+    keepDocState(id, 'main', 'Lo\u0308.tex', new Uint8Array([0, 0]));
+    check(takeDocState(id, 'main', 'L\u00f6.tex'), 'what is kept of a deleted file is found by either form');
     eq(await back(id, NFD, t, NFC, 'an undone deletion'), `OFFLINE ONLINE ${paper}`, 'with the document it had');
   }
 
@@ -204,21 +208,22 @@ if (process.platform !== 'darwin') {
     eq(await files(), ['neu.tex', 'neu/a.tex'], 'comments go along with a rename');
     eq(await root(), 'neu.tex', 'and the main document');
     eq([await whereIs(id, NFD), await whereIs(id, NFC), await whereIs(id, `${FD}/a.tex`)].map((w) => w.now), ['neu.tex', 'neu.tex', 'neu/a.tex'], 'both forms lead to the new name');
+    check(moved.trailsOf(id, 'main', NFD)[0].itself, 'as the file itself, not as one of its folder');
   }
 
   // ---- killed after git moved the branch, before the file that went with its other form is back ----
   {
     const id = await project({});
-    git(id, 'reset', '-q', '--hard', foreign(id, { [NFC]: paper, [NFD]: paper, 'b.tex': paper }));
-    const from = git(id, 'rev-parse', 'HEAD'), target = foreign(id, { [NFD]: null, 'b.tex': 'b\n' });
+    git(id, 'reset', '-q', '--hard', foreign(id, { [NFC]: paper, [NFD]: paper, 'L\u00f6.tex': paper }));
+    const from = git(id, 'rev-parse', 'HEAD'), target = foreign(id, { [NFD]: null, 'L\u00f6.tex': 'b\n' });
     git(id, 'reset', '-q', '--hard', target);
     fs.rmSync(at(id, NFC), { force: true });
-    fs.rmSync(at(id, 'b.tex'));
+    fs.rmSync(at(id, 'L\u00f6.tex'));
     fs.mkdirSync(path.join(tmp, 'meta', 'running-pulls'), { recursive: true });
     fs.writeFileSync(path.join(tmp, 'meta', 'running-pulls', `${id}.json`), JSON.stringify({ from, target, branch: 'main' }));
     await pull.finishPulls();
     eq(read(id, NFC), paper, 'the start brings it back, so that no save commits its deletion');
-    eq(read(id, 'b.tex'), null, 'a file with one form only was deleted by somebody, and stays deleted');
+    eq(read(id, 'L\u00f6.tex'), null, 'a file with one form only was deleted by somebody, and stays deleted');
   }
 }
 console.log('forms-of-a-name: all assertions passed');

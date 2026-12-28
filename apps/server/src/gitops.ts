@@ -2345,9 +2345,9 @@ async function fillForms(dir: string, from: string, target: string): Promise<voi
   if (!from) return;
   const changed = (await gitPlumb(dir, ['diff', '--name-only', '--no-renames', '-z', from, target])).split('\0').filter(hasOtherForms);
   if (!changed.length) return;
-  const now = byKey((await blobsAt(dir, target)).keys()), before = await blobsAt(dir, from);
+  const now = byKey((await blobsAt(dir, target)).keys()), before = byKey((await blobsAt(dir, from)).keys());
   const touched = new Set(changed.map(nameKey));
-  const missing = [...touched].filter((k) => new Set([...(now.get(k) ?? []), ...before.keys()].filter((p) => nameKey(p) === k)).size > 1)
+  const missing = [...touched].filter((k) => new Set([...(now.get(k) ?? []), ...(before.get(k) ?? [])]).size > 1)
     .flatMap((k) => now.get(k) ?? []).filter((p) => !fs.existsSync(path.join(dir, p)));
   if (missing.length) await checkoutFiles(dir, target, missing);
 }

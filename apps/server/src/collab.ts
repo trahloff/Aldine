@@ -1942,7 +1942,7 @@ function hasTextOf(state: Uint8Array, abs: string): boolean {
 function reviveDocs(projectId: string, branch: string): void {
   const reused: string[] = [];
   for (const filePath of keptPaths(projectId, branch)) {
-    const name = docName(projectId, branch, listedName(projectId, branch, filePath));
+    const name = docName(projectId, branch, filePath);
     let abs: string;
     try { abs = safeJoin(branchDir(projectId, branch), filePath); } catch { takeDocState(projectId, branch, filePath); continue; }
     if (!fs.existsSync(abs) || beingDeleted(name)) continue;
