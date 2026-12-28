@@ -193,6 +193,24 @@ await refused('a logout response', answer(idp, REQ).replaceAll('samlp:Response',
   eq(both.filter((r) => r.status === 'fulfilled').length, 1, 'two copies at once: one is accepted');
   attacks++;
 }
+// ---- a demanded way of signing in must be the one the assertion reports ----
+{
+  // The request asks for a second factor; the identity provider's answer says only a password was used.
+  const mfa = samlConfig({ ...env, SAML_AUTHN_CONTEXT: 'https://refeds.org/profile/mfa' });
+  await refused('a single factor where a second was demanded', answer(idp, REQ), 'not with one of the demanded', mfa);
+  eq((await verify(answer(idp, REQ, { authnContextRef: 'https://refeds.org/profile/mfa' }), mfa)).nameId, 'ada@example.org', 'the demanded context is accepted');
+  eq((await verify(answer(idp, REQ))).nameId, 'ada@example.org', 'and nothing is demanded by default');
+}
+
+// ---- CPU: a namespace-dense tree is refused before it is canonicalized ----
+{
+  const t = Date.now();
+  const filler = `<x ${Array.from({ length: 12_000 }, (_, i) => `xmlns:p${i}="u${i}"`).join(' ')}>${'<y/>'.repeat(24_000)}</x>`;
+  const a = assertionXml({ id: '_big', inResponseTo: REQ }).replace('<saml:Subject>', `${filler}<saml:Subject>`);
+  await refused('a tree built to make canonicalization expensive', responseXml(sign(a, '_big', idp), { inResponseTo: REQ }), 'far more elements');
+  check(Date.now() - t < 2000, 'and it is refused quickly, before any signature work');
+}
+
 check(EMAIL, 'fixture');
 console.log(`saml-attacks: ${attacks} attacks refused`);
 process.exit(0);

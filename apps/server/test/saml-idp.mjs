@@ -54,7 +54,7 @@ export function assertionXml(o) {
     + `<saml:Subject>${a.nameId === null ? '' : `<saml:NameID Format="${a.format}">${a.rawNameId ?? esc(a.nameId)}</saml:NameID>`}`
     + (a.confirmation ?? `<saml:SubjectConfirmation Method="${a.method}"><saml:SubjectConfirmationData${a.recipient === null ? '' : ` Recipient="${esc(a.recipient)}"`}${a.confirmUntil === null ? '' : ` NotOnOrAfter="${iso(a.confirmUntil)}"`}${a.inResponseTo ? ` InResponseTo="${esc(a.inResponseTo)}"` : ''}/></saml:SubjectConfirmation>`)
     + `</saml:Subject><saml:Conditions NotBefore="${iso(a.notBefore)}" NotOnOrAfter="${iso(a.notOnOrAfter)}">${a.audience === null ? '' : `<saml:AudienceRestriction><saml:Audience>${esc(a.audience)}</saml:Audience></saml:AudienceRestriction>`}</saml:Conditions>`
-    + (a.authn === false ? '' : `<saml:AuthnStatement AuthnInstant="${iso(now)}" SessionIndex="${a.session}"><saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement>`)
+    + (a.authn === false ? '' : `<saml:AuthnStatement AuthnInstant="${iso(now)}" SessionIndex="${a.session}"><saml:AuthnContext><saml:AuthnContextClassRef>${a.authnContextRef ?? 'urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport'}</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement>`)
     + (attrs ? `<saml:AttributeStatement>${attrs}</saml:AttributeStatement>` : '') + '</saml:Assertion>';
 }
 

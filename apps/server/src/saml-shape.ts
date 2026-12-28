@@ -104,9 +104,17 @@ function checkSignature(sig: Element): void {
   if (transforms.length < 1 || transforms.length > 2 || transforms.some((t) => t !== EXC_C14N && t !== ENVELOPED) || !transforms.includes(ENVELOPED)) refuse('a signature with unexpected transforms');
 }
 
+/** A signed SAML message holds a handful of elements. Far more, within the
+ *  size cap, is a namespace-dense tree built to make exclusive canonicalization
+ *  cost seconds of CPU per request before the signature is found wanting. The
+ *  count runs here, before any element is canonicalized. */
+const MAX_ELEMENTS = 10_000;
+
 function checkIds(root: Element): void {
   const seen = new Set<string>();
+  let elements = 0;
   for (const e of walk(root)) {
+    if (++elements > MAX_ELEMENTS) refuse('the message has far more elements than a SAML response needs');
     for (let i = 0; i < e.attributes.length; i++) {
       const a = e.attributes[i];
       if (!/^(id|assertionid)$/i.test(a.localName ?? a.name)) continue;
@@ -222,7 +230,7 @@ const time = (v: string | null, what: string): number | null => {
  * the message) and checks every claim of the Web Browser SSO profile
  * (saml-profiles-2.0, section 4.1.4.3).
  */
-export function readAssertion(doc: Document, want: { acsUrl: string; audience: string; idpEntityId: string | null; skewMs: number; now?: number }): AssertionFacts {
+export function readAssertion(doc: Document, want: { acsUrl: string; audience: string; idpEntityId: string | null; skewMs: number; authnContext?: string[]; now?: number }): AssertionFacts {
   const now = want.now ?? Date.now();
   const root = doc.documentElement as Element;
   if (!is(root, NS.assertion, 'Assertion') || att(root, 'Version') !== '2.0') refuse('the signed element is not a SAML 2.0 assertion');
@@ -262,6 +270,14 @@ export function readAssertion(doc: Document, want: { acsUrl: string; audience: s
   const statements = kids(root, NS.assertion, 'AuthnStatement');
   if (!statements.length) refuse('the assertion does not say that the person signed in (no AuthnStatement)');
   if (statements.some((s) => late(time(att(s, 'SessionNotOnOrAfter'), 'SessionNotOnOrAfter')))) refuse(`the session at the identity provider has ended${clocks}`);
+  // When a way of signing in was demanded (SAML_AUTHN_CONTEXT, e.g. a second
+  // factor), the identity provider must say in the signed assertion that it was
+  // used. The request that asks for it can travel unsigned, so a demand the
+  // answer is never checked against is one an attacker could strip in transit.
+  if (want.authnContext?.length) {
+    const used = statements.flatMap((s) => kids(s, NS.assertion, 'AuthnContext')).flatMap((a) => kids(a, NS.assertion, 'AuthnContextClassRef')).map(textOf);
+    if (!used.some((ref) => want.authnContext!.includes(ref))) refuse(`the identity provider authenticated the person with ${JSON.stringify(used.join(', ').slice(0, 200)) || 'no stated method'}, not with one of the demanded ${want.authnContext.join(', ')}`);
+  }
 
   const attributes = new Map<string, string[]>();
   const friendly = new Map<string, string[]>();
