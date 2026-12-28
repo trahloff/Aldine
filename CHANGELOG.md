@@ -230,6 +230,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- **Typeset with XeLaTeX and a font that has these characters** changed only
+  the engine when the main file was not open and had to load first. It now
+  changes the preamble too.
 - Settings in `.env` that `deploy/docker-compose.full.yml` dropped without a
   word now reach the server: every setting `deploy/README.md` and `docs/` offer
   for `.env`, about 60 more than before. Among them are `ALDINE_ADMIN_EMAILS`,
