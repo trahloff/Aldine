@@ -9,7 +9,7 @@ import { forgetPdfUrls, withBranchTypesetsClosed } from './compile.js';
 import { forgetBranch } from './activity.js';
 import { forgetBranchMarks } from './since.js';
 import { PlainError } from './sync-errors.js';
-import { PROJECT_ID_RE, safeJoin } from './util.js';
+import { nameKey, PROJECT_ID_RE, safeJoin } from './util.js';
 
 /**
  * Taking the git host's commits into main and every open editor: the Pull
@@ -123,7 +123,8 @@ export async function pullIntoEditors(id: string, o: PullOptions): Promise<PullR
         if (plan.kind !== 'merge') { done.result = plan; return []; }
         const files = await gitops.uncommittedAmong(id, plan.changed);
         if (files.length && (!c || attempt === ATTEMPTS)) { done.result = { kind: 'uncommitted', files }; return []; }
-        if (files.length || plan.changed.some((p) => open.has(p) && textOnDisk(id, p) !== open.get(p))) return [];
+        const comes = new Set(plan.changed.map(nameKey));
+        if (files.length || [...open].some(([p, text]) => comes.has(nameKey(p)) && textOnDisk(id, p) !== text)) return [];
         try { await gitops.fastForwardHeld(id, plan.target, plan.changed); }
         catch (err) {
           if (gitops.IN_THE_WAY_RE.test(String((err as Error)?.message))) return []; // appeared since the look above

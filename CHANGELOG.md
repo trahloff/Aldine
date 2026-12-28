@@ -696,6 +696,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   second kill while that start puts the files back does no harm either.
 - Reverting a change follows the paper's `.gitattributes`: a figure marked
   `binary` is no longer merged line by line.
+- With the server on a Mac, files whose names have an accent, such as
+  "Einführung.tex", are saved to the history before they are deleted, so the
+  deletion can be undone with their latest text. New commits also reach such a
+  file while it is open, instead of being overwritten by its next save.
 - When the server is stopped by force while it deletes a branch, the branch is
   there in full afterwards, what was not in History yet included, or gone.
   Before, some of its files could be missing and the next automatic save

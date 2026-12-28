@@ -18,6 +18,11 @@ export function newId(len = 10): string {
   return crypto.randomBytes(16).toString('base64url').replace(/[^a-zA-Z0-9]/g, '').slice(0, len).toLowerCase();
 }
 
+/** What two file names are compared by when one comes from git and the other
+ *  from the disk or a request. On macOS git lists names composed whatever form
+ *  the disk has, and both forms name one file; on Linux they are two files. */
+export const nameKey: (p: string) => string = process.platform === 'darwin' ? (p) => p.normalize('NFC') : (p) => p;
+
 export const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,80}$/;
 export const PROJECT_ID_RE = /^[a-z0-9]{4,20}$/;
 

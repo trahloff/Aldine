@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { config, projectsDir, worktreesDir } from './config.js';
 import { repoDir, branchDir, git, listFiles, readMeta, removeTree, trackedThoughIgnored, BranchGoneError } from './store.js';
 import { spawn } from 'node:child_process';
-import { BRANCH_RE, isHiddenPath, safeJoin } from './util.js';
+import { BRANCH_RE, isHiddenPath, nameKey, safeJoin } from './util.js';
 import { noteStorageChanged } from './storage.js';
 import { forgetBranchKeptDocs } from './keptDocs.js';
 import { forgetBranchMoved } from './movedFiles.js';
@@ -592,13 +592,13 @@ export async function commitPathsHeld(id: string, branch: string, paths: string[
   const dir = await ensureWorktree(id, branch);
   const g = git(dir);
   await keepOutputOut(id, dir);
-  const changed = new Set((await g.status()).files.flatMap((f) => (f.from ? [f.path, f.from] : [f.path])));
-  const present = paths.filter((p) => changed.has(p));
+  const changed = new Set((await g.status()).files.flatMap((f) => (f.from ? [f.path, f.from] : [f.path])).map(nameKey));
+  const present = paths.filter((p) => changed.has(nameKey(p)));
   if (!present.length) return { committed: false, files: [] };
   await g.raw(['--literal-pathspecs', 'add', '--', ...present]);
   const status = await g.status();
-  const staged = new Set(status.staged);
-  if (!present.some((p) => staged.has(p))) return { committed: false, files: [] };
+  const staged = new Set(status.staged.map(nameKey));
+  if (!present.some((p) => staged.has(nameKey(p)))) return { committed: false, files: [] };
   // Committing the explicit pathspec (not the whole index) keeps anything else
   // that happens to be staged out of the attributed commit.
   const hash = await commitArgv(g, message, author, present);
@@ -624,7 +624,8 @@ async function commitTypedPathsHeld(id: string, branch: string, paths: string[])
  *  tracked inside it — and nothing else that is dirty on the branch. */
 export async function commitRemovalHeld(id: string, branch: string, rel: string, message: string, author?: CommitAuthor): Promise<{ committed: boolean; hash?: string; files: string[] }> {
   const dir = await ensureWorktree(id, branch);
-  const gone = (await git(dir).status()).deleted.filter((p) => p === rel || p.startsWith(`${rel}/`));
+  const at = nameKey(rel);
+  const gone = (await git(dir).status()).deleted.filter((p) => nameKey(p) === at || nameKey(p).startsWith(`${at}/`));
   return commitPathsHeld(id, branch, gone, message, author);
 }
 
@@ -735,12 +736,12 @@ export async function commitSnapshotHeld(id: string, branch: string, files: File
   const listed = await gitPlumb(dir, ['--literal-pathspecs', 'ls-tree', '-z', head, '--', ...files.map((f) => f.path)]);
   for (const rec of listed.split('\0')) {
     const m = /^(\d{6}) blob ([0-9a-f]{40})\t(.*)$/s.exec(rec);
-    if (m) inHead.set(m[3], { mode: m[1], blob: m[2] });
+    if (m) inHead.set(nameKey(m[3]), { mode: m[1], blob: m[2] });
   }
   const staged: Array<{ path: string; mode: string; blob: string }> = [];
   for (const f of files) {
     const blob = (await gitPlumb(dir, ['hash-object', '-w', '--stdin', '--path', f.path], { input: f.content })).trim();
-    const prev = inHead.get(f.path);
+    const prev = inHead.get(nameKey(f.path));
     if (prev?.blob === blob) continue;
     staged.push({ path: f.path, mode: prev?.mode ?? '100644', blob });
   }
@@ -2237,10 +2238,11 @@ const OUTPUT_RE = /(^|\/)\.(aldine|papyr)-out(\/|$)/;
 export async function uncommittedAmong(id: string, paths: string[], branch = 'main', only: 'all' | 'untracked' = 'all'): Promise<string[]> {
   if (!paths.length) return [];
   const out = await git(await ensureWorktree(id, branch)).raw(['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all', '--ignored']);
-  const wanted = new Set(paths);
+  const wanted = new Set(paths.map(nameKey));
   const folders = new Set<string>();
-  for (const p of paths) for (let i = p.lastIndexOf('/'); i > 0; i = p.lastIndexOf('/', i - 1)) folders.add(p.slice(0, i));
-  return out.split('\0').filter((l) => l && (only === 'all' || /^(\?\?|!!)/.test(l))).map((l) => l.slice(3).replace(/\/$/, '')).filter((d) => {
+  for (const p of wanted) for (let i = p.lastIndexOf('/'); i > 0; i = p.lastIndexOf('/', i - 1)) folders.add(p.slice(0, i));
+  return out.split('\0').filter((l) => l && (only === 'all' || /^(\?\?|!!)/.test(l))).map((l) => l.slice(3).replace(/\/$/, '')).filter((listed) => {
+    const d = nameKey(listed);
     if (OUTPUT_RE.test(d)) return false;
     if (wanted.has(d) || folders.has(d)) return true;
     for (let i = d.lastIndexOf('/'); i > 0; i = d.lastIndexOf('/', i - 1)) if (wanted.has(d.slice(0, i))) return true;
@@ -2320,7 +2322,8 @@ export async function undoFastForwardHeld(id: string, from: string, target: stri
     }
     undo.push(p);
   }
-  for (const p of undo) if (!before.has(p) && onDisk.has(p)) await fs.promises.rm(safeJoin(dir, p), { force: true });
+  const olds = new Set([...before.keys()].map(nameKey));
+  for (const p of undo) if (!olds.has(nameKey(p)) && onDisk.has(p)) await fs.promises.rm(safeJoin(dir, p), { force: true });
   const stat = (p: string) => { try { return fs.lstatSync(path.join(dir, p)); } catch { return null; } };
   const holdsFiles = (p: string): boolean => fs.readdirSync(path.join(dir, p), { withFileTypes: true }).some((e) => !e.isDirectory() || holdsFiles(`${p}/${e.name}`));
   /** `checkout -f` would remove what is in the way of `p`, folders with all they hold. */

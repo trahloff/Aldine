@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import { BranchGoneError, assertUtf8, beingPurged, branchDir, fileExists, projectDeleted, readMeta } from './store.js';
 import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
-import { NotUtf8Error, safeJoin, debouncePerKey, importPath, isHiddenPath, overlongName } from './util.js';
+import { NotUtf8Error, nameKey, safeJoin, debouncePerKey, importPath, isHiddenPath, overlongName } from './util.js';
 import { replaceFileDurable } from './durable.js';
 import { TEXT_KEY, YJS_DIR, docName, savePath, snapPath, typedPath } from './docFiles.js';
 import { writeProjectFile } from './projectwrite.js';
@@ -486,7 +486,7 @@ function textChanged(projectId: string, branch: string, paths: string[] | null):
 export function markPathsChanged(projectId: string, branch: string, paths: string[]): number {
   const c = changesOf(projectId, branch);
   c.version += 1;
-  for (const p of paths) c.paths.set(pathKey(p), c.version);
+  for (const p of paths) c.paths.set(nameKey(pathKey(p)), c.version);
   // An open document's own changes were counted as they were typed.
   const closed = paths.map(pathKey).filter((p) => !loadedDoc(docName(projectId, branch, p)));
   if (closed.length) textChanged(projectId, branch, closed);
@@ -505,7 +505,7 @@ export function markTreeChanged(projectId: string, branch: string): number {
 export function fileVersion(projectId: string, branch: string, filePath: string): number {
   const c = branchChanges.get(changesKey(projectId, branch));
   if (!c) return 0;
-  return c.paths.get(pathKey(filePath)) ?? c.tree;
+  return c.paths.get(nameKey(pathKey(filePath))) ?? c.tree;
 }
 export interface VersionConflict { error: 'version_conflict'; currentVersion: number; fileVersion: number; reason: string }
 /** null when a write of `filePath` at `baseVersion` is safe; else the conflict
@@ -862,7 +862,7 @@ export async function rewriteUnderDocs(projectId: string, branch: string, rewrit
   } finally {
     if (holds.get(key) === hold) holds.delete(key);
     finish(!done || changed.length > 0); // whoever waits goes on after this tick
-    mergeRewritten(projectId, branch, new Set(changed), hold);
+    mergeRewritten(projectId, branch, new Set(changed.map(nameKey)), hold);
     for (const name of hold.aside.keys()) forgetTyped(name);
   }
 }
@@ -888,7 +888,7 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
   for (const [name, { doc, state, text: flushed }] of hold.docs) {
     const filePath = parseDocName(name)!.filePath;
     const registered = hocuspocus.documents.get(name) === doc;
-    if (!changed.has(filePath) || (!registered && !unsaved.has(name))) continue;
+    if (!changed.has(nameKey(filePath)) || (!registered && !unsaved.has(name))) continue;
     let file: ReturnType<typeof readFileText>;
     try {
       const abs = safeJoin(branchDir(projectId, branch), filePath);
