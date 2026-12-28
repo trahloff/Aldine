@@ -24,8 +24,9 @@ test.describe('Connect Claude', () => {
       await expect(modal).toBeVisible();
       // Done takes the focus, not the copy button
       await expect(page.getByTestId('connect-done')).toBeFocused();
-      // the command is one line that scrolls sideways
+      // the command is one line that scrolls sideways, also from the keyboard
       await expect(page.getByTestId('agent-claude-code-command')).toHaveCSS('white-space', 'pre');
+      await expect(page.getByTestId('agent-claude-code-command')).toHaveAttribute('tabindex', '0');
 
       // localhost: nothing in Anthropic's cloud can reach it, so Claude Code
       // is the only route and there is nothing to switch between

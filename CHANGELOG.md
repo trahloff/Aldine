@@ -173,6 +173,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   because a command builds a path, the dialog gives the reason, names the path
   and its line, and offers the ZIP with folders. The box starts empty, since arXiv accepts
   folders. Assistants use `flat` in `export_submission`.
+- `ALDINE_ACCESSIBILITY_URL` links your accessibility statement beside the
+  privacy policy, legal notice and terms. Public bodies in the EU have to
+  publish one.
 
 ### Changed
 - Deleting your account no longer deletes what you wrote with others. A project
@@ -230,6 +233,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ### Fixed
 - Answered invitations no longer keep the email address of a deleted account.
   Those left by earlier deletions are dropped at the next start.
+- **Typeset with XeLaTeX and a font that has these characters** changed only
+  the engine when the main file was not open and had to load first. It now
+  changes the preamble too.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
 - The note over the PDF no longer tells a guest that it is being typeset again
@@ -790,6 +796,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   it stays out of history, new branches and the ZIP download.
 - A tooltip also appears when you scroll and stop with the pointer on a button
   or a cut-off name. Before, you had to move the pointer away and back.
+- Comments, strings, links and references are easier to read on a line with a
+  typeset error or warning; in the dark theme their contrast was below 4.5:1.
+- The shortcut on the chosen row of the command palette has enough contrast.
+- The command in **Connect Claude** can be scrolled with the keyboard in every
+  browser.
+- For screen readers: the project's name is the heading of the editor's page,
+  and **Skip to PDF** leads to the PDF.
+- For screen readers: **New project** no longer adds a second page header and
+  footer.
+- At 400 % zoom, and in a very low window, an open list of problems no longer
+  takes all the room from the text: the page scrolls instead.
 
 ## [1.28.1] — 2026-12-22
 
