@@ -35,7 +35,7 @@ interface Props {
   onDelete(c: Comment): void;
   /** Settles once the reply is saved; on a rejection the box keeps the text. */
   onReply(c: Comment, body: string, mentions?: string[]): Promise<void>;
-  onAccept(c: Comment): void;
+  onAccept(c: Comment): Promise<void>;
   /** Puts a thread that lost its text on the words selected in the open file. */
   onAttach?(c: Comment): void;
   /** A read-only showcase: threads can be read, not answered, resolved or deleted. */
@@ -169,6 +169,27 @@ function ResolveButton({ onResolve, onDone, ...reply }: ReplyProps & { onResolve
   return (
     <button className="btn btn--text btn--small" data-testid={`resolve-${c.id}`} aria-disabled={waits || undefined} onClick={() => void press()}>
       {c.resolved ? 'Reopen' : going === 'reply' || (body && going !== 'plain') ? 'Reply and resolve' : 'Resolve'}
+    </button>
+  );
+}
+
+/** Accept closes the thread, so text in the reply box goes first here too. */
+function AcceptButton({ onAccept, ...reply }: ReplyProps & { onAccept(c: Comment): Promise<void> }) {
+  const { c } = reply;
+  const draft = useReplyDraft(threadOf(reply));
+  const [going, setGoing] = useState<'reply' | 'plain' | null>(null);
+  const body = draft?.text.trim() ?? '';
+  const waits = !!going || cannotGo(draft);
+  const press = async () => {
+    if (waits) return;
+    setGoing(body ? 'reply' : 'plain');
+    try {
+      if (await sendReply(reply)) await onAccept(c);
+    } finally { setGoing(null); }
+  };
+  return (
+    <button className="btn btn--small review__accept" data-testid={`accept-${c.id}`} aria-disabled={waits || undefined} onClick={() => void press()}>
+      {going === 'reply' || (body && going !== 'plain') ? 'Reply and accept' : 'Accept'}
     </button>
   );
 }
@@ -402,7 +423,7 @@ export default function ReviewPanel({ projectId, comments, branch, branches, sho
         <div className="review__suggestion">
           <div className="review__sugg-label">Suggested change</div>
           <pre className="review__sugg-text">{c.suggestion || '(delete)'}</pre>
-          {!c.resolved && !readOnly && canAccept && c.madeOn === undefined && <button className="btn btn--small review__accept" data-testid={`accept-${c.id}`} onClick={() => onAccept(c)}>Accept</button>}
+          {!c.resolved && !readOnly && canAccept && c.madeOn === undefined && <AcceptButton {...reply} onAccept={onAccept} />}
         </div>
       )}
       <div className="review__meta">

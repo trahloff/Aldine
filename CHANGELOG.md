@@ -220,6 +220,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- Accept no longer leaves a reply behind. With text in the reply box the button
+  says **Reply and accept**: the reply goes first, and if it cannot be saved
+  the suggestion stays open. Accept on a suggestion's card in the text says so
+  when a reply to it is not sent.
 - Redo works after an undo of an accepted suggestion that went through only
   with **Try again**.
 - **Not saved** stays when the server's disk is full and you lose the right to

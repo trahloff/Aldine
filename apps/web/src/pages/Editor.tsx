@@ -2966,11 +2966,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       const { id: cid, action } = (e as CustomEvent<{ id: string; action: 'accept' | 'resolve' }>).detail;
       const c = comments.find((x) => x.id === cid);
       if (!c || !(action === 'accept' ? canAccept : canDismiss)) return;
-      if (action === 'accept') acceptSuggestion(c);
-      else if (replyDraft({ projectId: id, person: user?.id ?? '', id: c.id })?.text.trim()) {
+      if (replyDraft({ projectId: id, person: user?.id ?? '', id: c.id })?.text.trim()) {
         openCommentInReview(c.id);
-        toast('Your reply to this suggestion is not sent. Send it or clear the box, then dismiss the suggestion.', 'info');
-      } else void resolveComment(c, true);
+        toast(`Your reply to this suggestion is not sent. Send it or clear the box, then ${action === 'accept' ? 'accept' : 'dismiss'} the suggestion.`, 'info');
+      } else if (action === 'accept') void acceptSuggestion(c);
+      else void resolveComment(c, true);
     };
     window.addEventListener('aldine:suggestion', onAction);
     return () => window.removeEventListener('aldine:suggestion', onAction);
@@ -4323,7 +4323,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                 onResolve={resolveComment}
                 onDelete={deleteComment}
                 onReply={replyToComment}
-                onAccept={(c) => void acceptSuggestion(c)}
+                onAccept={(c) => acceptSuggestion(c)}
                 onAttach={attachComment}
                 canDelete={(c) => !authEnabled || (!!project.isMember && !viewOnly) || (!!c.authorId && c.authorId === (user?.id ?? (asGuest ? guest?.id : undefined)))}
                 canAccept={!locked}

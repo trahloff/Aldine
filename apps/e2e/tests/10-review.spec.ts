@@ -516,3 +516,57 @@ test.describe('commented text', () => {
     }
   });
 });
+
+test('Accept with text in the reply box sends the reply first, and leaves the suggestion open when that fails', async ({ page, request }) => {
+  const id = await createProject(request, 'Reply And Accept');
+  try {
+    const text = 'The wells in the north are deep.\n';
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: text } });
+    const from = text.indexOf('north');
+    const c = await (await request.post(`/api/projects/${id}/comments`, {
+      data: { branch: 'main', file: 'main.tex', anchor: { from, to: from + 5, quote: 'north' }, body: 'Other side', suggestion: 'east', author: 'Bea' },
+    })).json();
+    const stored = async () => (await (await request.get(`/api/projects/${id}/comments?branch=main`)).json())[0];
+    await openProject(page, id);
+    await page.getByTestId('tab-review').click();
+    const box = page.getByTestId(`reply-${c.id}`), accept = page.getByTestId(`accept-${c.id}`);
+    await expect(accept).toHaveText('Accept');
+    await box.fill('Right, thank you.');
+    await expect(accept).toHaveText('Reply and accept');
+
+    await page.route('**/reply', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"The server is busy"}' }));
+    await accept.click();
+    await expect(page.locator('.toast', { hasText: 'Could not save the reply' })).toBeVisible();
+    await expect(box).toHaveValue('Right, thank you.');
+    expect((await stored()).resolved).toBeFalsy();
+    await expect(page.locator('.cm-content')).toContainText('north');
+
+    await page.unroute('**/reply');
+    await accept.click();
+    await expect(page.locator('.cm-content')).toContainText('The wells in the east are deep.');
+    await expect(page.getByTestId('review-panel')).toContainText('Resolved (1)');
+    await expect(box).toHaveCount(0);
+    const now = await stored();
+    expect([now.resolved, now.replies.map((r: { body: string }) => r.body)]).toEqual([true, ['Right, thank you.']]);
+  } finally { await cleanup(request, id); }
+});
+
+test('Accept on the card in the text does not leave a begun reply behind', async ({ page, request }) => {
+  const id = await createProject(request, 'Reply And Accept In Text');
+  try {
+    await page.addInitScript(() => localStorage.setItem('aldine.editorMode', 'visual'));
+    const text = 'The wells in the north are deep.\n';
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: text } });
+    const from = text.indexOf('north');
+    const c = await (await request.post(`/api/projects/${id}/comments`, {
+      data: { branch: 'main', file: 'main.tex', anchor: { from, to: from + 5, quote: 'north' }, body: 'Other side', suggestion: 'east', author: 'Bea' },
+    })).json();
+    await openProject(page, id);
+    await page.getByTestId('tab-review').click();
+    await page.getByTestId(`reply-${c.id}`).fill('Not sent');
+    await page.evaluate((cid) => window.dispatchEvent(new CustomEvent('aldine:suggestion', { detail: { id: cid, action: 'accept' } })), c.id);
+    await expect(page.locator('.toast', { hasText: 'Send it or clear the box, then accept the suggestion.' })).toBeVisible();
+    await expect(page.getByTestId(`reply-${c.id}`)).toHaveValue('Not sent');
+    expect(await (await request.get(`/api/projects/${id}/file?branch=main&path=main.tex`)).text()).toBe(text);
+  } finally { await cleanup(request, id); }
+});
