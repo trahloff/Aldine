@@ -205,7 +205,8 @@ Those in `ALDINE_ADMIN_EMAILS` keep it always.
 *Sign out* ends the session in Aldine. With `SAML_LOGOUT=idp` it then goes on
 to the identity provider and ends the session there too, at the address from
 the metadata or `SAML_LOGOUT_URL`. A sign-out that begins at the identity
-provider or at another service does not reach Aldine.
+provider or at another service does not reach Aldine. Shibboleth shows its own
+page after signing out before it sends people back.
 
 ## What Aldine checks
 
