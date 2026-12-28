@@ -381,6 +381,7 @@ services:
       ALDINE_PREAMBLE_CACHE: ${ALDINE_PREAMBLE_CACHE:-}
       ALDINE_THUMBNAILS: ${ALDINE_THUMBNAILS:-}
       THUMBNAIL_TIMEOUT_MS: ${THUMBNAIL_TIMEOUT_MS:-}
+      THUMBNAIL_MEM_MB: ${THUMBNAIL_MEM_MB:-}
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:4020/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 10s

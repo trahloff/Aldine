@@ -34,6 +34,10 @@ const WIDTH = 512;
 const MAX_HEIGHT = 1536;
 const QUALITY = 75;
 const RENDER_TIMEOUT_MS = Number(process.env.THUMBNAIL_TIMEOUT_MS || 10_000);
+// The renderer's address space, capped with prlimit as the PDF check caps its
+// own gs (pdfcheck.js): a crafted PDF (a huge image, a pattern over a giant
+// page) can otherwise make gs grow without bound while it draws page 1.
+const MEM_MB = Number(process.env.THUMBNAIL_MEM_MB || 1024);
 // One renderer process at a time beside the TeX runs; a burst beyond
 // MAX_QUEUED skips its renders, and the next typeset of each retries.
 const MAX_CONCURRENT = 1;
@@ -96,6 +100,9 @@ function run(cmd, args, cwd, deadline, job) {
       if (cwd) {
         runDir = sandbox.openRun();
         [cmd, args] = sandbox.command(cmd, args, { write: [cwd, ...(runDir ? [runDir] : [])] });
+        // the gs child inherits the address-space limit; without prlimit (a
+        // macOS checkout) the render stays uncapped, as the check's gs does
+        if (MEM_MB > 0 && prlimit) { args = [`--as=${MEM_MB * 1024 * 1024}`, '--', cmd, ...args]; cmd = 'prlimit'; }
       }
       child = spawn(cmd, args, { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...sandbox.runEnv(runDir) } });
     } catch (err) {
@@ -125,12 +132,15 @@ function run(cmd, args, cwd, deadline, job) {
 }
 
 let probed = null;
+/** Whether prlimit is beside the compiler to cap the render's address space; decided with the renderer. */
+let prlimit = false;
 /** 'gs', 'pdftoppm' or null, decided once. */
 function probe() {
   if (!probed) {
     probed = (async () => {
       if (process.env.ALDINE_THUMBNAILS === '0') return null;
       const deadline = () => Date.now() + 10_000;
+      prlimit = (await run('prlimit', ['--version'], undefined, deadline())).code === 0;
       if ((await run('gs', ['--version'], undefined, deadline())).code === 0) return 'gs';
       if ((await run('pdftoppm', ['-v'], undefined, deadline())).code === 0) return 'pdftoppm';
       return null;
