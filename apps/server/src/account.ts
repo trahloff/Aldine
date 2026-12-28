@@ -109,9 +109,6 @@ async function handOn(id: string, ownerId: string): Promise<HandedOn> {
       if (shut) return 'nobody';
       continue;
     }
-    // The token in Git access is the previous owner's own, and it goes first:
-    // cut short here, the project must not go on with it.
-    await remotes.clearProjectConnections(id);
     if (!(await transferProject(meta, next, unchanged).catch(missing))) continue;
     const still = await db().getUser(next.id);
     if (still && !still.disabledAt) return { to: still };
@@ -128,8 +125,10 @@ async function withdrawOpen(invitations: Invitation[]): Promise<void> {
 /** Makes `to` the owner, unless `when` says no to the project as it is now. */
 async function transferProject(meta: ProjectMeta, to: User, when: (m: ProjectMeta) => boolean = () => true): Promise<boolean> {
   const orcid = await auth.orcidFor(to);
-  // The new owner invited nobody. First, because a removal cut short is
-  // repeated only for the projects the account still owns.
+  // The new owner invited nobody, and the token in Git access is the previous
+  // owner's own. Both first, because a removal cut short is repeated only for
+  // the projects the account still owns.
+  await remotes.clearProjectConnections(meta.id);
   await withdrawOpen(await store.listProjectInvitations(meta.id));
   let done = false;
   await store.updateMeta(meta.id, (m) => {

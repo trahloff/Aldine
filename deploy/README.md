@@ -665,9 +665,9 @@ the action and the account
 - **Delete account** asks you to type the address (an account without one:
   its name) and to choose what happens to the projects it owns, the ones in
   its trash included. Give them to another enabled account, yours included,
-  which becomes their owner (their Zotero links are removed, since they hold
-  the deleted person's key, and their open invitations are withdrawn, since
-  the new owner made none of them). Or give the shared ones to a co-author, by
+  which becomes their owner (their Zotero links and the tokens stored in
+  **Git access** are removed, since they are the deleted person's, and their
+  open invitations are withdrawn, since the new owner made none of them). Or give the shared ones to a co-author, by
   the [rule below](#what-people-do-themselves), and the rest to the trash. Or
   move all of them to the trash, where nobody can restore them and the daily
   sweep purges them after `ALDINE_TRASH_DAYS`; as when an owner trashes a

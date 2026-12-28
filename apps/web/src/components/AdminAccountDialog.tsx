@@ -225,7 +225,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
             </legend>
             <label>
               <input type="radio" name="admin-delete-projects" checked={mode === 'transfer'} onChange={() => setMode('transfer')} data-testid="admin-delete-transfer" disabled={!heirs.length} />
-              <span>Give them to another account. Their Zotero links are removed; the new owner links their own library.</span>
+              <span>Give them to another account. Their Zotero links and git tokens are removed; the new owner connects their own.</span>
             </label>
             {mode === 'transfer' && (
               <select className="input admin-account__heir" value={heir} onChange={(e) => setHeir(e.target.value)} aria-label="New owner" data-testid="admin-delete-transfer-to">

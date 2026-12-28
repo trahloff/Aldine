@@ -308,6 +308,7 @@ try {
   const erinsInvite = await invite(erin.cookie, live, 'zoe@example.org');
   const meta = await db().readMeta(live);
   await db().writeMeta({ ...meta, zotero: { apiKey: 'erins-key', userId: 7, libraryPrefix: 'users/7', bibFile: 'zotero.bib' } });
+  await remotes.setProjectConnection(live, 'github', { token: 'erins-token', login: 'erin' });
   eq((await call('DELETE', `/api/projects/${binned}`, erin.cookie)).statusCode, 200, 'Erin trashes one project');
   const franks = await project(frank.cookie, 'Frank paper');
   await shareWith(franks, ['Erin@Example.org', 'dan@example.org'], 'link');
@@ -333,6 +334,7 @@ try {
   eq(given.ownerId, carol.id, 'Carol owns the live project');
   eq(given.share.collaborators, ['dan@example.org'], 'and is no longer listed as its collaborator');
   eq(given.zotero, undefined, 'Erin\'s Zotero key does not go with it');
+  eq(await remotes.getProjectConnection(live, 'github'), null, 'nor the git token she had stored on the project');
   const carolsList = (await call('GET', '/api/projects', carol.cookie)).json();
   eq(carolsList.find((p) => p.id === live)?.access, 'owner', 'the project is on Carol\'s list as hers');
   check((await call('GET', '/api/projects/trash', carol.cookie)).json().some((p) => p.id === binned), 'the trashed one is in Carol\'s trash');

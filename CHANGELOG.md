@@ -186,6 +186,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   edit, and those in your trash, are deleted as before. Administrators can
   choose the same for an account they delete
   ([deploy/README.md](deploy/README.md#what-people-do-themselves)).
+- When an administrator gives a deleted account's projects to another account,
+  the git tokens stored on them are removed, like the Zotero links.
 - Someone who can view or review a project, and not edit it, starts on the PDF
   instead of the LaTeX source, on a computer and on a phone. Without a PDF they
   start on the text as **Visual** shows it. **Show the text**, the layout
