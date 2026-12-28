@@ -290,6 +290,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   compose files together.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
+- `ALDINE_MCP_TYPING_GRACE_MS=0` turns off the guard that holds an assistant's
+  edit back where somebody is typing, as [docs/AGENT_API.md](docs/AGENT_API.md)
+  says. It was taken for the default of 8 seconds.
 - The note over the PDF no longer tells a guest that it is being typeset again
   or which key to press.
 - A right click in the PDF no longer makes **Comment** forget the words you

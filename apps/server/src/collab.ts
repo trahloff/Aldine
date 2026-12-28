@@ -2544,8 +2544,13 @@ export function agentSessionActive(projectId: string, branch: string): boolean {
   return sessionLive(agentSessions.get(changesKey(projectId, branch)));
 }
 
-/** How long after a person's last keystroke their cursor still holds off an agent edit (ALDINE_MCP_TYPING_GRACE_MS). */
-export const TYPING_GRACE_MS = Math.max(0, Number(process.env.ALDINE_MCP_TYPING_GRACE_MS ?? '') || 8000);
+/** ALDINE_MCP_TYPING_GRACE_MS: 0 turns the guard off, blank (what compose passes for an unset one) or no number is the default. */
+export function typingGraceMs(value = process.env.ALDINE_MCP_TYPING_GRACE_MS): number {
+  const ms = Number(value?.trim() || NaN);
+  return Number.isFinite(ms) ? Math.max(0, ms) : 8000;
+}
+/** How long after a person's last keystroke their cursor still holds off an agent edit. */
+export const TYPING_GRACE_MS = typingGraceMs();
 /** How far from a change, in characters on its own line, a typist's cursor still counts as at it. */
 export const TYPING_NEAR_CHARS = 40;
 
