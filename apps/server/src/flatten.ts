@@ -117,13 +117,18 @@ export function flattenFiles(files: Record<string, Uint8Array>, root: string, so
   // a file the paper prints is its text
   for (const p of info.verbatimInputs) for (const f of [join(rootDir, p), join('', p)]) if (f !== bytes(root)) text.delete(f);
 
-  // the folders searched for pictures, and for everything else
+  // the folders searched for pictures, and for everything else; `onTop`: the
+  // same names counted from the project's top folder (topfolder.ts)
   const pictures = new Set<string>();
   const inputs = new Set<string>();
+  const onTop = { pictures: new Set<string>(), inputs: new Set<string>() };
   for (const t of text.values()) {
     for (const m of t.matchAll(/\\(graphicspath|svgpath|input@path)\s*(?=\{)/g)) {
       const arg = argumentsAt(t, m.index + m[0].length, 1)[0];
-      for (const d of arg ? t.slice(arg.start, arg.end).matchAll(/\{([^{}\\#]*)\}/g) : []) (m[1] === 'input@path' ? inputs : pictures).add(join(rootDir, d[1].trim()));
+      for (const d of arg ? t.slice(arg.start, arg.end).matchAll(/\{([^{}\\#]*)\}/g) : []) {
+        (m[1] === 'input@path' ? inputs : pictures).add(join(rootDir, d[1].trim()));
+        if (rootDir) (m[1] === 'input@path' ? onTop.inputs : onTop.pictures).add(join('', d[1].trim()));
+      }
     }
   }
 
@@ -156,8 +161,10 @@ export function flattenFiles(files: Record<string, Uint8Array>, root: string, so
 
   const find = (p: string, kind: Kind, own: string, imported: ReadonlySet<string>): { file: string; ext: string } | null => {
     if (!p || p.startsWith('/')) return null;
-    const dirs = [...imported, rootDir, ...(kind === 'image' || kind === 'any' ? pictures : []), ...inputs, parent(own)];
-    for (const ext of EXTENSIONS[kind]) for (const d of dirs) { const f = join(d, p + ext); if (all.has(f)) return { file: f, ext }; }
+    const image = kind === 'image' || kind === 'any';
+    const dirs = [...imported, rootDir, ...(image ? pictures : []), ...inputs, parent(own)];
+    const top = rootDir ? ['', ...(image ? onTop.pictures : []), ...onTop.inputs] : [];
+    for (const at of [dirs, top]) for (const ext of EXTENSIONS[kind]) for (const d of at) { const f = join(d, p + ext); if (all.has(f)) return { file: f, ext }; }
     // the folder may come from a search path that a macro builds
     if (!p.includes('/')) for (const ext of EXTENSIONS[kind]) { const same = byName.get(p + ext); if (same?.length === 1) return { file: same[0], ext }; }
     return null;
@@ -195,7 +202,7 @@ export function flattenFiles(files: Record<string, Uint8Array>, root: string, so
         } else if (/[\\#]/.test(p) || kind === 'prefix') {
           // figures/#1: the folder is plain, so it can go when no file in it is renamed
           const cut = /^([^\\#]*\/)([^/]*)$/.exec(p);
-          const dir = cut && [...imported, rootDir, ...pictures, ...inputs, parent(own)].map((d) => join(d, cut[1])).find((d) => folders.has(d));
+          const dir = cut && [...imported, rootDir, ...pictures, ...inputs, parent(own), '', ...onTop.pictures, ...onTop.inputs].map((d) => join(d, cut[1])).find((d) => folders.has(d));
           covered.push([a, b]);
           if (cut && dir !== undefined && dir !== null) {
             out.edits.push({ start: a, end: b, place, text: (names) => (folders.get(dir)!.every((f) => names.get(f) === path.posix.basename(f)) ? cut[2] : null) });
@@ -217,8 +224,8 @@ export function flattenFiles(files: Record<string, Uint8Array>, root: string, so
         continue;
       }
       if (key) {
-        const dir = join(rootDir, folder.trim());
-        if (folders.has(dir)) { const at = end - folder.length; replace(at, at + folder.trimEnd().length, './'); }
+        const dir = [rootDir, ''].map((d) => join(d, folder.trim())).find((d) => folders.has(d));
+        if (dir !== undefined) { const at = end - folder.length; replace(at, at + folder.trimEnd().length, './'); }
         continue;
       }
       if (word) {
@@ -257,7 +264,7 @@ export function flattenFiles(files: Record<string, Uint8Array>, root: string, so
         if (!d || !f) continue;
         const dir = t.slice(d.start, d.end).trim();
         if (/[\\#]/.test(dir)) { out.places.push({ at: d.start, built: true, command: `\\${name}`, path: `${dir}${t.slice(f.start, f.end)}` }); covered.push([d.start, f.end]); continue; }
-        const bases = IMPORTS.get(name) ? [...(imported.size ? imported : [rootDir])] : [rootDir];
+        const bases = IMPORTS.get(name) ? [...(imported.size ? imported : [rootDir, ''])] : [rootDir, ''];
         const into = bases.map((b) => join(b, dir));
         const p = t.slice(f.start, f.end).trim();
         const target = into.flatMap((b) => ['.tex', ''].map((ext) => ({ file: join(b, p + ext), ext }))).find((x) => all.has(x.file));

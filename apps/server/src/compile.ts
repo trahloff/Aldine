@@ -72,6 +72,8 @@ export interface CompileResult {
   errors: CompileError[];
   durationMs: number;
   error?: string;
+  /** Paths in the source count from the project's top folder (topfolder.ts). */
+  fromTop?: true;
   /** One engine pass without the bibliography step (auto-typeset). */
   draft?: boolean;
   /** The draft left references, citations or the bibliography behind the
@@ -922,6 +924,7 @@ async function runCompileInner(projectId: string, branch: string, { draft, clean
     durationMs: raw.durationMs ?? 0,
     error: raw.error,
     ...(raw.draft ? { draft: true, needsFullRun: !!raw.needsFullRun } : {}),
+    ...(raw.fromTop ? { fromTop: true } : {}),
     ...(typeof raw.preambleCache === 'string' ? { preambleCache: raw.preambleCache } : {}),
   };
   const compileId = nextCompileId();

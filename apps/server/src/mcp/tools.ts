@@ -9,6 +9,7 @@ import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { config } from '../config.js';
 import { diskTrouble } from '../diskerror.js';
 import * as store from '../store.js';
+import { countsFromTop, pathInSource } from '../topfolder.js';
 import * as gitops from '../gitops.js';
 import { pullIntoEditors } from '../pull.js';
 import { ASSISTANT_LABEL, changedSince, commentsSince, countComments, fileDiff, noEmail, type CommitPeople } from '../since.js';
@@ -1907,7 +1908,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
       const loaded = bibLoadedBySource(meta.id, branch, meta.rootFile, added.bibFile);
       return ok({
         ...added,
-        ...(loaded ? {} : { note: `No .tex file on ${branch} loads ${added.bibFile} — \\cite{${added.key}} stays undefined until the main document has \\addbibresource{${path.posix.relative(path.posix.dirname(meta.rootFile || 'main.tex'), added.bibFile)}} (biblatex) or lists it in \\bibliography{} (bibtex).` }),
+        ...(loaded ? {} : { note: `No .tex file on ${branch} loads ${added.bibFile} — \\cite{${added.key}} stays undefined until the main document has \\addbibresource{${pathInSource(meta.rootFile, added.bibFile, countsFromTop(store.branchDir(meta.id, branch), meta.rootFile))}} (biblatex) or lists it in \\bibliography{} (bibtex).` }),
         contentVersion: contentVersion(meta.id, branch), fileVersion: fileVersion(meta.id, branch, added.bibFile), ...(await echo(meta.id, branch)),
       });
     } catch (err) { return toolError(err, { project, branch }); }

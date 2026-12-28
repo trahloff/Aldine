@@ -352,6 +352,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const openTabsRef = useRef<string[]>([]);
   const [tab, setTab] = useState<'files' | 'history' | string>('files');
   const [compile, setCompile] = useState<CompileState>({ status: 'idle', result: null });
+  /** The paper's paths count from the project's top folder, as its last typeset found. */
+  const pathsFromTop = !!compile.result?.fromTop;
   const outputs = useOutputFiles(compile.result?.pdfUrl || null);
   /** Whether there are pages to zoom and jump in (hasPdf below), for
    *  callbacks that outlive a render. */
@@ -2213,8 +2215,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => { setVisualEngine(project?.engine ?? null); }, [project?.engine]);
   // \includegraphics{ and \input{ complete these paths, and the macros come from these files
   useEffect(() => {
-    if (filesFor === `${id}::${branch}`) setCompletionFiles(id, branch, project?.rootFile, files);
-  }, [id, branch, files, filesFor, project?.rootFile]);
+    if (filesFor === `${id}::${branch}`) setCompletionFiles(id, branch, project?.rootFile, files, pathsFromTop);
+  }, [id, branch, files, filesFor, project?.rootFile, pathsFromTop]);
   /** The .tex files that typeset on their own, for the main-document setting. */
   const [mainDocs, setMainDocs] = useState<{ key: string; paths: string[] } | null>(null);
   useEffect(() => {
@@ -3874,7 +3876,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       return `Could not save the image: ${(err as Error).message}`;
     }
     const root = project.rootFile ?? '';
-    const graphicsPath = relativePath(root.includes('/') ? root.slice(0, root.lastIndexOf('/')) : '', path);
+    const graphicsPath = relativePath(!pathsFromTop && root.includes('/') ? root.slice(0, root.lastIndexOf('/')) : '', path);
     const projectLabels = figure ? await api.labels(id, branch).catch(() => []) : [];
     setPastedImage(null);
     const inserted = codeRef.current?.insertBesideCaret((before, after, doc) => {

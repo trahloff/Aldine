@@ -8,6 +8,7 @@ import { NotStoredError } from './diskerror.js';
 import { cloneWithinLimits, ImportTooLargeError, ImportTimeoutError } from './repoimport.js';
 import * as zotero from './zotero.js';
 import * as zoteroOAuth from './zotero-oauth.js';
+import { countsFromTop, pathInSource } from './topfolder.js';
 import { bibLoadState, addBibLoad, referenceTarget, paperBibFormat } from './bibload.js';
 import { runnerConfigured, runnerAllowed, mayRunIn, commandProblem, enqueue, queueProblem, jobView, lastJob, stopJob } from './runner.js';
 import { compileProject, compileStatus, lastPdfOnDisk, documentPathProblem, synctexLookup, formatText, type FormatRefusal, forgetPdfUrls, compilerInfo, typesetsSettled, withBranchTypesetsClosed, isBranchClosed, stopTypeset, CompilerUnavailableError } from './compile.js';
@@ -4112,7 +4113,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         if (!added.duplicate) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
         if (!chosen) return { ok: true, ...added };
         const loaded = chosen.loaded || added.bibFile !== bibFile;
-        const entry = path.posix.relative(path.posix.dirname(meta.rootFile || 'main.tex'), added.bibFile);
+        const entry = pathInSource(meta.rootFile, added.bibFile, countsFromTop(store.branchDir(req.params.id, branch), meta.rootFile));
         const loadLine = chosen.format === 'bibtex' ? `\\bibliography{${entry.replace(/\.bib$/i, '')}}` : `\\addbibresource{${entry}}`;
         return { ok: true, ...added, loaded, rootFile: meta.rootFile, ...(loaded ? {} : { loadLine }) };
       } catch (err: any) {

@@ -296,6 +296,8 @@ export interface CompileResult {
   errors: CompileError[];
   durationMs: number;
   error?: string;
+  /** Paths in the source count from the project's top folder, not from the main document's. */
+  fromTop?: boolean;
   /** One engine pass without the bibliography step. */
   draft?: boolean;
   /** That draft left references or the bibliography behind the source. */
