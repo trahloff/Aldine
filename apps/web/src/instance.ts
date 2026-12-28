@@ -15,6 +15,7 @@ export interface InstanceInfo {
   privacy: string | null;
   legal: string | null;
   terms: string | null;
+  accessibility: string | null;
 }
 
 export function parseInstance(raw: string | null | undefined): InstanceInfo | null {
@@ -33,8 +34,9 @@ export function parseInstance(raw: string | null | undefined): InstanceInfo | nu
       privacy: https(v.privacy),
       legal: https(v.legal),
       terms: https(v.terms),
+      accessibility: https(v.accessibility),
     };
-    return info.name || info.logo || info.support || info.privacy || info.legal || info.terms ? info : null;
+    return info.name || info.logo || info.support || info.privacy || info.legal || info.terms || info.accessibility ? info : null;
   } catch { return null; }
 }
 
@@ -54,11 +56,11 @@ export function supportHref(s: NonNullable<InstanceInfo['support']>): string {
   return s.kind === 'email' ? `mailto:${s.value}` : s.value;
 }
 
-export interface LegalLink { id: 'privacy' | 'legal' | 'terms'; label: string; href: string }
+export interface LegalLink { id: 'privacy' | 'legal' | 'terms' | 'accessibility'; label: string; href: string }
 
-/** The operator's privacy policy, legal notice and terms, in that order; only the ones set. */
+/** The operator's privacy policy, legal notice, terms and accessibility statement, in that order; only the ones set. */
 export function legalLinks(i: InstanceInfo | null | undefined): LegalLink[] {
   if (!i) return [];
-  const all: Array<[LegalLink['id'], string, string | null]> = [['privacy', 'Privacy policy', i.privacy], ['legal', 'Legal notice', i.legal], ['terms', 'Terms', i.terms]];
+  const all: Array<[LegalLink['id'], string, string | null]> = [['privacy', 'Privacy policy', i.privacy], ['legal', 'Legal notice', i.legal], ['terms', 'Terms', i.terms], ['accessibility', 'Accessibility', i.accessibility]];
   return all.flatMap(([id, label, href]) => (href ? [{ id, label, href }] : []));
 }

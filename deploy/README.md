@@ -132,6 +132,7 @@ ALDINE_COMPILE_QUOTA_MIN=
 #ALDINE_PRIVACY_URL=https://aldine.example.com/privacy
 #ALDINE_LEGAL_URL=https://aldine.example.com/imprint
 #ALDINE_TERMS_URL=https://aldine.example.com/terms
+#ALDINE_ACCESSIBILITY_URL=https://aldine.example.com/accessibility
 # optional storage limit per project owner, in MB (blank = unlimited). Counts
 # the files of every project the account owns: working files of all branches
 # and the git history, trashed projects until the trash is emptied or purged;
@@ -863,13 +864,20 @@ same arithmetic.
 ## All configuration
 
 Everything is env-gated; blank/unset means "off" or the listed default. The
-compose files hand a variable to a container only when they name it:
-`deploy/docker-compose.full.yml` passes most of the table through from `.env`. For
-`ALDINE_ADMIN_EMAILS`, `ALDINE_TRASH_DAYS`, `PG_POOL_MAX`, `LOG_LEVEL`,
-`CACHE_DIR`, `PLUGINS_DIR`, the `RL_*` limits and the compiler's
-`ALDINE_PREAMBLE_CACHE`, `ALDINE_THUMBNAILS` and `THUMBNAIL_TIMEOUT_MS`, add
-the line under `environment:` of the `app` (or `compiler`) service in an
-override file.
+compose files hand a variable to a container only when they name it, and
+nothing warns about one they do not name:
+
+- `deploy/docker-compose.full.yml` passes on everything in this table that
+  `.env` can set. What it cannot are paths inside the container (`CACHE_DIR`,
+  `PLUGINS_DIR`, `THEMES_DIR`, the logo files of
+  [docs/BRANDING.md](../docs/BRANDING.md)), which need a volume too: set both
+  under the `app` service in an override file.
+- `deploy/docker-compose.yml`, the small one, passes on `AUTH_ENABLED`,
+  `ALDINE_PUBLIC_URL`, `COMPILE_SANDBOX` and `LIVE_PAGES` only. Add a line
+  under `environment:` for anything else, or use the full file.
+
+`docker compose … exec app env` (the same files as at start) shows what
+arrived.
 
 | Variable | Purpose |
 |---|---|
@@ -895,6 +903,7 @@ override file.
 | `OIDC_LABEL`, `OIDC_SCOPES` | Button text (default `Single sign-on`); scopes (default `openid email profile`, `openid` always added) |
 | `OIDC_ALLOWED_GROUPS`, `OIDC_GROUPS_CLAIM` | Comma-separated groups allowed to sign in (unset = everyone the IdP authenticates); the claim holding them (default `groups`) |
 | `OIDC_EMAIL_VERIFIED` | `require` (default): use the IdP's address only when `email_verified` is true; `trust`: always (only if users cannot edit their address at the IdP) |
+| `ALDINE_AVATARS` | `0` = no profile pictures from the identity provider: Aldine fetches none and shows initials (default on). See [docs/OIDC.md](../docs/OIDC.md#profile-pictures) |
 | `OIDC_LOGOUT`, `OIDC_POST_LOGOUT_REDIRECT_URI`, `OIDC_LOGOUT_URL` | `local` (default): Sign out ends the Aldine session only; `idp`: then continue at the IdP's `end_session_endpoint` (or `OIDC_LOGOUT_URL`), returning to `OIDC_POST_LOGOUT_REDIRECT_URI` (default `<ALDINE_PUBLIC_URL>/`). See [docs/OIDC.md](../docs/OIDC.md#signing-out) |
 | `GITHUB_URL` | GitHub instance the sync OAuth connect talks to, and the one a token connect without a URL reaches (default `https://github.com`). Set it to a GitHub Enterprise Server (`https://github.example.edu`) whose OAuth app is in `GITHUB_CLIENT_ID/SECRET`; the API is then `<GITHUB_URL>/api/v3`. Users connecting with a personal access token can point the dialog at any GitHub Enterprise Server without it ("Using GitHub Enterprise Server?"). Clone, push and pull go to the clone URL the instance returns, never github.com, and the token is passed inline per operation. Changing it later leaves links made on another instance to connections made there |
 | `GITHUB_CLIENT_ID/SECRET` | GitHub **sync** OAuth app (repo import/push/pull) — separate from login, registered on `GITHUB_URL`'s instance. Its redirect URL stays `<ALDINE_PUBLIC_URL>/api/github/oauth/callback`. Unset = token connect only |
@@ -924,7 +933,7 @@ override file.
 | `ALDINE_CROSSREF_MAILTO` | Contact address sent to Crossref only (as `mailto` and in the User-Agent), which puts the reference check in Crossref's polite pool; unset = the public pool. Never sent to the other indexes |
 | `ALDINE_REFERENCE_CHECK_CACHE_HOURS`, `ALDINE_REFERENCE_CHECK_MAX_LOOKUPS`, `ALDINE_REFERENCE_CHECK_MAX_MINUTES`, `RL_REFCHECK_BURST` | How long the reference check keeps an index's answer (default 168 hours), how many requests one run may send (default 2000), how long one run may take before the rest is "not checked" (default 10 minutes), and how many runs one person may start in a row (default 6, then one every 5 minutes) |
 | `ALDINE_COMPILE_QUOTA_MIN` | Per-user compile minutes per month (blank = uncapped) |
-| `ALDINE_PRIVACY_URL`, `ALDINE_LEGAL_URL`, `ALDINE_TERMS_URL` | Links to your privacy policy, legal notice (imprint, Impressum) and terms of use, shown as **Privacy policy**, **Legal notice** and **Terms** under the sign-in card, in the account menu and in About. With `ALDINE_TERMS_URL` set, the sign-up form says "By creating an account you agree to the terms and the privacy policy". Each must be `https` (`http` only for `localhost`); anything else is left out with a boot warning. Unset = no link. See [docs/BRANDING.md](../docs/BRANDING.md#privacy-policy-legal-notice-and-terms) |
+| `ALDINE_PRIVACY_URL`, `ALDINE_LEGAL_URL`, `ALDINE_TERMS_URL`, `ALDINE_ACCESSIBILITY_URL` | Links to your privacy policy, legal notice (imprint, Impressum), terms of use and accessibility statement, shown as **Privacy policy**, **Legal notice**, **Terms** and **Accessibility** under the sign-in card, in the account menu and in About. With `ALDINE_TERMS_URL` set, the sign-up form says "By creating an account you agree to the terms and the privacy policy". Each must be `https` (`http` only for `localhost`); anything else is left out with a boot warning. Unset = no link. See [docs/BRANDING.md](../docs/BRANDING.md#privacy-policy-legal-notice-and-terms) |
 | `ALDINE_STORAGE_QUOTA_MB` | Storage per project owner in MB: working files of every branch, git history and trashed projects; not typeset output (blank = unlimited). Over it, uploads, imports, new projects, duplicates, new branches and pulls get HTTP 402; editing keeps working |
 | `ALDINE_DATASTORE` | `sqlite` (default): accounts, sessions, project settings and comments in `META_DIR/aldine.db`, filled from the JSON files of an earlier release on its first start. `json`: the JSON files instead. Leave it unset with `DATABASE_URL`: the server refuses to start with both |
 | `DATABASE_URL` | Postgres datastore (blank = `ALDINE_DATASTORE`) |
@@ -935,7 +944,7 @@ override file.
 | `SENTRY_RELEASE` | Build an error belongs to. Defaults to `ALDINE_VERSION`, then the package version |
 | `TRUST_PROXY` | How many reverse proxies stand in front of the app; the client address is the one the outermost of them adds to `X-Forwarded-For`. `1` = one proxy (set by the prod overlay; needed behind any proxy), `2` = a CDN or load balancer in front of your proxy. A count is honoured only when the proxy connects from a loopback, private or link-local address; a proxy that connects from a public address has to be named. Or the proxies' addresses and CIDR ranges, comma-separated (`loopback,10.0.0.0/8`). Unset, `0`, `false`, `no` or `off` = off |
 | `COOKIE_SECURE` | `1` = Secure session cookies (prod overlay sets it) |
-| `RL_LOGIN_BURST`, `RL_REGISTER_BURST`, `RL_AI_BURST`, `RL_AI_REFILL_PER_MIN`, `RL_REF_BURST`, `RL_SEARCH_BURST`, `RL_REPLACE_BURST`, `RL_COPY_BURST`, `RL_TEMPLATE_REPO_BURST` | Rate-limit tuning (sane defaults) |
+| `RL_LOGIN_BURST`, `RL_REGISTER_BURST`, `RL_AI_BURST`, `RL_AI_REFILL_PER_MIN`, `RL_REF_BURST`, `RL_SEARCH_BURST`, `RL_REPLACE_BURST`, `RL_COPY_BURST`, `RL_TEMPLATE_REPO_BURST`, `RL_FORMAT_BURST`, `RL_PRESUBMISSION_BURST` | Rate-limit tuning (sane defaults) |
 | `RL_ADMIN_BURST` | Account actions on `/admin` one administrator may take in a row (default 30, then one every 2 seconds) |
 | `RL_EXPORT_BURST` | "Export your data" downloads one account may start in a row (default 3, then one every 10 minutes) |
 | `RL_INVITE_BURST` | Invitation mails a project owner may send per hour when sharing by email, Resend included (default 20). Over it, the invitation is still made and the owner is told who was not mailed |
