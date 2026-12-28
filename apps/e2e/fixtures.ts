@@ -30,14 +30,15 @@ export const choseSource = (page: Page) => page.addInitScript(() => {
   localStorage.setItem('aldine.editorMode', 'source');
 });
 
-/** What browsers reported as blocked by a Content-Security-Policy, since the running test began. */
+/** What browsers reported as blocked, or as breaking a policy that is only reported, since the running test began. */
 const blocked: string[] = [];
 const watched = new WeakSet<BrowserContext>();
 function watchPolicy(context: BrowserContext): void {
   if (watched.has(context)) return;
   watched.add(context);
   context.on('console', (m) => {
-    if (m.type() !== 'error' || !/content[- ]security[- ]policy/i.test(m.text())) return;
+    // a policy that is only reported says so at level info
+    if (!/content[- ]security[- ]policy/i.test(m.text()) || (m.type() !== 'error' && !/report-only/i.test(m.text()))) return;
     // A project file or a logo opened as a page of its own is held by a policy meant to stop it (RAW_FILE_CSP).
     const url = m.page()?.url() ?? '';
     if (!/\/api\//.test(new URL(url || 'about:blank').pathname)) blocked.push(`${m.text().slice(0, 300)} (${url})`);

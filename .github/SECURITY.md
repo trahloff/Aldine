@@ -74,7 +74,9 @@ you in the fix's release notes unless you prefer otherwise.
   alone. Styles may stand inline, because the editor, formulas and the PDF
   view write them while they work. The PDF viewer inside an assistant carries
   a policy of its own that lets it ask the instance for the PDF and nothing
-  else. JSON answers allow nothing. `ALDINE_CSP=report` or `off` relaxes it, and
+  else. JSON answers allow nothing. On an instance with plugins of its own the
+  policy of the app's pages is only reported until `ALDINE_CSP=on` is set, so
+  that no plugin stops working with an update. `report` or `off` relaxes it, and
   `ALDINE_CSP_ALLOW` adds origins for a plugin (deploy/README.md). The
   end-to-end suites fail when a page breaks its policy.
 - Single sign-on never signs into an existing account that merely shares an

@@ -152,9 +152,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   // Data answers with the strictest policy; a route that sets its own keeps it.
-  const dataPolicy = cspMode() === 'on';
   app.addHook('onSend', async (_req, reply) => {
-    if (dataPolicy && !reply.hasHeader('content-security-policy') && String(reply.getHeader('content-type') || '').startsWith('application/json')) {
+    if (!reply.hasHeader('content-security-policy') && String(reply.getHeader('content-type') || '').startsWith('application/json') && cspMode() === 'on') {
       reply.header('content-security-policy', DATA_POLICY);
     }
   });
@@ -177,10 +176,11 @@ export async function buildApp(): Promise<FastifyInstance> {
     // consent page grants account access on a single click. A share link's
     // token arrives in the page's query and must not leave in a Referer.
     // It names the current build's files, so it is never reused unchecked.
-    let sent = { html: '', headers: {} as Record<string, string> };
+    let sent = { html: '', mode: '', headers: {} as Record<string, string> };
     const sendIndex = (_req: unknown, reply: FastifyReply) => {
       const html = stampInstance(indexHtml);
-      if (html !== sent.html) sent = { html, headers: pageHeaders(html) };
+      const mode = cspMode();
+      if (html !== sent.html || mode !== sent.mode) sent = { html, mode, headers: pageHeaders(html) };
       return reply
         .header('cache-control', 'no-cache')
         .headers(sent.headers)

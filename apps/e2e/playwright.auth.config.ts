@@ -59,7 +59,7 @@ export default defineConfig({
       timeout: 300_000,
     },
     {
-      command: `PORT=${LOGOUT} AUTH_ENABLED=1 OIDC_LOGOUT=idp ALDINE_STORAGE_QUOTA_MB=1 TRUST_PROXY=1 RL_REGISTER_BURST=200 DATA_DIR=$(pwd)/.data-auth-logout META_DIR=$(pwd)/.secrets-auth-logout CACHE_DIR=$(pwd)/.data-auth-logout/cache OIDC_ISSUER=http://localhost:${OIDC}/application/o/aldine/ OIDC_CLIENT_ID=aldine-e2e OIDC_CLIENT_SECRET=aldine-e2e-secret npx tsx apps/server/src/index.ts`,
+      command: `PORT=${LOGOUT} AUTH_ENABLED=1 OIDC_LOGOUT=idp PLUGINS_DIR=$(pwd)/apps/e2e/fixtures/own-plugins ALDINE_STORAGE_QUOTA_MB=1 TRUST_PROXY=1 RL_REGISTER_BURST=200 DATA_DIR=$(pwd)/.data-auth-logout META_DIR=$(pwd)/.secrets-auth-logout CACHE_DIR=$(pwd)/.data-auth-logout/cache OIDC_ISSUER=http://localhost:${OIDC}/application/o/aldine/ OIDC_CLIENT_ID=aldine-e2e OIDC_CLIENT_SECRET=aldine-e2e-secret npx tsx apps/server/src/index.ts`,
       cwd: '../..',
       port: LOGOUT,
       reuseExistingServer: true,

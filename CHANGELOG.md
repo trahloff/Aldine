@@ -217,11 +217,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   lines stay).
 - Pages carry a Content-Security-Policy: they run scripts from your server only
   and connect to no other, so text that finds its way into a page as code does
-  not run. The PDF viewer in an assistant's chat and aldine.dev have one too. **If
-  you run plugins of your own that load something from elsewhere, or a proxy
-  that adds a script to pages,** name the origins in `ALDINE_CSP_ALLOW`;
-  `ALDINE_CSP=report` shows in the browser's console what would be blocked
-  without blocking it ([deploy/README.md](deploy/README.md#all-configuration)).
+  not run. The PDF viewer in an assistant's chat and aldine.dev have one too.
+  **With plugins of your own**, also a bundled one you changed, nothing is
+  blocked yet: browsers name in their console what would be, and the log says so
+  at start. Put the origins they need into `ALDINE_CSP_ALLOW` and set
+  `ALDINE_CSP=on`. **If a proxy adds a script to your pages**, name its origin
+  too, or set `ALDINE_CSP=report`
+  ([deploy/README.md](deploy/README.md#all-configuration)).
 
 ### Changed
 - Someone who can view or review a project, and not edit it, starts on the PDF

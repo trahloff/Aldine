@@ -26,11 +26,14 @@ process.env.CACHE_DIR = path.join(tmp, 'cache');
 process.env.ALDINE_PUBLIC_URL = 'https://aldine.example/tex';
 process.env.LOG_LEVEL = 'silent';
 process.env.ALDINE_INSTANCE_NAME = 'Example "University"';
+process.env.PLUGINS_DIR = path.join(tmp, 'plugins');
+fs.cpSync(path.join(repo, 'library/plugins'), process.env.PLUGINS_DIR, { recursive: true });
 for (const k of ['DATABASE_URL', 'REDIS_URL', 'AUTH_ENABLED', 'ALDINE_CSP', 'ALDINE_CSP_ALLOW', 'ALDINE_MCP', 'ALDINE_BASE_PATH']) delete process.env[k];
 
 const { initDb } = await import('../src/db/index.ts');
 await initDb();
-const { appPolicy, cspAllow, cspMode, cspWarnings, inlineScriptHashes, pageHeaders, DATA_POLICY } = await import('../src/csp.ts');
+const { appPolicy, cspAllow, cspBootLine, cspMode, cspWarnings, inlineScriptHashes, pageHeaders, DATA_POLICY } = await import('../src/csp.ts');
+const { BUNDLED, ownPlugins, ownPluginsNow, pluginDigest } = await import('../src/bundledplugins.ts');
 const { withViewerPolicy } = await import('../src/viewercsp.ts');
 const { buildApp } = await import('../src/app.ts');
 const directives = (p) => Object.fromEntries(p.split(';').map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
@@ -55,12 +58,43 @@ check(directives(worker.headers['content-security-policy'])['script-src'].includ
 check(!(await get('/tex/assets/app-abc.css')).headers['content-security-policy'], 'a stylesheet needs none');
 const json = await get('/tex/api/health');
 eq(json.headers['content-security-policy'], DATA_POLICY, 'a data answer allows nothing');
+
+// ---- a plugin of the operator's own ----
+const plugins = process.env.PLUGINS_DIR;
+const shipped = fs.readdirSync(path.join(repo, 'library/plugins'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+eq(BUNDLED, Object.fromEntries(shipped.map((n) => [n, pluginDigest(path.join(repo, 'library/plugins', n))])), 'BUNDLED in src/bundledplugins.ts holds the plugins as they are in library/plugins; after changing one, put its new value there');
+eq([ownPlugins(), ownPlugins(path.join(tmp, 'none'))], [[], []], 'the bundled ones are nobody\'s own');
+const manifest = (id, more) => JSON.stringify({ id, name: id, version: '1', entry: 'index.js', ...more });
+const put = (dir, files) => { fs.mkdirSync(path.join(plugins, dir), { recursive: true }); for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(plugins, dir, f), text); };
+put('off', { 'manifest.json': manifest('off', { enabled: false }), 'index.js': 'x' });
+put('no-plugin', { 'index.js': 'x' });
+put('zotero', { 'manifest.json': fs.readFileSync(path.join(plugins, 'zotero/manifest.json'), 'utf8').replace('{', '{ "enabled": true,') });
+eq(ownPlugins(), [], 'nor is one that is not loaded, or a bundled one switched on or off in its manifest');
+put('hello', { 'manifest.json': manifest('hello'), 'index.js': 'x' });
+eq(ownPlugins(), ['hello'], 'an added folder is');
+fs.rmSync(path.join(plugins, 'hello'), { recursive: true });
+fs.appendFileSync(path.join(plugins, 'aifix/index.js'), '\n// changed');
+eq(ownPlugins(), ['aifix'], 'and so is a bundled one with a change of the operator in it');
+eq(ownPluginsNow(), [], 'the server looks again after some seconds,');
+eq(ownPluginsNow(Date.now() + 6000), ['aifix'], 'so that a plugin added while it runs is not stopped for long');
+{
+  const page = await get('/tex/p/abcd1234');
+  eq(page.headers['content-security-policy'], "frame-ancestors 'none'", 'with a plugin of its own, an instance blocks framing only');
+  eq(directives(page.headers['content-security-policy-report-only'])['default-src'], ["'self'"], 'and reports the rest');
+  check(!(await get('/tex/api/health')).headers['content-security-policy'], 'data answers are as they were');
+  process.env.ALDINE_CSP = 'on';
+  const on = await get('/tex/p/abcd1234');
+  check(directives(on.headers['content-security-policy'])['script-src'] && !on.headers['content-security-policy-report-only'], 'ALDINE_CSP=on enforces all the same');
+  delete process.env.ALDINE_CSP;
+}
 await app.close();
 
 // ---- the setting ----
 const html = '<head><script data-x>\nlet a = 1;\n</script><script type="module" src="/a.js"></script><script type="application/ld+json">{}</script></head>';
 eq(inlineScriptHashes(html), [sha('\nlet a = 1;\n')], 'the hash is of the script as it stands; files and data blocks have none');
-eq([undefined, '', 'on', 'Report', 'off', '0', 'maybe'].map((v) => cspMode({ ALDINE_CSP: v })), ['on', 'on', 'on', 'report', 'off', 'off', 'on'], 'on unless said otherwise');
+const modes = (own) => [undefined, '', 'on', 'Report', 'off', '0', 'maybe'].map((v) => cspMode({ ALDINE_CSP: v }, () => own));
+eq(modes([]), ['on', 'on', 'on', 'report', 'off', 'off', 'on'], 'on unless said otherwise');
+eq(modes(['hello']), ['report', 'report', 'on', 'report', 'off', 'off', 'report'], 'with a plugin of the operator\'s own, only a set one enforces');
 const h = (v) => pageHeaders(html, { ALDINE_CSP: v });
 eq([Object.keys(h('report')).sort(), h('report')['content-security-policy']], [['content-security-policy', 'content-security-policy-report-only'], "frame-ancestors 'none'"], 'report blocks nothing but framing');
 eq(h('off'), { 'content-security-policy': "frame-ancestors 'none'" }, 'off leaves the framing rule');
@@ -68,6 +102,10 @@ eq(cspAllow({ ALDINE_CSP_ALLOW: 'https://cdn.example, wss://live.example:8443/ ,
 const more = directives(appPolicy(html, { ALDINE_CSP_ALLOW: 'https://cdn.example' }, ''));
 eq([more['script-src'].at(-1), more['connect-src'], more['img-src'].at(-1)], ['https://cdn.example', ["'self'", 'https://cdn.example'], 'https://cdn.example'], 'they may load and be asked');
 eq([cspWarnings({}).length, cspWarnings({ ALDINE_CSP: 'maybe', ALDINE_CSP_ALLOW: 'x' }).length], [0, 2], 'and mistakes are named at start');
+const told = (v, own = []) => cspBootLine({ ALDINE_CSP: v }, () => own);
+check(/: enforced \(only bundled plugins/.test(told('')) && /: enforced \(ALDINE_CSP\)/.test(told('on', ['hello'])), 'the start says that it blocks, and why');
+check(/only reported.*plugins of its own \("hello"\).*ALDINE_CSP=on/.test(told('', ['hello'])), `or that it only reports, for which plugin, and how to switch it on (${told('', ['hello'])})`);
+check(/only reported.*\(ALDINE_CSP\)/.test(told('report', ['hello'])) && /: off \(ALDINE_CSP\)/.test(told('off')), 'or what the setting says');
 
 // ---- the PDF viewer ----
 const viewer = withViewerPolicy(fs.readFileSync(path.join(repo, 'apps/server/viewer/index.html'), 'utf8'), 'https://aldine.example');
