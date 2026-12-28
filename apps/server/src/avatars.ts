@@ -2,6 +2,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { metaDir } from './config.js';
+import { outsideFetch, outsideOff } from './outside.js';
+
+const fetch = outsideFetch('Fetching profile pictures');
 
 /**
  * Profile pictures from a sign-in provider (the OIDC `picture` claim,
@@ -14,7 +17,7 @@ import { metaDir } from './config.js';
  * bytes, `<id>.json` where they came from.
  */
 
-export const AVATARS_ENABLED = !/^(0|false|off)$/i.test((process.env.ALDINE_AVATARS || '').trim());
+export const AVATARS_ENABLED = !/^(0|false|off)$/i.test((process.env.ALDINE_AVATARS || '').trim()) && !outsideOff();
 
 const dir = path.join(metaDir, 'avatars');
 /** Far above any profile picture; a larger answer is refused unread. */

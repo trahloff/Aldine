@@ -36,6 +36,7 @@ import { listAllTemplates, resolveTemplateSeed, type TemplateSeed } from './temp
 import { warmVenueCache } from './catalog.js';
 import { PersonalRepoError, addPersonalRepo, loadPersonalRepos, personalLimit, personalStates, personalView, removePersonalRepo, startTemplateRepoRefresh, syncAllTemplateRepos, syncPersonalRepos, templateRepoStates, templateVisibleTo } from './templaterepos.js';
 import { addReference, fetchBibEntry, searchWorks } from './references.js';
+import { OutsideOffError, outsideOff } from './outside.js';
 import { registerReferenceCheckRoutes } from './refcheck-routes.js';
 import { registerPresubmissionRoutes } from './presubmission-routes.js';
 import { settings as pdfCheckSettings } from './pdfcheck.js';
@@ -431,6 +432,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       runner: runnerAllowed(user),
       mcpEnabled: process.env.ALDINE_MCP === '1', mcpSync: process.env.ALDINE_MCP === '1' && process.env.ALDINE_MCP_SYNC === '1', publicUrl: config.publicUrl || null, sendsEmail: sendsEmail(), signup: auth.SIGNUP_MODE,
       importMaxMb: IMPORT_LIMIT.mb,
+      // ALDINE_OUTSIDE_SERVICES=off: no literature search, no Zotero
+      outside: !outsideOff(),
       // ALDINE_TOUR=0: no onboarding tour, no offer and no way to start it
       tour: process.env.ALDINE_TOUR !== '0',
     };
@@ -3941,11 +3944,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         const loadLine = chosen.format === 'bibtex' ? `\\bibliography{${entry.replace(/\.bib$/i, '')}}` : `\\addbibresource{${entry}}`;
         return { ok: true, ...added, loaded, rootFile: meta.rootFile, ...(loaded ? {} : { loadLine }) };
       } catch (err: any) {
+        if (err instanceof OutsideOffError) return reply.code(403).send({ error: err.message, code: err.code });
         return reply.code(502).send({ error: err.message });
       }
     });
 
   // ---------- reference search (OpenAlex) ----------
+  // Whether the References panel offers the search and the look-up at all.
+  app.get('/api/references/status', async () => ({ outside: !outsideOff() }));
   app.get<{ Querystring: { q?: string } }>('/api/references/search', async (req, reply) => {
     const q = (req.query.q || '').trim();
     if (q.length < 3) return [];
@@ -3953,6 +3959,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     try {
       return await searchWorks(q);
     } catch (err: any) {
+      if (err instanceof OutsideOffError) return reply.code(403).send({ error: err.message, code: err.code });
       return reply.code(502).send({ error: err.message });
     }
   });
@@ -5095,7 +5102,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // ---------- plugins ----------
   // The AI fix runs on the server's key: without one its tab would only say
   // so to people who cannot set it.
-  app.get('/api/plugins', async () => listPlugins().map((p) => (p.id === 'aifix' && !aiConfigured() ? { ...p, enabled: false } : p)));
+  app.get('/api/plugins', async () => listPlugins().map((p) => ((p.id === 'aifix' && !aiConfigured()) || (p.id === 'zotero' && outsideOff()) ? { ...p, enabled: false } : p)));
 
   app.get<{ Params: { pluginId: string; '*': string } }>('/plugins/:pluginId/*', async (req, reply) => {
     const abs = pluginAssetPath(req.params.pluginId, req.params['*']);

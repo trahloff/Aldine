@@ -46,6 +46,8 @@ export async function linkedRemote(meta: store.ProjectMeta, userId: string): Pro
   if (!link) return { error: 'This project is not linked to a remote repository', code: 'not-linked' };
   const provider = remotes.getProvider(link.provider);
   if (!provider) return { error: `This project is linked to ${link.provider}, which is disabled on this server` };
+  const blocked = remotes.linkBlocked(link);
+  if (blocked) return { error: blocked };
   const lending = await lendingLink(meta, link);
   const resolved = await remotes.resolveConnectionSource(lending, userId, { allowService: true, projectId: meta.id });
   if (!resolved) {

@@ -1,4 +1,7 @@
 import { bestHit, cannotCheck, compareEntry, looksLikeComputerScience, foldText, CONFERENCE, type CheckClass, type EntryView, type Service, type TrailStep, type WorkRecord } from './refcheck.js';
+import { outsideFetch } from './outside.js';
+
+const fetch = outsideFetch('Checking references at outside services');
 
 /**
  * The reference check's lookups: Crossref (DOI and bibliographic search,

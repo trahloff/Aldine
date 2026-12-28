@@ -2,7 +2,7 @@ import { db } from './db/index.js';
 import { github } from './github.js';
 import { gitlab } from './gitlab.js';
 import { gitea } from './gitea.js';
-import { RemoteApiError } from './remote-types.js';
+import { RemoteApiError, assertGitHost, providerReachable } from './remote-types.js';
 import type { RemoteConnection, RemoteProvider, RemoteProviderId } from './remote-types.js';
 import type { RemoteLink } from './db/types.js';
 
@@ -10,11 +10,10 @@ export * from './remote-types.js';
 
 const ALL: RemoteProvider[] = [github, gitlab, gitea];
 
-/** Providers this deployment offers. REMOTE_PROVIDERS="github" hides GitLab and Gitea entirely (routes 404). */
+/** Providers this deployment offers. REMOTE_PROVIDERS="github" hides GitLab and Gitea entirely (routes 404), and so does ALDINE_OUTSIDE_SERVICES=off for one without a host that stays. */
 export function providers(): RemoteProvider[] {
   const raw = (process.env.REMOTE_PROVIDERS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  if (!raw.length) return ALL;
-  return ALL.filter((p) => raw.includes(p.id));
+  return ALL.filter((p) => (!raw.length || raw.includes(p.id)) && providerReachable(p));
 }
 
 export function getProvider(id: string | undefined): RemoteProvider | null {
@@ -42,6 +41,13 @@ export function linkInstance(link: RemoteLink): string | null {
     const u = new URL(link.cloneUrl);
     return /^https?:$/.test(u.protocol) ? u.origin : null;
   } catch { return null; }
+}
+
+/** Why this server does not connect to the link's host at all (ALDINE_OUTSIDE_SERVICES), or null. */
+export function linkBlocked(link: RemoteLink): string | null {
+  const at = linkInstance(link);
+  if (!at) return null;
+  try { assertGitHost(at); return null; } catch (err) { return (err as Error).message; }
 }
 
 /** A connection serves a link only on the link's instance: every Gitea connection, and every PAT GitLab connection, names its own host. */

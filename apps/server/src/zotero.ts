@@ -5,6 +5,9 @@ import { commitPaths, ensureWorktree, type CommitAuthor } from './gitops.js';
 import { paperBibFormat, type BibFormat } from './bibload.js';
 import { db } from './db/index.js';
 import { queued } from './util.js';
+import { outsideFetch } from './outside.js';
+
+const fetch = outsideFetch('Zotero');
 
 export type ZoteroLink = NonNullable<ProjectMeta['zotero']>;
 

@@ -48,6 +48,8 @@ export default {
       render(root, head) {
         let busy = false;
         let query = '';
+        // The server connects to outside services (ALDINE_OUTSIDE_SERVICES): without, there is nothing to search or look up.
+        let outside = true;
         let searchTerm = '';
         let results = [];
         let searching = false;
@@ -218,9 +220,9 @@ export default {
           if (!bibLoaded) rows.push(h('div', { class: 'spinner', style: { margin: '6px auto' } }));
           else if (!bib.length) {
             rows.push(h('p', { class: 'panel__empty', dataset: { testid: 'cite-bib-empty' } },
-              'No entries in this project’s .bib files yet. Search below to add one, or ',
-              h('button', { class: 'link-button', dataset: { testid: 'cite-import-zotero' }, onclick: () => aldine.ui.showPanel('zotero') }, 'import from Zotero'),
-              '.'));
+              ...(outside ? ['No entries in this project’s .bib files yet. Search below to add one, or ',
+                h('button', { class: 'link-button', dataset: { testid: 'cite-import-zotero' }, onclick: () => aldine.ui.showPanel('zotero') }, 'import from Zotero'),
+                '.'] : ['No entries in this project’s .bib files yet.'])));
           }
           else if (!matches.length) rows.push(h('p', { class: 'panel__empty' }, 'No matches.'));
           else if (matches.length > 50) rows.push(h('p', { class: 'panel__empty' }, `${matches.length - 50} more; narrow the filter.`));
@@ -246,16 +248,23 @@ export default {
         // "Check references" is the panel's own action, in its head
         if (head?.actions) head.actions.append(refcheck.runButton);
         // The project's entries scroll; search and add stay pinned below them.
+        const find = h('div', { class: 'panel__split-foot panel__stack', dataset: { testid: 'cite-find' } },
+          h('div', { class: 'panel__stack panel__stack--tight' }, label('Search papers'), searchInput, hits),
+          h('div', { class: 'panel__stack panel__stack--tight' }, label('Or add by identifier'), queryInput, addButton),
+        );
+        aldine.fetch('/api/references/status').then((r) => (r.ok ? r.json() : null)).then((s) => {
+          if (s?.outside !== false) return;
+          outside = false;
+          find.replaceChildren(h('p', { class: 'panel__note', dataset: { testid: 'cite-find-off' } }, 'This server does not connect to outside services, so papers are not searched or looked up here. Add entries to a .bib file.'));
+          drawBib();
+        }).catch(() => {});
         root.replaceChildren(h('div', { class: 'panel-list panel__split', dataset: { testid: 'references-panel' } },
           h('div', { class: 'panel__split-main panel__stack', dataset: { testid: 'cite-project' } },
             head?.actions ? null : refcheck.runButton,
             refcheck.element,
             h('div', { class: 'panel__stack panel__stack--tight' }, label('In this project'), bibFilter, bibList),
           ),
-          h('div', { class: 'panel__split-foot panel__stack', dataset: { testid: 'cite-find' } },
-            h('div', { class: 'panel__stack panel__stack--tight' }, label('Search papers'), searchInput, hits),
-            h('div', { class: 'panel__stack panel__stack--tight' }, label('Or add by identifier'), queryInput, addButton),
-          ),
+          find,
         ));
         draw();
         drawBib();

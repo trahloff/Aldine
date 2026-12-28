@@ -1,5 +1,5 @@
 import { injectToken } from './gitops.js';
-import { jsonRequest, normalizeInstanceUrl, type RemoteConnection, type RemoteOwner, type RemoteProvider, type RemoteRepo } from './remote-types.js';
+import { assertGitHost, jsonRequest, normalizeInstanceUrl, type RemoteConnection, type RemoteOwner, type RemoteProvider, type RemoteRepo } from './remote-types.js';
 
 /**
  * GitHub, github.com or a GitHub Enterprise Server, as a remote provider.
@@ -100,6 +100,7 @@ export const github: RemoteProvider = {
   },
 
   async exchangeCode(code, redirectUri) {
+    assertGitHost(instanceUrl());
     const res = await fetch(`${instanceUrl()}/login/oauth/access_token`, {
       method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/json' },

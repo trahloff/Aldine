@@ -9,6 +9,7 @@ import { texSources, loadedBibFiles, bibFormatOf } from './bibload.js';
 import { anchorFrom } from './commentPlaces.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, bumpCommentsSignal, docView } from './collab.js';
 import { isHiddenPath } from './util.js';
+import { outsideOff } from './outside.js';
 import {
   parseBibliography, inheritFields, newMacros, scanCitations, entryView, entryHash, cannotCheck, findDuplicates,
   parseVerified, withVerifiedLine, verifiedLineText, countingMarks, replacementEntry, VERIFIED_FILE,
@@ -18,9 +19,9 @@ import { Lookups, checkEntry, type EntryOutcome } from './refcheck-lookup.js';
 import { attestationTrailer, keyId } from './attestation.js';
 import { attestedLines } from './attestation-read.js';
 
-/** ALDINE_REFERENCE_CHECK: lookups on (default) or off for the whole instance; the local checks run either way. */
+/** ALDINE_REFERENCE_CHECK (and ALDINE_OUTSIDE_SERVICES): lookups on (default) or off for the whole instance; the local checks run either way. */
 export function lookupsEnabled(): boolean {
-  return !/^(off|0|false|no)$/i.test((process.env.ALDINE_REFERENCE_CHECK ?? 'on').trim());
+  return !outsideOff() && !/^(off|0|false|no)$/i.test((process.env.ALDINE_REFERENCE_CHECK ?? 'on').trim());
 }
 
 /** The services a run may ask, in the order the consent line names them. */
