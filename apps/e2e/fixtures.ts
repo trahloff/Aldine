@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 
 /**
  * The fonts Linux CI falls back to. E2E_LINUX_FONTS=1 forces them on every
@@ -30,16 +30,49 @@ export const choseSource = (page: Page) => page.addInitScript(() => {
   localStorage.setItem('aldine.editorMode', 'source');
 });
 
-/** Shared test base for the suites, so a page-wide setup has one place to go. */
-export const test = process.env.E2E_LINUX_FONTS
-  ? base.extend({
-    context: async ({ context }, use) => {
+/** What browsers reported as blocked by a Content-Security-Policy, since the running test began. */
+const blocked: string[] = [];
+const watched = new WeakSet<BrowserContext>();
+function watchPolicy(context: BrowserContext): void {
+  if (watched.has(context)) return;
+  watched.add(context);
+  context.on('console', (m) => {
+    if (m.type() !== 'error' || !/content[- ]security[- ]policy/i.test(m.text())) return;
+    // A project file or a logo opened as a page of its own is held by a policy meant to stop it (RAW_FILE_CSP).
+    const url = m.page()?.url() ?? '';
+    if (!/\/api\//.test(new URL(url || 'about:blank').pathname)) blocked.push(`${m.text().slice(0, 300)} (${url})`);
+  });
+}
+
+/** Takes what was blocked so far off the list, for a spec that tries on purpose. */
+export const takeBlocked = (): string[] => blocked.splice(0);
+
+/**
+ * Shared test base for the suites, so a page-wide setup has one place to go.
+ * Every context, the ones a spec makes itself too, is watched: a page of the
+ * app that breaks its own Content-Security-Policy (apps/server/src/csp.ts)
+ * fails the test, whatever else it checked.
+ */
+export const test = base.extend<{ policyHolds: void }, { watchedBrowser: void }>({
+  watchedBrowser: [async ({ browser }, use) => {
+    const make = browser.newContext.bind(browser);
+    browser.newContext = async (...args) => { const c = await make(...args); watchPolicy(c); return c; };
+    await use();
+  }, { scope: 'worker', auto: true }],
+  policyHolds: [async ({ watchedBrowser: _w }, use) => {
+    blocked.length = 0;
+    await use();
+    expect(blocked, 'blocked by the page\u2019s own Content-Security-Policy').toEqual([]);
+  }, { auto: true }],
+  context: async ({ context }, use) => {
+    watchPolicy(context);
+    if (process.env.E2E_LINUX_FONTS) {
       await context.addInitScript((css) => {
         document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); });
       }, LINUX_FONTS);
-      await use(context);
-    },
-  })
-  : base;
+    }
+    await use(context);
+  },
+});
 
 export { expect };

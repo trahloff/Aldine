@@ -1,0 +1,95 @@
+/**
+ * The Content-Security-Policy (src/csp.ts) as it goes on the wire: every page
+ * of the app, its scripts (a worker obeys the policy of its own file), data
+ * answers, the PDF viewer an assistant embeds, and the pages of aldine.dev.
+ * That nothing the app does is blocked is watched by every end-to-end spec
+ * (apps/e2e/fixtures.ts).
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { check, eq } from './assert.mjs';
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-csp-'));
+const dist = path.join(tmp, 'dist');
+fs.mkdirSync(path.join(dist, 'assets'), { recursive: true });
+fs.copyFileSync(path.join(repo, 'apps/web/index.html'), path.join(dist, 'index.html'));
+fs.writeFileSync(path.join(dist, 'assets', 'pdf.worker-abc.mjs'), 'postMessage(1)');
+fs.writeFileSync(path.join(dist, 'assets', 'app-abc.css'), 'body{}');
+process.env.WEB_DIST = dist;
+process.env.DATA_DIR = path.join(tmp, 'data');
+process.env.META_DIR = path.join(tmp, 'meta');
+process.env.CACHE_DIR = path.join(tmp, 'cache');
+process.env.ALDINE_PUBLIC_URL = 'https://aldine.example/tex';
+process.env.LOG_LEVEL = 'silent';
+process.env.ALDINE_INSTANCE_NAME = 'Example "University"';
+for (const k of ['DATABASE_URL', 'REDIS_URL', 'AUTH_ENABLED', 'ALDINE_CSP', 'ALDINE_CSP_ALLOW', 'ALDINE_MCP', 'ALDINE_BASE_PATH']) delete process.env[k];
+
+const { initDb } = await import('../src/db/index.ts');
+await initDb();
+const { appPolicy, cspAllow, cspMode, cspWarnings, inlineScriptHashes, pageHeaders, DATA_POLICY } = await import('../src/csp.ts');
+const { withViewerPolicy } = await import('../src/viewercsp.ts');
+const { buildApp } = await import('../src/app.ts');
+const directives = (p) => Object.fromEntries(p.split(';').map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+const sha = (s) => `'sha256-${crypto.createHash('sha256').update(s).digest('base64')}'`;
+
+// ---- on the wire ----
+const app = await buildApp();
+const get = (url) => app.inject({ url });
+for (const url of ['/tex/', '/tex/p/abcd1234', '/tex/oauth/authorize?x=1', '/tex/admin']) {
+  const r = await get(url);
+  const p = directives(r.headers['content-security-policy']);
+  const inline = [...r.body.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  eq(inline.length, 1, `${url}: one script stands in the page`);
+  eq(p['script-src'], ["'self'", "'wasm-unsafe-eval'", sha(inline[0])], `${url}: scripts from here, and that one`);
+  eq([p['default-src'], p['object-src'], p['frame-src'], p['base-uri'], p['form-action'], p['frame-ancestors']], [["'self'"], ["'none'"], ["'none'"], ["'self'"], ["'self'"], ["'none'"]], `${url}: nothing from elsewhere, in no frame`);
+  eq(p['connect-src'], ["'self'", 'wss://aldine.example'], `${url}: it talks to this instance only`);
+  check(!r.headers['content-security-policy-report-only'], `${url}: and that is enforced`);
+  eq(r.headers['x-frame-options'], 'DENY', `${url}: older browsers do not frame it either`);
+}
+const worker = await get('/tex/assets/pdf.worker-abc.mjs');
+check(directives(worker.headers['content-security-policy'])['script-src'].includes("'self'"), 'a worker script has the policy it runs under');
+check(!(await get('/tex/assets/app-abc.css')).headers['content-security-policy'], 'a stylesheet needs none');
+const json = await get('/tex/api/health');
+eq(json.headers['content-security-policy'], DATA_POLICY, 'a data answer allows nothing');
+await app.close();
+
+// ---- the setting ----
+const html = '<head><script data-x>\nlet a = 1;\n</script><script type="module" src="/a.js"></script><script type="application/ld+json">{}</script></head>';
+eq(inlineScriptHashes(html), [sha('\nlet a = 1;\n')], 'the hash is of the script as it stands; files and data blocks have none');
+eq([undefined, '', 'on', 'Report', 'off', '0', 'maybe'].map((v) => cspMode({ ALDINE_CSP: v })), ['on', 'on', 'on', 'report', 'off', 'off', 'on'], 'on unless said otherwise');
+const h = (v) => pageHeaders(html, { ALDINE_CSP: v });
+eq([Object.keys(h('report')).sort(), h('report')['content-security-policy']], [['content-security-policy', 'content-security-policy-report-only'], "frame-ancestors 'none'"], 'report blocks nothing but framing');
+eq(h('off'), { 'content-security-policy': "frame-ancestors 'none'" }, 'off leaves the framing rule');
+eq(cspAllow({ ALDINE_CSP_ALLOW: 'https://cdn.example, wss://live.example:8443/ ,cdn.example,https://x.example/path,*,javascript:alert(1),https://a.example;script-src *' }), { origins: ['https://cdn.example', 'wss://live.example:8443'], bad: ['cdn.example', 'https://x.example/path', '*', 'javascript:alert(1)', 'https://a.example;script-src *'] }, 'only whole origins are added, so no entry can write a rule of its own');
+const more = directives(appPolicy(html, { ALDINE_CSP_ALLOW: 'https://cdn.example' }, ''));
+eq([more['script-src'].at(-1), more['connect-src'], more['img-src'].at(-1)], ['https://cdn.example', ["'self'", 'https://cdn.example'], 'https://cdn.example'], 'they may load and be asked');
+eq([cspWarnings({}).length, cspWarnings({ ALDINE_CSP: 'maybe', ALDINE_CSP_ALLOW: 'x' }).length], [0, 2], 'and mistakes are named at start');
+
+// ---- the PDF viewer ----
+const viewer = withViewerPolicy(fs.readFileSync(path.join(repo, 'apps/server/viewer/index.html'), 'utf8'), 'https://aldine.example');
+const own = /<meta charset="utf-8">\s*<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(viewer);
+check(own, 'the viewer carries its policy before anything else');
+const v = directives(own[1]);
+eq([v['default-src'], v['connect-src'], v['img-src'], v['base-uri'], v['form-action']], [["'none'"], ['https://aldine.example'], ['data:', 'blob:'], ["'none'"], ["'none'"]], 'it asks the instance and nobody else');
+
+// ---- aldine.dev ----
+const site = path.join(repo, 'apps/site');
+const pages = fs.readdirSync(site, { recursive: true }).map(String).filter((f) => f.endsWith('.html') && !/^google[0-9a-f]+\.html$/.test(f));
+check(pages.length > 20, 'the pages of the website are found');
+for (const f of pages) {
+  const page = fs.readFileSync(path.join(site, f), 'utf8');
+  const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(page);
+  check(meta && page.indexOf(meta[0]) < page.search(/<link|<script|<style/), `apps/site/${f} has a policy before it loads anything`);
+  const d = directives(meta[1]);
+  eq(d['default-src'], ["'none'"], `apps/site/${f}: nothing that is not named`);
+  eq(d['script-src'] ?? [], inlineScriptHashes(page), `apps/site/${f}: the policy names the scripts in it; after changing one, put its new hash into the page's policy`);
+  check(!/<(?:script|img|video|source|iframe|link rel="stylesheet")[^>]*\s(?:src|href)="https?:/.test(page), `apps/site/${f} loads nothing from elsewhere`);
+}
+
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`csp: app, worker, data, viewer and ${pages.length} pages of the website; ALL PASSED`);
+process.exit(0);

@@ -168,8 +168,9 @@ CHANGELOG. Added since 1.0, stable from the release that adds it:
 `ALDINE_SIGNUP` (`open` or `approval`), `ALDINE_DATASTORE` (`sqlite` or
 `json`), `ALDINE_OAUTH_REGISTRATION` (`open` or `closed`),
 `ALDINE_PRIVACY_URL`, `ALDINE_LEGAL_URL`, `ALDINE_TERMS_URL`,
-`ALDINE_ACCESSIBILITY_URL` and `ALDINE_SIGNIN_LOG_ADDRESS` (`short`, `full` or
-`none`).
+`ALDINE_ACCESSIBILITY_URL`,
+`ALDINE_SIGNIN_LOG_ADDRESS` (`short`, `full` or `none`),
+`ALDINE_CSP` (`on`, `report` or `off`) and `ALDINE_CSP_ALLOW`.
 
 **Not covered:** the variables under "Tests and internals" in the same file.
 They exist for the test suites and for tuning, and may change in any release.
