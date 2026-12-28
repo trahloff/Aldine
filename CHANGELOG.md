@@ -789,6 +789,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   and **Skip to PDF** leads to the PDF.
 - For screen readers: **New project** no longer adds a second page header and
   footer.
+- At 400 % zoom, and in a very low window, an open list of problems no longer
+  takes all the room from the text: the page scrolls instead.
 
 ## [1.28.1] — 2026-12-22
 

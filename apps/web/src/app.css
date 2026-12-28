@@ -3604,6 +3604,17 @@ h3.review__divider { font-size: inherit; line-height: inherit; font-weight: 600;
 .phone-switch .seg__btn { flex: 1 1 0; padding: 0 var(--space-2); font-weight: 600; }
 @media (pointer: coarse) { .phone-switch .seg__btn::after { content: ''; position: absolute; inset: -4px 0; } }
 
+/* A window this low is a page at 400 % zoom (WCAG 1.4.10): the bars, the line
+   on what changed and an open Problems list would leave the text no height.
+   The page scrolls instead: scrolled down, the workspace and the switch under
+   it fill the window. */
+@media (max-height: 400px) {
+  .editor-shell--phone { overflow-y: auto; }
+  .editor-shell--phone > .toolbar { flex: none; }
+  .editor-shell--phone > .workspace { flex: 1 0 auto; height: max(200px, calc(100dvh - 52px)); }
+  .editor-shell--phone .errors, .editor-shell--phone .errors[data-open="true"]:not(.errors--memory), .editor-shell--phone .errors--sized[data-open="true"] { max-height: 30dvh; }
+}
+
 /* The open file's name is the way to the others: a 44px button that opens the drawer on Files. */
 .phone-file { display: inline-flex; flex: 1 1 auto; align-items: center; gap: var(--space-1h); min-width: 0; min-height: 44px; padding: 0 var(--space-2) 0 var(--bar-inset); border: 0; background: transparent; color: var(--text); font: 500 var(--text-m)/var(--lh-m) var(--font-ui); cursor: pointer; }
 .phone-file > svg { flex: none; color: var(--text-3); }

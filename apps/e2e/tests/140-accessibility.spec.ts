@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect } from '../fixtures';
+import { choseSource, test, expect } from '../fixtures';
 import { cleanup, createProject, openProject } from './helpers';
 
 /**
@@ -44,4 +44,36 @@ test('the page keeps one header and one footer while New project is open', async
   await page.getByTestId('new-project').click();
   await expect(page.getByTestId('new-project-sheet')).toBeVisible();
   expect(await found(new AxeBuilder({ page }).withRules(['landmark-no-duplicate-banner', 'landmark-no-duplicate-contentinfo', 'landmark-unique']))).toEqual([]);
+});
+
+test('at 400 % zoom the text keeps room beside an open Problems list, and nothing scrolls sideways', async ({ page, request }) => {
+  const id = await createProject(request, 'Zoomed Paper');
+  try {
+    const lines = Array.from({ length: 30 }, (_, i) => `Line ${i}.`).join('\n\n');
+    const res = await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: `\\documentclass{article}\n\\begin{document}\n\\nosuchcommand\n\n\\norsuchone\n\n\\northisone\n${lines}\n\\end{document}\n` } });
+    expect(res.ok()).toBeTruthy();
+    await choseSource(page);
+    await page.addInitScript(() => localStorage.setItem('aldine.problemsOpen', '1'));
+    await openProject(page, id);
+    await page.getByTestId('typeset-button').click();
+    await expect(page.locator('canvas.pdf-page').first()).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByTestId('errors-panel')).toBeVisible();
+    // 1280 by 1024 pixels at 400 %
+    await page.setViewportSize({ width: 320, height: 256 });
+    await expect(page.getByTestId('phone-bar')).toBeVisible();
+    await expect(page.getByTestId('errors-panel').locator('.errors__toggle')).toHaveAttribute('aria-expanded', 'true');
+    const text = page.getByTestId('code-pane');
+    // the size it settles on: the layout of the wide window is still there for a moment
+    const height = async () => (await text.boundingBox())?.height ?? 0;
+    await expect.poll(async () => { const h = await height(); await page.waitForTimeout(400); return h === await height() ? h : -1; }).toBeGreaterThanOrEqual(0);
+    expect(await height()).toBeGreaterThanOrEqual(70);
+    await page.locator('.cm-content').focus();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('Typed at the end');
+    // what is typed is in view
+    const caret = await page.evaluate(() => { const r = getSelection()!.getRangeAt(0).getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+    expect(caret.top).toBeGreaterThanOrEqual(0);
+    expect(caret.bottom).toBeLessThanOrEqual(256);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  } finally { await cleanup(request, id); }
 });
