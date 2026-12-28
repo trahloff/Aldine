@@ -167,8 +167,10 @@ test.describe('command palette', () => {
       await expect(page.getByTestId('new-file-name')).toBeFocused();
       await page.keyboard.press('Escape');
 
-      await palette(page, 'upload files');
+      // before the palette, not right before the key: Playwright starts catching
+      // choosers with this call, and Enter opens one faster than that takes
       const chooser = page.waitForEvent('filechooser');
+      await palette(page, 'upload files');
       await page.keyboard.press('Enter');
       expect((await chooser).isMultiple()).toBe(true);
     } finally {

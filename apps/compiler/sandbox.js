@@ -176,7 +176,7 @@ function command(cmd, args, { read = [], write = [] } = {}) {
  */
 function openRun(base = os.tmpdir()) {
   if (!status().available) return null;
-  const dir = fs.mkdtempSync(path.join(base, 'aldine-run-'));
+  const dir = fs.mkdtempSync(path.join(base, `aldine-run-${process.pid}-`));
   fillHome(dir);
   return dir;
 }
@@ -190,6 +190,20 @@ function fillHome(dir) {
 }
 function closeRun(dir) {
   if (dir) fs.rmSync(dir, { recursive: true, force: true });
+}
+
+/**
+ * At the service's start: removes the run directories of one that was killed.
+ * A process id that is this one's is of an earlier life of the container. One
+ * that is in use may be another compiler's on this machine, and stays.
+ */
+function sweepRuns(base = os.tmpdir()) {
+  const inUse = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+  for (const name of fs.readdirSync(base)) {
+    const pid = Number(/^aldine-run-(\d+)-/.exec(name)?.[1]);
+    if (!pid || (pid !== process.pid && inUse(pid))) continue;
+    try { fs.rmSync(path.join(base, name), { recursive: true, force: true }); } catch (e) { console.warn(`[compiler] could not remove ${name}: ${e.message}`); }
+  }
 }
 
 /** The environment that goes with openRun's directory. */
@@ -237,4 +251,4 @@ function warmFonts() {
   child.on('close', done);
 }
 
-module.exports = { decided, adopt, warmFonts, command, status, openRun, closeRun, fillHome, runEnv, texmfVar, warning, without };
+module.exports = { decided, adopt, warmFonts, command, status, openRun, closeRun, sweepRuns, fillHome, runEnv, texmfVar, warning, without };

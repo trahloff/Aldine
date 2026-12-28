@@ -606,10 +606,11 @@ const LATEXMK_ARGV = [
 
 /**
  * The first symbolic link under `absDir` (project-relative) that does not
- * resolve to a path inside it, a dangling one included, or null. openin_any
- * and openout_any judge the name TeX was given, and every open follows
- * links, so a link is how a name inside the project would reach a file
- * outside it. `.git` belongs to git: it is not walked, and a link into it
+ * resolve to a path inside it, a dangling one included, or null. openout_any
+ * judges the name TeX was given, and every open follows links, so a link is
+ * how a name inside the project would reach a file outside it. Reads by an
+ * absolute or `../` name are stopped by sandbox.js alone: TeX Live 2026 does
+ * not refuse them for openin_any. `.git` belongs to git: it is not walked, and a link into it
  * counts as outside. openout_any refuses the name `.git/config`, but not a
  * write through `x.tex -> .git/config`, and the app server's next git command
  * runs what that config names.
@@ -1361,6 +1362,7 @@ module.exports = { LATEXMK_ARGV, wellFormedPdf, parseLog, parseBibLog, latexmkFa
 
 if (require.main === module) {
   biber = parcache.probe(PAR_SHARED);
+  sandbox.sweepRuns();
   const confined = sandbox.status();
   if (!confined.available) console.warn(`[compiler] WARNING: ${sandbox.warning(confined)}`);
   if (!biber.available) console.warn(`[compiler] WARNING: biber cannot run, biblatex documents will fail: ${biber.error}`);
