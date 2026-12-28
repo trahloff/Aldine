@@ -236,13 +236,39 @@ const CASES = {
 {
   const id = await project();
   const note = path.join(tmp, 'meta', 'running-pulls', `${id}.json`);
-  for (const bad of ['{"from":"', '{}', 'null']) {
+  const head = git(store.repoDir(id), 'rev-parse', 'HEAD'), none = '1'.repeat(40);
+  for (const bad of ['{"from":"', '{}', 'null', { from: head, target: none }, { from: none, target: head }, { from: head, target: head, branch: '../../x' }].map((n) => (typeof n === 'string' ? n : JSON.stringify(n)))) {
     fs.writeFileSync(note, bad);
     const error = console.error, said = [];
     console.error = (m) => said.push(m);
     try { await start(); await start(); } finally { console.error = error; }
     eq([said.length, fs.existsSync(note)], [1, false], 'a damaged note is logged once and goes');
   }
+
+  // ---- git fails for a while: the note stays; the disk has no room for the old files beside the new: they go in place ----
+  const old = lines(), next = lines([5, 'Added.']);
+  await write(id, 'main', { 'main.tex': next, 'b.tex': next }, 'Next');
+  const target = git(store.repoDir(id), 'rev-parse', 'HEAD');
+  git(store.repoDir(id), 'reset', '-q', '--hard', head);
+  fs.writeFileSync(path.join(store.repoDir(id), 'main.tex'), next);
+  fs.writeFileSync(path.join(store.repoDir(id), 'b.tex'), next.slice(0, 60));
+  fs.writeFileSync(note, JSON.stringify({ from: head, target, branch: 'main' }));
+  const PATH = process.env.PATH, fails = path.join(tmp, 'fails');
+  fs.mkdirSync(fails);
+  const startWith = async (script) => {
+    fs.writeFileSync(path.join(fails, 'git'), `#!/bin/sh\ncase " $* " in ${script}; esac\nexec "${real}" "$@"\n`, { mode: 0o755 });
+    process.env.PATH = `${fails}:${PATH}`;
+    try { await start(); } finally { process.env.PATH = PATH; }
+  };
+  for (const cmd of ['cat-file --batch-check', 'rev-parse --verify', 'ls-tree']) {
+    await startWith(`*" ${cmd} "*) exit 128`);
+    check(fs.existsSync(note), `${cmd} fails: the next start tries again`);
+  }
+  const pending = path.join(tmp, 'data', '.pending-writes');
+  for (const f of fs.readdirSync(pending)) fs.rmSync(path.join(pending, f), { recursive: true }); // of the server killed above
+  await startWith(`*" checkout-index "*) echo "error: unable to write file b.tex" >&2; exit 128;; *" checkout -f "*) [ -z "$(ls -A '${pending}')" ] || exit 128`);
+  eq([read(id, 'main', 'main.tex'), read(id, 'main', 'b.tex'), fs.existsSync(note)], [old, old, false], 'without room both are whole again');
+
   const { pid: dead } = await new Promise((r) => { const c = spawn('true'); c.on('exit', () => r(c)); });
   const h = await write(id, 'main', { 'main.tex': lines([5, 'Added.']) }, 'Edit');
   const temp = process.env.TMPDIR;

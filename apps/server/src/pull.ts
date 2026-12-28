@@ -9,7 +9,7 @@ import { forgetPdfUrls, withBranchTypesetsClosed } from './compile.js';
 import { forgetBranch } from './activity.js';
 import { forgetBranchMarks } from './since.js';
 import { PlainError } from './sync-errors.js';
-import { PROJECT_ID_RE, safeJoin } from './util.js';
+import { BRANCH_RE, PROJECT_ID_RE, safeJoin } from './util.js';
 
 /**
  * Taking the git host's commits into main and every open editor: the Pull
@@ -61,30 +61,32 @@ export async function finishPulls(alone: (id: string, run: () => Promise<void>) 
         });
         if (late.includes(id)) void takeBackLater(id, branch, file, alone);
       } else fs.rmSync(file, { force: true });
-    } catch (err) {
-      if (err instanceof DamagedNote) {
-        console.error(`[sync] ${id}: the note of a pull, merge or revert the server was stopped in cannot be read, so nothing is taken back`);
-        fs.rmSync(file, { force: true });
-        continue;
-      }
-      console.error(`[sync] ${id}: could not take back a pull, merge or revert the server was stopped in: ${String((err as Error)?.message).slice(0, 300)}`);
-    }
+    } catch (err) { notTakenBack(id, file, err); }
   }
 }
 
+/** No later start could use the note either. */
 class DamagedNote extends Error {}
+function notTakenBack(id: string, file: string, err: unknown): void {
+  if (err instanceof DamagedNote) {
+    console.error(`[sync] ${id}: the note of a pull, merge or revert the server was stopped in is damaged, so nothing is taken back`);
+    fs.rmSync(file, { force: true });
+  } else console.error(`[sync] ${id}: could not take back a pull, merge or revert the server was stopped in: ${String((err as Error)?.message).slice(0, 300)}`);
+}
 function readNote(file: string): { from: string; target: string; branch: string } {
   const text = fs.readFileSync(file, 'utf8');
   let note;
   try { note = JSON.parse(text); } catch { throw new DamagedNote(); }
   // One of 1.28 or older names no branch: it is of main.
   const { from, target, branch = 'main' } = note ?? {};
-  if (![from, target, branch].every((s) => typeof s === 'string' && s)) throw new DamagedNote();
+  if (![from, target].every((s) => typeof s === 'string' && /^[0-9a-f]{40,64}$/.test(s))) throw new DamagedNote();
+  if (typeof branch !== 'string' || !BRANCH_RE.test(branch) || branch.includes('..')) throw new DamagedNote();
   return { from, target, branch };
 }
 
 async function takeBackHeld(id: string, file: string): Promise<void> {
   const { from, target, branch } = readNote(file);
+  if (await gitops.noSuchCommit(id, from) || await gitops.noSuchCommit(id, target)) throw new DamagedNote();
   if (await gitops.undoFastForwardHeld(id, from, target, branch)) console.log(`[sync] ${id}: took back a pull, merge or revert the server was stopped in; it can be done again`);
   fs.rmSync(file, { force: true });
 }
@@ -98,9 +100,7 @@ async function takeBackLater(id: string, branch: string, file: string, alone: (i
       while (!(await gitops.gitSettled(id, 60_000))) { /* it moves files of this project */ }
       await takeBackHeld(id, file);
     }));
-  } catch (err) {
-    console.error(`[sync] ${id}: could not take back a pull, merge or revert the server was stopped in: ${String((err as Error)?.message).slice(0, 300)}`);
-  } finally {
+  } catch (err) { notTakenBack(id, file, err); } finally {
     recoverTyped(id);
     finishSaves(id);
     finish();

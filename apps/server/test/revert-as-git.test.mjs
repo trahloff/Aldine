@@ -50,6 +50,13 @@ for (const [rule, where] of [['*.svg binary', '.gitattributes'], ['*.svg -merge'
   eq(read(id, 'b.tex'), lines([16, 'B.']), 'only the reverted line changes');
 }
 
+{
+  const { id, hash } = await history('b.tex', {}, [16, 'B.']);
+  fs.rmSync(path.join(store.repoDir(id), '.git', 'info', 'attributes'), { force: true });
+  fs.mkdirSync(path.join(store.repoDir(id), '.git', 'info', 'attributes'), { recursive: true });
+  eq(await revert(id, hash), true, 'a folder in the place of info/attributes says nothing');
+}
+
 // ---- git fails where a merge asks for the heads ----
 {
   const { id } = await history('b.tex', {}, [16, 'B.']);

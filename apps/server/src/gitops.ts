@@ -1677,7 +1677,7 @@ async function revertedTree(dir: string, head: string, hashes: string[], merges:
     fs.writeFileSync(path.join(own, '.git', 'HEAD'), `${head}\n`);
     await run(['read-tree', head]);
     const local = path.resolve(dir, attributes);
-    if (fs.existsSync(local)) {
+    if (fs.lstatSync(local, { throwIfNoEntry: false })?.isFile()) {
       fs.mkdirSync(path.join(own, '.git', 'info'), { recursive: true });
       fs.copyFileSync(local, path.join(own, '.git', 'info', 'attributes'));
     }
@@ -2289,6 +2289,11 @@ export async function fastForwardHeld(id: string, target: string, changed: strin
   });
 }
 
+/** Whether the project has none of this name. Throws when git cannot tell. */
+export async function noSuchCommit(id: string, hash: string): Promise<boolean> {
+  return / missing$/.test((await gitPlumb(repoDir(id), ['cat-file', '--batch-check'], { input: `${hash}\n` })).trim());
+}
+
 /**
  * Undo a move from `from` to `target` that git was killed in: the branch has
  * not moved, but some of its files are the new version, are gone or are half
@@ -2298,7 +2303,9 @@ export async function fastForwardHeld(id: string, target: string, changed: strin
  * then the files are all there.
  */
 export async function undoFastForwardHeld(id: string, from: string, target: string, branch = 'main'): Promise<boolean> {
-  if ((await branchHead(id, branch)) !== from) return false;
+  const head = await branchHead(id, branch);
+  if (!head && await isBranch(id, branch)) throw new Error(`git did not say where ${branch} stands`);
+  if (head !== from) return false;
   const dir = await ensureWorktree(id, branch);
   const theirs = (await changedBetween(id, from, target)).filter((p) => !OUTPUT_RE.test(p));
   const blobs = async (commit: string) => new Map((await gitPlumb(dir, ['ls-tree', '-r', '-z', commit])).split('\0').filter(Boolean).map((l) => [l.slice(l.indexOf('\t') + 1), l.split(/[ \t]/, 3)[2]]));
@@ -2361,7 +2368,9 @@ async function swapInFiles(dir: string, from: string, paths: string[]): Promise<
       }
     }
   } catch (err) {
-    if (!SWAP_UNSUPPORTED.has((err as NodeJS.ErrnoException)?.code ?? '')) throw err;
+    // On a nearly full disk the old files do not fit beside the new ones they replace.
+    if (!SWAP_UNSUPPORTED.has((err as NodeJS.ErrnoException)?.code ?? '') && !/unable to write file/i.test(String((err as Error)?.message))) throw err;
+    await fs.promises.rm(own, { recursive: true, force: true });
     await gitPlumb(dir, ['-c', 'core.symlinks=false', '--literal-pathspecs', 'checkout', '-f', from, '--pathspec-from-file=-', '--pathspec-file-nul'], { input: [...left].join('\0') });
   } finally { await fs.promises.rm(own, { recursive: true, force: true }); }
   await gitPlumb(dir, ['update-index', '-q', '--refresh']).catch(() => {}); // it says so when other files differ
