@@ -4,12 +4,13 @@ import { trustProxyOff } from './util.js';
 import { db } from './db/index.js';
 import type { EmailPending, TokenRecord, TourRecord, User } from './db/types.js';
 import { config } from './config.js';
+import { refusedBecause } from './signinlog.js';
 import * as mail from './email.js';
 import { providers, type OAuthProfile } from './oauth.js';
 import { DEFAULT_LABEL as OIDC_DEFAULT_LABEL } from './oidc.js';
 import { discardCodesForUser, whileRevoking } from './oauth/codes.js';
 import { subkey } from './output-signing.js';
-import { SESSION_DAYS, firstExpiry, renewIfDue } from './sessions.js';
+import { firstExpiry, renewIfDue, sessionLimits, sessionOver, tokensNeedSignInMs } from './sessions.js';
 import { avatarVersion, removeAvatar } from './avatars.js';
 import { forgetNames, rememberName } from './earliernames.js';
 import { removeAllPersonalRepos } from './templaterepos.js';
@@ -553,12 +554,12 @@ async function approvesItself(u: User): Promise<boolean> {
  *  refused: nobody else might be there to approve it. */
 async function refuseDisabled(user: User): Promise<void> {
   if (awaitingApproval(user)) {
-    if (!(await approvesItself(user))) throw new AwaitingApprovalError(AWAITING_APPROVAL, noteTokenFor(user));
+    if (!(await approvesItself(user))) throw refusedBecause(new AwaitingApprovalError(AWAITING_APPROVAL, noteTokenFor(user)), 'awaiting-approval', user.id);
     await enableAccount(user.id);
     delete user.disabledAt;
     return;
   }
-  if (user.disabledAt) throw new Error(ACCOUNT_DISABLED);
+  if (user.disabledAt) throw refusedBecause(new Error(ACCOUNT_DISABLED), 'disabled', user.id);
 }
 
 /**
@@ -592,19 +593,21 @@ export async function login(email: string, password: string): Promise<PublicUser
  *  password that signed in, for createSession. */
 export async function passwordSignIn(email: string, password: string, confirmToken?: string): Promise<{ user: PublicUser; emailConfirmed: boolean; hash: string }> {
   const user = await findAccountByAddress(email.trim().toLowerCase());
-  if (!user || user.provider || !user.hash || !(await verifyPassword(password, user))) throw new Error('Incorrect email or password');
+  const incorrect = 'Incorrect email or password';
+  if (!user) throw refusedBecause(new Error(incorrect), 'unknown-account');
+  if (user.provider || !user.hash || !(await verifyPassword(password, user))) throw refusedBecause(new Error(incorrect), 'wrong-password', user.id);
   let emailConfirmed = false;
   if (confirmToken && user.emailPending && awaitingApproval(user)) {
     try {
       await confirmEmail(user.id, confirmToken);
     } catch (err: any) {
-      throw new AwaitingApprovalError(`${err.message} ${AWAITING_APPROVAL}`);
+      throw refusedBecause(new AwaitingApprovalError(`${err.message} ${AWAITING_APPROVAL}`), 'awaiting-approval', user.id);
     }
     delete user.emailPending;
     emailConfirmed = true;
     if (!(await approvesItself(user))) {
       announceWaiting(user);
-      throw new AwaitingApprovalError(`Your email address is confirmed. ${AWAITING_APPROVAL}`);
+      throw refusedBecause(new AwaitingApprovalError(`Your email address is confirmed. ${AWAITING_APPROVAL}`), 'awaiting-approval', user.id);
     }
   }
   await refuseDisabled(user);
@@ -653,19 +656,19 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
   const holder = !existing && email ? await db().findUserByExtraEmail(email) : null;
   if (holder) {
     const how = holder.provider ? `sign in with ${providerLabel(holder.provider)}` : hasPassword(holder) ? 'sign in with your password' : 'sign in the way you usually do';
-    throw new Error(`An account with this email already exists — ${how} instead.`);
+    throw refusedBecause(new Error(`An account with this email already exists — ${how} instead.`), 'account-conflict', holder.id);
   }
   if (existing) {
     if (existing.provider !== provider) {
       const how = existing.provider ? `sign in with ${providerLabel(existing.provider)}` : 'sign in with your password';
-      throw new Error(`An account with this email already exists — ${how} instead.`);
+      throw refusedBecause(new Error(`An account with this email already exists — ${how} instead.`), 'account-conflict', existing.id);
     }
     // An account already bound to one identity is never rebound to another
     // that merely shares the address: at a self-hosted IdP an address can be
     // reassigned, or (OIDC_EMAIL_VERIFIED=trust) typed in by the user.
     const notAnothers = (u: User) => {
       if (profile.subject && u.subject && u.subject !== profile.subject) {
-        throw new Error(`An account with this email already belongs to a different ${providerLabel(provider)} identity — ask the administrator for help.`);
+        throw refusedBecause(new Error(`An account with this email already belongs to a different ${providerLabel(provider)} identity — ask the administrator for help.`), 'account-conflict', existing.id);
       }
     };
     notAnothers(existing);
@@ -681,7 +684,7 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
   const { user } = await createAccount(email, '', profile.name, provider, profile.subject);
   if (awaitingApproval(user)) {
     announceWaiting(user);
-    throw new AwaitingApprovalError(`Your account is created. ${AWAITING_APPROVAL}`, noteTokenFor(user));
+    throw refusedBecause(new AwaitingApprovalError(`Your account is created. ${AWAITING_APPROVAL}`, noteTokenFor(user)), 'awaiting-approval', user.id);
   }
   return pub(user);
 }
@@ -768,7 +771,7 @@ export const RECENT_SIGN_IN_MS = 10 * 60 * 1000;
  *  which renewals keep. */
 export async function sessionIsRecent(sid: string | undefined, now = Date.now()): Promise<boolean> {
   const s = sid ? await db().getSession(sid) : null;
-  return !!s && s.exp > now && now - s.createdAt <= RECENT_SIGN_IN_MS;
+  return !!s && !sessionOver(s, now) && now - s.createdAt <= RECENT_SIGN_IN_MS;
 }
 
 /** A refused connect that the password, typed again, would allow. */
@@ -929,8 +932,8 @@ async function newReset(userId: string): Promise<string> {
   return token;
 }
 
-/** Returns how many access tokens were revoked with the old password. */
-export async function resetPassword(token: string, next: string): Promise<number> {
+/** `revokedTokens`: how many access tokens were revoked with the old password. */
+export async function resetPassword(token: string, next: string): Promise<{ userId: string; revokedTokens: number }> {
   if (next.length < 8) throw new Error('New password must be at least 8 characters');
   const invalid = 'This reset link is invalid or has expired';
   const r = await db().getReset(token);
@@ -959,7 +962,7 @@ export async function resetPassword(token: string, next: string): Promise<number
   await revokeUser(user.id);
   // An account that approvesItself does so at its next sign-in instead.
   if (confirms && awaitingApproval(user) && !(await approvesItself(user))) announceWaiting(user);
-  return revokeAgentAccess(user.id);
+  return { userId: user.id, revokedTokens: await revokeAgentAccess(user.id) };
 }
 
 // ---------- sessions (revocable) ----------
@@ -975,7 +978,29 @@ export async function createSession(userId: string, issuedAt = Date.now(), idTok
     await db().deleteSession(sid);
     throw new Error('Incorrect email or password');
   }
+  if (tokensNeedSignInMs()) await noteSignIn(userId, issuedAt);
   return sid;
+}
+
+// ---------- the last sign-in, for ALDINE_TOKENS_NEED_SIGNIN_DAYS ----------
+// Kept only while the setting is on, beside the account's connections, whose
+// rows go with it. lastSeenAt will not do: a token's own requests move it.
+const SIGN_IN_ROW = 'last-sign-in';
+const noteSignIn = (userId: string, at: number) => db().setConnection(userId, SIGN_IN_ROW, { at: new Date(at).toISOString() });
+export async function lastSignIn(userId: string): Promise<string | null> {
+  const at = (await db().getConnection(userId, SIGN_IN_ROW))?.at;
+  return typeof at === 'string' ? at : null;
+}
+
+/** The account's access tokens and assistants wait for its person to sign in
+ *  again. An account without a date, from before the setting was on, gets
+ *  today's: nobody's scripts stop the moment it is switched on. */
+export async function awaitsSignIn(userId: string, now = Date.now()): Promise<boolean> {
+  const limit = tokensNeedSignInMs();
+  if (!limit) return false;
+  const at = Date.parse((await lastSignIn(userId)) ?? '');
+  if (Number.isNaN(at)) { await noteSignIn(userId, now); return false; }
+  return now - at > limit;
 }
 
 /** Ends the session; returns its OpenID Connect ID token, if it had one, for the IdP sign-out. */
@@ -1022,7 +1047,7 @@ async function signedIn(sid: string | undefined, renew: boolean): Promise<{ user
   if (!sid) return null;
   const now = Date.now();
   const s = await db().getSession(sid);
-  if (!s || s.exp < now) return null;
+  if (!s || sessionOver(s, now)) return null;
   const user = await db().getUser(s.userId);
   if (!user || user.disabledAt) return null;
   return { user: await pubFull(user), renewedExp: renew ? await renewIfDue(db(), sid, s, now) : null };
@@ -1048,6 +1073,19 @@ export async function disableAccount(userId: string, revokeAgents: boolean): Pro
   await revokeUser(userId);
   discardCodesForUser(userId);
   if (revokeAgents) await revokeAgentAccess(userId);
+}
+
+/**
+ * End every session of an account, and with `agents` its access tokens and
+ * assistants, without locking it: the person signs in again. Collab sockets
+ * are the caller's to close.
+ */
+export async function signOutEverywhere(userId: string, agents: boolean): Promise<void> {
+  await revokeUser(userId);
+  if (agents) {
+    discardCodesForUser(userId);
+    await revokeAgentAccess(userId);
+  }
 }
 
 /**
@@ -1181,7 +1219,7 @@ export async function userFromToken(authorizationHeader: string | undefined): Pr
   if (rec.revokedAt) return null;
   if (rec.expiresAt && Date.parse(rec.expiresAt) <= Date.now()) return null;
   const user = await db().getUser(rec.userId);
-  if (!user || user.disabledAt) return null;
+  if (!user || user.disabledAt || await awaitsSignIn(user.id)) return null;
   if (!rec.lastUsedAt || Date.now() - Date.parse(rec.lastUsedAt) >= LAST_USED_THROTTLE_MS) {
     // best effort: a bookkeeping write must never fail an authenticated request.
     // touchToken, never updateToken(rec): writing this whole in-memory record
@@ -1213,7 +1251,7 @@ function decodeCookieValue(raw: string): string {
     return raw;
   }
 }
-export function sessionCookie(sid: string, maxAgeSeconds = SESSION_DAYS * 86400): string {
+export function sessionCookie(sid: string, maxAgeSeconds = Math.floor(sessionLimits().idle / 1000)): string {
   return `${COOKIE}=${sid}; HttpOnly; SameSite=Lax; Path=${COOKIE_PATH}; Max-Age=${maxAgeSeconds}${SECURE_COOKIES ? '; Secure' : ''}`;
 }
 export function clearCookie(): string {

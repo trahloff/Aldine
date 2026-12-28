@@ -34,8 +34,16 @@ services:
       AUTH_ENABLED: ${AUTH_ENABLED:-}
       # ALDINE_SSO_ONLY=1 disables password sign-in entirely (SSO only; no SMTP needed).
       ALDINE_SSO_ONLY: ${ALDINE_SSO_ONLY:-}
+      # How long a sign-in lasts, in days: from its last use (blank = 30), and at
+      # most from the sign-in (90). The third refuses access tokens and assistants
+      # of someone who has not signed in for that long (blank = never).
+      ALDINE_SESSION_IDLE_DAYS: ${ALDINE_SESSION_IDLE_DAYS:-}
+      ALDINE_SESSION_MAX_DAYS: ${ALDINE_SESSION_MAX_DAYS:-}
+      ALDINE_TOKENS_NEED_SIGNIN_DAYS: ${ALDINE_TOKENS_NEED_SIGNIN_DAYS:-}
       # Addresses, comma-separated, whose accounts may open /admin.
       ALDINE_ADMIN_EMAILS: ${ALDINE_ADMIN_EMAILS:-}
+      # The client address in the sign-in log: short (blank), full or none.
+      ALDINE_SIGNIN_LOG_ADDRESS: ${ALDINE_SIGNIN_LOG_ADDRESS:-}
       # ALDINE_SIGNUP=approval: new accounts wait until an administrator
       # approves them on /admin.
       ALDINE_SIGNUP: ${ALDINE_SIGNUP:-}
@@ -151,6 +159,11 @@ services:
       ALDINE_SIGNING_SECRET: ${ALDINE_SIGNING_SECRET:-}
       # Keys the marks and sign-offs in the history; generated the same way.
       ALDINE_ATTESTATION_SECRET: ${ALDINE_ATTESTATION_SECRET:-}
+      # Encrypts people's keys for Zotero and git hosts in the datastore and so in
+      # backups (deploy/README.md, "Keys of outside services"). At least 32
+      # characters; keep it outside the server too. _OLD: earlier ones, to change it.
+      ALDINE_SECRETS_KEY: ${ALDINE_SECRETS_KEY:-}
+      ALDINE_SECRETS_KEY_OLD: ${ALDINE_SECRETS_KEY_OLD:-}
       # Optional outbound email for password resets: SMTP (any provider) or AWS
       # SES (SES_FROM + AWS_REGION). Without a transport, reset tokens are
       # logged server-side instead of emailed.

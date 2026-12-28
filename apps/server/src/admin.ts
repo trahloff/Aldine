@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { setSupport, supportSetting } from './instance.js';
-import { db } from './db/index.js';
+import { db, storedKeys, type StoredKeys } from './db/index.js';
 import type { User } from './db/types.js';
 import * as auth from './auth.js';
 import * as email from './email.js';
@@ -59,6 +59,8 @@ export interface AdminStats {
   admins: string[];
   /** Why typesets are not kept inside their project (docs/SANDBOX.md); null when they are, or the compiler does not say. */
   unconfined: string | null;
+  /** How keys for Zotero and git hosts are stored (db/index.ts). */
+  storedKeys: StoredKeys;
 }
 
 export interface AdminUserRow {
@@ -123,6 +125,7 @@ export async function adminStats(now = Date.now()): Promise<AdminStats> {
     storage: { bytes: storage, quotaBytes: storageQuotaBytes() },
     admins: [...auth.ADMIN_EMAILS],
     unconfined: (await compilerInfo()).unconfined,
+    storedKeys: await storedKeys(),
   };
 }
 
@@ -300,6 +303,20 @@ export async function registerAdminRoutes(app: FastifyInstance, reqUser: (req: F
         endSockets(t.user.id);
         audit(t.actor, 'disabled', t.user, revoke ? 'access tokens and agent connections revoked' : undefined);
       }
+      return adminUser(t.user.id);
+    });
+
+    // Ends what the account is signed in with, without locking it. An
+    // administrator on the list may be signed out too: whoever holds their
+    // session signs in again, and nothing else changes.
+    admin.post<Act>('/api/admin/users/:userId/sign-out', async (req, reply) => {
+      const t = await target(req, reply);
+      if (!t) return;
+      if (t.user.id === t.actor.id) return reply.code(403).send({ error: 'This is your own account. Another administrator can sign you out everywhere, and so does changing your password.' });
+      const agents = req.body?.revokeAgentAccess === true;
+      await auth.signOutEverywhere(t.user.id, agents);
+      endSockets(t.user.id);
+      audit(t.actor, 'signed out', t.user, agents ? 'every session; access tokens and agent connections revoked' : 'every session');
       return adminUser(t.user.id);
     });
 

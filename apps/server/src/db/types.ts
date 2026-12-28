@@ -712,4 +712,9 @@ export interface DataStore {
   getConnection(userId: string, provider: string): Promise<Record<string, unknown> | null>;
   setConnection(userId: string, provider: string, data: Record<string, unknown>): Promise<void>;
   deleteConnection(userId: string, provider: string): Promise<void>;
+  /** Every connection as stored, its keys still sealed where they are (vault.ts). */
+  listConnections(): Promise<Array<{ userId: string; provider: string; data: Record<string, unknown> }>>;
+  /** Rewrites what holds connections and project metadata, so that no earlier
+   *  version of a row is left in the file. Best effort: a failure is logged. */
+  dropFreed(): Promise<void>;
 }
