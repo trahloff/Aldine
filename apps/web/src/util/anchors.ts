@@ -388,10 +388,9 @@ export function makeAnchor(text: string, from: number, to: number, use = shared(
 /** The lines text[from, to) is on: where they start and end. */
 function linesOf(text: string, from: number, to: number): [number, number] {
   // the line breaks at the ends of what was commented on belong to no further line
-  if (text.slice(from, to).trim()) {
-    while (text[to - 1] === '\n') to--;
-    while (text[from] === '\n') from++;
-  }
+  const blank = !text.slice(from, to).trim();
+  while (to > from && text[to - 1] === '\n') to--;
+  if (!blank) while (text[from] === '\n') from++;
   const nl = text.indexOf('\n', to);
   return [text.lastIndexOf('\n', from - 1) + 1, nl === -1 ? text.length : nl];
 }
@@ -401,11 +400,13 @@ function repeats(text: string, from: number, to: number): [number, number] {
   const [start, end] = linesOf(text, from, to);
   const lines = text.slice(start, end);
   const step = lines.length + 1;
+  // after the last line break is no further empty line
+  const ends = lines ? [undefined, '\n'] : ['\n'];
   let above = 0, below = 0;
   while (start - step * (above + 1) >= 0 && text.startsWith(`${lines}\n`, start - step * (above + 1))
     && (start === step * (above + 1) || text[start - step * (above + 1) - 1] === '\n')) above++;
   while (text.startsWith(`\n${lines}`, start + lines.length + step * below)
-    && [undefined, '\n'].includes(text[start + lines.length + step * (below + 1)])) below++;
+    && ends.includes(text[start + lines.length + step * (below + 1)])) below++;
   return [above, below];
 }
 
@@ -449,8 +450,11 @@ function sameRow(text: string, a: Anchor, at: number, [above, below]: [number, n
   const nowPast = down + 1 + nowUnder.length, nowBefore = up - 1 - nowOver.length;
   if (bottom < old.length && ends.slice(0, -1).some((i) => reads(past, text.slice(i, nowPast), after.length === CONTEXT, false))) return false;
   if (top > 0 && starts.slice(0, -1).some((i) => reads(ahead, text.slice(nowBefore, i), before.length === CONTEXT, true))) return false;
+  // A line longer than what is kept of it is compared as far as it is known.
+  const cutOver = before.length === CONTEXT && !old.slice(0, top - 1).includes('\n') && over.length >= PROBE;
+  const cutUnder = after.length === CONTEXT && !old.includes('\n', bottom + 1) && under.length >= PROBE;
   const beside = (then: string, now: string, meets: boolean) => then === now || (!!then.trim() && meets);
-  return beside(over, nowOver, nowOver.startsWith(over)) && beside(under, nowUnder, nowUnder.endsWith(under)) && copies.every((c) => isEdited(lines, c, false));
+  return beside(over, nowOver, nowOver.startsWith(over) || (cutOver && nowOver.endsWith(over))) && beside(under, nowUnder, nowUnder.endsWith(under) || (cutUnder && nowUnder.startsWith(under))) && (!lines.trim() || copies.every((c) => isEdited(lines, c, false)));
 }
 
 /** Where the comments of one text are. Holds what it read of the text and its history, so it serves one state of both. */
@@ -575,7 +579,7 @@ export function locator(text: string, history: () => Y.Text | null = () => null)
     const keep = twin > 0 ? KEEP : KEEP / (1 + len / 100);
     const rival = all.reduce<Spot | null>((m, s) => (s !== best && (!m || s.score > m.score) ? s : m), null);
     if (best.score < twin + (1 - twin) * keep) return { lost: all.filter((s) => s.has).length > 1 && twin > 0 ? 'unclear' : 'gone' };
-    if (rival && best.score - rival.score < (1 - twin) * LEAD) return { lost: rival.has || twin > 0 ? 'unclear' : 'gone' };
+    if (rival && best.score - rival.score <= (1 - twin) * LEAD) return { lost: rival.has || twin > 0 ? 'unclear' : 'gone' };
     return settle(a, best.from);
   };
   return { place, glance, anchor: (from, to) => makeAnchor(text, from, to, use) };

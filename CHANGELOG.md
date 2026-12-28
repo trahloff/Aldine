@@ -245,6 +245,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - A comment on one of several equal lines in a row, such as rows of a table,
   keeps its place when somebody writes in one of them. It said that its place is
   not clear any more.
+- A mark on nothing but a line break, beside another empty line, is no longer
+  put on the wrong one of the two after one of them went. It says that its place
+  is not clear.
 - **Typeset with XeLaTeX and a font that has these characters** changed only
   the engine when the main file was not open and had to load first. It now
   changes the preamble too.
