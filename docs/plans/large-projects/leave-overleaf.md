@@ -89,7 +89,7 @@ Tested in containers, with invented people:
   of one name put 4 through to the directory, and the account stayed open.
 - By hand: Shibboleth IdP 5.3 (encrypted assertions, `pairwise-id` through the
   filter it ships, sign-out at the identity provider and back).
-- 74 forged, wrapped, replayed, expired and foreign SAML answers, all refused
+- 85 forged, wrapped, replayed, expired and foreign SAML answers, all refused
   (`apps/server/test/saml-attacks.test.mjs`).
 
 Not tested: a real university's directory or identity provider, Microsoft's
