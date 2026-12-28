@@ -889,6 +889,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   footer.
 - At 400 % zoom, and in a very low window, an open list of problems no longer
   takes all the room from the text: the page scrolls instead.
+- A click on a heading in the **Outline** no longer does nothing now and then:
+  the list could scroll to the heading the caret is in between the press and
+  the release.
 
 ## [1.28.1] — 2026-12-22
 
