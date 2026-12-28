@@ -7,6 +7,7 @@ import type * as Y from 'yjs';
 import type { Awareness } from 'y-protocols/awareness';
 import { revealField, setPreambleOpen } from './reveal';
 import { atomicDecoAt, atomicField, atomicFiller } from './atomicField';
+import { gridKeeper } from './gridKeep';
 import { macroField } from './macros';
 import { markPlugin } from './markPlugin';
 import { visualTheme } from './theme';
@@ -445,7 +446,7 @@ export function visualExtensions(deps: VisualDeps): Extension {
   setVisualContext(deps.projectId, deps.branch, deps.rootFile, deps.notify);
   return [
     visualJoin.of(!!deps.join), deps.join ? EditorView.editorAttributes.of({ class: 'cm-vis-joined' }) : [],
-    revealField, macroField, atomicField, atomicFiller, markPlugin, visualTheme, EditorView.editorAttributes.of({ class: 'cm-visual' }), problemBars, widgetClick, clickSequence, pasteLatex, katexLifecycle,
+    revealField, macroField, atomicField, atomicFiller, gridKeeper, markPlugin, visualTheme, EditorView.editorAttributes.of({ class: 'cm-visual' }), problemBars, widgetClick, clickSequence, pasteLatex, katexLifecycle,
     deps.undoManager ? undoBoundary.of(() => deps.undoManager!.stopCapturing()) : [],
     // after atomicField: a mark of lower precedence than a widget wraps it
     pickedConstructs, peerOutlines(deps.awareness),

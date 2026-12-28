@@ -989,6 +989,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   footer.
 - At 400 % zoom, and in a very low window, an open list of problems no longer
   takes all the room from the text: the page scrolls instead.
+- In a table in Visual, the keyboard keeps its place when a typeset's errors
+  come in, and when a co-author selects text across the table or adds a row to
+  it. The focus used to leave the table at that moment, so the next key did
+  nothing and a button you were pressing did not act.
 
 ## [1.28.1] — 2026-12-22
 
