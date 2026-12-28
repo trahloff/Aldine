@@ -782,6 +782,7 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   or a cut-off name. Before, you had to move the pointer away and back.
 - Comments, strings, links and references are easier to read on a line with a
   typeset error or warning; in the dark theme their contrast was below 4.5:1.
+- The shortcut on the chosen row of the command palette has enough contrast.
 
 ## [1.28.1] — 2026-12-22
 

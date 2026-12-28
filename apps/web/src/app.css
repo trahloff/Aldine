@@ -2987,7 +2987,8 @@ button.pdf-outline__entry, a.pdf-outline__entry { cursor: pointer; }
 .palette__item--sel { background: var(--accent-fill); color: var(--on-accent); }
 .palette__item:active { filter: brightness(0.92); }
 .palette__item--sel .palette__icon, .palette__item--sel .palette__detail { color: var(--on-accent); }
-.palette__item--sel .palette__hint { color: var(--on-accent); background: color-mix(in srgb, var(--on-accent) 18%, transparent); }
+/* darker than the row, not lighter: the key keeps 4.5:1 on it */
+.palette__item--sel .palette__hint { color: var(--on-accent); background: rgba(0, 0, 0, 0.18); }
 .palette__group + .palette__group { margin-top: 4px; }
 /* opened from the keyboard: there and gone at once */
 .modal-backdrop--instant, .modal-backdrop--instant > .palette { animation: none; }
