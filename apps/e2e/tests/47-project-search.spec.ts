@@ -55,7 +55,8 @@ test.describe('project search', () => {
       const word = async () => {
         await page.locator('.cm-content').focus();
         const box = (await line.boundingBox())!;
-        await page.mouse.dblclick(box.x + 95, box.y + box.height / 2); // a word: a key that lands here replaces it
+        // the middle of "plan": the line still moves by 2 px while the gutter settles
+        await page.mouse.dblclick(box.x + 110, box.y + box.height / 2); // a word: a key that lands here replaces it
         await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toMatch(/^\w+$/);
         return page.evaluate(() => window.getSelection()!.toString());
       };

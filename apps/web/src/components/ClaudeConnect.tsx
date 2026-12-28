@@ -108,7 +108,8 @@ export function ClaudeConnectSteps({ compact = false }: { compact?: boolean }) {
           : 'Run this once in a terminal, with this server\'s ALDINE_MCP_TOKEN in place of the placeholder (whoever runs the server has it).'}
       </p>
       <div className="code-well agent-command">
-        <code data-testid="agent-claude-code-command">claude mcp add --transport http aldine <span data-testid="agent-connector-url">{connectorUrl}</span>{header}</code>
+        {/* it scrolls sideways, so the keyboard has to reach it (WCAG 2.1.1) */}
+        <code tabIndex={0} data-testid="agent-claude-code-command">claude mcp add --transport http aldine <span data-testid="agent-connector-url">{connectorUrl}</span>{header}</code>
         <CopyButton label="Copy command" onCopy={() => copy(command, 'Command')} testId="agent-claude-code-copy" />
       </div>
       {cloudBlocked && unreachable}

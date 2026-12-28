@@ -44,7 +44,7 @@ const { loadInstance, logoType, stampInstance, MAX_LOGO_BYTES } = await import('
 // ---- reading the settings ----
 {
   const none = loadInstance({});
-  eq(none.info, { name: null, logo: null, logoDark: null, url: null, support: null, privacy: null, legal: null, terms: null }, 'nothing set, nothing shown');
+  eq(none.info, { name: null, logo: null, logoDark: null, url: null, support: null, privacy: null, legal: null, terms: null, accessibility: null }, 'nothing set, nothing shown');
   eq(none.warnings, [], 'and nothing to warn about');
   eq(stampInstance('<head><title>Aldine</title>', none.info), '<head><title>Aldine</title>', 'index.html untouched without an operator');
 
@@ -61,6 +61,8 @@ const { loadInstance, logoType, stampInstance, MAX_LOGO_BYTES } = await import('
   eq(links.warnings, [], 'links alone need no operator name');
   eq(stampInstance('<head><title>Aldine</title>', links.info).includes('aldine-instance'), true, 'links alone stamp the meta tag');
   eq(stampInstance('<head><title>Aldine</title>', links.info).includes('<title>Aldine</title>'), true, 'and leave the title alone');
+  eq(loadInstance({ ALDINE_ACCESSIBILITY_URL: 'https://example.org/barrierefreiheit' }).info.accessibility, 'https://example.org/barrierefreiheit', 'the accessibility statement');
+  eq(loadInstance({ ALDINE_ACCESSIBILITY_URL: 'http://example.org/a' }).warnings, ['[aldine] ALDINE_ACCESSIBILITY_URL is not an https URL; it is not shown'], 'held to the same rule');
   const badLinks = loadInstance({ ALDINE_PRIVACY_URL: 'javascript:alert(1)', ALDINE_LEGAL_URL: 'http://example.org/impressum', ALDINE_TERMS_URL: 'terms.html' });
   eq([badLinks.info.privacy, badLinks.info.legal, badLinks.info.terms], [null, null, null], 'javascript:, plain http and relative links are refused');
   eq(badLinks.warnings, ['ALDINE_PRIVACY_URL', 'ALDINE_LEGAL_URL', 'ALDINE_TERMS_URL'].map((k) => `[aldine] ${k} is not an https URL; it is not shown`), 'each one is warned about by name');
