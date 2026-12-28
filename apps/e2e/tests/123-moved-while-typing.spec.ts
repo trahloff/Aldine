@@ -499,3 +499,31 @@ test('files deleted while they are open in background tabs: their tabs close, an
     await expect(page.getByTestId('deleted-file-banner')).toHaveCount(0);
   } finally { await cleanup(request, id); }
 });
+
+test('two files deleted here one right after the other are nobody else’s doing, however slow the server', async ({ page, request }) => {
+  const id = await createProject(request, 'Two Deletions');
+  try {
+    for (const f of ['a.tex', 'b.tex']) await put(request, id, f, `${f}\n`);
+    await openProject(page, id);
+    for (const f of ['a.tex', 'b.tex', 'main.tex']) {
+      await page.getByTestId(`file-${f}`).click();
+      await opened(page, f);
+    }
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      Object.assign(window, { seen });
+      new MutationObserver(() => { for (const t of document.querySelectorAll('.toast')) seen.push(t.textContent ?? ''); }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await page.route(/\/api\//, async (route) => { const res = await route.fetch(); await new Promise((r) => { setTimeout(r, 400); }); await route.fulfill({ response: res }).catch(() => {}); });
+    for (const f of ['a.tex', 'b.tex']) {
+      await page.getByTestId(`file-${f}`).click({ button: 'right' });
+      await page.getByTestId('file-menu-delete').click();
+      if (f === 'a.tex') await page.waitForTimeout(200);
+    }
+    await expect(page.getByTestId('file-a.tex')).toHaveCount(0);
+    await expect(page.getByTestId('file-b.tex')).toHaveCount(0);
+    await expect(page.locator('.toast', { hasText: 'Deleted b.tex' })).toBeVisible();
+    await page.waitForTimeout(1500);
+    expect((await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).filter((t) => t.includes('another window'))).toEqual([]);
+  } finally { await cleanup(request, id); }
+});

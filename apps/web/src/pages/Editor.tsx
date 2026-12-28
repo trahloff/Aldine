@@ -1050,19 +1050,19 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => { refreshDocWords(); }, [refreshDocWords]);
 
   /** What this tab is deleting: it says so itself, and moves off it. */
-  const localRemoval = useRef<string | null>(null);
+  const localRemovals = useRef(new Set<string>());
   const listings = useRef({ asked: 0, shown: 0 });
-  /** A rename made here, until the listing has it. */
-  const renamingHere = useRef<{ from: string; to: string } | null>(null);
+  /** The renames made here, until the listing has them. */
+  const renamingHere = useRef(new Set<{ from: string; to: string }>());
   /** The open files a new listing lacks, and what became of them. */
   const whereOpenFilesWent = useCallback(async (f: TreeEntry[]): Promise<Went[]> => {
     if (filesForRef.current !== `${id}::${branch}`) return [];
     const there = new Set(f.map((e) => e.path));
     const open = new Set([activeFileRef.current, ...openTabsRef.current, docRef.current]);
-    const lost = [...open].filter((p): p is string => !!p && !there.has(p) && !(p === goneRef.current?.path && !goneRef.current.unanswered) && !(localRemoval.current && within(p, localRemoval.current)));
+    const lost = [...open].filter((p): p is string => !!p && !there.has(p) && !(p === goneRef.current?.path && !goneRef.current.unanswered) && ![...localRemovals.current].some((r) => within(p, r)));
     return Promise.all(lost.map(async (path) => {
-      const own = renamingHere.current;
-      if (own && within(path, own.from)) return { path, known: true, now: own.to + path.slice(own.from.length), own: true };
+      const own = [...renamingHere.current].find((r) => within(path, r.from));
+      if (own) return { path, known: true, now: own.to + path.slice(own.from.length), own: true };
       // The new list is shown all the same: a file it lacks takes no more text.
       return whereIs(id, branch, path, shownDoc(`${id}::${branch}::${path}`)?.ydoc)
         .then((w): Went => ({ path, ...w }), (): Went => ({ path, known: false, now: null, unanswered: true }));
@@ -3427,7 +3427,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           // no question when the toast's Undo can take it back
           const rootBefore = project?.rootFile;
           // this window's own deletion: the listing that follows is no news from someone else
-          localRemoval.current = activeFile;
+          localRemovals.current.add(activeFile);
           let res: Awaited<ReturnType<typeof api.deleteFile>> | null;
           try {
             res = await deleteWithUndo(activeFile, false);
@@ -3438,7 +3438,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           } catch (err: any) {
             toast(`Could not delete ${activeFile}: ${err.message}`, 'error');
           } finally {
-            setTimeout(() => { if (localRemoval.current === activeFile) localRemoval.current = null; }, 0);
+            setTimeout(() => { localRemovals.current.delete(activeFile); }, 0);
           }
         },
       });
@@ -4260,7 +4260,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   noteIgnored(ignored);
                 }}
                 onDelete={async (path) => {
-                  localRemoval.current = path;
+                  localRemovals.current.add(path);
                   const rootBefore = project.rootFile;
                   try {
                     const res = await deleteWithUndo(path, files.some((f) => f.type === 'dir' && f.path === path) || files.some((f) => within(f.path, path) && f.path !== path));
@@ -4273,11 +4273,12 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   } catch (err: any) {
                     toast(`Could not delete ${path}: ${err.message}`, 'error');
                   } finally {
-                    setTimeout(() => { if (localRemoval.current === path) localRemoval.current = null; }, 0);
+                    setTimeout(() => { localRemovals.current.delete(path); }, 0);
                   }
                 }}
                 onRename={async (from, to) => {
-                  renamingHere.current = { from, to };
+                  const own = { from, to };
+                  renamingHere.current.add(own);
                   try {
                     const { ignored } = await api.renameFile(id, branch, from, to, identity.name);
                     noteIgnored(ignored);
@@ -4291,7 +4292,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
                   } catch (err: any) {
                     return /already exists/i.test(err?.message) ? `"${to}" already exists` : `Could not rename: ${err.message}`;
                   } finally {
-                    renamingHere.current = null;
+                    renamingHere.current.delete(own);
                   }
                 }}
                 onSetRoot={canSync && !locked ? setRootFile : undefined}
