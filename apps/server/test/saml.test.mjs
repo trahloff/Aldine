@@ -104,7 +104,25 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-saml-'));
   await identityProvider(web);
   await new Promise((r) => setTimeout(r, 100));
   eq((await identityProvider(web)).certs.length, 2, 'a new key arrives by itself');
-  Date.now = now; console.warn = warn;
+  // Metadata names its last day: the copy kept here ends with it, whatever the address does then.
+  const error = console.error, loud = []; console.error = (l) => loud.push(l);
+  const day = now() + 24 * 3600_000;
+  answer = () => [200, metadataXml([idp], { validUntil: new Date(day + 1800_000).toISOString() })];
+  Date.now = () => day;
+  resetSamlCache();
+  eq((await identityProvider(web)).validUntil, Math.floor((day + 1800_000)), 'valid for half an hour more');
+  answer = () => [503, ''];
+  Date.now = () => day + 1700_000;
+  eq((await identityProvider(web)).certs.length, 1, 'used until then');
+  Date.now = () => day + 1801_000;
+  await throws(() => identityProvider(web), '503', 'and not after, though it was read less than an hour ago');
+  await throws(() => identityProvider(web), '503', 'nor at the next try');
+  eq(loud.filter((l) => l.includes('expired on')).length, 1, `the log says so once: ${loud}`);
+  answer = () => [200, metadataXml([idp, next])];
+  Date.now = () => day + 1900_000;
+  eq((await identityProvider(web)).certs.length, 2, 'newer metadata ends it');
+  Date.now = now; console.warn = warn; console.error = error;
+  await throws(async () => { fs.writeFileSync(file, metadataXml([idp], { validUntil: '2020-01-01T00:00:00Z' })); resetSamlCache(); await identityProvider(c); }, 'expired on 2020-01-01', 'expired when it is read');
   answer = () => [302, '', { location: 'http://localhost/elsewhere' }];
   resetSamlCache();
   await throws(() => identityProvider(web), 'metadata', 'a redirect is not followed');
@@ -123,6 +141,11 @@ for (const [field, want] of [['urn:oasis:names:tc:SAML:attribute:pairwise-id', '
 {
   const facts = (attributes = {}, o = {}) => ({ nameId: 'ada@example.org', nameIdFormat: EMAIL, issuer: 'https://idp.test/saml', attributes: new Map(Object.entries(attributes)), sessionIndex: null, inResponseTo: '_r', ...o });
   const p = (o, f) => profileFromAssertion(f, samlConfig({ ...base, ...o }));
+  // The subject identifier profile compares both without case; other IDs keep theirs.
+  for (const [field, folded] of [['urn:oasis:names:tc:SAML:attribute:pairwise-id', true], ['urn:oasis:names:tc:SAML:attribute:subject-id', true], ['uid', false]]) {
+    const [upper, lower] = ['ABC2@Example.ORG', 'abc2@example.org'].map((v) => p({ SAML_ID_FIELD: field }, facts({ [field]: [v] })).subject);
+    eq(upper === lower, folded, `case in ${field}`);
+  }
   const MAIL = 'urn:oid:0.9.2342.19200300.100.1.3', SN = 'urn:oid:2.5.4.4', GIVEN = 'urn:oid:2.5.4.42', PAIRWISE = 'urn:oasis:names:tc:SAML:attribute:pairwise-id';
   const a = p({}, facts({ [MAIL]: ['Ada@Example.org'], [SN]: ['Lovelace'], [GIVEN]: ['Ada'] }));
   eq([a.email, a.name, a.subject], ['Ada@Example.org', 'Ada Lovelace', samlSubject('https://idp.test/saml', 'ada@example.org')], 'the names Shibboleth releases attributes under');

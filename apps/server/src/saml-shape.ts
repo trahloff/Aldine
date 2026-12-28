@@ -108,7 +108,7 @@ function checkSignature(sig: Element): void {
  *  elements times the namespaces in scope, and anybody can send a response. So
  *  these bounds, far above a real one (an element per group, some 20
  *  namespaces), hold before any signature work. */
-const MAX_ELEMENTS = 4_000;
+const MAX_ELEMENTS = 2_000;
 const MAX_DEPTH = 40;
 const MAX_ATTRIBUTES = 64;
 const MAX_NAMESPACES = 100;
@@ -312,7 +312,7 @@ export function readAssertion(doc: Document, want: { acsUrl: string; audience: s
   };
 }
 
-export interface IdpMetadata { entityId: string; ssoUrl: string; logoutUrl: string | null; certs: string[] }
+export interface IdpMetadata { entityId: string; ssoUrl: string; logoutUrl: string | null; certs: string[]; /** When it must no longer be trusted, null when it does not say. */ validUntil: number | null }
 
 /** Reads one identity provider out of its metadata. */
 export function readIdpMetadata(doc: Document, entityId: string | null, now = Date.now()): IdpMetadata {
@@ -325,9 +325,12 @@ export function readIdpMetadata(doc: Document, entityId: string | null, now = Da
     throw new Error(entityId ? `it has no identity provider ${entityId}` : idps.length ? `it holds ${idps.length} identity providers — name one in SAML_IDP_ENTITY_ID` : 'it describes no identity provider (no IDPSSODescriptor)');
   }
   const [e] = wanted;
+  let validUntil: number | null = null;
   for (let n: Node | null = e; n && n.nodeType === 1; n = n.parentNode) {
     const until = att(n as Element, 'validUntil');
-    if (until !== null && !(Date.parse(until) > now)) throw new Error(`it expired on ${until.slice(0, 40)} — fetch it again from the identity provider`);
+    if (until === null) continue;
+    validUntil = Math.min(validUntil ?? Infinity, Date.parse(until));
+    if (!(Date.parse(until) > now)) throw new Error(`it expired on ${until.slice(0, 40)} — fetch it again from the identity provider`);
   }
   const d = kids(e, NS.metadata, 'IDPSSODescriptor').find((x) => (att(x, 'protocolSupportEnumeration') ?? '').split(/\s+/).includes(NS.protocol));
   if (!d) throw new Error('its identity provider does not speak SAML 2.0');
@@ -337,5 +340,5 @@ export function readIdpMetadata(doc: Document, entityId: string | null, now = Da
   const certs = kids(d, NS.metadata, 'KeyDescriptor').filter((k) => att(k, 'use') !== 'encryption')
     .flatMap((k) => [...walk(k)].filter((x) => is(x, NS.dsig, 'X509Certificate')).map((x) => textOf(x).replace(/\s+/g, ''))).filter(Boolean);
   if (!certs.length) throw new Error('its identity provider has no signing certificate');
-  return { entityId: att(e, 'entityID') ?? '', ssoUrl: att(sso, 'Location') ?? '', logoutUrl: (redirect('SingleLogoutService') && att(redirect('SingleLogoutService')!, 'Location')) || null, certs: [...new Set(certs)] };
+  return { entityId: att(e, 'entityID') ?? '', ssoUrl: att(sso, 'Location') ?? '', logoutUrl: (redirect('SingleLogoutService') && att(redirect('SingleLogoutService')!, 'Location')) || null, certs: [...new Set(certs)], validUntil };
 }

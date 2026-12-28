@@ -117,6 +117,10 @@ const samlSignIn = async (o, cookie) => {
   await quiet(async () => {
     eq((await post(reply(null), s.state)).statusCode, 400, 'begun at the identity provider');
     eq((await post(reply(s.id), undefined)).statusCode, 400, 'no RelayState');
+    for (const state of [s.state.toUpperCase(), `${s.state}0`, s.state.slice(1), `${s.state}\r\nx: y`, `${s.state}&code=x`, 'https://evil.test/', '../../x']) {
+      const r = await post(reply(s.id), state);
+      eq([r.statusCode, r.headers.location], [400, undefined], `RelayState ${JSON.stringify(state)}`);
+    }
     eq((await post(undefined, s.state)).statusCode, 400, 'no SAMLResponse');
     eq((await post(reply(s.id, { format: 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient' }), s.state)).statusCode, 400, 'a transient NameID names nobody');
   });

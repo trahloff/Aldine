@@ -146,6 +146,9 @@ const now = Date.now();
 await refused('an expired assertion', answer(idp, REQ, { notOnOrAfter: now - 120_000 }), 'expired');
 await refused('an assertion that is not valid yet', answer(idp, REQ, { notBefore: now + 120_000 }), 'not yet valid');
 await refused('delivered too late', answer(idp, REQ, { confirmUntil: now - 120_000 }), 'o valid subject confirmation');
+await refused('delivered before it may be', answer(idp, REQ, { confirmFrom: now + 120_000 }), 'o valid subject confirmation');
+await refused('the session at the identity provider is over', answer(idp, REQ, { sessionUntil: now - 120_000 }), 'has ended');
+eq((await verify(answer(idp, REQ, { confirmFrom: now - 1_000, sessionUntil: now + 60_000 }))).nameId, 'ada@example.org', 'both times met');
 await refused('no end to its delivery', answer(idp, REQ, { confirmUntil: null }), 'NotOnOrAfter');
 eq((await verify(answer(idp, REQ, { notOnOrAfter: now - 30_000, confirmUntil: now - 30_000 }))).nameId, 'ada@example.org', 'half a minute of clock skew is forgiven');
 await refused('and none is with the skew at 0', answer(idp, REQ, { notOnOrAfter: now - 30_000 }), 'expired', samlConfig({ ...env, SAML_ACCEPTED_CLOCK_SKEW_MS: '0' }));
@@ -179,6 +182,7 @@ await refused('a logout response', answer(idp, REQ).replaceAll('samlp:Response',
     ['another audience', { audience: 'https://wiki.test' }, 'not for https://aldine.test/saml/meta'], ['no audience', { audience: null }, 'not for'],
     ['another issuer', { issuer: 'https://other.test/saml' }, 'was issued by'], ['no request', { inResponseTo: '' }, 'answers no request'],
     ['no authentication', { authn: false }, 'no AuthnStatement'],
+    ['early delivery', { confirmFrom: now + 120_000 }, 'delivered too early'], ['a session that is over', { sessionUntil: now - 120_000 }, 'has ended'],
   ]) await throws(() => read(o), why, `readAssertion: ${what}`);
 }
 
@@ -208,16 +212,16 @@ await refused('a logout response', answer(idp, REQ).replaceAll('samlp:Response',
   const stale = sign(assertionXml({ id: '_big', inResponseTo: REQ }), '_big', idp);
   for (const [what, filler, why] of [
     ['many elements', '<y/>'.repeat(24_000), 'far more elements'],
-    ['many namespaces on one element', `<x ${names(12_000)}>${'<y/>'.repeat(3_000)}</x>`, 'far more attributes'],
-    ['namespaces piled up level by level', `<x ${names(60)}>`.repeat(3) + '<y/>'.repeat(3_000) + '</x>'.repeat(3), 'far more namespaces'],
+    ['many namespaces on one element', `<x ${names(12_000)}>${'<y/>'.repeat(1_500)}</x>`, 'far more attributes'],
+    ['namespaces piled up level by level', `<x ${names(60)}>`.repeat(3) + '<y/>'.repeat(1_500) + '</x>'.repeat(3), 'far more namespaces'],
     ['deep nesting', '<y>'.repeat(3_000) + '</y>'.repeat(3_000), 'far deeper'],
   ]) {
     const a = stale.replace('<saml:Subject>', `${filler}<saml:Subject>`);
     await refused(what, responseXml(a, { inResponseTo: REQ }), why);
     await refused(`${what}, encrypted with the public key`, responseXml(await encrypt(a, sp), { inResponseTo: REQ }), why);
   }
-  const groups = Array.from({ length: 3_000 }, (_, i) => `group-${i}`);
-  eq((await verify(answer(idp, REQ, { attributes: { groups } }))).attributes.get('groups').length, 3_000, 'a person in 3000 groups still signs in');
+  const groups = Array.from({ length: 1_500 }, (_, i) => `group-${i}`);
+  eq((await verify(answer(idp, REQ, { attributes: { groups } }))).attributes.get('groups').length, 1_500, 'a person in 1500 groups still signs in');
 }
 
 check(EMAIL, 'fixture');

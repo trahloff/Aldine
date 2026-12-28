@@ -75,7 +75,7 @@ import { noteActivity, registerAdminRoutes } from './admin.js';
 import { registerAccountRoutes, endSockets } from './account.js';
 import { cleanGuestName, clearGuestCookie, guestCookie, guestCookieWithout, guestDisplayName, guestEntry, guestFromRequest, guestRenewal, newGuestId } from './guest.js';
 import { commentNews, fileDiff, forgetBranchMarks, keepMark, markLooked, markReviewed, pruneMarks, sinceVisit } from './since.js';
-import { loginLimiter, registerLimiter, signInBackoff, ldapBackoff, ldapStrangerBackoff, samlLimiter, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
+import { loginLimiter, registerLimiter, signInBackoff, ldapBackoff, ldapStrangerBackoff, samlLimiter, samlTotalLimiter, samlCost, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
 import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, isOrcidId, isEmailAddress, normalizeEntry, INVITE_ID_RE, type InviteReport } from './invites.js';
 import { searchProject, replaceInProject, SearchError, type ReplaceBody } from './search.js';
 import { safeJoin, isTextFile, rawFileType, RAW_FILE_CSP, importPath, wrapperFolder, isHiddenPath, optionLikePath, cleanCommitMessage, overlongPath, pathConflict, seedError, newId, rootSiblingPath, BRANCH_RE, PROJECT_ID_RE, invalidRootFile, invalidBranchName, publicBase } from './util.js';
@@ -975,14 +975,20 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     sub.post<{ Body: { SAMLResponse?: unknown; RelayState?: unknown } }>('/saml/callback', { bodyLimit: SAML_RESPONSE_MAX * 2 }, async (req, reply) => {
       const provider = auth.AUTH_ENABLED ? oauth.getRedirectProvider('saml') : undefined;
       if (!provider) return signInFailed(req, reply, 404, 'This sign-in provider is not configured');
-      if (!(await samlLimiter.take(clientKey(req)))) return signInFailed(req, reply, 429, 'Too many attempts. Wait a moment and try again.');
+      // Both limits and the RelayState come before the message is parsed: that is what they save.
+      const cost = samlCost(req.body?.SAMLResponse);
+      if (!(await samlLimiter.take(clientKey(req), Date.now(), cost))) return signInFailed(req, reply, 429, 'Too many attempts. Wait a moment and try again.');
       const state = req.body?.RelayState;
+      if (typeof state !== 'string' || !/^[0-9a-f]{24}$/.test(state)) return signInFailed(req, reply, 400, 'Start the sign-in on this page: a sign-in that begins at the identity provider is not accepted.');
+      if (!(await samlTotalLimiter.take('all', Date.now(), cost))) {
+        req.log.warn('SAML sign-in: more answers from everybody together than RL_SAML_TOTAL_BURST allows');
+        return signInFailed(req, reply, 429, 'Many people are signing in right now. Wait a moment and try again.');
+      }
       let code: string;
       try { code = await acceptResponse(req.body?.SAMLResponse); } catch (err: any) {
         if (!(err instanceof SamlFailed)) req.log.error({ err: err?.message }, 'SAML response could not be processed');
         return signInFailed(req, reply, 400, `${signInName(provider.label)} failed: ${err instanceof SamlFailed ? err.message : 'something went wrong on this server — please try again'}`);
       }
-      if (typeof state !== 'string' || !/^[0-9a-f]{24}$/.test(state)) return signInFailed(req, reply, 400, 'Start the sign-in on this page: a sign-in that begins at the identity provider is not accepted.');
       return reply.header('cache-control', 'no-store').redirect(`${config.basePath}/api/auth/oauth/saml/callback?${new URLSearchParams({ state, code })}`, 303);
     });
   });

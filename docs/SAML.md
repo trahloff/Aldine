@@ -134,7 +134,7 @@ Decide before people sign in. Changing it later makes everybody a stranger.
 | `SAML_PRIVATE_CERT`, `SAML_SIGNING_CERT` | unset | Key and certificate to sign requests with, as PEM or as a path. |
 | `SAML_SIGNATURE_ALGORITHM` | `sha256` | Or `sha512`. |
 | `SAML_AUTHN_CONTEXT` | none | Ways of signing in to demand, for example `https://refeds.org/profile/mfa` for a second factor. An answer that names another one is refused, also a stronger one. |
-| `SAML_FORCE_AUTHN` | off | `true`: ask for the password at every sign-in. |
+| `SAML_FORCE_AUTHN` | off | `true`: ask for the password at every sign-in. Only the request says so and Aldine does not check the answer for it. Without `SAML_PRIVATE_CERT` the request is not signed, so somebody at an open session can take it out. Have the identity provider insist on signed requests, or set it there. |
 | `SAML_ADDITIONAL_AUTHORIZE_PARAMS` | unset | JSON object of parameters to add to the sign-on address. |
 | `SAML_ACCEPTED_CLOCK_SKEW_MS` | `60000` | How far the two clocks may differ. |
 | `SAML_LOGOUT`, `SAML_LOGOUT_URL` | `local` | See [Signing out](#signing-out). |

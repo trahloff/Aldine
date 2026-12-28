@@ -234,6 +234,7 @@ export function samlConfigWarnings(env: NodeJS.ProcessEnv = process.env): string
   }
   if (samlLogoutMode(env) === 'idp' && c.idp && !c.idp.logoutUrl) say('SAML_LOGOUT=idp, but SAML_LOGOUT_URL is not set; sign-out ends the Aldine session only');
   if (c.authnContext.length && !c.privateKey) say('SAML_AUTHN_CONTEXT is set without SAML_PRIVATE_CERT, so the request for it is not signed. Aldine refuses answers that do not meet it either way');
+  if (c.forceAuthn && !c.privateKey) say('SAML_FORCE_AUTHN is set without SAML_PRIVATE_CERT, so the request is not signed and whoever signs in can take the demand out of it');
   const ev = val('SAML_EMAIL_VERIFIED');
   if (ev && ev !== 'trust' && ev !== 'ignore') say(`SAML_EMAIL_VERIFIED=${JSON.stringify(ev.slice(0, 40))} is neither "trust" nor "ignore"; using "trust"`);
   return out;
@@ -301,13 +302,17 @@ async function loadMetadata(where: string, entityId: string | null): Promise<Idp
   }
 }
 
-/** The identity provider, from its metadata (kept for an hour, and past that while it cannot be fetched) or from the settings. */
+/** The identity provider, from its metadata (kept for an hour, and past that while it cannot be fetched, but never past its validUntil) or from the settings. */
 export async function identityProvider(c: SamlConfig): Promise<IdpMetadata> {
-  if (c.idp) return { entityId: c.idpEntityId ?? '', ...c.idp };
+  if (c.idp) return { entityId: c.idpEntityId ?? '', validUntil: null, ...c.idp };
   const key = JSON.stringify([c.metadata, c.idpEntityId]);
   const now = Date.now();
   let e = cached?.key === key ? cached : null;
   const ttl = c.metadata!.startsWith('/') ? FILE_TTL_MS : METADATA_TTL_MS;
+  if (e?.value?.validUntil && e.value.validUntil <= now) {
+    console.error(`[aldine] SAML: the identity provider's metadata ${c.metadata} expired on ${new Date(e.value.validUntil).toISOString()}. SAML sign-in is refused until newer metadata can be read there`);
+    e.value = undefined;
+  }
   if (e?.value && now - e.valueAt < ttl) return e.value;
   if (e?.pending) return e.value ?? e.pending;
   if (e?.error && now - e.errorAt < RETRY_MS) {
@@ -321,7 +326,7 @@ export async function identityProvider(c: SamlConfig): Promise<IdpMetadata> {
     (error: Error) => { entry.error = error; entry.errorAt = Date.now(); entry.pending = undefined; throw error; },
   );
   if (entry.value) {
-    entry.pending.catch((err: Error) => console.warn(`[aldine] SAML metadata refresh failed, still using the last good one: ${err.message}`));
+    entry.pending.catch((err: Error) => console.warn(`[aldine] SAML metadata refresh failed, still using the last good one${entry.value?.validUntil ? ` until ${new Date(entry.value.validUntil).toISOString()}` : ''}: ${err.message}`));
     return entry.value;
   }
   return entry.pending;

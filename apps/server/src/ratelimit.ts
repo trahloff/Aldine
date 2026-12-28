@@ -181,8 +181,13 @@ export const ldapMaxFailures = Math.max(2, Math.floor(n(process.env.LDAP_MAX_FAI
 const ldapWindow = Math.min(1440, Math.max(1, n(process.env.LDAP_FAILURE_WINDOW_MIN, 15))) * 60;
 export const ldapBackoff = new BackoffLimiter('ldap', ldapMaxFailures, ldapWindow, ldapWindow * 1000, ldapWindow);
 export const ldapStrangerBackoff = new BackoffLimiter('ldap-new', Math.max(1, ldapMaxFailures - 2), ldapWindow, ldapWindow * 1000, ldapWindow);
-/** Answers a SAML identity provider's page posts here: 60 burst, 1/s per client. Each costs an XML parse and an RSA operation. */
+/** Answers a SAML identity provider's page posts here: 60 burst, 1/s per client,
+ *  and 300 burst, 5/s from everybody together, because anybody can send one
+ *  and each costs an XML parse and an RSA operation. A large one counts for
+ *  more. A refused one takes nothing, so sign-in works again as soon as a flood ends. */
 export const samlLimiter = new RateLimiter('saml', n(process.env.RL_SAML_BURST, 60), 1);
+export const samlTotalLimiter = new RateLimiter('saml-total', n(process.env.RL_SAML_TOTAL_BURST, 300), 5);
+export const samlCost = (field: unknown): number => 1 + Math.floor((typeof field === 'string' ? field.length : 0) / 32_768);
 /** Confirmation links on request: 3 per account, then 1 / 10 min. */
 export const confirmResendLimiter = new RateLimiter('confirm-resend', 3, 1 / 600);
 /** Further addresses added to an account: 5, then 1 / 10 min. Each one mails a stranger's address. */
