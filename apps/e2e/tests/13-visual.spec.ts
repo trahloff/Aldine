@@ -1369,6 +1369,38 @@ test.describe('visual editor: widgets, formulas and keys', () => {
     }
   });
 
+  test('a delete key keeps hidden markup when the parser fell behind on the last edit', async ({ page, request }) => {
+    const doc = 'Before\n\\begin{itemize}\n\\item One.\n\\end{itemize}\nplain end\n';
+    const id = await seedDoc(request, 'Visual Slow Parser', doc);
+    try {
+      await openProject(page, id);
+      await page.locator('.cm-line', { hasText: 'plain end' }).click();
+      await expect(page.locator('.cm-content')).not.toContainText('\\begin');
+      // in one go, so that only the key itself can let the parser catch up
+      const after = (late: boolean) => page.evaluate(({ behind, was }) => {
+        const content = document.querySelector<HTMLElement>('.cm-content')!;
+        const { view } = (content as unknown as { cmTile: { root: { view: { state: { doc: { length: number; toString(): string } }; dispatch(s: unknown): void } } } }).cmTile.root;
+        const at = 'Before'.length;
+        const now = Date.now;
+        let [time, reads] = [now(), 0];
+        if (behind) Date.now = () => (++reads > 1 ? (time += 1000) : time);
+        try { view.dispatch({ changes: { from: at, insert: 'x' }, selection: { anchor: at + 1 }, userEvent: 'input.type' }); } finally { Date.now = now; }
+        const shows = content.innerText.includes('\\begin');
+        for (let i = 0; i < 2; i++) content.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', code: 'Delete', keyCode: 46, bubbles: true, cancelable: true }));
+        const text = view.state.doc.toString();
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: was } });
+        return { shows, text };
+      }, { behind: late, was: doc });
+      const inTime = await after(false);
+      const late = await after(true);
+      expect([inTime.shows, late.shows], 'only the late parse shows the source').toEqual([false, true]);
+      expect(late.text).toBe(inTime.text);
+      expect(late.text).toContain('\n\\begin{itemize}\n');
+    } finally {
+      await cleanup(request, id);
+    }
+  });
+
   test('the table grid works from the keyboard (VIS-18)', async ({ page, request }) => {
     const id = await seedDoc(request, 'Visual Table Keys', TABLE_DOC);
     try {
