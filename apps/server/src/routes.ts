@@ -3365,9 +3365,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // Revert a set of commits (newest-first) as one new commit — the session
   // toast's "Revert these changes". Additive history only, never a rewrite.
   // `checkpoint` titles the commit of edits still waiting (manual commits).
-  app.post<{ Params: { id: string }; Body: { branch?: string; hashes?: string[]; message?: string; author?: string; checkpoint?: string } }>(
+  // Where words were edited since: 409 with `left`, the places, and nothing
+  // changed; with `partial`, everything else is reverted and `left` comes with
+  // the answer (409 only when nothing could be).
+  app.post<{ Params: { id: string }; Body: { branch?: string; hashes?: string[]; message?: string; author?: string; checkpoint?: string; partial?: boolean } }>(
     '/api/projects/:id/revert', async (req, reply) => {
-      const { branch = 'main', hashes, message: rawMessage, author: claimed, checkpoint } = req.body || {};
+      const { branch = 'main', hashes, message: rawMessage, author: claimed, checkpoint, partial } = req.body || {};
       const author = commitAuthor(req, claimed);
       const message = cleanCommitMessage(rawMessage, 'Revert agent changes');
       if (!Array.isArray(hashes) || hashes.length === 0) return reply.code(400).send({ error: 'hashes required' });
@@ -3376,10 +3379,21 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       flushBranchDocs(req.params.id, branch);
       const pending = { message: cleanCommitMessage(String(checkpoint ?? ''), 'aldine: checkpoint before revert'), author };
       await gitops.autoCommit(req.params.id, branch, pending.message, author).catch(() => {});
+      const gone = new AbortController();
+      reply.raw.once('close', () => { if (!reply.raw.writableFinished) gone.abort(); });
+      if (req.raw.socket?.destroyed) gone.abort();
       try {
         // a token's revert may not change a marks file, whichever commits it names (the route guard reads them too)
         const refuse = (req as any)._tokenScope ? (paths: string[]) => paths.map(marksFileOf).find(Boolean) ?? null : undefined;
-        const result = await gitops.revertCommits(req.params.id, branch, hashes, message, author, refuse, underDocs(req.params.id, branch, pending));
+        const stillMay = async () => {
+          const meta = await store.readMeta(req.params.id).catch(() => null);
+          if (!meta || meta.deletedAt) throw new gitops.RevertDeniedError(404, 'Not reverted: this project is in the trash or was deleted meanwhile');
+          const role = roleOf(meta, reqUser(req));
+          if (auth.AUTH_ENABLED && !(role && roleMay(role, req.method, req.routeOptions.url))) throw new gitops.RevertDeniedError(403, 'Not reverted: your rights in this project were changed meanwhile');
+        };
+        const result = await gitops.revertCommits(req.params.id, branch, hashes, message, author, {
+          stillMay, client: clientKey(req, reqUser(req)?.id), gone: gone.signal, refuse, around: underDocs(req.params.id, branch, pending), partial: partial === true, whole: (p) => marksFileOf(p) !== null,
+        });
         if (result.ok) {
           noteEdit(req.params.id, branch, editorOf(reqUser(req)));
           // Success-metric line (docs/plans/agent-api/00-overview.md, "% of
@@ -3390,6 +3404,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         return { ...result, author: gitops.authorName(author) ?? null };
       } catch (err) {
         if (err instanceof gitops.RevertTouchesError) return reply.code(403).send({ error: `Access tokens cannot change ${err.message}: a person marks or dismisses it` });
+        if (err instanceof gitops.RevertDeniedError) return reply.code(err.status).send({ error: err.message });
+        if (err instanceof gitops.RevertBusyError) return reply.code(429).send({ error: err.message });
+        if (err instanceof gitops.RevertOverlapError) return reply.code(409).send({ error: err.message, ...(err.left.length ? { left: err.left } : {}) });
         return reply.code(err instanceof gitops.RevertRefusedError ? 400 : 409).send({ error: (err as Error).message });
       }
     });
