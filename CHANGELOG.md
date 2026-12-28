@@ -242,6 +242,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- `\bibliography{./refs}`, `\bibliographystyle{./bst/style}` and names that
+  begin with `../` work: BibTeX looked for them in the output folder, so the
+  references stayed "?".
 - **Typeset with XeLaTeX and a font that has these characters** changed only
   the engine when the main file was not open and had to load first. It now
   changes the preamble too.
