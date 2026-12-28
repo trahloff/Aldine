@@ -175,11 +175,11 @@ const SWITCHED = ['ai.ts', 'avatars.ts', 'references.ts', 'refcheck-lookup.ts', 
 /** The stack's own compiler, or what the administrator names in a setting of its own. */
 const NAMED = {
   'compile.ts': 'compiler', 'catalog.ts': 'compiler', 'changes.ts': 'compiler', 'pdfcheck.ts': 'compiler', 'submission.ts': 'compiler', 'templatepreviews.ts': 'compiler', 'live.ts': 'compiler', 'thumbnail.ts': 'compiler',
-  'oauth.ts': 'sign-in providers (GOOGLE_*, GITHUB_LOGIN_*, ORCID_*)', 'oidc.ts': 'OIDC_ISSUER', 'email.ts': 'SMTP_HOST, SES_FROM', 'observability.ts': 'SENTRY_DSN', 'redis.ts': 'REDIS_URL',
+  'oauth.ts': 'sign-in providers (GOOGLE_*, GITHUB_LOGIN_*, ORCID_*)', 'oidc.ts': 'OIDC_ISSUER', 'ldap.ts': 'LDAP_URL', 'saml.ts': 'SAML_IDP_METADATA', 'email.ts': 'SMTP_HOST, SES_FROM', 'observability.ts': 'SENTRY_DSN', 'redis.ts': 'REDIS_URL',
   'gitops.ts': 'git, whose addresses pass gitTransportConfig (remote-types.ts)', 'runner.ts': 'ALDINE_RUNNER_SOCKET, a socket on this machine', 'outside.ts': 'the switch itself',
 };
 const src = path.join(repo, 'apps/server/src');
-const opens = /(?<![\w.])fetch\(|globalThis\.fetch|\b(?:https?|lib)\.(?:request|get)\(|\bdns\.(?:promises\.)?(?:lookup|resolve)|new Anthropic\(|createTransport\(|SESv2Client\(|import\('@sentry|net\.connect\(|new WebSocket\(/;
+const opens = /(?<![\w.])fetch\(|globalThis\.fetch|\b(?:https?|lib)\.(?:request|get)\(|\bdns\.(?:promises\.)?(?:lookup|resolve)|new Anthropic\(|createTransport\(|SESv2Client\(|import\('@sentry|(?:net|tls)\.connect\(|new WebSocket\(/;
 const files = fs.readdirSync(src, { recursive: true }).map(String).filter((f) => f.endsWith('.ts'));
 const found = files.filter((f) => opens.test(fs.readFileSync(path.join(src, f), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\/?\*)/.test(l)).join('\n'))).map((f) => f.split(path.sep).join('/'));
 const unknown = found.filter((f) => !SWITCHED.includes(f) && !(f in NAMED));

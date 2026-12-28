@@ -58,7 +58,7 @@ you set it up:
 
 | What | Setting |
 |---|---|
-| Single sign-on | `OIDC_ISSUER`, or the client of Google (`accounts.google.com`, `oauth2.googleapis.com`, `openidconnect.googleapis.com`), GitHub (`github.com`, `api.github.com`) or ORCID (`orcid.org`, `pub.orcid.org`) |
+| Single sign-on | `OIDC_ISSUER`, or the client of Google (`accounts.google.com`, `oauth2.googleapis.com`, `openidconnect.googleapis.com`), GitHub (`github.com`, `api.github.com`) or ORCID (`orcid.org`, `pub.orcid.org`), or your own directory: `LDAP_URL`, or `SAML_IDP_METADATA` where it is an address |
 | Mail | `SMTP_HOST`, or `SES_FROM` |
 | Your own git host | `ALDINE_PRIVATE_GIT_HOSTS`, or your own instance in `GITLAB_URL`, `GITHUB_URL`, `GITEA_URL`. To keep a public one, name it in the first: `ALDINE_PRIVATE_GIT_HOSTS=gitlab.com` |
 | Template repositories of the server | `TEMPLATE_REPOS` |
