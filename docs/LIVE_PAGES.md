@@ -58,7 +58,7 @@ and up to about 350 MB plus 80 MB for the helper. That fits the limits in
 that, about 1.1 GB for a document of 160 pages, so such a document counts as
 two of `LIVE_SESSIONS`. When memory runs out, the kernel ends live pages first.
 
-| Compiler container | Default | |
+| Variable | Default | Compiler container |
 |---|---|---|
 | `LIVE_PAGES` | `on` | `off`: nobody can switch live pages on |
 | `LIVE_SESSIONS` | `2` | Documents live at the same time. With one more, the one that has gone longest without an edit goes back to normal typesetting |
