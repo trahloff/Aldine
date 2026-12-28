@@ -1,6 +1,6 @@
 # Aldine Agent API — program overview
 
-Status: approved 2026-09-01 · Owner: Toby · Execution: phased, workflow-driven (see WORKFLOW.md)
+Status: approved 2026-09-01 · Owner: Toby · Execution: phased
 
 ## What this is
 
@@ -89,4 +89,3 @@ and has not reverted an agent commit in anger for two weeks of daily use.
 - `01-phase0-foundations.md` … `05-phase4-public.md` — implementation specs
 - `SECURITY.md` — threat model and required mitigations (applies to every phase)
 - `UX.md` — interaction design: presence, attribution, review, viewer, failure states
-- `WORKFLOW.md` — how phases are executed with implementation subagents + reviewers
