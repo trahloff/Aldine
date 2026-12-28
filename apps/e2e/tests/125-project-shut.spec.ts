@@ -41,7 +41,8 @@ test.describe('a project the server is not done with after a hard stop', () => {
       const state = await shut(page, id);
       down = true;
       for (const ws of sockets.splice(0)) await ws.close({ code: 1011, reason: 'down' });
-      const said = page.getByText(SENTENCE);
+      // the reference check says it too when it asks meanwhile
+      const said = page.getByTestId('toasts').getByText(SENTENCE);
       await expect(said).toBeVisible({ timeout: 20_000 });
       await expect(page.locator('.cm-content')).toBeVisible();
       state.shut = false;
