@@ -220,6 +220,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- On a phone, press **Maybe not saved** or **Not saved** in the line over the
+  text to read what happened and what to do. The explanation was only in a tip
+  that a phone does not show.
 - Someone who can only view a project is no longer told that their edits will
   be saved while the connection is gone. The tip says when changes by others
   show again.

@@ -722,10 +722,11 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const leaving = useLeaveGuard(() => !!(sync?.key === paneKey && sync.state.unsynced && !deletedOpen) || hasUnsentDocs() || hasUnstoredDocs(), hasAtRiskDocs);
   const unstored = useUnstoredDocs();
   const atRisk = useAtRiskDocs();
-  const explainUnstored = useCallback((text: string) => toast(text, 'info', { key: 'unstored', sticky: true }), [toast]);
+  const explainUnsaved = useCallback((text: string) => toast(text, 'info', { key: 'unsaved', sticky: true }), [toast]);
+  const unsaved = unstored || atRisk || (sync?.key === paneKey && sync.state.unsynced);
   useEffect(() => {
-    if (unstored) return () => dismissToast('unstored');
-  }, [unstored, dismissToast]);
+    if (unsaved) return () => dismissToast('unsaved');
+  }, [unsaved, dismissToast]);
   // The Zotero sync rewrites its .bib whole: a hand edit there would be lost.
   const zoteroBib = !!activeFile && project?.zotero?.bibFile === activeFile;
   const notUtf8 = !!activeEntry?.notUtf8;
@@ -4433,9 +4434,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
             {activeFile && !previewing && paneMode === 'visual' && editorWide && <FormatToolbar target={codeRef} state={formatState} outlineShown={outlineShown} />}
             {unsent.stuck && <button type="button" className="sync-status sync-status--offline sync-status--ask" onClick={() => { unsent.ask(); void onAccessDenied(); }} data-testid="unsent-edits"><span className="dot dot--warn" aria-hidden="true" />Edits not saved…</button>}
             {activeFile && !previewing && !deletedOpen && sync?.key === paneKey && (unstored || !(unsent.stuck && sync.state.connected))
-              ? <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored, atRisk: atRisk || sync.state.atRisk }} readOnly={locked || notUtf8} onExplain={explainUnstored} />
-              : unstored ? <SyncStatus state={UNSTORED} onExplain={explainUnstored} />
-                : atRisk && !unsent.stuck && !deletedOpen && <SyncStatus state={{ ...UNSTORED, unstored: false, atRisk, online: navigator.onLine }} />}
+              ? <SyncStatus state={{ ...sync.state, unsynced: sync.state.unsynced || hasUnsentDocs(), unstored, atRisk: atRisk || sync.state.atRisk }} readOnly={locked || notUtf8} onExplain={explainUnsaved} />
+              : unstored ? <SyncStatus state={UNSTORED} onExplain={explainUnsaved} />
+                : atRisk && !unsent.stuck && !deletedOpen && <SyncStatus state={{ ...UNSTORED, unstored: false, atRisk, online: navigator.onLine }} onExplain={explainUnsaved} />}
             {activeFile && !previewing && shown === 'editor' && typesetShort}
             {activeFile && !previewing && (
               <button
@@ -4815,7 +4816,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               );
             })()}
             {live && <LiveStatus client={live} />}
-            {unstored && shown === 'pdf' && <SyncStatus state={UNSTORED} onExplain={explainUnstored} testId="sync-status-pdf" />}
+            {unstored && shown === 'pdf' && <SyncStatus state={UNSTORED} onExplain={explainUnsaved} testId="sync-status-pdf" />}
             <span className="toolbar__spacer" />
             {/* the two directions of SyncTeX, one pair */}
             <div className="pdf-head__group pdf-head__sync">

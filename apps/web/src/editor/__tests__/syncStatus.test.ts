@@ -363,6 +363,16 @@ describe('the tip for someone who can only read', () => {
   });
 });
 
+describe('the status line as a button', () => {
+  const html = (s: Partial<SyncState>, onExplain: (() => void) | undefined = () => {}) => renderToStaticMarkup(createElement(SyncStatus, { state: { ...base, ...s }, onExplain }));
+  it('is one wherever edits are not saved, and only there', () => {
+    for (const s of [{ connected: false, atRisk: true }, { connected: false, unsynced: true, stale: true }, { unstored: true }, { unsynced: true, refused: true }]) {
+      expect(html(s)).toMatch(/<button[^>]*>.*ot saved/);
+    }
+    for (const s of [{}, { connected: false }, { unsynced: true, stale: true }]) expect(html(s)).not.toContain('<button');
+  });
+});
+
 describe('edits the server refuses', () => {
   const html = (state: SyncState) => renderToStaticMarkup(createElement(SyncStatus, { state, readOnly: true }));
   it('are named over a file that is read-only by now, and nothing is said about one that never had any', () => {

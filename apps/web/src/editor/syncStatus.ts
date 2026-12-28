@@ -51,7 +51,7 @@ export function syncLabel(s: SyncState, readOnly = false): { phase: SyncPhase; t
   if (phase === 'unstored') return { phase, text: 'Not saved', title: 'The server cannot write to its disk, so the latest edits are not saved. Keep this tab open and tell whoever runs the server. Saving is tried again until it works.' };
   const refused = 'You can no longer edit this file, so the server did not take your latest edits. They are only in this tab. Keep it open until you have downloaded them.';
   if (phase === 'refused') return { phase, text: 'Not saved', title: refused };
-  if (phase === 'saving') return { phase, text: 'Saving…', title: s.unsynced ? 'Sending your latest edits to the server.' : 'The connection was lost while your latest edits were being saved. The server is saving them now. Keep the tab open until this says “Saved”.' };
+  if (phase === 'saving') return { phase, text: 'Saving…', title: s.unsynced ? 'Sending your latest edits to the server.' : 'The connection was lost while your latest edits were being saved. The server is saving them now. Keep the tab open until the status says “Saved”.' };
   if (!s.loaded && !s.unsynced && !s.atRisk) return { phase, text: 'Offline', title: readOnly ? 'The file opens once the connection is back.' : 'The file opens for editing once the connection is back.' };
   if (s.unstored) {
     return { phase, text: `Not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: 'The server could not write to its disk before the connection was lost, so the latest edits may be only in this tab. Keep the tab open and tell whoever runs the server.' };
@@ -62,7 +62,7 @@ export function syncLabel(s: SyncState, readOnly = false): { phase: SyncPhase; t
     return { phase, text: `Not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: s.refused ? refused : 'Your latest edits are kept in this tab and saved once the connection is back. Keep the tab open until then.' };
   }
   if (s.atRisk) {
-    return { phase, text: `Maybe not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: 'The connection was lost before the server had saved your last few seconds of typing. They are kept in this tab. Keep the tab open until this says “Saved”.' };
+    return { phase, text: `Maybe not saved · ${s.online ? 'reconnecting' : 'offline'}`, title: 'The connection was lost before the server had saved your last few seconds of typing. They are kept in this tab. Keep the tab open until the status says “Saved”.' };
   }
   if (readOnly) {
     return { phase, text: s.online ? 'Reconnecting…' : 'Offline', title: `${s.pending ? 'The server has your latest edits and is saving them. ' : ''}Changes by others show here once the connection is back.` };

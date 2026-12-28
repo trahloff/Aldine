@@ -296,7 +296,7 @@ test('while the project does not answer, refused edits stay on screen as "Not sa
     expect((await role(s, 'view')).ok()).toBeTruthy();
     await s.online();
     await expect(p.getByTestId('sync-status')).toHaveText('Not saved', { timeout: 40_000 });
-    await expect(p.getByTestId('sync-status')).toHaveAttribute('data-tip', /the server did not take your latest edits/);
+    await expect(p.getByTestId('sync-status').getByRole('button')).toHaveAttribute('data-tip', /the server did not take your latest edits/);
     await asked;
     await expect(p.getByTestId('dialog-title')).toHaveCount(0);
     await expect(p.locator('.cm-content')).toContainText('BEN-OFFLINE');
