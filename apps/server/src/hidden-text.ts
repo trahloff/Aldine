@@ -73,7 +73,8 @@ const INVISIBLE_NAMES: Record<number, string> = {
 };
 const isTag = (cp: number) => cp >= 0xe0000 && cp <= 0xe007f;
 const isVariationSelector = (cp: number) => (cp >= 0xfe00 && cp <= 0xfe0f) || (cp >= 0xe0100 && cp <= 0xe01ef);
-const isInvisible = (cp: number) => cp in INVISIBLE_NAMES || isTag(cp) || isVariationSelector(cp);
+// asked for every character of a paper: most are below the first of them
+const isInvisible = (cp: number) => cp >= 0x00ad && (cp in INVISIBLE_NAMES || isTag(cp) || isVariationSelector(cp));
 /** A line holding any of them; the per-character rules below decide which count. */
 const ANY_INVISIBLE = /[\u00AD\u034F\u115F\u1160\u180E\u200B-\u200F\u2028-\u202E\u2060-\u2064\u2066-\u2069\u3164\uFE00-\uFE0F\uFEFF\uFFA0]|\uDB40[\uDC00-\uDDEF]/;
 const NON_ASCII_LETTER = /^[^\x00-\x7F]$/u;
@@ -1012,6 +1013,7 @@ export function scanHiddenText(files: Array<{ path: string; text: string }>): Sc
       const had = kept.get(`${line}\0${kind}`);
       if (!had && findings.length + kept.size >= MAX_FINDINGS) { truncated = true; return; }
       const stop = Math.max(lineEnd(line), end ? end() : pos);
+      if (had) { had.stop = Math.max(had.stop, stop); had.from = Math.min(had.from, pos); return; }
       const snippet = stop > lineEnd(line) ? spanSnippet(text, pos, stop) : snippetAt(lines[line - 1] ?? '', col);
       push({ file, line, kind, message, snippet }, pos, stop);
     });

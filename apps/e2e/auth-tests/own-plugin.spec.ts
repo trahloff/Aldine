@@ -29,15 +29,22 @@ async function load(page: Page): Promise<void> {
   await page.getByTestId('from-elsewhere-load').click();
 }
 
+/** The browser's words reach the test after the page has its answer. */
+async function namesBoth(): Promise<void> {
+  const named: string[] = [];
+  await expect.poll(() => {
+    named.push(...takeBlocked());
+    return ['widget.js', 'data'].filter((what) => named.some((n) => n.includes('Policy event') && n.includes(`https://plugins.example/${what}`)));
+  }).toEqual(['widget.js', 'data']);
+}
+
 test('an operator’s own plugin goes on loading from elsewhere, and the console names what the policy would block', async ({ browser }) => {
   const { page, id } = await editorWithPlugin(browser);
   const res = await page.goto(`/p/${id}`);
   expect(res!.headers()['content-security-policy']).toBe("frame-ancestors 'none'");
   await load(page);
   await expect(page.getByTestId('from-elsewhere-result')).toHaveText('script here, data here');
-  const named = takeBlocked().join('\n');
-  expect(named).toContain('https://plugins.example/widget.js');
-  expect(named).toContain('https://plugins.example/data');
+  await namesBoth();
   await page.context().close();
 });
 
@@ -53,9 +60,10 @@ test('the same plugin is stopped where the policy is enforced, and works again w
   await page.goto(`/p/${id}`);
   await load(page);
   await expect(page.getByTestId('from-elsewhere-result')).toHaveText('no script, no data');
-  expect(takeBlocked().length).toBeGreaterThan(0);
+  await namesBoth();
   allow = ' https://plugins.example';
   await page.reload();
+  takeBlocked(); // what was still said about the page before
   await load(page);
   await expect(page.getByTestId('from-elsewhere-result')).toHaveText('script here, data here');
   await page.context().close();

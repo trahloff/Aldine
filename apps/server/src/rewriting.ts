@@ -67,6 +67,24 @@ export async function betweenRewrites<T>(projectId: string, fn: () => T extends 
   return fn();
 }
 
+/** For what reads files over several ticks: runs `fn` again when a rewrite of
+ *  the branch came in between, so what it read is one version. Not for code
+ *  inside a rewrite, which would wait for itself. */
+export async function readSettled<T>(projectId: string, branch: string, fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    await branchesSettled(projectId);
+    const were = rewriteCount(projectId, branch);
+    const whole = () => attempt === READS || (!isRewriting(projectId, branch) && rewriteCount(projectId, branch) === were);
+    try {
+      const out = await fn();
+      if (whole()) return out;
+    } catch (err) {
+      if (whole()) throw err;
+    }
+  }
+}
+const READS = 3;
+
 export class FilesBusyError extends Error {
   readonly statusCode = 503;
   constructor(message = 'New commits are just coming into this project. Try again in a moment.') { super(message); }
