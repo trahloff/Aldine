@@ -30,6 +30,7 @@ host these pages; link the ones on your website:
 | `ALDINE_PRIVACY_URL` | `https://www.uni-kiel.de/en/privacy` | Shown as **Privacy policy**. |
 | `ALDINE_LEGAL_URL` | `https://www.uni-kiel.de/en/imprint` | Shown as **Legal notice**. |
 | `ALDINE_TERMS_URL` | `https://www.uni-kiel.de/en/latex-terms` | Shown as **Terms**. The sign-up form then says "By creating an account you agree to the terms and the privacy policy" (without passwords, `ALDINE_SSO_ONLY=1`: "By continuing …"), with both linked. There is no checkbox. |
+| `ALDINE_ACCESSIBILITY_URL` | `https://www.uni-kiel.de/en/accessibility` | Shown as **Accessibility**: the accessibility statement public bodies have to publish. |
 
 Each one is optional and independent of the others and of the operator's
 name. Set, they appear as small links under the sign-in card, at the end of the

@@ -321,7 +321,7 @@ export default function NewProjectSheet({ onClose, template: preselected, provis
   return (
     <Modal onClose={onClose} label="New project" className="modal--chooser" testId="new-project-sheet" initialFocus={touchFirst ? headingRef : nameRef}>
       <div className="chooser">
-        <header className="chooser__head">
+        <div className="chooser__head">
           <h2 ref={headingRef} tabIndex={-1} className="chooser__title">New project</h2>
           <div className="tpl-search">
             <span className="tpl-search__icon" aria-hidden="true"><IconSearch /></span>
@@ -344,7 +344,7 @@ export default function NewProjectSheet({ onClose, template: preselected, provis
               </button>
             )}
           </div>
-        </header>
+        </div>
 
         <div className="chooser__body">
           <div className="chooser__side">
@@ -430,7 +430,7 @@ export default function NewProjectSheet({ onClose, template: preselected, provis
           </div>
         </div>
 
-        <footer className="chooser__foot">
+        <div className="chooser__foot">
           {provisioning && <div className="chooser__ns"><NamespacePicker value={namespace} onChange={setNamespace} /></div>}
           <div className="chooser__name">
             <label className="visually-hidden" htmlFor="new-project-name">Project name</label>
@@ -465,7 +465,7 @@ export default function NewProjectSheet({ onClose, template: preselected, provis
               <button className="btn btn--primary" onClick={create} disabled={submitting} data-testid="create-project">{submitting ? 'Creating…' : 'Create'}</button>
             )}
           </div>
-        </footer>
+        </div>
       </div>
     </Modal>
   );

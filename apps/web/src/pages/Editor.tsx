@@ -3868,27 +3868,29 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
               <IconSidebar />
             </button>
           )}
-          <span
-            className="toolbar__name"
-            contentEditable={(canSync && !locked) || undefined}
-            role={canSync && !locked ? 'textbox' : undefined}
-            aria-label={canSync && !locked ? 'Project name' : undefined}
-            data-tip={viewOnly ? 'You can view this project, not rename it' : canSync ? undefined : 'Only the owner and collaborators can rename this project'}
-            {...tipIfCut(project.name)}
-            // read-only, the name still takes focus, so the keyboard reaches why
-            tabIndex={viewOnly || !canSync ? 0 : undefined}
-            suppressContentEditableWarning
-            data-testid="project-name"
-            onBlur={(e) => renameProject(e.currentTarget, e.currentTarget.textContent || '')}
-            onKeyDown={(e) => {
-              // saved where it is: the keyboard stays on the name, as it does for Escape
-            if (e.key === 'Enter') { e.preventDefault(); void renameProject(e.currentTarget, e.currentTarget.textContent || ''); }
-              // the name as it was, and the keyboard stays on it
-              if (e.key === 'Escape') { e.preventDefault(); e.currentTarget.textContent = project.name; }
-            }}
-          >
-            {project.name}
-          </span>
+          <h1 className="toolbar__title">
+            <span
+              className="toolbar__name"
+              contentEditable={(canSync && !locked) || undefined}
+              role={canSync && !locked ? 'textbox' : undefined}
+              aria-label={canSync && !locked ? 'Project name' : undefined}
+              data-tip={viewOnly ? 'You can view this project, not rename it' : canSync ? undefined : 'Only the owner and collaborators can rename this project'}
+              {...tipIfCut(project.name)}
+              // read-only, the name still takes focus, so the keyboard reaches why
+              tabIndex={viewOnly || !canSync ? 0 : undefined}
+              suppressContentEditableWarning
+              data-testid="project-name"
+              onBlur={(e) => renameProject(e.currentTarget, e.currentTarget.textContent || '')}
+              onKeyDown={(e) => {
+                // saved where it is: the keyboard stays on the name, as it does for Escape
+              if (e.key === 'Enter') { e.preventDefault(); void renameProject(e.currentTarget, e.currentTarget.textContent || ''); }
+                // the name as it was, and the keyboard stays on it
+                if (e.key === 'Escape') { e.preventDefault(); e.currentTarget.textContent = project.name; }
+              }}
+            >
+              {project.name}
+            </span>
+          </h1>
           {/* a phone's bar has no room for the branch control (it is in the
               … sheet): a branch other than main is named under the title */}
           {phone && branch !== 'main' && <span className="toolbar__branch-line" data-testid="toolbar-branch-line">{branch}</span>}
@@ -4733,6 +4735,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         {/* data-pdf: the run on screen, for tests that follow it across typesets */}
         {/* Out of the layout it keeps its width, so it shows again at once, where it was. */}
         <section
+          id="pdf-pane"
           className={`pane pane--preview${shown === 'editor' ? ' pane--away' : ''}`}
           aria-label="PDF preview"
           style={phone || shown === 'pdf' ? { flex: 1, minWidth: 0 } : { width: pdfWidth, flex: 'none' }}
