@@ -203,7 +203,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   service: literature search, DOI and arXiv look-up, Zotero, reference look-ups,
   profile pictures, publishers' templates, the AI error fix and public git
   hosts, all with one setting. What cannot work then is taken off the page. Your
-  identity provider, mail server and own git host stay
+  identity provider, mail server and own git host stay, and so does an AI
+  service of your own in `ALDINE_AI_BASE_URL`
   ([docs/OUTSIDE_SERVICES.md](docs/OUTSIDE_SERVICES.md), with every host).
 - `ALDINE_ACCESSIBILITY_URL` links your accessibility statement beside the
   privacy policy, legal notice and terms. Public bodies in the EU have to

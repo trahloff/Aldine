@@ -130,14 +130,14 @@ fs.mkdirSync(bin);
 const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 // Local work goes to git; a command that names an address is written down and fails.
 fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nfor a in "$@"; do case "$a" in http://*|https://*) echo "$@" >> "$OUT_DIR/git.log"; echo "recorded, not sent" >&2; exit 128;; esac; done\nexec ${realGit} "$@"\n`, { mode: 0o755 });
-const run = (name, setting) => {
+const run = (name, setting, more = {}) => {
   const dir = path.join(root, name);
   fs.mkdirSync(dir);
   const env = { ...process.env };
   for (const k of ['DATABASE_URL', 'REDIS_URL', 'SMTP_HOST', 'SES_FROM', 'ALDINE_SSO_ONLY', 'ALDINE_SIGNUP', 'OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY', 'ALDINE_AI_BASE_URL', 'REMOTE_PROVIDERS', 'ALDINE_REFERENCE_CHECK', 'ALDINE_AVATARS', 'ALDINE_TEST_HOOKS', 'ALDINE_TEST_ALLOW_LOOPBACK_GIT_HOSTS', 'GITHUB_URL', 'GITEA_URL', 'GITLAB_TOKEN', ...Object.keys(env).filter((k) => k.endsWith('_API_BASE'))]) delete env[k];
   Object.assign(env, {
     PATH: `${bin}:${process.env.PATH}`, OUT_DIR: dir, AUTH_ENABLED: '1', ALDINE_PUBLIC_URL: 'https://aldine.example', DATA_DIR: path.join(dir, 'data'), META_DIR: path.join(dir, 'meta'), CACHE_DIR: path.join(dir, 'cache'), COMPILER_URL: 'http://127.0.0.1:9',
-    OPENAI_API_KEY: 'k', ZOTERO_OAUTH_CLIENT_KEY: 'k', ZOTERO_OAUTH_CLIENT_SECRET: 's', GITLAB_URL: 'https://gitlab.com', ALDINE_PRIVATE_GIT_HOSTS: 'git.campus.example', ALDINE_OUTSIDE_SERVICES: setting,
+    OPENAI_API_KEY: 'k', ZOTERO_OAUTH_CLIENT_KEY: 'k', ZOTERO_OAUTH_CLIENT_SECRET: 's', GITLAB_URL: 'https://gitlab.com', ALDINE_PRIVATE_GIT_HOSTS: 'git.campus.example', ALDINE_OUTSIDE_SERVICES: setting, ...more,
   });
   const r = spawnSync(process.execPath, [...process.execArgv, self, 'run'], { encoding: 'utf8', env });
   const line = r.stdout.split('\n').find((l) => l.startsWith('OUT '));
@@ -158,12 +158,33 @@ check(/outside services are switched off.*ALDINE_PRIVATE_GIT_HOSTS/.test(off.sai
 eq([on.outside, on.status, on.plugins.zotero, on.plugins.aifix, on.ai, on.kits > 0, on.remotes], [true, { outside: true }, true, true, true, true, ['github', 'gitlab', 'gitea']], 'on: everything is offered');
 eq([off.outside, off.status, off.plugins.zotero, off.plugins.aifix, off.plugins.references, off.ai, off.kits], [false, { outside: false }, false, false, true, false, 0], 'off: what cannot work is not offered');
 
+const own = run('own', 'off', { ALDINE_AI_BASE_URL: 'https://ai.campus.example/v1' });
+eq([own.counts['AI error fix'], own.ai, own.plugins.aifix], [['ai.campus.example'], true, true], 'an AI service named in ALDINE_AI_BASE_URL stays, and is the only one asked');
+eq(Object.entries(own.counts).filter(([n, h]) => h.length && !named(n) && n !== 'AI error fix'), [], 'and nothing else goes out with it');
+
 // ---------- the settings of the switch ----------
-const { outsideOff, outsideBootLines } = await import('../src/outside.ts');
+const { outsideFetch, outsideOff, outsideBootLines, ownAiHost } = await import('../src/outside.ts');
 const { gitHostAllowed, providerReachable } = await import('../src/remote-types.ts');
 const S = (v, more = {}) => ({ ALDINE_OUTSIDE_SERVICES: v, ...more });
 eq([undefined, '', ' on ', '1', 'true', 'off', 'OFF', '0', 'false', 'no', 'of'].map((v) => outsideOff(S(v))), [false, false, false, false, false, true, true, true, true, true, true], 'unset is on; a value nobody knows is off');
 eq([outsideBootLines({}).length, outsideBootLines(S('off')).length, outsideBootLines(S('of')).length], [0, 1, 2], 'and said at start');
+const ai = (url, more = { OPENAI_API_KEY: 'k' }) => ownAiHost({ ALDINE_AI_BASE_URL: url, ...more });
+eq([ai('https://ai.uni.example/v1'), ai(' http://10.1.2.3:11434/v1 '), ai('http://ollama:11434/v1', { OPENROUTER_API_KEY: 'k' })], ['ai.uni.example', '10.1.2.3', 'ollama'], 'an AI service of one\u2019s own is known by its address');
+eq(['https://api.openai.com/v1', 'https://eu.api.openai.com./v1', 'https://OPENROUTER.ai/api/v1', 'https://api.anthropic.com', '', 'ai.uni.example', 'ftp://ai.uni.example'].map((u) => ai(u)), Array(7).fill(null), 'a public one is not, nor is what is no address');
+eq([ai('https://ai.uni.example/v1', { ANTHROPIC_API_KEY: 'k' }), ai('https://notopenai.com/v1')], [null, 'notopenai.com'], 'the address counts only for a provider that uses it');
+const said = outsideBootLines(S('off', { OPENAI_API_KEY: 'k', ALDINE_AI_BASE_URL: 'https://ai.uni.example/v1' }));
+check(said.length === 2 && !/AI error fix/.test(said[0]) && /AI error fix stays on.*ai\.uni\.example/.test(said[1]), `the start says where the text goes (${said.join(' | ')})`);
+{
+  let reached = 0;
+  const srv = http.createServer((req, res) => { if (req.url === '/away') { reached++; res.end('{}'); } else { res.writeHead(307, { location: '/away' }); res.end(); } });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const ask = (f) => f(`http://127.0.0.1:${srv.address().port}/`, { method: 'POST', body: 'text' }).then(() => 'answered', (e) => e.code ?? 'refused');
+  process.env.ALDINE_OUTSIDE_SERVICES = 'off';
+  eq([await ask(outsideFetch('X', () => true)), reached, await ask(outsideFetch('X'))], ['refused', 0, 'outside-off'], 'a named host cannot send the text on to another one');
+  delete process.env.ALDINE_OUTSIDE_SERVICES;
+  eq([await ask(outsideFetch('X', () => true)), reached], ['answered', 1], 'with outside services on, a redirect is followed as before');
+  srv.close();
+}
 const allowed = (h, more) => gitHostAllowed(h, S('off', more));
 eq([allowed('github.com'), allowed('gitlab.com', { GITLAB_URL: 'https://gitlab.com' }), allowed('git.uni.example', { GITLAB_URL: 'https://git.uni.example/x' }), allowed('github.com', { ALDINE_PRIVATE_GIT_HOSTS: 'github.com' }), allowed('api.github.com', { ALDINE_PRIVATE_GIT_HOSTS: 'https://github.com' }), gitHostAllowed('github.com', {})], [false, false, true, true, true, true], 'public git hosts are off unless named on purpose');
 const gitlab = (url) => ({ selfHosted: true, defaultInstanceUrl: () => url });
