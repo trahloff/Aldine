@@ -3,8 +3,9 @@
 #
 #   medium (default) — scheme-medium plus the collections it leaves out that
 #     papers reach for (pictures, latexextra, bibtexextra), the publisher
-#     classes, and the Arabic/Persian, Cyrillic, Greek and "other" script
-#     collections. CJK is the one family left to full. About 5 GB on disk;
+#     classes, the humanities, PSTricks, chess, and the Arabic/Persian,
+#     Cyrillic, Greek and "other" script collections. CJK is the one family
+#     left to full. About 5 GB on disk;
 #     this is the published aldine-compiler:<version> image. Anything else:
 #     `RUN tlmgr install <pkg>` in a derived image (README, "Need a package").
 #   full — all of TeX Live preinstalled (~9 GB on disk). Every script and
@@ -42,6 +43,31 @@ RUN tlmgr option repository https://texlive.info/tlnet-archive/2026/07/18/tlnet/
     && tlmgr install collection-pictures collection-latexextra collection-bibtexextra \
        collection-publishers collection-langarabic collection-langcyrillic \
        collection-langgreek collection-langother
+
+# About 8 MB more: linguistics, critical editions, verse and law
+# (collection-humanities: gb4e, qtree, reledmac, verse, …), PSTricks with its
+# common packages, and chess and game theory. pst-plot and pst-eucl do
+# not load without pstricks-add and pst-calculate, nor PSTricks in LuaLaTeX
+# without luapstricks; TeX Live declares none of the three as needed. A step of
+# its own, from the same snapshot: a word changed in the step above makes every
+# instance download its 1.4 GB again.
+#
+# tlmgr reports success when downloads failed, and the cache would keep a layer
+# without them. So everything named here, and all that the collections of both
+# steps consist of, must be there.
+RUN set -- collection-humanities \
+       pstricks pst-node pst-plot pst-tools pst-text pst-tree pst-grad pst-coil \
+       pst-3d pst-eps pst-fill pst-math pst-pdf auto-pst-pdf pst-arrow pst-func \
+       pst-3dplot pst-pdgr pst-eucl pst-slpe pst-blur pst-optic pst-circ \
+       pstricks-add pst-calculate luapstricks \
+       skak skaknew chessboard chessfss xskak sgame \
+    && tlmgr install "$@" \
+    && db="$(kpsewhich -var-value=TEXMFROOT)/tlpkg/texlive.tlpdb" \
+    && for p in "$@" collection-pictures collection-latexextra collection-bibtexextra \
+         collection-publishers collection-langarabic collection-langcyrillic \
+         collection-langgreek collection-langother $(sed -n '/^name collection-/,/^$/s/^depend //p' "$db"); do \
+         grep -qx "name $p" "$db" || { echo "tlmgr did not install $p"; exit 1; }; \
+       done
 
 FROM texlive/texlive:latest-full@sha256:4984977ccf5afe883cb382d0163f267de0d029d140bb7a9e8f4c19f0b781d57b AS texlive-full
 # scheme-full already contains every CTAN package — nothing to install.

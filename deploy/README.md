@@ -442,7 +442,8 @@ share go on with a co-author ([more](#what-people-do-themselves)).
 
 The published compiler image carries TeX Live's medium scheme plus the
 pictures, latexextra and bibtexextra collections (pgfplots, tikz-cd,
-cleveref, todonotes, minted, biblatex, …), the publisher classes, and the
+cleveref, todonotes, minted, biblatex, …), the publisher classes, the
+humanities (gb4e, qtree, reledmac, …), PSTricks, chess and game theory, and the
 Arabic, Persian, Cyrillic and Greek scripts; the one family it leaves out is
 CJK. The missing-package error in the editor names what is missing, and
 project settings show which image you are on. Two ways to get more:
@@ -1209,7 +1210,7 @@ arrived.
 | `ALDINE_THUMBNAILS`, `THUMBNAIL_TIMEOUT_MS` | Compiler container. After each successful typeset, page 1 is rendered with Ghostscript into a small image for the project list. `0` turns that off; the timeout (default 10000 ms) bounds one render, which runs after the typeset has answered. On by default |
 | `ALDINE_PROJECT` | Compose project name for `backup.sh`/`restore.sh` (default `aldine`) |
 | `ALDINE_BACKUP_DB` | `skip` = `deploy/backup.sh` writes a backup without the database when `DATABASE_URL` points outside the stack (back that database up with its own tools); unset, it refuses |
-| `ALDINE_TEXLIVE_SCHEME` | Compiler image build (`deploy/docker-compose.full.yml`): `medium` (default; scheme-medium + pictures/latexextra/bibtexextra + publisher classes + Arabic/Cyrillic/Greek scripts, no CJK, about 5 GB on disk) or `full` (all of TeX Live, ~9 GB). Prebuilt images: set `ALDINE_TEXLIVE=-full` instead |
+| `ALDINE_TEXLIVE_SCHEME` | Compiler image build (`deploy/docker-compose.full.yml`): `medium` (default; scheme-medium + pictures/latexextra/bibtexextra + publisher classes + humanities, PSTricks and chess + Arabic/Cyrillic/Greek scripts, no CJK, about 5 GB on disk) or `full` (all of TeX Live, ~9 GB). Prebuilt images: set `ALDINE_TEXLIVE=-full` instead |
 | `ALDINE_VERSION`, `ALDINE_TEXLIVE` | Prebuilt images (`docker-compose.yml`): the release to run (default: the current release, pinned in the file) and the compiler variant, empty (medium TeX Live plus the common collections) or `-full` (all of TeX Live, from 0.4.0). Single extra packages: a derived image with `RUN tlmgr install <pkg>`, see the root README, "Need a package it does not have?" |
 | `ALDINE_TRASH_DAYS` | Days deleted projects stay restorable in the trash before the daily sweep purges them (default `30`) |
 | `TEMPLATE_REPOS` / `TEMPLATE_REPOS_FILE` | Git repositories whose template folders join the gallery under their label: a JSON array of `{ id, label?, url, ref?, path?, tokenEnv?, user? }`, inline or in the file `TEMPLATE_REPOS_FILE` names. Read once at boot; a bad entry is logged and skipped. Checkouts live in `CACHE_DIR/template-repos/<id>`. Field reference in `library/templates/README.md` |
