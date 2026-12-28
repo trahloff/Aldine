@@ -11,7 +11,7 @@ const CONNECTING_SHOWN_AFTER_MS = 400;
  *  keyboard get no tip to read what to do from. A file that opened
  *  read-only has no edits to report on, only whether it has loaded. */
 export default function SyncStatus({ state, readOnly, onExplain, testId = 'sync-status' }: { state: SyncState; readOnly?: boolean; onExplain?: (text: string) => void; testId?: string }) {
-  const { phase, text, title } = syncLabel(state);
+  const { phase, text, title } = syncLabel(state, readOnly);
   const why = useId();
   const [slowLoad, setSlowLoad] = useState(false);
   useEffect(() => {

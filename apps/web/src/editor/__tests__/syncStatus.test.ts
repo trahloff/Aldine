@@ -351,6 +351,18 @@ describe('edits the server has in its memory only', () => {
   });
 });
 
+describe('the tip for someone who can only read', () => {
+  it('promises nothing about edits, whatever the connection does', () => {
+    for (const s of [{ connected: false }, { connected: false, online: false }, { connected: false, loaded: false }, { connected: false, loaded: false, online: false }]) {
+      expect(syncLabel({ ...base, ...s }).title).toMatch(/edit/i);
+      expect(syncLabel({ ...base, ...s }, true).title).not.toMatch(/edit/i);
+    }
+    expect(syncLabel({ ...base, connected: false }, true)).toMatchObject({ text: 'Reconnecting…', title: 'Changes by others show here once the connection is back.' });
+    // typed before the right to edit went
+    expect(syncLabel({ ...base, connected: false, pending: true }, true).title).toMatch(/^The server has your latest edits and is saving them\. Changes/);
+  });
+});
+
 describe('edits the server refuses', () => {
   const html = (state: SyncState) => renderToStaticMarkup(createElement(SyncStatus, { state, readOnly: true }));
   it('are named over a file that is read-only by now, and nothing is said about one that never had any', () => {

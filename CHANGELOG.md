@@ -220,6 +220,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- Someone who can only view a project is no longer told that their edits will
+  be saved while the connection is gone. The tip says when changes by others
+  show again.
 - The message about a file you renamed or deleted yourself says "in another
   window or on another device". It named only the window, also when you did it
   on another computer.
