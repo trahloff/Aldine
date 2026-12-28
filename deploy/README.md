@@ -703,6 +703,60 @@ and a signed-in browser session (access tokens are refused), accept only a
 JSON body, so a form on another site cannot trigger them, and are limited
 to `RL_ADMIN_BURST` (default 30) in a row per administrator.
 
+### The sign-in log
+
+With accounts on, the server writes one line to its log for each sign-in,
+refused sign-in, sign-out and change of password:
+
+```
+[aldine] sign-in signed-in account=kJ3vX0aQ2mZp method=oidc from=192.0.2.0/24
+[aldine] sign-in refused reason=wrong-password account=kJ3vX0aQ2mZp method=password from=192.0.2.0/24
+[aldine] sign-in refused reason=unknown-account account=unknown method=password from=2001:db8:12::/48
+[aldine] sign-in signed-out account=kJ3vX0aQ2mZp from=192.0.2.0/24
+```
+
+- The other events are `signed-up`, `password-changed` and `password-reset`.
+- A refusal gives its reason: `wrong-password`, `unknown-account`,
+  `disabled`, `awaiting-approval`, `too-many-tries` (at most one line a minute
+  for each address, so that a flood of tries cannot push older lines out),
+  and for single sign-on `provider-refused` (refused or cancelled there),
+  `provider-answer` (its answer did not pass, a missing group for example),
+  `state` (the browser came back without the sign-in it began) and
+  `account-conflict` (another account has the address).
+- `account` is the account's id, never its address or name. **Manage** on
+  `/admin` shows the id of each account. An address without an account is not
+  written down: people sometimes type their password there. No line holds a
+  password, a token, a session or a text from the request or the provider.
+- `from` is shortened to the network (an IPv4 /24, an IPv6 /48).
+  `ALDINE_SIGNIN_LOG_ADDRESS=full` writes the whole address, for a tool that
+  blocks attackers by address; `none` leaves it out.
+- A session that runs out leaves no line, nor does an access token, a
+  connected assistant or a guest of a share link.
+
+What administrators do on `/admin` is in the same log, with the
+administrator's and the account's address and id ([above](#managing-accounts)).
+`docker compose … logs -t app | grep -E '\] (sign-in|admin|account) '` lists
+all of it with times.
+
+**How long the lines stay** is up to Docker; Aldine deletes none. With
+`deploy/docker-compose.prod.yml` each container keeps five files of 10 MB,
+so the age depends on how much is logged, and without it Docker keeps
+everything. Either way the log goes with the container, which an update
+replaces. For a fixed number of days, and a log that outlives updates, hand it
+to the system's journal in an override file:
+
+```yaml
+services:
+  app:
+    logging:
+      driver: journald
+      options: { tag: aldine }
+```
+
+and set the days in `/etc/systemd/journald.conf`, for the whole machine
+(`MaxRetentionSec=14day`, then `systemctl restart systemd-journald`). Your
+privacy notice should name the figure.
+
 ### What people do themselves
 
 Everyone with an account has **Your data** at the bottom of Account settings,
@@ -879,13 +933,20 @@ same arithmetic.
 ## All configuration
 
 Everything is env-gated; blank/unset means "off" or the listed default. The
-compose files hand a variable to a container only when they name it:
-`deploy/docker-compose.full.yml` passes most of the table through from `.env`. For
-`ALDINE_ADMIN_EMAILS`, `ALDINE_TRASH_DAYS`, `PG_POOL_MAX`, `LOG_LEVEL`,
-`CACHE_DIR`, `PLUGINS_DIR`, the `RL_*` limits and the compiler's
-`ALDINE_PREAMBLE_CACHE`, `ALDINE_THUMBNAILS` and `THUMBNAIL_TIMEOUT_MS`, add
-the line under `environment:` of the `app` (or `compiler`) service in an
-override file.
+compose files hand a variable to a container only when they name it, and
+nothing warns about one they do not name:
+
+- `deploy/docker-compose.full.yml` passes on everything in this table that
+  `.env` can set. What it cannot are paths inside the container (`CACHE_DIR`,
+  `PLUGINS_DIR`, `THEMES_DIR`, the logo files of
+  [docs/BRANDING.md](../docs/BRANDING.md)), which need a volume too: set both
+  under the `app` service in an override file.
+- `deploy/docker-compose.yml`, the small one, passes on `AUTH_ENABLED`,
+  `ALDINE_PUBLIC_URL`, `COMPILE_SANDBOX` and `LIVE_PAGES` only. Add a line
+  under `environment:` for anything else, or use the full file.
+
+`docker compose … exec app env` (the same files as at start) shows what
+arrived.
 
 | Variable | Purpose |
 |---|---|
@@ -903,6 +964,7 @@ override file.
 | `AUTH_ENABLED` | `1` (or `true`, `yes`, `on`) = multi-user login, ownership, sharing. Unset (or `0`, `false`, `no`, `off`) = single-tenant, no login. Any other value stops the server at start. With accounts off and `ALDINE_PUBLIC_URL` naming a host other than this machine (or `TRUST_PROXY` set), the server logs a warning at start |
 | `ALDINE_ADMIN_EMAILS` | Comma-separated emails that may open `/admin` (accounts, active users, projects, compile time) and disable, confirm, reset or delete accounts there (see [Managing accounts](#managing-accounts)). Never project content; needs `AUTH_ENABLED=1` to mean anything. A password account counts only once it has confirmed its address (see [Sign-up and invites](#sign-up-and-invites)) |
 | `ALDINE_SSO_ONLY` | `1` = disable password auth entirely (SSO only) |
+| `ALDINE_SIGNIN_LOG_ADDRESS` | The client's address in [the sign-in log](#the-sign-in-log): `short` (default) = the network only, `full`, or `none` |
 | `ALDINE_SIGNUP` | `open` (default) = anyone who reaches the instance can create an account; `approval` = every account created from then on, password or single sign-on, waits until an administrator approves it on `/admin`, unless an open project invitation is for its proven address or ORCID iD (see [Approving new accounts](#approving-new-accounts)). Accounts that already exist are not affected. Any other value counts as `approval` and is warned about at boot |
 | `GOOGLE_OAUTH_CLIENT_ID/SECRET` | Google SSO |
 | `GITHUB_LOGIN_CLIENT_ID/SECRET` | GitHub SSO (login), on github.com; `GITHUB_URL` does not move sign-in |
@@ -911,6 +973,7 @@ override file.
 | `OIDC_LABEL`, `OIDC_SCOPES` | Button text (default `Single sign-on`); scopes (default `openid email profile`, `openid` always added) |
 | `OIDC_ALLOWED_GROUPS`, `OIDC_GROUPS_CLAIM` | Comma-separated groups allowed to sign in (unset = everyone the IdP authenticates); the claim holding them (default `groups`) |
 | `OIDC_EMAIL_VERIFIED` | `require` (default): use the IdP's address only when `email_verified` is true; `trust`: always (only if users cannot edit their address at the IdP) |
+| `ALDINE_AVATARS` | `0` = no profile pictures from the identity provider: Aldine fetches none and shows initials (default on). See [docs/OIDC.md](../docs/OIDC.md#profile-pictures) |
 | `OIDC_LOGOUT`, `OIDC_POST_LOGOUT_REDIRECT_URI`, `OIDC_LOGOUT_URL` | `local` (default): Sign out ends the Aldine session only; `idp`: then continue at the IdP's `end_session_endpoint` (or `OIDC_LOGOUT_URL`), returning to `OIDC_POST_LOGOUT_REDIRECT_URI` (default `<ALDINE_PUBLIC_URL>/`). See [docs/OIDC.md](../docs/OIDC.md#signing-out) |
 | `LDAP_URL`, `LDAP_SEARCH_BASE`, `LDAP_SEARCH_FILTER`, `LDAP_BIND_DN`, … | Sign-in with the username and password of a directory (LDAP, Active Directory). Off until `LDAP_URL` is set. Every setting, and a table for administrators who come from Overleaf Server Pro: [docs/LDAP.md](../docs/LDAP.md) |
 | `SAML_IDP_METADATA` or `SAML_ENTRYPOINT` and `SAML_CERT`, `SAML_ID_FIELD`, … | Sign-in with a SAML 2.0 identity provider (Shibboleth, DFN-AAI, Keycloak); needs `ALDINE_PUBLIC_URL`. Every setting, and a table for administrators who come from Overleaf Server Pro: [docs/SAML.md](../docs/SAML.md) |
@@ -955,7 +1018,7 @@ override file.
 | `SENTRY_RELEASE` | Build an error belongs to. Defaults to `ALDINE_VERSION`, then the package version |
 | `TRUST_PROXY` | How many reverse proxies stand in front of the app; the client address is the one the outermost of them adds to `X-Forwarded-For`. `1` = one proxy (set by the prod overlay; needed behind any proxy), `2` = a CDN or load balancer in front of your proxy. A count is honoured only when the proxy connects from a loopback, private or link-local address; a proxy that connects from a public address has to be named. Or the proxies' addresses and CIDR ranges, comma-separated (`loopback,10.0.0.0/8`). Unset, `0`, `false`, `no` or `off` = off |
 | `COOKIE_SECURE` | `1` = Secure session cookies (prod overlay sets it) |
-| `RL_LOGIN_BURST`, `RL_REGISTER_BURST`, `RL_AI_BURST`, `RL_AI_REFILL_PER_MIN`, `RL_REF_BURST`, `RL_SEARCH_BURST`, `RL_REPLACE_BURST`, `RL_COPY_BURST`, `RL_TEMPLATE_REPO_BURST` | Rate-limit tuning (sane defaults) |
+| `RL_LOGIN_BURST`, `RL_REGISTER_BURST`, `RL_AI_BURST`, `RL_AI_REFILL_PER_MIN`, `RL_REF_BURST`, `RL_SEARCH_BURST`, `RL_REPLACE_BURST`, `RL_COPY_BURST`, `RL_TEMPLATE_REPO_BURST`, `RL_FORMAT_BURST`, `RL_PRESUBMISSION_BURST` | Rate-limit tuning (sane defaults) |
 | `RL_ADMIN_BURST` | Account actions on `/admin` one administrator may take in a row (default 30, then one every 2 seconds) |
 | `RL_EXPORT_BURST` | "Export your data" downloads one account may start in a row (default 3, then one every 10 minutes) |
 | `RL_INVITE_BURST` | Invitation mails a project owner may send per hour when sharing by email, Resend included (default 20). Over it, the invitation is still made and the owner is told who was not mailed |

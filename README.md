@@ -119,9 +119,9 @@ to run, nothing to babysit.
   `ALDINE_ADMIN_EMAILS=you@example.org` opens `/admin`: accounts, active
   users (7 / 30 days, editing now), projects, compile time, and per account
   disable, confirm address, password reset and delete. Never project content.
-  No compose file passes this variable through; add it under `environment:`
-  of the `app` service. `ALDINE_SIGNUP=approval` keeps every new account,
-  password or single sign-on, waiting until an administrator approves it on
+  In `deploy/docker-compose.yml`, add it under `environment:` of the `app`
+  service; the full file passes it on from `.env`. `ALDINE_SIGNUP=approval`
+  keeps every new account, password or single sign-on, waiting until an administrator approves it on
   `/admin`, unless a project invitation is for its proven address; with email
   set up, the administrators get a mail when one starts waiting, with the
   person's note on what they will use Aldine for, and the person gets a
