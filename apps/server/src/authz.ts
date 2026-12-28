@@ -1,4 +1,4 @@
-import { ADMIN_EMAILS, AUTH_ENABLED, PublicUser, getUser } from './auth.js';
+import { AUTH_ENABLED, adminByAddress, PublicUser, getUser } from './auth.js';
 import { ProjectMeta } from './store.js';
 import { confirmedAddresses, normalizeEntry } from './invites.js';
 import { linkRoleFor, rolesOf, widerRole, type ShareRole } from './sharelinks.js';
@@ -115,7 +115,7 @@ export function isOwner(meta: ProjectMeta, user: PublicUser | null): boolean {
  */
 export function isAdmin(user: PublicUser | null): boolean {
   if (!AUTH_ENABLED) return true;
-  return !!user?.email && !user.emailPending && ADMIN_EMAILS.has(user.email.toLowerCase());
+  return !!user && (adminByAddress(user) || user.groupAdmin === true);
 }
 
 /** Resolve the owner's display name for listings (best-effort). A lookup

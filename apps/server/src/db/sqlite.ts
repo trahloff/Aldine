@@ -117,6 +117,8 @@ const MIGRATIONS = [
   CREATE TRIGGER users_email_taken_update BEFORE UPDATE OF email ON users
     WHEN NEW.email IS NOT NULL AND EXISTS (SELECT 1 FROM user_emails WHERE email = NEW.email AND pending IS NULL AND user_id <> NEW.id)
     BEGIN SELECT RAISE(ABORT, 'aldine: address taken'); END;`,
+  // When a directory (LDAP, SAML) last named the person an administrator.
+  `ALTER TABLE users ADD COLUMN group_admin text;`,
 ];
 
 /** What `PRAGMA user_version` holds once every migration ran. A file with
@@ -349,14 +351,14 @@ export class SqliteStore implements DataStore {
     return { email: e.email, addedAt: e.added_at, ...(e.pending ? { pending: parse<EmailPending>(e.pending) } : {}) };
   }
   private rowToUserOnly(r: Row): User {
-    return { id: r.id, email: r.email, name: r.name, salt: r.salt, hash: r.hash, createdAt: r.created_at, provider: r.provider ?? undefined, subject: r.subject ?? undefined, lastSeenAt: r.last_seen_at ?? undefined, ...(r.email_pending ? { emailPending: parse<EmailPending>(r.email_pending) } : {}), ...(r.disabled_at ? { disabledAt: r.disabled_at } : {}), ...(r.commit_email ? { commitEmail: r.commit_email } : {}), ...(r.signup_note ? { signupNote: r.signup_note } : {}), ...(r.comment_mail === 'off' ? { commentMail: 'off' as const } : {}), ...(r.tour ? { tour: parse<TourRecord>(r.tour) } : {}) };
+    return { id: r.id, email: r.email, name: r.name, salt: r.salt, hash: r.hash, createdAt: r.created_at, provider: r.provider ?? undefined, subject: r.subject ?? undefined, lastSeenAt: r.last_seen_at ?? undefined, ...(r.email_pending ? { emailPending: parse<EmailPending>(r.email_pending) } : {}), ...(r.disabled_at ? { disabledAt: r.disabled_at } : {}), ...(r.commit_email ? { commitEmail: r.commit_email } : {}), ...(r.signup_note ? { signupNote: r.signup_note } : {}), ...(r.comment_mail === 'off' ? { commentMail: 'off' as const } : {}), ...(r.tour ? { tour: parse<TourRecord>(r.tour) } : {}), ...(r.group_admin ? { groupAdmin: r.group_admin } : {}) };
   }
   async createUser(u: User) {
     try {
       this.tx(() => {
         this.run(
-          `INSERT INTO users(id,email,name,salt,hash,created_at,provider,subject,last_seen_at,email_pending,disabled_at,commit_email,signup_note,comment_mail,tour) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)`,
-          u.id, u.email ?? null, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? json(u.emailPending) : null, u.disabledAt ?? null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? json(u.tour) : null,
+          `INSERT INTO users(id,email,name,salt,hash,created_at,provider,subject,last_seen_at,email_pending,disabled_at,commit_email,signup_note,comment_mail,tour,group_admin) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)`,
+          u.id, u.email ?? null, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? json(u.emailPending) : null, u.disabledAt ?? null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? json(u.tour) : null, u.groupAdmin ?? null,
         );
         for (const e of u.emails ?? []) {
           this.run(`INSERT INTO user_emails(user_id,email,added_at,pending) VALUES(?1,?2,?3,?4)`, u.id, e.email, e.addedAt, e.pending ? json(e.pending) : null);
@@ -387,8 +389,8 @@ export class SqliteStore implements DataStore {
   }
   private writeUser(u: User) {
     this.run(
-      `UPDATE users SET email=?2,name=?3,salt=?4,hash=?5,created_at=?6,provider=?7,subject=?8,last_seen_at=?9,email_pending=?10,commit_email=?11,signup_note=?12,comment_mail=?13,tour=?14 WHERE id=?1`,
-      u.id, u.email ?? null, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? json(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? json(u.tour) : null,
+      `UPDATE users SET email=?2,name=?3,salt=?4,hash=?5,created_at=?6,provider=?7,subject=?8,last_seen_at=?9,email_pending=?10,commit_email=?11,signup_note=?12,comment_mail=?13,tour=?14,group_admin=?15 WHERE id=?1`,
+      u.id, u.email ?? null, u.name, u.salt, u.hash, u.createdAt, u.provider ?? null, u.subject ?? null, u.lastSeenAt ?? null, u.emailPending ? json(u.emailPending) : null, u.commitEmail ?? null, u.signupNote ?? null, u.commentMail ?? null, u.tour ? json(u.tour) : null, u.groupAdmin ?? null,
     );
   }
   async listUsers() {

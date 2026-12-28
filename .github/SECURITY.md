@@ -73,8 +73,23 @@ you in the fix's release notes unless you prefer otherwise.
   OIDC identity. With OpenID Connect the address is used only when the IdP
   marks it verified; `OIDC_EMAIL_VERIFIED=trust` drops that check and is safe
   only where users cannot edit their address at the IdP (docs/OIDC.md).
+  LDAP and SAML addresses are trusted unless `LDAP_EMAIL_VERIFIED` or
+  `SAML_EMAIL_VERIFIED` is `ignore`: the protocols have no word for it. The
+  one account a first sign-in takes by its address is one the Overleaf
+  importer made for that sign-in.
+- With LDAP, Aldine passes the password to the directory over a checked TLS
+  connection and does not store or log it. Empty passwords are refused before the
+  directory is asked, names are escaped in filters and DNs, and wrong
+  passwords are held back before the directory locks the person
+  (`LDAP_MAX_FAILURES`, docs/LDAP.md).
+- With SAML, only signed bytes are read, one assertion in one place, for this
+  server, in time, once, and in answer to a request of the same browser.
+  Signatures are checked by node-saml; docs/SAML.md lists the checks and
+  `apps/server/test/saml-attacks.test.mjs` the attacks they are tested with.
+- A directory or SAML identity provider can name administrators, if a setting
+  says so. The right lapses seven days after the person's last sign-in.
 - Single-sign-on accounts have no password and cannot be given one, so a
-  person the IdP disables (or `OIDC_ALLOWED_GROUPS` stops admitting) cannot
+  person the IdP or directory disables (or an allowed-groups setting stops admitting) cannot
   sign in again. Existing sessions end at their expiry (30 days after their
   last use, 90 days after the sign-in at most, or less with
   `ALDINE_SESSION_IDLE_DAYS` and `ALDINE_SESSION_MAX_DAYS`) unless an

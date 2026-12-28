@@ -1,10 +1,11 @@
 import { createContext, KeyboardEvent as ReactKeyboardEvent, ReactNode, useContext, useEffect, useId, useRef, useState } from 'react';
-import { api, AccessToken, AccountDeletion, ApiError, AuthUser, PersonalTemplateRepo, ProjectSummary, RemoteConnectionRow, SignInMethods as Methods } from '../api';
+import { api, AccessToken, AccountDeletion, ApiError, AuthUser, OAuthProviderInfo, PersonalTemplateRepo, ProjectSummary, RemoteConnectionRow, SignInMethods as Methods } from '../api';
 import { remoteDescriptor } from '../remotes';
 import { useToast } from './Toast';
 import { useDialogs } from './Dialogs';
 import { confirmDisconnect } from './RemoteAccess';
 import { ACCOUNT_DELETED_KEY, useAuth } from './Auth';
+import { directoryAccount } from './DirectorySignIn';
 import { withBase } from '../basePath';
 import { safeSession } from '../util/safeStorage';
 import Modal from './Modal';
@@ -336,11 +337,12 @@ function SignInSecurity({ user, focus, onPasswordChanged }: { user: AuthUser; fo
   const providerName = user.provider ? PROVIDER_NAME[user.provider] || providers.find((p) => p.id === user.provider)?.label || user.provider : '';
   // OIDC is named by the operator (OIDC_LABEL); the default label is already "Single sign-on".
   const genericSso = providerName === 'Single sign-on';
+  const directory = user.provider === 'ldap';
   const [changing, setChanging] = useState(false);
   const [changeRef, backToChange] = useRefocus<HTMLButtonElement>(changing);
   const [m, setM] = useState<Methods | null>(null);
   const [failed, setFailed] = useState(false);
-  const [asking, setAsking] = useState<{ id: string; label: string } | null>(null);
+  const [asking, setAsking] = useState<OAuthProviderInfo | null>(null);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -367,6 +369,29 @@ function SignInSecurity({ user, focus, onPasswordChanged }: { user: AuthUser; fo
       } else {
         toast(`Could not connect ${p.label}: ${err.message}`, 'error');
       }
+    }
+    setBusy(null);
+  };
+  // A directory account (LDAP) is connected with its own name and password.
+  const [joining, setJoining] = useState<OAuthProviderInfo | null>(null);
+  const [directoryName, setDirectoryName] = useState('');
+  const [directoryPassword, setDirectoryPassword] = useState('');
+  const [needsOwn, setNeedsOwn] = useState(false);
+  const closeDirectory = () => { setJoining(null); setDirectoryName(''); setDirectoryPassword(''); setPassword(''); setNeedsOwn(false); setError(''); };
+  const connectDirectory = async (p: OAuthProviderInfo) => {
+    if (busy) return;
+    setBusy(p.id);
+    setError('');
+    try {
+      await api.connectDirectory(p.id, directoryName.trim(), directoryPassword, needsOwn ? password : undefined);
+      closeDirectory();
+      toast(`Connected ${p.label}. It now signs in to this account.`, 'ok');
+      await load();
+      await refresh();
+    } catch (err: any) {
+      const reauth = err instanceof ApiError && err.code === 'reauth-required';
+      if (reauth && !needsOwn) setNeedsOwn(true);
+      else setError(err.message);
     }
     setBusy(null);
   };
@@ -400,6 +425,28 @@ function SignInSecurity({ user, focus, onPasswordChanged }: { user: AuthUser; fo
       </span>
     </form>
   );
+  const directoryForm = (p: OAuthProviderInfo) => (
+    <form className="settings-form" noValidate data-testid="sign-in-method-directory" aria-label={`Connect ${directoryAccount(p.label)}`} onSubmit={(e) => { e.preventDefault(); connectDirectory(p); }}>
+      <label className="settings-form__label" htmlFor="connect-directory-username">{p.form?.placeholder || 'Username'}</label>
+      <input id="connect-directory-username" className="input" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus maxLength={256} value={directoryName}
+        data-testid="connect-directory-username" onChange={(e) => { setDirectoryName(e.target.value); setError(''); }} />
+      <label className="settings-form__label" htmlFor="connect-directory-password">Password of {directoryAccount(p.label)}</label>
+      <input id="connect-directory-password" className="input" type="password" autoComplete="off" value={directoryPassword}
+        data-testid="connect-directory-password" onChange={(e) => { setDirectoryPassword(e.target.value); setError(''); }} />
+      {needsOwn && <>
+        <label className="settings-form__label" htmlFor="connect-directory-own">Your Aldine password</label>
+        <input id="connect-directory-own" className="input" type="password" autoComplete="current-password" autoFocus value={password}
+          data-testid="connect-directory-own" onChange={(e) => { setPassword(e.target.value); setError(''); }} />
+      </>}
+      {error
+        ? <p className="settings-form__error" role="alert" data-testid="connect-directory-error">{error}</p>
+        : needsOwn && <p className="settings-form__hint">You signed in more than 10 minutes ago, so confirm it is you.</p>}
+      <span className="settings-form__actions">
+        <button type="button" className="btn" onClick={closeDirectory}>Cancel</button>
+        <button type="submit" className="btn btn--primary" disabled={!directoryName.trim() || !directoryPassword || (needsOwn && !password) || !!busy} data-testid="connect-directory-submit">Connect</button>
+      </span>
+    </form>
+  );
 
   return (
     <div ref={ref}>
@@ -410,7 +457,7 @@ function SignInSecurity({ user, focus, onPasswordChanged }: { user: AuthUser; fo
           : 'A connected provider signs in to this account, as your password does. Changing the password signs out your other sessions and revokes agent access.'}
       >
         {isSso ? (
-          <SettingsRow label={<span data-testid="account-sign-in">{genericSso ? 'Single sign-on' : `Single sign-on (${providerName})`}</span>} hint={`Your password is managed by ${genericSso ? 'your identity provider' : providerName}`} />
+          <SettingsRow label={<span data-testid="account-sign-in">{genericSso ? 'Single sign-on' : directory ? providerName : `Single sign-on (${providerName})`}</span>} hint={`Your password is managed by ${directory && providerName === 'Directory account' ? 'your institution’s directory' : genericSso ? 'your identity provider' : providerName}`} />
         ) : (
           <SettingsRow
             label={<span data-testid="account-sign-in">Email &amp; password</span>}
@@ -428,8 +475,8 @@ function SignInSecurity({ user, focus, onPasswordChanged }: { user: AuthUser; fo
           </SettingsRow>
         ))}
         {unlinked.map((p) => (
-          <SettingsRow key={p.id} testId={`sign-in-method-${p.id}`} label={p.label} hint="Not connected" below={asking?.id === p.id ? reauth(p) : undefined}>
-            <button className="btn" onClick={() => connect(p)} disabled={busy === p.id} aria-busy={busy === p.id || undefined} aria-label={`Connect ${p.label}`} data-testid={`sign-in-method-${p.id}-connect`}>Connect</button>
+          <SettingsRow key={p.id} testId={`sign-in-method-${p.id}`} label={p.label} hint="Not connected" below={joining?.id === p.id ? directoryForm(p) : asking?.id === p.id ? reauth(p) : undefined}>
+            <button className="btn" onClick={() => { if (p.form) { setAsking(null); closeDirectory(); setJoining(p); } else { closeDirectory(); connect(p); } }} disabled={busy === p.id} aria-busy={busy === p.id || undefined} aria-label={`Connect ${p.label}`} data-testid={`sign-in-method-${p.id}-connect`}>Connect</button>
           </SettingsRow>
         ))}
       </SettingsGroup>

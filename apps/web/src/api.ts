@@ -18,7 +18,8 @@ export interface AuthUser { id: string; email: string | null; name: string; prov
 /** One address of the account in Account settings; `primary` is the one mail goes to. */
 export interface EmailAddress { email: string; primary: boolean; confirmed: boolean; addedAt?: string }
 export interface EmailAddresses { addresses: EmailAddress[]; max: number }
-export interface OAuthProviderInfo { id: string; label: string }
+/** `form`: signs in with a name and password typed in Aldine (LDAP) instead of a link to the provider. */
+export interface OAuthProviderInfo { id: string; label: string; form?: { placeholder: string } }
 /** The support contact on /admin: `source` says whether it was set there or comes from ALDINE_SUPPORT (`env`). */
 export interface SupportSetting {
   support: { kind: 'email' | 'url'; value: string } | null;
@@ -1287,6 +1288,11 @@ export const api = {
    *  (`emailConfirmed` when the server used it). */
   login: (email: string, password: string, confirmToken?: string) =>
     req<{ user: AuthUser; emailConfirmed?: boolean }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password, ...(confirmToken ? { confirmToken } : {}) }) }),
+  /** The name and password of the institution's directory (LDAP). */
+  directorySignIn: (username: string, password: string) =>
+    req<{ user: AuthUser }>('/api/auth/ldap', { method: 'POST', body: JSON.stringify({ username, password }) }),
+  /** The note of an account that waits for approval; `token` came with the refusal. */
+  signupNote: (token: string, note: string) => req<{ ok: boolean }>('/api/auth/signup-note', { method: 'POST', body: JSON.stringify({ token, note }) }),
   /** `awaitingApproval`: no session; `message` says what happens next. */
   /** `invite`: signing up from that invitation's page; the confirmation link leads back to it.
    *  `note`: what the person will use Aldine for, kept while the account waits for approval. */
@@ -1310,6 +1316,9 @@ export const api = {
   /** The provider's sign-in page to go to; a 403 with code `reauth-required` asks for the password. */
   connectSignIn: (provider: string, password?: string) =>
     req<{ url: string }>(`/api/auth/sign-in-methods/${encodeURIComponent(provider)}`, { method: 'POST', body: JSON.stringify(password ? { password } : {}) }),
+  /** Connects a directory account (LDAP), whose name and password prove it; asks for the Aldine password as `connectSignIn` does. */
+  connectDirectory: (provider: string, username: string, directoryPassword: string, password?: string) =>
+    req<{ ok: boolean }>(`/api/auth/sign-in-methods/${encodeURIComponent(provider)}`, { method: 'POST', body: JSON.stringify({ username, directoryPassword, ...(password ? { password } : {}) }) }),
   disconnectSignIn: (provider: string) =>
     req<{ ok: boolean }>(`/api/auth/sign-in-methods/${encodeURIComponent(provider)}`, { method: 'DELETE' }),
   listTokens: () => req<AccessToken[]>('/api/tokens'),

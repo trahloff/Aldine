@@ -8,6 +8,18 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- Sign in with LDAP or Active Directory: people use their university's
+  username and password, over an encrypted connection with your own
+  certificate authority if you have one. Groups can say who may use Aldine and
+  who administers it. Wrong passwords stop at Aldine before the directory
+  locks the person out. Off until `LDAP_URL` is set
+  ([docs/LDAP.md](docs/LDAP.md)).
+- Sign in with SAML 2.0, for Shibboleth, DFN-AAI and Keycloak: signed
+  requests, encrypted assertions, groups and sign-out at the identity
+  provider. Off until configured ([docs/SAML.md](docs/SAML.md)).
+- Both take the settings of Overleaf Server Pro under almost the same names;
+  each guide has a table from old to new. Someone who has an Aldine password
+  can connect either in **Account settings**.
 - Undo an accepted suggestion: the undo key right after **Accept** takes the
   suggestion back out of the text and opens its thread again, also in a file
   you do not have open. It used to undo what you had typed before. The notice

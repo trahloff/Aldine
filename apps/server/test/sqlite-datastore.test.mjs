@@ -18,7 +18,7 @@ import { check, eq, throws } from './assert.mjs';
 
 // Registered before anything loads node:sqlite: Node warns once per process.
 /** Takes a file back from schema 10: no further addresses (user_emails) and their triggers. */
-const DROP_EMAILS = 'DROP TRIGGER users_email_taken_insert; DROP TRIGGER users_email_taken_update; DROP TABLE user_emails;';
+const DROP_EMAILS = 'DROP TRIGGER users_email_taken_insert; DROP TRIGGER users_email_taken_update; DROP TABLE user_emails; ALTER TABLE users DROP COLUMN group_admin;';
 const warnings = [];
 process.on('warning', (w) => warnings.push(w));
 
@@ -284,7 +284,7 @@ async function readAll(s) {
   await first.close();
   const { DatabaseSync } = await loadSqlite();
   const raw = new DatabaseSync(file);
-  // Schema 1 is the current tables without sessions.created_at, sessions.id_token, sign_in_links, users.commit_email, users.signup_note, users.comment_mail, users.tour, project_opens.tags and user_emails.
+  // Schema 1 is the current tables without sessions.created_at, sessions.id_token, sign_in_links, users.commit_email, users.signup_note, users.comment_mail, users.tour, project_opens.tags, user_emails and users.group_admin.
   raw.exec(`${DROP_EMAILS} ALTER TABLE sessions DROP COLUMN created_at; ALTER TABLE sessions DROP COLUMN id_token; DROP TABLE sign_in_links; ALTER TABLE users DROP COLUMN commit_email; ALTER TABLE users DROP COLUMN signup_note; ALTER TABLE users DROP COLUMN comment_mail; ALTER TABLE users DROP COLUMN tour; ALTER TABLE project_opens DROP COLUMN tags; PRAGMA user_version=1`);
   raw.prepare('INSERT INTO sessions(sid,user_id,exp) VALUES(?,?,?)').run('old', 'ada', later);
   raw.close();
@@ -293,7 +293,7 @@ async function readAll(s) {
   eq(await s.getSession('old'), { userId: 'ada', exp: later, createdAt: later - 30 * 86_400_000 }, 'a session from schema 1 began 30 days before its expiry');
   await s.close();
   const after = new DatabaseSync(file);
-  eq(Number(after.prepare('PRAGMA user_version').get().user_version), 10, 'and the file is at schema 10');
+  eq(Number(after.prepare('PRAGMA user_version').get().user_version), 11, 'and the file is at schema 11');
   after.close();
 }
 
@@ -315,7 +315,7 @@ async function readAll(s) {
   eq(await upgraded.listSignInLinks('ada'), [link], 'and read back');
   await upgraded.close();
   const check2 = new DatabaseSync(file);
-  eq(Number(check2.prepare('PRAGMA user_version').get().user_version), 10, 'the file is at schema 10');
+  eq(Number(check2.prepare('PRAGMA user_version').get().user_version), 11, 'the file is at schema 11');
   check2.close();
 }
 
@@ -440,7 +440,7 @@ async function readAll(s) {
   eq((await upgraded.findUserByExtraEmail('ada@work.example'))?.id, 'ada', 'and finds the account');
   await upgraded.close();
   const check10 = new DatabaseSync(file);
-  eq(Number(check10.prepare('PRAGMA user_version').get().user_version), 10, 'the file is at schema 10');
+  eq(Number(check10.prepare('PRAGMA user_version').get().user_version), 11, 'the file is at schema 11');
   check10.close();
 }
 

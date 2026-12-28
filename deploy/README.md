@@ -62,6 +62,20 @@ OIDC_CLIENT_ID=...
 OIDC_CLIENT_SECRET=...
 OIDC_LABEL=Company login
 #OIDC_ALLOWED_GROUPS=aldine-users
+# The directory of your institution (LDAP, Active Directory): docs/LDAP.md
+#LDAP_URL=ldaps://ldap.example.org
+#LDAP_TLS_OPTS_CA_PATH=/etc/aldine/ldap-ca.pem
+#LDAP_BIND_DN=cn=aldine,ou=services,dc=example,dc=org
+#LDAP_BIND_CREDENTIALS=...
+#LDAP_SEARCH_BASE=ou=people,dc=example,dc=org
+#LDAP_SEARCH_FILTER=(uid={{username}})
+#LDAP_LABEL=Example University
+# SAML 2.0 (Shibboleth, DFN-AAI, Keycloak): docs/SAML.md
+#SAML_IDP_METADATA=https://idp.example.org/idp/shibboleth
+#SAML_ID_FIELD=urn:oasis:names:tc:SAML:attribute:pairwise-id
+#SAML_LABEL=Example University
+#SAML_DECRYPTION_PVK=/etc/aldine/saml.key
+#SAML_DECRYPTION_CERT=/etc/aldine/saml.crt
 
 # GitHub sync (import repos as projects, push/pull) — a SEPARATE OAuth app with
 # repo scope. Callback: <ALDINE_PUBLIC_URL>/api/github/oauth/callback
@@ -506,7 +520,8 @@ confirmed**:
   the reset token to whoever asks.
 - Accounts from before this check, and every single sign-on account, count as
   confirmed: the identity provider vouches for its addresses (see
-  `OIDC_EMAIL_VERIFIED` in [docs/OIDC.md](../docs/OIDC.md)). `/admin` marks
+  `OIDC_EMAIL_VERIFIED` in [docs/OIDC.md](../docs/OIDC.md),
+  `LDAP_EMAIL_VERIFIED` and `SAML_EMAIL_VERIFIED`). `/admin` marks
   pending accounts "not confirmed".
 - Adding an email address or ORCID iD in the share dialog makes an
   **invitation**, not a collaborator. It grants nothing until its person
@@ -1050,6 +1065,10 @@ arrived.
 | `OIDC_EMAIL_VERIFIED` | `require` (default): use the IdP's address only when `email_verified` is true; `trust`: always (only if users cannot edit their address at the IdP) |
 | `ALDINE_AVATARS` | `0` = no profile pictures from the identity provider: Aldine fetches none and shows initials (default on). See [docs/OIDC.md](../docs/OIDC.md#profile-pictures) |
 | `OIDC_LOGOUT`, `OIDC_POST_LOGOUT_REDIRECT_URI`, `OIDC_LOGOUT_URL` | `local` (default): Sign out ends the Aldine session only; `idp`: then continue at the IdP's `end_session_endpoint` (or `OIDC_LOGOUT_URL`), returning to `OIDC_POST_LOGOUT_REDIRECT_URI` (default `<ALDINE_PUBLIC_URL>/`). See [docs/OIDC.md](../docs/OIDC.md#signing-out) |
+| `LDAP_URL`, `LDAP_SEARCH_BASE`, `LDAP_SEARCH_FILTER`, `LDAP_BIND_DN`, … | Sign-in with the username and password of a directory (LDAP, Active Directory). Off until `LDAP_URL` is set. Every setting, and a table for administrators who come from Overleaf Server Pro: [docs/LDAP.md](../docs/LDAP.md) |
+| `SAML_IDP_METADATA` or `SAML_ENTRYPOINT` and `SAML_CERT`, `SAML_ID_FIELD`, … | Sign-in with a SAML 2.0 identity provider (Shibboleth, DFN-AAI, Keycloak); needs `ALDINE_PUBLIC_URL`. Every setting, and a table for administrators who come from Overleaf Server Pro: [docs/SAML.md](../docs/SAML.md) |
+| `RL_SAML_BURST` | Answers from the SAML identity provider taken at once from one address (default `60`, then one per second). A large answer counts for more |
+| `RL_SAML_TOTAL_BURST` | The same from everybody together (default `300`, then five per second). Raise it if more people than that sign in within a minute |
 | `GITHUB_URL` | GitHub instance the sync OAuth connect talks to, and the one a token connect without a URL reaches (default `https://github.com`). Set it to a GitHub Enterprise Server (`https://github.example.edu`) whose OAuth app is in `GITHUB_CLIENT_ID/SECRET`; the API is then `<GITHUB_URL>/api/v3`. Users connecting with a personal access token can point the dialog at any GitHub Enterprise Server without it ("Using GitHub Enterprise Server?"). Clone, push and pull go to the clone URL the instance returns, never github.com, and the token is passed inline per operation. Changing it later leaves links made on another instance to connections made there |
 | `GITHUB_CLIENT_ID/SECRET` | GitHub **sync** OAuth app (repo import/push/pull) — separate from login, registered on `GITHUB_URL`'s instance. Its redirect URL stays `<ALDINE_PUBLIC_URL>/api/github/oauth/callback`. Unset = token connect only |
 | `GITLAB_URL` | GitLab instance the OAuth connect talks to (default `https://gitlab.com`). Users connecting with a personal access token can point the dialog at any https instance, sub-path installs included |
