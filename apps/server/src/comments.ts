@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { db } from './db/index.js';
 import type { Applied, Comment } from './db/types.js';
-import { importPath, queued } from './util.js';
+import { firstOf, importPath, queued } from './util.js';
 import { hashText, type Anchor } from './anchors.js';
 
 /**
@@ -18,9 +18,9 @@ export const MAX_QUOTE = 2000;
 /** Characters in a comment, a reply or a suggestion. The routes refuse
  *  longer text, so the caps below never cut what a person wrote. */
 export const MAX_COMMENT_TEXT = 20000;
-const cap = (s: string | undefined, n: number) => (s == null ? s : s.slice(0, n));
+const cap = (s: string | undefined, n: number) => (s == null ? s : firstOf(s, n));
 
-export const capped = (a: Anchor): Anchor => (a.quote.length > MAX_QUOTE ? { ...a, quote: a.quote.slice(0, MAX_QUOTE), quoteHash: hashText(a.quote) } : a);
+export const capped = (a: Anchor): Anchor => (a.quote.length > MAX_QUOTE ? { ...a, quote: firstOf(a.quote, MAX_QUOTE), quoteHash: hashText(a.quote) } : a);
 
 /** A thread as everything outside this file gets it: `applied` holds the token that takes a suggestion back, which is for who accepted it. */
 const shown = ({ applied: _, ...c }: Comment): Comment => c;

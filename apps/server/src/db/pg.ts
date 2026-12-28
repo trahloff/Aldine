@@ -172,12 +172,14 @@ interface PgPool {
   end(): Promise<void>;
 }
 
-// Postgres rejects the U+0000 (NUL) character in both jsonb and text. Strip it
-// from string VALUES during serialization (a replacer, not a regex over the
+// Postgres rejects the U+0000 (NUL) character in both jsonb and text, and in
+// jsonb half a surrogate pair, which the context of a comment can begin or end
+// with. Strip the one and put U+FFFD for the other, as text columns get it,
+// in string VALUES during serialization (a replacer, not a regex over the
 // escaped output — the latter corrupts values containing the literal text
 // "\u0000"). Text columns are handled by stripNul at the query boundary below.
 function jsonb(v: unknown): string {
-  return JSON.stringify(v, (_k, val) => (typeof val === 'string' ? val.replace(/\u0000/g, '') : val));
+  return JSON.stringify(v, (_k, val) => (typeof val === 'string' ? val.replace(/\u0000/g, '').replace(/\p{Surrogate}/gu, '\ufffd') : val));
 }
 
 /** Strip raw NUL from string query params so text columns (name/email/…) can't 500. */

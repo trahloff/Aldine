@@ -290,6 +290,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   or which key to press.
 - A right click in the PDF no longer makes **Comment** forget the words you
   selected there.
+- On PostgreSQL, a comment near an emoji is saved. Where the text kept around
+  the comment ended in the middle of the emoji, the database refused it.
 - **Show**, after you add a comment or a suggestion with the sidebar closed,
   goes to the new thread and marks it, instead of opening the top of the list.
 - An assistant's edit above the part you are reading no longer moves the text

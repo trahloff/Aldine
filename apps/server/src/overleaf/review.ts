@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import { CONTEXT, hashText, locator, type Anchor } from '../anchors.js';
-import { MAX_COMMENT_TEXT, MAX_QUOTE } from '../comments.js';
+import { MAX_COMMENT_TEXT, MAX_QUOTE, capped } from '../comments.js';
 import type { Comment, Reply, Tracked } from '../db/types.js';
+import { firstOf } from '../util.js';
 import type { BsonDoc } from './bson.js';
 import { breathe } from './pause.js';
 import { iso, str, type Room, type SourceDoc } from './source.js';
@@ -49,7 +50,7 @@ function anchorsOf(text: string, time: { left: number }): AnchorOf {
       twin: 1, textHash: hash ??= hashText(text),
     };
     time.left -= performance.now() - began;
-    return a.quote.length > MAX_QUOTE ? { ...a, quote: a.quote.slice(0, MAX_QUOTE), quoteHash: hashText(a.quote) } : a;
+    return capped(a);
   };
 }
 /** For counting: only the offsets. */
@@ -83,7 +84,7 @@ export async function review(source: string, projectId: string, branch: string, 
     const [first, ...rest] = r.messages;
     const cut = (m: { content: string }) => {
       if (m.content.length > MAX_COMMENT_TEXT) out.kept.push({ what: 'A comment in full', why: `A comment here holds at most ${MAX_COMMENT_TEXT} characters; it was cut there.`, file, text: m.content });
-      return m.content.slice(0, MAX_COMMENT_TEXT);
+      return firstOf(m.content, MAX_COMMENT_TEXT);
     };
     if (rest.length > MAX_REPLIES) out.kept.push({ what: `${rest.length - MAX_REPLIES} replies`, why: `A thread here holds at most ${MAX_REPLIES} replies.`, file, data: rest.slice(MAX_REPLIES) });
     const replies = rest.slice(0, MAX_REPLIES).map((m): Reply => ({ ...by(m.userId), body: cut(m), createdAt: m.at, ...(m.editedAt ? { editedAt: m.editedAt } : {}) }));
@@ -115,7 +116,7 @@ export async function review(source: string, projectId: string, branch: string, 
       let place = quote && text.startsWith(quote, from) ? from : -1;
       if (quote && place < 0) { const only = text.indexOf(quote); if (only >= 0 && text.indexOf(quote, only + 1) < 0) place = only; }
       if (place < 0) out.counts.unplaced++;
-      out.threads.push(discussion(room, path, place < 0 ? { from: Math.min(from, text.length), to: Math.min(from, text.length) + quote.length, quote: quote.slice(0, MAX_QUOTE) } : anchor(place, place + quote.length)));
+      out.threads.push(discussion(room, path, place < 0 ? { from: Math.min(from, text.length), to: Math.min(from, text.length) + quote.length, quote: firstOf(quote, MAX_QUOTE) } : anchor(place, place + quote.length)));
     }
     await tracked(doc, path, text, at, anchor);
   }

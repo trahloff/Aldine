@@ -485,7 +485,11 @@ export class Mover {
       const fresh = p.labels.filter((l) => !s.labels.includes(l.id));
       const late = fresh.filter((l) => l.version <= s.version);
       if (late.length) p.notes.push({ kind: 'missing', text: `${late.map((l) => `“${l.text}”`).join(', ')}: put on an older version in Overleaf after the first run. The label is not in Aldine; add it there by hand.` });
-      history = await writeHistory(this.source, p, people, writer, { after: s.version, labels: fresh.filter((l) => l.version > s.version), takenTags, continues: true });
+      // Versions at the end of the last run that changed no file are in no commit yet; the next one names them. Where some were unread, the count goes on from the last one.
+      const named = s.history.unread ? null : /^Overleaf-versions: \d+-(\d+)$/m.exec(await git(dir, ['log', '-1', '--format=%B', s.head]));
+      const after = Math.min(s.version, named ? Number(named[1]) : s.version);
+      history = await writeHistory(this.source, p, people, writer, { after, labels: fresh.filter((l) => l.version > s.version), takenTags, continues: true });
+      history.changes -= s.version - after; // the last run counted these
       await writer.finish();
     } catch (err) { await writer.abandon(); throw err; }
     if (!writer.commits) return { head: s.head, files: writer.files, history };

@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, eq } from './assert.mjs';
-import { FakeOverleaf } from './overleaf-fixture.mjs';
+import { FakeOverleaf, newOid } from './overleaf-fixture.mjs';
 import { unzip } from '../src/unzip.ts';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-overleaf-back-')));
@@ -31,6 +31,7 @@ const thread = o.thread(work.id, [[ben, 'Is this right?', '2023-05-01T10:00:00.0
 work.doc('thesis.tex').ranges = { comments: [{ id: thread.thread_id, op: { c: 'Hello', p: DOC.indexOf('Hello'), t: thread.thread_id } }], changes: [{ id: 'c1', op: { d: 'gone ', p: DOC.indexOf('Hello') }, metadata: { user_id: ada, ts: new Date('2023-05-01T12:00:00Z') } }] };
 const bens = o.project(ben, 'Same', { docs: { 'main.tex': 'x' } });
 o.project(ben, '论'.repeat(200), { docs: { 'main.tex': 'x' } }); // more bytes than a file name may have
+o.db.projectInvites.push({ _id: newOid(), email: 'cleo@example.org', projectId: work.project._id, sendingUserId: work.project.owner_ref, privileges: 'readOnly', createdAt: new Date(), expires: new Date(Date.now() + 864e5) });
 o.dump();
 eq(run('overleaf-import', 'move', '--from', o.dir).code, 0, 'moved');
 
@@ -65,8 +66,8 @@ if (spawnSync('unzip', ['-v']).status === 0) eq(spawnSync('unzip', ['-t', path.j
 
 const csv = (f) => fs.readFileSync(path.join(top, f), 'utf8');
 const row = csv('projects.csv').split('\r\n').find((l) => l.includes('Paper: one/two'));
-check(row.includes('Set the main document to thesis.tex; Overleaf takes a.tex.') && row.includes('Set the compiler to XeLaTeX.') && row.includes('ben@example.org (edit)') && row.includes(work.id), `what to set by hand: ${row}`);
-for (const s of ['1 file that Overleaf leaves out of an upload: refs.bbl', '2 file names that Overleaf refuses:', '1 text file that Overleaf does not open in its editor: emoji.tex', '1 text file that is not UTF-8: latin.tex', '1 comment', '1 open tracked change', '1 person']) check(csv('stays-behind.csv').includes(s), `${s} in ${csv('stays-behind.csv')}`);
+check(row.includes('Set the main document to thesis.tex; Overleaf takes a.tex.') && row.includes('Set the compiler to XeLaTeX.') && row.includes('ben@example.org (edit); cleo@example.org (view, invited)') && row.includes(work.id), `what to set by hand: ${row}`);
+for (const s of ['1 file that Overleaf leaves out of an upload: refs.bbl', '2 file names that Overleaf refuses:', '1 text file that Overleaf does not open in its editor: emoji.tex', '1 text file that is not UTF-8: latin.tex', '1 comment', '1 open tracked change', '1 person, 0 links, 1 open invitation']) check(csv('stays-behind.csv').includes(s), `${s} in ${csv('stays-behind.csv')}`);
 check(/"thesis\.tex","3","Hello","Ben Bitdiddle","2023-05-01T10:00:00\.000Z","comment","open","Is this right\?"/.test(csv('comments.csv')) && csv('comments.csv').includes('"reply","open","Yes."'), `the comments to read: ${csv('comments.csv')}`);
 
 eq(run('overleaf-export', '--to', out, '--owner', 'Ben@example.org').out.split(' ')[0], '2', 'one person\'s projects only');

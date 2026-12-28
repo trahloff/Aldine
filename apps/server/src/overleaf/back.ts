@@ -122,7 +122,8 @@ export async function back(o: BackOptions): Promise<BackResult> {
       taken.add(`${folder}/${name}`.toLowerCase());
       const to = z.files ? path.join(folder, `${name}.zip`) : '';
       if (to) { fs.mkdirSync(path.join(o.to, folder), { recursive: true }); fs.renameSync(path.join(o.to, 'tmp.zip'), path.join(o.to, to)); }
-      await others(m, left);
+      const invited = (await db().listProjectInvitations(m.id)).filter((i) => i.status === 'pending' && Date.parse(i.expiresAt) > Date.now() && !m.share?.collaborators.includes(i.to));
+      await others(m, left, invited.length);
       const comments = await withPlaces(m.id, await db().loadComments(m.id));
       talk(comments, left);
       for (const c of comments) {
@@ -133,7 +134,7 @@ export async function back(o: BackOptions): Promise<BackResult> {
             x === c && c.suggestion !== undefined ? `${c.body} → ${c.suggestion || '(delete)'}` : x.body, m.id]);
         }
       }
-      const share = (m.share?.collaborators ?? []).map((e) => `${e} (${m.share?.roles?.[e] ?? 'edit'})`);
+      const share = (m.share?.collaborators ?? []).map((e) => `${e} (${m.share?.roles?.[e] ?? 'edit'})`).concat(invited.map((i) => `${i.to} (${m.share?.roles?.[i.to] ?? 'edit'}, invited)`));
       rows.push([who, m.name, to, kind, (z.bytes / 1e6).toFixed(1), z.files, m.rootFile, COMPILER[m.engine ?? 'pdf'] ?? m.engine, share.join('; '), z.check.join(' '), s?.overleafId ?? '', m.id]);
       result.projects++;
       if (kind !== 'no') result.changed++;
@@ -202,7 +203,7 @@ async function zipOf(m: ProjectMeta, s: ProjectState | undefined, to: string, le
 }
 
 /** What git and the project's record hold besides the files. */
-async function others(m: ProjectMeta, left: Behind[]): Promise<void> {
+async function others(m: ProjectMeta, left: Behind[], invited: number): Promise<void> {
   const dir = branchDir(m.id, 'main');
   const lines = async (...args: string[]) => (await git(dir, args)).split('\n').filter(Boolean);
   const versions = Number((await git(dir, ['rev-list', '--count', 'main']).catch(() => '0')).trim());
@@ -213,7 +214,7 @@ async function others(m: ProjectMeta, left: Behind[]): Promise<void> {
   if (branches.length) left.push([`${count(branches.length, 'branch', 'branches')}: ${clip(branches.join(', '), 300)}`, 'The ZIP has main. Merge what you need first.']);
   const people = m.share?.collaborators.length ?? 0;
   const links = m.share?.links?.length ?? 0;
-  if (people || links) left.push([`Who may open it: ${count(people, 'person', 'people')}, ${count(links, 'link')}`, 'Share the project again in Overleaf. projects.csv has the addresses.']);
+  if (people || links || invited) left.push([`Who may open it: ${count(people, 'person', 'people')}, ${count(links, 'link')}${invited ? `, ${count(invited, 'open invitation')}` : ''}`, 'Share the project again in Overleaf. projects.csv has the addresses.']);
 }
 
 function talk(list: Comment[], left: Behind[]): void {

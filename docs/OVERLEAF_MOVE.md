@@ -71,7 +71,9 @@ docker compose run --rm --no-deps -v /srv/overleaf-back:/out app \
 It changes nothing in Aldine. Stopping Aldine first makes sure that the last
 seconds of typing are in the files; `docker compose start app` starts it again.
 
-| In the folder | What it is |
+Each run makes a folder of its own there, `overleaf-back-<time>`.
+
+| In that folder | What it is |
 |---|---|
 | `changed/<owner>/` | Projects that somebody changed or made in Aldine. Each owner uploads theirs. They become new projects beside the old ones. |
 | `unchanged/<owner>/` | Projects whose files are as they came. The old Overleaf still has them, with their history and comments. |

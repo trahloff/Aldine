@@ -313,6 +313,26 @@ for (const worked of [false, true]) {
   check(/1 did not change/.test(L.run('move').out), `${what}: and once`);
 }
 
+// ---- a version without a change at the end of one run is named by the next one ----
+{
+  const L = lab('empty-end');
+  const [a, b] = [L.o.user('ada@example.org', 'Ada', 'X'), L.o.user('ben@example.org', 'Ben', 'Y')];
+  const P = L.o.project(a, 'Paper', { docs: { 'main.tex': 'one' } });
+  const file = (content) => ({ pathname: 'main.tex', file: { hash: L.o.blob(P.id, content) } });
+  const changes = [
+    { operations: [file('one')], timestamp: when(1), authors: [], v2Authors: [a] },
+    { operations: [], timestamp: when(2), authors: [], v2Authors: [b] },
+  ];
+  L.o.chunk(P.id, 0, {}, changes);
+  L.o.dump();
+  eq([L.run('move').code, L.state(P.id).history.changes], [0, 2], 'the first run ends in a version that changes nothing');
+  L.o.chunk(P.id, 0, {}, [...changes, { operations: [file('one two')], timestamp: when(3), authors: [], v2Authors: [a] }]);
+  P.doc('main.tex').lines = ['one two'];
+  L.o.dump();
+  eq([L.run('move').code, L.state(P.id).history.changes], [0, 3], 'each version is counted once');
+  eq(git(L.dir(P.id), 'log', '--reverse', '--format=%(trailers:unfold)').split('\n').filter(Boolean), ['Overleaf-versions: 1-1', 'Overleaf-versions: 2-3', 'Co-authored-by: Ben Y <ben.y@aldine.local>'], 'the later run names it, with its author');
+}
+
 // ---- a run that waited for another one takes the accounts that one made ----
 {
   const L = lab('waited');
@@ -355,8 +375,18 @@ for (const kind of ['sqlite', 'json', ...(pgUrl ? ['postgres'] : [])]) {
   const [a, b, c, d] = ['ada', 'ben', 'cyd', 'dan'].map((n) => L.o.user(`${n}@example.org`, n, 'X'));
   const P = L.o.project(a, 'Secret', { docs: { 'main.tex': 'x' }, more: { collaberator_refs: [oid(b), oid(c)], publicAccesLevel: 'tokenBased', tokens: { readAndWrite: '1234567890abcdef' }, tokenAccessReadAndWrite_refs: [oid(d)] } });
   const Q = L.o.project(a, 'Deleted later', { docs: { 'main.tex': 'x' } });
+  // What is kept of the text around a comment ends in the middle of an emoji, and so do the kept start of a long one and a long name.
+  const words = `😀${'a'.repeat(398)} here ${'b'.repeat(398)}😀 ${'c'.repeat(1998)}😀 end`;
+  const T = [1, 2].map((n) => L.o.thread(P.id, [[a, `Note ${n}`, when(n)]]));
+  const E = L.o.project(a, `${'n'.repeat(199)}😀`, { docs: { 'main.tex': words } });
+  for (const [k, [p, s]] of [[words.indexOf('here'), 'here'], [words.indexOf(' ccc'), words.slice(words.indexOf(' ccc'))]].entries()) {
+    L.o.db.rooms.find((x) => x._id === T[k].room).project_id = oid(E.id);
+    (E.doc('main.tex').ranges ??= { comments: [] }).comments.push({ id: T[k].thread_id, op: { c: s, p, t: T[k].thread_id } });
+  }
   L.o.dump();
-  eq(move().code, 0, `${kind}: the trial run`);
+  const trial = move();
+  eq(trial.code, 0, `${kind}: the trial run: ${trial.all}`);
+  eq(L.ask(`const { withPlaces } = await import(${src('commentPlaces.ts')}); const id = '${L.state(E.id).id}'; return (await withPlaces(id, await db().loadComments(id))).map((c) => [c.body, c.at?.line ?? c.lost ?? 'nowhere']).sort()`), [['Note 1', 1], ['Note 2', 1]], `${kind}: comments beside an emoji stand where they stood`);
   L.o.db.users = L.o.db.users.filter((u) => { if (u._id.hex !== b && u._id.hex !== d) return true; L.o.db.deletedUsers.push({ _id: newOid(), deleterData: { deletedUserId: u._id }, user: u }); return false; });
   L.o.db.users.find((u) => u._id.hex === c).suspended = true;
   P.project.collaberator_refs = [oid(c)];

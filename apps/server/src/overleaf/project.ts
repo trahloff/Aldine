@@ -1,7 +1,7 @@
 import { authorEmail, commitSafeName } from '../gitops.js';
 import { cleanTag, normalizeTags, TAG_MAX_LENGTH, TAGS_MAX_PER_PROJECT } from '../projecttags.js';
 import { isEmailAddress } from '../invites.js';
-import { cleanCommitMessage, invalidRootFile } from '../util.js';
+import { cleanCommitMessage, firstOf, invalidRootFile } from '../util.js';
 import { MAX_LINK_MEMBERS } from '../sharelinks.js';
 import type { ProjectMeta, ShareRole } from '../db/types.js';
 import type { BsonDoc } from './bson.js';
@@ -51,7 +51,7 @@ export interface Project {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const cleanName = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+const cleanName = (s: string) => firstOf(s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim(), 200);
 const ROLE: Record<string, ShareRole> = { readAndWrite: 'edit', readOnly: 'view', review: 'review' };
 /** A Mongo id begins with the second it was made in. */
 export const objectIdTime = (id: string) => new Date(parseInt(id.slice(0, 8), 16) * 1000).toISOString();
