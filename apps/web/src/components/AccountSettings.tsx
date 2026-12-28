@@ -780,10 +780,12 @@ function DeleteAccountView({ onCancel, onBusy }: { onCancel(): void; onBusy(busy
         </SettingsGroup>
       )}
       {shared.length > 0 && (
-        <SettingsGroup title="People lose access to these" testId="account-delete-shared" footer="Nobody in them can edit. To let one go on, give someone edit rights first, or export your data.">
+        <SettingsGroup title="People lose access to these" testId="account-delete-shared" footer={shared.some((p) => p.trashed)
+          ? 'To let one go on, restore it from the trash and make sure someone else can edit it, or export your data.'
+          : 'Nobody in them can edit. To let one go on, give someone edit rights first, or export your data.'}>
           {shared.map((p) => (
             <SettingsRow key={p.id} testId={`account-delete-shared-${p.id}`} label={p.name}>
-              <span className="settings-row__value">{peopleCount(p.others)}</span>
+              <span className="settings-row__value">{p.trashed ? 'In your trash, ' : ''}{peopleCount(p.others)}</span>
             </SettingsRow>
           ))}
         </SettingsGroup>

@@ -99,6 +99,12 @@ test('a project shared with a co-author who can edit goes on with them when its 
   const { invitations } = await (await ada.page.request.post(`/api/projects/${shared.id}/invitations`, { data: { to: ben.email } })).json();
   expect((await ben.page.request.post(`/api/invitations/${invitations[0].id}/accept`, { data: {} })).ok()).toBeTruthy();
 
+  // in the trash it is deleted although Ben could edit it, and the page says how to keep it
+  const binned = await (await ada.page.request.post('/api/projects', { data: { name: 'Binned Paper' } })).json();
+  const offer = await (await ada.page.request.post(`/api/projects/${binned.id}/invitations`, { data: { to: ben.email } })).json();
+  expect((await ben.page.request.post(`/api/invitations/${offer.invitations[0].id}/accept`, { data: {} })).ok()).toBeTruthy();
+  expect((await ada.page.request.delete(`/api/projects/${binned.id}`)).ok()).toBeTruthy();
+
   await ada.page.getByTestId('account-menu').click();
   await ada.page.getByTestId('user-name').click();
   const settings = ada.page.getByTestId('account-settings');
@@ -107,8 +113,10 @@ test('a project shared with a co-author who can edit goes on with them when its 
   const dialog = ada.page.getByTestId('account-delete-dialog');
   await expect(dialog.getByTestId(`account-delete-kept-${shared.id}`)).toContainText('Joint Paper');
   await expect(dialog.getByTestId(`account-delete-kept-${shared.id}`)).toContainText('Ben Stays becomes the owner');
-  await expect(dialog.getByTestId('account-delete-projects')).toHaveText('Your other 1 project is deleted for good, with its history.');
-  await expect(dialog.getByTestId('account-delete-shared')).toHaveCount(0);
+  await expect(dialog.getByTestId('account-delete-projects')).toHaveText('Your other 1 project and the 1 project in your trash are deleted for good, with their history.');
+  await expect(dialog.getByTestId(`account-delete-shared-${binned.id}`)).toContainText('In your trash, 1 other person');
+  await expect(dialog.getByTestId('account-delete-shared')).toContainText('restore it from the trash');
+  await expect(dialog.getByTestId('account-delete-shared')).not.toContainText('Nobody in them can edit');
 
   // what the page shows is what happens: a change in between asks for another look
   await ada.page.request.put(`/api/projects/${shared.id}/collaborators/${encodeURIComponent(ben.email)}`, { data: { role: 'review' } });
