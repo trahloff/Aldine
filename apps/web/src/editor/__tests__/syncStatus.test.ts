@@ -219,6 +219,19 @@ describe('a server that cannot write to its disk', () => {
     r.w.dispose(); r.stored.dispose();
     for (const p of ['', 'null', '{}', '{"type":"x","stored":false}', '{"type":"aldine-stored"}']) expect(readStored(p)).toBe(null);
   });
+  it('stays for someone who can only read by now and typed before, until it is stored', () => {
+    const { doc, w, auth, provider, says, stored } = setup();
+    doc.getText('content').insert(0, 'mine'); provider.ack(); says(false);
+    provider.drop(4205); provider.authorizedScope = 'readonly'; auth();
+    expect(w.current().unstored).toBe(true);
+    provider.link(); provider.ack(); says(false);
+    expect(syncLabel(w.current(), true).text).toBe('Not saved');
+    says(true);
+    expect(w.current()).toMatchObject({ unstored: false, pending: false });
+    says(false); // the text of others, from here on
+    expect(w.current().unstored).toBe(false);
+    w.dispose(); stored.dispose();
+  });
   it('lets go when disposed', () => {
     const { w, win, says, stored, provider } = setup();
     says(false);

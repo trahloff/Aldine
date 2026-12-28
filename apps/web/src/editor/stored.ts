@@ -97,8 +97,8 @@ export function watchStored(provider: StoredProvider, ydoc: DocLike): Stored {
     if (atRisk()) atRiskDocs.add(me); else atRiskDocs.delete(me);
     for (const fn of [...listeners, ...anyListeners]) fn();
   };
-  // Nothing of someone who can only read waits to be saved.
-  const reader = () => provider.authorizedScope === 'readonly';
+  // Nothing of someone who can only read waits to be saved, unless they typed it before they lost the right to.
+  const reader = () => provider.authorizedScope === 'readonly' && !pending();
   const answered = () => { storedTo = Math.max(storedTo, asked ?? 0); asked = null; };
   const wait = () => { clearTimeout(hold); if (!answers) hold = setTimeout(silent, UNSTORED_HOLD_MS); };
   // Only once the server has confirmed what this tab sent it: the answer is about that text.

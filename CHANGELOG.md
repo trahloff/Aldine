@@ -220,6 +220,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- **Not saved** stays when the server's disk is full and you lose the right to
+  edit at the same moment. It went away although your last edits were only in
+  the server's memory.
 - On a phone, press **Maybe not saved** or **Not saved** in the line over the
   text to read what happened and what to do. The explanation was only in a tip
   that a phone does not show.

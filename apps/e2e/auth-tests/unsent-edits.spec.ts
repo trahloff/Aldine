@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { test, expect } from '../fixtures';
 import type { Browser, Page } from '@playwright/test';
 
@@ -478,4 +479,41 @@ for (const [role, ip] of [['view', 123], ['review', 125]] as const) test(`undo d
     await expect.poll(s.main, { timeout: 40_000 }).toBe('BACK First line.\nBEN-OFFLINE ');
     expect(await shown()).toEqual(['BACK First line.', 'BEN-OFFLINE ']);
   } finally { await s.done(); }
+});
+
+test('the disk is full and the author may only read by now: the edits stay "Not saved" until they are stored, and offline nothing is promised', async ({ browser }) => {
+  test.skip(!!process.env.ALDINE_AUTH_URL, 'needs the folders of the server this suite starts');
+  test.skip(process.getuid?.() === 0, 'root may write everywhere');
+  const root = path.join(__dirname, '..', '..', '..');
+  const s = await benWaiting(browser, 155, false);
+  const p = s.ben.page;
+  const status = p.getByTestId('sync-status');
+  const file = path.join(root, '.data-auth', 'projects', s.id, 'main.tex');
+  const writable = (yes: boolean) => {
+    const pending = path.join(root, '.data-auth', '.pending-writes');
+    fs.mkdirSync(pending, { recursive: true });
+    for (const dir of [pending, path.join(root, '.secrets-auth', 'yjs')]) fs.chmodSync(dir, yes ? 0o755 : 0o555);
+    fs.chmodSync(file, yes ? 0o644 : 0o444);
+  };
+  try {
+    await s.online();
+    await expect.poll(s.main, { timeout: 40_000 }).toBe('First line.\nBEN-OFFLINE ');
+    await expect(status).toHaveText('Saved');
+    writable(false);
+    await p.locator('.cm-content').click();
+    await p.keyboard.type('IN-MEMORY ');
+    await expect(status).toHaveText('Not saved', { timeout: 40_000 });
+    expect((await role(s, 'view')).ok()).toBeTruthy();
+    await expect(p.locator('.cm-content')).toHaveAttribute('aria-readonly', 'true', { timeout: 40_000 });
+    await p.waitForTimeout(3000); // the new connection has asked by now
+    await expect(status).toHaveText('Not saved');
+    expect(await closeAsks(p)).toBe(true);
+    expect(fs.readFileSync(file, 'utf8')).not.toContain('IN-MEMORY');
+    writable(true);
+    await expect(status).toHaveCount(0, { timeout: 40_000 });
+    expect(fs.readFileSync(file, 'utf8')).toContain('IN-MEMORY');
+    await s.cut();
+    await expect(status).toHaveText('Offline');
+    await expect(status).toHaveAttribute('data-tip', 'Changes by others show here once the connection is back.');
+  } finally { writable(true); await s.done(); }
 });
