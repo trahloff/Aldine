@@ -15,6 +15,10 @@ services:
     environment:
       ALDINE_RUNNER_SOCKET: /run/aldine-runner/runner.sock
       ALDINE_RUNNER_USERS: ${ALDINE_RUNNER_USERS:-}
+      # Seconds per run (blank = 120), runs in a row (30), runs that come back per minute (3).
+      ALDINE_RUNNER_TIMEOUT_S: ${ALDINE_RUNNER_TIMEOUT_S:-}
+      RL_RUNNER_BURST: ${RL_RUNNER_BURST:-}
+      RL_RUNNER_REFILL_PER_MIN: ${RL_RUNNER_REFILL_PER_MIN:-}
     volumes:
       - aldine-runner-socket:/run/aldine-runner
 

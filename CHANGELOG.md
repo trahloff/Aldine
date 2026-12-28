@@ -173,6 +173,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   because a command builds a path, the dialog gives the reason, names the path
   and its line, and offers the ZIP with folders. The box starts empty, since arXiv accepts
   folders. Assistants use `flat` in `export_submission`.
+- `ALDINE_ACCESSIBILITY_URL` links your accessibility statement beside the
+  privacy policy, legal notice and terms. Public bodies in the EU have to
+  publish one.
 
 ### Changed
 - Someone who can view or review a project, and not edit it, starts on the PDF
@@ -247,6 +250,23 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   name. It said that the file is not in the project. A link to a deleted file
   says who deleted it, and no longer opens another file of the same name in a
   different folder.
+- `\bibliography{./refs}`, `\bibliographystyle{./bst/style}` and names that
+  begin with `../` work: BibTeX looked for them in the output folder, so the
+  references stayed "?".
+- **Typeset with XeLaTeX and a font that has these characters** changed only
+  the engine when the main file was not open and had to load first. It now
+  changes the preamble too.
+- Settings in `.env` that `deploy/docker-compose.full.yml` dropped without a
+  word now reach the server: every setting `deploy/README.md` and `docs/` offer
+  for `.env`, about 60 more than before. Among them are `ALDINE_ADMIN_EMAILS`,
+  `ALDINE_TRASH_DAYS`, `OIDC_LOGOUT`, `ALDINE_REFERENCE_CHECK`,
+  `ALDINE_AVATARS`, `ALDINE_ALLOWED_ORIGINS`, `ALDINE_PRIVATE_GIT_HOSTS`,
+  `ALDINE_SUPPORT`, the quotas and the rate limits. **Look through your `.env`
+  before you update:** a line that did nothing until now takes effect. One needs
+  care: with `ALDINE_ATTESTATION_SECRET`, marks and sign-offs made without it
+  stop counting, so take the line out if you want to keep them. The runner's
+  overlay passes on its limits too, and a test keeps the docs, the code and the
+  compose files together.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
 - The note over the PDF no longer tells a guest that it is being typeset again
@@ -807,6 +827,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   it stays out of history, new branches and the ZIP download.
 - A tooltip also appears when you scroll and stop with the pointer on a button
   or a cut-off name. Before, you had to move the pointer away and back.
+- Comments, strings, links and references are easier to read on a line with a
+  typeset error or warning; in the dark theme their contrast was below 4.5:1.
+- The shortcut on the chosen row of the command palette has enough contrast.
+- The command in **Connect Claude** can be scrolled with the keyboard in every
+  browser.
+- For screen readers: the project's name is the heading of the editor's page,
+  and **Skip to PDF** leads to the PDF.
+- For screen readers: **New project** no longer adds a second page header and
+  footer.
+- At 400 % zoom, and in a very low window, an open list of problems no longer
+  takes all the room from the text: the page scrolls instead.
 
 ## [1.28.1] — 2026-12-22
 
