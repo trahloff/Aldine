@@ -391,8 +391,8 @@ export async function registerAdminRoutes(app: FastifyInstance, reqUser: (req: F
       if (typeof body.confirm !== 'string' || body.confirm.trim().toLowerCase() !== expected.trim().toLowerCase()) {
         return reply.code(400).send({ error: `Type ${expected} to confirm.` });
       }
-      if (body.projects !== 'transfer' && body.projects !== 'trash') {
-        return reply.code(400).send({ error: 'Choose what happens to the projects: give them to another account, or move them to the trash.' });
+      if (body.projects !== 'transfer' && body.projects !== 'coauthors' && body.projects !== 'trash') {
+        return reply.code(400).send({ error: 'Choose what happens to the projects: give them to another account, give shared ones to a co-author, or move them to the trash.' });
       }
       let heir: User | null = null;
       if (body.projects === 'transfer') {
@@ -400,8 +400,8 @@ export async function registerAdminRoutes(app: FastifyInstance, reqUser: (req: F
         if (!heir || heir.id === t.user.id) return reply.code(400).send({ error: 'Choose another account to give the projects to.' });
         if (heir.disabledAt) return reply.code(400).send({ error: `${heir.email ?? heir.name} is disabled. Enable it first, or choose another account.` });
       }
-      const { transferred, trashed, sharesRemoved } = await removeAccount(t.user, heir ? { transferTo: heir } : 'trash');
-      const where = heir ? `${count(transferred, 'project')} to ${who(heir)}` : `${count(trashed, 'project')} to the trash`;
+      const { transferred, trashed, sharesRemoved } = await removeAccount(t.user, heir ? { transferTo: heir } : 'trash', body.projects === 'coauthors');
+      const where = heir ? `${count(transferred, 'project')} to ${who(heir)}` : `${body.projects === 'coauthors' ? `${count(transferred, 'project')} to co-authors, ` : ''}${count(trashed, 'project')} to the trash`;
       audit(t.actor, 'deleted', t.user, `${where}, taken off ${count(sharesRemoved, 'share list')}`);
       return { ok: true, transferred, trashed, sharesRemoved };
     });

@@ -175,6 +175,14 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   folders. Assistants use `flat` in `export_submission`.
 
 ### Changed
+- Deleting your account no longer deletes what you wrote with others. A project
+  that someone else can edit goes on, and the first person on its share list
+  who can edit becomes the owner, or whoever came in first through a link that
+  allows editing. **Delete account** shows the new owner of each project
+  before you confirm, and the new owner gets an email. Projects nobody else can
+  edit, and those in your trash, are deleted as before. Administrators can
+  choose the same for an account they delete
+  ([deploy/README.md](deploy/README.md#what-people-do-themselves)).
 - Someone who can view or review a project, and not edit it, starts on the PDF
   instead of the LaTeX source, on a computer and on a phone. Without a PDF they
   start on the text as **Visual** shows it. **Show the text**, the layout
@@ -220,6 +228,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- Answered invitations no longer keep the email address of a deleted account.
+  Those left by earlier deletions are dropped at the next start.
 - While the typesetting service does not answer, the last PDF stays on screen,
   with a note that it is out of date and **Try again**. It went away.
 - The note over the PDF no longer tells a guest that it is being typeset again

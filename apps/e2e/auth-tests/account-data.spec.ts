@@ -73,3 +73,59 @@ test('a person exports their data and deletes their own account (#125)', async (
   await expect(page.getByTestId('auth-error')).toContainText('Incorrect email or password');
   await ctx.close();
 });
+
+test('a project shared with a co-author who can edit goes on with them when its owner deletes the account', async ({ browser }) => {
+  const person = async (name: string, ip: string) => {
+    const ctx = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': ip } });
+    const page = await ctx.newPage();
+    const email = uniq();
+    await page.goto('/');
+    await page.getByTestId('auth-switch').click();
+    await page.getByTestId('auth-name').fill(name);
+    await page.getByTestId('auth-email').fill(email);
+    await page.getByTestId('auth-password').fill('password123');
+    await page.getByTestId('auth-submit').click();
+    await expect(page.getByTestId('new-project')).toBeVisible({ timeout: 15_000 });
+    const { link } = await (await page.request.get(`/api/test/confirmation-link?email=${encodeURIComponent(email)}`)).json();
+    const token = new URL(link, page.url()).searchParams.get('confirm_email');
+    expect((await page.request.post('/api/auth/confirm-email', { data: { token } })).ok()).toBeTruthy();
+    return { ctx, page, email };
+  };
+  const ada = await person('Ada Leaves', '203.0.113.126');
+  const ben = await person('Ben Stays', '203.0.113.127');
+  const shared = await (await ada.page.request.post('/api/projects', { data: { name: 'Joint Paper' } })).json();
+  const own = await (await ada.page.request.post('/api/projects', { data: { name: 'Private Notes' } })).json();
+  await ada.page.request.put(`/api/projects/${shared.id}/file`, { data: { branch: 'main', path: 'notes.tex', content: 'JOINT-WORK\n' } });
+  const { invitations } = await (await ada.page.request.post(`/api/projects/${shared.id}/invitations`, { data: { to: ben.email } })).json();
+  expect((await ben.page.request.post(`/api/invitations/${invitations[0].id}/accept`, { data: {} })).ok()).toBeTruthy();
+
+  await ada.page.getByTestId('account-menu').click();
+  await ada.page.getByTestId('user-name').click();
+  const settings = ada.page.getByTestId('account-settings');
+  await settings.getByTestId('account-tab-data').click();
+  await settings.getByTestId('account-delete').click();
+  const dialog = ada.page.getByTestId('account-delete-dialog');
+  await expect(dialog.getByTestId(`account-delete-kept-${shared.id}`)).toContainText('Joint Paper');
+  await expect(dialog.getByTestId(`account-delete-kept-${shared.id}`)).toContainText('Ben Stays becomes the owner');
+  await expect(dialog.getByTestId('account-delete-projects')).toHaveText('Your other 1 project is deleted for good, with its history.');
+  await expect(dialog.getByTestId('account-delete-shared')).toHaveCount(0);
+
+  // what the page shows is what happens: a change in between asks for another look
+  await ada.page.request.put(`/api/projects/${shared.id}/collaborators/${encodeURIComponent(ben.email)}`, { data: { role: 'review' } });
+  await dialog.getByTestId('account-delete-confirm-input').fill(ada.email);
+  await dialog.getByTestId('account-delete-submit').click();
+  await expect(dialog.getByTestId('account-delete-error')).toContainText('changed since this page was opened');
+  await expect(dialog.getByTestId(`account-delete-shared-${shared.id}`)).toContainText('1 other person');
+  await ada.page.request.put(`/api/projects/${shared.id}/collaborators/${encodeURIComponent(ben.email)}`, { data: { role: 'edit' } });
+  await dialog.getByTestId('account-delete-submit').click();
+  await expect(dialog.getByTestId(`account-delete-kept-${shared.id}`)).toBeVisible();
+  await dialog.getByTestId('account-delete-submit').click();
+  await expect(ada.page.getByTestId('auth-info')).toContainText('The projects you shared with a co-author go on with them');
+
+  const kept = (await (await ben.page.request.get('/api/projects')).json()).find((p: { id: string }) => p.id === shared.id);
+  expect(kept.access).toBe('owner');
+  expect(await (await ben.page.request.get(`/api/projects/${shared.id}/file?branch=main&path=notes.tex`)).text()).toBe('JOINT-WORK\n');
+  expect((await ben.page.request.get(`/api/projects/${own.id}`)).status()).toBe(404);
+  await ada.ctx.close();
+  await ben.ctx.close();
+});

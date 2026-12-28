@@ -29,6 +29,7 @@ import { startTemplatePreviews } from './templatepreviews.js';
 import { logRunnerReadiness } from './runner.js';
 import { originConfigWarnings, upgradeAllowed } from './requestguard.js';
 import { dangerousFlagWarnings, defaultCredentialWarnings } from './deploywarnings.js';
+import { sweepAnsweredInvitations } from './account.js';
 
 // Never let a stray rejection take down the collaboration server.
 process.on('unhandledRejection', (reason) => { console.error('[aldine] unhandledRejection', reason); captureError(reason); });
@@ -130,6 +131,11 @@ setInterval(sweepTrash, 24 * 60 * 60 * 1000).unref();
 const sweepMarks = () => pruneAllMarks().catch((err) => console.error('[aldine] mark sweep failed', err));
 void sweepMarks();
 setInterval(sweepMarks, 24 * 60 * 60 * 1000).unref();
+// Answered invitations go on naming an address after its account is gone.
+const sweepInvitations = () => sweepAnsweredInvitations().then((n) => { if (n) console.log(`[aldine] dropped ${n} answered invitation(s) to addresses without an account`); })
+  .catch((err) => console.error('[aldine] invitation sweep failed', err));
+void sweepInvitations();
+setInterval(sweepInvitations, 24 * 60 * 60 * 1000).unref();
 // Kept doc states of removed files (keptDocs.ts) expire after a day.
 const sweepKept = () => { try { sweepKeptDocs(); sweepMoved(); } catch (err) { console.error('[aldine] kept doc sweep failed', err); } };
 sweepKept();

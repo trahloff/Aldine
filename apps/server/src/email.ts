@@ -1,3 +1,5 @@
+import { clip } from './invites.js';
+
 /**
  * Transactional email (password reset). Three backends, picked by env — the
  * SDK/SMTP libs are optionalDependencies loaded dynamically, so the slim
@@ -132,6 +134,23 @@ export function approvedMail(to: string, instance: string, link: string, support
     subject: 'Your Aldine account is ready',
     text: `Hi there,\n\nAn administrator approved your account on the Aldine server at ${instance}, so it is ready to use. Sign in here:\n${link}\n\nThree first steps:\n\n1. ${steps[0]}\n2. ${steps[1]}\n3. ${feedbackText}`,
     html: `<p>Hi there,</p><p>An administrator approved your account on the Aldine server at ${escapeHtml(instance)}, so it is ready to use. <a href="${escapeHtml(link)}">Sign in here</a>.</p><p>Three first steps:</p><ol><li>${escapeHtml(steps[0])}</li><li>${escapeHtml(steps[1])}</li><li>${feedbackHtml}</li></ol>`,
+  };
+}
+
+/** To the co-author who owns projects now because `from` deleted their
+ *  account. Names are people's own text: clipped to one line, escaped in HTML. */
+export function handedOnMail(to: string, from: string, projects: string[], link: string): Mail {
+  const who = clip(from, 60) || 'The owner';
+  const names = projects.slice(0, 20).map((p) => clip(p, 100) || 'Untitled project');
+  const more = projects.length - names.length;
+  const one = projects.length === 1;
+  const intro = `${who} deleted their account on Aldine. You could edit ${one ? 'this project' : 'these projects'} of theirs, so ${one ? 'it is' : 'they are'} yours now:`;
+  const what = `Everyone else in ${one ? 'it' : 'them'} keeps their access. As the owner you decide who that is, and you can delete ${one ? 'the project' : 'a project'}. A Zotero library or a git repository that ran on the old owner's account has to be connected again with yours.`;
+  return {
+    to,
+    subject: one ? `“${names[0]}” is your project now` : `${projects.length} projects are yours now`,
+    text: `Hi there,\n\n${intro}\n\n${names.map((n) => `- ${n}`).join('\n')}${more ? `\n- and ${more} more` : ''}\n\n${what}\n\nOpen Aldine:\n${link}`,
+    html: `<p>Hi there,</p><p>${escapeHtml(intro)}</p><ul>${names.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}${more ? `<li>and ${more} more</li>` : ''}</ul><p>${escapeHtml(what)}</p><p><a href="${escapeHtml(link)}">Open Aldine</a></p>`,
   };
 }
 

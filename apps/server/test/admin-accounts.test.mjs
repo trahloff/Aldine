@@ -338,7 +338,7 @@ try {
   check((await call('GET', '/api/projects/trash', carol.cookie)).json().some((p) => p.id === binned), 'the trashed one is in Carol\'s trash');
   check((await listed(dan.cookie)).includes(live), 'Dan keeps his access');
   eq((await db().readMeta(franks)).share.collaborators, ['dan@example.org'], 'Erin is off Frank\'s share list');
-  eq(await invitationState(toErin), 'withdrawn', 'an open invitation to her address is withdrawn');
+  eq(await invitationState(toErin), undefined, 'an open invitation to her address is gone');
   eq(await invitationState(erinsInvite), 'withdrawn', 'and so are the ones she made on a project that changed hands');
   eq(await db().getUser(erin.id), null, 'the account is gone');
   eq((await call('GET', '/api/auth/me', erin.cookie)).json().user, null, 'and its session');

@@ -43,7 +43,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
   const [copied, setCopied] = useState<'no' | 'yes' | 'selected'>('no');
   const owned = user.projects + user.trashedProjects;
   const firstMode = owned === 0 ? 'trash' : null;
-  const [mode, setMode] = useState<'transfer' | 'trash' | null>(firstMode);
+  const [mode, setMode] = useState<'transfer' | 'coauthors' | 'trash' | null>(firstMode);
   const [heir, setHeir] = useState('');
   const [typed, setTyped] = useState('');
   const titleId = useId();
@@ -68,7 +68,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
       : null;
   const heirs = accounts.filter((a) => a.id !== user.id && !a.disabledAt);
   const expected = label.trim().toLowerCase();
-  const canDelete = !!mode && (mode === 'trash' || !!heir) && typed.trim().toLowerCase() === expected && !busy;
+  const canDelete = !!mode && (mode !== 'transfer' || !!heir) && typed.trim().toLowerCase() === expected && !busy;
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -208,7 +208,7 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
             const count = (n: number) => `${n} ${n === 1 ? 'project' : 'projects'}`;
             const what = mode === 'transfer'
               ? `${to?.email ?? to?.name ?? 'The new owner'} now owns ${count(r.transferred)}`
-              : `${count(r.trashed)} moved to the trash`;
+              : mode === 'coauthors' ? `${count(r.transferred)} went to co-authors, ${count(r.trashed)} to the trash` : `${count(r.trashed)} moved to the trash`;
             onDeleted(`Deleted ${label}. ${what}.`);
           });
         }}
@@ -233,6 +233,10 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
                 {heirs.map((a) => <option key={a.id} value={a.id}>{a.name}{a.email ? ` — ${a.email}` : ''}</option>)}
               </select>
             )}
+            <label>
+              <input type="radio" name="admin-delete-projects" checked={mode === 'coauthors'} onChange={() => setMode('coauthors')} data-testid="admin-delete-coauthors" />
+              <span>Give shared projects to a co-author: the first person on the share list who can edit. Projects without one go to the trash, and the trash purges them on schedule.</span>
+            </label>
             <label>
               <input type="radio" name="admin-delete-projects" checked={mode === 'trash'} onChange={() => setMode('trash')} data-testid="admin-delete-trash" />
               <span>Move them to the trash. With the owner gone nobody can restore them, and the trash purges them on schedule.</span>

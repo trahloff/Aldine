@@ -666,15 +666,16 @@ the action and the account
   its trash included. Give them to another enabled account, yours included,
   which becomes their owner (their Zotero links are removed, since they hold
   the deleted person's key, and their open invitations are withdrawn, since
-  the new owner made none of them). Or move them to the trash, where nobody can
-  restore them and the daily sweep purges them after `ALDINE_TRASH_DAYS`;
-  as when an owner trashes a project, a GitLab repository Aldine created for
-  it is deleted with it. The account comes off every share list that names
-  its ORCID iD or its confirmed address, and open invitations to either are
-  withdrawn (an invite to an address it never confirmed stays, for whoever
-  owns the address), and its sessions, access
-  tokens, connector grants, linked GitHub/GitLab/Gitea connections and
-  project-list state are removed. Its compile seconds stay in the instance
+  the new owner made none of them). Or give the shared ones to a co-author, by
+  the [rule below](#what-people-do-themselves), and the rest to the trash. Or
+  move all of them to the trash, where nobody can restore them and the daily
+  sweep purges them after `ALDINE_TRASH_DAYS`; as when an owner trashes a
+  project, a GitLab repository Aldine created for it is deleted with it. The
+  account comes off every share list that names its ORCID iD or its confirmed
+  address, and invitations to either are deleted, answered ones too (an invite
+  to an address it never confirmed stays, for whoever owns the address), and
+  its sessions, access tokens, connector grants, linked GitHub/GitLab/Gitea
+  connections and project-list state are removed. Its compile seconds stay in the instance
   totals, and comments and commits keep the name they were written under.
   The address is free for a new sign-up afterwards, which inherits nothing.
 
@@ -704,10 +705,23 @@ so a request to export or delete an account never has to go through you:
   every 10 minutes. A branch that cannot be archived is named under
   `incomplete` in `account.json` instead of failing the download.
 - **Delete account** asks them to type their address (an account without
-  one: its name) and lists the projects other people lose access to, with
-  the export one click away. Their projects are deleted at once, history
-  and an Aldine-created GitLab repository included (not moved to the trash:
-  with the owner gone, nobody could restore them). Everything else goes as
+  one: its name) and shows first what happens to each of their projects, with
+  the export one click away:
+  - **A project someone else can edit goes on**, with its history, comments
+    and everyone in it. Its new owner is the first person on the share list
+    with **Can edit** (the list is in the order people joined). If there is
+    none, it is the account that came in first through a share link that
+    still allows editing. People who may only comment or view, guests, and
+    disabled accounts are passed over. The new owner gets an email if the
+    server sends any, links their own Zotero library and git host, and has
+    the project counted in their storage from then on.
+  - **A project nobody else can edit is deleted at once**, history and an
+    Aldine-created GitLab repository included (not moved to the trash: with
+    the owner gone, nobody could restore it). So is what they had in their
+    trash: to have a shared project deleted, they move it there first.
+
+  If someone joins or leaves a project while the page is open, the deletion
+  is refused and the page shows the new outcome. Everything else goes as
   when you delete the account here. A session older than 10 minutes must
   confirm it is them: the password, or for a single sign-on account (and
   everyone under `ALDINE_SSO_ONLY`) a sign-in again at the provider. An
