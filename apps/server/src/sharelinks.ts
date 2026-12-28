@@ -104,6 +104,10 @@ export function linkAccessEnds(meta: ProjectMeta, userId: string, now = Date.now
 /** Does some active link let people in? What `mode: 'link'` said before 1.17. */
 export const anyActiveLink = (meta: ProjectMeta, now = Date.now()) => linksOf(meta).some((l) => linkActive(l, now));
 
+/** Everyone signed in who has the project's address can edit it: link sharing
+ *  from before 1.17, still on. Nobody is recorded as having come in that way. */
+export const editableByAddress = (meta: ProjectMeta, now = Date.now()) => linksOf(meta).some((l) => !l.token && l.role === 'edit' && linkActive(l, now));
+
 /** `links` with the revoked ones beyond MAX_STORED_LINKS dropped, oldest first. */
 export function pruneLinks(links: ShareLink[]): ShareLink[] {
   let extra = links.length - MAX_STORED_LINKS;

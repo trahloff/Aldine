@@ -18,7 +18,7 @@ import { deprovisionProject } from './provision.js';
 import { readAvatar } from './avatars.js';
 import { loadPersonalRepos, personalView } from './templaterepos.js';
 import { isOrcidId, normalizeEntry, recipientKeys } from './invites.js';
-import { isGuestId, linkActive, linksOf, normalizeMeta, rolesOf } from './sharelinks.js';
+import { editableByAddress, isGuestId, linkActive, linksOf, normalizeMeta, rolesOf } from './sharelinks.js';
 import { branchArchive } from './archive.js';
 import { ZipStream } from './zipstream.js';
 import { clientKey, exportGate, exportLimiter, loginLimiter } from './ratelimit.js';
@@ -80,6 +80,12 @@ export async function successorOf(meta: ProjectMeta, not: ReadonlySet<string> = 
     if (u && !u.disabledAt) return u;
   }
   return null;
+}
+
+/** Can people edit the project by its address alone, and nobody takes it over?
+ *  Its removal takes it from people Aldine cannot name, so the summaries say so. */
+export async function lostByAddress(meta: ProjectMeta): Promise<boolean> {
+  return !meta.deletedAt && editableByAddress(meta) && !(await successorOf(meta));
 }
 
 /** What handOn did with a project: `to` owns it now; `nobody` can take it over
@@ -303,8 +309,9 @@ export interface DeletionPreview {
   /** What confirming it is you takes now: nothing (a recent sign-in), the
    *  password, or signing in again. */
   reauth: 'none' | 'password' | 'sign-in';
-  /** `goesTo`: the co-author who becomes the owner; null when the project is deleted. */
-  projects: Array<{ id: string; name: string; trashed: boolean; others: number; goesTo: { name: string } | null }>;
+  /** `goesTo`: the co-author who becomes the owner; null when the project is deleted.
+   *  `byAddress`: it is deleted although anyone signed in who has its address can edit it (`others` cannot count them). */
+  projects: Array<{ id: string; name: string; trashed: boolean; others: number; goesTo: { name: string } | null; byAddress: boolean }>;
   /** Names this outcome. Sent back with the deletion, which is refused when it is not the outcome any more. */
   plan: string;
 }
@@ -321,7 +328,7 @@ export async function deletionPreview(u: auth.PublicUser, sid: string | undefine
   const user = await db().getUser(u.id);
   if (!user) throw new Error('User not found');
   const { plan, projects: planned } = await deletionPlan(u.id);
-  const projects = await Promise.all(planned.map(async ({ meta: m, next }) => ({ id: m.id, name: m.name, trashed: !!m.deletedAt, others: await othersIn(m), goesTo: next ? { name: next.name } : null })));
+  const projects = await Promise.all(planned.map(async ({ meta: m, next }) => ({ id: m.id, name: m.name, trashed: !!m.deletedAt, others: await othersIn(m), goesTo: next ? { name: next.name } : null, byAddress: !next && await lostByAddress(m) })));
   const reauth = (await auth.sessionIsRecent(sid)) ? 'none' : auth.hasPassword(user) && !auth.SSO_ONLY ? 'password' : 'sign-in';
   return { confirm: deleteConfirmation(user), refused: selfDeleteRefusal(u), reauth, projects, plan };
 }

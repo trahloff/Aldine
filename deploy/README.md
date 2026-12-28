@@ -721,11 +721,17 @@ so a request to export or delete an account never has to go through you:
     Aldine-created GitLab repository included (not moved to the trash: with
     the owner gone, nobody could restore it). So is what they had in their
     trash: to have a shared project deleted, they move it there first.
+  - **A project shared before 1.17 through its plain address** may have
+    people who edit it although Aldine records none of them as joined. While
+    that sharing is on and no co-author takes the project over, the page names
+    it and says that it is deleted with the account; inviting someone who can
+    edit keeps it. You see how many there are when you delete an account here.
 
-  If someone joins or leaves a project while the page is open, the deletion
-  is refused and the page shows the new outcome. Everything else goes as
-  when you delete the account here. A session older than 10 minutes must
-  confirm it is them: the password, or for a single sign-on account (and
+  If this outcome changes while the page is open, because the next owner
+  leaves or somebody who can edit joins, say, the deletion is refused and the
+  page shows the new outcome. Someone who joins or leaves without changing it
+  does not stop the deletion. Everything else goes as when you delete the
+  account here. A session older than 10 minutes must confirm it is them: the password, or for a single sign-on account (and
   everyone under `ALDINE_SSO_ONLY`) a sign-in again at the provider. An
   account on `ALDINE_ADMIN_EMAILS` cannot delete itself: remove the address
   from the list and restart first. A disabled account cannot sign in, so it

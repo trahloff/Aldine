@@ -182,6 +182,26 @@ try {
   await removeAccount(await db().getUser(lea.id), 'trash', true);
   eq([(await db().readMeta(halfway)).ownerId, (await db().getInvitation(offered.id)).status], [max.id, 'withdrawn'], 'repeated, it is whole');
 
+  // ---- shared before 1.17 by its plain address: who edits it that way is recorded nowhere ----
+  const [ned, pam, visitor] = [await signUp('Ned'), await signUp('Pam'), await signUp('Visitor')];
+  const byAddress = async (name, extra = {}) => {
+    const id = await project(ned, name);
+    await store.updateMeta(id, (m) => ({ ...m, share: { collaborators: [], mode: 'link', linkRole: 'edit', ...extra } }));
+    return id;
+  };
+  const openStill = await byAddress('Open');
+  await byAddress('Readers', { linkRole: 'view' });
+  await byAddress('Pam has it', { collaborators: [pam.email] });
+  const shut = await byAddress('Turned off');
+  await ok('POST', `/api/projects/${shut}/share`, ned, { mode: 'private' });
+  await ok('DELETE', `/api/projects/${await byAddress('Thrown away')}`, ned);
+  await ok('PUT', `/api/projects/${openStill}/file`, visitor, { path: 'main.tex', content: 'By a visitor\n' });
+  const told = (await preview(ned)).projects;
+  eq(told.filter((x) => x.byAddress).map((x) => [x.name, x.goesTo, x.others]), [['Open', null, 0]], 'the summary marks what people who have the address can edit and nobody takes over');
+  eq(told.find((x) => x.name === 'Pam has it').goesTo.name, 'Pam', 'and guesses no owner');
+  root.cookie = cookieOf(await call('POST', '/api/auth/login', null, { email: root.email, password: 'password123' }));
+  eq((await ok('GET', '/api/admin/users', root)).find((u) => u.id === ned.id).projectsByAddress, 1, 'an administrator sees how many, without their names');
+
   // ---- the administrator's choice ----
   const fay = await signUp('Fay');
   const [shared, own] = [await project(fay, 'Shared'), await project(fay, 'Own')];

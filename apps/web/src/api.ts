@@ -232,6 +232,8 @@ export interface AdminUserRow {
   admin: boolean;
   projects: number;
   trashedProjects: number;
+  /** Of `projects`, those anyone signed in who has the address can edit and no co-author would take over. Absent from older servers. */
+  projectsByAddress?: number;
   compileSecondsThisMonth: number;
   /** What the account's projects occupy, trashed ones included, and its limit (0: none). Absent from older servers. */
   storageBytes?: number;
@@ -573,12 +575,13 @@ export interface ReplaceResult {
  *  nothing more (a recent sign-in), the password, or signing in again;
  *  `projects`: the ones it owns, trashed ones included, with how many other
  *  people are in each and the co-author it goes on with (`goesTo`; null:
- *  deleted); `plan` names that outcome and goes back with the deletion. */
+ *  deleted), and whether it is deleted although anyone who has its address can
+ *  edit it (`byAddress`); `plan` names that outcome and goes back with the deletion. */
 export interface AccountDeletion {
   confirm: string;
   refused: string | null;
   reauth: 'none' | 'password' | 'sign-in';
-  projects: Array<{ id: string; name: string; trashed: boolean; others: number; goesTo: { name: string } | null }>;
+  projects: Array<{ id: string; name: string; trashed: boolean; others: number; goesTo: { name: string } | null; byAddress: boolean }>;
   plan: string;
 }
 

@@ -718,7 +718,8 @@ function DeleteAccountView({ onCancel, onBusy }: { onCancel(): void; onBusy(busy
   const going = info?.projects.filter((p) => !p.goesTo) ?? [];
   const live = going.filter((p) => !p.trashed);
   const trashed = going.filter((p) => p.trashed);
-  const shared = going.filter((p) => p.others > 0);
+  const byAddress = going.filter((p) => p.byAddress);
+  const shared = going.filter((p) => p.others > 0 && !p.byAddress);
   const inTrash = `the ${projectCount(trashed.length)} in your trash`;
   const goingText = kept.length && !live.length ? inTrash.replace('the', 'The')
     : `${kept.length ? 'Your other ' : 'Your '}${projectCount(live.length)}${trashed.length ? ` and ${inTrash}` : ''}`;
@@ -775,6 +776,15 @@ function DeleteAccountView({ onCancel, onBusy }: { onCancel(): void; onBusy(busy
           {kept.map((p) => (
             <SettingsRow key={p.id} testId={`account-delete-kept-${p.id}`} label={p.name}>
               <span className="settings-row__value">{p.goesTo!.name} becomes the owner</span>
+            </SettingsRow>
+          ))}
+        </SettingsGroup>
+      )}
+      {byAddress.length > 0 && (
+        <SettingsGroup title="Anyone who has the address can edit these" testId="account-delete-by-address" footer={`${projectCount(byAddress.length)} can still be edited by anyone signed in who has ${byAddress.length === 1 ? 'its address; it is' : 'their addresses; they are'} deleted with the account. To let one go on, invite someone who can edit it, and wait until they accept.`}>
+          {byAddress.map((p) => (
+            <SettingsRow key={p.id} testId={`account-delete-by-address-${p.id}`} label={p.name}>
+              <span className="settings-row__value">Deleted</span>
             </SettingsRow>
           ))}
         </SettingsGroup>

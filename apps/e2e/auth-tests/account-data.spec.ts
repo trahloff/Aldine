@@ -137,3 +137,23 @@ test('a project shared with a co-author who can edit goes on with them when its 
   await ada.ctx.close();
   await ben.ctx.close();
 });
+
+test('a project anyone who has its address can edit is named before it is deleted with the account', async ({ browser }) => {
+  const ctx = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.128' } });
+  const page = await ctx.newPage();
+  const email = uniq();
+  expect((await page.request.post('/api/auth/register', { data: { email, password: 'password123', name: 'Nora Address' } })).ok()).toBeTruthy();
+  const open = await (await page.request.post('/api/projects', { data: { name: 'Open Paper' } })).json();
+  // link sharing as clients before 1.17 turn it on
+  expect((await page.request.post(`/api/projects/${open.id}/share`, { data: { mode: 'link' } })).ok()).toBeTruthy();
+  await page.goto('/');
+  await page.getByTestId('account-menu').click();
+  await page.getByTestId('user-name').click();
+  await page.getByTestId('account-tab-data').click();
+  await page.getByTestId('account-delete').click();
+  const dialog = page.getByTestId('account-delete-dialog');
+  await expect(dialog.getByTestId(`account-delete-by-address-${open.id}`)).toContainText('Open Paper');
+  await expect(dialog.getByTestId('account-delete-by-address')).toContainText('1 project can still be edited by anyone signed in who has its address; it is deleted with the account.');
+  await expect(dialog.getByTestId('account-delete-shared')).toHaveCount(0);
+  await ctx.close();
+});

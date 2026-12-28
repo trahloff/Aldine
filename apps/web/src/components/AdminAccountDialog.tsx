@@ -241,6 +241,11 @@ export default function AdminAccountDialog({ user, accounts, meId, admins, sends
               <input type="radio" name="admin-delete-projects" checked={mode === 'trash'} onChange={() => setMode('trash')} data-testid="admin-delete-trash" />
               <span>Move them to the trash. With the owner gone nobody can restore them, and the trash purges them on schedule.</span>
             </label>
+            {!!user.projectsByAddress && mode !== 'transfer' && (
+              <p className="modal__sub" data-testid="admin-delete-by-address">
+                {user.projectsByAddress} {user.projectsByAddress === 1 ? 'project' : 'projects'} can still be edited by anyone signed in who has {user.projectsByAddress === 1 ? 'its address, and it has' : 'their addresses, and they have'} no co-author to go to: only giving them to another account keeps {user.projectsByAddress === 1 ? 'it' : 'them'} out of the trash.
+              </p>
+            )}
           </fieldset>
         )}
         <label htmlFor="admin-delete-confirm" className="modal__sub admin-account__type">Type <strong>{label}</strong> to confirm</label>

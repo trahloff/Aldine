@@ -182,7 +182,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that someone else can edit goes on, and the first person on its share list
   who can edit becomes the owner, or whoever came in first through a link that
   allows editing. **Delete account** shows the new owner of each project
-  before you confirm, and the new owner gets an email. Projects nobody else can
+  before you confirm, and names projects that anyone who has their address can
+  still edit. The new owner gets an email. Projects nobody else can
   edit, and those in your trash, are deleted as before. Administrators can
   choose the same for an account they delete
   ([deploy/README.md](deploy/README.md#what-people-do-themselves)).
