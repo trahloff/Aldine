@@ -1520,12 +1520,16 @@ export class RevertOverlapError extends Error {
 
 /** A revert that must be compared with later edits while the server is busy with others. Nothing was changed. */
 export class RevertBusyError extends Error {}
+/** The right to revert was lost while the revert waited. */
+export class RevertDeniedError extends Error { constructor(readonly status: 403 | 404, message: string) { super(message); } }
 
 export interface RevertOptions {
   /** Whose turn a comparison takes, of which each has one at a time. */
   client?: string;
   /** Aborted when the caller left: a revert still waiting is then not carried out. */
   gone?: AbortSignal;
+  /** Asked again after a wait for a turn, which can be long enough to lose the right: throws if so. */
+  stillMay?: () => Promise<void>;
   /** The one of these paths this caller may not change, if any. */
   refuse?: (paths: string[]) => string | null;
   around?: Around;
@@ -1560,9 +1564,9 @@ export async function revertCommits(id: string, branch: string, hashes: string[]
 type RevertResult = { ok: boolean; hash?: string; left?: LeftPlace[] };
 
 /** null: later edits are in git's way and `compare` is not set. Nothing was changed. */
-async function revertHeld(id: string, branch: string, hashes: string[], message: string, author: CommitAuthor | undefined, { refuse, around = plain, partial = false, whole, gone }: RevertOptions, compare: boolean): Promise<RevertResult | null> {
+async function revertHeld(id: string, branch: string, hashes: string[], message: string, author: CommitAuthor | undefined, { refuse, around = plain, partial = false, whole, gone, stillMay }: RevertOptions, compare: boolean): Promise<RevertResult | null> {
   return withRepoLock(id, () => around(async () => {
-    if (compare) gone?.throwIfAborted();
+    if (compare) { gone?.throwIfAborted(); await stillMay?.(); }
     const dir = await ensureWorktree(id, branch);
     const g = git(dir);
     // Only the branch's own history: reverting another branch's commit here
