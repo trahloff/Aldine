@@ -566,15 +566,17 @@ const slowStore = (method, ms = 5) => {
       tokenReq({ grant_type: 'refresh_token', refresh_token: t1.refresh_token, client_id: clientId }, ip),
     ]);
   } finally { restore(); }
-  const statuses = rs.map((r) => r.statusCode).sort();
-  eq(statuses, [200, 400], `two concurrent refreshes of one token: exactly one rotates (got ${rs.map((r) => r.statusCode).join(',')})`);
-  const loser = rs.find((r) => r.statusCode === 400);
-  eq(loser.json().error, 'invalid_grant', 'the losing refresh is invalid_grant');
-  const winner = rs.find((r) => r.statusCode === 200).json();
-  check(!(await mcpAccepts(winner.access_token)), 'the concurrent presentation burned the family — the winner\'s access token is dead too');
+  // The loser burns the family. On Postgres that can land while the winner is
+  // still minting, and then the winner is refused too (the case below pins that).
+  const winners = rs.filter((r) => r.statusCode === 200);
+  check(winners.length <= 1, `two concurrent refreshes of one token: at most one rotates (got ${rs.map((r) => r.statusCode).join(',')})`);
+  check(rs.filter((r) => !winners.includes(r)).every((r) => r.statusCode === 400 && r.json().error === 'invalid_grant'), 'the losing refresh is invalid_grant');
   check((await db().listTokensForUser(user.id)).filter((t) => t.family === family).every((t) => t.revokedAt), 'every access token of the raced family is revoked');
-  const r = await tokenReq({ grant_type: 'refresh_token', refresh_token: winner.refresh_token, client_id: clientId }, ip);
-  check(r.statusCode === 400 && r.json().error === 'invalid_grant', 'the winner\'s new refresh token is revoked as well');
+  for (const w of winners.map((r) => r.json())) {
+    check(!(await mcpAccepts(w.access_token)), 'the concurrent presentation burned the family — the winner\'s access token is dead too');
+    const r = await tokenReq({ grant_type: 'refresh_token', refresh_token: w.refresh_token, client_id: clientId }, ip);
+    check(r.statusCode === 400 && r.json().error === 'invalid_grant', 'the winner\'s new refresh token is revoked as well');
+  }
 }
 {
   // The other ordering: the loser's family revocation lands AFTER the winner's
