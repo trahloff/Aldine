@@ -7,8 +7,16 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
-### Fixed
+### Added
+- The dry run and the report of the move from Overleaf name each project with a
+  `latexmkrc`, which Aldine does not run, and the guide says what to write
+  instead ([docs/OVERLEAF_MOVE.md](docs/OVERLEAF_MOVE.md)). The guide also has a
+  backup for those who only have the small `docker-compose.yml`, and what was
+  compared of the PDFs before and after a move.
 
+### Fixed
+- The dry run of the move from Overleaf promised too little time and disk space,
+  and after a restart the move said that far too little time was left.
 - A server killed in the middle of a revert, a branch merge or a reset to the
   git host no longer leaves conflict markers or half-changed files in a paper
   for the next save to commit. The next start puts the files back as they were,
@@ -61,6 +69,9 @@ with the accounts they have, and text that people type is much harder to lose.
 - If a proxy adds a script to your pages (web analytics, for instance), name its
   origin in `ALDINE_CSP_ALLOW`, or browsers block it from now on. With plugins of
   your own nothing is blocked yet; the log says what to do.
+- The first start deletes answered invitations to addresses without an account,
+  and the log names sign-ins from now on, with a shortened network address
+  ([what the first start does](deploy/README.md#what-the-first-start-of-1290-does)).
 - In new projects, assistants can suggest changes and no longer accept them. The
   owner can allow it in **Project settings**.
 - People new to your server get their system's light or dark theme. If your logo
@@ -319,6 +330,12 @@ with the accounts they have, and text that people type is much harder to lose.
   what they choose. Links to a line or a comment still open that place.
 - On a phone, the pane you choose with the Editor/PDF switch is still there
   after a reload. A project without a PDF opens on the text all the same.
+- The first start after this update deletes old invitations whose address or
+  ORCID iD belongs to no account (any more): those that were accepted or
+  declined, and those withdrawn whose time has run out. They kept the address of
+  people who had deleted their account. Open invitations and everybody's access
+  stay
+  ([deploy/README.md](deploy/README.md#what-the-first-start-of-1290-does)).
 - After a restart or an update of the server, a project opens with its last PDF
   again, before anyone typesets it. `compile-status` names it as `lastPdf` when
   the server no longer remembers a run.

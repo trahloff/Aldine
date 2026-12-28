@@ -104,6 +104,8 @@ export function readProject(source: OverleafSource, id: string, people: People):
   const compiler = str(p.compiler) || 'pdflatex';
   const engine = compiler === 'xelatex' ? 'xelatex' : compiler === 'lualatex' ? 'lualatex' : 'pdf';
   if (compiler === 'latex') note('changed', 'Overleaf typeset this project with LaTeX (DVI and PostScript). Aldine uses pdfLaTeX; pictures in EPS are converted, and PSTricks may need XeLaTeX.');
+  const rc = all.findIndex((f) => /(^|\/)\.?latexmkrc$/i.test(f.path));
+  if (rc >= 0) note('changed', `“${to[rc]}” came over and has no effect here: it is a program, and Aldine runs none that a project brings. A glossary may be missing in the PDF: docs/OVERLEAF_MOVE.md says what to write instead.`);
   if (p.imageName) kept.push({ what: 'TeX Live version', why: 'Every project here uses the TeX Live of the compiler image.', text: str(p.imageName) });
 
   // ---- people ----
