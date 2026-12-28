@@ -274,6 +274,19 @@ try {
     eq([r.status, r.left], [200, undefined], 'an abbreviation does not end a sentence');
   }
 
+  // ---- a deleted file that is not put back, and text that goes on ----
+  {
+    const text = 'The marmots of the northern valley sleep through the whole winter.';
+    const p = await project({ 'main.tex': PARA, 'notes.tex': `${text}\n` }, { 'main.tex': EDITED, 'notes.tex': null });
+    await p.person({ 'main.tex': EDITED.replace('round.', `round. ${text}`) });
+    const r = await p.revert({ partial: true });
+    eq([r.status, r.left?.map((l) => [l.file, l.why, l.missing]), p.read('notes.tex')], [200, [['notes.tex', 'not-back', true]], null], `the place says that there is no such file: ${JSON.stringify(r)}`);
+    const q = await project({ 'main.tex': 'Low.\n\nMore of it.\n' }, { 'main.tex': 'High.\n' });
+    await q.person({ 'main.tex': 'Higher.\nAnd on.\n' });
+    const l = (await q.revert()).left;
+    check(l?.some((x) => x.back === 'Low.' && x.cut?.back), `a text shown in part says so: ${JSON.stringify(l)}`);
+  }
+
   // ---- one comparison at a time ----
   {
     const make = async () => { const p = await project({ 'main.tex': PARA }, { 'main.tex': EDITED }); await p.person({ 'main.tex': EDITED.replace('round.', 'round. Mine.') }); return p; };

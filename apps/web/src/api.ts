@@ -599,6 +599,10 @@ export interface LeftPlace {
   line: number;
   text: string;
   back: string;
+  /** `text` or `back` goes on past what is shown. */
+  cut?: { text?: true; back?: true };
+  /** The project has no such file: it was deleted and is not put back. */
+  missing?: true;
   why: 'edited' | 'near' | 'together' | 'needed' | 'moved' | 'not-back' | 'file-changed' | 'file-gone' | 'file-taken' | 'file-moved';
 }
 

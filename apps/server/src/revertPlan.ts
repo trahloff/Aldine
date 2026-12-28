@@ -11,6 +11,10 @@ export interface LeftPlace {
   /** What stands there now, cut short; '' where the revert did not put `back` back. */
   text: string;
   back: string;
+  /** `text` or `back` goes on past what is shown. */
+  cut?: { text?: true; back?: true };
+  /** The project has no such file: it was deleted and is not put back. */
+  missing?: true;
   why: 'edited' | 'near' | 'together' | 'needed' | 'moved' | 'not-back' | 'file-changed' | 'file-gone' | 'file-taken' | 'file-moved';
 }
 
@@ -421,6 +425,8 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
     if (!h || h.mode !== d.mode || !(await same(d, h))) files.set(p, d);
   }
   const short = (s: string) => { const line = s.trim().split('\n')[0].trim(); return line.length > LEFT_TEXT_MAX ? line.slice(0, LEFT_TEXT_MAX) : line; };
+  /** `s` as shown, and whether that is not all of it. */
+  const goesOn = (s: string) => short(s) !== s.trim();
   const left: LeftPlace[] = [];
   let last: Left | null = null;
   const own = new Set(r.left.filter(ownFile).map((l) => l.file));
@@ -429,7 +435,11 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
       if (l.why === 'edited' || (l.why === 'near' && last.why !== 'edited') || (last.why === 'together' && l.why !== 'moved')) last.why = l.why;
       if (last.why !== left[left.length - 1].why) left[left.length - 1].why = last.why;
       const back = short(l.back), had = left[left.length - 1];
-      if (!l.whole && back && !had.back.includes(back)) had.back = short(back.includes(had.back) ? back : `${had.back} … ${back}`);
+      if (!l.whole && back && !had.back.includes(back)) {
+        const both = back.includes(had.back) ? back : `${had.back} … ${back}`;
+        if (goesOn(l.back) || goesOn(both)) had.cut = { ...had.cut, back: true };
+        had.back = short(both);
+      }
       last.to = Math.max(last.to, l.to);
       continue;
     }
@@ -437,7 +447,8 @@ export async function planRevert({ head, found, commits, textOf, renamedSince, w
     const text = !l.whole && d ? await textOf(d) ?? '' : '';
     const passage = text.slice(l.from, l.to);
     const from = l.from + (passage.trim() ? passage.length - passage.trimStart().length : 0);
-    left.push({ file: l.file, line: text.slice(0, from).split('\n').length, text: short(passage), back: l.whole ? '' : short(l.back), why: l.why });
+    const cut = { ...(goesOn(passage) ? { text: true as const } : {}), ...(!l.whole && goesOn(l.back) ? { back: true as const } : {}) };
+    left.push({ file: l.file, line: text.slice(0, from).split('\n').length, text: short(passage), back: l.whole ? '' : short(l.back), ...(Object.keys(cut).length ? { cut } : {}), ...(d ? {} : { missing: true as const }), why: l.why });
     last = { ...l };
   }
   return { files, left };
