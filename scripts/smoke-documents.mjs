@@ -104,6 +104,38 @@ export const memoizeMain = String.raw`\documentclass{article}
 \end{document}
 `;
 
+/** Linguistics: numbered examples with glosses, and a tree. */
+export const linguisticsMain = String.raw`\documentclass{article}
+\usepackage{qtree}
+\usepackage{gb4e}
+\begin{document}
+\begin{exe}
+\ex\label{cat} \gll die Katze schl\"aft\\ the cat sleeps\\
+\trans The cat sleeps.
+\end{exe}
+Example (\ref{cat}) has this tree: \Tree [.S [.NP die Katze ] [.VP schl\"aft ] ]
+\end{document}
+`;
+
+/** PSTricks, for XeLaTeX and LuaLaTeX, and a chess board, which needs fonts of its own. */
+export const pstricksMain = String.raw`\documentclass{article}
+\usepackage{pstricks,pst-node,pst-plot}
+\begin{document}
+\begin{pspicture}(0,0)(4,3)
+\psframe[fillstyle=solid,fillcolor=red](0,0)(1,1)
+\rput(3,2){\circlenode{a}{A}}\rput(1,2){\circlenode{b}{B}}\ncline{->}{a}{b}
+\psplot{0}{4}{x 90 mul sin}
+\end{pspicture}
+\end{document}
+`;
+export const chessMain = String.raw`\documentclass{article}
+\usepackage{xskak,chessboard,sgame}
+\begin{document}
+\newchessgame\mainline{1. e4 e5 2. Nf3}\par\chessboard
+\begin{game}{2}{2} & $L$ & $R$\\ $T$ & $2,2$ & $0,3$\\ $B$ & $3,0$ & $1,1$ \end{game}
+\end{document}
+`;
+
 /** A log that says a citation stayed unresolved, or that biber has yet to run through. */
 export const UNRESOLVED_CITATION = /undefined (references|citations)|Citation .* undefined|Please \(re\)run Biber/i;
 

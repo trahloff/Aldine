@@ -8,6 +8,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- **More TeX packages in the default compiler image**, for 8 MB more to download:
+  linguistics (`gb4e`, `qtree`, `linguex`, `expex`), critical editions, verse and
+  drama (`reledmac`, `verse`), law, PSTricks with its common packages, chess
+  (`xskak`, `chessboard`) and game theory (`sgame`). The `-full` image had them.
+  PSTricks draws with PostScript, so choose XeLaTeX or LuaLaTeX for it.
 - The dry run and the report of the move from Overleaf name each project with a
   `latexmkrc`, which Aldine does not run, and the guide says what to write
   instead ([docs/OVERLEAF_MOVE.md](docs/OVERLEAF_MOVE.md)). The guide also has a
