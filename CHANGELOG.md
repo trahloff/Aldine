@@ -273,6 +273,11 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   this browser.
 
 ### Fixed
+- The check for hidden text in a PDF works with a compiler run from a checkout
+  on Linux with Node 24, where typesets are confined. It said that it had
+  checked the PDF and had looked at no page. The check also has the memory
+  `PDF_CHECK_MEM_MB` gives it, 1024 MB: address space that Node sets aside and
+  does not use counted for half of it.
 - Papers that load `thmtools` or `thm-restate` and let two kinds of theorem
   share one counter, as `\newtheorem{claim}[theorem]{Claim}` does, typeset
   without "Command \c@claim already defined" again. LaTeX of June 2026 brought

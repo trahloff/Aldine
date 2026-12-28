@@ -39,6 +39,16 @@ const HEAP_MB = Number(process.env.PDF_CHECK_HEAP_MB || 512);
  */
 const memMb = () => Number(process.env.PDF_CHECK_MEM_MB || 1024);
 const gsMemMb = () => Number(process.env.PDF_CHECK_GS_MEM_MB || 1024);
+/**
+ * Address space V8 sets aside for its code: 512 MB on x86-64, 256 MB on arm64.
+ * RLIMIT_DATA counts all of it though next to none is used, so it goes on top.
+ * The child is the same program as this one: what this one has, it has.
+ */
+function codeRange() {
+  try {
+    return [...fs.readFileSync('/proc/self/maps', 'latin1').matchAll(/^([0-9a-f]+)-([0-9a-f]+) rwxp /gm)].reduce((sum, [, from, to]) => sum + parseInt(to, 16) - parseInt(from, 16), 0);
+  } catch { return 0; }
+}
 /** What the child may write before it is stopped: words of 2000 pages fit. */
 const MAX_OUTPUT_BYTES = 96 * 1024 * 1024;
 const MAX_WAITING = 4;
@@ -139,7 +149,7 @@ function runChild(file, limits, gs, prlimit) {
       file, pdfjs: locatePdfjs(), gs: gs ? 'gs' : null, dpi: DPI, maxPages: limits.maxPages, maxPixels: MAX_PIXELS, maxStreamBytes: limits.maxStreamBytes, budgetMs, text: limits.text,
       prlimit, gsMemBytes: gsMemMb() * 1024 * 1024,
     })];
-    const [cmd, args] = prlimit ? ['prlimit', [`--data=${memMb() * 1024 * 1024}`, '--', process.execPath, ...node]] : [process.execPath, node];
+    const [cmd, args] = prlimit ? ['prlimit', [`--data=${memMb() * 1024 * 1024 + codeRange()}`, '--', process.execPath, ...node]] : [process.execPath, node];
     const dir = path.dirname(file);
     const confined = sandbox.command(cmd, args, { read: [__dirname, locatePdfjs(), process.execPath, '/proc/self/limits', '/proc/meminfo'], write: [dir] });
     const child = spawn(...confined, { cwd: dir, detached: true, stdio: ['ignore', 'pipe', 'ignore'], env: { PATH: process.env.PATH, HOME: dir, TMPDIR: dir } });
@@ -262,7 +272,7 @@ function assemble(lines, ended, { sha256, bytes, limits, gs, durationMs }) {
     else if (l.t === 'strings' && Array.isArray(l.list)) strings = l.list;
     else if (l.t === 'exempt' && Array.isArray(l.ids)) for (const id of l.ids) exempt.add(id);
     else if (l.t === 'rendered') rendered = l.pages;
-    else if (l.t === 'limits') memoryLimitBytes = Number.isFinite(l.dataBytes) ? l.dataBytes : null;
+    else if (l.t === 'limits') memoryLimitBytes = Number.isFinite(l.dataBytes) ? l.dataBytes - codeRange() : null;
     else if (l.t === 'fatal') fatal = l;
     else if (l.t === 'done') done = true;
   }
