@@ -1,7 +1,8 @@
 /**
  * Tracked changes (Comment.tracked): the change is in the text already, so
  * accepting one keeps it and changes no file, and only `undo` applies the
- * suggestion, over REST and MCP, with the file closed or open, once. One
+ * suggestion, over REST and MCP, with the file closed or open, once, and can
+ * be taken back like an Accept. One whose words changed is followed. One
  * stands on an empty file, while it is empty. A comment without the field is
  * stored and answered as before.
  */
@@ -83,6 +84,59 @@ await conn.transact((doc) => doc.getText('content').insert(0, 'A '));
 eq((await post(c, 'accept', { undo: true })).statusCode, 200, 'a replacement is undone in the open document');
 eq(conn.document.getText('content').toString(), `A ${TEXT.replace('good', 'bad')}`, 'where its text is now');
 await conn.disconnect();
+
+// ---- an undo taken back: the change is in the text again and its thread open ----
+for (const open of [false, true]) for (const [kind, quote, suggestion] of [['insert', 'new ', ''], ['replace', 'good', 'bad'], ['delete', 'here', 'here and there'], ['insert', TEXT, '']]) {
+  const as = `${kind} of ${quote.length}${open ? ', open' : ''}`;
+  const rel = `back-${kind}-${quote.length}-${open}.tex`;
+  const cid = await change(rel, kind, quote, suggestion);
+  const doc = open ? await collab.hocuspocus.openDirectConnection(collab.docName(id, 'main', rel), {}) : null;
+  const token = (await post(cid, 'accept', { undo: true })).json().undo;
+  check(typeof token === 'string', `${as}: undone, with a way back`);
+  const back = await post(cid, 'accept/undo', { token });
+  if (doc) { collab.flushBranchDocs(id, 'main'); await doc.disconnect(); }
+  eq([back.statusCode, disk(rel), await state(cid)], [200, TEXT, [false, { kind }]], `${as}: put back ${back.body}`);
+  const at = (await app.inject({ url: `/api/projects/${id}/comments?branch=main` })).json().find((x) => x.id === cid);
+  eq([at.at?.from, at.changed, at.anchor.quote], [TEXT.indexOf(quote), undefined, quote], `${as}: on its text`);
+  eq((await post(cid, 'accept/undo', { token })).json().reason, 'over', `${as}: once`);
+  eq((await post(cid, 'accept', { undo: true })).statusCode, 200, `${as}: and it can be undone again`);
+}
+c = await change('typed.tex', 'replace', 'good', 'bad');
+{
+  const { undo: token } = (await post(c, 'accept', { undo: true })).json();
+  fs.writeFileSync(file('typed.tex'), TEXT.replace('good', 'badly done'));
+  const no = await post(c, 'accept/undo', { token });
+  eq([no.statusCode, no.json().reason, disk('typed.tex'), await state(c)], [409, 'changed', TEXT.replace('good', 'badly done'), [true, { kind: 'replace', undone: true }]], 'text typed against it since: it stays undone');
+  check(/can no longer be put back/.test(no.json().error) && !/suggestion/.test(no.json().error), `and says so: ${no.json().error}`);
+}
+
+// ---- words of it changed: it is followed, not undone ----
+c = await change('words.tex', 'insert', 'We measured new things here.', '');
+{
+  const doc = await collab.hocuspocus.openDirectConnection(collab.docName(id, 'main', 'words.tex'), {});
+  await app.inject({ url: `/api/projects/${id}/comments?branch=main` });
+  const on = await collab.anchorAt(id, 'main', 'words.tex', 0, 28); // with the ids of its characters, as a move stores it
+  await comments.updateThread(id, c, (x) => { x.anchor = on; });
+  await doc.transact((d) => { const t = d.getText('content'); t.delete(12, 3); t.insert(12, 'old'); });
+  const seen = (await app.inject({ url: `/api/projects/${id}/comments?branch=main` })).json().find((x) => x.id === c);
+  eq([seen.at, seen.changed], [{ from: 0, to: 28, line: 1 }, true], 'the change is shown on its sentence');
+  const no = await post(c, 'accept', { undo: true });
+  eq([no.statusCode, no.json().reason, await state(c)], [409, 'gone', [false, { kind: 'insert' }]], 'and not undone');
+  check(/edited or deleted since, so nothing was undone.*press Keep/.test(no.json().error), `with what to do: ${no.json().error}`);
+  await doc.disconnect();
+}
+
+// ---- its text is gone, and it is attached to other words ----
+for (const [rel, kind, quote, suggestion, text] of [['moved.tex', 'insert', 'new ', '', TEXT], ['moved-empty.tex', 'delete', '', 'All that was here.', '']]) {
+  c = await change(rel, kind, quote, suggestion, text);
+  fs.writeFileSync(file(rel), 'All of it was written again.\n');
+  const on = await post(c, 'attach', { file: rel, anchor: { from: 0, to: 3, quote: 'All' } });
+  eq([on.statusCode, on.json().madeOn], [200, quote], `${rel}: attached, with the words it was made on`);
+  const no = await post(c, 'accept', { undo: true });
+  eq([no.statusCode, no.json().reason, disk(rel)], [409, 'other-words', 'All of it was written again.\n'], `${rel}: not undone in those`);
+  check(!/suggestion/.test(no.json().error), `${rel}: says so of the change: ${no.json().error}`);
+  eq([(await post(c, 'accept')).statusCode, (await state(c))[0]], [200, true], `${rel}: it can be kept`);
+}
 
 // ---- the text is gone: nothing is undone, the thread stays open ----
 c = await change('gone.tex', 'insert', 'new ', '');

@@ -15,7 +15,7 @@ import { arrival } from './tabOut';
  */
 
 /** Where an open suggestion's proposed text is drawn: right after the text it replaces. */
-const insertsAtEnd = (r: CommentRange) => r.suggestion != null && !r.resolved;
+const insertsAtEnd = (r: CommentRange) => r.suggestion != null && !r.resolved && !r.changed;
 
 /** The comments whose text holds `pos`, the shortest (innermost) first. An open
  *  suggestion also holds its end, where its new text is drawn, and a tracked
@@ -122,13 +122,13 @@ function card(r: CommentRange, text: string, onOpen: (id: string) => void): HTML
     if (r.canAccept) {
       const acts = document.createElement('span');
       acts.className = 'cm-comment-tip__acts';
-      acts.append(suggestionButton(r, 'keep'), suggestionButton(r, 'undo'));
+      acts.append(suggestionButton(r, 'keep'), ...(r.changed ? [] : [suggestionButton(r, 'undo')]));
       head.append(acts);
     }
   } else if (r.suggestion != null && !r.resolved && (r.canAccept || r.canDismiss)) {
     const acts = document.createElement('span');
     acts.className = 'cm-comment-tip__acts';
-    if (r.canAccept) acts.append(suggestionButton(r, 'accept'));
+    if (r.canAccept && !r.changed) acts.append(suggestionButton(r, 'accept'));
     if (r.canDismiss) acts.append(suggestionButton(r, 'resolve'));
     head.append(acts);
   }
@@ -140,7 +140,7 @@ function card(r: CommentRange, text: string, onOpen: (id: string) => void): HTML
     box.append(body);
   }
   if (r.tracked) {
-    const { out, put } = trackedText(r.tracked.kind, text, r.suggestion ?? '');
+    const { out, put } = trackedText(r.tracked.kind, r.changed ? r.quote ?? text : text, r.suggestion ?? '');
     const sugg = document.createElement('div');
     sugg.className = 'cm-comment-tip__suggestion';
     for (const [tag, s] of [['del', out], ['ins', put]] as const) {
@@ -154,7 +154,7 @@ function card(r: CommentRange, text: string, onOpen: (id: string) => void): HTML
     const sugg = document.createElement('div');
     sugg.className = 'cm-comment-tip__suggestion';
     const del = document.createElement('del');
-    del.textContent = text;
+    del.textContent = r.changed ? r.quote ?? text : text;
     sugg.append(del);
     if (r.suggestion) {
       const ins = document.createElement('ins');
@@ -167,6 +167,12 @@ function card(r: CommentRange, text: string, onOpen: (id: string) => void): HTML
       sugg.append(note);
     }
     box.append(sugg);
+  }
+  if (r.changed && !r.resolved) {
+    const note = document.createElement('div');
+    note.className = 'cm-comment-tip__note';
+    note.textContent = 'The text was changed since.';
+    box.append(note);
   }
   const open = document.createElement('button');
   open.type = 'button';
@@ -192,7 +198,7 @@ type CardCache = { key: string; create: Tooltip['create'] } | null;
 
 function tooltipFor(state: EditorState, list: CommentRange[], onOpen: (id: string) => void, testId: string, cache?: { current: CardCache }): Tooltip {
   const first = list[0];
-  const key = JSON.stringify(list.map((r) => [r.id, r.author, r.body, r.suggestion, r.tracked, r.resolved, r.replies, r.at, r.canAccept, r.canDismiss, state.sliceDoc(r.from, r.to)]));
+  const key = JSON.stringify(list.map((r) => [r.id, r.author, r.body, r.suggestion, r.tracked, r.resolved, r.replies, r.at, r.canAccept, r.canDismiss, r.changed, state.sliceDoc(r.from, r.to)]));
   if (cache?.current?.key === key) return { pos: first.from, end: first.to, above: true, create: cache.current.create };
   const tip: Tooltip = {
     pos: first.from,

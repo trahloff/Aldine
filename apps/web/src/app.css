@@ -1955,6 +1955,13 @@ button.presence__avatar:hover:not(:disabled), button.presence__avatar:focus-visi
 .tree__field:focus-visible { outline: none; box-shadow: none; }
 .tree__prefix { flex: none; color: var(--text-3); }
 @media (pointer: coarse) { .tree__field { font-size: 16px; } }
+.move__list { display: flex; flex-direction: column; max-height: min(320px, 45dvh); margin-top: 8px; overflow-y: auto; overscroll-behavior: contain; }
+.move__row { display: flex; flex: none; align-items: center; gap: 8px; min-height: var(--control-m); padding: 4px 8px; border-radius: var(--radius-s); font-size: var(--text-m); line-height: var(--lh-m); cursor: pointer; }
+.move__row:has(:checked) { background: var(--bg-hover); }
+@media (hover: hover) { .move__row:hover { background: var(--bg-hover); } }
+@media (pointer: coarse) { .move__row { min-height: 44px; } }
+.move__name { min-width: 0; overflow-wrap: anywhere; }
+.move__error { margin: 8px 0 0; color: var(--error); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
 .tree__error { margin: 4px 8px 4px 0; color: var(--error); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
 .tree__empty { display: flex; align-items: center; height: 24px; color: var(--text-3); font-size: var(--text-xs); line-height: var(--lh-xs); }
 /* a row's "⋯" menu: on the open file's row, and on the row under a mouse */
@@ -3193,6 +3200,7 @@ html:has(.modal-backdrop .action-sheet) .code-pane .cm-tooltip:is(.cm-comment-ti
 .review__anchor:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .review__file { color: var(--text-3); }
 .review__quote { color: var(--accent-text); }
+.review__attach { align-self: flex-start; }
 .review__lost { font-size: var(--text-xs); line-height: var(--lh-xs); color: var(--text-2); }
 .review__body { font-size: var(--text-m); line-height: var(--lh-m); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* the proposed text on a green tint, in the ink of the text around it */

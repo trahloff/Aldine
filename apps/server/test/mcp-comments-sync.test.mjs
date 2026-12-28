@@ -318,6 +318,26 @@ eq([r.body.error, store.readFile(id, 'main', 'rows.tex').toString('utf8')], ['am
 asFile('rows.tex', 'All new.\n');
 r = await asAda('list_comments', { project: id, path: 'rows.tex' });
 eq([r.body.comments[0].line, r.body.comments[0].place], [null, 'text_changed'], 'its text gone: said so');
+{
+  // words of the commented sentence changed: still a line, and how it reads now
+  const file = path.join(store.branchDir(id, 'main'), 'changed.tex');
+  fs.writeFileSync(file, 'Top.\nThe wells in the north are deep.\n');
+  const made = await asAda('add_comment', { project: id, path: 'changed.tex', quote: 'The wells in the north are deep.', body: 'All?', suggestion: 'Most wells are deep.' });
+  fs.writeFileSync(file, 'Top.\nThe wells in the east are deep.\n');
+  const [c] = (await asAda('list_comments', { project: id, path: 'changed.tex' })).body.comments;
+  eq([c.line, c.place, c.quote, c.text_now], [2, 'changed', 'The wells in the north are deep.', 'The wells in the east are deep.'], 'words of its text changed: the line, the text then and the text now');
+  const no = await asAda('accept_suggestion', { project: id, comment_id: made.body.comment.id });
+  eq([no.body.error, /was changed since/.test(no.body.reason), fs.readFileSync(file, 'utf8')], ['stale_anchor', true, 'Top.\nThe wells in the east are deep.\n'], 'and its suggestion is not applied');
+  eq([c.suggestion, 'suggestion_for_original_quote' in c, 'original_quote' in c], ['Most wells are deep.', false, false], 'a comment nobody attached elsewhere answers as it always did');
+  fs.writeFileSync(file, 'Something else entirely.\n');
+  const cid = made.body.comment.id;
+  const { anchorFrom } = await import('../src/commentPlaces.ts');
+  await (await import('../src/comments.ts')).attachComment(id, cid, 'changed.tex', anchorFrom(id, 'main', 'changed.tex', { from: 0, to: 14, quote: 'Something else' }), () => {});
+  const [d] = (await asAda('list_comments', { project: id, path: 'changed.tex' })).body.comments;
+  eq([d.quote, 'suggestion' in d, d.suggestion_for_original_quote, d.original_quote], ['Something else', false, 'Most wells are deep.', 'The wells in the north are deep.'], 'attached to other words: its suggestion is not given as one for them');
+  const other = await asAda('accept_suggestion', { project: id, comment_id: cid });
+  eq([other.body.error, /other words/.test(other.body.reason), fs.readFileSync(file, 'utf8')], ['stale_anchor', true, 'Something else entirely.\n'], 'nor applied to them');
+}
 
 asFile('done.tex', MOVED);
 const done = (await asAda('add_comment', { project: id, path: 'done.tex', quote: 'results hold', body: 'Fine' })).body.comment;

@@ -2,6 +2,7 @@
  * Tracked changes moved from Overleaf by the importer itself, from a small
  * made-up Overleaf: Keep leaves the text as it is, Undo takes the change back,
  * in Comments and on the change's card in the text, also in an emptied file.
+ * Both are taken back like an Accept.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -81,5 +82,58 @@ test.describe('tracked changes from Overleaf', () => {
     // a file that is empty now
     await card(emptied).getByTestId(`undo-${emptied.id}`).click();
     await expect.poll(() => text('notes.tex')).toBe('All that was here.');
+  });
+
+  test('the undo key and the notice take a Keep or an Undo back, and a change whose words were edited is followed', async ({ page, request }) => {
+    const list = async () => (await (await request.get(`/api/projects/${id}/comments?branch=main`)).json()) as { id: string; file: string; resolved: boolean; changed?: true; tracked?: { kind: string; undone?: true } }[];
+    const change = async (kind: string) => (await list()).find((c) => c.tracked?.kind === kind && c.file === 'main.tex')!;
+    const settled = (kind: string) => expect.poll(async () => { const c = await change(kind); return [c.resolved, c.tracked]; });
+    const [inserted, deleted] = [await change('insert'), await change('delete')];
+    const UNDO = 'ControlOrMeta+z', REDO = 'ControlOrMeta+Shift+Z';
+
+    await openProject(page, id);
+    const text = page.locator('.cm-content');
+    await expect(text).toContainText('twelve', { timeout: 10_000 });
+    await page.getByTestId('tab-review').click();
+
+    // typed before: an undo right after Undo leaves it
+    await page.locator('.cm-line', { hasText: 'It was' }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Typed.');
+    await page.getByTestId(`undo-${deleted.id}`).click();
+    await expect(text).toContainText('The effect is large and clear.');
+    await expect(page.getByText('Change undone', { exact: true })).toBeVisible();
+    await page.keyboard.press(UNDO);
+    await expect(text).toContainText('The effect is large.');
+    await expect(text).toContainText('Typed.');
+    await settled('delete').toEqual([false, { kind: 'delete' }]);
+    await expect(page.getByTestId(`undo-${deleted.id}`)).toBeVisible();
+    await page.keyboard.press(REDO);
+    await expect(text).toContainText('The effect is large and clear.');
+    await settled('delete').toEqual([true, { kind: 'delete', undone: true }]);
+    await expect(page.getByTestId('accept-undo')).toHaveText('Put back');
+    await page.getByTestId('accept-undo').click();
+    await expect(text).toContainText('The effect is large.');
+    await settled('delete').toEqual([false, { kind: 'delete' }]);
+
+    // Keep changes no text, and is taken back by opening it again
+    await page.getByTestId(`keep-${inserted.id}`).click();
+    await settled('insert').toEqual([true, { kind: 'insert' }]);
+    await expect(page.getByText('Change kept', { exact: true })).toBeVisible();
+    await page.keyboard.press(UNDO);
+    await settled('insert').toEqual([false, { kind: 'insert' }]);
+    await expect(text).toContainText('We measured twelve samples.');
+    await expect(text).toContainText('Typed.');
+
+    // a word of it edited: the change stays on its place, and only Keep is left
+    await page.locator(`.cm-comment-range[data-comment-id="${inserted.id}"]`).click();
+    await page.keyboard.press('Home');
+    for (let i = 0; i < 'We measured twel'.length; i++) await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Backspace');
+    await expect(page.getByTestId(`changed-${inserted.id}`)).toContainText('can no longer be undone here');
+    await expect(page.getByTestId(`undo-${inserted.id}`)).toHaveCount(0);
+    await expect(page.getByTestId(`keep-${inserted.id}`)).toBeVisible();
+    await page.getByTestId(`keep-${inserted.id}`).click();
+    await settled('insert').toEqual([true, { kind: 'insert' }]);
   });
 });

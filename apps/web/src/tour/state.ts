@@ -34,6 +34,8 @@ export interface TourContext {
 export interface TourActions {
   /** Show the sidebar on `tab`; returns how to undo that. */
   showSidebar?(tab: string): () => void;
+  /** Show this pane of a phone, which has room for one; returns how to undo that. */
+  showPane?(pane: 'editor' | 'pdf'): () => void;
 }
 
 /** The tour's content version: a record for an older one may be offered what changed (stage 2). */

@@ -322,10 +322,15 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
 - **REV-7** — An assistant or a person asks for a decision with options; people
   with edit access see it on Home and on top of Comments and decide in one
   step. An assistant cannot decide, and reads the answer later.
-- **REV-8** — A tracked change that came from Overleaf shows what it added and
+- **REV-8** — I change words of a commented sentence: the comment stays on it
+  and says so. One whose text is gone I attach to words I select.
+- **REV-9** — Undo right after Accept takes the suggestion back and opens it
+  again; my own typing stays. *(`133-comment-follow.spec.ts`)*
+- **REV-10** — A tracked change that came from Overleaf shows what it added and
   took out. I keep it or undo it, in Comments or on its card in the text, also
   when it emptied the file. Accepting one, by a script or an assistant, never
-  takes it out of the text. *Automated in `131-tracked-changes.spec.ts` and
+  takes it out of the text. The undo key takes a Keep or an Undo back.
+  *Automated in `131-tracked-changes.spec.ts` and
   `apps/server/test/comment-tracked.test.mjs`.*
 
 ## AI error fix (AI)
@@ -370,6 +375,9 @@ in `auth-tests/auth.spec.ts`. Issue #241.*
   comments and suggests changes; someone who can view reads and typesets.
   The REST routes, the collab socket and the Agent API refuse their changes,
   and a role changed while they have the project open applies at once.
+  Who cannot edit starts on the PDF, or on the text in Visual when there is
+  none, until they choose a pane themselves, also after the server has
+  restarted (`reader-start.spec.ts`).
 - **AUTH-10** — A project has several share links, each with its own token,
   role, optional name and optional expiry. Someone signed in comes in only
   through a link's token, not the project's address. Revoking a link, or its
