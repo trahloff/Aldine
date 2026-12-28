@@ -13,6 +13,8 @@
  *   way. A typeset that starts while a render hangs stops it instead of
  *   waiting for it.
  * - Something that is not a PDF never reaches the renderer.
+ * - Where prlimit is beside the compiler the render runs under its
+ *   address-space cap (THUMBNAIL_MEM_MB), as the PDF check's gs does.
  * - Without gs or pdftoppm, or with ALDINE_THUMBNAILS=0, typesetting works
  *   and /health reports "none".
  *
@@ -102,6 +104,22 @@ fs.copyFileSync(process.env.ALDINE_TEST_JPEG, o.slice('-sOutputFile='.length).re
 `;
 for (const dir of [bin, binNoGs]) fs.writeFileSync(path.join(dir, 'latexmk'), latexmk, { mode: 0o755 });
 fs.writeFileSync(path.join(bin, 'gs'), gs, { mode: 0o755 });
+
+// prlimit: logs its "--as=N -- cmd …" and then runs the rest, so a render
+// wrapped for its memory limit still reaches gs. In its own dir, added to
+// PATH only where a test caps the render.
+const binCap = path.join(tmp, 'bin-cap');
+fs.mkdirSync(binCap);
+const prlimit = `${node}const fs = require('fs'), path = require('path');
+const { spawnSync } = require('child_process');
+const args = process.argv.slice(2);
+if (args[0] === '--version') { console.log('prlimit from util-linux'); process.exit(0); }
+const at = args.indexOf('--');
+fs.appendFileSync(path.join(process.env.ALDINE_TEST_MODES, 'prlimit-calls'), JSON.stringify(args.slice(0, at)) + '\\n');
+const r = spawnSync(args[at + 1], args.slice(at + 2), { stdio: 'inherit' });
+process.exit(r.status === null ? 1 : r.status);
+`;
+fs.writeFileSync(path.join(binCap, 'prlimit'), prlimit, { mode: 0o755 });
 
 const pdfFile = path.join(tmp, 'doc.pdf');
 const writePdf = (mark) => fs.writeFileSync(pdfFile, minimalPdf({ mark }));
@@ -294,6 +312,19 @@ try {
   eq(r.body.ok, true, 'it typesets');
   await sleep(400);
   eq(gsCalls().length, offCalls, 'and never runs gs');
+
+  // ---- the render runs under prlimit's address-space cap where prlimit is beside the compiler ----
+  {
+    const cap = await startCompiler([binCap, bin], { THUMBNAIL_MEM_MB: '1536' });
+    const capDir = project('cap');
+    writePdf('cap');
+    r = await cap.compile('projects/cap');
+    eq(r.body.ok, true, 'a compiler with prlimit typesets');
+    await until(() => !!read(path.join(capDir, thumbFiles('main.tex').json)), 'the capped render writes its thumbnail');
+    const capCalls = (read(path.join(modes, 'prlimit-calls'))?.toString() || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    check(capCalls.length >= 1 && capCalls.every((a) => a[0] === `--as=${1536 * 1024 * 1024}`), 'the render is wrapped with prlimit --as at THUMBNAIL_MEM_MB');
+    check(leftovers(path.join(capDir, '.aldine-out')).length === 0, 'and leaves no temporary file');
+  }
 
   // ---- the real renderer, when this host has one ----
   const has = (cmd, arg) => spawnSync(cmd, [arg], { stdio: 'ignore' }).status === 0;

@@ -15,6 +15,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   compared of the PDFs before and after a move.
 
 ### Fixed
+- The small image of page 1 in the project list is drawn under a memory limit
+  (`THUMBNAIL_MEM_MB`, 1024 by default), as the PDF check already was. A PDF made
+  for it could take the compiler's memory for up to ten seconds.
 - A paper whose main file is in a folder and whose paths count from the
   project's top folder (`\input{paper/sections/intro}` in `paper/main.tex`)
   typesets, as it does on arXiv: text, pictures, styles and bibliographies,
