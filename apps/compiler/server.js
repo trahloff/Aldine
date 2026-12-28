@@ -109,6 +109,18 @@ function json(res, code, body) {
 const MAX_LOG_ROWS = 2000;
 
 /**
+ * What an error at line i says. minted starts its text on the line below, after
+ * the place in the source, once per fault: "Package minted Error: " /
+ * " => ./main:6: Pygments lexer "x" is unknown.".
+ */
+function belowError(lines, i, message) {
+  if (!/^(?:Package|Class) \S+ Error:\s*$/.test(message)) return message;
+  const said = [];
+  for (let j = i + 1; j <= i + 3 && (lines[j] || '').trim(); j++) said.push(lines[j].trim().replace(/^=> (?:[^:]*:\d+: )?/, ''));
+  return [message.trim(), ...said].join(' ');
+}
+
+/**
  * The "l.<n> <source>" line TeX prints after an error, split at the point it
  * stopped reading: the first half ends with the offending token, the second
  * half is indented to that column. Rejoined they are the source line, and
@@ -224,7 +236,7 @@ function parseLog(log) {
     // -file-line-error format: ./main.tex:31: Undefined control sequence.
     const fle = fileLineError(line);
     if (fle) {
-      let message = fle[3] || 'LaTeX error';
+      let message = belowError(lines, i, fle[3]) || 'LaTeX error';
       // the offending token often follows on the next lines (e.g. "\thisisnotacommand")
       const next = (lines[i + 1] || '').trim();
       if (message && next.startsWith('\\') && !next.startsWith('\\l.')) message += ` — ${next}`;
@@ -237,7 +249,7 @@ function parseLog(log) {
     }
     // ! LaTeX Error / ! Undefined control sequence, followed by l.<n>
     if (line.startsWith('!')) {
-      let message = line.replace(/^!\s*/, '');
+      let message = belowError(lines, i, line.replace(/^!\s*/, ''));
       const ctx = errorContext(lines, i);
       if (ctx.token && /^Undefined control sequence/.test(message)) message += ` — ${ctx.token}`;
       add({ type: 'error', ...(file && ctx.line != null ? { file } : {}), line: ctx.line, message, ...(ctx.context ? { context: ctx.context } : {}), ...clues(message, i) });
@@ -358,8 +370,8 @@ function latexmkFailure(out) {
   return items.map((message) => ({ type: 'error', line: null, message: `Typesetting failed: ${message}` }));
 }
 
-// How the engines, LaTeX, fontspec, babel, TikZ and biblatex word a file, font or style they did not find.
-const NOT_FOUND = /\bnot found\b|\bnot loadable\b|\bdid not find\b|\b(?:cannot|can't|could not|couldn't|unable to) (?:be )?(?:find|found|open|load|loaded)\b/i;
+// How the engines, LaTeX, fontspec, babel, TikZ, biblatex, minted and memoize word a file, font, style or program they did not find.
+const NOT_FOUND = /\bnot found\b|\bnot loadable\b|\bdid not find\b|\bnot installed\b|\bExtraction of externs\b|\b(?:cannot|can't|could not|couldn't|unable to) (?:be )?(?:find|found|open|load|loaded|locate)\b/i;
 
 /** Whether an error in the engine's log is about something it could not find.
  *  Packages say so on the lines below the error, up to TeX's "l.<n>". */
@@ -945,6 +957,7 @@ async function compileInner(body, job) {
     // XeTeX writes the minute of the typeset into the PDF, unless told to take this clock too
     if (body.fixedClock === true) env.FORCE_SOURCE_DATE = '1';
     Object.assign(env, epoch);
+    env.ALDINE_PROJECT_DIR = absDir; // latexminted.sh
     return { cwd: absDir, detached: true, env };
   };
   let runOpts = optsFor(usingFormat);

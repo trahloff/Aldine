@@ -82,6 +82,28 @@ export const crefMain = String.raw`\documentclass{article}
 export const CREF_BY_HAND = 'BYHAND truth';
 export const MISSING_CREF_NAME = /cref reference format for|undefined references/i;
 
+/** minted's colours come from a program TeX starts (apps/compiler/latexminted.sh). */
+export const mintedMain = String.raw`\documentclass{article}
+\usepackage{minted}
+\begin{document}
+\begin{minted}{python}
+def double(x):  # twice
+    return 2 * x
+\end{minted}
+\end{document}
+`;
+/** TeX reading the coloured listing that program wrote. */
+export const MINTED_COLOURED = /_minted\/\w+\.highlight\.minted/;
+
+/** memoize keeps the picture as a PDF of its own; without its program (memoize-extract.pl) the typeset fails. */
+export const memoizeMain = String.raw`\documentclass{article}
+\usepackage{memoize}
+\usepackage{tikz}
+\begin{document}
+\begin{tikzpicture}\fill (0,0) circle (1);\end{tikzpicture}
+\end{document}
+`;
+
 /** A log that says a citation stayed unresolved, or that biber has yet to run through. */
 export const UNRESOLVED_CITATION = /undefined (references|citations)|Citation .* undefined|Please \(re\)run Biber/i;
 

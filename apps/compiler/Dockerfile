@@ -110,6 +110,15 @@ RUN --mount=type=bind,source=cleveref-names.sh,target=/tmp/cleveref-names.sh sh 
 # Overleaf/TeX Live default; safe alongside the no-egress + dropped-caps sandbox.
 RUN tlmgr conf texmf shell_escape p
 
+# Of the programs that shell allows, tlmgr installs two outside PATH: minted's
+# (through latexminted.sh) and memoize's. The other programs of the collections
+# stay outside: TeX may not start them, and nothing here does. /usr/local/bin
+# comes first in PATH: the full base has links of its own in /usr/bin.
+COPY --chmod=0755 latexminted.sh /usr/local/bin/latexminted
+RUN ln -s "$(kpsewhich -format=texmfscripts latexminted.py)" /usr/local/lib/latexminted.py \
+    && ln -s "$(kpsewhich -format=texmfscripts memoize-extract.pl)" /usr/local/bin/memoize-extract.pl \
+    && latexminted --version && memoize-extract.pl --version
+
 # pdf.js for the typeset-PDF check (pdfcheck.js): the release tarball of the
 # pdfjs-dist the app already depends on (package-lock.json), pinned by its
 # SHA-256 and unpacked, not installed: the service stays free of npm. Keep the

@@ -8,12 +8,12 @@
 // Checks: /health answers with a real TeX Live and a biber that can run; a
 // biblatex document typesets through biber to a two-page PDF with its
 // citation resolved; a plain pdfLaTeX document typesets to a PDF; theorems that
-// share a counter typeset without an error, and \cref names theorems, in every
-// engine; no document reads, lists or writes another project's files
+// share a counter typeset without an error, \cref names theorems and minted
+// colours code and memoize keeps a picture, in every engine; no document reads, lists or writes another project's files
 // (smoke-confinement.mjs), which needs a kernel with Landlock: SMOKE_CONFINEMENT=0 leaves that out.
 import fs from 'node:fs';
 import path from 'node:path';
-import { biblatexMain, biblatexRefs, plainMain, theoremsMain, THEOREM_NUMBERS, crefMain, CREF_BY_HAND, MISSING_CREF_NAME, UNRESOLVED_CITATION, pagesWritten, fetchWithTimeout } from './smoke-documents.mjs';
+import { biblatexMain, biblatexRefs, plainMain, theoremsMain, THEOREM_NUMBERS, crefMain, CREF_BY_HAND, MISSING_CREF_NAME, mintedMain, MINTED_COLOURED, memoizeMain, UNRESOLVED_CITATION, pagesWritten, fetchWithTimeout } from './smoke-documents.mjs';
 import { attacks, ordinary, SECRETS, victimFiles } from './smoke-confinement.mjs';
 
 const COMPILER = (process.env.COMPILER_URL || 'http://compiler:4020').replace(/\/$/, '');
@@ -100,6 +100,11 @@ for (const engine of ['pdf', 'xelatex', 'lualatex']) {
   const names = await typeset(`cref-${engine}`, { 'main.tex': crefMain }, engine);
   if (MISSING_CREF_NAME.test(names.log) || !names.log.includes(CREF_BY_HAND)) fail(`cref (${engine}): a theorem has no name, or not the one set by hand`, names.trail);
   ok(`cleveref, theorem names (${engine}): ${names.pdf.length} bytes, ${names.result.durationMs} ms`);
+  const code = await typeset(`minted-${engine}`, { 'main.tex': mintedMain }, engine);
+  if (!MINTED_COLOURED.test(code.log)) fail(`minted (${engine}): TeX read no coloured listing`, code.trail);
+  ok(`minted (${engine}): ${code.pdf.length} bytes, ${code.result.durationMs} ms`);
+  const picture = await typeset(`memoize-${engine}`, { 'main.tex': memoizeMain }, engine);
+  ok(`memoize (${engine}): ${picture.pdf.length} bytes, ${picture.result.durationMs} ms`);
 }
 
 if (process.env.SMOKE_CONFINEMENT !== '0') {
