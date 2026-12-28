@@ -87,7 +87,7 @@ export interface AdminUserRow {
   awaitingApproval: boolean;
   /** What the person wrote at sign-up under ALDINE_SIGNUP=approval: their own text. */
   signupNote?: string;
-  /** On ALDINE_ADMIN_EMAILS with a confirmed address. */
+  /** On ALDINE_ADMIN_EMAILS with a confirmed address, or in the directory's administrators' group. */
   admin: boolean;
   projects: number;
   trashedProjects: number;
@@ -222,10 +222,11 @@ function audit(actor: auth.PublicUser, action: string, target: User, detail?: st
 
 /** Why this administrator may not disable or delete the account, or null.
  *  An address on the list that is not confirmed yet is not protected: that
- *  account may be someone squatting on the administrator's address. */
+ *  account may be someone squatting on the administrator's address. Nor is an
+ *  administrator by a directory group: another one can end their right at once. */
 function protectedReason(actor: auth.PublicUser, user: User, verb: 'disable' | 'delete'): string | null {
   if (user.id === actor.id) return `You cannot ${verb} your own account.`;
-  if (isAdmin(auth.pub(user))) return `${user.email} is on ALDINE_ADMIN_EMAILS. Remove it from that list and restart the server, then ${verb} the account here.`;
+  if (auth.adminByAddress(user)) return `${user.email} is on ALDINE_ADMIN_EMAILS. Remove it from that list and restart the server, then ${verb} the account here.`;
   return null;
 }
 

@@ -68,32 +68,36 @@ export class RateLimiter {
   }
 }
 
-// Atomic check+count. KEYS[1]=state, ARGV=free, capMs, now(ms), ttlMs.
+// Atomic check+count. KEYS[1]=state, ARGV=free, capMs, now(ms), ttlMs, firstWaitMs.
 // Returns 0 (go ahead, counted) or the milliseconds still to wait.
 const BACKOFF_LUA = `
 local d = redis.call('HMGET', KEYS[1], 'f', 'l')
 local f = tonumber(d[1]) or 0; local l = tonumber(d[2]) or 0
 local free = tonumber(ARGV[1]); local cap = tonumber(ARGV[2]); local now = tonumber(ARGV[3])
 if f >= free then
-  local wait = math.min(cap, 1000 * 2 ^ (f - free))
+  local wait = math.min(cap, tonumber(ARGV[5]) * 2 ^ (f - free))
   if now < l + wait then return math.ceil(l + wait - now) end
 end
 redis.call('HMSET', KEYS[1], 'f', f + 1, 'l', now)
 redis.call('PEXPIRE', KEYS[1], tonumber(ARGV[4]))
 return 0`;
+const FORGIVE_LUA = `
+local f = tonumber(redis.call('HGET', KEYS[1], 'f')) or 0
+if f > 0 then redis.call('HSET', KEYS[1], 'f', f - 1) end
+return 0`;
 const DEL_LUA = `return redis.call('DEL', KEYS[1])`;
 
 /**
  * Exponential backoff on consecutive failures per key: `free` attempts go
- * ahead at once, then each further one must wait 1, 2, 4 … seconds after the
- * previous one, at most `capSeconds`. An attempt that goes ahead counts as a
+ * ahead at once, then each further one must wait `firstSeconds` (1), then 2, 4
+ * … times that after the previous one, at most `capSeconds`. An attempt that goes ahead counts as a
  * failure until clear(), so parallel requests cannot share one free try.
  * State is forgotten `ttlMs` after the last counted attempt. Shared through
  * Redis like RateLimiter, with the same per-node fallback.
  */
 export class BackoffLimiter {
   private state = new Map<string, { f: number; l: number }>();
-  constructor(private name: string, private free: number, private capSeconds: number, private ttlMs = 3_600_000) {
+  constructor(private name: string, private free: number, private capSeconds: number, private ttlMs = 3_600_000, private firstSeconds = 1) {
     setInterval(() => this.sweep(), 300_000).unref?.();
   }
 
@@ -101,17 +105,26 @@ export class BackoffLimiter {
   async attempt(key: string, now = Date.now()): Promise<number> {
     if (redis) {
       try {
-        return Number(await redis.eval(BACKOFF_LUA, 1, `rl:${this.name}:${key}`, this.free, this.capSeconds * 1000, now, this.ttlMs));
+        return Number(await redis.eval(BACKOFF_LUA, 1, `rl:${this.name}:${key}`, this.free, this.capSeconds * 1000, now, this.ttlMs, this.firstSeconds * 1000));
       } catch { /* redis hiccup → this node's state */ }
     }
     let s = this.state.get(key);
     if (!s || now - s.l > this.ttlMs) s = { f: 0, l: 0 };
     if (s.f >= this.free) {
-      const wait = Math.min(this.capSeconds * 1000, 1000 * 2 ** (s.f - this.free));
+      const wait = Math.min(this.capSeconds * 1000, this.firstSeconds * 1000 * 2 ** (s.f - this.free));
       if (now < s.l + wait) return Math.ceil(s.l + wait - now);
     }
     this.state.set(key, { f: s.f + 1, l: now });
     return 0;
+  }
+
+  /** Takes back one counted attempt that turned out to be no failure of the person's. */
+  async forgive(key: string): Promise<void> {
+    const s = this.state.get(key);
+    if (s && s.f > 0) s.f -= 1;
+    if (redis) {
+      try { await redis.eval(FORGIVE_LUA, 1, `rl:${this.name}:${key}`); } catch { /* expires on its own */ }
+    }
   }
 
   async clear(key: string): Promise<void> {
@@ -157,6 +170,19 @@ export const loginLimiter = new RateLimiter('login', n(process.env.RL_LOGIN_BURS
  *  browser that signed in to the account before is counted on its own key
  *  instead (auth.ts, device cookie). */
 export const signInBackoff = new BackoffLimiter('signin', 5, 60);
+/**
+ * Wrong passwords a directory (LDAP) is asked about, per entry: at most
+ * LDAP_MAX_FAILURES (6) within LDAP_FAILURE_WINDOW_MIN (15) minutes, so
+ * guessing here never reaches the number at which the directory locks the
+ * person out everywhere. Browsers that never signed in to the account get two
+ * fewer, so a stranger cannot use up its owner's tries.
+ */
+export const ldapMaxFailures = Math.max(2, Math.floor(n(process.env.LDAP_MAX_FAILURES, 6)));
+const ldapWindow = Math.min(1440, Math.max(1, n(process.env.LDAP_FAILURE_WINDOW_MIN, 15))) * 60;
+export const ldapBackoff = new BackoffLimiter('ldap', ldapMaxFailures, ldapWindow, ldapWindow * 1000, ldapWindow);
+export const ldapStrangerBackoff = new BackoffLimiter('ldap-new', Math.max(1, ldapMaxFailures - 2), ldapWindow, ldapWindow * 1000, ldapWindow);
+/** Answers a SAML identity provider's page posts here: 60 burst, 1/s per client. Each costs an XML parse and an RSA operation. */
+export const samlLimiter = new RateLimiter('saml', n(process.env.RL_SAML_BURST, 60), 1);
 /** Confirmation links on request: 3 per account, then 1 / 10 min. */
 export const confirmResendLimiter = new RateLimiter('confirm-resend', 3, 1 / 600);
 /** Further addresses added to an account: 5, then 1 / 10 min. Each one mails a stranger's address. */

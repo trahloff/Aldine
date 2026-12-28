@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import { oidc } from './oidc.js';
+import { DEFAULT_LDAP_LABEL, ldapConfig } from './ldap.js';
+import { saml } from './saml.js';
 
 /**
  * OAuth sign-in providers (SSO). Each provider is gated on its client
@@ -24,6 +26,11 @@ export interface OAuthProfile {
   /** The raw ID token (OpenID Connect only). It is kept with the session as
    *  the sign-out id_token_hint, never on the account. */
   idToken?: string;
+  /** Whether the directory or identity provider names the person an
+   *  administrator (LDAP_ADMIN_GROUPS and its like); unset when it does not decide that. */
+  admin?: boolean;
+  /** The account takes `name` at every sign-in, not only when it is created. */
+  updateName?: boolean;
 }
 
 /**
@@ -43,6 +50,9 @@ export interface OAuthAttempt {
 export interface OAuthProvider {
   id: string;
   label: string;
+  /** Set for a provider that takes a name and password in Aldine's own form
+   *  instead of sending the browser elsewhere (LDAP). */
+  form?: { placeholder: string };
   configured(): boolean;
   /** URL to redirect the browser to, to begin sign-in. */
   authorizeUrl(state: string, redirectUri: string, attempt: OAuthAttempt): string | Promise<string>;
@@ -202,11 +212,26 @@ const orcid: OAuthProvider = {
   },
 };
 
-export const providers: OAuthProvider[] = [google, github, orcid, oidc];
+/** Signs in at POST /api/auth/ldap (routes.ts, ldapSignIn), so nothing here sends a browser anywhere. */
+const ldap: OAuthProvider = {
+  id: 'ldap',
+  get label() { return ldapConfig()?.label ?? DEFAULT_LDAP_LABEL; },
+  get form() { return { placeholder: ldapConfig()?.placeholder ?? 'Username' }; },
+  configured: () => ldapConfig() !== null,
+  authorizeUrl() { throw new Error('it has a form on the sign-in page'); },
+  exchange() { throw new Error('it has a form on the sign-in page'); },
+};
+
+export const providers: OAuthProvider[] = [google, github, orcid, oidc, saml, ldap];
 
 export function configuredProviders(): OAuthProvider[] {
   return providers.filter((p) => p.configured());
 }
 export function getProvider(id: string): OAuthProvider | undefined {
   return providers.find((p) => p.id === id && p.configured());
+}
+/** getProvider for the routes that send the browser to the provider. */
+export function getRedirectProvider(id: string): OAuthProvider | undefined {
+  const p = getProvider(id);
+  return p?.form ? undefined : p;
 }

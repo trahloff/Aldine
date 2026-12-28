@@ -7,6 +7,8 @@ import { config } from './config.js';
 import * as mail from './email.js';
 import { providers, type OAuthProfile } from './oauth.js';
 import { DEFAULT_LABEL as OIDC_DEFAULT_LABEL } from './oidc.js';
+import { DEFAULT_LDAP_LABEL, ldapNamesAdmins } from './ldap.js';
+import { samlNamesAdmins } from './saml.js';
 import { discardCodesForUser, whileRevoking } from './oauth/codes.js';
 import { subkey } from './output-signing.js';
 import { SESSION_DAYS, firstExpiry, renewIfDue } from './sessions.js';
@@ -18,6 +20,7 @@ import { confirmedAddresses, recipientKeys, stateOf, isEmailAddress } from './in
 /** A provider's name for use inside a sentence ("sign in with single sign-on"). */
 const providerLabel = (id: string) => {
   const label = providers.find((p) => p.id === id)?.label ?? id;
+  if (label === DEFAULT_LDAP_LABEL) return `your ${label.toLowerCase()}`;
   return label === OIDC_DEFAULT_LABEL ? label.toLowerCase() : label;
 };
 
@@ -139,7 +142,7 @@ export type { User } from './db/types.js';
 /** `emails`: the account's confirmed further addresses (lowercased). Share
  *  entries and invitations naming one are the account's; only for the person
  *  themself and the checks their requests meet. */
-export interface PublicUser { id: string; email: string | null; name: string; provider?: string; orcid?: string; emailPending?: true; emails?: string[]; avatar?: string; commitEmail?: string; commentMail?: 'off'; tour?: TourRecord; guest?: true }
+export interface PublicUser { id: string; email: string | null; name: string; provider?: string; orcid?: string; emailPending?: true; emails?: string[]; avatar?: string; commitEmail?: string; commentMail?: 'off'; tour?: TourRecord; groupAdmin?: true; guest?: true }
 
 /** Session and OAuth-state cookies get the Secure flag when the deployment is HTTPS. */
 export const SECURE_COOKIES = (process.env.ALDINE_PUBLIC_URL || '').startsWith('https') || process.env.COOKIE_SECURE === '1';
@@ -147,7 +150,7 @@ export const SECURE_COOKIES = (process.env.ALDINE_PUBLIC_URL || '').startsWith('
 export function pub(u: User): PublicUser {
   const avatar = avatarVersion(u.id);
   const emails = confirmedExtras(u);
-  return { id: u.id, email: u.email, name: u.name, provider: u.provider, orcid: orcidOf(u), ...(u.emailPending ? { emailPending: true as const } : {}), ...(emails.length ? { emails } : {}), ...(avatar ? { avatar } : {}), ...(u.commitEmail ? { commitEmail: u.commitEmail } : {}), ...(u.commentMail === 'off' ? { commentMail: 'off' as const } : {}), ...(u.tour ? { tour: u.tour } : {}) };
+  return { id: u.id, email: u.email, name: u.name, provider: u.provider, orcid: orcidOf(u), ...(u.emailPending ? { emailPending: true as const } : {}), ...(emails.length ? { emails } : {}), ...(avatar ? { avatar } : {}), ...(u.commitEmail ? { commitEmail: u.commitEmail } : {}), ...(u.commentMail === 'off' ? { commentMail: 'off' as const } : {}), ...(u.tour ? { tour: u.tour } : {}), ...(isGroupAdmin(u) ? { groupAdmin: true as const } : {}) };
 }
 /** The account's further addresses that are confirmed. */
 export const confirmedExtras = (u: Pick<User, 'emails'>): string[] => (u.emails ?? []).filter((e) => !e.pending).map((e) => e.email);
@@ -244,7 +247,7 @@ export async function signUp(email: string, password: string, name?: string, not
   return { user: pub(r.user), confirmToken: r.confirmToken!, awaiting: awaitingApproval(r.user), hash: r.user.hash };
 }
 
-async function createAccount(email: string | null, password: string, name?: string, provider?: string, subject?: string, note = ''): Promise<{ user: User; confirmToken: string | null }> {
+async function createAccount(email: string | null, password: string, name?: string, provider?: string, subject?: string, note = '', groupAdmin = false): Promise<{ user: User; confirmToken: string | null }> {
   email = email ? email.trim().toLowerCase() : null;
   if (email === null && !(provider && subject)) throw new Error('Enter a valid email address');
   if (email !== null && !isEmailAddress(email)) throw new Error('Enter a valid email address');
@@ -264,6 +267,7 @@ async function createAccount(email: string | null, password: string, name?: stri
     provider,
     subject,
     ...(confirm ? { emailPending: confirm.pending } : {}),
+    ...(groupAdmin ? { groupAdmin: createdAt } : {}),
   };
   if (SIGNUP_MODE === 'approval' && !(await approvesItself(user))) {
     user.disabledAt = createdAt;
@@ -519,8 +523,39 @@ export async function addSignupNote(token: unknown, note: unknown): Promise<void
 
 /** A confirmed address on ALDINE_ADMIN_EMAILS: the account is an
  *  administrator (as isAdmin decides), so it never waits for an approval. */
-function adminByAddress(u: User): boolean {
+export function adminByAddress(u: { email: string | null; emailPending?: unknown }): boolean {
   return !u.emailPending && !!u.email && ADMIN_EMAILS.has(u.email.toLowerCase());
+}
+
+/** How long a directory's word that someone is an administrator holds after
+ *  the sign-in that gave it. Nothing tells Aldine when the group changes, and
+ *  a session lives for months. */
+export const GROUP_ADMIN_MS = 7 * 86_400_000;
+
+/** The person's directory named them an administrator when they last signed
+ *  in, no longer ago than GROUP_ADMIN_MS, and is still asked who is one. */
+export function isGroupAdmin(u: Pick<User, 'groupAdmin' | 'provider'>, now = Date.now()): boolean {
+  if (!u.groupAdmin || !(now - Date.parse(u.groupAdmin) < GROUP_ADMIN_MS)) return false;
+  return (u.provider === 'ldap' && ldapNamesAdmins()) || (u.provider === 'saml' && samlNamesAdmins());
+}
+
+/** Writes what this sign-in says about the account's administrator right and
+ *  name; a provider that says nothing about them (OpenID Connect) changes nothing. */
+async function applyDirectory(user: User, profile: OAuthProfile): Promise<User> {
+  const name = profile.updateName ? cleanName(profile.name) : '';
+  const rename = !!name && name !== user.name;
+  if (profile.admin === undefined && !rename) return user;
+  if (profile.admin !== undefined && profile.admin !== isGroupAdmin(user)) {
+    console.log(`[aldine] ${providerLabel(user.provider ?? '')}: ${user.email ?? user.subject ?? 'no address'} [${user.id}] ${profile.admin ? 'is now an administrator' : 'is no longer an administrator'} through a directory group`);
+  }
+  const was = user.name;
+  const saved = await changeUser(user.id, (u) => {
+    if (profile.admin === true) u.groupAdmin = new Date().toISOString();
+    else if (profile.admin === false) delete u.groupAdmin;
+    if (rename) u.name = name;
+  });
+  if (rename) rememberName(user.id, was);
+  return saved;
 }
 
 /**
@@ -544,7 +579,7 @@ export async function admittedByInvitation(keys: string[]): Promise<boolean> {
 /** The account needs nobody's approval: an administrator's, or one an open
  *  invitation admits. An address still pending counts for neither. */
 async function approvesItself(u: User): Promise<boolean> {
-  if (adminByAddress(u)) return true;
+  if (adminByAddress(u) || isGroupAdmin(u)) return true;
   return admittedByInvitation(recipientKeys({ email: u.email, orcid: orcidOf(u), ...(u.emailPending ? { emailPending: true as const } : {}), emails: confirmedExtras(u) }));
 }
 
@@ -626,8 +661,9 @@ export function getUser(id: string): Promise<User | null> {
 export async function findOrCreateOAuth(profile: OAuthProfile, provider: string): Promise<PublicUser> {
   const email = profile.email ? profile.email.trim().toLowerCase() : null;
   if (profile.subject) {
-    const bySubject = await db().findUserBySubject(profile.subject);
-    if (bySubject) {
+    const found = await db().findUserBySubject(profile.subject);
+    if (found) {
+      const bySubject = await applyDirectory(found, profile);
       await refuseDisabled(bySubject);
       // An account created while the IdP had no verified address for the
       // person takes the first one it reports. An address already on the
@@ -646,7 +682,7 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
       return pubFull(linked);
     }
   }
-  const existing = email ? await db().findUserByEmail(email) : null;
+  let existing = email ? await db().findUserByEmail(email) : null;
   // A further address never links a provider's identity to an account: the
   // provider did not create that account, and the person connects one
   // explicitly from Sign-in methods. Nor may it start a second account.
@@ -669,6 +705,7 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
       }
     };
     notAnothers(existing);
+    existing = await applyDirectory(existing, profile);
     await refuseDisabled(existing);
     if (profile.subject && existing.subject !== profile.subject) {
       // First sign-in since the provider started reporting subjects: bind it
@@ -678,7 +715,7 @@ export async function findOrCreateOAuth(profile: OAuthProfile, provider: string)
     return pub(existing);
   }
   if (email === null && !profile.subject) throw new Error(`${provider} did not share an email address`);
-  const { user } = await createAccount(email, '', profile.name, provider, profile.subject);
+  const { user } = await createAccount(email, '', profile.name, provider, profile.subject, '', profile.admin === true);
   if (awaitingApproval(user)) {
     announceWaiting(user);
     throw new AwaitingApprovalError(`Your account is created. ${AWAITING_APPROVAL}`, noteTokenFor(user));
@@ -1249,6 +1286,14 @@ function entryFor(entry: string, user: User): string | null {
   try { got = Buffer.from(sig, 'base64url'); } catch { return null; }
   const want = deviceSig(user, nonce);
   return got.length === want.length && crypto.timingSafeEqual(got, want) ? nonce : null;
+}
+/** Whether this browser signed in before to the account behind a provider's subject. */
+export async function trustedForSubject(cookieHeader: string | undefined, subject: string): Promise<boolean> {
+  const entries = deviceEntries(cookieHeader);
+  if (!entries.length) return false;
+  const link = await db().findSignInLink(subject);
+  const user = (await db().findUserBySubject(subject)) ?? (link ? await db().getUser(link.userId) : null);
+  return !!user && entries.some((entry) => entryFor(entry, user) !== null);
 }
 /** The nonce of this browser's entry for the account that has `email` (as
  *  typed), or null, also when no password account has it. */
