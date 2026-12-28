@@ -233,7 +233,7 @@ export function samlConfigWarnings(env: NodeJS.ProcessEnv = process.env): string
     if (!v) say(`${k} does not belong to its certificate`);
   }
   if (samlLogoutMode(env) === 'idp' && c.idp && !c.idp.logoutUrl) say('SAML_LOGOUT=idp, but SAML_LOGOUT_URL is not set; sign-out ends the Aldine session only');
-  if (c.authnContext.length && !c.privateKey) say('SAML_AUTHN_CONTEXT demands a way of signing in, but SAML_PRIVATE_CERT is not set, so the request that asks for it is unsigned and could be weakened in transit; set SAML_PRIVATE_CERT and SAML_SIGNING_CERT. The returned assertion is checked against the demand either way.');
+  if (c.authnContext.length && !c.privateKey) say('SAML_AUTHN_CONTEXT is set without SAML_PRIVATE_CERT, so the request for it is not signed. Aldine refuses answers that do not meet it either way');
   const ev = val('SAML_EMAIL_VERIFIED');
   if (ev && ev !== 'trust' && ev !== 'ignore') say(`SAML_EMAIL_VERIFIED=${JSON.stringify(ev.slice(0, 40))} is neither "trust" nor "ignore"; using "trust"`);
   return out;

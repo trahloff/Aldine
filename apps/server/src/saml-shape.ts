@@ -104,24 +104,33 @@ function checkSignature(sig: Element): void {
   if (transforms.length < 1 || transforms.length > 2 || transforms.some((t) => t !== EXC_C14N && t !== ENVELOPED) || !transforms.includes(ENVELOPED)) refuse('a signature with unexpected transforms');
 }
 
-/** A signed SAML message holds a handful of elements. Far more, within the
- *  size cap, is a namespace-dense tree built to make exclusive canonicalization
- *  cost seconds of CPU per request before the signature is found wanting. The
- *  count runs here, before any element is canonicalized. */
-const MAX_ELEMENTS = 10_000;
+/** Checking a signature costs the square of the number of elements, and
+ *  elements times the namespaces in scope, and anybody can send a response. So
+ *  these bounds, far above a real one (an element per group, some 20
+ *  namespaces), hold before any signature work. */
+const MAX_ELEMENTS = 4_000;
+const MAX_DEPTH = 40;
+const MAX_ATTRIBUTES = 64;
+const MAX_NAMESPACES = 100;
 
 function checkIds(root: Element): void {
   const seen = new Set<string>();
-  let elements = 0;
-  for (const e of walk(root)) {
-    if (++elements > MAX_ELEMENTS) refuse('the message has far more elements than a SAML response needs');
+  let count = 0;
+  const visit = (e: Element, depth: number, outer: number): void => {
+    if (++count > MAX_ELEMENTS) refuse('the message has far more elements than a SAML response needs');
+    if (depth > MAX_DEPTH) refuse('the message is nested far deeper than a SAML response needs');
+    if (e.attributes.length > MAX_ATTRIBUTES) refuse('an element has far more attributes than a SAML response needs');
+    let namespaces = outer;
     for (let i = 0; i < e.attributes.length; i++) {
       const a = e.attributes[i];
+      if (/^xmlns(:|$)/.test(a.name) && ++namespaces > MAX_NAMESPACES) refuse('the message declares far more namespaces than a SAML response needs');
       if (!/^(id|assertionid)$/i.test(a.localName ?? a.name)) continue;
       if (seen.has(a.value)) refuse('two elements with one ID');
       seen.add(a.value);
     }
-  }
+    for (const c of elements(e)) visit(c, depth + 1, namespaces);
+  };
+  visit(root, 1, 0);
 }
 
 function checkEncrypted(enc: Element): void {
@@ -270,13 +279,11 @@ export function readAssertion(doc: Document, want: { acsUrl: string; audience: s
   const statements = kids(root, NS.assertion, 'AuthnStatement');
   if (!statements.length) refuse('the assertion does not say that the person signed in (no AuthnStatement)');
   if (statements.some((s) => late(time(att(s, 'SessionNotOnOrAfter'), 'SessionNotOnOrAfter')))) refuse(`the session at the identity provider has ended${clocks}`);
-  // When a way of signing in was demanded (SAML_AUTHN_CONTEXT, e.g. a second
-  // factor), the identity provider must say in the signed assertion that it was
-  // used. The request that asks for it can travel unsigned, so a demand the
-  // answer is never checked against is one an attacker could strip in transit.
+  // The request that demands it passes through the browser, often unsigned, so
+  // the person can take the demand out: only the signed answer proves it was met.
   if (want.authnContext?.length) {
     const used = statements.flatMap((s) => kids(s, NS.assertion, 'AuthnContext')).flatMap((a) => kids(a, NS.assertion, 'AuthnContextClassRef')).map(textOf);
-    if (!used.some((ref) => want.authnContext!.includes(ref))) refuse(`the identity provider authenticated the person with ${JSON.stringify(used.join(', ').slice(0, 200)) || 'no stated method'}, not with one of the demanded ${want.authnContext.join(', ')}`);
+    if (!used.some((ref) => want.authnContext!.includes(ref))) refuse(`the identity provider authenticated the person with ${used.length ? JSON.stringify(used.join(', ').slice(0, 200)) : 'no stated method'}, not with one of the demanded ${want.authnContext.join(', ')}`);
   }
 
   const attributes = new Map<string, string[]>();

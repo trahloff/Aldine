@@ -133,7 +133,7 @@ Decide before people sign in. Changing it later makes everybody a stranger.
 | `SAML_DECRYPTION_PVK`, `SAML_DECRYPTION_CERT` | unset | Key and certificate for encrypted assertions, as PEM or as a path. |
 | `SAML_PRIVATE_CERT`, `SAML_SIGNING_CERT` | unset | Key and certificate to sign requests with, as PEM or as a path. |
 | `SAML_SIGNATURE_ALGORITHM` | `sha256` | Or `sha512`. |
-| `SAML_AUTHN_CONTEXT` | none | Ways of signing in to demand, for example for a second factor. |
+| `SAML_AUTHN_CONTEXT` | none | Ways of signing in to demand, for example `https://refeds.org/profile/mfa` for a second factor. An answer that names another one is refused, also a stronger one. |
 | `SAML_FORCE_AUTHN` | off | `true`: ask for the password at every sign-in. |
 | `SAML_ADDITIONAL_AUTHORIZE_PARAMS` | unset | JSON object of parameters to add to the sign-on address. |
 | `SAML_ACCEPTED_CLOCK_SKEW_MS` | `60000` | How far the two clocks may differ. |
@@ -216,7 +216,8 @@ page after signing out before it sends people back.
 - The shape: one response with one assertion in its place. A second assertion,
   a signature elsewhere, an ID that occurs twice, a DOCTYPE or a comment inside
   a value ends the sign-in, so nothing can be wrapped around a real signature.
-- Issuer, audience, recipient, destination and times.
+- Issuer, audience, recipient, destination and times, and the way of signing in
+  if `SAML_AUTHN_CONTEXT` demands one.
 - That the answer is for a request which this browser made, and is used once.
   So a sign-in that begins at the identity provider (a link in a portal) is
   refused. Link to `<ALDINE_PUBLIC_URL>/api/auth/oauth/saml` instead.

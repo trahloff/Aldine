@@ -202,13 +202,22 @@ await refused('a logout response', answer(idp, REQ).replaceAll('samlp:Response',
   eq((await verify(answer(idp, REQ))).nameId, 'ada@example.org', 'and nothing is demanded by default');
 }
 
-// ---- CPU: a namespace-dense tree is refused before it is canonicalized ----
+// ---- CPU: a message built to be slow is refused before its signature is checked ----
 {
-  const t = Date.now();
-  const filler = `<x ${Array.from({ length: 12_000 }, (_, i) => `xmlns:p${i}="u${i}"`).join(' ')}>${'<y/>'.repeat(24_000)}</x>`;
-  const a = assertionXml({ id: '_big', inResponseTo: REQ }).replace('<saml:Subject>', `${filler}<saml:Subject>`);
-  await refused('a tree built to make canonicalization expensive', responseXml(sign(a, '_big', idp), { inResponseTo: REQ }), 'far more elements');
-  check(Date.now() - t < 2000, 'and it is refused quickly, before any signature work');
+  const names = (n) => Array.from({ length: n }, (_, i) => `xmlns:p${i}="u"`).join(' ');
+  const stale = sign(assertionXml({ id: '_big', inResponseTo: REQ }), '_big', idp);
+  for (const [what, filler, why] of [
+    ['many elements', '<y/>'.repeat(24_000), 'far more elements'],
+    ['many namespaces on one element', `<x ${names(12_000)}>${'<y/>'.repeat(3_000)}</x>`, 'far more attributes'],
+    ['namespaces piled up level by level', `<x ${names(60)}>`.repeat(3) + '<y/>'.repeat(3_000) + '</x>'.repeat(3), 'far more namespaces'],
+    ['deep nesting', '<y>'.repeat(3_000) + '</y>'.repeat(3_000), 'far deeper'],
+  ]) {
+    const a = stale.replace('<saml:Subject>', `${filler}<saml:Subject>`);
+    await refused(what, responseXml(a, { inResponseTo: REQ }), why);
+    await refused(`${what}, encrypted with the public key`, responseXml(await encrypt(a, sp), { inResponseTo: REQ }), why);
+  }
+  const groups = Array.from({ length: 3_000 }, (_, i) => `group-${i}`);
+  eq((await verify(answer(idp, REQ, { attributes: { groups } }))).attributes.get('groups').length, 3_000, 'a person in 3000 groups still signs in');
 }
 
 check(EMAIL, 'fixture');
