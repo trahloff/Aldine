@@ -385,7 +385,12 @@ test.describe('visual editor: tables, formulas and pastes (d-visual-content)', (
       await openProject(page, id);
       await page.getByTestId('file-tree').getByText('other.tex').click();
       await expect(page.locator('.cm-line', { hasText: 'Another file.' })).toBeVisible();
-      // the file last open comes back, and the main one has not been read in this page
+      // the file last open comes back, and the main one has not been read in this page;
+      // on a slow line it is still loading when the edit is asked for
+      await page.routeWebSocket(/.*/, (ws) => {
+        const server = ws.connectToServer();
+        server.onMessage((m) => { setTimeout(() => ws.send(m), 200); });
+      });
       await page.reload();
       await expect(page.locator('.cm-line', { hasText: 'Another file.' })).toBeVisible();
       await typeset(page);
