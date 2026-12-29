@@ -4,7 +4,7 @@ import * as gitops from './gitops.js';
 import { branchOpen, docView, finishSaves, markTreeChanged, notifyCommitted, recoverTyped, rewriteUnderDocs } from './collab.js';
 import { GIT_AT_WORK, shutRewrite, type Shut } from './rewriting.js';
 import { config } from './config.js';
-import { branchDir, resetProjectOpenBranch } from './store.js';
+import { branchDir, projectDeleted, resetProjectOpenBranch } from './store.js';
 import { listComments } from './comments.js';
 import { forgetPdfUrls, withBranchTypesetsClosed } from './compile.js';
 import { forgetBranch } from './activity.js';
@@ -113,8 +113,10 @@ export function _setPauses(p: typeof pauses): void { pauses = p; }
 
 /** Ends once the files are whole or the note is of no use, however long that
  *  takes. Callers have shut the project and hold its repo lock. */
-async function keepTakingBack(id: string, file: string, shut: Shut, alone: (id: string, run: () => Promise<void>) => Promise<void>, before?: unknown): Promise<void> {
+async function keepTakingBack(id: string, file: string, shut: Shut, alone: (id: string, run: () => Promise<void>) => Promise<void>, before?: unknown, locks: ReturnType<typeof gitops.locksIn> = []): Promise<void> {
   const said = new Set<string>();
+  /** The project is being deleted for good. */
+  let gone = false;
   let next = pauses.first;
   /** Sooner when somebody opens the project, but not at each of their requests. */
   const failed = (err: unknown) => {
@@ -124,7 +126,7 @@ async function keepTakingBack(id: string, file: string, shut: Shut, alone: (id: 
     const cause = full ? FULL : message.replaceAll(/\bfiles-[\w-]+/g, 'files');
     if (!said.has(cause)) {
       console.error(`[sync] ${id}: could not take back a pull, merge or revert that was cut off${full ? ', because the disk is full' : ''}: ${message.slice(0, 300)}`);
-      if (!said.size) console.error(`[sync] ${id}: the project stays shut and this is tried again until it works. To open it with its files as they are now, where some may be missing, old or cut short, delete ${file}`);
+      if (!said.size) console.error(`[sync] ${id}: the project stays shut and this is tried again until it works. If the cause is gone and it stays shut, restart the server. To open it with its files as they are now, where some may be missing, old or cut short, delete ${file}`);
       said.add(cause);
     }
     const since = Date.now();
@@ -132,6 +134,8 @@ async function keepTakingBack(id: string, file: string, shut: Shut, alone: (id: 
     next = Math.min(next * 2, pauses.longest);
     return new Promise<void>((go) => {
       let timer = setTimeout(go, due - since);
+      shut.giveUp = () => { gone = true; clearTimeout(timer); go(); };
+      if (gone) shut.giveUp();
       shut.tryNow = () => {
         if (due <= since + pauses.asked) return;
         due = since + pauses.asked;
@@ -142,17 +146,23 @@ async function keepTakingBack(id: string, file: string, shut: Shut, alone: (id: 
   };
   if (before !== undefined) await failed(before);
   let over = false;
+  let tried = Infinity;
   for (;;) {
     try {
       await alone(id, async () => {
         for (;;) {
           try {
+            while (!(await gitops.gitSettled(id, 1000))) if (gone) break; // it moves files of this project
+            if (gone) { fs.rmSync(file, { force: true }); over = true; return; }
+            // Also without the note: with a lock in the way nothing could be saved to the history.
+            await gitops.dropStaleLocks(id);
+            if (await gitops.removeLocks(id, locks, gitops.KILLED)) locks = [];
             if (fs.existsSync(file)) {
-              while (!(await gitops.gitSettled(id, 60_000))) { /* it moves files of this project */ }
+              tried = Date.now();
               await takeBackHeld(id, file);
             } else console.warn(`[sync] ${id}: the note of what was cut off is gone, so the project opens with its files as they are`);
           } catch (err) {
-            if (!(err instanceof DamagedNote)) { await failed(err); continue; }
+            if (!(err instanceof DamagedNote)) { locks.push(...gitops.locksOfTry(id, tried, err)); await failed(err); continue; }
             dropDamaged(id, file);
           }
           over = true;
@@ -163,6 +173,7 @@ async function keepTakingBack(id: string, file: string, shut: Shut, alone: (id: 
     } catch (err) { // only from `alone` itself
       if (over) return;
       await failed(err);
+      if (gone) { fs.rmSync(file, { force: true }); return; }
     }
   }
 }
@@ -172,9 +183,8 @@ async function takeBackLater(id: string, branch: string, file: string, alone: (i
   const shut: Shut = { message: GIT_AT_WORK };
   const finish = shutRewrite(id, branch, shut);
   if (before === undefined) console.warn(`[sync] ${id}: the server was stopped in a pull, merge or revert and its git is still running. The project opens once that git ends.`);
-  try { await gitops.withRepoLock(id, () => keepTakingBack(id, file, shut, alone, before)); } finally {
-    recoverTyped(id);
-    finishSaves(id);
+  try { await gitops.withRepoLock(id, () => keepTakingBack(id, file, shut, alone, before), true); } finally {
+    if (!projectDeleted(id)) { recoverTyped(id); finishSaves(id); }
     finish();
   }
 }
@@ -182,10 +192,10 @@ async function takeBackLater(id: string, branch: string, file: string, alone: (i
 // Git failed under a running server and so did taking it back. The documents
 // that are open stay held (rewriteUnderDocs): their typing is not lost and not
 // said to be saved.
-gitops.onCutOff((id, branch, file, err) => {
+gitops.onCutOff((id, branch, file, err, locks) => {
   const shut: Shut = { message: STUCK };
   const finish = shutRewrite(id, branch, shut);
-  return keepTakingBack(id, file, shut, (_id, run) => run(), err).finally(finish);
+  return keepTakingBack(id, file, shut, (_id, run) => run(), err, locks).finally(finish);
 });
 
 /** A write to a file outside the editors can land between the commit and the merge; then both are done again. */

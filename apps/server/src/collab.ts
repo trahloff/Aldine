@@ -589,8 +589,15 @@ interface Hold {
   aside: Map<string, string>;
   /** saveTyped failed and said so. */
   told?: boolean;
+  /** The project is shut (rewriting.ts): nothing is stored until further notice, and the tabs know. */
+  shut?: boolean;
 }
 const holds = new Map<string, Hold>();
+function inShutHold(name: string): boolean {
+  const at = parseDocName(name);
+  const hold = at && holds.get(changesKey(at.projectId, at.branch));
+  return !!hold?.shut && hold.docs.has(name);
+}
 
 /** For shutdown: waits for running rewrites, however long git needs. Storing
  *  a document before git is done would put the old version of its file back,
@@ -910,7 +917,20 @@ export async function rewriteUnderDocs(projectId: string, branch: string, rewrit
     const later = takeBackOf(projectId);
     if (later) {
       const timer = setInterval(() => putAside(hold), 5000);
-      void later.then(() => { clearInterval(timer); settle(); });
+      hold.shut = true;
+      const open = () => [...hold.docs].filter(([name, { doc }]) => hocuspocus.documents.get(name) === doc) as unknown as [string, { doc: LiveDoc }][];
+      for (const [, { doc }] of open()) doc.broadcastStateless(storedMessage(false));
+      void later.then(() => {
+        clearInterval(timer);
+        settle();
+        if (projectDeleted(projectId)) return;
+        for (const [name, { doc }] of open()) {
+          storeOrRetry(name, doc);
+          const f = failing.get(name);
+          if (f?.lostSince) f.warned = true; // its tabs hear once it is stored
+          else { answerAskers(doc); doc.broadcastStateless(storedMessage(true)); }
+        }
+      });
     } else settle();
   }
 }
@@ -1188,7 +1208,8 @@ const usersOf = (name: string, doc: { getConnectionsCount(): number }): number =
 /** Documents kept in memory only because they could not be stored. */
 export const heldDocs = (): number => [...failing.values()].filter((f) => f.held).length;
 /** Documents whose text is nowhere on the disk. */
-export const unstoredDocs = (): number => [...failing.values()].filter((f) => f.lostSince !== null).length;
+export const unstoredDocs = (): number => [...failing.values()].filter((f) => f.lostSince !== null).length
+  + [...holds.values()].flatMap((h) => [...h.docs].filter(([name, d]) => d.doc.getText(TEXT_KEY).toString() !== (h.aside.get(name) ?? d.text))).length;
 
 /** A file's text as `lastWritten` counts it. */
 function fileHash(bytes: Buffer): string {
@@ -1748,7 +1769,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
   // A tab that opens or reconnects during an outage missed the message to all.
   async connected({ documentName, connectionInstance }: { documentName: string; connectionInstance: { sendStateless(payload: string): void } }) {
     if (STORED_ANSWERED && !isSignalDoc(parseDocName(documentName)?.filePath ?? '')) connectionInstance.sendStateless(STORED_ANSWERED);
-    if (failing.get(documentName)?.warned) connectionInstance.sendStateless(storedMessage(false));
+    if (failing.get(documentName)?.warned || inShutHold(documentName)) connectionInstance.sendStateless(storedMessage(false));
   },
   async onStateless({ documentName, document, connection, payload }: { documentName: string; document: Y.Doc; connection: Asker; payload: string }) {
     let asked: { type?: unknown; n?: unknown } | null;
@@ -1760,7 +1781,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
       return;
     }
     if (asked?.type !== STORED_QUESTION) return;
-    if (!failing.get(documentName)?.lostSince && lastWritten.get(documentName) === sha1(diskText(documentName, document.getText(TEXT_KEY).toString()))) {
+    if (!inShutHold(documentName) && !failing.get(documentName)?.lostSince && lastWritten.get(documentName) === sha1(diskText(documentName, document.getText(TEXT_KEY).toString()))) {
       connection.sendStateless(storedMessage(true));
       return;
     }

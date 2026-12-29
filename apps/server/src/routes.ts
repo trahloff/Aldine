@@ -23,7 +23,7 @@ import { autopullStatus, closedMs, resetAutopull, retryFailedAutopulls } from '.
 import { latePush, pullIntoEditors, resetEditorsToRemote, switchEditorsTo, underDocs } from './pull.js';
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
 import { plainFailure, explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
-import { betweenRewrites, branchesSettled, outlivedRewrite, ProjectShutError, settledOrShut } from './rewriting.js';
+import { betweenRewrites, mayGiveUp, outlivedRewrite, ProjectShutError, settledOrShut } from './rewriting.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, bumpFilesSignal, evictDoc, evictTree, holdForDeletion, placeDocs, docHasClient, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal, signalThread } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject, restorableUntil } from './trash.js';
@@ -1219,8 +1219,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   app.addHook('preHandler', async (req) => {
     const id = readsFiles(req);
     if (id) {
-      // The trash marks the project and moves none of its files; deleting it for good does.
-      if (outlivedRewrite(id) && req.method === 'DELETE' && req.routeOptions.url === '/api/projects/:id' && (req.query as { permanent?: string }).permanent !== '1') return;
+      // The trash marks the project and moves none of its files; deleting it for good
+      // does, which a git still at work would undo.
+      if (outlivedRewrite(id) && req.method === 'DELETE' && req.routeOptions.url === '/api/projects/:id' && ((req.query as { permanent?: string }).permanent !== '1' || mayGiveUp(id))) return;
       // Said only after the guard below: not to someone the project is not open to.
       try { await settledOrShut(id); } catch (err) { if (!(err instanceof ProjectShutError)) throw err; (req as any)._shut = err; }
     }
@@ -1310,12 +1311,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   app.addHook('preHandler', async (req, reply) => {
+    const refuse = (shut: ProjectShutError) => reply.code(shut.statusCode).header('retry-after', '5').send({ error: shut.message, code: shut.code });
     const shut = (req as any)._shut as ProjectShutError | undefined;
-    if (shut) return reply.code(shut.statusCode).header('retry-after', '5').send({ error: shut.message, code: shut.code });
+    if (shut) return refuse(shut);
     // The guard above read the project's record, and the database may take its
     // time: a pull that began meanwhile is waited for as well.
     const id = readsFiles(req);
-    if (id && !outlivedRewrite(id)) await branchesSettled(id);
+    if (id && !outlivedRewrite(id)) try { await settledOrShut(id); } catch (err) { if (err instanceof ProjectShutError) return refuse(err); throw err; }
   });
 
   // OAuth 2.1 authorization server for the MCP connector (src/oauth/). Wired

@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import * as Y from 'yjs';
 import { check, eq } from './assert.mjs';
 
@@ -19,11 +19,15 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-recove
 Object.assign(process.env, { DATA_DIR: `${tmp}/data`, META_DIR: `${tmp}/meta`, CACHE_DIR: `${tmp}/cache`, ALDINE_AUTOCOMMIT_MS: '600000' });
 for (const k of ['AUTH_ENABLED', 'DATABASE_URL', 'REDIS_URL', 'ALDINE_PROTECTED_PROJECTS', 'SENTRY_DSN']) delete process.env[k];
 const real = execFileSync('which', ['git']).toString().trim();
-const bin = path.join(tmp, 'bin'), full = path.join(tmp, 'full');
+const bin = path.join(tmp, 'bin'), full = path.join(tmp, 'full'), kill = path.join(tmp, 'kill');
 fs.mkdirSync(bin);
 fs.writeFileSync(path.join(bin, 'git'), `#!${process.execPath}
 const fs = require('node:fs'), { spawnSync } = require('node:child_process');
 const args = process.argv.slice(2), has = (...a) => a.every((x) => args.includes(x));
+const die = () => { fs.writeFileSync('.git/index.lock', ''); process.kill(process.pid, 'SIGKILL'); };
+const kills = fs.existsSync(${JSON.stringify(kill)}) ? fs.readFileSync(${JSON.stringify(kill)}, 'utf8') : '';
+if (kills.includes('undo') && has('reset', '-q') && has('--pathspec-from-file=-')) die();
+if (kills.includes('move') && has('merge', '--ff-only')) { for (const p of ['big.txt', 'fig/two.txt']) fs.rmSync(p, { force: true }); die(); }
 if (fs.existsSync(${JSON.stringify(full)})) {
   const none = () => { console.error('error: unable to write file big.txt: No space left on device'); process.exit(128); };
   if (has('checkout-index')) none();
@@ -49,7 +53,8 @@ const store = await import('../src/store.ts');
 const gitops = await import('../src/gitops.ts');
 const collab = await import('../src/collab.ts');
 const pull = await import('../src/pull.ts');
-const { rewriting, branchesSettled, _setShutWait } = await import('../src/rewriting.ts');
+const { rewriting, branchesSettled, _setShutWait, ProjectShutError } = await import('../src/rewriting.ts');
+const { branchArchive } = await import('../src/archive.ts');
 const { registerRoutes } = await import('../src/routes.ts');
 const { explainGitFailure, plainFailure } = await import('../src/sync-errors.ts');
 const app = (await import('fastify')).default();
@@ -190,30 +195,101 @@ try {
     const name = collab.docName(p.id, 'main', 'main.tex');
     const conn = await collab.hocuspocus.openDirectConnection(name, {});
     fill(true);
-    const failed = await run(p, tip).catch((e) => e);
+    const told = [], send = conn.document.broadcastStateless;
+    conn.document.broadcastStateless = (s) => { told.push(JSON.parse(s).stored); send.call(conn.document, s); };
+    const operation = run(p, tip).catch((e) => e);
+    // whoever came just before it failed
+    while (!rewriting(p.id)) await new Promise((r) => setImmediate(r));
+    const waiting = [p.get().then((r) => r.statusCode), gitops.commitPaths(p.id, 'main', ['main.tex'], 'x').then(() => 'done', (e) => e.constructor.name), collab.settleForShutdown().then(() => 'stops')];
+    const failed = await operation;
+    const soon = await Promise.race([Promise.all(waiting), sleep(3000)]);
+    eq(soon, [503, 'ProjectShutError', 'stops'], `${what}: those who waited are answered`);
+    eq(told, [false], `${what}: the open tabs hear at once that nothing is saved`);
     check(SAYS.test(failed?.message), `${what}: whoever asked for it learns why: ${failed?.message}`);
     if (what === 'pull') eq([explainGitFailure(failed.message, { label: 'GitHub', fullName: 'kim/paper', branch: 'main', op: 'fetch' }), plainFailure(failed, 'x')], [null, failed.message], 'pull: the reason is passed on as it is');
     eq(p.whole(), false, `${what}: files are missing`);
-    const answers = [];
+    const answers = [], late = [];
+    const question = (asker) => collab.hocuspocus.hooks('onStateless', { documentName: name, document: conn.document, connection: asker, payload: JSON.stringify({ type: 'aldine-stored?' }) });
+    await question({ sendStateless: (s) => late.push(JSON.parse(s).stored) });
+    await collab.hocuspocus.hooks('connected', { documentName: name, connectionInstance: { sendStateless: (s) => { const m = JSON.parse(s); if (m.type === 'aldine-stored') late.push(m.stored); } } });
+    eq(late, [false], `${what}: nor is one told so that comes later, or asks`);
     const asker = { sendStateless: (s) => answers.push(JSON.parse(s)) };
     conn.document.getText('content').insert(0, 'TYPED ');
     collab.writeDocToDisk(name, conn.document);
-    await collab.hocuspocus.hooks('onStateless', { documentName: name, document: conn.document, connection: asker, payload: JSON.stringify({ type: 'aldine-stored?' }) });
+    await question(asker);
     let saved = false;
     const saving = gitops.autosave(p.id, 'main', 'autosave').then(() => { saved = true; });
     await sleep(600);
     eq([p.read('main.tex'), saved, p.head() === p.from, (await p.get()).statusCode], [paper, false, true, 503], `${what}: nothing is stored or committed`);
-    eq(answers.filter((a) => a.ok === true || a.stored === true), [], `${what}: and the tab is not told so`);
+    eq([answers, told], [[], [false]], `${what}: and the tab is not told so`);
     check(fs.existsSync(path.join(yjs, `${sha1(name)}.typed`)), `${what}: the typing is put aside`);
     eq(collab.shutdownFlushSet().filter((d) => d.projectId === p.id), [], `${what}: a stop of the server leaves it to the next start`);
     eq(await Promise.race([collab.settleForShutdown().then(() => 'stops'), sleep(2000)]), 'stops', `${what}: and does not wait for it`);
     fill(false);
     await saving;
     check(await until(() => !rewriting(p.id)), `${what}: it opens again`);
+    eq([told.at(-1), answers.at(-1)?.stored, late.at(-1)], [true, true, true], `${what}: and the tabs hear that it is saved`);
     eq([p.read('main.tex'), p.whole()], [`TYPED ${paper}`, true], `${what}: with the files and the typing, once`);
     eq(git(p.dir, 'diff', '--name-only', p.from, 'main'), 'main.tex', `${what}: only the typing is committed`);
     eq([fs.existsSync(p.note), fs.existsSync(path.join(yjs, `${sha1(name)}.typed`))], [false, false], `${what}: nothing is left to do`);
     if (what !== 'revert') { await run(p, what === 'pull' ? without(p, p.head()) : tip); eq(p.read('big.txt'), null, `${what}: and it can be done again`); }
+  }
+
+  // ---- only git was killed: its lock ----
+  {
+    pull._setPauses(QUICK);
+    const lock = (p) => path.join(p.dir, '.git', 'index.lock');
+    const p = await project();
+    fs.writeFileSync(kill, 'move');
+    const failed = await RUN.pull(p, without(p)).catch((e) => e);
+    fs.rmSync(kill);
+    eq([failed instanceof ProjectShutError, p.whole(), fs.existsSync(lock(p)), fs.existsSync(p.note)], [false, true, false, false], 'its lock goes and the files are put back at once');
+
+    const q = await project();
+    fs.writeFileSync(kill, 'move undo');
+    check(await RUN.pull(q, without(q)).then(() => false, (e) => e instanceof ProjectShutError), 'killed again while they are put back: the project is shut');
+    fs.rmSync(kill);
+    check(await until(() => !rewriting(q.id), 10_000), 'and opens without a restart');
+    eq([q.whole(), fs.existsSync(lock(q))], [true, false], 'with its files and without the lock');
+    check(about(q.id).some((l) => l.includes('restart the server')), 'the log names the restart as well');
+
+    // a lock that is not from the git that was killed
+    const r = await project();
+    fill(true);
+    await RUN.pull(r, without(r)).catch(() => {});
+    fs.writeFileSync(lock(r), '');
+    fill(false);
+    await sleep(1500);
+    eq([fs.existsSync(lock(r)), rewriting(r.id)], [true, true], 'another one’s lock is never removed');
+    fs.rmSync(lock(r));
+    check(await until(() => !rewriting(r.id), 10_000), 'once that is gone the project opens');
+
+    const s = await project();
+    const alive = spawn(real, ['hash-object', '--stdin'], { cwd: s.dir, stdio: ['pipe', 'ignore', 'ignore'] });
+    await sleep(300);
+    fs.writeFileSync(kill, 'move');
+    await RUN.pull(s, without(s)).catch(() => {});
+    fs.rmSync(kill);
+    await sleep(1000);
+    eq(fs.existsSync(lock(s)), true, 'nor any while a git runs in the project');
+    alive.stdin.end();
+    check(await until(() => !rewriting(s.id), 10_000), 'after which it opens');
+    check(s.whole(), 'with its files');
+  }
+
+  // ---- export and deletion of a shut project ----
+  for (const how of ['at the start', 'under a running server']) {
+    pull._setPauses({ first: 60_000, longest: 60_000, asked: 60_000 });
+    const p = how === 'at the start' ? await killed() : await project();
+    fill(true);
+    if (how === 'at the start') await start(); else await RUN.pull(p, without(p)).catch(() => {});
+    const meta = await store.readMeta(p.id);
+    const archived = await Promise.race([branchArchive(meta, 'main').then(() => 'done', (e) => e.message), sleep(3000)]);
+    check(SAYS.test(archived), `${how}: an export goes on without it and says why: ${archived}`);
+    const gone = await Promise.race([app.inject({ method: 'DELETE', url: `/api/projects/${p.id}?permanent=1` }), sleep(5000)]);
+    eq(gone?.statusCode, 200, `${how}: it can be deleted for good: ${gone?.body}`);
+    eq([fs.existsSync(p.dir), fs.existsSync(p.note), rewriting(p.id)], [false, false, false], `${how}: with its note, and nothing is tried any more`);
+    fill(false);
   }
 
   // ---- copies that a killed take-back left ----

@@ -4,6 +4,7 @@ import { instance } from './instance.js';
 import { buildApp, isCollabUpgrade, isLiveUpgrade } from './app.js';
 import { dropRevertFolders, finishDeletes } from './gitops.js';
 import { finishPulls } from './pull.js';
+import { unlessShut } from './rewriting.js';
 import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, recoverTyped, finishSaves, settleForShutdown, unstoredDocs, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
 import { watchLive } from './live.js';
 import { pruneAllMarks } from './since.js';
@@ -190,7 +191,7 @@ async function shutdown(signal: string) {
     // sends what it has again once it reconnects. app.close() below would wait
     // for these sockets until the supervisor kills the process.
     for (const ws of [...wss.clients, ...liveWss.clients]) ws.terminate();
-    await Promise.allSettled(dirty.map((d) => autosave(d.projectId, d.branch, 'aldine: autosave on shutdown')));
+    await Promise.allSettled(dirty.map((d) => unlessShut(d.projectId, autosave(d.projectId, d.branch, 'aldine: autosave on shutdown'))));
     if (unstoredDocs()) console.error(`[aldine] ${unstoredDocs()} document(s) could not be stored; their text is only in the tabs that have them open`);
     console.log(`[aldine] flushed ${dirty.length} project/branch(es); exiting`);
   } catch (err) {

@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { branchDir, fileExists, listFiles, readFile, readMeta, updateMeta, type ProjectMeta } from './store.js';
 import { detectRoot, isDocument, refusedRootCandidate } from './root.js';
 import { invalidRootFile, isHiddenPath, nameKey, safeJoin } from './util.js';
-import { betweenRewrites, branchesSettled, FilesBusyError, isRewriting, outlivedRewrite, rewriteCount, rewriting, rewritingSince, settledOrShut } from './rewriting.js';
+import { betweenRewrites, FilesBusyError, isRewriting, outlivedRewrite, rewriteCount, rewriting, rewritingSince, settledOrShut } from './rewriting.js';
 import { externalDocuments, MAX_EXTERNAL_DOCUMENTS } from './externaldocs.js';
 import { changedSinceRun, documentsRead, labelsHash, readsOldLabels } from './auxfiles.js';
 import { ensureWorktree, branchHeadTime, renamedTo } from './gitops.js';
@@ -311,7 +311,7 @@ async function betweenPulls(projectId: string, branch: string, { request, askedA
     const limit = new Promise<void>((r) => { giveUp = setTimeout(() => { late = true; r(); }, Math.max(0, Math.max(since, askedAt) + pullWaitMs - Date.now())); });
     try {
       while (rewriting(projectId) && !late && !wasStopped(projectId, branch, request)) {
-        await untilStopped(projectId, branch, request, Promise.race([branchesSettled(projectId), limit]));
+        await untilStopped(projectId, branch, request, Promise.race([settledOrShut(projectId), limit]));
       }
     } finally {
       clearTimeout(show);

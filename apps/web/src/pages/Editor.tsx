@@ -1018,20 +1018,23 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     return () => clearTimeout(t);
   }, [loadError]);
   // The same in a tab that was open when the server stopped: its document
-  // stays unconnected, and only the project route says why.
-  const waiting = !!sync && !sync.state.connected && !sessionEnded;
+  // stays unconnected, and only the project route says why. One whose document
+  // is still connected hears that it cannot be stored, and asks the same way.
+  const waiting = !!sync && (unstored || !sync.state.connected) && !sessionEnded;
   useEffect(() => {
     if (!waiting) return;
     let over = false;
-    const t = setInterval(() => {
+    const ask = () => {
       api.getProject(id).catch((err) => {
         if (over || !(err instanceof ApiError) || err.code !== PROJECT_SHUT) return;
         clearInterval(t);
         toast(err.message, 'info', { key: PROJECT_SHUT, sticky: true });
       });
-    }, SHUT_RETRY_MS);
+    };
+    const t = setInterval(ask, SHUT_RETRY_MS);
+    if (unstored) ask();
     return () => { over = true; clearInterval(t); dismissToast(PROJECT_SHUT); };
-  }, [waiting, id, toast, dismissToast]);
+  }, [waiting, unstored, id, toast, dismissToast]);
 
   // The collab server refused the open document. The project route says
   // why: access taken away, or the project gone. Anything else (a network

@@ -18,7 +18,7 @@ import { gitTransportConfig } from './remote-types.js';
 import { PlainError } from './sync-errors.js';
 import { SWAP_UNSUPPORTED, pendingDir, pendingFolder, writeProjectFile } from './projectwrite.js';
 import { keepOutOfGit } from './outputdir.js';
-import { settledOrShut } from './rewriting.js';
+import { settledOrShut, unlessShut } from './rewriting.js';
 import type { Blob, Draft, FileChange, LeftPlace, RevertPlan } from './revertPlan.js';
 import { NoTurnError, revertTurns } from './ratelimit.js';
 import { planRevertInWorker, RevertLimitError } from './revertWorker.js';
@@ -50,14 +50,16 @@ export async function newestBranchTip(id: string): Promise<{ branch: string; at:
  *  variants below. A rejection reaches only that caller and never breaks the
  *  chain for the next one. Per process: two app nodes writing one repo are
  *  outside the supported topology (docs/SCALING.md). Keyed by project, not
- *  branch: worktrees share one `.git`, and `merge` spans two branches. */
+ *  branch: worktrees share one `.git`, and `merge` spans two branches.
+ *  Whoever waits is refused when the project becomes shut (rewriting.ts), but
+ *  for one that is `patient`, with nobody waiting for its answer. */
 const repoLocks = new Map<string, Promise<void>>();
-export function withRepoLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
+export function withRepoLock<T>(id: string, fn: () => Promise<T>, patient = false): Promise<T> {
   const prev = repoLocks.get(id) ?? Promise.resolve();
   // Whatever ran under the lock may have grown or shrunk the repository.
-  const run = prev.then(() => { const dropped = dropStaleLocks(id); return dropped ? dropped.then(fn) : fn(); }).finally(() => noteStorageChanged(id));
+  const run = (patient ? prev : unlessShut(id, prev)).then(() => { const dropped = dropStaleLocks(id); return dropped ? dropped.then(fn) : fn(); }).finally(() => noteStorageChanged(id));
   // A move that was cut off and cannot be taken back yet: whoever comes next would work on half files.
-  const tail = run.then(() => undefined, () => undefined).then(() => takingBack.get(id));
+  const tail = Promise.allSettled([prev, run]).then(() => takingBack.get(id));
   repoLocks.set(id, tail);
   void tail.then(() => { if (repoLocks.get(id) === tail) repoLocks.delete(id); });
   return run;
@@ -66,7 +68,7 @@ export function withRepoLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
 /** For each project the end of a take-back that goes on after its operation failed. */
 const takingBack = new Map<string, Promise<void>>();
 export const takeBackOf = (id: string): Promise<void> | undefined => takingBack.get(id);
-type CutOff = (id: string, branch: string, note: string, err: unknown) => Promise<void>;
+type CutOff = (id: string, branch: string, note: string, err: unknown, locks: Lock[]) => Promise<void>;
 let cutOff: CutOff | null = null;
 /** `fn` shuts the project and resolves, never rejects, once its files are whole. */
 export function onCutOff(fn: CutOff): void { cutOff = fn; }
@@ -114,8 +116,16 @@ export async function gitSettled(id: string, ms: number): Promise<boolean> {
  * `git commit` waiting for its message), so none goes while a git runs in the
  * project, and the next caller looks again.
  */
-function dropStaleLocks(id: string): Promise<void> | null {
+export function dropStaleLocks(id: string): Promise<void> | null {
   if (locksDropped.has(id)) return null;
+  const stale = locksIn(id, 0, startedAt);
+  if (!stale.length) { locksDropped.add(id); return null; } // whatever comes later is not from before the start
+  return removeLocks(id, stale, 'left from before this server started').then((done) => { if (done) locksDropped.add(id); });
+}
+
+interface Lock { file: string; ctimeMs: number }
+/** Git's lock files in the project that are from `since` or later and older than `until`. */
+export function locksIn(id: string, since: number, until: number): Lock[] {
   const gitDir = path.join(repoDir(id), '.git');
   // The compiler can write here: a folder that is a link leads out of the project.
   const entries = (dir: string): fs.Dirent[] => { try { const abs = path.join(gitDir, dir); return fs.lstatSync(abs).isDirectory() ? fs.readdirSync(abs, { withFileTypes: true }) : []; } catch { return []; } };
@@ -125,19 +135,24 @@ function dropStaleLocks(id: string): Promise<void> | null {
     const rel = path.posix.join(dir, e.name);
     return e.isDirectory() ? (deep ? locks(rel, true) : []) : e.name.endsWith('.lock') ? [rel] : [];
   });
-  const old = (f: string) => { try { return fs.lstatSync(path.join(gitDir, f)).ctimeMs < startedAt; } catch { return false; } };
-  const stale = [...locks('.', false), ...locks('refs', true), ...entries('worktrees').flatMap((t) => locks(`worktrees/${t.name}`, false))].filter(old);
-  if (!stale.length) { locksDropped.add(id); return null; } // whatever comes later is not from before the start
-  return gitAtWork(id).then((busy) => {
-    if (busy !== false) return;
-    for (const f of stale.filter(old)) {
-      try {
-        fs.rmSync(path.join(gitDir, f));
-        console.warn(`[git] ${id}: removed ${f}, left from before this server started`);
-      } catch { /* gone meanwhile */ }
-    }
-    locksDropped.add(id);
+  const all = [...locks('.', false), ...locks('refs', true), ...entries('worktrees').flatMap((t) => locks(`worktrees/${t.name}`, false))];
+  return all.flatMap((file) => {
+    try { const { ctimeMs } = fs.lstatSync(path.join(gitDir, file)); return ctimeMs >= since && ctimeMs < until ? [{ file, ctimeMs }] : []; } catch { return []; }
   });
+}
+/** Removes those that are still the same, unless a git is at work or may be. */
+export async function removeLocks(id: string, locks: Lock[], why: string): Promise<boolean> {
+  if (!locks.length) return true;
+  if (await gitAtWork(id) !== false) return false;
+  for (const { file, ctimeMs } of locks) {
+    const abs = path.join(repoDir(id), '.git', file);
+    try {
+      if (fs.lstatSync(abs).ctimeMs !== ctimeMs) continue;
+      fs.rmSync(abs);
+      console.warn(`[git] ${id}: removed ${file}, ${why}`);
+    } catch { /* gone meanwhile */ }
+  }
+  return true;
 }
 
 /** Runs a git operation that rewrites files of a branch, with the repo lock
@@ -874,7 +889,7 @@ export async function autoCommitHeld(id: string, branch: string, sweepMessage = 
  *  so a broken meta file can never leave edits out of history. */
 export async function autosave(id: string, branch: string, message = 'aldine: autosave'): Promise<{ committed: boolean; hash?: string }> {
   const manual = await readMeta(id).then((m) => m.manualCommits === true, () => false);
-  return withRepoLock(id, () => autoCommitHeld(id, branch, message, undefined, !manual));
+  return withRepoLock(id, () => autoCommitHeld(id, branch, message, undefined, !manual), true);
 }
 
 /** Paths that differ from the branch's last commit (untracked ones included),
@@ -2336,12 +2351,17 @@ function wroteInPlace(id: string): boolean {
   try { return JSON.parse(fs.readFileSync(path.join(runningDir, `${id}.json`), 'utf8')).inPlace === true; } catch { return false; }
 }
 
+export const KILLED = 'left by a git of this server that was killed';
+/** The locks a take-back that failed with `err` left behind. */
+export const locksOfTry = (id: string, since: number, err: unknown): Lock[] => (LOCKED_RE.test(String((err as Error)?.message)) ? [] : locksIn(id, since, Date.now() + 1));
+
 /** Runs `move`, which brings `branch` and its files from one commit to another. */
 async function noted<T>(id: string, branch: string, from: string, target: string, move: () => Promise<T>): Promise<T> {
   if (!from) return move(); // no commit to go back to
   const file = path.join(runningDir, `${id}.json`);
   fs.mkdirSync(runningDir, { recursive: true });
   replaceFileDurable(file, JSON.stringify({ from, target, branch }));
+  const since = Date.now();
   try {
     const r = await move();
     fs.rmSync(file, { force: true });
@@ -2350,10 +2370,14 @@ async function noted<T>(id: string, branch: string, from: string, target: string
     // Git can have been killed alone, or found no room.
     const said = String((err as Error)?.message);
     let failed: unknown;
+    // Another git's lock would have been in the way of the move, so one from its time is its own.
+    let locks = LOCKED_RE.test(said) ? [] : locksIn(id, since, Date.now() + 1);
+    if (locks.length && await removeLocks(id, locks, KILLED)) locks = [];
+    const tried = Date.now();
     const whole = IN_THE_WAY_RE.test(said) || LOCKED_RE.test(said) || await undoFastForwardHeld(id, from, target, branch).then(() => true, (e) => { failed = e; return false; });
     if (whole) fs.rmSync(file, { force: true });
     else if (cutOff) {
-      const over = cutOff(id, branch, file, failed).finally(() => takingBack.delete(id));
+      const over = cutOff(id, branch, file, failed, [...locks, ...locksOfTry(id, tried, failed)]).finally(() => takingBack.delete(id));
       takingBack.set(id, over);
       await settledOrShut(id, 0);
     }

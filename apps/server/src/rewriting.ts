@@ -14,7 +14,11 @@ export interface Shut {
   message: string;
   /** Somebody waits for the project. */
   tryNow?: () => void;
+  /** The project is deleted for good: nothing is put right any more. Absent while a git is at work. */
+  giveUp?: () => void;
 }
+/** Told when the project becomes shut. */
+const onShut = new Map<string, Set<() => void>>();
 export const GIT_AT_WORK = 'The server was stopped while new commits were coming into this project, and git is still at work on its files. The project opens by itself once that is done.';
 const keyOf = (projectId: string, branch: string) => `${projectId}::${branch}`;
 
@@ -57,32 +61,61 @@ export function beginRewrite(projectId: string, branch: string, shut: Shut | boo
  *  on the branch becomes the shut one, and ends as it would have. */
 export function shutRewrite(projectId: string, branch: string, shut: Shut): () => void {
   const r = running.get(keyOf(projectId, branch));
-  if (!r) return beginRewrite(projectId, branch, shut);
-  r.shut = shut;
-  return () => {};
+  let finish = () => {};
+  if (r) r.shut = shut; else finish = beginRewrite(projectId, branch, shut);
+  for (const tell of [...onShut.get(projectId) ?? [], ...onShut.get('') ?? []]) tell();
+  return finish;
 }
 
 const shutOf = (projectId: string): Shut | null => [...running].find(([key, r]) => r.shut && key.startsWith(`${projectId}::`))?.[1].shut ?? null;
 /** Whether the project is shut until further notice. */
 export const outlivedRewrite = (projectId: string): boolean => !!shutOf(projectId);
+/** Whether a shut project may be deleted for good: no git moves its files. */
+export const mayGiveUp = (projectId: string): boolean => !!shutOf(projectId)?.giveUp;
+/** Before a project's files go for good: ends what is tried to put them right. */
+export async function giveUpShut(projectId: string): Promise<void> {
+  const shut = shutOf(projectId);
+  if (!shut?.giveUp) return;
+  shut.giveUp();
+  await branchesSettled(projectId);
+}
+
+/** `p`, for someone who waits for an answer: rejects with ProjectShutError when the project is or becomes shut first. */
+export function unlessShut<T>(projectId: string, p: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const all = onShut.get(projectId) ?? new Set();
+    onShut.set(projectId, all);
+    // in the next step: by then the reason is known
+    const tell = () => queueMicrotask(() => reject(new ProjectShutError(shutOf(projectId)?.message)));
+    all.add(tell);
+    if (outlivedRewrite(projectId)) tell();
+    p.then(resolve, reject).finally(() => { all.delete(tell); if (!all.size && onShut.get(projectId) === all) onShut.delete(projectId); });
+  });
+}
+
 /** Somebody opens the project: what keeps it shut is tried again soon. */
 export const wantsOpen = (projectId: string): void => shutOf(projectId)?.tryNow?.();
 
-/** Resolves once no branch of the project is being rewritten. Without a
+/** Resolves once no branch of the project is being rewritten, however long it
+ *  is shut: whoever waits for an answer uses settledOrShut. Without a
  *  project, for a stop: nothing waits for a shut one, which the next start
  *  goes on with. */
 export async function branchesSettled(projectId?: string): Promise<void> {
   for (;;) {
     const next = [...running].find(([key, r]) => (projectId ? key.startsWith(`${projectId}::`) : !r.shut));
     if (!next) return;
-    await next[1].done;
+    if (projectId) { await next[1].done; continue; }
+    const any = onShut.get('') ?? new Set();
+    onShut.set('', any);
+    let tell = () => {};
+    try { await Promise.race([next[1].done, new Promise<void>((r) => { tell = r; any.add(tell); })]); } finally { any.delete(tell); }
   }
 }
 
 /** Runs `fn` in one tick in which no branch of the project is being
  *  rewritten: flush, read, write and refresh all belong inside it. */
 export async function betweenRewrites<T>(projectId: string, fn: () => T extends Promise<unknown> ? never : T): Promise<T> {
-  while (rewriting(projectId)) await branchesSettled(projectId);
+  while (rewriting(projectId)) await settledOrShut(projectId);
   return fn();
 }
 
@@ -91,7 +124,7 @@ export async function betweenRewrites<T>(projectId: string, fn: () => T extends 
  *  inside a rewrite, which would wait for itself. */
 export async function readSettled<T>(projectId: string, branch: string, fn: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
-    await branchesSettled(projectId);
+    await settledOrShut(projectId);
     const were = rewriteCount(projectId, branch);
     const whole = () => attempt === READS || (!isRewriting(projectId, branch) && rewriteCount(projectId, branch) === were);
     try {
@@ -120,7 +153,7 @@ let shutWaitMs = 3000;
 export function _setShutWait(ms: number): void { shutWaitMs = ms; }
 
 /** branchesSettled for someone who waits for an answer: throws ProjectShutError
- *  when an outlived rewrite is not over after a short wait. */
+ *  when the project is shut and not open after a short wait, or becomes shut. */
 export async function settledOrShut(projectId: string, ms = shutWaitMs): Promise<void> {
   if (outlivedRewrite(projectId)) {
     wantsOpen(projectId);
@@ -130,7 +163,7 @@ export async function settledOrShut(projectId: string, ms = shutWaitMs): Promise
     const shut = shutOf(projectId);
     if (shut) throw new ProjectShutError(shut.message);
   }
-  await branchesSettled(projectId);
+  if (rewriting(projectId)) await unlessShut(projectId, branchesSettled(projectId));
 }
 
 export function assertSettled(projectId: string, branch: string): void {
