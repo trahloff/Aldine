@@ -16,8 +16,9 @@ import { stripAttestation } from './attestation.js';
 import { replaceFileDurable } from './durable.js';
 import { gitTransportConfig } from './remote-types.js';
 import { PlainError } from './sync-errors.js';
-import { SWAP_UNSUPPORTED, pendingFolder, writeProjectFile } from './projectwrite.js';
+import { SWAP_UNSUPPORTED, pendingDir, pendingFolder, writeProjectFile } from './projectwrite.js';
 import { keepOutOfGit } from './outputdir.js';
+import { settledOrShut } from './rewriting.js';
 import type { Blob, Draft, FileChange, LeftPlace, RevertPlan } from './revertPlan.js';
 import { NoTurnError, revertTurns } from './ratelimit.js';
 import { planRevertInWorker, RevertLimitError } from './revertWorker.js';
@@ -55,11 +56,20 @@ export function withRepoLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
   const prev = repoLocks.get(id) ?? Promise.resolve();
   // Whatever ran under the lock may have grown or shrunk the repository.
   const run = prev.then(() => { const dropped = dropStaleLocks(id); return dropped ? dropped.then(fn) : fn(); }).finally(() => noteStorageChanged(id));
-  const tail = run.then(() => undefined, () => undefined);
+  // A move that was cut off and cannot be taken back yet: whoever comes next would work on half files.
+  const tail = run.then(() => undefined, () => undefined).then(() => takingBack.get(id));
   repoLocks.set(id, tail);
   void tail.then(() => { if (repoLocks.get(id) === tail) repoLocks.delete(id); });
   return run;
 }
+
+/** For each project the end of a take-back that goes on after its operation failed. */
+const takingBack = new Map<string, Promise<void>>();
+export const takeBackOf = (id: string): Promise<void> | undefined => takingBack.get(id);
+type CutOff = (id: string, branch: string, note: string, err: unknown) => Promise<void>;
+let cutOff: CutOff | null = null;
+/** `fn` shuts the project and resolves, never rejects, once its files are whole. */
+export function onCutOff(fn: CutOff): void { cutOff = fn; }
 
 let startedAt = Date.now() - process.uptime() * 1000;
 /** Tests make a lock count as one from before the start. */
@@ -1643,20 +1653,37 @@ async function revertHeld(id: string, branch: string, hashes: string[], message:
   }));
 }
 
-/** The temporary folder's name says whose it is: this computer's, then the process. */
-const REVERT_DIR = `aldine-revert-${crypto.createHash('sha256').update(os.hostname()).digest('hex').slice(0, 8)}-`;
+/** A temporary folder's name says whose it is: this computer's, then the process. */
+const HOST = crypto.createHash('sha256').update(os.hostname()).digest('hex').slice(0, 8);
+const REVERT_DIR = `aldine-revert-${HOST}-`;
+const COPIES_DIR = `files-${HOST}-`;
+/** Whether the process that made `dir` is gone. */
+function leftBehind(dir: string, pid: number): boolean {
+  if (!pid) return false;
+  // In a container the server has the same number after every start.
+  if (pid === process.pid) return fs.lstatSync(dir).ctimeMs < startedAt;
+  try { process.kill(pid, 0); return false; } catch (err) { return (err as NodeJS.ErrnoException).code === 'ESRCH'; }
+}
+/** The copies of a take-back of this project that was killed: a full disk needs their room. */
+export function dropCopies(id: string): void {
+  let names: string[] = [];
+  try { names = fs.readdirSync(pendingDir).filter((n) => n.startsWith(COPIES_DIR)); } catch { return; }
+  for (const name of names) {
+    const [pid, of] = name.slice(COPIES_DIR.length).split('-');
+    const dir = path.join(pendingDir, name);
+    try { if (of === id && leftBehind(dir, Number(pid))) fs.rmSync(dir, { recursive: true, force: true }); } catch { /* goes after an hour */ }
+  }
+}
 
 /** For the start: the folders of reverts whose server was killed. */
 export function dropRevertFolders(): void {
-  const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (err) { return (err as NodeJS.ErrnoException).code !== 'ESRCH'; } };
   let names: string[] = [];
   try { names = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith(REVERT_DIR)); } catch { return; }
   for (const name of names) {
     const dir = path.join(os.tmpdir(), name);
     const pid = Number(name.slice(REVERT_DIR.length).split('-')[0]);
     try {
-      // In a container the server has the same number after every start.
-      if (!pid || (pid === process.pid ? fs.lstatSync(dir).ctimeMs >= startedAt : alive(pid))) continue;
+      if (!leftBehind(dir, pid)) continue;
       fs.rmSync(dir, { recursive: true, force: true });
     } catch (err) { console.warn(`[git] could not remove ${dir}: ${(err as Error).message}`); }
   }
@@ -2310,10 +2337,16 @@ async function noted<T>(id: string, branch: string, from: string, target: string
     fs.rmSync(file, { force: true });
     return r;
   } catch (err) {
-    // Git can have been killed alone. If this fails too, its lock is there still: the next start does it.
+    // Git can have been killed alone, or found no room.
     const said = String((err as Error)?.message);
-    const whole = IN_THE_WAY_RE.test(said) || LOCKED_RE.test(said) || await undoFastForwardHeld(id, from, target, branch).then(() => true, () => false);
+    let failed: unknown;
+    const whole = IN_THE_WAY_RE.test(said) || LOCKED_RE.test(said) || await undoFastForwardHeld(id, from, target, branch).then(() => true, (e) => { failed = e; return false; });
     if (whole) fs.rmSync(file, { force: true });
+    else if (cutOff) {
+      const over = cutOff(id, branch, file, failed).finally(() => takingBack.delete(id));
+      takingBack.set(id, over);
+      await settledOrShut(id, 0);
+    }
     throw err;
   }
 }
@@ -2430,15 +2463,15 @@ export async function undoFastForwardHeld(id: string, from: string, target: stri
   const list = theirs.join('\0');
   if (list) await gitPlumb(dir, ['--literal-pathspecs', 'reset', '-q', from, '--pathspec-from-file=-', '--pathspec-file-nul'], { input: list });
   const broken = undo.filter((p) => before.has(p) && !inTheWay(p));
-  if (broken.length) await swapInFiles(dir, from, broken);
+  if (broken.length) await swapInFiles(id, dir, from, broken);
   return true;
 }
 
 /** Writes files of `from`, which the index holds, each in one step: a kill in
  *  the middle would leave a beginning of the old version, and nothing could
  *  tell that from a text somebody shortened. */
-async function swapInFiles(dir: string, from: string, paths: string[]): Promise<void> {
-  const own = pendingFolder();
+async function swapInFiles(id: string, dir: string, from: string, paths: string[]): Promise<void> {
+  const own = pendingFolder(`${COPIES_DIR}${process.pid}-${id}-`);
   const left = new Set(paths);
   try {
     const attributes = (p: string) => path.posix.basename(p) === '.gitattributes';

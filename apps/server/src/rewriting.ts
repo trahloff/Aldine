@@ -7,7 +7,15 @@
  * repo lock never meets a rewrite; everything else writes through
  * `betweenRewrites`.
  */
-const running = new Map<string, { done: Promise<void>; since: number; outlived: boolean }>();
+const running = new Map<string, { done: Promise<void>; since: number; shut: Shut | null }>();
+/** Why nobody can say how long a rewrite takes: a git of the server before this
+ *  one still runs, or what a cut-off one left cannot be put right yet (pull.ts). */
+export interface Shut {
+  message: string;
+  /** Somebody waits for the project. */
+  tryNow?: () => void;
+}
+export const GIT_AT_WORK = 'The server was stopped while new commits were coming into this project, and git is still at work on its files. The project opens by itself once that is done.';
 const keyOf = (projectId: string, branch: string) => `${projectId}::${branch}`;
 
 export function rewriting(projectId?: string): boolean {
@@ -32,13 +40,12 @@ const rewrites = new Map<string, number>();
 export const rewriteCount = (projectId: string, branch: string): number => rewrites.get(keyOf(projectId, branch)) ?? 0;
 
 /** Marks the branch until the returned function is called, which is told
- *  whether files changed. `outlived`: the rewrite is by a git of the server
- *  before this one (pull.finishPulls), and nobody can say how long it takes. */
-export function beginRewrite(projectId: string, branch: string, outlived = false): (changed?: boolean) => void {
+ *  whether files changed. */
+export function beginRewrite(projectId: string, branch: string, shut: Shut | boolean = false): (changed?: boolean) => void {
   const key = keyOf(projectId, branch);
   if (running.has(key)) throw new Error(`${key} is already being rewritten`); // callers hold the repo lock
   let finish = () => {};
-  running.set(key, { done: new Promise<void>((r) => { finish = r; }), since: Date.now(), outlived });
+  running.set(key, { done: new Promise<void>((r) => { finish = r; }), since: Date.now(), shut: shut === true ? { message: GIT_AT_WORK } : shut || null });
   return (changed = true) => {
     if (changed) rewrites.set(key, (rewrites.get(key) ?? 0) + 1);
     running.delete(key);
@@ -46,15 +53,27 @@ export function beginRewrite(projectId: string, branch: string, outlived = false
   };
 }
 
-/** Whether a git of the server before this one still rewrites the project. */
-export const outlivedRewrite = (projectId: string): boolean => [...running].some(([key, r]) => r.outlived && key.startsWith(`${projectId}::`));
+/** beginRewrite for a project that has to stay shut. A rewrite that is running
+ *  on the branch becomes the shut one, and ends as it would have. */
+export function shutRewrite(projectId: string, branch: string, shut: Shut): () => void {
+  const r = running.get(keyOf(projectId, branch));
+  if (!r) return beginRewrite(projectId, branch, shut);
+  r.shut = shut;
+  return () => {};
+}
+
+const shutOf = (projectId: string): Shut | null => [...running].find(([key, r]) => r.shut && key.startsWith(`${projectId}::`))?.[1].shut ?? null;
+/** Whether the project is shut until further notice. */
+export const outlivedRewrite = (projectId: string): boolean => !!shutOf(projectId);
+/** Somebody opens the project: what keeps it shut is tried again soon. */
+export const wantsOpen = (projectId: string): void => shutOf(projectId)?.tryNow?.();
 
 /** Resolves once no branch of the project is being rewritten. Without a
- *  project, for a stop: no document of an outlived rewrite is open, so
- *  nothing waits for it. */
+ *  project, for a stop: nothing waits for a shut one, which the next start
+ *  goes on with. */
 export async function branchesSettled(projectId?: string): Promise<void> {
   for (;;) {
-    const next = [...running].find(([key, r]) => (projectId ? key.startsWith(`${projectId}::`) : !r.outlived));
+    const next = [...running].find(([key, r]) => (projectId ? key.startsWith(`${projectId}::`) : !r.shut));
     if (!next) return;
     await next[1].done;
   }
@@ -90,10 +109,10 @@ export class FilesBusyError extends Error {
   constructor(message = 'New commits are just coming into this project. Try again in a moment.') { super(message); }
 }
 
-/** A git of the server before this one is still at work: nobody can say for how long. */
+/** Nobody can say for how long. */
 export class ProjectShutError extends FilesBusyError {
   readonly code = 'project-shut';
-  constructor() { super('The server was stopped while new commits were coming into this project, and git is still at work on its files. The project opens by itself once that is done.'); }
+  constructor(message = GIT_AT_WORK) { super(message); }
 }
 
 let shutWaitMs = 3000;
@@ -102,12 +121,14 @@ export function _setShutWait(ms: number): void { shutWaitMs = ms; }
 
 /** branchesSettled for someone who waits for an answer: throws ProjectShutError
  *  when an outlived rewrite is not over after a short wait. */
-export async function settledOrShut(projectId: string): Promise<void> {
+export async function settledOrShut(projectId: string, ms = shutWaitMs): Promise<void> {
   if (outlivedRewrite(projectId)) {
+    wantsOpen(projectId);
     let timer: NodeJS.Timeout | undefined;
-    const late = new Promise<void>((r) => { timer = setTimeout(r, shutWaitMs); });
+    const late = new Promise<void>((r) => { timer = setTimeout(r, ms); });
     try { await Promise.race([branchesSettled(projectId), late]); } finally { clearTimeout(timer); }
-    if (outlivedRewrite(projectId)) throw new ProjectShutError();
+    const shut = shutOf(projectId);
+    if (shut) throw new ProjectShutError(shut.message);
   }
   await branchesSettled(projectId);
 }

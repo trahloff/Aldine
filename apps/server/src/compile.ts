@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { branchDir, fileExists, listFiles, readFile, readMeta, updateMeta, type ProjectMeta } from './store.js';
 import { detectRoot, isDocument, refusedRootCandidate } from './root.js';
 import { invalidRootFile, isHiddenPath, nameKey, safeJoin } from './util.js';
-import { betweenRewrites, branchesSettled, FilesBusyError, isRewriting, rewriteCount, rewriting, rewritingSince } from './rewriting.js';
+import { betweenRewrites, branchesSettled, FilesBusyError, isRewriting, outlivedRewrite, rewriteCount, rewriting, rewritingSince, settledOrShut } from './rewriting.js';
 import { externalDocuments, MAX_EXTERNAL_DOCUMENTS } from './externaldocs.js';
 import { changedSinceRun, documentsRead, labelsHash, readsOldLabels } from './auxfiles.js';
 import { ensureWorktree, branchHeadTime, renamedTo } from './gitops.js';
@@ -301,6 +301,7 @@ const SHOW_WAIT_AFTER_MS = 500;
 /** Runs `fn` in one tick between pulls (rewriting.betweenRewrites); false when
  *  the request was stopped first, and `fn` never runs then. */
 async function betweenPulls(projectId: string, branch: string, { request, askedAt }: Pick<Run, 'request' | 'askedAt'>, fn: () => void): Promise<boolean> {
+  if (outlivedRewrite(projectId)) await settledOrShut(projectId);
   const since = rewritingSince(projectId);
   if (since !== null) {
     let shown = false;

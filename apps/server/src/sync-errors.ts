@@ -1,3 +1,4 @@
+import { ProjectShutError } from './rewriting.js';
 import { RemoteApiError } from './remote-types.js';
 
 /**
@@ -31,7 +32,7 @@ export class PlainError extends Error {}
 /** What people read when nothing here knows the failure: `otherwise`, with
  *  git's own words in the log only. */
 export function plainFailure(err: unknown, otherwise: string): string {
-  if (err instanceof PlainError) return err.message;
+  if (err instanceof PlainError || err instanceof ProjectShutError) return err.message;
   console.warn(`[sync] ${String((err as Error)?.message || err).trim().slice(0, 500)}`);
   return otherwise;
 }
