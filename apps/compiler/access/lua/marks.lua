@@ -21,7 +21,23 @@ local function known(f)
   if not files[f] then nfiles = nfiles + 1 files[f] = nfiles put('N %d %s', nfiles, plain(f)) end
   return files[f]
 end
-local function place() return known(status.filename or ''), tex.inputlineno end
+-- The engine keeps with each character the line it was typed in, or that of the
+-- end of the argument it stood in, and the number of the file: they are numbered
+-- as they are opened. It writes no file of its own for that.
+tex.set_synctex_mode(3)
+local typedin = node.direct.get_synctex_fields
+local direct = node.direct.todirect
+local tagged = {} -- that number -> the name
+local opened = tex.get_synctex_tag()
+luatexbase.add_to_callback('start_file', function(kind, name)
+  if kind == 1 then opened = opened + 1 tagged[opened] = name end
+  -- what the engine prints itself without this
+  texio.write((kind == 1 and '(' or kind == 2 and '{' or '<') .. name)
+end, 'aldine files')
+local function place()
+  tagged[tex.get_synctex_tag()] = status.filename or ''
+  return known(status.filename or ''), tex.inputlineno
+end
 
 -- A file of the project that makes nothing may still define the author's commands,
 -- and a style of theirs loads packages: that one is there is seen from its file.
@@ -156,7 +172,7 @@ function M.endnote()
 end
 
 function M.heading(name)
-  M.region('H' .. (M.levels[name:gsub('%*$', '')] or 2))
+  M.region('H' .. (M.levels[name:match '^[^*-]*'] or 2))
 end
 
 local described, name, sheet
@@ -559,7 +575,7 @@ function list(n, style)
     elseif i == VLIST then add('{"t":"vb","l":%s}', list(n.head, style))
     elseif i == GLUE then add('{"t":"sp","s":%d,"w":%d}', n.subtype, n.width)
     elseif i == KERN then add('{"t":"kern","w":%d}', n.kern)
-    elseif i == RULE then if n.subtype == 1 or n.subtype == 2 then drawing(n) else add '{"t":"rule"}' end
+    elseif i == RULE then if n.subtype == 1 or n.subtype == 2 then drawing(n) elseif n.width ~= 0 then add '{"t":"rule"}' end -- a strut is no line
     elseif i == WHATSIT and n.subtype == LITERAL then drawing(n)
     elseif i == DISC then
       if n.replace then for g in node.traverse(n.replace) do if g.id == GLYPH then tell(g.font, g.char) add('{"c":%d,"f":%d}', g.char, g.font) end end end
@@ -629,6 +645,17 @@ local function cluster(n)
   return s == '' and ' +' or s ~= texts[n.font * 0x200000 + n.char] and ' =' .. hex(s) or ''
 end
 
+-- where the last character was typed
+local atfile, atline = 0, 0
+local function typed(n)
+  local tag, line = typedin(direct(n))
+  local file = 0
+  if tagged[tag] and line then file = known(tagged[tag]) else line = 0 end
+  if file == atfile and line == atline then return end
+  atfile, atline = file, line
+  put('n %d %d', file, line)
+end
+
 -- TeX's number of a language: that of the document, and that of the last character
 local home, spoken = nil, nil
 local heard = {}
@@ -640,6 +667,7 @@ local function glyph(n)
     return
   end
   tell(n.font, n.char)
+  typed(n)
   if n.lang ~= spoken then
     spoken = n.lang
     heard[spoken] = true
@@ -687,10 +715,13 @@ local function common(n, i, box)
     for w in s:gmatch '%S+' do if PAINTS[w] then paints = paints + 1 end end
     if paints ~= 0 then put('w %d 7 %d', has(n, MOMENT) or 0, paints) end
   elseif i == WHATSIT and n.subtype == SPECIAL then
+    -- a link as XeTeX's driver is told of it
     -- PSTricks: XeTeX's driver has it drawn as a picture, LuaTeX draws nothing;
     -- \pstVerb, which mostly computes, writes PST
     local s = tostring(n.data or '')
-    if s:find '^pst:' or (s:find '^PST:' and (s:find '%f[%a]stroke%f[%A]' or s:find '%f[%a]fill%f[%A]')) then put('w %d 13', has(n, MOMENT) or 0) end
+    local link = s:match '^pdf:%s*([be])ann'
+    if link then put('%s %d', link == 'b' and 'a' or 'z', has(n, MOMENT) or 0)
+    elseif s:find '^pst:' or (s:find '^PST:' and (s:find '%f[%a]stroke%f[%A]' or s:find '%f[%a]fill%f[%A]')) then put('w %d 13', has(n, MOMENT) or 0) end
   elseif i == WHATSIT and (n.subtype == LINK or n.subtype == LINKED) then put('%s %d', n.subtype == LINK and 'a' or 'z', has(n, MOMENT) or 0)
   elseif i == GLUE and n.leader then
     -- shown as often as there is room

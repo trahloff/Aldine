@@ -11,6 +11,8 @@ export interface AccessibleSession {
   done: Record<string, { how: 'described' | 'decorative' | 'already'; line: number | null; words?: string }>;
   /** Those of them the author changes again. */
   changing?: Record<string, true>;
+  /** Figures whose pictures are described one by one (report.ts groupKey). */
+  apart?: string[];
 }
 
 const sessions = new Map<string, AccessibleSession>();

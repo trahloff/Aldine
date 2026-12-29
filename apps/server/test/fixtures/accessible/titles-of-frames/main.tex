@@ -1,0 +1,25 @@
+\documentclass[twocolumn]{article}
+\usepackage[framemethod=tikz]{mdframed}
+\mdfdefinestyle{plainstyle}{backgroundcolor=black!8,linecolor=black,leftline=false,rightline=false,topline=false,bottomline=false,frametitlerule=true,frametitlerulewidth=0.2pt,frametitlefont=\bfseries\sffamily,frametitlealignment=\raggedright,innertopmargin=6pt,innerbottommargin=6pt,font=\sffamily\small,frametitleaboveskip=4pt,frametitlebelowskip=4pt,skipabove=9pt,roundcorner=3pt}
+\newmdenv[style=plainstyle]{plainframe}
+\newmdenv[linewidth=1pt]{ruledframe}
+\title{Titles of frames}
+\author{A. Writer}
+\begin{document}
+\maketitle
+\section{Two frames}
+The first frame shows what the mill was asked.
+
+\begin{plainframe}[frametitle=An example of a question]
+\textbf{Cue.} What can be added to the flour? \\
+\textbf{Target.} The bread of the next day, which is to be kept for a week.
+\end{plainframe}
+
+This paragraph stands between them.
+
+\begin{ruledframe}[frametitle=An example of an answer]
+Salt can be added, and it keeps the bread for longer than a week.
+\end{ruledframe}
+
+And here the text goes on.
+\end{document}

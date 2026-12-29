@@ -1,0 +1,34 @@
+\documentclass{article}
+\usepackage{pgfplots}\pgfplotsset{compat=1.18}
+\usepackage[matrix,arrow]{xy}
+\begin{document}
+\begin{figure}[h]\centering
+\begin{tikzpicture}[way/.style={->,thick}]
+\node[draw] (rye) at (0,0) {Rye}; \node[draw] (mill) at (3,0) {Mill}; \node (c) at (6,0) {$c$}; \node (d) at (9,0) {$\tilde c$};
+\draw[way] (rye) -- node[above] {two sacks} (mill);
+\draw[<-] (mill) -- (c); \draw[dashed] (c) to[bend left] (d); \draw (d) -- (9,-1);
+\end{tikzpicture}
+\caption{From rye to a loaf.}
+\end{figure}
+\begin{figure}[h]\centering
+\scalebox{0.8}{\begin{tikzpicture} \node (a) at (0,0) {Salt}; \node (b) at (3,0) {Bran}; \draw[->] (a) -- (b); \end{tikzpicture}
+\begin{tikzpicture} \node (a) at (0,0) {Salt}; \node (b) at (3,0) {Bran}; \draw[<-] (a) -- (b); \end{tikzpicture}}
+\caption{Two ways.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{axis}[width=7cm,ybar,xtick={1,2,3},xticklabels={Jan,Feb,Mar},ylabel=Sacks]
+\addplot coordinates {(1,12) (2,8) (3,9)};
+\end{axis}\end{tikzpicture}
+\caption{Sacks.}
+\end{figure}
+\begin{figure*}[h]\centering
+\resizebox{.6\textwidth}{!}{%
+\begin{tikzpicture}[way/.style={->}]
+\node (a) at (0,0) {Malt}; \node (b) at (3,0) {Hops};
+\draw[way] (a) -- (b);
+\draw[->] (0,-1) -- (4,-1) node[right] {$z$};
+\end{tikzpicture}}
+\caption{Made to fit.}
+\end{figure*}
+\[ \xymatrix{ A \ar[r]^f & B \ar@{<-}[d]^g \\ C \ar@{<..}[u] \ar[r] & D } \]
+\end{document}

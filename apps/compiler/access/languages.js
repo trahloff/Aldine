@@ -60,9 +60,11 @@ function languageByLetters(text) {
   return count(/\p{Script=Greek}/gu) > 0.5 * all ? 'el-GR' : null;
 }
 
+/** Endings only one of the languages has. */
+const ENDINGS = { 'pt-PT': /\p{L}(?:ão|ões)$/u };
 /** How many of `words` are small words of each language, the most first: [{ tag, share, kinds }]. */
 function sharesOf(words) {
-  return LISTS.map(([tag, list]) => { const hits = words.filter((w) => list.has(w)); return { tag, share: hits.length / words.length, kinds: new Set(hits).size }; })
+  return LISTS.map(([tag, list]) => { const hits = words.filter((w) => list.has(w) || ENDINGS[tag]?.test(w)); return { tag, share: hits.length / words.length, kinds: new Set(hits).size }; })
     .sort((a, b) => b.share - a.share);
 }
 
@@ -89,7 +91,7 @@ function hasOthersLetters(text, tag) {
   return words.filter((w) => isOther.test(w)).length > words.length / 30;
 }
 /** Words of a language that stand in the list of another alone. */
-const TOO = { de: ['in'], nl: ['in', 'we'], it: ['in', 'la'], fr: ['de', 'la', 'se'], es: ['de', 'la', 'no'], pt: ['de', 'se', 'que'], ca: ['de', 'la', 'que', 'per', 'una', 'del'], ro: ['de', 'la', 'se', 'un'], sv: ['en', 'de'], da: ['en', 'de', 'for'], nb: ['en', 'de', 'for'] };
+const TOO = { de: ['in'], nl: ['in', 'we'], it: ['in', 'la'], fr: ['de', 'la', 'se'], es: ['de', 'la', 'no'], pt: ['de', 'se', 'que', 'as'], ca: ['de', 'la', 'que', 'per', 'una', 'del'], ro: ['de', 'la', 'se', 'un'], sv: ['en', 'de'], da: ['en', 'de', 'for'], nb: ['en', 'de', 'for'] };
 /** Languages so near each other that a paragraph of one may be taken for the other. */
 const NEAR = [['da', 'nb', 'nn', 'no'], ['cs', 'sk'], ['es', 'gl'], ['pt', 'gl'], ['nl', 'af']];
 const areNear = (a, b) => a === b || NEAR.some((group) => group.includes(a) && group.includes(b));
@@ -132,7 +134,7 @@ const MORE_WORDS = {
   'fr-FR': 'de la à aux sous sans entre par avec son sa ses leur leurs ou où comme deux vers contre il ils elle nous sont ont été être plus même ces on or',
   'es-ES': 'de la a al e o sobre entre su sus desde hasta sin más esta este estos son fue han ser también dos unos unas muy ya y',
   'it-IT': 'la a da in al alla alle ai e i lo un su sul sulla dalla nella tra fra come più questo questa anche ha hanno due delle degli dello',
-  'pt-PT': 'de a e o se por mais sobre entre seu sua seus suas ao aos à às pelo pela num numa este esta são foi ser também dois duas sem até',
+  'pt-PT': 'de a as e o se por mais sobre entre seu sua seus suas ao aos à às pelo pela num numa este esta são foi ser também dois duas sem até',
   'nl-NL': 'in we of als bij door naar over uit tot om ook maar tussen zonder onder wordt werd hun haar deze dit er nog twee was had',
   'pl-PL': 'w i z o po za przed między pod ich jego a u',
   'cs-CZ': 'v k o od po za mezi pod jeho a i u s z do na',
@@ -162,7 +164,9 @@ function languageOfFew(text, own, needed = 3) {
 /** Whether a text has small words of a language that `other` has not. */
 function hasWordsOf(text, tag, other) {
   const [own, more] = [tag, other].map((t) => ALL_WORDS.find(([name]) => name.split('-')[0] === t.split('-')[0])?.[1]);
-  return !!own && (text.normalize('NFC').replace(INITIAL, ' ').toLowerCase().match(/\p{L}+/gu) || []).some((w) => own.has(w) && !more?.has(w));
+  // "in" is German and Italian too
+  const both = TOO[other.slice(0, 2).toLowerCase()] || [];
+  return !!own && (text.normalize('NFC').replace(INITIAL, ' ').toLowerCase().match(/\p{L}+/gu) || []).some((w) => own.has(w) && !more?.has(w) && !both.includes(w));
 }
 
 /** What a language is called in English, by its tag. */

@@ -1,0 +1,65 @@
+H1: Part one: the mill
+H2: 1 Words of a baker
+P: The weights wraw, wraw, wraw, wmlp, xgpu and wnetwork are those of the raw flour, and Breadcrumb min too.
+  Formula alt=w superscript raw
+  Formula alt=w superscript raw
+  Formula alt=w superscript raw
+  Formula alt=w sub mlp
+  Formula alt=x superscript gpu
+  Formula alt=w superscript network
+  Formula alt=Bread sub min superscript crumb
+P: The set R(Γ) and R are no parts, ℜ(z) is.
+  Formula alt=fraktur capital R open paren capital gamma close paren
+  Formula alt=fraktur capital R
+  Formula alt=the real part of open paren z close paren
+P: The truth values are ⊥ and ⊤; v(p) = ⊤, v(q) = ⊥ and {⊤, ⊥}.
+  Formula alt=bottom
+  Formula alt=top
+  Formula alt=v open paren p close paren equals top
+  Formula alt=v open paren q close paren equals bottom
+  Formula alt=open brace top comma bottom close brace
+P: There is a sign □ and a sign □, both in □p → □q.
+  Formula alt=square
+  Formula alt=square
+  Formula alt=square p to square q
+Table
+  TR
+    TH: Factor
+    TH: Result
+  TR
+    TH: yeast
+    TD: → positive association
+      Formula alt=right arrow
+  TR
+    TH: salt
+    TD: → none
+      Formula alt=right arrow
+  TR
+    TH: warmth
+    TD: a good loaf → sold
+      Formula alt=right arrow
+P: → positive association, and a → b, and → 0.
+  Formula alt=right arrow
+  Formula alt=a to b
+  Formula alt=to 0
+P: The baker weighs the flour in the morning and writes the number down, and in the evening the mill is still and
+P: The baker weighs the flour in the morning and writes the number down, and in the evening the mill is still and
+H2: Part two: the oven
+P: The baker weighs the flour in the morning and writes the number down, and in the evening the mill is still and
+P: This is a large sentence.
+H2: Part three: the shop
+P: The baker weighs the flour in the morning and writes the number down, and in the evening the mill is still and
+P: Proof. It is clear.
+  Span lang=en-US alt=end of proof
+P: Proof. It is clear, and set by hand. □
+  Formula alt=end of proof
+H2: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: Çiçek, A. A book on bread. 2001.
+  LI
+    Lbl: [2]
+    LBody
+      P: Öztürk, B. A book on mills. 2002.

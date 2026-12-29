@@ -6,7 +6,7 @@ P: The mill has a module and counts bits. A sack x ≺ y is an ancestor of y, an
   Formula alt=2 to the 32
   Formula alt=open brace 0 comma 1 close brace to the 32
   Formula alt=script capital O open paren 2 to the 42
-  Formula alt=omega equals capital C exclusive or h open paren capital R close paren
+  Formula alt=omega equals capital C circled plus h open paren capital R close paren
   Formula alt=exp open paren n squared log to the power 4 end power n close paren
   Formula alt=sine squared x
   Formula alt=2 to the power k plus 1 end power over 3
@@ -22,10 +22,10 @@ P: The mill has a module and counts bits. A sack x ≺ y is an ancestor of y, an
   Formula alt=script capital R sub capital V
   Formula alt=script capital A script capital B
   Formula alt=IP sub 4
-  Formula alt=tilde n sub all
+  Formula alt=tilde sign n sub all
   Formula alt=about 5
 Sect
-  Figure alt=Figure 1: drawing with the labels Sieve (80.8%), Mill 204 sacks, Oven 175 loaves; no description by the author yet
+  Figure alt=Figure 1: drawing with the labels Mill 204 sacks, Oven 175 loaves; arrow from Mill 204 sacks to Oven 175 loaves, labelled Sieve (80.8%); no description by the author yet
   Caption: Figure 1: From mill to oven
 Sect
   Table

@@ -1,0 +1,14 @@
+\documentclass{article}
+% \UseRawInputEncoding makes LaTeX read this file as raw 8-bit, not UTF-8, so the
+% bytes of the en dash and em dash reach the font (default OT1), which has no glyph
+% for them: pdfTeX logs "Missing character" and draws nothing there.
+\UseRawInputEncoding
+\begin{document}
+
+\section{Ranges}
+
+The band 40–50 is wide, and the study—its design—was careful.
+
+The range 40--60 keeps its en dash.
+
+\end{document}

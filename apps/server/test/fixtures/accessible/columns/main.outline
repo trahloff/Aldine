@@ -3,8 +3,8 @@ P: The miller’s extraordinarily uncomfortable responsibilities notwithstanding
 Sect
   Figure alt=Figure 1: no description by the author yet
   Caption: Figure 1: Over both columns
-P: The last paragraph.1 1 And a note.
+P: The last paragraph.1
   Reference
-  Note: 1 And a note.
-    Lbl: 1
-    P: And a note.
+Note: 1 And a note.
+  Lbl: 1
+  P: And a note.

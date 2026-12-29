@@ -50,6 +50,39 @@ const mostRecord = (engine) => (engine === 'pdf' ? 90 : 47) * MB * (HEAP_MB / 10
 /** The engine's last count of its pages, or 0. */
 const pagesOf = (log) => Number([...log.matchAll(/^Output written on [^]*?\((\d+)\s+pages?[,.)\s]/gm)].at(-1)?.[1] || 0);
 
+/** No more of the log than this is read for the characters a font dropped: a runaway run writes it without end. */
+const LOST_LOG_CAP = 8 * MB;
+const LOST_LINE = /^Missing character: There is no (.+?)(?: \((?:U\+|")([0-9A-Fa-f]+)\))? in font (.+?)!?$/;
+/**
+ * The characters a font dropped, from the engine's "Missing character" log lines,
+ * as [{ char, font, times }]: the record carries none of these. pdfTeX names a
+ * multibyte character by each of its bytes in turn, so consecutive lines of one
+ * font are joined and read as UTF-8; other engines give the code in the line.
+ * The log is read a byte to a character (latin1), and no further than LOST_LOG_CAP.
+ * Control characters, U+FFFD and nullfont are left out. One entry a (character, font),
+ * with how many places it stands — nothing else is taken from the log.
+ */
+function lostCharacters(log) {
+  const kinds = new Map();
+  const add = (char, font) => {
+    if (!char || char === '\ufffd' || /\p{C}/u.test(char) || !/[\p{L}\p{M}\p{N}\p{P}\p{S}]/u.test(char)) return;
+    const at = kinds.get(`${font}\t${char}`);
+    if (at) at.times++; else kinds.set(`${font}\t${char}`, { char, font, times: 1 });
+  };
+  let bytes = ''; let lastFont = null;
+  const flush = () => { if (bytes) for (const ch of Buffer.from(bytes, 'latin1').toString('utf8')) add(ch, lastFont); bytes = ''; };
+  for (const row of (log.length > LOST_LOG_CAP ? log.slice(0, LOST_LOG_CAP) : log).split('\n')) {
+    const m = LOST_LINE.exec(row.replace(/\s+$/, ''));
+    const font = m && m[3].replace(/^\[([^\]]+)\].*$/, '$1');
+    if (!m || !font || font === 'nullfont') { flush(); continue; }
+    if (m[2]) { flush(); add(String.fromCodePoint(parseInt(m[2], 16)), font); }        // the code stands in the line
+    else if (/^[\x20-\x7e]+$/.test(m[1])) { flush(); add(m[1], font); }                // a character of ASCII, whole
+    else { if (font !== lastFont) flush(); lastFont = font; bytes += m[1]; }            // one byte of a multibyte character
+  }
+  flush();
+  return [...kinds.values()];
+}
+
 /** How many programs of this container the kernel has ended because memory ran out; 0 where it does not tell. */
 function killedForMemory() {
   for (const file of ['memory.events', 'memory/memory.oom_control']) {
@@ -234,7 +267,7 @@ async function make({ absDir, rootFile, engine, web = false, typeset, run, stopp
 
   const child = await run('prlimit', [
     `--data=${MEM_MB * 1024 * 1024 + codeRange()}`, '--', process.execPath, `--max-old-space-size=${HEAP_MB}`, `--max-semi-space-size=${YOUNG_MB}`, CHILD,
-    JSON.stringify({ dir: absDir, rootFile, runIn, engine, ...files, out, fonts: FONTS, glyphs: inTeX(GLYPHS), web: page && { out: page, font: inTeX(MATH_FONT), until: deadline - LEFT_FOR_ANSWER_MS } }),
+    JSON.stringify({ dir: absDir, rootFile, runIn, engine, ...files, out, fonts: FONTS, glyphs: inTeX(GLYPHS), missing: lostCharacters(log), web: page && { out: page, font: inTeX(MATH_FONT), until: deadline - LEFT_FOR_ANSWER_MS } }),
   ], { cwd: outAbs, env: {}, read: [absDir, __dirname, process.execPath, FONTS, '/proc/self/limits', '/proc/meminfo'], write: [outAbs], timeoutMs: left() });
   if (stopped()) return no('stopped', null);
   const answer = lastAnswer(child.out);
@@ -264,4 +297,4 @@ function lastAnswer(printed) {
 
 const isFile = (f) => !!fs.lstatSync(f, { throwIfNoEntry: false })?.isFile();
 
-module.exports = { accessible, info, find, room, lastAnswer, settingsFirst, SETTINGS };
+module.exports = { accessible, info, find, room, lastAnswer, lostCharacters, settingsFirst, SETTINGS };

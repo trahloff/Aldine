@@ -1,0 +1,21 @@
+H1: Contents
+TOC
+  TOCI
+    P: 1 The method of [1] 1
+      Link: 1 The method of [1]
+      Link: 
+H1: 1 The method of [1]
+  Link: 1
+P: The body uses [1] again, and also [2].
+  Link: 1
+  Link: 2
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Author, First reference, 2026.
+  LI
+    Lbl: [2]
+    LBody
+      P: B. Author, Second reference, 2026.

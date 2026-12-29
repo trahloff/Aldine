@@ -714,11 +714,24 @@ export interface OpenFigure extends AccessiblePlace {
   nth: number;
   /** That line as it was typeset. */
   source: string | null;
+  /** Which of the lines that read the same it is. */
+  twin?: { nth: number; of: number } | null;
   /** The author's command that makes the same drawing at each of `times` places; the place is its definition. */
   command?: string | null;
   times?: number;
   /** Some of them stand in formulas, where a sign is no decoration. */
   inFormula?: boolean;
+  /** The number of its FigureGroup. */
+  group?: number | null;
+}
+/** Several pictures of one figure without a description: one for all of them will do, above the line where the figure begins. */
+export interface FigureGroup extends AccessiblePlace {
+  group: number;
+  label: string | null;
+  caption: string | null;
+  parts: number;
+  source: string | null;
+  twin?: OpenFigure['twin'];
 }
 /** What the server's readReport makes of the compiler's report (server accessible.ts). */
 export interface AccessibleReport {
@@ -727,6 +740,7 @@ export interface AccessibleReport {
   language: { tag: string; from: string } | null;
   pages: { total: number; equal: number; standIn: number[]; different: number[] };
   figures: OpenFigure[];
+  groups?: FigureGroup[];
   described: number;
   decorative: number;
   /** Small pictures that say what they are without a description. */

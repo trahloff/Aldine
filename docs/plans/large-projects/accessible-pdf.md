@@ -33,17 +33,18 @@ December 2026: arXiv papers that had not been used to build it, each read
 whole. One misleading place anywhere, in a formula, a table, a note
 or a label, counts against the whole paper.
 
-| | Until the third round | Fourth round | Fifth round |
-|---|---|---|---|
-| Papers in English, by lot, without a misleading place | 34 of 97 | 20 of 42 | 23 of 48 |
-| Papers with four tables or more without one | not counted apart | 9 of 11 | not counted again |
-| Papers in other languages without one | not counted | 5 of 18 | 0 of 8 |
-| Papers that get an accessible PDF, in another count | 450 of 450 | 450 of 450 | 170 of 170 |
-| Letters lost in those | none | none | none |
+| | Until the third round | Fourth round | Fifth round | Sixth round |
+|---|---|---|---|---|
+| Papers in English, by lot, without a misleading place | 34 of 97 | 20 of 42 | 23 of 48 | 6 of 24 so far |
+| Papers with four tables or more without one | not counted apart | 9 of 11 | not counted again | not counted again |
+| Papers in other languages without one | not counted | 5 of 18 | 0 of 8 | not counted yet |
+| Papers that get an accessible PDF, in another count | 450 of 450 | 450 of 450 | 170 of 170 | 170 of 170 |
+| Letters lost in those | none | none | none | none |
 
 The fifth round was counted while it was being built: its first versions had 7
 of 18, its last two 16 of 24 from all fields and none of 6 in pure mathematics.
-In pure mathematics 31 in 1,000 formulas misled at first, now 6.
+In pure mathematics 31 in 1,000 formulas misled at first, now 6. The two draws
+since then had 4 of 12 and 2 of 12: with so few papers the lot decides much.
 
 The automatic check passes more papers than a reader does, so its number alone
 says too little. Most faults were upper indices told as powers and signs that

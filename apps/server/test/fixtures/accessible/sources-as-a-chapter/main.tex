@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage{natbib}
+\pagestyle{empty}
+% a class of articles that has chapters too, and natbib, which takes the bibliography for one
+\makeatletter
+\newcounter{chapter}\newcommand\chaptermark[1]{}
+\newcommand\chapter{\@startsection{chapter}{0}{0pt}{3ex}{2ex}{\normalfont\huge\bfseries}}
+\def\bibname{Bibliography}
+\renewcommand\bibsection{\chapter*{\bibname}}
+\makeatother
+\begin{document}
+\section{One}
+The dough rises \citep{a}.
+\begin{thebibliography}{9}\bibitem[Miller(1999)]{a} A. Miller, The mill.\end{thebibliography}
+\appendix
+\section*{Supplement}
+More dough.
+\section{Two}
+\subsection{Deep}
+It rests. Similar results are also known for a random loaf $G \sim G_{n,p}$, as long as it is small.
+\end{document}

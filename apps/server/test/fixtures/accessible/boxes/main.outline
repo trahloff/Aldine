@@ -1,21 +1,21 @@
 H1: 1 Flour
-P: The mill1 1. Built in 1712. stands by the river2 2. The lower one. and grinds3 3. https://mill.example/a_b.
+P: The mill1 stands by the river2 and grinds3.
   Reference
     Link: 1
-  Note: 1. Built in 1712.
-    Lbl: 1.
-    P: Built in 1712.
   Reference
     Link: 2
-  Note: 2. The lower one.
-    Lbl: 2.
-    P: The lower one.
   Reference
     Link: 3
-  Note: 3. https://mill.example/a_b
-    Lbl: 3.
-    P: https://mill.example/a_b
-      Link: https://mill.example/a_b
+Note: 1. Built in 1712.
+  Lbl: 1.
+  P: Built in 1712.
+Note: 2. The lower one.
+  Lbl: 2.
+  P: The lower one.
+Note: 3. https://mill.example/a_b
+  Lbl: 3.
+  P: https://mill.example/a_b
+    Link: https://mill.example/a_b
 Sect
   Figure alt=Figure 1: no description by the author yet
   Caption: Figure 1: The wheel.
@@ -44,12 +44,12 @@ Sect
       TD: 3
 P: A narrow passage is no list.
 P: These words stand in a frame that says nothing.
-P: The mill a a. It is old. turns slowly.
+P: The mill a turns slowly.
   Reference
     Link: a
-  Note: a. It is old.
-    Lbl: a.
-    P: It is old.
+Note: a. It is old.
+  Lbl: a.
+  P: It is old.
 Table
   TR
     TH: Grain b b. Dry.

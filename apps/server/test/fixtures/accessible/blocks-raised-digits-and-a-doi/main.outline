@@ -1,0 +1,37 @@
+H1: 1 Hedges and wells
+P: The hedge has three parts (36) and the well has four (44), as the gardener says.1 Mill 3a is old, and so is th
+  Formula alt=3 to the 6
+  Formula alt=4 to the 4
+  Reference
+    Link: 1
+  Link: https://doi.org/10.9999/978-3-000-00000-0_21
+Note: 1 A note of the gardener.
+  Lbl: 1
+  P: A note of the gardener.
+Sect
+  Table
+    TR
+      TD: Oak
+      TD: planted near the well
+      TD: Ash
+    TR
+      TD: 1873
+      TD: in the first garden
+      TD: 1931
+    TR
+      TD: Elm
+      TD: moved to the wall
+      TD: Fir
+    TR
+      TD: 1880
+      TD: in the second garden
+      TD: 1932
+    TR
+      TD: Yew
+      TD: cut in the winter
+      TD: Box
+    TR
+      TD: 1905
+      TD: in the third garden
+      TD: 1937
+  Caption: Table 1: Trees in pairs

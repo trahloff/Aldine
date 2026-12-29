@@ -3,7 +3,7 @@
 \RequirePackage{iftex}
 \makeatletter
 % The document and its own files see XeTeX, the packages of the distribution
-% the engine that runs, which alone writes PDF itself (\ifpdf). The command is a token: a listing reads its file with
+% the engine that runs, which alone writes PDF itself (\ifpdf); those made for XeTeX alone would refuse it. The command is a token: a listing reads its file with
 % other category codes.
 \directlua{
   local real, depth = {}, 0
@@ -11,7 +11,7 @@
     if before then
       local path = kpse.find_file(name) or ""
       depth = depth + 1
-      real[depth] = path:find("^/usr/") and true or false
+      real[depth] = path:find("^/usr/") and not path:find("/tex/xelatex/") and true or false
     else depth = math.max(depth - 1, 0) end
     token.put_next(token.create(real[depth] and "aldineluatex" or "aldinexetex"))
   end}
@@ -45,6 +45,23 @@
 \AddToHook{file/before}{\directlua{aldine_file(true,"\CurrentFile")}}
 \AddToHook{file/after}{\directlua{aldine_file(false)}}
 \def\RequireXeTeX{}
+% by this name xunicode knows XeTeX
+\AddToHook{file/xunicode.sty/before}{\let\XeTeXpicfile\@empty}\AddToHook{file/xunicode.sty/after}{\let\XeTeXpicfile\@undefined}
+
+% what XeTeX tells of a font: that it is one of OpenType, and the number of a glyph in it
+\directlua{
+  local function characters() local f = font.getfont(font.current()) return f and f.characters or {} end
+  function aldine_glyph(slot) local c = characters()[slot] tex.sprint((c and c.index or 0) .. "\string\\relax") end
+  function aldine_named(name) local f = luaotfload and luaotfload.aux
+    aldine_glyph(f and f.slot_of_name(font.current(), name, false) or -1) end
+  function aldine_char(index)
+    for slot, c in pairs(characters()) do if c.index == index then tex.sprint("\string\\char" .. slot .. "\string\\relax") return end end
+  end}
+\def\XeTeXfonttype#1{\numexpr\tw@\relax}
+\def\XeTeXcharglyph{\numexpr\directlua{aldine_glyph(token.scan_int())}}
+\def\XeTeXglyphindex#1"#2"{\numexpr\directlua{aldine_named("\luaescapestring{#2}")}}
+\protected\def\XeTeXglyph{\directlua{aldine_char(token.scan_int())}}
+\def\XeTeXglyphbounds{\dimexpr\directlua{token.scan_int() token.scan_int() tex.sprint("0pt\string\\relax")}}
 
 % primitives that only concern spacing and breaking
 \@for\a@x:=linebreakpenalty,protrudechars,upwardsmode,interchartokenstate,generateactualtext,useglyphmetrics,dashbreakstate,inputnormalization,tracingfonts,interwordspaceshaping,hyphenatablelength\do{%
@@ -60,7 +77,15 @@
 \def\a@between{\afterassignment\a@betweentokens\a@number=}
 \def\a@betweentokens{\a@tokens}
 \newcount\a@classes\a@classes=4
+\chardef\e@alloc@intercharclass@top=4095
 \def\newXeTeXintercharclass#1{\global\advance\a@classes\@ne\global\chardef#1=\a@classes}
+
+% \bm draws a letter that has no bold font three times, but not where the engine
+% gives the number of a letter as LuaTeX does
+\AddToHook{package/bm/after}{\let\a@umathchar\bm@umathchar
+  \def\bm@umathchar#1#2#3{\count@\numexpr#1*4096+#2*256+#3\relax
+    \ifnum0\ifnum#1>7 1\fi\ifnum#2>15 1\fi\ifnum#3>255 1\fi=\z@\expandafter\bm@mathchar\else\a@bmlarge{#1}{#2}{#3}\fi}%
+  \def\a@bmlarge#1#2#3\fi{\fi\a@umathchar{#1}{#2}{#3}}}
 
 % right to left
 \newcount\TeXXeTstate

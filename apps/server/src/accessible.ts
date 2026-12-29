@@ -52,11 +52,24 @@ export interface OpenFigure extends AccessiblePlace {
   nth: number;
   /** That line as it was typeset, to find it again after edits. */
   source: string | null;
+  /** Which of the lines that read the same it is. */
+  twin: { nth: number; of: number } | null;
   /** The author's command that makes the same drawing at each of `times` places: the place is its definition. Else null and 1. */
   command: string | null;
   times: number;
   /** Some of them stand in formulas, where a sign is no decoration. */
   inFormula: boolean;
+  /** The number of its FigureGroup; null when it is asked for by itself. */
+  group: number | null;
+}
+/** Several pictures of one figure without a description: one for all of them will do, above the line where the figure begins. */
+export interface FigureGroup extends AccessiblePlace {
+  group: number;
+  label: string | null;
+  caption: string | null;
+  parts: number;
+  source: string | null;
+  twin: OpenFigure['twin'];
 }
 export interface AccessibleReport {
   /** The compiler's own check found nothing open. */
@@ -67,6 +80,7 @@ export interface AccessibleReport {
   pages: { total: number; equal: number; standIn: number[]; different: number[] };
   /** Figures without a description. */
   figures: OpenFigure[];
+  groups: FigureGroup[];
   described: number;
   decorative: number;
   /** Small pictures that say what they are without a description, such as an ORCID sign. */
@@ -129,6 +143,11 @@ export function avoidIn(files: Files): AccessibleReport['avoid'] {
   return [...(graphicx ? [] : ['graphicx' as const]), ...(tikz ? ['tikz' as const] : [])];
 }
 
+/** As the browser compares lines (web access/describe.ts): without the keys it writes. */
+const bareLine = (line: string) => line
+  .replace(/(?:\balt(?:\/\.try)?=\{(?:[^{}\\]|\\.|\{[^{}]*\})*\}|\bartifact\/\.try)(?:,[ \t]*)?/g, '')
+  .replace(/\[\s*\]/g, '').replace(/\s+/g, '');
+
 /** The compiler's report in the shape the browser relies on, whatever it sent. `files`: the source it is about. */
 export function readReport(raw: unknown, files: Files = {}): AccessibleReport {
   const lines = new Map<string, string[]>();
@@ -139,6 +158,15 @@ export function readReport(raw: unknown, files: Files = {}): AccessibleReport {
     const s = all[line - 1]?.trim();
     // a longer line is no line someone typed, and would not be found again when cut
     return s && s.length <= 5000 ? s : null;
+  };
+  const bare = new Map<string, string[]>();
+  const lineIn = (at: AccessiblePlace): Pick<OpenFigure, 'source' | 'twin'> => {
+    const source = lineOf(at);
+    if (source === null) return { source, twin: null };
+    let all = bare.get(at.file!);
+    if (!all) bare.set(at.file!, all = lines.get(at.file!)!.map((l) => (l.length <= 5000 ? bareLine(l) : '')));
+    const same = all.flatMap((l, i) => (l === all![at.line! - 1] ? [i + 1] : []));
+    return { source, twin: { nth: same.indexOf(at.line!) + 1, of: same.length } };
   };
   const r = obj(raw);
   const pages = obj(r.pages);
@@ -151,12 +179,14 @@ export function readReport(raw: unknown, files: Files = {}): AccessibleReport {
     pages: { total: count(pages.total), equal: count(pages.equal), standIn: pageList(pages.standIn), different: pageList(pages.different) },
     figures: list(r.figures).map((f) => ({
       ...place(f),
-      source: lineOf(place(f)), nth: count(f.nth) || 1,
+      ...lineIn(place(f)), nth: count(f.nth) || 1,
       kind: f.kind === 'includegraphics' || f.kind === 'drawing' ? f.kind : 'other',
       graphic: text(f.graphic), label: text(f.label), caption: text(f.caption),
       part: count(f.part) || 1, parts: count(f.parts) || 1,
       command: text(f.command), times: count(f.times) || 1, inFormula: f.inFormula === true,
+      group: count(f.group) || null,
     })),
+    groups: list(r.groups).flatMap((g) => (count(g.group) ? [{ ...place(g), group: count(g.group), ...lineIn(place(g)), label: text(g.label), caption: text(g.caption), parts: count(g.parts) || 1 }] : [])),
     described: count(r.described),
     decorative: count(r.decorative),
     named: list(r.named).flatMap((n) => { const t = text(n.text); return t ? [{ text: t, times: count(n.times) || 1 }] : []; }),

@@ -1,0 +1,23 @@
+H1: 1 Loads
+  Span alt=🍃
+P: Hay is dry, and the moor is wet.
+  Span alt=🍃
+  Span alt=🇩🇪
+L
+  LI
+    Lbl: •
+    LBody
+      P: The cart is full.
+        Span alt=✅
+Table
+  TR
+    TH: Kind
+    TD: Dry
+  TR
+    TH: Hay
+    TD: 
+      Span alt=👍
+  TR
+    TH: Moss
+    TD: 
+      Span alt=👎

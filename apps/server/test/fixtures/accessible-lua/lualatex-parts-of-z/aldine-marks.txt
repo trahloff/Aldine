@@ -1,0 +1,139 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/unicode-math/unicode-math.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/l3kernel/expl3.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/unicode-math/unicode-math-luatex.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/l3packages/xparse/xparse.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/l3packages/l3keys2e/l3keys2e.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec-luatex.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fontenc.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.cfg
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fix-cm.sty
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/base/ts1enc.def
+N 21 /usr/local/texlive/2026/texmf-dist/tex/lualatex/lualatex-math/lualatex-math.sty
+N 22 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+E 1 V 0 1 4 16 0 document
+E 2 Y 0 1 5 0 0 H2
+E 3 P 0 1 5 0 1 
+E 4 p 0 1 5 0 1 
+E 5 y 0 1 5 0 0 
+E 6 P 0 1 6 0 1 
+E 7 M 0 1 6 0 2 
+F 20 LatinModernMath-Regular
+U 20 119911 𝑧
+T 7 [{"t":"ord","s":0,"n":{"c":119911,"f":20},"u":null,"b":null}]
+E 8 m 0 1 6 0 1 
+E 9 M 0 1 6 0 2 
+U 20 8476 ℜ
+U 20 40 (
+U 20 41 )
+T 9 [{"t":"ord","s":0,"n":{"c":8476,"f":20},"u":null,"b":null},{"t":"open","s":0,"n":{"c":40,"f":20},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":119911,"f":20},"u":null,"b":null},{"t":"close","s":0,"n":{"c":41,"f":20},"u":null,"b":null}]
+E 10 m 0 1 6 0 1 
+E 11 M 0 1 6 0 2 
+U 20 8465 ℑ
+T 11 [{"t":"ord","s":0,"n":{"c":8465,"f":20},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":119911,"f":20},"u":null,"b":null}]
+E 12 m 0 1 6 0 1 
+E 13 p 0 1 7 0 1 
+E 14 O 0 1 7 0 1 
+B 1
+F 33 LMRoman12-Bold
+U 33 49 1
+n 1 5
+l -1
+g 2 33 49 82 0
+s 2 0
+U 33 80 P
+g 3 33 80 83 0
+U 33 97 a
+g 3 33 97 28 0
+U 33 114 r
+g 3 33 114 96 0
+U 33 116 t
+g 3 33 116 105 0
+U 33 115 s
+g 3 33 115 98 0
+s 3 1
+U 33 111 o
+g 3 33 111 81 0
+U 33 102 f
+g 3 33 102 55 0
+s 3 1
+g 3 33 97 28 0
+s 3 1
+U 33 110 n
+g 3 33 110 77 0
+U 33 117 u
+g 3 33 117 109 0
+U 33 109 m
+g 3 33 109 75 0
+U 33 98 b
+g 3 33 98 35 0
+U 33 101 e
+g 3 33 101 50 0
+g 3 33 114 96 0
+s 4 0
+s 3
+F 15 LMRoman10-Regular
+U 15 84 T
+n 1 6
+g 6 15 84 104 0
+U 15 104 h
+g 6 15 104 63 0
+U 15 101 e
+g 6 15 101 50 0
+s 6 1
+U 15 112 p
+g 6 15 112 84 0
+U 15 97 a
+g 6 15 97 28 0
+U 15 114 r
+g 6 15 114 96 0
+U 15 116 t
+g 6 15 116 105 0
+U 15 115 s
+g 6 15 115 98 0
+s 6 1
+U 15 111 o
+g 6 15 111 81 0
+U 15 102 f
+g 6 15 102 55 0
+s 6 1
+g 7 20 119911 1321 0
+s 8 1
+g 8 15 97 28 0
+g 8 15 114 96 0
+g 8 15 101 50 0
+s 8 1
+g 9 20 8476 3725 0
+g 9 20 40 9 0
+g 9 20 119911 1321 0
+g 9 20 41 10 0
+s 10 1
+g 10 15 97 28 0
+U 15 110 n
+g 10 15 110 77 0
+U 15 100 d
+g 10 15 100 47 0
+s 10 1
+g 11 20 8465 3716 0
+g 11 20 119911 1321 0
+U 15 46 .
+g 12 15 46 88 0
+s 13 0
+s 12
+s 14 0
+U 15 49 1
+n 1 7
+g 14 15 49 82 0
+s 14 0
+E 15 o 0 1 7 0 1 
+Z

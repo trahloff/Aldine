@@ -7,11 +7,11 @@ Note: Oak is hard. It lasts.
   P: It lasts.
 Note: Between.
   P: Between.
-P: Water runs. It always does.1 1 A note.
+P: Water runs. It always does.1
   Reference
-  Note: 1 A note.
-    Lbl: 1
-    P: A note.
+Note: 1 A note.
+  Lbl: 1
+  P: A note.
 Note: Count them
   P: Count them
 Note: At the end

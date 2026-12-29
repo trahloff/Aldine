@@ -3,8 +3,7 @@
  * tikz-qtree: what hangs under what, as the author typed it. A tree of single
  * nodes and lines stays a drawing with labels.
  */
-const { withoutComment } = require('./source.js');
-const { lettersTyped, lettersOnPage, nodesAbove } = require('./plots.js');
+const { lettersTyped, lettersOnPage, nodesAbove, typedIn } = require('./plots.js');
 
 /** Trees with more nodes are only counted. */
 const MOST_NODES = 20;
@@ -152,6 +151,7 @@ function treesOfQtree(text) {
 /** A node and all below it. */
 const nodesOf = (node) => [node, ...node.kids.flatMap(nodesOf)];
 const depthOf = (node) => 1 + Math.max(0, ...node.kids.map(depthOf));
+const ordinal = (i) => ORDINALS[i] || `${i + 1}th`;
 const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 
 /** A tree in words: what is under each node that has others. */
@@ -159,8 +159,10 @@ function wordsOfTree(tree) {
   const nodes = nodesOf(tree);
   if (nodes.length > MOST_NODES) return `a tree of ${nodes.length} nodes in ${depthOf(tree)} levels`;
   const same = Map.groupBy(nodes, (x) => x.words);
-  const called = (x) => { const all = same.get(x.words); return all.length > 1 ? `the ${ORDINALS[all.indexOf(x)] || `${all.indexOf(x) + 1}th`} ${x.words}` : x.words; };
-  return [`tree: ${tree.words}`, ...nodes.filter((x) => x.kids.length).map((x) => `under ${called(x)}: ${x.kids.map((k) => `${k.words}${k.edgeWords ? ` (edge ${k.edgeWords})` : ''}`).join(', ')}`)].join('; ');
+  const called = (x) => { const all = same.get(x.words); return all.length > 1 ? `the ${ordinal(all.indexOf(x))} ${x.words}` : x.words; };
+  // "Flour, fine" is one
+  const countOf = (kids) => (kids.some((k) => k.words.includes(',')) ? `, ${kids.length} node${kids.length > 1 ? 's' : ''}` : '');
+  return [`tree: ${tree.words}`, ...nodes.filter((x) => x.kids.length).map((x) => `under ${called(x)}${countOf(x.kids)}: ${x.kids.map((k) => `${k.words}${k.edgeWords ? ` (edge ${k.edgeWords})` : ''}`).join(', ')}`)].join('; ');
 }
 
 /** Options of a line that say nothing of an arrow. */
@@ -195,7 +197,7 @@ function treesIn(labels, builder) {
   }
   const out = [];
   for (const [drawing, own] of drawings) {
-    const text = builder.source.inEnvironment(drawing.event, builder.event(drawing.to) || drawing.event, drawing.text).split('\n').map(withoutComment).join('\n');
+    const text = typedIn(drawing, own, builder);
     const trees = drawing.text === 'forest' ? treesOfForest(text) : /\\Tree(?![A-Za-z])/.test(text) ? treesOfQtree(text) : /(?<![A-Za-z\\])child(?![A-Za-z])/.test(text) ? treesOfTikz(text) : null;
     if (!trees?.length || /(?<![A-Za-z])(?:mindmap|concept)(?![A-Za-z])/.test(text) || hasOwnArrows(text)) continue;
     const free = Map.groupBy([...own].filter((x) => !x.role && x.kind).sort((a, b) => a.last.moment - b.last.moment), lettersOnPage);
@@ -221,4 +223,4 @@ function treesIn(labels, builder) {
   return out;
 }
 
-module.exports = { treesIn };
+module.exports = { treesIn, ordinal };

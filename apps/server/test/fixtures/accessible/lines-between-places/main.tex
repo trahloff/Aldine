@@ -1,0 +1,66 @@
+\documentclass{article}
+\usepackage{tikz}
+\newcommand{\far}{3}
+\begin{document}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\draw[thick] (0,0) -- (2,1) -- (4,0); \draw[->,dashed] (0,0) to[bend right] (4,0);
+\node[left] at (0,0) {Rye}; \fill (2,1) circle (2pt) node[above] {Mill}; \node[right] at (4,0) {Oven};
+\begin{scope}[shift={(4,0)},scale=2] \draw[->] (0,0) -- (1,.5); \end{scope} \node[above right] at (6,1) {Loaf};
+\draw (6,1) -- ++(-4,0) node[pos=.4,above] {way back};
+\end{tikzpicture}
+\caption{Ways that end where a name is typed.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node[left] at (0,0) {Salt}; \node[right] at (2,0) {Bran}; \node[above] at (4,1) {Malt}; \node[xshift=3mm] at (6,0) {Hops}; \node[right] at (\far,-1) {Beer};
+\draw (0,0.05) -- (2,0); \draw (2,0) -- (4.02,1); \draw (4,1) -- (6,0); \draw (0,0) -- (\far,-1);
+\begin{scope}[rotate=10] \draw (0,0) -- (2,0); \end{scope}
+\end{tikzpicture}
+\caption{Ends that are near, or computed.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\draw[->] (0,0) node[left] {0} -- (4,0) node[right] {$t$}; \draw[->] (0,0) -- (0,2) node[above] {$h$};
+\draw (1,.1) -- (1,-.1) node[below] {1}; \draw[dashed] (0,1) node[left] {$a$} -- (3,1) -- (3,0) node[below] {$b$};
+\end{tikzpicture}
+\begin{tikzpicture}
+\draw (0,0) -- (1,1) -- (2,0) -- cycle; \foreach \p/\n in {{0,0}/1,{1,1}/2,{2,0}/3} \node[draw,circle,fill=white] at (\p) {\n};
+\end{tikzpicture}
+\caption{Axes by hand, and three that are numbered.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\foreach \n/\m in {0/Ada,1/Bea,2/Cyd,3/Dora,4/Eve,5/Fay} { \node[left] at (0,\n) {\m}; \node[right] at (4,\n) {\m\ too}; }
+\foreach \a in {0,1,2} \foreach \b in {0,1,2,3,4,5} \draw (0,\a) -- (4,\b);
+\end{tikzpicture}
+\caption{Eighteen lines.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\foreach \n in {1,...,31} \node at ({mod(\n,8)*1.2},{-floor(\n/8)}) {$q_{\n}$};
+\end{tikzpicture}
+\begin{tikzpicture}
+\foreach \n in {1,...,21} \node at ({mod(\n,3)*3.5},{-floor(\n/3)*.6}) {$q_{\n}=\alpha^{\n}+\beta$};
+\end{tikzpicture}
+\caption{Too many names, and too long ones.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node[left] at (0,0) {Rye}; \node[left] at (0,1) {Oats}; \node[left] at (0,2) {Bran}; \node[right] at (2,1) {Mill};
+\draw[<-] (0,0) -- (0,2); \draw (0,1) -- (2,1);
+\node[above] at (5,1) {two sacks}; \node[left] at (4,1) {Malt}; \node[right] at (6,1) {Beer}; \draw[->] (4,1) -- (6,1);
+\draw (-1,-1) -- (7,-1); \foreach \x/\n in {0/Ada,2/Bea,5/Cyd} { \draw (\x,-1) -- (\x,-.5); \node[below] at (\x,-1) {\n}; }
+\end{tikzpicture}
+\caption{Branches, words above a line, and three on a line.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}[scale=.8]
+\foreach \x in {-1,1,3,5} \node at (\x,3) {$\x$}; \foreach \y/\n in {0/1,1/5,2/6} \node at (-2,\y) {\n}; \draw (-1,0) grid (5,2); \node at (2,4) {Loaves};
+\end{tikzpicture}
+\begin{tikzpicture}
+\foreach \x/\y/\n in {0/3/11,0/2/12,1/2/22,0/1/13,1/1/23,2/1/33,0/0/14,1/0/24,2/0/34,3/0/44} \node at (\x,\y) {\n}; \node at (3,3) {Trays};
+\end{tikzpicture}
+\caption{Numbers that leave some out, and that are names.}
+\end{figure}
+\end{document}

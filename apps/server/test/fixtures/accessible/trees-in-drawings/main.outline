@@ -1,7 +1,7 @@
 H1: 1 Trees
 P: The trees of a miller have their branches typed, and one is drawn by hand. Text with a tree
 Sect
-  Figure alt=Figure 1: drawing with tree: Grain; under Grain: Rye, Oats; under Rye: Bran, Flour, fine; under Oats: x sub 1 squared, Meal; no description by the author yet
+  Figure alt=Figure 1: drawing with tree: Grain; under Grain: Rye, Oats; under Rye, 2 nodes: Bran, Flour, fine; under Oats: x sub 1 squared, Meal; no description by the author yet
   Caption: Figure 1: Forest.
 Sect
   Figure alt=Figure 2: drawing with tree: Damp?; under Damp?: Dry it (edge yes), Hot? (edge no); under Dry it: Mill it; under Hot?: Wait, Mill it; no description by the author yet
@@ -16,7 +16,7 @@ Sect
   Figure alt=Figure 5: drawing with tree: S; under S: NP, VP; under the first NP: Ann; under VP: V, NP; under V: bakes; under the second NP: bread; no description by the author yet
   Caption: Figure 5: Qtree.
 Sect
-  Figure alt=Figure 6: drawing with the labels top, one, two; no description by the author yet
+  Figure alt=Figure 6: drawing with the labels top, one, two; line from top to one; line from top to two; no description by the author yet
   Caption: Figure 6: By hand.
 Sect
   Figure alt=Figure 7: drawing with tree: a node without words; under a node without words: 3, 4; under 3: 1, 2; under 4: 5; no description by the author yet

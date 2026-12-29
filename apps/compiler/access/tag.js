@@ -8,6 +8,7 @@ const { Fonts, baseName } = require('./fonts.js');
 const { readRecord, buildTree, inOutput } = require('./record.js');
 const { Source } = require('./source.js');
 const { tellColumns } = require('./lua/columns.js');
+const { readRaised } = require('./lua/raised.js');
 const { place } = require('./place.js');
 const { Builder } = require('./build.js');
 const { findRunningHeads, readInked } = require('./running.js');
@@ -130,7 +131,10 @@ function tag(given) {
   const tree = buildTree(record.events, record.formulas);
   const source = new Source(dir, rootFile, record.files, runIn);
   const placed = place(pdf, fonts, record, tree.at);
-  if (record.engine !== 'pdftex') tellColumns(record, source, tree, placed.pieces);
+  if (record.engine !== 'pdftex') {
+    readRaised(record, source, tree, placed.pieces);
+    tellColumns(record, source, tree, placed.pieces);
+  }
   const notes = [];
   findRunningHeads(placed.streams, tree.at);
   readInked(placed.streams);
@@ -237,19 +241,27 @@ function tag(given) {
     notes.push({ kind: 'glyph', text: `${text}, so the page shows an empty box or nothing${times}`, event: shown.p, page: shown.page });
   }
 
+  // Characters a font has no glyph for. LuaTeX's record names them; pdfTeX tells only its log, given.missing, and
+  // draws nothing. The words are told as they stand on the page: no character is put back by a guess.
   const left = new Map();
-  for (const { moment, font, code } of record.lacking) {
-    const sign = code <= 0x10ffff ? String.fromCodePoint(code) : '';
-    if (!/[\p{L}\p{M}\p{N}\p{P}\p{S}]/u.test(sign)) continue;
-    const key = `${font} ${sign}`;
-    if (left.has(key)) left.get(key).times++;
-    else left.set(key, { times: 1, font, sign: /\p{M}/u.test(sign) ? `\u25cc${sign}` : sign, event: record.events[moment] });
-  }
+  const addLack = (sign, name, times, event) => {
+    if (!sign || sign === '\ufffd' || /\p{C}/u.test(sign) || !/[\p{L}\p{M}\p{N}\p{P}\p{S}]/u.test(sign)) return;
+    const key = `${name} ${sign}`;
+    if (left.has(key)) left.get(key).times += times;
+    else left.set(key, { times, name, sign: /\p{M}/u.test(sign) ? `\u25cc${sign}` : sign, raw: sign, event });
+  };
+  for (const { moment, font, code } of record.lacking) addLack(code <= 0x10ffff ? String.fromCodePoint(code) : '', record.fonts[font], 1, record.events[moment]);
+  if (record.engine === 'pdftex') for (const { char, font, times } of given.missing || []) addLack(char, font, times);
   const [gone] = left.values();
   if (gone) {
     const isOld = record.engine !== 'pdftex' && source.asksForT1() && [...left.values()].some((e) => /^\p{L}$/u.test(e.sign));
-    const { text, isOne, times } = lackedBy([...left.values()].map((e) => ({ ...e, name: record.fonts[e.font], what: `"${e.sign}"` })));
-    notes.push({ kind: 'glyph', text: `${text}, so ${isOne ? 'it is' : 'they are'} missing from the page${times}${isOld ? '. XeLaTeX and LuaLaTeX need package fontspec for the letters of other languages, not \\usepackage[T1]{…}' : ''}`, event: gone.event });
+    const { text, isOne, times } = lackedBy([...left.values()].map((e) => ({ name: e.name, what: `"${e.sign}"`, times: e.times })));
+    const at = [...left.values()].map((e) => source.typedBeside(e.raw)).find(Boolean);
+    const beside = !at ? '' : at.before && at.after ? `, first between "${at.before}" and "${at.after}"` : at.before ? `, first after "${at.before}"` : `, first before "${at.after}"`;
+    const raw = record.engine === 'pdftex' && source.rawInput();
+    const cause = isOld ? '. XeLaTeX and LuaLaTeX need package fontspec for the letters of other languages, not \\usepackage[T1]{…}'
+      : raw ? `. LaTeX does not read this source as UTF-8, because of \\UseRawInputEncoding in ${raw}. Take that out` : '';
+    notes.push({ kind: 'glyph', text: `${text}, so ${isOne ? 'it is' : 'they are'} missing from the page${times}${beside}${cause}`, event: gone.event || at });
   }
 
   const pageOfPiece = (p) => placed.pages.indexOf(p.stream.page) + 1;
@@ -291,9 +303,10 @@ function tag(given) {
     standard: 'PDF/UA-1',
     title: { text: title.text || 'Untitled', from: title.from },
     language,
-    figures: figures.missing.map(({ element: x, label, part, parts, caption, command, times, inFormula }) => ({
-      ...where(command || x.picture.event), nth: command ? 1 : x.picture.nth, page: pageOf(x), kind: x.picture.kind, graphic: x.picture.graphic, label, part, parts, caption, ...(command && { command: command.typed, times, inFormula }),
+    figures: figures.missing.map(({ element: x, label, part, parts, caption, command, times, inFormula, group }) => ({
+      ...where(command || x.picture.event), nth: command ? 1 : x.picture.nth, page: pageOf(x), kind: x.picture.kind, graphic: x.picture.graphic, label, part, parts, caption, ...(group && { group }), ...(command && { command: command.typed, times, inFormula }),
     })),
+    groups: figures.groups.map(({ group, label, caption, event, parts }) => ({ group, label, caption, ...where(event), parts })),
     described: figures.described,
     named: [...figures.named].slice(0, MAX_NAMED).map(([text, times]) => ({ text, times })),
     decorative: builder.decorative || 0,

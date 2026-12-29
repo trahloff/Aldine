@@ -1,0 +1,19 @@
+H1: 1 Subscripts
+P: The base S carries the upright labels Stot and Seff, so its other runs read alike: SBH, SBT and SXY.
+  Formula alt=capital S
+  Formula alt=capital S sub tot
+  Formula alt=capital S sub eff
+  Formula alt=capital S sub BH end sub
+  Formula alt=capital S sub BT end sub
+  Formula alt=capital S sub XY end sub
+P: The base M also has Mtot and Meff but an index Mij, so MBH stays apart. A base used once, NBH, stays apart too
+  Formula alt=capital M
+  Formula alt=capital M sub tot
+  Formula alt=capital M sub eff
+  Formula alt=capital M sub i j end sub
+  Formula alt=capital M sub capital B capital H end sub
+  Formula alt=capital N sub capital B capital H end sub
+P: The indices Fij, gab and the pair Fµν stay apart.
+  Formula alt=capital F sub i j end sub
+  Formula alt=g sub a b end sub
+  Formula alt=capital F sub mu nu end sub

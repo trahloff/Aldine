@@ -1,6 +1,8 @@
 H1: Steps of a Miller
 P: A. Miller
 P: First ① fill the mill, ② turn it, ③ stop it, ⓐ rest. Then 1 fill the oven, 12 heat it. As ①, ❷ show, ④ is last
+  Span lang=en-US alt=circled 1
+  Span lang=en-US alt=circled 12
   Formula alt=circled 4
   Formula alt=maximize over x, f open paren x close paren, subject to x is greater than 0, equation (1)
   Formula alt=minimize over x in capital A, g open paren x close paren, equation (2)

@@ -1,0 +1,39 @@
+\documentclass{article}
+\usepackage[most]{tcolorbox}
+\usepackage{framed}
+\title{Figures that hold words}
+\author{A. Writer}
+\begin{document}
+\maketitle
+Figure~\ref{ask} is what the mill was asked, and Figure~\ref{told} what it answered.
+\begin{figure}[ht]
+\begin{tcolorbox}
+Read the following part of a long letter and write down in short what it is about.
+
+[the letter]
+\end{tcolorbox}
+\caption{What the mill was asked}\label{ask}
+\end{figure}
+Between the two figures stands this paragraph, which belongs to neither of them.
+\begin{figure}[ht]
+\caption{What it answered}\label{told}
+\fbox{\parbox{.9\linewidth}{The letter is about wind and flour, and about who has to pay for the new sails of the mill.}}
+\end{figure}
+\begin{figure}[ht]
+\begin{tcolorbox}[title=First answer]
+The wind was weak on that day, and the sails stood still from noon on.
+\end{tcolorbox}
+\begin{tcolorbox}[title=Second answer]
+The wind was strong on that day, and no sail stood still until the evening.
+\end{tcolorbox}
+\caption{Two answers}
+\end{figure}
+A box in the text is no figure:
+\begin{tcolorbox}
+Flour is weighed in the evening, when all the sacks have been carried to the scales.
+\end{tcolorbox}
+\begin{figure}[ht]
+A figure of words alone, without any frame around them, says nothing before its caption.
+\caption{Words alone}
+\end{figure}
+\end{document}

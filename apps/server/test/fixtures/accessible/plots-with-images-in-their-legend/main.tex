@@ -1,0 +1,30 @@
+\documentclass{article}
+\usepackage[english]{babel}\usepackage{pgfplots}\pgfplotsset{compat=1.18}
+\title{Plots}\author{A. Miller}\date{}
+\begin{document}\maketitle
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{axis}[xmode=log, ymode=log, xmin=0.0019, xmax=0.012, ymin=1e-3, ymax=1,
+  xlabel={flour}, ylabel={loss},
+  xtick={0.002,0.003,0.004,0.006,0.01},
+  xticklabels={$2\times10^{-3}$,$3\times10^{-3}$,$4\times10^{-3}$,$6\times10^{-3}$,$10^{-2}$},
+  legend style={at={(0.47,0.02)}, anchor=south}]
+\addplot[forget plot, blue] coordinates {(0.002,0.01) (0.004,0.05) (0.01,0.4)};
+\addplot[forget plot, red] coordinates {(0.002,0.02) (0.004,0.03) (0.01,0.6)};
+\addplot[forget plot, black, dashed] coordinates {(0.0005,0.001) (0.0005,1)};
+\addplot[forget plot, black, dotted] coordinates {(0.005,0.001) (0.005,1)};
+\addlegendimage{blue}\addlegendentry{$d=3$}
+\addlegendimage{red}\addlegendentry{$d=5$}
+\addlegendimage{green}\addlegendentry{$d=7$}
+\addlegendimage{orange}\addlegendentry{$d=9$}
+\addlegendimage{brown}\addlegendentry{$d=11$}
+\addlegendimage{gray}\addlegendentry{Mill $d=11$}
+\end{axis}\end{tikzpicture}
+\caption{Loss of three mills.}\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{axis}[title={$d=9$}, xlabel={flour}]
+\addplot[blue] coordinates {(1,1) (2,3)};\end{axis}\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}[xmin=0,legend entries={,Rye}]
+\addplot[blue] coordinates {(1,1e-05) (2,3e-07)};\addplot[red] coordinates {(0,1e-6) (3,1e-6)};\end{axis}\end{tikzpicture}
+\caption{One mill, and a level.}\end{figure}
+\end{document}

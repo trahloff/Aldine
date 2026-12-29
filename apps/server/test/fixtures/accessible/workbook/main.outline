@@ -46,20 +46,20 @@ Sect
       LBody
         P: On Sundays only.
 H2: 4 Who waits
-P: The one who waits longest is w = max i (t − ti).1 1 The one who came first, that is. Nobody waits longer. The 
+P: The one who waits longest is w = max i (t − ti).1 Nobody waits longer. The sum is for all of us (1) s = ∑︂ i (
   Formula alt=w equals the max over i of open paren t minus t sub i close paren.
   Reference
-  Note: 1 The one who came first, that is.
-    Lbl: 1
-    P: The one who came first, that is.
   Formula alt=s equals the sum over i of open paren t minus t sub i close paren for all of us, equation (1)
   Reference
-  Note: 2 Without the ferryman.
-    Lbl: 2
-    P: Without the ferryman.
   Formula alt=a is less than b
   Reference
-  Note: 3 Sometimes a = b.
-    Lbl: 3
-    P: Sometimes a = b.
-      Formula alt=a equals b
+Note: 1 The one who came first, that is.
+  Lbl: 1
+  P: The one who came first, that is.
+Note: 2 Without the ferryman.
+  Lbl: 2
+  P: Without the ferryman.
+Note: 3 Sometimes a = b.
+  Lbl: 3
+  P: Sometimes a = b.
+    Formula alt=a equals b

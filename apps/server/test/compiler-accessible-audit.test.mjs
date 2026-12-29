@@ -113,10 +113,9 @@ broken('plots-in-arguments', ['drawing'], () => {
   return () => undo.reverse().forEach((u) => u());
 }, 'a plot is told by its labels');
 broken('noted-headings', ['swallowed'], () => {
-  const { x } = find('noted-headings', (y) => y.role === 'P' && y.kids.some((k) => k.role === 'Note') && words(y) > 30);
-  const at = x.kids.findIndex((k) => k.role === 'Note');
-  const note = x.kids[at];
-  const undo = [put(note, { kids: [...note.kids, ...x.kids.slice(at + 1)] }), put(x, { kids: x.kids.slice(0, at + 1) })];
+  const { x: note, siblings } = find('noted-headings', (y) => y.role === 'Note');
+  const next = siblings[siblings.indexOf(note) + 1];
+  const undo = [put(note, { kids: [...note.kids, ...next.kids] }), list(siblings, (k) => k.splice(k.indexOf(next), 1))];
   return () => undo.reverse().forEach((u) => u());
 }, 'the text behind a footnote is told inside it');
 broken('sections', ['twice'], () => { const { x, siblings } = find('sections', (y) => y.role === 'P' && words(y) > 4); return list(siblings, (k) => k.push({ ...x })); }, 'a paragraph is read twice');

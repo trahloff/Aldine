@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage{xltxtra,xunicode,xevlna}
+\setmainfont[Mapping=tex-text]{Libertinus Serif}
+% These packages stop where the engine is not XeTeX, and the paper was refused
+\begin{document}
+\section{Loads}
+Typeset with \XeLaTeX: the 2\textsuperscript{nd} cart is full.\footnote{Of hay.}
+A glyph by its name, \namedglyph{ampersand}, and
+\ifnum\XeTeXfonttype\font>0 \ifnum\XeTeXcharglyph"0041>0 one the font has.\fi\fi
+\end{document}

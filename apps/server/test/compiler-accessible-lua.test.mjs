@@ -37,6 +37,10 @@ eq(made.lualatex.exact, true, 'the marks move nothing: the same characters one b
 eq([made['lualatex-parts'].exact, made['lualatex-koma'].exact], [true, true], 'nor behind commands that find their arguments only there: parts with hyperref, KOMA-Script\'s chapters');
 eq(made.xelatex.placed, 1, 'every character of the XeLaTeX PDF is found in the second typeset');
 
+// LaTeX calls its language english where nobody chose one
+eq(['lualatex-unnamed', 'xelatex-unnamed', 'lualatex-languages'].map((name) => made[name].report.language.from), ['words', 'words', 'document'], 'who says which language it is');
+eq(['lualatex-unnamed', 'xelatex-unnamed'].map((name) => made[name].report.decorative), [2, 2], 'a small picture of a class that is all of a link is no decoration');
+
 // ---- a ligature is its letters for a reader's search, also where XeLaTeX has one character for it ----
 const { Pdf, Stream } = require(path.join(access, 'pdf.js'));
 const { readToUnicode } = require(path.join(access, 'fonts.js'));
@@ -59,7 +63,7 @@ const alts = [...made['lualatex-boxes'].outline.matchAll(/Formula alt=(.*)/g)].m
 eq(alts.filter((a) => a === 'a plus b').length, 3, 'a formula in a box shown three times in the text');
 eq(alts.slice(-5, -1).map((a) => a.match(/\(\d\)/g)?.join('')), ['(1)', '(7)', '(2)(3)', '(4)'], 'numbers of equation, \\eqno, align and multline');
 
-eq(made['xelatex-signs'].report.notes.filter((n) => n.kind === 'glyph').map((n) => [n.text, n.line]), [['The font t1xb does not have "—", the font t1xr does not have "—", "“", "”" and "–", so they are missing from the page (6 times)', 7]], 'the signs its fonts lack are one note');
+eq(made['xelatex-signs'].report.notes.filter((n) => n.kind === 'glyph').map((n) => [n.text, n.line]), [['The font t1xb does not have "—", the font t1xr does not have "—", "“", "”" and "–", so they are missing from the page (6 times), first between "mill" and "or"', 7]], 'the signs its fonts lack are one note');
 eq(made['lualatex-boxes'].report.notes.filter((n) => n.kind === 'glyph').map((n) => [n.text, n.line]), [['The font TeXGyrePagella-Regular does not have "ඞ", so the page shows an empty box or nothing', 34], ['The font ptmr8t does not have "ṣ", so it is missing from the page (2 times)', 34]], 'characters that are not on the page are reported');
 
 // ---- a marked run with errors: the ordinary one had none ----

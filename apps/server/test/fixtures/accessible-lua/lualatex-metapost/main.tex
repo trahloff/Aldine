@@ -1,0 +1,25 @@
+\documentclass{article}
+\usepackage{luamplib}
+% A drawing of MetaPost was no figure, and its labels were a paragraph
+\begin{document}
+\section{Loads}
+Hay is rolled into bales.
+\begin{figure}[h]
+\centering
+\begin{mplibcode}
+beginfig(1);
+draw fullcircle scaled 2cm;
+label(btex bale etex, origin);
+endfig;
+\end{mplibcode}
+\caption{A bale from its side.}
+\end{figure}
+\begin{figure}[h]
+\begin{mplibcode}[alt={Two bales on top of each other}]
+beginfig(2);
+draw unitsquare scaled 1cm; draw unitsquare scaled 1cm shifted (0,1cm);
+endfig;
+\end{mplibcode}
+\caption{How bales are kept.}
+\end{figure}
+\end{document}

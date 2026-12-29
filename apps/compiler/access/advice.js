@@ -23,18 +23,20 @@ const MEANING = /\bin (?:bold|italics|kursiv|fett)|\b(?:best|better|worse|worst|
 /** "Bold entries pass the test": what is said of the numbers in a look is the meaning of the look. */
 const OF_NUMBERS = new RegExp(`\\b(?:bold(?:face|faced|ed)?|italic(?:i[sz]ed)?|underlined|shaded|colou?red|${COLOURS})\\s+(?:cells?|entries|numbers?|values?|figures?|rows?|columns?|results?|scores?)\\b`, 'iu');
 const BEST = /\b(?:best|top|winn(?:er|ing)|beste[nrs]?)\b/iu;
+const BETTER = /\b(?:better|preferred|besser(?:e[nrs]?)?|bevorzugte?[nrs]?)\b/iu;
 
 /** The marks that sentences of a caption give a meaning to. */
 function marksIn(text) {
   const found = [];
-  let best = false;
+  let [best, better] = [false, false];
   for (const sentence of text.split(/(?<=[.;!?])\s+(?=\p{Lu}|\p{L}{4})/u)) {
     if (!MEANING.test(sentence) && !OF_NUMBERS.test(sentence)) continue;
     const here = MARKS.filter(([, words]) => words.test(sentence)).map(([name]) => name);
     if (here.length && BEST.test(sentence)) best = true;
+    else if (here.length && BETTER.test(sentence)) better = true;
     for (const name of here) if (!found.includes(name)) found.push(name);
   }
-  return { found, best };
+  return { found, what: best ? 'the best values' : better ? 'the better values' : 'something' };
 }
 
 /** Whether some of the text of a table is bold and some is not: a caption may speak of another table. */
@@ -65,11 +67,11 @@ function advice(doc, fonts, hasColours) {
     const captions = x.kids.filter((y) => y.role === 'Caption').map(textOf);
     const below = x.kids.filter((y) => /^(P|L|Note)$/.test(y.role)).map(textOf);
     for (const [texts, where] of [[captions, 'caption'], [below, 'note']]) {
-      const { found, best } = marksIn(texts.join(' ').replace(/\s+/g, ' '));
+      const { found, what } = marksIn(texts.join(' ').replace(/\s+/g, ' '));
       const marks = found.filter((name) => (name === 'bold' ? tables.some((t) => isPartlyBold(t, fonts)) : name !== 'a colour' || hasColours));
       if (!marks.length) continue;
       const name = /^\s*((?:Table|Tab\.|Tabelle)\s*[\p{L}\d]+(?:[.\d]*\d)?)/iu.exec(captions[0] || '')?.[1].replace(/\s+/g, ' ');
-      notes.push({ kind: 'advice', element: x, event: piecesOf(x).find((p) => p.file), text: `${where === 'caption' ? 'The caption of' : 'A note below'} ${name || 'this table'} says that ${listed(marks)} ${best ? 'the best values' : 'something'}. A listener does not hear that: say it in the text, or mark them with a sign` });
+      notes.push({ kind: 'advice', element: x, event: piecesOf(x).find((p) => p.file), text: `${where === 'caption' ? 'The caption of' : 'A note below'} ${name || 'this table'} says that ${listed(marks)} ${what}. A listener does not hear that: say it in the text, or mark them with a sign` });
       return;
     }
   });
@@ -83,9 +85,9 @@ function advice(doc, fonts, hasColours) {
       for (const sentence of textOf(x).replace(/\s+/g, ' ').split(/(?<=[.;!?])\s+(?=\p{Lu})/u)) {
         const [named, number] = /\b(?:Tables?|Tabs?\.|Tabellen?)\s*(\d+)(?:(?:,\s*(?:and\s+)?|\s+(?:and|und|to|bis)\s+|[–-])\d+)*/u.exec(sentence) || [];
         if (!named || new RegExp(`(?:Table|Tab\\.|Tabelle) ${number} says`).test(noted)) continue;
-        const { found, best } = marksIn(sentence);
+        const { found, what } = marksIn(sentence);
         const marks = found.filter((name) => (name === 'bold' ? partly : name !== 'a colour' || hasColours));
-        if (marks.length) notes.push({ kind: 'advice', element: x, event: piecesOf(x).find((p) => p.file), text: `The text says of ${named} that ${listed(marks)} ${best ? 'the best values' : 'something'}. A listener does not hear that: say it in the text, or mark them with a sign` });
+        if (marks.length) notes.push({ kind: 'advice', element: x, event: piecesOf(x).find((p) => p.file), text: `The text says of ${named} that ${listed(marks)} ${what}. A listener does not hear that: say it in the text, or mark them with a sign` });
       }
     }
   };

@@ -40,14 +40,14 @@ const LOOKS = 'how an arrow looks, told with "arrow" behind it';
 const EVIDENCE = 'names of rules and settings, never told';
 const TEX = 'packages and macros of TeX, never told';
 const NOT_TOLD = {
-  [KINDS]: 'mrow mfrac mtext mspace mover munder munderover msup msub msubsup msqrt mroot mtable menclose mmultiscripts rel bin base low high object said alt apart role pair Formula Span Link Figure var artifact drawing style string comment false kern en-US mod ord',
+  [KINDS]: 'mrow mfrac mtext mspace mover munder munderover msup msub msubsup msqrt mroot mtable menclose mmultiscripts rel bin ord base low high object said alt apart role pair Formula Span Link Figure var artifact drawing style string comment false kern en-US mod',
   [FORMS]: 'NFC NFD NFKC digits',
-  [PIECES]: 'bold capital script fraktur blackboard sans-serif typewriter upright variant slanted micro range lim cal calligraphic sign essential supremum infimum scale power light dark Celsius Fahrenheit cube superior inferior satisfy Zero end',
-  [LOOKS]: 'phantom dashed dotted hooked tailed double two-way wavy maps-to two-headed line',
-  [EVIDENCE]: 'composes flips maps partitions aloud plainly spaces sphere spheres pictures picture badge title legend begin description swap right left back down equal sup ufffd',
+  [PIECES]: 'bold capital script fraktur blackboard sans-serif typewriter upright variant slanted micro range lim cal calligraphic sign essential supremum infimum scale power light dark Celsius Fahrenheit other cube superior inferior satisfy Zero end',
+  [LOOKS]: 'phantom dashed dotted hooked tailed double two-way wavy maps-to two-headed line squiggly hook tail',
+  [EVIDENCE]: 'composes maps partitions aloud plainly spaces sphere spheres pictures picture badge title legend begin description swap right left link back down equal sup ufffd',
   [TEX]: 'siunitx SIunits siunits units physunits unitsdef sfmath tikzcd',
 };
-const PHRASES = ['the', 'the word', 'does not', 'is not', 'equal sign', 'or equal', 'a constant', 'is at least', 'is at most', 'depending on', 'End of the table', 'absolute value', 'blackboard capital', 'fraktur capital'];
+const PHRASES = ['the', 'end', 'the word', 'does not', 'is not', 'equal sign', 'or equal', 'a constant', 'is at least', 'is at most', 'depending on', 'End of the table', 'absolute value', 'blackboard capital', 'fraktur capital', 'superscript capital', 'no head', 'two heads'];
 const without = new Set([...Object.values(NOT_TOLD).flatMap((words) => words.split(' ')), ...PHRASES]);
 /** The texts of the strings and templates in code, also of those within a template. */
 function textsIn(code) {
@@ -84,7 +84,7 @@ const NOTHING_TOLD = {
 };
 for (const file of fs.readdirSync(access).filter((name) => /^(?!tongue).*\.js$/.test(name)).map((name) => name.slice(0, -3)).filter((name) => !NOTHING_TOLD[name])) {
   const code = fs.readFileSync(path.join(access, `${file}.js`), 'utf8');
-  const told = ['speech', 'mathml', 'diagram'].includes(file) ? code : code.split('\n').filter((line) => /\bsaid\b|\balt\b|words\(|return `/.test(line) && !/kind: '/.test(line)).join('\n');
+  const told = ['speech', 'mathml', 'diagram'].includes(file) ? code : code.split('\n').filter((line) => /\bsaid\b|\balt\b|words\(|return `|^const LONE/.test(line) && !/kind: '/.test(line)).join('\n');
   for (const words of new Set(literals(told))) {
     if (without.has(words)) { seen.add(words); continue; }
     for (const l of TAGS) if ([words, `${words},`, `is ${words}`].every((text) => inTongue(text, l) === null)) missing.push(`${l}: ${file}.js says "${words}"`);
@@ -135,6 +135,10 @@ assert.equal(list('n sub 1 comma 0 end sub equals 1 comma 5'), 'n Index 1, Komma
 assert.equal(list('x sub k equals 1 comma 5 y sub i j end sub'), 'x Index k gleich 1 Komma 5 y Index i j Ende Index');
 assert.equal(inTongue('drawing with x axis: numbers 0 to 10; y axis: a to b', 'it'), 'disegno con asse x: numeri da 0 a 10; asse y: a verso b');
 assert.equal(inTongue('x equals the max over c of f', 'fr', { names: new Set(['max']) }), 'x égale max sur c de f');
+// the endings of 2nd and 1st are no reason to take a word of the author for an ordinal
+assert.equal(inTongue('x und y est the 2nd of j-th', 'fr', { names: new Set(['und', 'est']) }), null);
+assert.deepEqual(['und', 'est', 'Ind', 'length'].map((word) => inTongue(`x ${word} y`, 'fr', { names: new Set([word]) })), ['x und y', 'x est y', 'x Ind y', 'x length y']);
+assert.deepEqual([say('end')[0], say('the j-th of x')[0], say('2nd')[0]], [null, null, '2-te']);
 assert.deepEqual(say('x equals frobnicated y'), TAGS.map(() => null), 'one word that is not known, and nothing is told');
 assert.equal(inTongue('x equals y', 'nl'), null, 'a language without a table');
 assert.equal(intentInTongue('_($b,_sub,$l,_end-sub)', 'de'), '_($b,_Index,$l,_Ende-Index)');
@@ -169,7 +173,7 @@ for (const [name, l] of [['german', 'de'], ['french', 'fr'], ['spanish', 'es'], 
 
 // plots, trees, diagrams and drawings within formulas, as if the paper were in each language
 const { mathml } = require(path.join(access, 'mathml.js'));
-for (const name of ['axes-of-plots', 'trees-in-drawings', 'plots-of-authors', 'drawings-among-rows']) {
+for (const name of ['axes-of-plots', 'trees-in-drawings', 'plots-of-authors', 'plots-with-images-in-their-legend', 'drawings-among-rows', 'links-in-drawings', 'lines-bars-and-places', 'lines-between-places', 'labels-of-drawings']) {
   for (const l of TAGS) {
     const file = (which) => fs.readFileSync(path.join(papers, name, which));
     const { web } = tag({ pdf: file('main.pdf'), record: file('main.record'), dir: path.join(papers, name), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null, told: 'en' });
@@ -177,5 +181,6 @@ for (const name of ['axes-of-plots', 'trees-in-drawings', 'plots-of-authors', 'd
     const { stays } = tellInTongues(web.doc, l, { speech, mathml }, (word, text) => missed.push(`${word} in ${text}`));
     assert.deepEqual([stays, missed], [0, []], `${name} in ${l}`);
     if (name === 'trees-in-drawings' && l === 'de') assert.ok(formulasOf({ web }).some((x) => x.alt.startsWith('Abbildung 3: Zeichnung mit Baum: S; unter S: NP, VP; unter dem ersten NP: Det, N;')), 'the words of the author stay');
+    if (name === 'links-in-drawings' && l === 'de') assert.ok(formulasOf({ web }).some((x) => x.alt.includes('Pfeil von the right line nach salt to taste, beschriftet mit arrow; Linie von salt to taste nach below;')), 'also where they are those we use ourselves');
   }
 }

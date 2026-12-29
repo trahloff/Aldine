@@ -12,8 +12,8 @@ P: The crumbs are {|x| | x ∈ A}, {|x| | x ∈ A} and sup{|f(x)| | x ∈ A}, th
   Formula alt=capital P open paren vertical bar capital X vertical bar given vertical bar capital Y vertical bar close paren
 H2: 2 Choices
 P: We take (︁n k+1 )︁ of (︁n−1 k )︁ + 1 loaves, that is 23,652 on the days {1, 200, 300}. The crust is ⋀︁k V or ⋀
-  Formula alt=quantity n choose k plus 1 end quantity
-  Formula alt=quantity n minus 1 choose k end quantity plus 1
+  Formula alt=n choose quantity k plus 1 end quantity
+  Formula alt=quantity quantity n minus 1 end quantity choose k end quantity plus 1
   Formula alt=open brace 1 comma 200 comma 300 close brace
   Formula alt=big wedge superscript k capital V
   Formula alt=big wedge superscript bullet capital V

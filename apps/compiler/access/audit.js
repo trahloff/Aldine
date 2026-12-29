@@ -663,7 +663,7 @@ function checkNotes(doc, title, note) {
   });
   each(doc.slice(Math.max(0, from)), (x) => {
     if (x.role !== 'Note' || x.marginal || tied.has(x) || x.kids[0]?.role !== 'Lbl') return;
-    note('notes', x, `The footnote "${short(textOf(x), 40)}" is not connected with its mark in the text`);
+    note('notes', x, `No mark in the text was found for the footnote "${short(textOf(x), 40)}"`);
   });
 }
 
@@ -766,7 +766,7 @@ function checkWords(doc, placed, at, note, { owner, twice, byPage, wordsOfForm }
   for (const [page] of byPage) {
     let run = null;
     for (const p of placed.streams.filter((s) => s.page === page).flatMap((s) => s.pieces)) {
-      if (p.kind !== 'G' || !p.text || p.px === undefined || p.isUnseen) continue;
+      if (p.kind !== 'G' || !p.text || p.px === undefined || p.isUnseen || p.isOverprint) continue;
       // the report lists what nobody took for anything
       const lost = !owner.has(p) && (p.running || p.repeated || madeBy(at[p.moment]) === 'output');
       const by = lost && madeBy(at[p.moment]);
@@ -1017,7 +1017,7 @@ function checkOrder(doc, title, note) {
   let started = false;
   for (const x of doc) {
     if (/^H\d/.test(x.role) && x !== title) started = true;
-    if (!started || !/^(P|H\d|L)$/.test(x.role) || x.float || x.notice) continue;
+    if (!started || !/^(P|H\d|L)$/.test(x.role) || x.float || x.notice || x.isAfloat) continue;
     const chars = charsOf(x).filter((p) => !p.turned);
     if (!chars.length) continue;
     const [first] = chars;

@@ -6,6 +6,7 @@ H2 1 Morning
 P The first bird sings.1 Then the second one sings.
 Lbl 1
 P It is a robin.
+Figure Figure 1: boxed text
 P A wide box
 Caption Figure 1: Both columns wide.
 P The third bird sings in the second column.

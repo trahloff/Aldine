@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+\def\chapter#1{\gdef\@chaptertitle{#1}}
+\def\maketitle{\begin{flushleft}{\bfseries\@chaptertitle\par}\medskip\@author\end{flushleft}}
+\makeatother
+\begin{document}
+\chapter{Bread from the warm mills of the river}
+\author{Ann Miller}
+\maketitle
+\section{Oven}
+The oven of the mill is warm in the morning, and the guests of the house come for the bread that was made in the night before.
+\end{document}

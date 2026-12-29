@@ -21,10 +21,10 @@ P: The delay is P = e−λQdef t , where Qdef t is a risk, and the rate DRall(t)
 P: Here ⊗ is the Kronecker product, as in A ⊗ B.
   Formula alt=tensor
   Formula alt=capital A tensor capital B
-P: When is it on?1 1 By day. And off? 1 Never! 1
-  Reference
-  Note: 1 By day.
-    Lbl: 1
-    P: By day.
+P: When is it on?1 And off? 1 Never! 1
   Reference
   Reference
+  Reference
+Note: 1 By day.
+  Lbl: 1
+  P: By day.

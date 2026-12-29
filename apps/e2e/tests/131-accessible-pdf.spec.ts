@@ -177,6 +177,48 @@ test.describe('accessible PDF', () => {
     await expect.poll(() => read(request, id, 'part.tex')).toBe(PART);
   });
 
+  test('asks once about a figure with several pictures, and for each of them on request', async ({ page, request }) => {
+    id = await paper(request, 'Accessible figure of several pictures');
+    const one = '\\begin{figure}[t]\n\\includegraphics{speed}\n\\includegraphics{logo}\n\\end{figure}\n';
+    await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'part.tex', content: one.repeat(2) } });
+    await page.addInitScript((f) => localStorage.setItem(f, '1'), FLAG);
+    const picture = (n: number, part: number) => ({ file: 'part.tex', line: (n - 1) * 4 + 1 + part, nth: 1, source: part === 1 ? '\\includegraphics{speed}' : '\\includegraphics{logo}', twin: { nth: n, of: 2 }, page: 1, kind: 'includegraphics', graphic: part === 1 ? 'speed' : 'logo', label: `Figure ${n}`, part, parts: 2, caption: null, group: n });
+    const group = (n: number) => ({ group: n, file: 'part.tex', line: (n - 1) * 4 + 1, page: 1, label: `Figure ${n}`, caption: null, parts: 2, source: '\\begin{figure}[t]', twin: { nth: n, of: 2 } });
+    await answers(page, id, [{ report: report({ figures: [picture(1, 1), picture(1, 2), picture(2, 1), picture(2, 2)], groups: [group(1), group(2)] }) }]);
+    await openProject(page, id);
+    await openDialog(page);
+    await expect(page.getByTestId('accessible-status')).toContainText('2 figures have no description');
+    const items = page.getByTestId('accessible-figure');
+    await expect(items).toHaveCount(2);
+    await expect(items.first().getByRole('heading')).toHaveText('Figure 1, 2 pictures');
+    await expect(items.first().getByTestId('accessible-thumb')).toHaveCount(2);
+    await expect(items.first().getByTestId('accessible-decorative')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Larger picture of Figure 1, picture 2 of 2' }).click();
+    await expect(page.getByRole('button', { name: 'Larger picture of Figure 1, picture 2 of 2' })).toHaveAttribute('aria-expanded', 'true');
+    await page.getByRole('button', { name: 'Larger picture of Figure 1, picture 2 of 2' }).click();
+
+    // the second first: the line above moves, and the words still go to the right figure
+    await items.nth(1).getByTestId('accessible-words').fill('Two plots');
+    await items.nth(1).getByTestId('accessible-add').click();
+    await expect.poll(() => read(request, id, 'part.tex')).toBe(`${one}% !alt figure = Two plots\n${one}`);
+
+    await page.getByRole('button', { name: 'Describe each picture of Figure 1, 2 pictures' }).click();
+    await expect(items).toHaveCount(3);
+    await expect(items.first().getByRole('heading')).toHaveText('Figure 1, picture 1 of 2');
+    await expect(items.first().getByRole('heading')).toBeFocused();
+    await expect(items.nth(2)).toHaveAttribute('data-state', 'described');
+    await page.getByTestId('accessible-together').click();
+    await expect(items).toHaveCount(2);
+    await expect(items.first().getByRole('heading')).toBeFocused();
+    const axe = await new AxeBuilder({ page }).include('[data-testid="accessible-dialog"]').analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+
+    await page.getByTestId('accessible-apart').click();
+    await items.nth(1).getByTestId('accessible-words').fill('A sign');
+    await items.nth(1).getByTestId('accessible-add').click();
+    await expect.poll(() => read(request, id, 'part.tex')).toBe(`${one.replace('{logo}', '[alt={A sign}]{logo}')}% !alt figure = Two plots\n${one}`);
+  });
+
   test('says of everything it found what to do, in a sentence and with its line', async ({ page, request }) => {
     id = await paper(request, 'Accessible notes');
     await page.addInitScript((f) => localStorage.setItem(f, '1'), FLAG);
@@ -459,5 +501,42 @@ test.describe('accessible PDF', () => {
     await page.getByTestId('accessible-download-web').click();
     const html = await fs.readFile((await (await saved).path())!, 'utf8');
     expect(html.match(/<mtext[^>]*>\s*wire with a dot\s*<\/mtext>/g)).toHaveLength(4);
+  });
+
+  test('one description for a figure of three pictures is all the next PDF asks for', async ({ page, request }) => {
+    test.setTimeout(400_000);
+    id = await paper(request, 'Accessible three in one');
+    const lines = [
+      '\\documentclass{article}', '\\usepackage[english]{babel}', '\\usepackage{graphicx}',
+      '\\title{Three mills}\\author{Ada Example}\\date{}', '\\begin{document}\\maketitle', 'The mills stand at the river.',
+      '\\begin{figure}[ht]\\centering', ...['speed', 'logo', 'speed'].map((f) => `\\includegraphics[width=2cm]{${f}}`),
+      '\\caption{All mills}', '\\end{figure}', '\\end{document}', '',
+    ];
+    expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content: lines.join('\n') } })).ok()).toBeTruthy();
+    await page.addInitScript((f) => localStorage.setItem(f, '1'), FLAG);
+    await openProject(page, id);
+    const probe = await request.post(`/api/projects/${id}/accessible`, { data: { branch: 'main' } });
+    const { job } = await probe.json();
+    let last = await request.get(`/api/projects/${id}/accessible/${job}`);
+    while ((await last.json()).state === 'running') { await new Promise((r) => setTimeout(r, 500)); last = await request.get(`/api/projects/${id}/accessible/${job}`); }
+    test.skip(last.status() === 501, 'this compiler makes no accessible PDFs');
+
+    await openDialog(page);
+    const item = page.getByTestId('accessible-figure');
+    await expect(item).toHaveCount(1, { timeout: 180_000 });
+    await expect(item.getByRole('heading')).toHaveText('Figure 1, 3 pictures');
+    await expect(item.getByTestId('accessible-thumb')).toHaveCount(3);
+    await item.getByTestId('accessible-words').fill('Each mill has four sails');
+    await item.getByTestId('accessible-add').click();
+    await expect(item.getByTestId('accessible-done')).toBeVisible();
+    await expect.poll(() => read(request, id, 'main.tex')).toBe([...lines.slice(0, 6), '% !alt figure = Each mill has four sails', ...lines.slice(6)].join('\n'));
+    await page.getByTestId('accessible-again').click();
+    await expect(page.getByTestId('accessible-download')).toBeVisible({ timeout: 180_000 });
+    await expect(item).toHaveCount(0);
+    await expect(page.getByTestId('accessible-status')).toContainText('There is nothing left for you to do.');
+    const saved = page.waitForEvent('download');
+    await page.getByTestId('accessible-download-web').click();
+    const html = await fs.readFile((await (await saved).path())!, 'utf8');
+    expect(html.match(/<img[^>]* alt="[^"]*"/g)?.map((x) => / alt="([^"]*)"/.exec(x)![1])).toEqual(['Each mill has four sails']);
   });
 });

@@ -29,12 +29,12 @@ P: It drives the sails.
 H3: November 14, 2023
 P: is a day like any other, and the wheel turns.
 H3: 1.1 Stones
-P: Two stones lie on each other.1 1 The lower one does not turn.
+P: Two stones lie on each other.1
   Reference
     Link: 1
-  Note: 1 The lower one does not turn.
-    Lbl: 1
-    P: The lower one does not turn.
+Note: 1 The lower one does not turn.
+  Lbl: 1
+  P: The lower one does not turn.
 H4: Dressing
 P: Every stone is dressed twice a year.
 H2: A Tools

@@ -1,0 +1,37 @@
+H1: Words and signs typed in formulas
+P: Berta Miller∗ and A. Writer∗
+  Reference
+P: November 14, 2023
+Note: ∗ writer@example.org
+  Lbl: ∗
+  P: writer@example.org
+P: The share of an image is m = sum(a′)/sum(a), where sum denotes the sum over all its places s and u. The neares
+  Formula alt=m equals sum open paren a prime close paren slash sum open paren a close paren
+  Formula alt=sum
+  Formula alt=s
+  Formula alt=u
+  Formula alt=capital N open paren c close paren equals the arg min over open paren u comma v close paren in capital K of vertical bar c minus u vertical bar. equation (1)
+  Formula alt=w sine theta plus h cosine theta
+  Formula alt=tau cosine theta
+P: The rule is ulw = 0 for l ≫ 0.
+  Formula alt=u sub l w equals 0 for l is much greater than 0
+P: The three fields meet in (2) L = εµναβλF1 µνF2 αβA3 λ. Here Aλ is a field, and FI µνFIµν is summed over I. The
+  Formula alt=capital L equals epsilon superscript mu nu alpha beta lambda end superscript capital F sub mu nu end sub superscript 1 capital F sub alpha beta end sub superscript 2 capital A sub lambda superscript 3. equation (2)
+  Formula alt=capital A sub lambda
+  Formula alt=capital F sub mu nu end sub superscript capital I capital F superscript capital I mu nu end superscript
+  Formula alt=capital I
+  Formula alt=alpha equals the fraction a over a minus b end fraction comma, or, phi equals natural log the fraction a over b end fraction. equation (3)
+P: For two probability distributions P, Q, P << Q is short hand for supp(P) ⊆ supp(Q). If P << Q and Q << R, then
+  Formula alt=capital P comma capital Q
+  Formula alt=capital P is absolutely continuous with respect to capital Q
+  Formula alt=supp open paren capital P close paren is a subset of or equal to supp open paren capital Q close paren
+  Formula alt=capital P is absolutely continuous with respect to capital Q
+  Formula alt=capital Q is absolutely continuous with respect to capital R
+  Formula alt=capital P is absolutely continuous with respect to capital R
+P: The prior of the share is λ ∼ 2 Beta(a, b) − 1, and x ∼ N(0, 1). The variance is σ2 x, and σ2 x > 1 is rare. T
+  Formula alt=lambda is distributed as 2 Beta open paren a comma b close paren minus 1
+  Formula alt=x is distributed as capital N open paren 0 comma 1 close paren
+  Formula alt=sigma sub x squared
+  Formula alt=sigma sub x squared is greater than 1
+  Formula alt=mu equals open paren sigma sub x superscript 2 open paren m close paren end superscript comma sigma sub x superscript 2 open paren m minus 1 close paren end superscript comma sigma sub d superscript 2 open paren m minus 1 close paren end superscript close paren. equation (4)
+P: The first log has 70,512 events and the second has 41,038 events.

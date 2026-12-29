@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,tikz-cd}
+\usepackage[all]{xy}
+\begin{document}
+Two mills, drawn by hand:
+\[ \xymatrix{ A \ar[r]^f & B \ar@{<-}[d]^g \\ C \ar@{<..}[u] \ar@{^{(}->}[r] & D } \qquad \xymatrix{ K \ar@{<->}[r] & L \ar@{-}[r] & M \ar@{->>}[r] & N } \]
+and by the other way:
+\[ \begin{tikzcd} A \arrow[r,leftarrow,"f"] & B \arrow[d,hookleftarrow,"g"] \\ C \arrow[u,dashed] \arrow[r,"\wr"] & D \end{tikzcd} \]
+\[ \begin{tikzcd} P \arrow[r,twoheadrightarrow] & Q \arrow[d,"\cap"] \\ R \arrow[u,"\cup"] \arrow[r,leftrightarrow] & S \end{tikzcd} \]
+Then $\sim n\log n$ sacks and $a\sim b$ and $\sim$.
+\end{document}

@@ -97,14 +97,14 @@ Sect
   P: (a) Morning (b) Evening
   Caption: Figure 3: Typed names of parts.
 H4: Setup
-P: Without a dot, the head goes on into text.1 1 Note one, with a formula x2 and a https://example.org.
+P: Without a dot, the head goes on into text.1
   Reference
     Link: 1
-  Note: 1 Note one, with a formula x2 and a https://example.org.
-    Lbl: 1
-    P: Note one, with a formula x2 and a https://example.org.
-      Formula alt=x squared
-      Link: https://example.org
+Note: 1 Note one, with a formula x2 and a https://example.org.
+  Lbl: 1
+  P: Note one, with a formula x2 and a https://example.org.
+    Formula alt=x squared
+    Link: https://example.org
 P: A quoted passage about birds.
 H2: References
 L

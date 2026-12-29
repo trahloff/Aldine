@@ -1,0 +1,133 @@
+H1: Ninth
+P: A. Miller
+H2: 1 Signs
+P: The minimum connected dominating set and the maximum weighted independent set are known. The guests use the br
+  Span lang=en-US alt=circled 5
+  Span lang=en-US alt=circled 1
+  Span lang=en-US alt=circled 2
+  Span lang=en-US alt=circled 7
+P: 2 Salt errors swap the salt. The gain is β β (1) ∆rupper i,t =upper 1Xi,t +upper 3(Xi,t ◦ Zt) where Xi,t ◦ Zt 
+  Span lang=en-US alt=circled 2
+  Formula alt=capital delta r sub i comma t end sub superscript upper equals beta sub 1 superscript upper end superscript capital X sub i comma t end sub plus beta sub 3 superscript upper end superscript open paren capital X sub i comma t end sub circle sign capital Z sub t close paren, equation (1)
+  Formula alt=capital X sub i comma t end sub circle sign capital Z sub t
+  Formula alt=capital S superscript long end superscript open paren alpha close paren
+  Formula alt=rho sub quantity t equals 0 end quantity superscript loop end superscript open paren r close paren
+  Formula alt=capital T sub quantity t equals 0 end quantity superscript bg
+  Formula alt=rho sub quantity t equals 0 end quantity superscript loop equals rho sub ft open paren r close paren
+  Formula alt=the sum from t equals 0 to capital T of x sub t
+  Formula alt=s equals 0 to 1
+  Formula alt=s equals 0.3 to 1.2
+  Formula alt=t equals open paren 1 to 100 close paren tau sub capital A
+  Formula alt=capital T sub e equals 1 to 2
+  Formula alt=to
+  Formula alt=open bracket 1 minus quantity quantity n minus alpha sub i end quantity choose k end quantity slash quantity n choose k end quantity close bracket comma, capital K sub 0 open paren capital C close paren equals blackboard capital Z open bracket ob open paren capital C close paren close bracket slash quantity open bracket capital A close bracket equals the sum over i in capital I of open bracket capital A sub i close bracket end quantity
+  Formula alt=e superscript s
+  Formula alt=capital A superscript s
+  Formula alt=capital T superscript s
+  Formula alt=capital C superscript s
+  Formula alt=x sub t superscript s
+  Formula alt=h sub e equals Emb sub e open paren e superscript s close paren
+  Formula alt=m sub quantity c to v end quantity superscript open paren t plus 1 close paren equals minus the max star over v prime in capital N open paren c close paren set minus v of open paren m sub quantity v prime to c end quantity superscript open paren t close paren close paren
+  Formula alt=max star open paren a comma b close paren
+Sect
+  Caption: Table 1: Counts.
+  Table
+    TR
+      TH: Mill
+      TH: Kind
+      TH: Count
+    TR
+      TH [1x6]: North
+      TD: a
+      TD: 2,006
+    TR
+      TD: b
+      TD: 2
+    TR
+      TD: c
+      TD: 3
+    TR
+      TD: d
+      TD: 4
+    TR
+      TD: e
+      TD: 5
+    TR
+      TD: f
+      TD: 6,349
+        Formula alt=bold 6,349
+    TR
+      TH [1x2]: South
+      TD: a
+      TD: 1
+    TR
+      TD: b
+      TD: 2
+Sect
+  Caption: Table 2: Bakers.
+  Table
+    TR
+      TH: Model
+      TH [2x1]: Cabin
+      TH [2x1]: Ops
+    TR
+      TH: 
+      TH: p
+      TH: r
+      TH: p
+      TH: r
+    TR
+      TH: A
+      TD: 1
+      TD: 2
+      TD: 3
+      TD: 4
+    TR
+      TH: B
+      TD: 1
+      TD: 2
+      TD: 3
+      TD: 4
+    TR
+      TH: Model
+      TH [2x1]: Forest
+      TH [2x1]: Airline
+    TR
+      TH: 
+      TH: p
+      TH: r
+      TH: p
+      TH: r
+    TR
+      TH: A
+      TD: 5
+      TD: 6
+      TD: 7
+      TD: 8
+    TR
+      TH: B
+      TD: 5
+      TD: 6
+      TD: 7
+      TD: 8
+Sect
+  Caption: Table 3: Rows with names in pieces.
+  Table
+    TR
+      TH: Problem
+      TH: Bakers
+    TR
+      TH: Tree
+      TD: Miller
+    TR
+      TH [1x3]: Maximum Weighted Independent Set
+      TD: GWMIN
+    TR
+      TD: MMWIS
+    TR
+      TD: Local Ratio
+    TR
+      TH [1x2]: Minimum Connected Dominating Set
+      TD: GR
+    TR
+      TD: IC

@@ -26,6 +26,8 @@ module.exports = {
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'freccia', line: 'linea', from: 'da', and: 'e', dashed: 'tratteggiata', dotted: 'a puntini', hooked: 'con uncino', 'two-headed': 'a due punte', tailed: 'con coda', double: 'doppia', 'two-way': 'nei due sensi', wavy: 'ondulata', 'maps-to': 'con barra' },
   limits: { and: 'e', over: 'su', from: 'da', to: 'a', as: 'per', goesTo: 'che tende a', above: 'sopra a' },
+  /** Behind how often a label stands there: (3 times). */
+  times: 'volte',
   alone: { equals: 'segno di uguale', 'composed with': 'composizione' },
   root: (degree) => `radice ${degree}-esima di`,
   negated: (said) => `non ${said}`,
@@ -49,8 +51,6 @@ slash|barra obliqua
 backslash|barra rovesciata
 double slash|doppia barra obliqua
 double backslash|doppia barra rovesciata
-modulo|modulo
-equivalence|equivalenza
 is less than|minore di
 is greater than|maggiore di
 less than|minore di
@@ -79,6 +79,7 @@ is proportional to|proporzionale a
 is asymptotically equal to|asintoticamente uguale a
 is asymptotically equivalent to|asintoticamente equivalente a
 is distributed as|distribuito come
+is indifferent to|indifferente a
 is distributed as, or similar to,|distribuito come, o simile a,
 scales as|scala come
 is up to constants at most|è, a meno di costanti, al più
@@ -172,7 +173,7 @@ equals, with a tilde above,|uguale a, con una tilde sopra,
 equals, with a bump,|uguale a, con una gobba,
 equals, with two bumps,|uguale a, con due gobbe,
 equals sign with tilde|segno di uguale con tilde
-tilde equals sign|segno tilde uguale
+similar-or-equal sign|segno simile o uguale
 is congruent, not equal to,|congruente, non uguale a,
 reversed tilde|tilde rovesciata
 reversed tilde equals|tilde rovesciata uguale
@@ -261,7 +262,7 @@ curly and|e curva
 curly or|o curva
 nand|non e
 wedge|cuneo
-vee|vee
+vee|cuneo rovesciato
 exclusive or|o esclusivo
 reversed not|non rovesciato
 for all|per ogni
@@ -807,7 +808,7 @@ slanted equals|uguale inclinato
 is exact|esatto
 exact|esatto
 big wedge|cuneo grande
-big vee|vee grande
+big vee|cuneo rovesciato grande
 inverse|inversa
 inverse transpose|trasposta inversa
 five-pointed star|stella a cinque punte
@@ -840,7 +841,8 @@ arrow from|freccia da
 dashed arrow from|freccia tratteggiata da
 double arrow from|freccia doppia da
 hooked arrow from|freccia con uncino da
-two-headed arrow from|freccia a due punte da
+arrow with a double head|freccia con punta doppia
+arrow with a double head from|freccia con punta doppia da
 tailed arrow from|freccia con coda da
 two-way arrow from|freccia nei due sensi da
 wavy arrow from|freccia ondulata da
@@ -922,11 +924,77 @@ drawing:|disegno:
 turnstile|tornello
 presuperscript|apice sinistro
 presubscript|pedice sinistro
+modulo|modulo
+equivalence|equivalenza
+equals sign|segno di uguale
+cup|segno di unione
+cap|segno di intersezione
+subset sign|segno di sottoinsieme
+superset sign|segno di sovrainsieme
+subset or equal sign|segno di sottoinsieme o uguale
+superset or equal sign|segno di sovrainsieme o uguale
+boxed text|testo incorniciato
+much-less-than sign|segno molto minore
+much-greater-than sign|segno molto maggiore
+back to|torna a
 the same author|stesso autore
 reference|riferimento
 references|riferimenti
 badge:|distintivo:
 ORCID|ORCID
 Creative Commons|Creative Commons
+labels|etichette
+labels:|etichette:
+labels in|etichette su
+labels on the left:|etichette a sinistra:
+labels above:|etichette in alto:
+labels above all:|etichette sopra tutto:
+above all:|sopra tutto:
+below all:|sotto tutto:
+on the left:|a sinistra:
+in the middle:|al centro:
+on the right:|a destra:
+below:|in basso:
+numbers in|numeri su
+other number|altro numero
+other numbers|altri numeri
+from left to right|da sinistra a destra
+from top to bottom|dall'alto in basso
+from bottom to top|dal basso in alto
+value|valore
+values|valori
+line|linea
+lines|linee
+other line|altra linea
+other lines|altre linee
+other lines are not told|altre linee non sono descritte
+arrows|frecce
+other arrow|altra freccia
+other arrows|altre frecce
+two-way arrow|freccia nei due sensi
+two-way arrows|frecce nei due sensi
+other two-way arrow|altra freccia nei due sensi
+other two-way arrows|altre frecce nei due sensi
+plot|curva
+plots|curve
+other plot|altra curva
+other plots|altre curve
+bars|barre
+points|punti
+coloured area|area colorata
+mesh|reticolo
+through|per
+between the labels|tra le etichette
+joined to|collegato a
+and labelled|e con l'etichetta
+arrow to the right|freccia verso destra
+arrow to the left|freccia verso sinistra
+arrow upwards|freccia verso l'alto
+arrow downwards|freccia verso il basso
+at its end|all'estremità
+node:|nodo:
+nodes:|nodi:
+vertical line|linea verticale
+horizontal line|linea orizzontale
 `,
 };

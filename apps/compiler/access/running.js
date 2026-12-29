@@ -41,7 +41,7 @@ function findRunningHeads(streams, at) {
     const above = [...old].filter((p) => p.py > top + p.size);
     const below = [...old].filter((p) => p.py < bottom - p.size);
     for (const line of [above, below]) {
-      if (line.length && line.length < 150 && line.every((p) => Math.abs(p.py - line[0].py) < 3)) for (const p of line) p.running = true;
+      if (line.length && line.length < 150 && line.every((p) => Math.abs(p.py - line[0].py) < Math.max(3, 0.6 * line[0].size))) for (const p of line) p.running = true;
     }
   });
 }
@@ -100,10 +100,12 @@ function findNotices({ streams, pages }, at, headings, front) {
   dropPageNumbers(lines);
   // the lines of one paragraph are one notice; the head and the foot of a page may come from one as well
   const paragraphOf = ({ pieces: [p] }) => { let n = at[p.moment]; while (n && n.kind !== 'P') n = n.up; return n || null; };
+  // LuaTeX tells of no paragraph in the output routine: lines of one place, one right below the other
+  const isBelow = ({ pieces: [a] }, { pieces: [b] }, step) => a.moment === b.moment && step < 1.7 && Math.abs(a.size - b.size) < 0.1 && Math.abs(a.px - b.px) < 1;
   for (let i = lines.length - 1; i > 0; i--) {
     const [a, b] = [lines[i - 1], lines[i]];
     const step = Math.abs(a.pieces[0].py - b.pieces[0].py) / b.pieces[0].size;
-    if (a.page !== b.page || step < 0.6 || step > 3 || !paragraphOf(b) || paragraphOf(a) !== paragraphOf(b)) continue;
+    if (a.page !== b.page || step < 0.6 || step > 3 || paragraphOf(a) !== paragraphOf(b) || !(paragraphOf(b) || isBelow(a, b, step))) continue;
     append(a.pieces, b.pieces);
     lines.splice(i, 1);
   }

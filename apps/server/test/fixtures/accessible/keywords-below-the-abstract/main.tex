@@ -1,0 +1,16 @@
+\documentclass{article}
+\pagestyle{empty}
+% a class that boxes the keywords and has its \maketitle set the abstract above them
+\newbox\words
+\makeatletter
+\renewcommand\maketitle{{\centering\LARGE\@title\par\large\@author\par}\bigskip
+  \noindent\textbf{\sffamily Abstract}\par\noindent The dough rises in a warm room.\par
+  \noindent\hbox to 0pt{\box\words\hss}\par}
+\makeatother
+\begin{document}
+\title{Dough}\author{A. Baker}
+\global\setbox\words=\vtop\bgroup\hsize=.9\textwidth\noindent\textbf{\sffamily Keywords}\par\noindent dough, bread\egroup
+\maketitle
+\section{One}
+It rests for an hour.
+\end{document}

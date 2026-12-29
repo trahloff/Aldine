@@ -20,11 +20,11 @@ Sect
     Lbl: 1
     P: All of them were counted twice.
 H2: 2 Hedges
-P: There are none.2 2 But there was one.
+P: There are none.2
   Reference
-  Note: 2 But there was one.
-    Lbl: 2
-    P: But there was one.
+Note: 2 But there was one.
+  Lbl: 2
+  P: But there was one.
 Sect
   Caption: Table 2: Hedges by the road.
   Table

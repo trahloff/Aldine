@@ -1,0 +1,18 @@
+H1: 1 Spaces, signs and forms
+P: Let F ∈ C2(RN×n), u ∈ C1(Ω; Rm), v ∈ L2(Ω) and w ∈ W1,p(Ω). The class C2 is large.
+  Formula alt=capital F in capital C superscript 2 open paren blackboard capital R to the power capital N times n end power close paren
+  Formula alt=u in capital C superscript 1 open paren capital omega semicolon blackboard capital R to the m close paren
+  Formula alt=v in capital L superscript 2 open paren capital omega close paren
+  Formula alt=w in capital W superscript 1 comma p end superscript open paren capital omega close paren
+  Formula alt=capital C superscript 2
+P: The signs are {+, −} and (0, +, −, ∗); a character has χ(−) = −1 and χ(+) = 1, the set is {1, −}.
+  Formula alt=open brace plus comma minus close brace
+  Formula alt=open paren 0 comma plus comma minus comma star close paren
+  Formula alt=chi open paren minus close paren equals minus 1
+  Formula alt=chi open paren plus close paren equals 1
+  Formula alt=open brace 1 comma minus close brace
+P: For two differential forms α and β with dα = 0 we have a ≤ ∫︂ M α ∧ β ≤ b, α ∧ dβ = 0, a ≤ α ∧ β ≤ b.
+  Formula alt=alpha
+  Formula alt=beta
+  Formula alt=d alpha equals 0
+  Formula alt=a is less than or equal to the integral over capital M of alpha wedge beta is less than or equal to b comma, alpha wedge d beta equals 0 comma, a is less than or equal to alpha wedge beta is less than or equal to b.

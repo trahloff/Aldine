@@ -14,8 +14,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   and lists what is open, first the figures without a description: each with
   its picture, a link to its line and a field. What you write goes into the
   source, as `alt={…}` for a picture, in the options of a TikZ drawing, or in
-  a comment above a command of your own. A command that makes the same drawing
-  in many places is asked about once. You can undo it, and your paper
+  a comment above a command of your own. A figure with several pictures needs
+  one description, and a command that makes the same drawing in many places is
+  asked about once. You can undo it, and your paper
   still typesets without Aldine. The same run makes the paper as a web page,
   one file that also suits a phone or large print. In a German, French,
   Spanish, Portuguese or Italian paper formulas are read in that language.

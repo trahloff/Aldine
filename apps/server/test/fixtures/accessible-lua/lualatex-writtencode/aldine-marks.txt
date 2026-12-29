@@ -1,0 +1,154 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/listings/listings.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/listings/lstpatch.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/listings/lstmisc.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/listings/listings.cfg
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+E 1 V 0 1 9 16 0 document
+E 2 Y 0 1 10 0 0 H2
+E 3 P 0 1 10 0 1 
+E 4 p 0 1 10 0 1 
+E 5 y 0 1 10 0 0 
+E 6 P 0 1 11 0 1 
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/listings/lstlang1.sty
+E 7 p 0 1 12 0 1 
+N 11 /tmp/tmp.wYXYyE6iOs/out/cart.py
+E 8 P 0 11 1 0 1 
+E 9 p 0 11 2 0 1 
+E 10 P 0 11 2 0 1 
+E 11 p 0 1 12 0 1 
+E 12 P 0 1 13 0 1 
+E 13 p 0 1 14 0 1 
+E 14 O 0 1 14 0 1 
+B 1
+F 17 LMRoman12-Bold
+U 17 49 1
+l -1
+g 2 17 49 82 0
+s 2 0
+U 17 76 L
+g 3 17 76 71 0
+U 17 111 o
+g 3 17 111 81 0
+U 17 97 a
+g 3 17 97 28 0
+U 17 100 d
+g 3 17 100 47 0
+U 17 115 s
+g 3 17 115 98 0
+s 4 0
+s 3
+F 15 LMRoman10-Regular
+U 15 68 D
+g 6 15 68 46 0
+U 15 114 r
+g 6 15 114 96 0
+U 15 121 y
+g 6 15 121 118 0
+s 6 1
+U 15 104 h
+g 6 15 104 63 0
+U 15 97 a
+g 6 15 97 28 0
+g 6 15 121 118 0
+s 6 1
+U 15 108 l
+g 6 15 108 72 0
+g 6 15 97 28 0
+U 15 115 s
+g 6 15 115 98 0
+U 15 116 t
+g 6 15 116 105 0
+g 6 15 115 98 0
+U 15 46 .
+g 6 15 46 88 0
+s 7 0
+s 6
+F 19 LMMonoLt10-Bold
+U 19 100 d
+g 8 19 100 47 0
+U 19 101 e
+g 8 19 101 50 0
+U 19 102 f
+g 8 19 102 55 0
+s 8 1
+F 18 LMMono10-Regular
+U 18 116 t
+g 8 18 116 105 0
+U 18 117 u
+g 8 18 117 109 0
+U 18 114 r
+g 8 18 114 96 0
+U 18 110 n
+g 8 18 110 77 0
+U 18 40 (
+g 8 18 40 85 0
+U 18 99 c
+g 8 18 99 43 0
+U 18 97 a
+g 8 18 97 28 0
+g 8 18 114 96 0
+g 8 18 116 105 0
+U 18 41 )
+g 8 18 41 86 0
+U 18 58 :
+g 8 18 58 44 0
+s 9 0
+U 19 114 r
+g 10 19 114 96 0
+g 10 19 101 50 0
+U 19 116 t
+g 10 19 116 105 0
+U 19 117 u
+g 10 19 117 109 0
+g 10 19 114 96 0
+U 19 110 n
+g 10 19 110 77 0
+s 10 1
+g 10 18 99 43 0
+g 10 18 97 28 0
+g 10 18 114 96 0
+g 10 18 116 105 0
+s 10 1
+U 18 43 +
+g 10 18 43 89 0
+s 10 1
+U 18 49 1
+g 10 18 49 82 0
+s 11 0
+U 15 84 T
+g 12 15 84 104 0
+g 12 15 104 63 0
+U 15 101 e
+g 12 15 101 50 0
+U 15 110 n
+g 12 15 110 77 0
+s 12 1
+g 12 15 97 28 0
+s 12 1
+U 15 99 c
+g 12 15 99 43 0
+g 12 15 97 28 0
+g 12 15 114 96 0
+g 12 15 116 105 0
+s 12 1
+g 12 15 99 43 0
+U 15 111 o
+g 12 15 111 81 0
+U 15 109 m
+g 12 15 109 75 0
+g 12 15 101 50 0
+g 12 15 115 98 0
+g 12 15 46 88 0
+s 13 0
+s 12
+s 14 0
+U 15 49 1
+g 14 15 49 82 0
+s 14 0
+E 15 o 0 1 14 0 1 
+Z

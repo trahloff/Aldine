@@ -6,7 +6,7 @@ P: The program of the mill is at https://mills.example.org/app/3457580/Mill_Grin
   Link: https://doi.org/10.5555/mill.2024.weights.0042
   Reference
     Link: 1
-  Note: 1 The tool: https://tools.example.org/wind/measuring/Wind_Speed_Tool/.
-    Lbl: 1
-    P: The tool: https://tools.example.org/wind/measuring/Wind_Speed_Tool/.
-      Link: https://tools.example.org/wind/measuring/Wind_Speed_Tool/
+Note: 1 The tool: https://tools.example.org/wind/measuring/Wind_Speed_Tool/.
+  Lbl: 1
+  P: The tool: https://tools.example.org/wind/measuring/Wind_Speed_Tool/.
+    Link: https://tools.example.org/wind/measuring/Wind_Speed_Tool/

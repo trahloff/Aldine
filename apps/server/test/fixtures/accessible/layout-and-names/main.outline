@@ -18,9 +18,9 @@ H1: 2 Sacks in rows, with v
 P: A multiset of s sacks from m mills is one of (︁(︁m s )︁)︁ = (︁m+s−1 s )︁ , and (︂(︁(m s) t )︁)︂ is larger. All
   Formula alt=s
   Formula alt=m
-  Formula alt=m multichoose s equals quantity m plus s minus 1 choose s end quantity
+  Formula alt=m multichoose s equals quantity m plus s minus 1 end quantity choose s
   Formula alt=quantity quantity m multichoose s end quantity multichoose t end quantity
-  Formula alt=quantity capital F superscript open paren a close paren choose capital F superscript open paren b close paren end quantity quantity quantity capital M choose s end quantity minus capital F superscript open paren a close paren choose capital F superscript open paren c close paren minus capital F superscript open paren b close paren end quantity, equation (1)
+  Formula alt=quantity capital F superscript open paren a close paren choose capital F superscript open paren b close paren end quantity quantity quantity quantity capital M choose s end quantity minus capital F superscript open paren a close paren end quantity choose quantity capital F superscript open paren c close paren minus capital F superscript open paren b close paren end quantity end quantity, equation (1)
   Formula alt=f open paren m choose s close paren
 P: The family {χm(z) : A/p → F | m ∈ N} and the set {m : am → 0} differ; the map A → A/p is onto. The graph H(5→4
   Formula alt=open brace chi sub m open paren z close paren colon script capital A slash fraktur p to blackboard capital F such that m in blackboard capital N close brace

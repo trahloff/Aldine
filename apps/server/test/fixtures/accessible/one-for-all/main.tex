@@ -1,0 +1,37 @@
+\documentclass{article}
+\usepackage[english]{babel}
+\usepackage{graphicx,subcaption}
+\title{One for all}\author{A. Miller}\date{}
+\begin{document}\maketitle
+\section{Oven}
+\begin{figure}[h]\centering
+\includegraphics[width=2cm,alt={Two curves that rise together until noon.}]{example-image-a}
+\includegraphics[width=2cm]{example-image-b}
+\caption{Bread and rolls.}\end{figure}
+% !alt figure = Three pictures of a loaf that grows.
+\begin{figure}[h]\centering
+\includegraphics[width=2cm]{example-image-a}
+\includegraphics[width=2cm]{example-image-b}
+\includegraphics[width=2cm]{example-image-c}
+\caption{A loaf.}\end{figure}
+\begin{figure}[h]\centering
+\begin{subfigure}{3cm}\includegraphics[width=2cm,alt={A cold oven.}]{example-image-a}\caption{Cold}\end{subfigure}
+\begin{subfigure}{3cm}\includegraphics[width=2cm]{example-image-b}\caption{Warm}\end{subfigure}
+\caption{Two ovens.}\end{figure}
+% !alt figure = Two mills & a river, 50% of it frozen.
+% The mills stand in the north.
+\begin{figure}[h]\centering
+\begin{subfigure}{3cm}\includegraphics[width=2cm]{example-image-a}\caption{Old}\end{subfigure}
+\begin{subfigure}{3cm}\includegraphics[width=2cm]{example-image-b}\caption{New}\end{subfigure}
+\begin{subfigure}{3cm}\includegraphics[width=2cm,alt={The river.}]{example-image-c}\caption{River}\end{subfigure}
+\caption{Two mills.}\end{figure}
+% !alt figure = A crust.
+\begin{figure}[h]\centering\includegraphics[width=2cm]{example-image}\caption{One picture.}\end{figure}
+\begin{figure}[h]\centering
+\includegraphics[width=2cm]{example-image-a}
+\includegraphics[width=2cm]{example-image-b}
+\caption{Nobody has described these.}\end{figure}
+\begin{figure}[h]\centering
+\includegraphics[width=2cm]{example-image-a}\caption{A door.}
+\includegraphics[width=2cm]{example-image-b}\caption{A window.}\end{figure}
+\end{document}

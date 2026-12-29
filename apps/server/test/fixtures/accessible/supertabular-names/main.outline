@@ -1,0 +1,50 @@
+Sect
+  Table
+    TR
+      TH: 
+      TH: Farmer
+      TH: Year
+    TR
+      TH: 1
+      TD: Ada Moor
+      TD: 1801
+    TR
+      TH: 2
+      TD: Ben Moor
+      TD: 1808
+    TR
+      TH: 3
+      TD: Cleo Moor
+      TD: 1815
+    TR
+      TH: 4
+      TD: Dora Moor
+      TD: 1822
+    TR
+      TH: 5
+      TD: Emil Moor
+      TD: 1829
+    TR
+      TH: 6
+      TD: Fay Moor
+      TD: 1836
+    TR
+      TH: 7
+      TD: Gus Moor
+      TD: 1843
+    TR
+      TH: 8
+      TD: Hedda Moor
+      TD: 1850
+    TR
+      TH: 9
+      TD: Ivo Moor
+      TD: 1857
+    TR
+      TH: 10
+      TD: Jana Moor
+      TD: 1864
+    TR
+      TH: 11
+      TD: Karl Moor
+      TD: 1871

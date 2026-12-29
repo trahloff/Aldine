@@ -1,30 +1,30 @@
-P: The mill1 1 The first stone2 and the second stone3 came by river. stands. 2 Old. 3 New.
+P: The mill1 stands.
   Reference
-  Note: 1 The first stone2 and the second stone3 came by river.
-    Lbl: 1
-    P: The first stone2 and the second stone3 came by river.
-      Reference
-      Reference
-  Note: 2 Old.
-    Lbl: 2
-    P: Old.
-  Note: 3 New.
-    Lbl: 3
-    P: New.
-P: The bridge4 4 One5 two6 three7 four. holds. 5 A. 6 B. 7 C.
+Note: 1 The first stone2 and the second stone3 came by river.
+  Lbl: 1
+  P: The first stone2 and the second stone3 came by river.
+    Reference
+    Reference
+Note: 2 Old.
+  Lbl: 2
+  P: Old.
+Note: 3 New.
+  Lbl: 3
+  P: New.
+P: The bridge4 holds.
   Reference
-  Note: 4 One5 two6 three7 four.
-    Lbl: 4
-    P: One5 two6 three7 four.
-      Reference
-      Reference
-      Reference
-  Note: 5 A.
-    Lbl: 5
-    P: A.
-  Note: 6 B.
-    Lbl: 6
-    P: B.
-  Note: 7 C.
-    Lbl: 7
-    P: C.
+Note: 4 One5 two6 three7 four.
+  Lbl: 4
+  P: One5 two6 three7 four.
+    Reference
+    Reference
+    Reference
+Note: 5 A.
+  Lbl: 5
+  P: A.
+Note: 6 B.
+  Lbl: 6
+  P: B.
+Note: 7 C.
+  Lbl: 7
+  P: C.

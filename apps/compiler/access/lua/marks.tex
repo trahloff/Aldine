@@ -13,9 +13,17 @@
 % Whether a command has its arguments itself. One that only leads to another, as
 % KOMA-Script's and hyperref's do, finds them behind it, and takes a hook there for one.
 \ExplSyntaxOn
+% a command LaTeX cannot patch goes without its mark, and the paper is told all the same
+\msg_redirect_name:nnn{hooks}{cant-patch}{none}
 \cs_new_protected:Npn\a@owns#1#2#3{\bool_lazy_any:nTF{{!\tl_if_empty_p:e{\exp_args:Nc\cs_parameter_spec:N{#1}}}{\cs_if_exist_p:c{#1~}}{\cs_if_exist_p:c{#1~code}}}{#2}{#3}}
 \ExplSyntaxOff
-\def\a@around#1#2{\@ifundefined{#1}{}{\a@owns{#1}{\AddToHook{cmd/#1/before}[aldine]{\a@open{#2}}\AddToHook{cmd/#1/after}[aldine]{\a@close}}{}}}
+% \@part[#1]#2 of some classes takes no hook, and is wrapped
+\def\a@around#1#2{\@ifundefined{#1}{}{%
+  \edef\a@x{\noexpand\in@{:[\string##1]\string##2->}{\expandafter\meaning\csname#1\endcsname}}\a@x
+  \ifin@
+    \expandafter\let\csname a@@#1\expandafter\endcsname\csname#1\endcsname
+    \long\expandafter\def\csname#1\endcsname[##1]##2{\a@open{#2}\csname a@@#1\endcsname[{##1}]{##2}\a@close}%
+  \else\a@owns{#1}{\AddToHook{cmd/#1/before}[aldine]{\a@open{#2}}\AddToHook{cmd/#1/after}[aldine]{\a@close}}{}\fi}}
 % the first command, or the second when that is where the first leads
 \def\a@aroundone#1#2#3{\@ifundefined{#1}{}{\a@owns{#1}{\a@around{#1}{#3}}{\a@around{#2}{#3}}}}
 
@@ -28,6 +36,10 @@
 
 \AddToHook{para/begin}[aldine]{\a@e{P}}
 \AddToHook{para/end}[aldine]{\a@e{p}}
+% LaTeX itself says english where nobody chose a language, and so does babel loaded without one
+\def\a@english{english}
+\def\a@tellslanguage{\@ifundefined{bbl@loaded}{\@ifpackageloaded{polyglossia}\@firstofone{\@ifpackageloaded{babel}\@gobble{%
+  \ifx\languagename\a@english\expandafter\@gobble\else\expandafter\@firstofone\fi}}}\@firstofone}
 \protected\def\a@endenv{\a@e{v}}
 \protected\def\a@endmath{\a@e{m}}
 \protected\def\a@enddisplay{\a@e{d}}
@@ -37,18 +49,26 @@
   \def\@execute@begin@hook#1{\a@begin@hook{#1}\a@et{V}{\detokenize\expandafter{#1}}\aftergroup\a@endenv}%
   \everymath\expandafter{\the\everymath\directlua{aldine.math("M")}\aftergroup\a@endmath}%
   \everydisplay\expandafter{\the\everydisplay\directlua{aldine.display()}}%
-  \a@et{X}{lang \languagename}\directlua{aldine.home()}}
+  \a@tellslanguage{\a@et{X}{lang \languagename}}\directlua{aldine.home()}}
+% where the text goes on in another language: most of it may be in one chosen later
+\AddToHook{begindocument/end}{\@ifundefined{AddBabelHook}{}{\AddBabelHook{aldine}{afterextras}{\a@et{X}{lang \languagename}}}}
 
 % headings. Every variant of \@sect typesets number and words in the group its
 % style argument opens
 \directlua{aldine.levels={part=0,chapter=1,section=2,subsection=3,subsubsection=4,paragraph=5,subparagraph=6}}
 \protected\def\a@heading#1{\directlua{aldine.heading("\luaescapestring{#1}")}}
 \protected\def\a@headingregion#1{\a@heading{#1}\aftergroup\a@close}
-% a style may have a \@sect of its own that knows how each level looks and leaves the style argument alone
+% a style may have a \@sect of its own that knows how each level looks and leaves the style argument alone; nameref keeps it by another name
 \def\a@bodyof#1->#2\a@bodyof{#2}
-\def\a@ownsect{\@ifundefined{@sect}{}{\edef\a@x{\noexpand\in@{\string##6}{\expandafter\a@bodyof\meaning\@sect->\a@bodyof}}\a@x
-  \ifin@\else\let\a@@sect\@sect\def\@sect##1##2##3##4##5##6[##7]##8{\a@heading{##1}\a@@sect{##1}{##2}{##3}{##4}{##5}{##6}[{##7}]{##8}\a@close}\fi}}
-\AddToHook{begindocument/end}{\a@ownsect
+\def\a@ownsect#1{\@ifundefined{#1}{}{%
+  \edef\a@x{\noexpand\in@{\string##6}{\expandafter\expandafter\expandafter\a@bodyof\expandafter\meaning\csname#1\endcsname->\a@bodyof}}\a@x
+  \ifin@\else
+    \expandafter\let\csname a@@#1\expandafter\endcsname\csname#1\endcsname
+    \expandafter\def\csname#1\endcsname##1##2##3##4##5##6[##7]##8{\a@heading{##1}\csname a@@#1\endcsname{##1}{##2}{##3}{##4}{##5}{##6}[{##7}]{##8}\a@close}\fi}}
+% LaTeX's own tagging makes headings of templates, called after the command: section-@startsection
+\def\a@headtemplate{\@ifundefined{ParseLaTeXeHeading}{}{\let\a@Heading\ParseLaTeXeHeading
+  \protected\long\def\ParseLaTeXeHeading##1##2##3##4{\a@heading{##1}\a@Heading{##1}{##2}{##3}{##4}\a@close}}}
+\AddToHook{begindocument/end}{\a@ownsect{@sect}\a@ownsect{NR@sect}\a@headtemplate
   \@ifundefined{@startsection}{}{\let\a@startsection\@startsection
     \def\@startsection#1#2#3#4#5#6{\a@startsection{#1}{#2}{#3}{#4}{#5}{\a@headingregion{#1}#6}}}%
   \a@aroundone{@makechapterhead}{scr@makechapterhead}{H1}\a@aroundone{@makeschapterhead}{scr@makeschapterhead}{H1}%
@@ -71,17 +91,21 @@
     \edef\a@x{\noexpand\in@{\detokenize{macro:}\string##1\detokenize{->}}{\a@y}}\a@x
     \ifin@\AddToHook{cmd/#1/before}[aldine]{\a@et{X}{H#2}}\fi
   \fi}}
+% KOMA-Script's headings without a place in the contents
+\AddToHook{begindocument/end}{\@ifundefined{KOMAClassName}{}{\@ifundefined{minisec}{}{\AddToHook{cmd/minisec/before}[aldine]{\a@et{X}{H4}}}}}
 \AddToHook{begindocument/end}{\a@plainheading{section}2\a@plainheading{subsection}3\a@plainheading{subsubsection}4\a@plainheading{paragraph}5\a@plainheading{subparagraph}6}
 
 % IEEEtran's biography is one paragraph for TeX: \par is \edef'd to break the line there. The line of the source is told behind it
 \AddToHook{env/IEEEbiography/begin}[aldine]{\let\a@break\break\def\break{\a@break\a@e{.}}}
 
 % where the author ends a line by hand, the source is told anew: whether a list of
-% names or a prompt is one paragraph is seen from what is typed at the end of each
-\AddToHook{begindocument/end}{\@ifundefined{@gnewline}{}{\AddToHook{cmd/@gnewline/after}[aldine]{\a@e{.}}}}
-% \newline at the end of a line of the source has not seen the next one yet
+% names or a prompt is one paragraph is seen from what is typed at the end of each.
+% The next line of the source is read first; a blank there vanishes behind the break
 \def\a@linehere{\a@e{.}}
-\AddToHook{begindocument/end}{\let\a@newline\newline\protected\def\newline{\a@newline\futurelet\a@next\a@linehere}}
+\def\a@nextline{\@ifnextchar\a@linehere\a@linehere\a@linehere}
+\AddToHook{begindocument/end}{%
+  \@ifundefined{@gnewline}{}{\let\a@gnewline\@gnewline\def\@gnewline#1{\a@gnewline{#1}\a@nextline}}%
+  \let\a@newline\newline\protected\def\newline{\a@newline\a@nextline}}
 
 % and fancyvrb, with which minted sets code, makes a box of each line and no paragraph
 \AddToHook{begindocument/end}{\@ifundefined{FV@PreProcessLine}{}{\AddToHook{cmd/FV@PreProcessLine/before}[aldine]{\a@e{.}}}}
@@ -103,13 +127,14 @@
   % tufte sets a caption without \@makecaption, and begins it with a \par
   \@ifundefined{@tufte@margin@float}{}{\let\a@@caption\@caption \long\def\@caption#1[#2]#3{\par\a@open{K}\a@@caption{#1}[{#2}]{#3}\a@close}}%
   \@ifundefined{captionof}{}{\let\a@@captionof\captionof \protected\def\captionof{\@ifstar{\a@captionof*}{\a@captionof{}}}}%
-  \@for\a@x:=marginpar,marginnote\do{\@ifundefined{\a@x}{}{\AddToHook{cmd/\a@x/before}[aldine]{\a@et{X}{MP}}}}%
+  \@for\a@x:=@savemarbox,marginnote\do{\@ifundefined{\a@x}{}{\AddToHook{cmd/\a@x/before}[aldine]{\a@et{X}{MP}}}}%
   % REVTeX has a command of its own behind them, which takes the words
   \@ifundefined{make@footnotetext}{\a@note{@footnotetext}\a@note{H@@footnotetext}\a@note{@mpfootnotetext}\a@note{fn@fntext}\a@note{FNH@hyper@fntext@i}\a@note{FNH@nohyp@fntext@i}%
     % acmart keeps the command from before this file; manyfoot, which it uses too, has its own
     \a@note{@footnotetext@nolink}\a@note{MFL@fnoteplain}\a@note{MFL@fnotepara}}{\a@note{make@footnotetext}}%
   \AddToHook{cmd/@outputpage/before}[aldine]{\a@e{O}}\AddToHook{cmd/@outputpage/after}[aldine]{\a@e{o}}%
-  \AddToHook{cmd/list/before}[aldine]{\a@et{X}{L}}\AddToHook{cmd/underline/before}[aldine]{\a@et{X}{UL}}%
+  \let\a@list\list\protected\def\list{\a@et{X}{L}\a@list}% no hook fits the one of LaTeX's own tagging
+  \AddToHook{cmd/underline/before}[aldine]{\a@et{X}{UL}}%
   \AddToHook{cmd/item/before}[aldine]{\a@et{X}{I}}\AddToHook{cmd/bibitem/before}[aldine]{\a@et{X}{B}}}
 
 % lineno sets the numbers of the lines in an output routine of its own

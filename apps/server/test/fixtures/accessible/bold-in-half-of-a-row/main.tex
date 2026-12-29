@@ -1,0 +1,33 @@
+\documentclass{article}
+\usepackage{booktabs}
+\title{Bold in the cells of a table}
+\author{A. Writer}
+\begin{document}
+\maketitle
+The mills are compared in Table~\ref{a} and Table~\ref{b}. Let $\mathbf{x}$ be the vector of loads, and $V$ the room in $m^2$.
+\begin{table}[ht]
+\centering
+\begin{tabular}{lccc}
+\toprule
+Mill & Loss & Share & Room \\
+\midrule
+North & 0.29 & 0.82 & $2.28\times10^{-5}$ \\
+South & \textbf{0.21} & \textbf{0.86} & $\mathbf{1.59\times10^{-5}}$ \\
+East & 0.54 & 0.63 & $\mathbf{x}$ \\
+\bottomrule
+\end{tabular}
+\caption{Bold by two commands}\label{a}
+\end{table}
+\begin{table}[ht]
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Mill} & \textbf{Loss ($\mathbf{m^2}$)} & \textbf{Room} $\mathbf{V}$ \\
+\midrule
+North & $0.29$ & $2.28\times10^{-5}$ \\
+South & $\mathbf{0.21}$ & $\mathbf{1.59\times10^{-5}}$ \\
+\bottomrule
+\end{tabular}
+\caption{Bold by one command}\label{b}
+\end{table}
+\end{document}

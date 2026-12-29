@@ -197,6 +197,17 @@ class Source {
     return this.code;
   }
 
+  /** Whether TeX moves the box of tcolorbox that begins at an event to another place: `float` among its options, or among those its environment was made with. */
+  isBoxAfloat({ event, text: name }) {
+    const HAS = /(?:^|[,{])\s*float\*?\s*(?:[=,}]|$)/;
+    this.boxesAfloat ??= new Set(!this.uses('tcolorbox') ? [] : this.own().flatMap((file) => {
+      const text = this.lines(file).map(withoutComment).join('\n');
+      return [...text.matchAll(/\\(?:(?:re)?newtcolorbox|(?:New|Renew|Provide|Declare)TColorBox)\s*(?:\[[^\]]*\]\s*)?\{([A-Za-z]+\*?)\}/g)]
+        .filter((m) => HAS.test(argumentsFrom(text, m.index + m[0].length, 2).braces.at(-1) || '')).map((m) => m[1]);
+    }));
+    return this.boxesAfloat.has(name) || (this.uses('tcolorbox') && (this.argumentsOf(event, 0)?.brackets || []).some((b) => HAS.test(b)));
+  }
+
   /** Whether a \verbatiminput or \VerbatimInput, or a command of the author's own with one in it, ends at a character's place. */
   endsWithFile({ file, line, place }) {
     const column = place - placeOf(line, 0);
@@ -296,7 +307,7 @@ class Source {
   /** The decimals typed with a comma and no braces, 14,2135: none unless there are three, and far more than with a point; the pairs in brackets are lists. */
   decimals() {
     const parts = [...this.partsInFormulas(false)].join('\n').replace(/[([{]\s*-?\d+(?:,\d+)+\s*[)\]}]/g, ' ').replace(/_\s*\{[^{}]*\}/g, ' ');
-    const found = [...parts.matchAll(/(?<![\d,.}])\d+,\d+(?![\d.]|\s*,\s*\d)/g)].map((m) => m[0]);
+    const found = [...parts.matchAll(/(?<![\d,.}])\d+,\d+(?![\d.]|\s*,\s*\d|,\S)/g)].map((m) => m[0]);
     return new Set(found.length > 2 && found.length > 3 * (parts.match(/(?<![\d.])\d+\.\d/g) || []).length ? found : []);
   }
 
@@ -327,6 +338,9 @@ class Source {
   }
 
   /** Whether a number with decimals has a raised 1 somewhere, which is the mark of a note: 0.0088^{1}. */
+  /** Whether the author has the command \name anywhere. */
+  types(name) { return ((this.typed ??= new Map()).has(name) ? this.typed : this.typed.set(name, this.own().some((file) => this.lines(file).some((line) => new RegExp(`\\\\${name}(?![A-Za-z])`).test(withoutComment(line)))))).get(name); }
+
   hasNotedNumbers() { return this.own().some((file) => this.lines(file).some((line) => /\d\.\d+\s*\^\s*(?:1(?!\d)|\{\s*1\s*\})/.test(withoutComment(line)))); }
 
   /** The letters typed before a pair of arguments somewhere in a formula, sim(u, v): a product has no pair behind it. */
@@ -439,6 +453,7 @@ class Source {
     if (word.length < 3 || ([...word].every((c, i) => !i || c.charCodeAt() === word.charCodeAt(i - 1) + 1) && !isUpright())) return false;
     if (/^(arg(max|min)|tfidf)$/.test(word) || isLikeAWord(word) || this.namesOfFunctions().has(word) || (this.indices ?? this.wordsInIndices()).has(word)) return true;
     const words = this.words();
+    if (word === 'sum' && words.has(word)) return true;
     // 2iGM beside the IGM of the text is a product
     if (/^[a-z]+[A-Z]/.test(word) && word.length === 3 && !this.wordsAsTyped().has(word)) return false;
     if (word.length === 3) return (words.get(word.toLowerCase()) || 0) > 2 && !this.countsByLetters(word);
@@ -446,6 +461,13 @@ class Source {
     if (knows(word.toLowerCase())) return true;
     const parts = word.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g);
     return /^[A-Z]/.test(word) && parts.length > 1 && (parts.every((p) => /^[A-Z][a-z]{2,}$/.test(p)) || parts.some((p) => p.length > 3 && knows(p.toLowerCase())));
+  }
+
+  /** Whether two small letters are a name the paper sets as a word elsewhere, \mathit{op}; not dx, and not i and j. */
+  isShortName(word) {
+    if (!/^[a-z]{2}$/.test(word) || /^d|^[i-n]{2}$/.test(word)) return false;
+    this.shortNames ??= new Set([...[...this.partsInFormulas()].join('\n').matchAll(/\\(?:text|textit|textrm|mathrm|mathit|mathsf|mathtt|operatorname)\*?\s*\{\s*([a-z]{2})\s*\}/g)].map((m) => m[1]).filter((w) => !/^(?:if|in|is|as|at|by|or|on|of|to|th|st|nd|rd)$/.test(w)));
+    return this.shortNames.has(word);
   }
 
   /** The words of the author's files with their capitals. */
@@ -477,6 +499,34 @@ class Source {
   nameOf(file) {
     const abs = this.pathOf(file);
     return abs && path.relative(this.dir, abs);
+  }
+
+  /**
+   * The words on either side of the first place a character is typed, outside
+   * comments, in the author's own files: { before, after, file, line } with the
+   * file as its index, or null. The lines are read a byte each, so the needle
+   * is the character's own bytes; neighbours are read as the text's encoding.
+   */
+  typedBeside(sign) {
+    for (const file of this.own()) {
+      const lines = this.lines(file);
+      for (let i = 1; i < lines.length; i++) {
+        if (!lines[i].includes(Buffer.from(sign, 'utf8').toString('latin1'))) continue;
+        const u = withoutComment(Buffer.from(lines[i], 'latin1').toString('utf8'));
+        const col = u.indexOf(sign);
+        if (col < 0) continue;
+        const before = (u.slice(0, col).match(/[\p{L}\p{N}]+$/u) || [''])[0];
+        const after = (u.slice(col + sign.length).match(/^[\p{L}\p{N}]+/u) || [''])[0];
+        if (before || after) return { before, after, file, line: i };
+      }
+    }
+    return null;
+  }
+
+  /** The file that has \UseRawInputEncoding, after which the bytes of a letter reach the font one by one; or null. */
+  rawInput() {
+    const file = this.own().find((one) => this.lines(one).some((line) => /\UseRawInputEncoding(?![A-Za-z])/.test(withoutComment(line))));
+    return file === undefined ? null : this.nameOf(file);
   }
 
   /** Whether the document's class is one for slides. */
@@ -682,6 +732,16 @@ class Source {
     return undefined;
   }
 
+  /** The author's words for a figure with all its pictures, from a comment above the line it begins on: % !alt figure = …; '' without one. */
+  figureDescribedAbove(event) {
+    const L = this.lines(event.file);
+    for (let line = event.line - 1; line > 0 && /^\s*%/.test(L[line]); line--) {
+      const m = /^\s*%+\s*!alt\s+figure\s*=\s*(.*?)\s*$/i.exec(L[line]);
+      if (m) return utf8(m[1]);
+    }
+    return '';
+  }
+
   /**
    * What the author says about the headers of a table, in a comment line in it
    * or above it: % !header = none, first row, 2 rows, first column, or a row
@@ -864,6 +924,12 @@ class Source {
       .replace(/(\\begin\s*\{(tikzpicture|picture)\})([\s\S]*?)(\\end\s*\{\2\})/g, (all, begin, _, inside, end) => (/\\Description(?![A-Za-z])/.test(inside) ? all : begin + end));
   }
 
+  /** Whether words stand one behind the other in a line of the paper. */
+  hasWords(words) {
+    this.lowered ??= this.own().map((file) => this.lines(file).map(withoutComment).join(' ').toLowerCase().replace(/[\s~]+/g, ' ')).join(' ');
+    return this.lowered.includes(words.toLowerCase().replace(/\s+/g, ' '));
+  }
+
   /** Whether anything is described in the paper with \\Description. */
   hasDescriptions() { return (this.describes ??= this.own().some((file) => this.lines(file).some((line) => /\\Description(?![A-Za-z])/.test(withoutComment(line))))); }
 
@@ -888,7 +954,8 @@ class Source {
       isAbove ??= !!m[1];
       if (!m[1]) { since[m[2] ? 'pictures' : 'tables']++; if (m[2]) { seen++; isInPart = depthAt(m.index) > 0; } continue; }
       const words = this.wordsOf(argumentsFrom(tex, m.index + m[0].length, 1).braces[0] || '');
-      if (!words) continue;
+      // {...}, which a template has there
+      if (!/[\p{L}\p{N}]/u.test(words)) continue;
       const one = { words, pictures: 0, tables: 0 };
       // what stands behind parts with descriptions of their own is said of them all
       if (isInPart && !depthAt(m.index) && out.some((x) => x.isOfPart)) { out.push({ ...one, isWhole: true }); since = isAbove ? one : { pictures: 0, tables: 0 }; continue; }
@@ -1033,10 +1100,10 @@ class Source {
     return { options: call[1] === 'adjustimage' ? braces[0] : options.join(','), file };
   }
 
-  /** Whether the drawing made at an event's place lies over what is there already, as an arrow between two boxes: by its options, or by those in the author's command. */
-  drawsOver(event) {
+  /** Whether the drawing made at an event's place lies over what is there already, as an arrow between two boxes: by its options, or by those in the author's command; `called`: that one, where the place is not known. */
+  drawsOver(event, called = '') {
     if (!this.pathOf(event.file)) return false;
-    const [, name] = /\\([A-Za-z@]+)\*?(?:\s*(?:\[[^\]]*\]|\{[^{}]*\}?))*\s*$/.exec(this.before(event, 300)) || [];
+    const [, name] = /\\([A-Za-z@]+)\*?(?:\s*(?:\[[^\]]*\]|\{[^{}]*\}?))*\s*$/.exec(this.before(event, 300)) || [, !event.column && called];
     if (name === 'begin') return /(^|,)\s*overlay\s*(,|$)/.test(this.optionsOf(event).join(','));
     const isOver = (body, depth) => /\\begin\s*\{tikzpicture\}\s*\[[^\]]*\boverlay\b/.test(body) || (depth < 3 && [...body.matchAll(/\\([A-Za-z@]+)/g)].some(([, x]) => { const inner = this.bodyOf(x); return !!inner && inner !== body && isOver(inner, depth + 1); }));
     return !!name && isOver(this.bodyOf(name), 0);
@@ -1058,11 +1125,20 @@ class Source {
   }
 
   /** The arguments of \title and its like in the author's files. */
-  titles() {
+  titles() { return this.firstArguments(/^[^%]*\\(?:title|icmltitle|Title|papertitle|mytitle)(?![A-Za-z])/); }
+
+  /** [the argument of \chapter] in a source with one \chapter, else []. */
+  onlyChapter() {
+    const all = this.firstArguments(/^[^%]*\\chapter\*?(?![A-Za-z])/);
+    return all.length === 1 ? all : [];
+  }
+
+  /** The first argument of each command that `command` matches from the start of its line. */
+  firstArguments(command) {
     const out = [];
     for (const file of this.own()) {
       this.lines(file).forEach((text, line) => {
-        const m = /^[^%]*\\(?:title|icmltitle|Title|papertitle|mytitle)(?![A-Za-z])/.exec(text);
+        const m = command.exec(text);
         const s = m && this.argumentsAt({ file, line, column: m[0].length, place: 0 }, 1)?.braces[0];
         if (s) out.push(s);
       });

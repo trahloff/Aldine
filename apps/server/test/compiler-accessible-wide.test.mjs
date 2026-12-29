@@ -62,7 +62,8 @@ function isLinear(name, make, steps) {
       twice[step] = Math.min(ms, twice[step] ?? Infinity);
     }
   }
-  slow = slow.filter(([step, ms]) => twice[step] > GROWS * ms[SHORT * TIMES]);
+  // more than the square of TIMES is no collector's doing
+  slow = slow.filter(([step, ms]) => ms[SHORT * TIMES] > TIMES ** 2 * ms[SHORT] || twice[step] > GROWS * ms[SHORT * TIMES]);
   if (!slow.length) return;
   check(false, `${name}: not linear, ${slow.map(([step, ms]) => `${step} took ${ms[SHORT] | 0} ms for ${SHORT} and ${ms[SHORT * TIMES] | 0} ms for ${SHORT * TIMES}`).join(', ')}`);
 }

@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{hyperref}
+\renewcommand{\thefootnote}{\textit{\alph{footnote}}}
+\makeatletter
+\renewcommand{\@makefnmark}{\hbox{\textsuperscript{\@thefnmark}}}
+\newcommand{\stopped}[1]{\footnote{#1}\setbox0\hbox{\textsuperscript{\@thefnmark}}\kern-\wd0 .\kern.4\wd0\relax}
+\makeatother
+\title{Marks above a full stop}
+\author{A. Writer\textsuperscript{a,b} and B. Miller\textsuperscript{b}\\
+\textsuperscript{a}School of Mills, Example Town\\
+\textsuperscript{b}School of Bread, Example Town\\ $^{1}$ETO Mill \enspace $^{2}$Fields \enspace $^{3}$UM4X \enspace $^{4}$Imperial Mill}
+\begin{document}
+\maketitle
+\begin{abstract}
+The map of the field is kept as an assistant for medicine\stopped{The code is at example.org.} It is free.
+\end{abstract}
+\section{Mills}
+The set ABC\textsuperscript{T} is one of two, beside ABC\textsuperscript{TM}, \LaTeX\ and ABC v2. The wind is weak, \d{a} letter with a dot is kept, and a note stands here.\footnote{As a rule.} The text goes on.
+\end{document}

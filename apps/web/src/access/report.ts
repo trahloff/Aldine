@@ -1,4 +1,4 @@
-import type { AccessiblePlace, AccessibleReport, OpenFigure } from '../api';
+import type { AccessiblePlace, AccessibleReport, FigureGroup, OpenFigure } from '../api';
 import { safeStorage } from '../util/safeStorage';
 
 export const ACCESSIBLE_FLAG = 'aldine.experimental.accessiblePdf';
@@ -23,6 +23,24 @@ export function figureName(f: OpenFigure): string {
   if (f.command) return `\\${f.command}, drawn ${f.times} times`;
   const label = f.label ?? (f.kind === 'includegraphics' && f.graphic ? f.graphic.split('/').pop()! : f.kind === 'drawing' ? 'Drawing' : 'Figure');
   return f.parts > 1 ? `${label}, picture ${f.part} of ${f.parts}` : label;
+}
+
+/** What the dialog asks for at once: a picture, or a figure with several of them. */
+export interface Asked { figure: OpenFigure; pictures: OpenFigure[]; group: FigureGroup | null }
+/** The same in the next report. */
+export const groupKey = (g: FigureGroup): string => JSON.stringify([g.file, g.label, g.caption ?? g.source]);
+/** `apart`: the figures whose pictures the author describes one by one. */
+export function askedFor(r: AccessibleReport, apart: string[] = []): Asked[] {
+  const groups = new Map((r.groups ?? []).filter((g) => g.source && !apart.includes(groupKey(g))).map((g) => [g.group, g]));
+  return r.figures.flatMap((f, i): Asked[] => {
+    const group = groups.get(f.group ?? 0);
+    if (!group) return [{ figure: f, pictures: [f], group: null }];
+    const pictures = r.figures.filter((x) => x.group === group.group);
+    if (r.figures.findIndex((x) => x.group === group.group) !== i) return [];
+    const { file, line, page, source, twin, caption } = group;
+    const label = `${group.label ?? 'Figure'}, ${pictures.length} pictures`;
+    return [{ figure: { ...f, file, line, page: page ?? f.page, source, twin, caption, label, kind: 'other', graphic: null, part: 1, parts: 1, nth: 0, command: null }, pictures, group }];
+  });
 }
 
 /** The author's own choice, or a name taken from the page, which the next report says again: to know, not to do, or the PDF would never be ready. */

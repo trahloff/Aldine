@@ -28,6 +28,8 @@ module.exports = {
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'flèche', line: 'ligne', from: 'de', and: 'et', dashed: 'pointillée', dotted: 'en points', hooked: 'à crochet', 'two-headed': 'à deux pointes', tailed: 'à queue', double: 'double', 'two-way': 'à double sens', wavy: 'ondulée', 'maps-to': 'à talon' },
   limits: { and: 'et', over: 'sur', from: 'de', to: 'à', as: 'quand', goesTo: 'tend vers', above: 'au-dessus de' },
+  /** Behind how often a label stands there: (3 times). */
+  times: 'fois',
   alone: { equals: 'signe égal', 'composed with': 'composition' },
   // C(n, k) is "k parmi n"
   swapsChoice: true,
@@ -53,8 +55,6 @@ slash|barre oblique
 backslash|barre oblique inverse
 double slash|double barre oblique
 double backslash|double barre oblique inverse
-modulo|modulo
-equivalence|équivalence
 is less than|inférieur à
 is greater than|supérieur à
 less than|inférieur à
@@ -83,6 +83,7 @@ is proportional to|proportionnel à
 is asymptotically equal to|asymptotiquement égal à
 is asymptotically equivalent to|asymptotiquement équivalent à
 is distributed as|suit la loi
+is indifferent to|indifférent à
 is distributed as, or similar to,|suit la loi, ou semblable à,
 scales as|varie comme
 is up to constants at most|à une constante près au plus
@@ -176,7 +177,7 @@ equals, with a tilde above,|égal à, avec un tilde au-dessus,
 equals, with a bump,|égal à, avec une bosse,
 equals, with two bumps,|égal à, avec deux bosses,
 equals sign with tilde|signe égal avec tilde
-tilde equals sign|signe tilde égal
+similar-or-equal sign|signe semblable ou égal
 is congruent, not equal to,|congru, non égal à,
 reversed tilde|tilde renversé
 reversed tilde equals|tilde renversé égal
@@ -265,7 +266,7 @@ curly and|et courbe
 curly or|ou courbe
 nand|non-et
 wedge|wedge
-vee|vee
+vee|wedge renversé
 exclusive or|ou exclusif
 reversed not|non renversé
 for all|pour tout
@@ -811,7 +812,7 @@ slanted equals|égal incliné
 is exact|exact
 exact|exact
 big wedge|grand wedge
-big vee|grand vee
+big vee|grand wedge renversé
 inverse|inverse
 inverse transpose|transposée inverse
 five-pointed star|étoile à cinq branches
@@ -844,7 +845,8 @@ arrow from|flèche de
 dashed arrow from|flèche pointillée de
 double arrow from|flèche double de
 hooked arrow from|flèche à crochet de
-two-headed arrow from|flèche à deux pointes de
+arrow with a double head|flèche à pointe double
+arrow with a double head from|flèche à pointe double de
 tailed arrow from|flèche à queue de
 two-way arrow from|flèche à double sens de
 wavy arrow from|flèche ondulée de
@@ -926,11 +928,77 @@ drawing:|dessin :
 turnstile|taquet
 presuperscript|exposant gauche
 presubscript|indice gauche
+modulo|modulo
+equivalence|équivalence
+equals sign|signe égal
+cup|signe d'union
+cap|signe d'intersection
+subset sign|signe de sous-ensemble
+superset sign|signe de sur-ensemble
+subset or equal sign|signe de sous-ensemble ou égal
+superset or equal sign|signe de sur-ensemble ou égal
+boxed text|texte encadré
+much-less-than sign|signe très inférieur
+much-greater-than sign|signe très supérieur
+back to|retour à
 the same author|même auteur
 reference|référence
 references|références
 badge:|badge :
 ORCID|ORCID
 Creative Commons|Creative Commons
+labels|étiquettes
+labels:|étiquettes :
+labels in|étiquettes sur
+labels on the left:|étiquettes à gauche :
+labels above:|étiquettes en haut :
+labels above all:|étiquettes au-dessus de tout :
+above all:|au-dessus de tout :
+below all:|au-dessous de tout :
+on the left:|à gauche :
+in the middle:|au milieu :
+on the right:|à droite :
+below:|en bas :
+numbers in|nombres sur
+other number|autre nombre
+other numbers|autres nombres
+from left to right|de gauche à droite
+from top to bottom|de haut en bas
+from bottom to top|de bas en haut
+value|valeur
+values|valeurs
+line|ligne
+lines|lignes
+other line|autre ligne
+other lines|autres lignes
+other lines are not told|d'autres lignes ne sont pas décrites
+arrows|flèches
+other arrow|autre flèche
+other arrows|autres flèches
+two-way arrow|flèche à double sens
+two-way arrows|flèches à double sens
+other two-way arrow|autre flèche à double sens
+other two-way arrows|autres flèches à double sens
+plot|courbe
+plots|courbes
+other plot|autre courbe
+other plots|autres courbes
+bars|barres
+points|points
+coloured area|surface colorée
+mesh|maillage
+through|par
+between the labels|entre les étiquettes
+joined to|relié à
+and labelled|et avec l'étiquette
+arrow to the right|flèche vers la droite
+arrow to the left|flèche vers la gauche
+arrow upwards|flèche vers le haut
+arrow downwards|flèche vers le bas
+at its end|à son extrémité
+node:|nœud :
+nodes:|nœuds :
+vertical line|ligne verticale
+horizontal line|ligne horizontale
 `,
 };

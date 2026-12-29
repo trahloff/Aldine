@@ -28,6 +28,8 @@ const XY_LINES = /^(?:[A-Z]{6}\+)?(xy(?:atip|btip|bsql|dash|circ|line|cmat|cmbt|
 const LINE_FONT = 1e6;
 
 const IMAGE = 14;
+/** A picture that a font draws for an emoji: this and the number of the emoji. */
+const EMOJI = 256;
 const FORM = 12;
 /** One command of PSTricks. */
 const PSTRICKS = 13;
@@ -68,15 +70,17 @@ function readMarks(bytes) {
   const names = [];
   const pages = [];
   /** A character of the run; `meaning` to `stretch` are told later. */
-  const letter = rowsOf(['moment', 'font', 'char', 'code', 'spoken', 'order'], ['soft', 'leader', 'text', 'goesOn', 'meaning', 'language', 'spaced', 'stretch']);
+  const letter = rowsOf(['moment', 'font', 'char', 'code', 'spoken', 'order', 'file', 'line'], ['soft', 'leader', 'text', 'goesOn', 'meaning', 'language', 'spaced', 'stretch']);
   const lacking = [];
   const links = [];
   const begun = [];
+  let letters = 0;                            // on the pages so far
   const meanings = new Map();
   let page = null;
   let leader;
   let leaders = 0;
   let spoken = -1;                            // TeX's number of the language, -1 for the document's
+  let [file, typedAt] = [0, 0];               // where the character was typed, 0 when the engine does not tell
   const called = new Map();
   let whole = false;
   let absent = null;                          // the character just told to be on no page
@@ -102,13 +106,14 @@ function readMarks(bytes) {
       case 'N': case 'F': names.push(line); break;
       case 'B': page = []; pages.push(page); break;
       case 'g':
+        letters++;
         // glyph 0 of the font, put there for the character it does not have
         if (absent && f[4] === '0' && +f[2] === absent.font) {
           lacking.pop();
-          page.push(letter(absent.moment, absent.font, +f[3], 0, spoken, 0, false, leader, String.fromCodePoint(absent.code)));
+          page.push(letter(absent.moment, absent.font, +f[3], 0, spoken, 0, file, typedAt, false, leader, String.fromCodePoint(absent.code)));
           break;
         }
-        page.push(letter(+f[1], +f[2], +f[3], +f[4], spoken, 0, f[5] === '1', leader, f[6]?.startsWith('=') ? unescape(f[6].slice(1)) : undefined, f[6] === '+')); break;
+        page.push(letter(+f[1], +f[2], +f[3], +f[4], spoken, 0, file, typedAt, f[5] === '1', leader, f[6]?.startsWith('=') ? unescape(f[6].slice(1)) : undefined, f[6] === '+')); break;
       case '<': case '>': case '(': case ')': page.push({ kind: line[0] }); break;
       case 's': case 'r': page.push({ kind: line[0].toUpperCase(), moment: +f[1], leader, isTyped: line[0] === 's' && f[2] === '1' }); break;
       case 'm': lacking.push({ moment: +f[1], font: +f[2], code: +f[3] }); break;
@@ -121,8 +126,9 @@ function readMarks(bytes) {
           break;
         }
         page.push({ kind: 'W', moment: +f[1], what: +f[2], paints: +(f[3] || 1), leader }); break;
-      case 'a': begun.push(+f[1]); break;
-      case 'z': if (begun.length) links.push({ from: begun.pop(), to: +f[1] }); break;
+      case 'a': begun.push({ from: +f[1], letters }); break;
+      case 'z': if (begun.length) { const { from, letters: before } = begun.pop(); links.push({ from, to: +f[1], isBare: letters === before }); } break;
+      case 'n': file = +f[1]; typedAt = +f[2]; break;
       case 'l': spoken = +f[1]; break;
       case 'L': called.set(+f[1], [...(called.get(+f[1]) || []), f[2]]); break;
       case 'k': leader = leaders++; break;
@@ -130,7 +136,7 @@ function readMarks(bytes) {
       case 'Z': whole = true; break;
       default:
     }
-    if (line[0] !== 'U') absent = line[0] === 'm' && +f[3] <= 0x10ffff ? lacking.at(-1) : null;
+    if (line[0] !== 'U' && line[0] !== 'n') absent = line[0] === 'm' && +f[3] <= 0x10ffff ? lacking.at(-1) : null;
   }
   if (!whole) throw new Error('the notes of the marked run are not complete');
   // a number may have several names: the first one known
@@ -268,7 +274,9 @@ function shares(pdf, run, to) {
         && [0, 1, -1, 2, -2].some((k) => run[to[n] + k]?.leader !== undefined && run[to[n] + k].meaning === pdf[i].meaning);
     });
   };
-  const isDrawn = (i) => pdf[i].isLine || pdf[i].isCorner || isDot(pdf, i) || isStroke(i);
+  // LaTeX's own tagging puts a character for each space between words
+  const isSpace = (i) => to[i] < 0 && /^[ \u00a0]$/.test(pdf[i].meaning || '');
+  const isDrawn = (i) => pdf[i].isLine || pdf[i].isCorner || isSpace(i) || isDot(pdf, i) || isStroke(i);
   const isFound = (i) => to[i] >= 0 || ligatures.has(i);
   const share = (list) => (list.length ? list.filter(isFound).length / list.length : 1);
   const all = [...pdf.keys()];
@@ -344,10 +352,11 @@ function writeRecord(marks, pdfBytes, { sameEngine = false, fontDir, anyShare = 
   }
 
   for (const { moment, font, code } of run.lacking) out.push(`M ${piece[moment]} ${font} ${code}`);
-  for (const { from, to } of run.links) out.push(`K ${piece[from]} ${piece[to]}`);
+  for (const { from, to, isBare } of run.links) out.push(`K ${piece[from]} ${piece[to]}${isBare ? ' 1' : ''}`);
 
   const glyphsOf = (page) => page.filter((x) => x.kind === 'G');
   const inPdf = pages.map((p) => p.glyphs);
+  out.push(...emojiAsPictures(run.pages, inPdf));
   const inRun = run.pages.map(glyphsOf);
   const [pdfGlyphs, runGlyphs] = [inPdf.flat(), inRun.flat()];
   let to = follow(inPdf, inRun);
@@ -458,13 +467,13 @@ function writeRecord(marks, pdfBytes, { sameEngine = false, fontDir, anyShare = 
         const e = run.events[c.moment];
         // one sign of a virtual font, made of several, has one place in the record: that of the first. A letter and its accent are put together later, and the ff of the run may be divided here: dif-ferent
         const isRest = c.goesOn && c.char < 256 && !/\p{L}/u.test(pdfGlyphs[HYPHEN.test(pdfGlyphs[i - 1]?.meaning || '') ? i - 2 : i - 1]?.meaning || '') && previous === j - 1 && glyphs[j - 1].char === c.char && glyphs[j - 1].font === c.font && i >= grouped;
-        if (!isRest) out.push(`G ${g.offset} ${piece[c.moment]} ${e?.file ?? 0} ${e?.line ?? 0} 0 ${c.font} ${c.char} ${c.soft ? 1 : 0}${c.language && ` ${c.language}`}`);
+        if (!isRest) out.push(`G ${g.offset} ${piece[c.moment]} ${typed(c, e)} 0 ${c.font} ${c.char} ${c.soft ? 1 : 0}${c.language && ` ${c.language}`}`);
         previous = j;
       } else if (leaderBeside(i) >= 0) {
         // one more dot than the run has before a page number
         const c = glyphs[leaderBeside(i)];
         const e = run.events[c.moment];
-        out.push(`G ${g.offset} ${piece[c.moment]} ${e?.file ?? 0} ${e?.line ?? 0} 0 ${c.font} ${c.char} 0`);
+        out.push(`G ${g.offset} ${piece[c.moment]} ${typed(c, e)} 0 ${c.font} ${c.char} 0`);
       } else if (stroke) {
         // what XeTeX sets a line of, LuaTeX draws
         const { moment } = stroke;
@@ -475,7 +484,14 @@ function writeRecord(marks, pdfBytes, { sameEngine = false, fontDir, anyShare = 
         const c = glyphs[divided(i)];
         const e = run.events[c.moment];
         const hyphen = HYPHEN.test(g.meaning);
-        out.push(`G ${g.offset} ${piece[c.moment]} ${e?.file ?? 0} ${e?.line ?? 0} 0 ${c.font} ${hyphen ? 45 : g.meaning.codePointAt(0)} ${hyphen ? 1 : 0}${c.language && ` ${c.language}`}`);
+        out.push(`G ${g.offset} ${piece[c.moment]} ${typed(c, e)} 0 ${c.font} ${hyphen ? 45 : g.meaning.codePointAt(0)} ${hyphen ? 1 : 0}${c.language && ` ${c.language}`}`);
+      } else if (/^[ \u00a0]$/.test(g.meaning || '')) {
+        // a character for the space between two words: it was made where that space was
+        let n = i;
+        while (n < total && to[n] < 0) n++;
+        const c = (n < total && before[to[n]].findLast((x) => x.kind === 'S')) || (previous >= 0 ? glyphs[previous] : null);
+        const e = c && run.events[c.moment];
+        out.push(`G ${g.offset} ${c ? piece[c.moment] : -1} ${e?.file ?? 0} ${e?.line ?? 0} 0 0 ${g.code} 0`);
       } else out.push(`G ${g.offset} -1 0 0 0 0 ${g.code} 0`);
       if (isLost(i)) out.push(`A ${g.offset}`);
     }
@@ -485,6 +501,9 @@ function writeRecord(marks, pdfBytes, { sameEngine = false, fontDir, anyShare = 
   });
   written.push('Z', '');
   return { record: written.join('\n'), exact, placed, letters };
+
+  /** The file and line of a character, or else of the event before it. */
+  function typed(c, e) { return c.file ? `${c.file} ${c.line}` : `${e?.file ?? 0} ${e?.line ?? 0}`; }
 
   /** The dot of the run that a dot without a partner repeats: the nearest in its row, else -1. */
   function leaderBeside(k) {
@@ -581,7 +600,7 @@ function withoutEmptyHeadings({ events, pages }) {
 }
 
 /** What stands in XeLaTeX's PDF as a picture or a form. */
-const isPicture = (x) => x.what === IMAGE || x.what === FORM || x.commands > 0;
+const isPicture = (x) => x.what === IMAGE || x.what === FORM || x.what >= EMOJI || x.commands > 0;
 
 /**
  * Where a page goes on at another place of the run: the pieces behind its last
@@ -591,6 +610,23 @@ const isPicture = (x) => x.what === IMAGE || x.what === FORM || x.commands > 0;
 function leftBehind(pieces, next, drawn, shown) {
   const hasAll = next.filter(isPicture).length >= drawn.filter((d) => d.picture).length;
   return pieces.filter((x) => !isPicture(x) || !(hasAll || shown.has(x)));
+}
+
+/** An emoji the PDF has no character of is a picture there: makes it one of the run too. Returns the record's lines that tell each. */
+function emojiAsPictures(pages, inPdf) {
+  const isEmoji = (x) => x.kind === 'G' && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(x.text ?? x.meaning ?? '');
+  if (!pages.some((page) => page.some(isEmoji))) return [];
+  const drawn = new Set(inPdf.flat().map((g) => g.meaning));
+  const all = [];
+  for (const page of pages) {
+    page.forEach((x, i) => {
+      const text = isEmoji(x) && (x.text ?? x.meaning);
+      if (!text || drawn.has(text)) return;
+      if (!all.includes(text)) all.push(text);
+      page[i] = { kind: 'W', moment: x.moment, what: EMOJI + all.indexOf(text), leader: x.leader };
+    });
+  }
+  return all.map((text, n) => `J ${EMOJI + n} ${escape(text)}`);
 }
 
 /** About how many operators the engine writes for a piece of its own. */

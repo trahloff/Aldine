@@ -21,18 +21,17 @@ P: Ada Example a,1,∗, Bob Sample b
   Reference
 P: a House of Birds, Kiel, Germany
 P: b Wood of Birds, Bonn, Germany
-P: ⋆ Funded by nobody. ∗ Corresponding author Email address: ada@example.org (Ada Example) 1 Now at sea.
-  Note: ⋆ Funded by nobody.
-    Lbl: ⋆
-    P: Funded by nobody.
-  Note: ∗ Corresponding author
-    Lbl: ∗
-    P: Corresponding author
-  Note: Email address: ada@example.org (Ada Example)
-    P: Email address: ada@example.org (Ada Example)
-  Note: 1 Now at sea.
-    Lbl: 1
-    P: Now at sea.
+Note: ⋆ Funded by nobody.
+  Lbl: ⋆
+  P: Funded by nobody.
+Note: ∗ Corresponding author
+  Lbl: ∗
+  P: Corresponding author
+Note: Email address: ada@example.org (Ada Example)
+  P: Email address: ada@example.org (Ada Example)
+Note: 1 Now at sea.
+  Lbl: 1
+  P: Now at sea.
 H2: Abstract
 P: We listen to birds in towns. This takes two lines of text, so that there is a break somewhere in it, and then 
 P: Keywords: birds, songs

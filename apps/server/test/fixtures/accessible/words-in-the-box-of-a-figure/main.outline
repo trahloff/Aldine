@@ -1,0 +1,23 @@
+H1: Figures that hold words
+P: A. Writer
+P: November 14, 2023
+P: Figure 1 is what the mill was asked, and Figure 2 what it answered. Between the two figures stands this paragr
+Sect
+  Figure alt=Figure 1: boxed text
+  P: Read the following part of a long letter and write down in short what it is about.
+  P: [the letter]
+  Caption: Figure 1: What the mill was asked
+Sect
+  Caption: Figure 2: What it answered
+  P: The letter is about wind and flour, and about who has to pay for the new sails of the mill.
+Sect
+  Figure alt=Figure 3: boxed text
+  P: First answer
+  P: The wind was weak on that day, and the sails stood still from noon on.
+  P: Second answer
+  P: The wind was strong on that day, and no sail stood still until the evening.
+  Caption: Figure 3: Two answers
+P: Flour is weighed in the evening, when all the sacks have been carried to the scales.
+Sect
+  Caption: A figure of words alone, without any frame around them, says nothing before its caption.
+  Caption: Figure 4: Words alone

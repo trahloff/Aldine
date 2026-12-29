@@ -122,6 +122,10 @@ class Page {
   resolveLinks() {
     // the address a note begins with takes its number into the link
     const inMark = new Set();
+    // a citation in the table of contents is not shown on the page (TOC renders to nothing),
+    // so it is no place a reference can send the reader back to — it gets no back-link.
+    const inContents = new Set();
+    each(this.doc, (x) => { if (x.role === 'TOC') each(x.kids, (y) => inContents.add(y)); });
     each(this.doc, (x) => {
       if (x.role === 'Note') for (const k of x.kids) if (k.role === 'Lbl') each(k.kids, (y) => inMark.add(y));
       if (x.role !== 'Link' || inMark.has(x)) return;
@@ -131,7 +135,7 @@ class Page {
       const { element: to, cites } = x.to;
       if (!to) return;
       this.idOf(to, cites ? 'ref' : 'to');
-      if (!cites) return;
+      if (!cites || inContents.has(x)) return;
       if (!this.cited.has(to)) this.cited.set(to, []);
       x.id = this.newId('cite');
       this.cited.get(to).push(x.id);

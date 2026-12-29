@@ -27,6 +27,8 @@ module.exports = {
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'seta', line: 'linha', from: 'de', and: 'e', dashed: 'tracejada', dotted: 'pontilhada', hooked: 'com gancho', 'two-headed': 'de duas pontas', tailed: 'com cauda', double: 'dupla', 'two-way': 'nos dois sentidos', wavy: 'ondulada', 'maps-to': 'com barra' },
   limits: { and: 'e', over: 'sobre', from: 'de', to: 'até', as: 'quando', goesTo: 'tende a', above: 'acima de' },
+  /** Behind how often a label stands there: (3 times). */
+  times: 'vezes',
   alone: { equals: 'sinal de igual', 'composed with': 'composição' },
   root: (degree) => `raiz ${degree}-ésima de`,
   negated: (said) => `não ${said}`,
@@ -50,8 +52,6 @@ slash|barra oblíqua
 backslash|barra invertida
 double slash|dupla barra oblíqua
 double backslash|dupla barra invertida
-modulo|módulo
-equivalence|equivalência
 is less than|menor que
 is greater than|maior que
 less than|menor que
@@ -80,6 +80,7 @@ is proportional to|proporcional a
 is asymptotically equal to|assintoticamente igual a
 is asymptotically equivalent to|assintoticamente equivalente a
 is distributed as|distribuído como
+is indifferent to|indiferente a
 is distributed as, or similar to,|distribuído como, ou semelhante a,
 scales as|escala como
 is up to constants at most|é, a menos de constantes, no máximo
@@ -173,7 +174,7 @@ equals, with a tilde above,|igual a, com um til acima,
 equals, with a bump,|igual a, com uma saliência,
 equals, with two bumps,|igual a, com duas saliências,
 equals sign with tilde|sinal de igual com til
-tilde equals sign|sinal til igual
+similar-or-equal sign|sinal semelhante ou igual
 is congruent, not equal to,|congruente, não igual a,
 reversed tilde|til invertido
 reversed tilde equals|til invertido igual
@@ -262,7 +263,7 @@ curly and|e curvo
 curly or|ou curvo
 nand|não e
 wedge|cunha
-vee|vee
+vee|cunha invertida
 exclusive or|ou exclusivo
 reversed not|não invertido
 for all|para todo
@@ -808,7 +809,7 @@ slanted equals|igual inclinado
 is exact|exato
 exact|exato
 big wedge|cunha grande
-big vee|vee grande
+big vee|cunha invertida grande
 inverse|inversa
 inverse transpose|transposta inversa
 five-pointed star|estrela de cinco pontas
@@ -841,7 +842,8 @@ arrow from|seta de
 dashed arrow from|seta tracejada de
 double arrow from|seta dupla de
 hooked arrow from|seta com gancho de
-two-headed arrow from|seta de duas pontas de
+arrow with a double head|seta com ponta dupla
+arrow with a double head from|seta com ponta dupla de
 tailed arrow from|seta com cauda de
 two-way arrow from|seta nos dois sentidos de
 wavy arrow from|seta ondulada de
@@ -923,11 +925,77 @@ drawing:|desenho:
 turnstile|catraca
 presuperscript|sobrescrito à esquerda
 presubscript|subscrito à esquerda
+modulo|módulo
+equivalence|equivalência
+equals sign|sinal de igual
+cup|sinal de união
+cap|sinal de interseção
+subset sign|sinal de subconjunto
+superset sign|sinal de superconjunto
+subset or equal sign|sinal de subconjunto ou igual
+superset or equal sign|sinal de superconjunto ou igual
+boxed text|texto emoldurado
+much-less-than sign|sinal de muito menor
+much-greater-than sign|sinal de muito maior
+back to|voltar a
 the same author|mesmo autor
 reference|referência
 references|referências
 badge:|selo:
 ORCID|ORCID
 Creative Commons|Creative Commons
+labels|rótulos
+labels:|rótulos:
+labels in|rótulos em
+labels on the left:|rótulos à esquerda:
+labels above:|rótulos em cima:
+labels above all:|rótulos acima de tudo:
+above all:|acima de tudo:
+below all:|abaixo de tudo:
+on the left:|à esquerda:
+in the middle:|no meio:
+on the right:|à direita:
+below:|embaixo:
+numbers in|números em
+other number|outro número
+other numbers|outros números
+from left to right|da esquerda para a direita
+from top to bottom|de cima para baixo
+from bottom to top|de baixo para cima
+value|valor
+values|valores
+line|linha
+lines|linhas
+other line|outra linha
+other lines|outras linhas
+other lines are not told|há outras linhas que não são descritas
+arrows|setas
+other arrow|outra seta
+other arrows|outras setas
+two-way arrow|seta nos dois sentidos
+two-way arrows|setas nos dois sentidos
+other two-way arrow|outra seta nos dois sentidos
+other two-way arrows|outras setas nos dois sentidos
+plot|curva
+plots|curvas
+other plot|outra curva
+other plots|outras curvas
+bars|barras
+points|pontos
+coloured area|área colorida
+mesh|malha
+through|por
+between the labels|entre os rótulos
+joined to|ligado a
+and labelled|e com o rótulo
+arrow to the right|seta para a direita
+arrow to the left|seta para a esquerda
+arrow upwards|seta para cima
+arrow downwards|seta para baixo
+at its end|na ponta
+node:|nó:
+nodes:|nós:
+vertical line|linha vertical
+horizontal line|linha horizontal
 `,
 };

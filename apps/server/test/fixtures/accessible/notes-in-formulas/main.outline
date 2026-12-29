@@ -1,28 +1,28 @@
 H1: NOTES IN FORMULAS
 P: A. AUTHOR
-P: We set f′(u) := f(u)χ(u)N(u)−iτ1 1 Note that f′ is multiplicative. for all numbers u. In a line it is a + b2 2
+P: We set f′(u) := f(u)χ(u)N(u)−iτ1 for all numbers u. In a line it is a + b2 and goes on. and (1) s : T → P t : 
   Formula alt=f prime open paren u close paren is defined as f open paren u close paren chi bar open paren u close paren capital N open paren u close paren to the power minus i tau end power
   Reference
     Link: 1
-  Note: 1 Note that f′ is multiplicative.
-    Lbl: 1
-    P: Note that f′ is multiplicative.
-      Formula alt=f prime
   Formula alt=u
   Formula alt=a plus b
   Reference
     Link: 2
-  Note: 2 This one stands in a line.
-    Lbl: 2
-    P: This one stands in a line.
   Formula alt=s colon capital T to capital P, and, t colon capital P to capital T. equation (1)
   Reference
     Link: 3
   Reference
     Link: 4
-  Note: 3 The first text for a mark.
-    Lbl: 3
-    P: The first text for a mark.
-  Note: 4 The second text for a mark.
-    Lbl: 4
-    P: The second text for a mark.
+Note: 1 Note that f′ is multiplicative.
+  Lbl: 1
+  P: Note that f′ is multiplicative.
+    Formula alt=f prime
+Note: 2 This one stands in a line.
+  Lbl: 2
+  P: This one stands in a line.
+Note: 3 The first text for a mark.
+  Lbl: 3
+  P: The first text for a mark.
+Note: 4 The second text for a mark.
+  Lbl: 4
+  P: The second text for a mark.

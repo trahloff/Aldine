@@ -20,6 +20,7 @@ P: The first sorter says that the wool is grey.
 P: The second sorter says that the wool is white.
 P: After the box the text goes on with another sentence about sheep.
 Sect
+  Figure alt=Figure 1: boxed text
   P: Prompt for the judge
   P: Look at both baskets and say which one is {better}.
   P: Reason: <reason>

@@ -37,8 +37,8 @@ P: a + b beside a + b, and 2a + 3b.
 P: (︁n k )︁ pk(1 − p)n−k, 2 (︁n k )︁ , (︁n k )︁ + (︁n k−1 )︁ = (︁n+1 k )︁ , (︁n k )︁(︁k j )︁ = (︁n j )︁(︁n−j k−j 
   Formula alt=quantity n choose k end quantity p to the k open paren 1 minus p close paren to the power n minus k end power
   Formula alt=2 quantity n choose k end quantity
-  Formula alt=n choose k plus quantity n choose k minus 1 end quantity equals quantity n plus 1 choose k end quantity
-  Formula alt=quantity n choose k end quantity quantity k choose j end quantity equals quantity n choose j end quantity quantity n minus j choose k minus j end quantity
+  Formula alt=n choose k plus quantity n choose quantity k minus 1 end quantity end quantity equals quantity n plus 1 end quantity choose k
+  Formula alt=quantity n choose k end quantity quantity k choose j end quantity equals quantity n choose j end quantity quantity quantity n minus j end quantity choose quantity k minus j end quantity end quantity
   Formula alt=quantity n choose k end quantity squared
   Formula alt=the sum over k of quantity n choose k end quantity squared equals quantity 2 n choose n end quantity
   Formula alt=quantity quantity n choose 2 end quantity choose m end quantity

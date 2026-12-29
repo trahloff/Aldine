@@ -58,6 +58,15 @@ function swapped(tokens) {
     if (!isHeld) {
       // n choose k: one letter or number on both sides
       [from, to] = [at - 2, at + 2];
+      // or a sum with its own words around it: quantity n plus 1 end quantity choose k
+      if (list[at - 1]?.text === 'quantity' && list[at - 2]?.text === 'end') {
+        for (depth = 1, from = at - 3; from >= 0; from--) if (list[from].text === 'quantity') { if (list[from - 1]?.text === 'end') depth++; else if (!--depth) break; }
+        if (from-- < 0) return null;
+      }
+      if (list[at + 1]?.text === 'quantity') {
+        for (depth = 1, to = at + 2; to < list.length; to++) if (list[to].text === 'end' && list[to + 1]?.text === 'quantity') { to++; if (!--depth) break; } else if (list[to].text === 'quantity') depth++;
+        if (to++ >= list.length) return null;
+      }
       while (FACES.has(list[from]?.text)) from--;
       if (FACES.has(list[at + 1]?.text)) { to = at + 1; while (FACES.has(list[to]?.text)) to++; to++; }
       if (/^(?:sub|superscript|power|the|minus|over)$/.test(list[from]?.text || '') || /^(?:sub|superscript|to|squared|cubed)$/.test(list[to]?.text || '')) return null;
@@ -181,6 +190,8 @@ class Teller {
         i++;
         continue;
       }
+      // (3 times)
+      if (t.text === 'times' && tokens[i + 1]?.text === ')' && /^\d+$/.test(tokens[i - 1]?.text) && tokens[i - 2]?.text === '(') { this.push(language.times); i++; continue; }
       // "at least as good as", before "at"
       const relation = t.text === 'at' && this.relationAt(i);
       if (relation) { this.push(relation.said); i = relation.to; continue; }
@@ -208,7 +219,7 @@ class Teller {
           continue;
         }
         // "with f above and g below", "for i from 1 to n and j": it joins words and no statements
-        if (phrase.english === 'and' && (this.isWith || this.isCounted)) { this.push(language.limits.and); i++; continue; }
+        if (phrase.english === 'and' && (this.isWith || this.isCounted || (/^\d+$/.test(tokens[i + 1]?.text) && /^(?:other|numbers?|lines?|arrows?|two-way|plots?)$/.test(tokens[i + 2]?.text)))) { this.push(language.limits.and); i++; continue; }
         if (phrase.english === 'for' || phrase.english === 'evaluated at') this.isCounted = true;
         else if (phrase.english === 'end range') this.isCounted = false;
         if (phrase.english === 'with' || phrase.english === 'equals with') this.isWith = true;
@@ -219,7 +230,7 @@ class Teller {
         i += phrase.parts.length;
         continue;
       }
-      const other = this.otherAt(i);
+      const other = !this.names.has(t.text) && this.otherAt(i);
       if (other) { this.push(other.said); i = other.to; continue; }
       if (!this.isName(t)) { this.missing = t.text; return null; }
       // the comma of thousands is that of decimals in the other languages
@@ -259,9 +270,10 @@ class Teller {
     if (unit) return { said: language.micro(unit.other), to: i + 1 };
     // behind a bracket, (a + b)th
     if (text === 'th') return { said: language.ordinal('').replace(/^-/, ''), to: i + 1 };
-    // the nth and the 1st; end and est are words
-    const ordinal = /^(.+?)(?:[-\u2011]?th|(?<=\p{N})(?:st|nd|rd)|[-\u2011](?:st|nd|rd))$/u.exec(text);
-    if (ordinal && NAME.test(ordinal[1])) return { said: language.ordinal(ordinal[1]), to: i + 1 };
+    // the j-th, 5th; "end" and "est" are none
+    const ordinal = /^(?:(.+?)[-\u2011]?th|(\p{N}+|.+(?=[-\u2011]))[-\u2011]?(?:st|nd|rd))$/u.exec(text);
+    const nth = ordinal && (ordinal[1] || ordinal[2]);
+    if (nth && NAME.test(nth)) return { said: language.ordinal(nth), to: i + 1 };
     return null;
   }
 }
@@ -313,8 +325,49 @@ const BEFORE = /(?:^ with|[;:]| and)(?: \d+)?(?: under)?(?: the(?: (?:first|seco
 const SCAFFOLD = new Set(['the', 'label', 'labels', 'different', 'title', 'legend', 'axis', 'colour', 'bar', 'tree', 'nodes', 'levels', 'under', 'number', 'numbers', 'name', 'names', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth']);
 const BEHIND_THE = /^ (?:fraction|(?:square|cube) root of|part|(?:sum|product|integral|limit) (?:over|from)|absolute value of)\b/;
 const isOurs = (word, before, after) => (word === 'the' && BEHIND_THE.test(after)) || SCAFFOLD.has(word) && (BEFORE.test(before) || (/^(?:name|number)s?$/.test(word) && /, $/.test(before)) || /(?: [xyz]| colour| different) $/.test(before)) || (word === 'to' && /numbers \S+ $/.test(before));
+const LOOKING = '(?:dashed |dotted |two-way )*';
+const NTH = 'the (?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\\d+th) ';
+const COUNTED = '(?:\\d+ )?(?:other )?(?:two-way )?(?:lines?|arrows?|plots?|bars|points|mesh|coloured area)';
+/** The statements of drawings.js, links.js and plots.js; what is ours in each stands in the groups. */
+const STATEMENTS = [
+  `^(${LOOKING}(?:arrow|line) from (?:${NTH})?)`,
+  '(, labelled )', '( and labelled )', '^.+( joined to )', `^${LOOKING}(?:arrow|line) from .+ to .+( through )`, `^(${LOOKING}line through )`,
+  '^(arrow (?:to the (?:left|right)|upwards|downwards), with ).*( at its end)$',
+  '^((?:vertical|horizontal) line).*( at )[^,;]*$',
+  '^(line|plot|bars|points|arrow|two-way arrow)\\b.*?(, values? )(?:(?! at ).)*( at )',
+  '^(line|plot|arrow|two-way arrow)\\b.*?( through \\d+ points)$', '^\\d+ (bars|points)\\b', '^(arrow|two-way arrow)\\b.*?( from )x .*( to )x ',
+  `^(${COUNTED}(?: and ${COUNTED})*(?: between the labels)?)$`,
+  '^((?:labels )?(?:on the left|on the right|in the middle|above all|below all|above|below|row \\d+|column \\d+|in \\d+ (?:rows|columns))(?::|$))',
+  '^(numbers in \\d+ rows:)', '^numbers .*( from (?:left to right|top to bottom|bottom to top))(?: \\(\\d+ times\\))?$',
+  '(\\(\\d+ times\\))', '^(\\d+ labels:)', '^under .*(, \\d+ nodes?:)', '^(other lines are not told)$',
+].map((statement) => new RegExp(statement, 'dgu'));
+const FROM_TO = new RegExp(`^${LOOKING}(?:arrow|line) from (?:${NTH})?(?=\\S)`, 'u');
+const TO = new RegExp(` to (?:itself|${NTH})?`, 'gu');
+/** The " to " of a line from one label to another: behind the words that are a label, "salt to taste". */
+function goalOf(said, before) {
+  const start = FROM_TO.exec(said)?.[0].length;
+  const all = start ? [...said.matchAll(TO)].filter((m) => m.index > start) : [];
+  return (all.length > 1 && all.find((m) => [',', ';', ' ('].some((end) => before.includes(` ${said.slice(start, m.index)}${end}`)))) || all[0];
+}
+/** Where words of ours stand in what is told of a drawing: [from, to] each. A label may have one of them too, "line" or "right". */
+function oursIn(text) {
+  const out = [];
+  let at = text.startsWith(' with ') ? 6 : 0;
+  if (at) out.push([1, 5]);
+  for (const said of text.slice(at).split('; ')) {
+    for (const statement of STATEMENTS) for (const { indices } of said.matchAll(statement)) for (const [from, to] of indices.slice(1).filter(Boolean)) out.push([at + from, at + to]);
+    const goal = goalOf(said, text.slice(0, at));
+    if (goal) out.push([at + goal.index, at + goal.index + goal[0].length]);
+    at += said.length + 2;
+  }
+  return out;
+}
 /** The text with the words of the author marked that stand on the page: of a drawing, or a diagram, whose words are no tree. */
-const markedByPage = (text, page) => text.replace(/(?<=\bdrawing: )[^\s,;]+/gu, (name) => name + OWN).replace(/\p{L}[\p{L}\p{M}]+/gu, (w, at) => (page.has(w) && text[at + w.length] !== OWN && !isOurs(w, text.slice(0, at), text.slice(at + w.length)) ? w + OWN : w));
+function markedByPage(told, page) {
+  const text = told.replace(/(?<=\bdrawing: )[^\s,;]+/gu, (name) => name + OWN);
+  const ours = oursIn(text);
+  return text.replace(/\p{L}[\p{L}\p{M}]+/gu, (w, at) => (page.has(w) && text[at + w.length] !== OWN && !ours.some(([from, to]) => at >= from && at < to) && !isOurs(w, text.slice(0, at), text.slice(at + w.length)) ? w + OWN : w));
+}
 const wordsOnPage = (x) => new Set(wordsOf(piecesOf(x)).match(/\p{L}[\p{L}\p{M}]+/gu));
 /** The word the letters of a row are: F_{on}. */
 const wordOf = (x) => (x.type === 'mrow' && x.said && x.kids?.every((k) => k.text) && x.kids.map((k) => k.text).join('').normalize('NFKC') === x.said ? x.said : '');
@@ -368,9 +421,12 @@ function formulaInTongue(x, tag, { speech, mathml }, onMissing) {
 function tellInTongues(doc, document, tellers, onMissing) {
   const count = { told: 0, stays: 0 };
   const visit = (x, tag) => {
-    if (x.alt && languageOf(tag)) {
-      const isTold = x.role === 'Formula' ? formulaInTongue(x, tag, tellers, onMissing) : otherInTongue(x, tag, onMissing);
-      if (isTold && /^en/i.test(x.language || '')) delete x.language;
+    // a mark the class sets in every entry of a list is told as the paper speaks, not as the entry
+    const to = x.isOfPaper ? document : tag;
+    if (x.alt && languageOf(to)) {
+      const isTold = x.role === 'Formula' ? formulaInTongue(x, to, tellers, onMissing) : otherInTongue(x, to, onMissing);
+      if (isTold && to !== tag) x.language = to;
+      else if (isTold && /^en/i.test(x.language || '')) delete x.language;
       if (x.role === 'Formula') count[isTold ? 'told' : 'stays']++;
     }
     const own = x.language && !(x.alt && /^en/i.test(x.language)) ? x.language : tag;
@@ -388,7 +444,7 @@ function keyIn(text) {
 /** What is said of signs, drawings and pictures. The words of the author stay as they are. */
 function otherInTongue(x, tag, onMissing) {
   // the others are of the author, or the name of a file
-  const isOfOurs = x.role === 'Figure' ? x.isUndescribed || /: see the description of /.test(x.alt) || keyIn(x.alt) : x.language || x.key || x.alt === 'drawing with';
+  const isOfOurs = x.role === 'Figure' ? x.isUndescribed || x.isBox || /: see the description of /.test(x.alt) || keyIn(x.alt) : x.language || x.key || x.alt === 'drawing with';
   if (!isOfOurs) return false;
   const language = languageOf(tag);
   const key = keyIn(x.alt);
@@ -397,8 +453,11 @@ function otherInTongue(x, tag, onMissing) {
   const text = isDrawing ? x.alt.replace(/ with .*?(?=; no description by the author yet$|$)/su, (labels) => markedByPage(labels, wordsOnPage(x))) : x.alt;
   const onPage = isDrawing ? wordsOf(piecesOf(x)) : '';
   const names = new Set((isDrawing ? [onPage, /^[^:]*/.exec(x.alt)[0], x.named || ''] : []).flatMap((words) => tokensOf(words).map((t) => t.text)));
-  // G_pub stands on the page as Gpub
-  for (const { text: word } of tokensOf(text)) if (/^\p{L}{2,}$/u.test(word) && onPage.includes(word) && !phrasesOf(language).has(word)) names.add(word);
+  // G_pub stands on the page as Gpub, T^up as Tup; "up" begins phrases of ours, but is none
+  const isPhrase = (word) => !!phrasesOf(language).get(word)?.some(({ parts }) => parts.length === 1);
+  for (const { text: word } of tokensOf(text)) if (/^\p{L}{2,}$/u.test(word) && onPage.includes(word) && !isPhrase(word)) names.add(word);
+  // the name of a place that has no mark on the page, Jan beside Feb and Mar
+  for (const [, places] of text.matchAll(/, values? (?:(?! at )[^;])* at ([^;]+)/g)) for (const { text: word } of tokensOf(places)) if (/^\p{L}{2,}$/u.test(word) && !isPhrase(word)) names.add(word);
   const said = key ? language.key(key) : inTongue(text, tag, { names, onMissing });
   if (said === null) return false;
   x.alt = said;

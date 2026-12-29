@@ -1,0 +1,18 @@
+\documentclass{article}
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\DeclareFontFamily{U}{bbold}{}
+\DeclareFontShape{U}{bbold}{m}{n}{<5><6><7><8><9><10><12>gen*bbold <10.95>bbold10 <14.4>bbold12}{}
+\DeclareSymbolFont{bbold}{U}{bbold}{m}{n}
+\DeclareMathSymbol\bDelta\mathord{bbold}{"01}
+\DeclareMathOperator{\CE}{CE}
+\title{Labels above}\author{A. Miller}\date{}
+\begin{document}\maketitle
+\section{Choices}
+Losses are random variables with a distribution. Indifference is defined by $Z_1 \sim Z_2$, whenever neither is preferred. Here $Z \sim \CE(Z)$ is the constant one would take for it, and $X \sim N(0,1)$ is drawn.
+\section{Teachers}
+The data of the teacher are $\mathcal{D}_T$ with the weight $\lambda_T$ and the time $T$. The loss is
+\[ \sum_{(\boldsymbol{z}_j,\boldsymbol{y}_j^T)\in \mathcal{D}_T} |P(\boldsymbol{z}_j)-\boldsymbol{y}_j^T|^2 , \qquad -\boldsymbol{u}\times\boldsymbol{\omega}+\nabla\times\boldsymbol{\omega}, \qquad \boldsymbol{x}_j^T\boldsymbol{x}_j . \]
+\section{Categories}
+The oriental $\bDelta^n$ is no simplex $\Delta^n$, and $\pi_0(\bDelta^n)\cong\Delta^n$. We write $f_{n!}=(f_n)_!$ for the left adjoint, and $(\mathrm{Cat}^{\mathrm{u}})^\circ$ for the opposite.
+\end{document}

@@ -1,0 +1,39 @@
+\documentclass{amsart}
+\usepackage[ngerman,english]{babel}
+\usepackage[pagebackref]{hyperref}
+\usepackage[backrefs]{amsrefs}
+\title{Arrows back to the text}
+\author{A. Writer}
+\begin{document}
+\maketitle
+\section{Two sources}
+The first proof is in \cite{alt}, a shorter one in \cite{new}.
+A sequence $a_n \uparrow a$ grows, see again \cites{alt,neu}.
+\begin{bibdiv}
+\begin{biblist}
+\bib{alt}{article}{
+  author={Beispiel, Anton},
+  title={Über die Entwicklung der stetigen Funktionen und die Verteilung ihrer Nullstellen auf der Geraden},
+  journal={Annalen der Beispiele},
+  volume={12},
+  date={1921},
+  pages={1--20},
+  language={ngerman},
+}
+\bib{neu}{article}{
+  author={Beispiel, Anton},
+  title={Über die Nullstellen der stetigen Funktionen und die Verteilung ihrer Werte auf der Geraden},
+  journal={Annalen der Beispiele},
+  volume={13},
+  date={1922},
+  pages={21--40},
+}
+\bib{new}{book}{
+  author={Sample, Berta},
+  title={A short course on functions and their zeros},
+  publisher={Example Press},
+  date={1999},
+}
+\end{biblist}
+\end{bibdiv}
+\end{document}

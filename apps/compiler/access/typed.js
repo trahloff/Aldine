@@ -18,7 +18,7 @@ const MARKS = {
   wr: '≀', lrcorner: '⌟', ulcorner: '⌜', urcorner: '⌝', llcorner: '⌞',
 };
 const ACCENTS = { hat: '^', widehat: '^', tilde: '~', widetilde: '~', bar: '¯', overline: '¯', vec: '⃗', dot: '˙', ddot: '¨', check: 'ˇ', breve: '˘', mathring: '˚' };
-const FUNCTIONS = /^(id|dim|ker|deg|det|exp|log|lim|max|min|sup|inf|Hom|hom|gcd|arg|sin|cos|tan|Pr|ln)$/;
+const FUNCTIONS = /^(id|dim|ker|deg|det|exp|log|lim|max|min|sup|inf|Hom|hom|gcd|arg|sinh?|cosh?|tanh?|coth?|sec|csc|arcsin|arccos|arctan|Pr|ln)$/;
 /** Commands that change how signs look or stand, not what they are. */
 const LOOKS = /^(scriptstyle|scriptscriptstyle|textstyle|displaystyle|scriptsize|tiny|small|footnotesize|normalsize|rm|it|bf|sf|tt|cal|left|right|[bB]igg?[lrm]?|limits|nolimits|ensuremath|mathrel|mathbin|mathop|mathord|mathopen|mathclose|mathpunct|mathstrut|strut|displaylimits|quad|qquad|boldmath)$/;
 const FACES = {
@@ -117,4 +117,4 @@ function typedFormula(tex) {
   return isKnown && kids.length ? row(kids) : null;
 }
 
-module.exports = { typedFormula, SIGNS, FUNCTIONS };
+module.exports = { typedFormula, SIGNS, MARKS, FUNCTIONS };

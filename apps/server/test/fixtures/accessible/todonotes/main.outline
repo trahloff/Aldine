@@ -21,13 +21,13 @@ Note: Otto: over two commands
   P: Otto: over two commands
 P: Ff boats.
 P: Anna:said by someone
-P: Gg boats.1 1 A foot inside a foot note.
+P: Gg boats.1
   Reference
-  Note: 1 A foot inside a foot note.
-    Lbl: 1
-    P: A foot
-    P: inside a foot
-    P: note.
+Note: 1 A foot inside a foot note.
+  Lbl: 1
+  P: A foot
+  P: inside a foot
+  P: note.
 P: Hh boats.
 Note: a note of several lines with x + y in it
   P: a note of several lines with x + y in it
