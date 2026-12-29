@@ -29,13 +29,13 @@ low-vision readers have to test the result; no checker replaces that.
 
 ## First result
 
-December 2026: 85 arXiv papers that had not been used to build it, each read
+December 2026: 97 arXiv papers that had not been used to build it, each read
 whole. One misleading place anywhere, in a formula, a table, a note
 or a label, counts against the whole paper.
 
 | | |
 |---|---|
-| Papers without a misleading place | 30 of 85 |
+| Papers without a misleading place | 34 of 97 |
 | Formulas with a misleading word | about 2 in 100, in pure mathematics 3 |
 | Papers that get an accessible PDF, in another 450 | 450 |
 | Letters lost in those | none |

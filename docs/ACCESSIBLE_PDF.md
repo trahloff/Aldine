@@ -28,11 +28,11 @@ replace a test by someone who uses a screen reader.
 
 ## How well it reads
 
-Most papers still have a place that misleads. In December 2026, 85 arXiv papers
+Most papers still have a place that misleads. In December 2026, 97 arXiv papers
 that had not been used to build this were read from the first word to the last
 and held against their source:
 
-- 30 of the 85 had nothing that misleads. Most of the others had one or two kinds
+- 34 of the 97 had nothing that misleads. Most of the others had one or two kinds
   of fault that come back, such as an upper index told as a power. Of the
   papers in pure mathematics hardly any was free of them.
 - About 2 in 100 formulas had a word that misleads, in pure mathematics 3.

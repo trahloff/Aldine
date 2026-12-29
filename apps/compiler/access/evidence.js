@@ -27,7 +27,7 @@ const REASONS = {
   isEquivalence: /\bequivalence\s+(?:relations?|class(?:es)?)\b|\bcongruence\b/i,
   isInOrder: /\border(?:ing|ed)?\b[^.]{0,25}[≺≻⪯⪰≼≽]|[≺≻⪯⪰≼≽][^.]{0,40}\border(?:ing|ed)?\b/i,
   isSimilar: /\bsimilar\s+(?:triangles?|matri(?:x|ces)|operators?)\b|\b(?:matri(?:x|ces)|triangles?|operators?)\s+(?:are|is)\s+(?:unitarily\s+|orthogonally\s+)?similar\b|\bsimilarity\s+(?:transform\w*|class\w*|relation|invariant\w*)/i,
-  prefers: /\bpreferences?\b|\bprefers\b|\bpreferred\b|\bprefer\b[^.]{0,30}\b(?:to|over)\b|\bchosen\b[^.]{0,40}\brejected\b/i,
+  prefers: /\bpreferences?\b|\bprefers\b|\bdispreferred\b|\bpreferred\s+(?:to|over)\b|\bprefer\b[^.]{0,30}\b(?:to|over)\b|\bchosen\b[^.]{0,40}\brejected\b/i,
   // an order of preferences
   ranks: /\bpreferences?\s+(?:relations?|orders?|orderings?|profiles?|lists?)\b|\bpreferred\s+(?:to|over)\b|\bprefer\w*\b[^.]{0,60}[≻≽⪰≺≼⪯]|[≻≽⪰≺≼⪯][^.]{0,60}\bprefer/i,
   orders: /\b(?:partial(?:ly)?|total(?:ly)?|linear(?:ly)?|well|monomial|term|dominance|Loewner|L\u00f6wner|Bruhat|lexicographic\w*|pre|quasi|stochastic|strict|weak|matrix|semidefinite|cone|product|natural|causal|happens-before)[- ]?(?:order|ordering|orders|ordered|preorder)\b|\bposets?\b|\bpreced(?:es?|ed|ing)\b(?! (?:section|paragraph|discussion|argument|lemma|theorem|proof|result|equation|chapter|sentence))|\bsucceeds?\b|\bmajori[sz]|\b(?:positive|negative)[- ](?:semi-?)?definite|\bsemidefinite\b/i,
@@ -250,7 +250,7 @@ function weigh(tree, says, near = '') {
       const [last, next] = [kids[i - 1], kids[i + 1]];
       // "is about 5" is said of numbers: not of 2^{−j}, nor where the paper defines a ∼ b
       if (k.text === '∼' && k.said === 'is about' && i && (says('definesTilde') || isPowerOfLetters(next))) tell(k, wordOfTilde(kids, i, says, near));
-      else if (k.text === '∼' && (!k.said || /or similar|^is similar to$/.test(k.said))) tell(k, kids.length === 1 ? 'tilde' : wordOfTilde(kids, i, says, near));
+      else if (k.text === '∼' && (!k.said || /or similar|^is similar to$/.test(k.said))) tell(k, kids.length === 1 || isSign(last, '|∣=,(∪∩∧∨') ? 'tilde' : wordOfTilde(kids, i, says, near));
       else if (CURLY[k.text] && !k.said) tell(k, CURLY[k.text][curly()]);
       else if (k.text === '⊩' && !k.said) tell(k, says('forces') ? 'forces' : /\bsupports?\b/i.test(near) ? 'supports' : /\bsatisf/i.test(near) ? 'satisfies' : 'barred turnstile');
       else if (k.text === '⊕' && !k.said && last && next && !says('sums') && !sidesOf(kids, i).some(isOfSpaces)) tell(k, says('flips') ? 'exclusive or' : 'circled plus');
