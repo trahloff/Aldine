@@ -17,10 +17,13 @@ const { mathml, apart } = require(path.join(access, 'mathml.js'));
 /** CPU milliseconds `fn` burns. */
 const cpu = (fn) => { const a = process.cpuUsage(); fn(); const d = process.cpuUsage(a); return (d.user + d.system) / 1000; };
 
-const SHORT = 15_000;
-const TIMES = 4;
-/** Linear work takes TIMES as long, quadratic TIMES² = 16; a quick quadratic step beside linear ones lies between. */
-const MOST = 7;
+const SHORT = 3_500;
+const TIMES = 8;
+/**
+ * Linear work takes TIMES as long, quadratic TIMES² = 64. Measured beside load
+ * on Node 22 and 24: linear steps up to 13 times, a quick quadratic one 28.
+ */
+const MOST = 20;
 /** Below this, in milliseconds, the garbage collector decides how long a step takes. */
 const SMALL = 200;
 /** No step may take this long on any machine. */
@@ -30,9 +33,10 @@ const NET = 30_000;
 function isLinear(name, make, steps) {
   const least = {};
   let slow = [];
-  // The long row first: then the short one finds compiled code. Only a step that is slow each time is slow.
-  for (let round = 0; round < 5; round++) {
-    for (const n of [SHORT * TIMES, SHORT]) {
+  // The long row first: then the short one finds compiled code; that several times, as one collection of garbage
+  // in it hides a slow step. And only a step that is slow in every round is slow.
+  for (let round = 0; round < 6; round++) {
+    for (const n of [SHORT * TIMES, SHORT, SHORT, SHORT]) {
       const row = make(n);
       for (const [step, work] of Object.entries(steps)) {
         const ms = cpu(() => work(row));
@@ -46,7 +50,9 @@ function isLinear(name, make, steps) {
   check(false, `${name}: not linear, ${slow.map(([step, ms]) => `${step} took ${ms[SHORT] | 0} ms for ${SHORT} and ${ms[SHORT * TIMES] | 0} ms for ${SHORT * TIMES}`).join(', ')}`);
 }
 
-const rowOf = (unit) => (n) => ({ type: 'mrow', kids: Array.from({ length: n }, (_, i) => structuredClone(unit[i % unit.length])) });
+/** structuredClone takes longer than what is measured. */
+const copy = (x) => (Array.isArray(x) ? x.map(copy) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, copy(v)])) : x);
+const rowOf = (unit) => (n) => ({ type: 'mrow', kids: Array.from({ length: n }, (_, i) => copy(unit[i % unit.length])) });
 
 isLinear('letters', rowOf([{ type: 'mi', text: 'x' }]), { mathml });
 isLinear('gaps', rowOf([{ type: 'mi', text: 'x' }, { type: 'mspace' }]), { apart: (row) => apart(row.kids) });
