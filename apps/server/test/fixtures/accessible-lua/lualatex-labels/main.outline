@@ -1,0 +1,39 @@
+H1: 1 Loads
+P: Loads give m = 1 + p.
+  Formula alt=m equals 1 plus p
+L
+  LI
+    Lbl: •
+    LBody
+      P: Rye: p = 0.77 (dry) =⇒ m = 1.77.
+        Formula alt=p equals 0.77
+        Formula alt=implies m equals 1.77
+  LI
+    Lbl: •
+    LBody
+      P: Barley: p = 0.60 (wet) =⇒ m = 1.77.
+        Formula alt=p equals 0.60
+        Formula alt=implies m equals 1.77
+L
+  LI
+    Lbl: Dry hay:
+    LBody
+      P: the barn dry hay with every load.
+  LI
+    Lbl: Straw
+    LBody
+      P: is no hay.
+Sect
+  Caption: Algorithm 1 Weigh
+  L
+    LI
+      Lbl: Require:
+      LBody
+        P: S carts of hay,
+          Formula alt=capital S
+        P: n sacks
+          Formula alt=n
+    LI
+      Lbl: 1:
+      LBody
+        P: go

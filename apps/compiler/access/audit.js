@@ -76,7 +76,7 @@ function leavesOf(xml) {
     const script = !up || up.script === 0 ? own : up.script;
     // a power in an index may stand above the line
     const deep = !!up && (up.deep || (!!up.script && !!own));
-    if (/^m(i|n|o|text)$/.test(tag)) out.push({ tag, script, deep: deep || tag === 'mtext', isTranspose: attributes.includes('intent="_transpose"') || (!!up?.isTransposed && own === 1) || (!!up?.isInverse && /^[T⊤⊺]$/.test(text.normalize('NFKC'))), isDegree: !!up?.isDegree && own === 1, text: text.replace(/&(\w+);/g, (all, name) => entities[name] || all) });
+    if (/^m(i|n|o|text)$/.test(tag)) out.push({ tag, script, deep: deep || tag === 'mtext', isUnit: /intent="_(?:teslas|liters)"/.test(attributes), isTranspose: attributes.includes('intent="_transpose"') || (!!up?.isTransposed && own === 1) || (!!up?.isInverse && /^[T⊤⊺]$/.test(text.normalize('NFKC'))), isDegree: !!up?.isDegree && own === 1, text: text.replace(/&(\w+);/g, (all, name) => entities[name] || all) });
     if (!alone) open.push({ tag, script, deep, accent: attributes.includes('accent="true"'), isTransposed: /[_-]transpose\)"/.test(attributes), isDegree: /[_-]degrees\)"/.test(attributes), isInverse: tag === 'mrow' && !!up?.isTransposed && own === 1, kids: 0 });
   }
   return out;
@@ -119,12 +119,12 @@ function scriptsOnPage(chars) {
 /** Greek letters by the names they are told with. */
 const NAMES_OF_LETTERS = new Map(Object.entries({ alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', ell: 'l', Celsius: 'C', Fahrenheit: 'F', squared: '2', cubed: '3', cube: '3' }));
 /** What the words say about the formula's build, with letters and numbers that are none of its own. */
-const FRAMEWORK = /\ba diagram of boxes;[^;]*;|\b\d+ cases(?=;)|\bcase \d+:|\bend cases\b|\ba (?:table|diagram) of (?:\d+|one) rows?\b|\b(?:is|not) a (?=(?:proper )?su[bp]|normal)|\brow \d+(?: column \d+)?:|\bWeierstrass p\b|\bexists a(?= unique\b)|(?<=\bis at (?:most|least) )a(?= constant\b)|\bturned [FG]\b|, with (?:an?|two) [a-z ]+,|(?<=\bcircled )capital S\b|-(?:th|st|nd|rd)\b|(?<=\d)(?:th|st|nd|rd)\b/g;
+const FRAMEWORK = /\ba diagram of boxes;[^;]*;|\b\d+ cases(?=;)|\bcase \d+:|\bend cases\b|\ba (?:table|diagram) of (?:\d+|one) rows?\b|\b(?:is|not) a (?=(?:proper )?su[bp]|normal|partition of)|\brow \d+(?: column \d+)?:|\bWeierstrass p\b|\bexists a(?= unique\b)|(?<=\bis at (?:most|least) )a(?= constant\b)|\bturned [FG]\b|, with (?:an?|two) [a-z ]+,|(?<=\bcircled )capital S\b|-(?:th|st|nd|rd)\b|(?<=\d)(?:th|st|nd|rd)\b/g;
 
 /** The T or other sign of a transposed matrix, which is told by what it means. */
 const TRANSPOSE = 'transpose';
 /** The single letters and the numbers a formula is told with, in order; the ℜ of \Re is told by what it means. */
-const saidIn = (words) => (words.replace(FRAMEWORK, ' ').replace(/\bthe real part of\b/g, 'capital R').replace(/\bthe imaginary part of\b/g, 'capital I').match(/\d+(?:[.,]\d+)*|\.\d+|[\p{L}\p{M}]+/gu) || []).flatMap((w, i, list) => {
+const saidIn = (words) => (words.replace(FRAMEWORK, ' ').replace(/\bthe real part of\b/g, 'capital R').replace(/\bthe imaginary part of\b/g, 'capital I').replace(/\binverse (?=(?:hyperbolic )?(?:co)?(?:sine|tangent)\b)/g, '1 ').match(/\d+(?:[.,]\d+)*|\.\d+|[\p{L}\p{M}]+/gu) || []).flatMap((w, i, list) => {
   if (w === 'transpose') return [TRANSPOSE];
   const letter = NAMES_OF_LETTERS.get(w) || (/^(?:\p{L}\p{M}*|[.,\d]+)$/u.test(w) ? w : null);
   return letter ? [list[i - 1] === 'capital' ? letter.toUpperCase() : letter] : [];
@@ -132,6 +132,8 @@ const saidIn = (words) => (words.replace(FRAMEWORK, ' ').replace(/\bthe real par
 /** The same of its MathML; names of several letters are words there too. */
 const writtenIn = (leaves) => leaves.flatMap((l) => {
   if (l.isTranspose) return [TRANSPOSE];
+  // \\SI{1.2}{T}
+  if (l.isUnit) return [];
   // the o of 54.7^o
   if (l.isDegree) return [];
   // ① is told as a circled 1
@@ -764,7 +766,7 @@ function checkWords(doc, placed, at, note, { owner, twice, byPage, wordsOfForm }
   for (const [page] of byPage) {
     let run = null;
     for (const p of placed.streams.filter((s) => s.page === page).flatMap((s) => s.pieces)) {
-      if (p.kind !== 'G' || !p.text || p.px === undefined) continue;
+      if (p.kind !== 'G' || !p.text || p.px === undefined || p.isUnseen) continue;
       // the report lists what nobody took for anything
       const lost = !owner.has(p) && (p.running || p.repeated || madeBy(at[p.moment]) === 'output');
       const by = lost && madeBy(at[p.moment]);

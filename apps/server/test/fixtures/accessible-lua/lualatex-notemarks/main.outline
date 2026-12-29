@@ -1,0 +1,22 @@
+H1: 1 Loads
+P: Dry hay lasts, as R_172 shows.
+  Formula alt=capital R underscore 172
+Sect
+  Caption: Table 1: Loads. † Six carts of hay were weighed. Those marked with † hold hay.
+  Table
+    TR
+      TH: Kind
+      TH: Load
+      TH: Price
+    TR
+      TH: Dry∗
+        Formula alt=superscript star
+      TD: 3
+      TD: 4
+    TR
+      TH: Wet
+      TD: 2†
+        Formula alt=superscript dagger
+      TD: 5
+    TR
+      TD [3x1]: ∗ Mean of all loads.

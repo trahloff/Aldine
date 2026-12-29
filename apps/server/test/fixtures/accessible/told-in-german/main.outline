@@ -1,0 +1,29 @@
+H1: Der Garten in Formeln
+P: Eine Gärtnerin
+P: 14. November 2023
+H2 lang=en-US: Abstract
+P lang=en-US: In this paper we count the leaves of a hedge, and we show that the number of leaves n ≤ 40 does not depend on 
+  Formula alt=n is less than or equal to 40
+H2: 1 Die Hecke
+P: Die Hecke wächst an der Mauer, und ihre Höhe ist x2 + y3 = zn mit einer Zahl aij für jedes Beet. Für jeden Zwe
+  Formula alt=x Quadrat plus y hoch 3 gleich z hochgestellt n
+  Formula alt=a Index i j Ende Index
+  Formula alt=die Summe von i gleich 1 bis n von a Index i kleiner oder gleich dem Integral von 0 bis unendlich von f Klammer auf t Klammer zu d t gleich Bruch a plus b durch c Ende Bruch,
+  Formula alt=f Klammer auf x Klammer zu gleich 2 Fälle; Fall 1: 1, falls x größer als 0; Fall 2: minus 1 durch 2, sonst; Ende Fälle
+  Formula alt=Ausdruck n plus 1 über k Ende Ausdruck
+  Formula alt=n Index hat
+H2: 2 Der Brunnen
+P: Das Wasser im Brunnen steigt nicht über den Rand, denn es gilt lim n→∞ xn = max x∈Rn log∥x∥ − 1,5, und der Bru
+  Formula alt=der Limes für n gegen unendlich von x Index n gleich max über x in groß R mit Doppelstrich hoch n von log doppelter senkrechter Strich x doppelter senkrechter Strich minus 1 Komma 5,
+  Formula alt=groß M gleich Klammer auf Tabelle mit 2 Zeilen; Zeile 1: a, b; Zeile 2: c, d; Ende Tabelle Klammer zu
+  Formula alt=groß X verteilt wie kalligrafisch groß N Klammer auf Mu Komma Sigma Quadrat Klammer zu
+H2: 3 Der Weg
+P: Der Weg führt von der Hecke zum Brunnen. Das Bild zeigt ihn mit den Orten der Bäume: A B C D f Es gilt ∀ε > 0 
+  Formula alt=Diagramm mit 2 Zeilen; Zeile 1: groß A, groß B; Zeile 2: groß C, groß D; Pfeil von groß A nach groß B, beschriftet mit f; Pfeil, gestrichelt und mit Haken, von groß A nach groß C; Gleichheitszeichen von groß D nach groß C; Ende Diagramm
+  Formula alt=für alle Epsilon größer als 0 existiert Delta größer als 0
+  Formula alt=Wurzel aus x Quadrat plus 1 Ende Wurzel ungleich v transponiert fett groß A v
+H2: 4 Das Bild
+P: In der Abbildung ist zu sehen, was der Garten hat.
+Sect
+  Figure alt=Abbildung 1: Zeichnung mit den Beschriftungen was er hat, der Rest: groß K, kein Haus; noch keine Beschreibung
+  Caption: Abbildung 1: Was der Garten hat und was nicht

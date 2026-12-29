@@ -1,0 +1,181 @@
+/**
+ * What is told of formulas in the language of the paper (apps/compiler/access/
+ * tongue.js): the papers fixtures/accessible/told-in-*, and that no word we can
+ * say is without one in the other languages.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const access = path.resolve(here, '../../compiler/access');
+const { tag } = require(path.join(access, 'tag.js'));
+const { LANGUAGES, PAGE, inTongue, intentInTongue, tellInTongues } = require(path.join(access, 'tongue.js'));
+const papers = path.join(here, 'fixtures/accessible');
+const TAGS = Object.keys(LANGUAGES);
+
+const rows = Object.fromEntries(TAGS.map((l) => [l, LANGUAGES[l].words.trim().split('\n').map((line) => line.split('|'))]));
+
+// the same words in every table, each once, and none without its other
+for (const l of TAGS) {
+  assert.deepEqual(rows[l].map(([english]) => english), rows.de.map(([english]) => english), `${l}: the rows of the German table`);
+  assert.equal(new Set(rows[l].map(([english]) => english)).size, rows[l].length, `${l}: no row twice`);
+  assert.deepEqual(rows[l].filter((r) => r.length !== 2 || !r[1].trim() || r[1] !== r[1].normalize('NFC')), [], `${l}: a word in each row`);
+}
+
+for (const l of TAGS) {
+  const { page } = LANGUAGES[l];
+  assert.deepEqual(Object.keys(page).sort(), Object.keys(PAGE).sort(), `${l}: every label of the web page`);
+  assert.match(page.cited(2, 3), /2 .*3/);
+}
+
+// every word of ours has a row. Of the files behind the first three only the lines that tell something are looked at.
+const KINDS = 'kinds of elements and roles in the tree and in MathML';
+const FORMS = 'forms of Unicode and of numbers';
+const PIECES = 'half of what is told, which the code puts together: "sans-serif capital A", "micrometers", "does not divide"';
+const LOOKS = 'how an arrow looks, told with "arrow" behind it';
+const EVIDENCE = 'names of rules and settings, never told';
+const TEX = 'packages and macros of TeX, never told';
+const NOT_TOLD = {
+  [KINDS]: 'mrow mfrac mtext mspace mover munder munderover msup msub msubsup msqrt mroot mtable menclose mmultiscripts rel bin base low high object said alt apart role pair Formula Span Link Figure var artifact drawing style string comment false kern en-US mod ord',
+  [FORMS]: 'NFC NFD NFKC digits',
+  [PIECES]: 'bold capital script fraktur blackboard sans-serif typewriter upright variant slanted micro range lim cal calligraphic sign essential supremum infimum scale power light dark Celsius Fahrenheit cube superior inferior satisfy Zero end',
+  [LOOKS]: 'phantom dashed dotted hooked tailed double two-way wavy maps-to two-headed line',
+  [EVIDENCE]: 'composes flips maps partitions aloud plainly spaces sphere spheres pictures picture badge title legend begin description swap right left back down equal sup ufffd',
+  [TEX]: 'siunitx SIunits siunits units physunits unitsdef sfmath tikzcd',
+};
+const PHRASES = ['the', 'the word', 'does not', 'is not', 'equal sign', 'or equal', 'a constant', 'is at least', 'is at most', 'depending on', 'End of the table', 'absolute value', 'blackboard capital', 'fraktur capital'];
+const without = new Set([...Object.values(NOT_TOLD).flatMap((words) => words.split(' ')), ...PHRASES]);
+/** The texts of the strings and templates in code, also of those within a template. */
+function textsIn(code) {
+  const out = [];
+  let at = 0;
+  const string = (end) => {
+    let text = '';
+    for (; at < code.length && code[at] !== end; at++) {
+      if (code[at] === '\\') text += code[++at];
+      else if (end === '`' && code.startsWith('${', at)) { out.push(text); text = ''; at += 2; read('}'); } else text += code[at];
+    }
+    out.push(text);
+  };
+  const read = (end) => {
+    for (let depth = 0; at < code.length; at++) {
+      const c = code[at];
+      if (c === "'" || c === '`') { at++; string(c); } else if (c === '{') depth++; else if (c === '}' && end && !depth--) return;
+    }
+  };
+  read(null);
+  return out;
+}
+const uncommented = (code) => code.replace(/\/\*[\s\S]*?\*\/|(?<=\s|^)\/\/[^\n]*/gm, '').replace(/(?<=[(,=:[!&|?{};\n] *)\/(?![*/ ])(?:[^\\/\n[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[gimsuy]*/g, '0');
+const literals = (code) => textsIn(uncommented(code))
+  .map((text) => text.replace(/^[ ,;:.()]+|[ :.()]+$/g, ''))
+  // isModal: the name of a rule
+  .filter((text) => text.length > 2 && /^[A-Za-z][A-Za-z',;-]*(?: [A-Za-z][A-Za-z',;-]*)*$/.test(text) && !/^[a-z]+[A-Z]/.test(text));
+const seen = new Set();
+const missing = [];
+const NOTHING_TOLD = {
+  audit: 'notes to the author', compare: 'notes', index: 'notes', pictures: 'errors', languages: 'names of languages', metadata: 'fields of a PDF', place: 'operators of a PDF',
+  iconnames: 'names of icons, English as their fonts have them', mathsigns: 'names of fonts, and rare signs of theirs: a formula with one stays English',
+  web: 'its labels are in PAGE', structure: 'links: PAGE',
+};
+for (const file of fs.readdirSync(access).filter((name) => /^(?!tongue).*\.js$/.test(name)).map((name) => name.slice(0, -3)).filter((name) => !NOTHING_TOLD[name])) {
+  const code = fs.readFileSync(path.join(access, `${file}.js`), 'utf8');
+  const told = ['speech', 'mathml', 'diagram'].includes(file) ? code : code.split('\n').filter((line) => /\bsaid\b|\balt\b|words\(|return `/.test(line) && !/kind: '/.test(line)).join('\n');
+  for (const words of new Set(literals(told))) {
+    if (without.has(words)) { seen.add(words); continue; }
+    for (const l of TAGS) if ([words, `${words},`, `is ${words}`].every((text) => inTongue(text, l) === null)) missing.push(`${l}: ${file}.js says "${words}"`);
+  }
+}
+assert.deepEqual(missing, [], 'every word we say has a row, or stands in NOT_TOLD with a reason');
+assert.deepEqual([...without].filter((word) => !seen.has(word)), [], 'NOT_TOLD holds no more than there is');
+
+// what each sign is called, by itself, crossed out, and above and below a letter
+const unnamed = new Set();
+const { speech } = require(path.join(access, 'speech.js'));
+for (const [from, to] of [[0x21, 0x17f], [0x370, 0x3ff], [0x2010, 0x2bff], [0x3008, 0x301b], [0x1d400, 0x1d7ff]]) {
+  for (let code = from; code <= to; code++) {
+    const sign = String.fromCodePoint(code);
+    // letters and numbers in a circle, a square, of Rome are told as themselves
+    if (!/[\p{L}\p{S}\p{P}\p{N}]/u.test(sign) || (sign.normalize('NFKC').length > 1 && code < 0x1d400)) continue;
+    const base = { type: 'mi', text: 'x' };
+    const script = { type: 'mo', text: sign };
+    for (const x of [script, { type: 'mi', text: sign }, ...(/\bnot\b/.test(speech(script)) || !/\p{L}{2}/u.test(speech(script)) ? [] : [{ type: 'mo', text: `${sign}\u0338` }]), ...['mover', 'munder'].flatMap((type) => [true, false].map((accent) => ({ type, accent, base, script })))]) {
+      const words = speech(x);
+      // no name in English either
+      if (words.normalize('NFC').endsWith(sign)) continue;
+      for (const l of TAGS) if (inTongue(words, l) === null) unnamed.add(`${sign} ${words}`);
+    }
+  }
+}
+assert.deepEqual([...unnamed], [], 'the name of every sign has a row');
+
+// phrases of several words, their order, and articles that melt with the word before them
+const say = (text) => TAGS.map((l) => inTongue(text, l));
+assert.deepEqual(TAGS, ['de', 'es', 'fr', 'it', 'pt']);
+assert.deepEqual(say('n choose k'), ['n über k', 'n binomial k', 'k parmi n', 'n binomiale k', 'n binomial k']);
+assert.deepEqual(say('bold capital A is less than or equal to the integral from 0 to infinity of f'), [
+  'fett groß A kleiner oder gleich dem Integral von 0 bis unendlich von f',
+  'A mayúscula negrita menor o igual que la integral desde 0 hasta infinito de f',
+  "A majuscule gras inférieur ou égal à l'intégrale de 0 à infini de f",
+  "A maiuscola grassetto minore o uguale all'integrale da 0 a infinito di f",
+  'A maiúsculo negrito menor ou igual à integral de 0 até infinito de f',
+]);
+assert.deepEqual(say('the limit over n goes to infinity of x sub n')[0], 'der Limes für n gegen unendlich von x Index n');
+assert.deepEqual(say('dashed hooked arrow from a to b')[0], 'Pfeil, gestrichelt und mit Haken, von a nach b');
+assert.deepEqual(say('n equals 16,384')[4], 'n igual a 16384', 'the comma of thousands would be one of decimals');
+// a comma between two numbers is that of decimals in the other languages
+const list = (text, ...decimals) => inTongue(text, 'de', { decimals: new Set(decimals) });
+assert.equal(list('x in open bracket 0 comma 1 close bracket'), 'x in eckige Klammer auf 0, Komma, 1 eckige Klammer zu');
+assert.equal(list('open paren x plus 1 comma 5 close paren', '1 comma 5'), 'Klammer auf x plus 1 Komma 5 Klammer zu');
+assert.equal(list('n sub 1 comma 0 end sub equals 1 comma 5'), 'n Index 1, Komma, 0 Ende Index gleich 1 Komma 5');
+assert.equal(list('x sub k equals 1 comma 5 y sub i j end sub'), 'x Index k gleich 1 Komma 5 y Index i j Ende Index');
+assert.equal(inTongue('drawing with x axis: numbers 0 to 10; y axis: a to b', 'it'), 'disegno con asse x: numeri da 0 a 10; asse y: a verso b');
+assert.equal(inTongue('x equals the max over c of f', 'fr', { names: new Set(['max']) }), 'x égale max sur c de f');
+assert.deepEqual(say('x equals frobnicated y'), TAGS.map(() => null), 'one word that is not known, and nothing is told');
+assert.equal(inTongue('x equals y', 'nl'), null, 'a language without a table');
+assert.equal(intentInTongue('_($b,_sub,$l,_end-sub)', 'de'), '_($b,_Index,$l,_Ende-Index)');
+assert.equal(intentInTongue(':literal', 'de'), ':literal');
+
+// whole papers: no formula is told in two languages
+const WORD = /\p{L}[\p{L}\p{M}’'-]+/gu;
+const formulasOf = (result) => { const out = []; const go = (x) => { if (x.alt) out.push(x); for (const k of x.kids || []) if (k.role) go(k); }; result.web.doc.forEach(go); return out; };
+for (const [name, l] of [['german', 'de'], ['french', 'fr'], ['spanish', 'es'], ['portuguese', 'pt'], ['italian', 'it']]) {
+  const read = (file) => fs.readFileSync(path.join(papers, `told-in-${name}`, file));
+  const make = (more) => tag({ pdf: read('main.pdf'), record: read('main.record'), dir: path.join(papers, `told-in-${name}`), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null, ...more });
+  const missed = [];
+  const [english, own] = [formulasOf(make({ told: 'en' })), formulasOf(make({ onMissing: (word, text) => missed.push(`${word} in ${text}`) }))];
+  assert.equal(own.length, english.length);
+  assert.deepEqual(missed, [], `${name}: nothing stays English`);
+  const others = new Set(rows[l].flatMap(([, other]) => other.match(WORD) || []));
+  // log, and what the author wrote
+  const written = new Set(read('main.tex').toString().match(WORD));
+  const ours = new Set(rows[l].flatMap(([word]) => word.match(WORD) || []).filter((word) => !others.has(word) && !written.has(word)));
+  const count = { told: 0, english: 0 };
+  own.forEach((x, i) => {
+    if (x.role !== 'Formula') return;
+    // the summary is in English, and so is what is told of its formula
+    if (x.alt === english[i].alt && ours.has(x.alt.match(WORD)?.[0])) { count.english++; assert.equal(x.mathml, english[i].mathml); return; }
+    count.told++;
+    assert.ok(!/^en/.test(x.language || ''), `${name}: ${x.alt}`);
+    const heard = [x.alt, ...[...(x.mathml || '').matchAll(/intent="([^"]*)"/g)].map(([, intent]) => intent.replace(/\$\w+|^:.*/g, '').replace(/[-_]/g, ' '))];
+    assert.deepEqual(heard.flatMap((text) => text.match(WORD) || []).filter((word) => ours.has(word)), [], `${name}: English words in "${x.alt}"`);
+  });
+  assert.deepEqual(count, { told: 12, english: 1 }, name);
+}
+
+// plots, trees, diagrams and drawings within formulas, as if the paper were in each language
+const { mathml } = require(path.join(access, 'mathml.js'));
+for (const name of ['axes-of-plots', 'trees-in-drawings', 'plots-of-authors', 'drawings-among-rows']) {
+  for (const l of TAGS) {
+    const file = (which) => fs.readFileSync(path.join(papers, name, which));
+    const { web } = tag({ pdf: file('main.pdf'), record: file('main.record'), dir: path.join(papers, name), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null, told: 'en' });
+    const missed = [];
+    const { stays } = tellInTongues(web.doc, l, { speech, mathml }, (word, text) => missed.push(`${word} in ${text}`));
+    assert.deepEqual([stays, missed], [0, []], `${name} in ${l}`);
+    if (name === 'trees-in-drawings' && l === 'de') assert.ok(formulasOf({ web }).some((x) => x.alt.startsWith('Abbildung 3: Zeichnung mit Baum: S; unter S: NP, VP; unter dem ersten NP: Det, N;')), 'the words of the author stay');
+  }
+}

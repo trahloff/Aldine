@@ -1,25 +1,25 @@
 H1: 1 Perdas
 P: A perda é ∼ 0,2 dB/km, x = 3,14 + y, n = 16,384, n = 1,250,000, 2,5 · 103, {1, 2} e x = 0, 5.
-  Formula lang=en-US alt=about 0 comma 2
-  Formula lang=en-US alt=x equals 3 comma 14 plus y
-  Formula lang=en-US alt=n equals 16,384
-  Formula lang=en-US alt=n equals 1,250,000
-  Formula lang=en-US alt=2 comma 5 dot 10 cubed
-  Formula lang=en-US alt=open brace 1 comma 2 close brace
-  Formula lang=en-US alt=x equals 0 comma 5
+  Formula alt=aproximadamente 0 vírgula 2
+  Formula alt=x igual a 3 vírgula 14 mais y
+  Formula alt=n igual a 16384
+  Formula alt=n igual a 1250000
+  Formula alt=2 vírgula 5 ponto 10 ao cubo
+  Formula alt=abre chave 1, vírgula, 2 fecha chave
+  Formula alt=x igual a 0 vírgula 5
 P: Funções: mdc(e, φ(N)) = 1, raiz(x), se (x), H(H(L1)||H(L2)|| . . . ||H(Ln)), a∥b∥c, ∥a∥, ||a||, a ∥ b.
-  Formula lang=en-US alt=mdc open paren e comma phi open paren capital N close paren close paren equals 1
-  Formula lang=en-US alt=raiz open paren x close paren
-  Formula lang=en-US alt=se open paren x close paren
-  Formula lang=en-US alt=capital H open paren capital H open paren capital L sub 1 close paren double vertical bar capital H open paren capital L sub 2 close paren double vertical bar dot dot dot double vertical bar capital H open paren capital L sub n close paren close paren
-  Formula lang=en-US alt=a double vertical bar b double vertical bar c
-  Formula lang=en-US alt=double vertical bar a double vertical bar
-  Formula lang=en-US alt=double vertical bar a double vertical bar
-  Formula lang=en-US alt=a parallel sign b
+  Formula alt=mdc abre parêntese e vírgula fi abre parêntese N maiúsculo fecha parêntese fecha parêntese igual a 1
+  Formula alt=raiz abre parêntese x fecha parêntese
+  Formula alt=se abre parêntese x fecha parêntese
+  Formula alt=H maiúsculo abre parêntese H maiúsculo abre parêntese L maiúsculo subscrito 1 fecha parêntese barra vertical dupla H maiúsculo abre parêntese L maiúsculo subscrito 2 fecha parêntese barra vertical dupla reticências barra vertical dupla H maiúsculo abre parêntese L maiúsculo subscrito n fecha parêntese fecha parêntese
+  Formula alt=a barra vertical dupla b barra vertical dupla c
+  Formula alt=barra vertical dupla a barra vertical dupla
+  Formula alt=barra vertical dupla a barra vertical dupla
+  Formula alt=a sinal paralelo b
 P: Vetores: res_A[bases_A = 0], P[X = 1] e Yn e Eλ.
-  Formula lang=en-US alt=res underscore capital A open bracket bases underscore capital A equals 0 close bracket
-  Formula lang=en-US alt=capital P open bracket capital X equals 1 close bracket
-  Formula lang=en-US alt=capital Y sub n, e, capital E sub lambda
+  Formula alt=res sublinha A maiúsculo abre colchete bases sublinha A maiúsculo igual a 0 fecha colchete
+  Formula alt=P maiúsculo abre colchete X maiúsculo igual a 1 fecha colchete
+  Formula alt=Y maiúsculo subscrito n, e, E maiúsculo subscrito lambda
 Sect
   Caption: Algorithm 1 Moer
   L
@@ -27,24 +27,24 @@ Sect
       Lbl: 1:
       LBody
         P: interferencia ← Moer(x)
-          Formula lang=en-US alt=interferencia left arrow
-          Formula lang=en-US alt=x
+          Formula alt=interferencia seta para a esquerda
+          Formula alt=x
     LI
       Lbl: 2:
       LBody
         P: ▷ Um comentario
-          Formula lang=en-US alt=comment:
+          Formula alt=comentário:
     LI
       Lbl: 3:
       LBody
         P: if x > 0 then
-          Formula lang=en-US alt=x is greater than 0
+          Formula alt=x maior que 0
         L
           LI
             Lbl: 4:
             LBody
               P: Parar(interferencia)
-                Formula lang=en-US alt=interferencia
+                Formula alt=interferencia
     LI
       Lbl: 5:
       LBody
@@ -53,12 +53,12 @@ Sect
       Lbl: 6:
       LBody
         P: (︂ )︂ R ← q x + y
-          Formula lang=en-US alt=capital R left arrow q open paren x plus y close paren
+          Formula alt=R maiúsculo seta para a esquerda q abre parêntese x mais y fecha parêntese
     LI
       Lbl: 7:
       LBody
         P: return R
-          Formula lang=en-US alt=capital R
+          Formula alt=R maiúsculo
 Sect
-  Figure lang=en-US alt=Figura 1: drawing with the label Taxa: capital R is greater than or equal to q plus a plus b plus c plus d plus e plus f plus g plus h plus i , fim; no description by the author yet
+  Figure alt=Figura 1: desenho com o rótulo Taxa: R maiúsculo maior ou igual a q mais a mais b mais c mais d mais e mais f mais g mais h mais i , fim; ainda sem descrição
   Caption: Figura 1: Uma taxa.

@@ -1,0 +1,16 @@
+H1: 1 Loads
+Sect
+  Caption: Table 1: Loads.
+  Table
+    TR
+      TH: Cart
+      TH: Hay
+      TH: Straw
+    TR
+      TH: Barn
+      TD: 1.2
+      TD: 0.8
+    TR
+      TH: Yard
+      TD: 3.4
+      TD: 1.1

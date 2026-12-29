@@ -1,0 +1,20 @@
+\documentclass{article}
+\usepackage{fancyvrb}
+% fancyvrb, with which minted sets code, makes a box of each line and no
+% paragraph: a listing was one run of words, without its lines and their indents
+\begin{document}
+\section{Loads}
+\begin{Verbatim}[numbers=left]
+def dry(load):
+    if load > 3:
+        return 'hay'
+
+    return 'straw'
+\end{Verbatim}
+Dry hay lasts.
+\begin{Verbatim}[commandchars=\\\{\},frame=single]
+\textit{carts} = \{
+  "dry": 3
+\}
+\end{Verbatim}
+\end{document}

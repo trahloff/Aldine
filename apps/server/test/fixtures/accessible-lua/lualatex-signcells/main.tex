@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{tikz,booktabs}
+\newcommand{\Badge}[1]{\tikz[baseline=-0.6ex,scale=0.22]{\draw[fill=black!2] (0,0) circle (1.9);#1}}
+\newcommand{\YesMark}{\Badge{\draw[line width=2pt] (-1,-0.2) -- (-0.2,-1) -- (1.1,0.9);}}
+\newcommand{\NoMark}{\Badge{\draw (-1.1,-1.1) -- (1.1,1.1);\draw (-1.1,1.1) -- (1.1,-1.1);}}
+% What is typed in a cell tells what a sign drawn there is. LuaTeX tells no
+% place of a cell; the rows typed and those set are counted
+\begin{document}
+\section{Loads}
+\begin{table}[h]\centering\caption{Which barn has what}
+\begin{tabular}[t]{lcc}\toprule
+Barn & Hay & Straw\\\cmidrule(lr){2-3}
+North & \YesMark & \NoMark\\[1ex]
+{\bf South} & \NoMark & \YesMark\\ % the older one
+\bottomrule
+\end{tabular}\end{table}
+\end{document}

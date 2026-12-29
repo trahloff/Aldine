@@ -23,10 +23,11 @@ local function known(f)
 end
 local function place() return known(status.filename or ''), tex.inputlineno end
 
--- A file of the project that makes nothing may still define the author's commands.
+-- A file of the project that makes nothing may still define the author's commands,
+-- and a style of theirs loads packages: that one is there is seen from its file.
 function M.file(dir, name)
   local f = kpse.find_file(dir == '' and name or dir .. '/' .. name, 'tex')
-  if f and f:sub(1, 1) ~= '/' then known(f) end
+  if f then known(f) end
 end
 
 -- LuaTeX does not tell the column. That of \begin{name} is found in the file: the
@@ -476,6 +477,19 @@ local function letter(fam, c, large)
   return string.format('{"c":%d,"f":%d,"k":%d%s}', c, id, fam, large or '')
 end
 
+local function hyphen(n)
+  if n.char ~= 45 and n.char ~= 127 and n.char ~= 173 and n.char ~= 0x2010 then return false end
+  -- put there by the line break: last of its line, beside a break that is not one after a written hyphen
+  local found = n.prev and n.prev.id == DISC and n.prev.subtype ~= 2
+  local q = n.next
+  while q do
+    if q.id == GLYPH or q.id == HLIST then return false end
+    if q.id == DISC then if q.subtype == 2 then return false end found = true end
+    q = q.next
+  end
+  return found
+end
+
 local function field(n, style)
   if not n then return 'null' end
   if n.id == CHAR or n.id == TEXTCHAR then return letter(n.fam, n.char) end
@@ -535,12 +549,12 @@ function list(n, style)
     elseif i == STYLE then
       local s = STYLES[(n.style or ''):match '%a+' or '']
       style = s or style
-      add('{"t":"style","s":%d}', style * 2)
+      add('{"t":"style","s":%d}', style)
     elseif i == CHOICE then
       add('{"t":"ch","l":%s}', list(n[BRANCH[style]], style))
     elseif i == GLYPH then
       tell(n.font, n.char, n)
-      add('{"c":%d,"f":%d}', n.char, n.font)
+      add('{"c":%d,"f":%d%s}', n.char, n.font, hyphen(n) and ',"h":1' or '') -- in words of several lines
     elseif i == HLIST then add('{"t":"hb","l":%s}', list(n.head, style))
     elseif i == VLIST then add('{"t":"vb","l":%s}', list(n.head, style))
     elseif i == GLUE then add('{"t":"sp","s":%d,"w":%d}', n.subtype, n.width)
@@ -557,19 +571,24 @@ function list(n, style)
   return '[' .. table.concat(t, ',') .. ']'
 end
 
--- gives the signs of a formula another moment
-local function move(n, from, to)
+-- gives the signs of a formula another moment. They have several where a command
+-- between them set a box to measure it, as \hat does
+local SIGNS = { [ACCENT] = { 'accent', 'bot_accent' }, [RADICAL] = { 'left' }, [FRACTION] = { 'left', 'right' }, [FENCE] = { 'delim' } }
+local PARTS = { [NOAD] = { 'nucleus', 'sup', 'sub' }, [ACCENT] = { 'nucleus', 'sup', 'sub' }, [RADICAL] = { 'nucleus', 'sup', 'sub' }, [FRACTION] = { 'num', 'denom' } }
+local function move(n, around, to)
+  local function one(x)
+    local m = has(x, MOMENT)
+    if m and m < to and inside[m] == around then node.set_attribute(x, MOMENT, to) end
+  end
   while n do
-    if node.get_attribute(n, MOMENT) == from then node.set_attribute(n, MOMENT, to) end
-    if n.id == NOAD or n.id == ACCENT or n.id == RADICAL then
-      for _, f in ipairs { n.nucleus or false, n.sup or false, n.sub or false } do
-        if f then
-          if node.get_attribute(f, MOMENT) == from then node.set_attribute(f, MOMENT, to) end
-          if f.id == SUBMLIST then move(f.head, from, to) end
-        end
+    one(n)
+    for _, key in ipairs(SIGNS[n.id] or {}) do if n[key] then one(n[key]) end end
+    for _, key in ipairs(PARTS[n.id] or {}) do
+      local f = n[key]
+      if f then
+        one(f)
+        if f.id == SUBMLIST then move(f.head, around, to) end
       end
-    elseif n.id == FRACTION then
-      for _, f in ipairs { n.num or false, n.denom or false } do if f and f.id == SUBMLIST then move(f.head, from, to) end end
     end
     n = n.next
   end
@@ -583,11 +602,11 @@ luatexbase.add_to_callback('pre_mlist_to_hlist_filter', function(head, style)
   if not ok then texio.write_nl('aldine: ' .. tostring(s)) return true end
   if not id or tex.nest.ptr > depth[id] then
     -- \everymath was set to something else, as \text does: known only now
-    local before = moment
+    local around = inside[moment]
     event 'M'
     id = moment
     open[#open + 1] = id
-    move(head, before, id)
+    move(head, around, id)
     event 'm'
     late[moment] = id
   elseif late[moment] then
@@ -600,19 +619,6 @@ end, 'aldine formulas', 1)
 -- ---- pages ----
 local effective = node.effective_glue
 local PAINTS = { f = true, F = true, ['f*'] = true, B = true, ['B*'] = true, b = true, ['b*'] = true, S = true, s = true, sh = true, n = true }
-
-local function hyphen(n)
-  if n.char ~= 45 and n.char ~= 127 and n.char ~= 173 and n.char ~= 0x2010 then return false end
-  -- put there by the line break: last of its line, beside a break that is not one after a written hyphen
-  local found = n.prev and n.prev.id == DISC and n.prev.subtype ~= 2
-  local q = n.next
-  while q do
-    if q.id == GLYPH or q.id == HLIST then return false end
-    if q.id == DISC then if q.subtype == 2 then return false end found = true end
-    q = q.next
-  end
-  return found
-end
 
 -- HarfBuzz turns some characters into some glyphs. The first glyph has their
 -- text, the others '+'; nothing where a glyph is what the font says of it.

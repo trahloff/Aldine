@@ -1,5 +1,13 @@
 aldine-marks 1
 N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/revtex/revtex4-2.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/revtex/aps4-2.rtx
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/revtex/aps10pt4-2.rtx
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/textcase/textcase.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/url/url.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/natbib/natbib.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/revtex/revsymb4-2.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
 E 1 V 0 1 2 16 0 document
 E 2 X 0 1 2 0 0 lang english
 E 3 X 0 1 6 0 0 T

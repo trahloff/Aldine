@@ -1,0 +1,39 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage{amsmath,amssymb,tikz-cd}
+\usetikzlibrary{babel}
+\begin{document}
+\title{Der Garten in Formeln}
+\author{Eine Gärtnerin}
+\maketitle
+\section*{Abstract}
+In this paper we count the leaves of a hedge, and we show that the number of leaves $n \leq 40$ does not depend on the wall.
+\section{Die Hecke}
+Die Hecke wächst an der Mauer, und ihre Höhe ist $x^2 + y^3 = z^n$ mit einer Zahl $a_{ij}$ für jedes Beet. Für jeden Zweig gilt
+\[ \sum_{i=1}^{n} a_i \leq \int_0^\infty f(t) \, dt = \frac{a+b}{c}, \]
+und die Zahl der Blätter ist kleiner als die der Zweige, wenn
+\[ f(x) = \begin{cases} 1 & \text{falls } x > 0, \\ -\frac{1}{2} & \text{sonst} \end{cases} \]
+ist. Hier steht $\binom{n+1}{k}$ für die Auswahl der Beete und $n_{\text{hat}}$ für das, was der Garten hat.
+\section{Der Brunnen}
+Das Wasser im Brunnen steigt nicht über den Rand, denn es gilt
+\[ \lim_{n \to \infty} x_n = \max_{x \in \mathbb{R}^n} \log \lVert x \rVert - 1{,}5, \]
+und der Brunnen ist an der Mauer mit der Matrix
+\[ M = \begin{pmatrix} a & b \\ c & d \end{pmatrix} \]
+verbunden. Wir schreiben $X \sim \mathcal{N}(\mu, \sigma^2)$ für den Regen, der auf die Hecke fällt.
+\section{Der Weg}
+Der Weg führt von der Hecke zum Brunnen. Das Bild zeigt ihn mit den Orten der Bäume:
+\[ \begin{tikzcd} A \arrow[r, "f"] \arrow[d, hook, dashed] & B \\ C & D \arrow[l, equal] \end{tikzcd} \]
+Es gilt $\forall \varepsilon > 0 \; \exists \delta > 0$, und es ist $\sqrt{x^2+1} \neq \mathbf{v}^\top \mathbf{A} \mathbf{v}$ auf dem Weg.
+\section{Das Bild}
+In der Abbildung ist zu sehen, was der Garten hat.
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\draw (0,0) rectangle (4,1); \node at (2,0.5) {was er hat};
+\draw (5,0) rectangle (9,1); \node at (7,0.5) {der Rest: $K$};
+\draw (0,-2) circle (0.4); \node at (3,-2) {kein Haus};
+\end{tikzpicture}
+\caption{Was der Garten hat und was nicht}
+\end{figure}
+\end{document}

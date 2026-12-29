@@ -17,6 +17,7 @@ const { byScript } = require('./passages.js');
 const { Targets } = require('./targets.js');
 const { isText, isInline: standsInLine, piecesOf, textPieces, firstText, textOf, each, find } = require('./elements.js');
 const { maxOf, minOf } = require('./lists.js');
+const { PAGE, pageWords } = require('./tongue.js');
 
 const MAX_BYTES = 80 * 1024 * 1024;
 /** What is wider than this many letters' height may not fit a phone: it scrolls by itself, and the keyboard reaches it. */
@@ -66,7 +67,9 @@ class Page {
   /** `made`: what tag() returns for it; `pictures`: figure -> picture. */
   constructor({ doc, title, language, source, pdf, pages }, pictures) {
     Object.assign(this, { doc, title, language, pictures });
-    this.english = language.startsWith('en') ? '' : ' lang="en"';
+    this.says = pageWords(language);
+    this.isTold = this.says !== PAGE;
+    this.english = this.isTold || language.startsWith('en') ? '' : ' lang="en"';
     this.targets = new Targets(pdf, pages, doc);
     this.styles = new Map();
     this.ids = new Map();
@@ -112,7 +115,9 @@ class Page {
   idAttribute(x) { return this.ids.has(x) ? ` id="${this.ids.get(x)}"` : ''; }
   languageAttribute(x) { return this.blockLanguages.has(x) ? languageAttribute(this.blockLanguages.get(x)) : ''; }
   /** For words of this page itself in a block. */
-  englishIn(x) { return this.blockLanguages.has(x) ? ' lang="en"' : this.english; }
+  ownIn(x) { return this.blockLanguages.has(x) ? this.isTold ? languageAttribute(this.language) : ' lang="en"' : this.english; }
+  /** For the words of formulas and drawings, where they are not in the language around them. */
+  wordsAttribute(x) { return x.language && x.language.slice(0, 2) !== this.language.slice(0, 2) ? languageAttribute(x.language) : ''; }
 
   resolveLinks() {
     // the address a note begins with takes its number into the link
@@ -249,7 +254,7 @@ class Page {
         case 'Link': html += this.link(x, state); break;
         case 'Code': html += this.blank(x, state) + `<code>${this.inline(x.kids, { ...state, begun: false, code: true })}</code>`; break;
         case 'Span':
-          if (x.alt) { html += `${state.begun ? ' ' : ''}<span class="desc">${text(x.alt)}</span>`; state.begun = true; state.space = false; } else html += this.inline(x.kids, state);
+          if (x.alt) { html += `${state.begun ? ' ' : ''}<span class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</span>`; state.begun = true; state.space = false; } else html += this.inline(x.kids, state);
           break;
         default: html += this.inline(x.kids, state);
       }
@@ -265,6 +270,9 @@ class Page {
     return text(names.join(' '));
   }
 
+  /** For the name nameOf() gives. */
+  namesAttribute(x) { const other = find([x], (y) => y.role === 'Formula' && this.wordsAttribute(y)); return other ? this.wordsAttribute(other) : ''; }
+
   link(x, state) {
     // a note's mark has its own link, with the way back
     if (!x.to || state.linked || find(x.kids, (y) => y.role === 'Reference')) return this.inline(x.kids, state);
@@ -273,7 +281,7 @@ class Page {
     if (!inner) return blank;
     const { address, element: to } = x.to;
     const words = this.nameOf(x, inner);
-    const name = words && ` aria-label="${words}"`;
+    const name = words && `${this.namesAttribute(x)} aria-label="${words}"`;
     if (address) return `${blank}<a href="${escape(address)}" rel="noopener noreferrer"${name}>${inner}</a>`;
     return `${blank}<a href="#${this.idOf(to)}"${x.id ? ` id="${x.id}"` : ''}${name}>${inner}</a>`;
   }
@@ -285,7 +293,7 @@ class Page {
     const id = this.idOf(x, 'mark');
     this.note(x.note);
     const mark = /^<sup>/.test(inner) ? inner : `<sup>${inner}</sup>`;
-    return `${blank}<a href="#${this.idOf(x.note, 'note')}" id="${id}" role="doc-noteref"${this.english && ' lang="en"'} aria-label="Note ${text(textOf(x))}">${mark}</a>`;
+    return `${blank}<a href="#${this.idOf(x.note, 'note')}" id="${id}" role="doc-noteref"${this.isTold && this.blockLanguages.size ? languageAttribute(this.language) : this.english} aria-label="${this.says.note} ${text(textOf(x))}">${mark}</a>`;
   }
 
   note(x) {
@@ -315,12 +323,12 @@ class Page {
   formulaAlone(x) {
     const spoken = text(x.alt);
     if (!x.tree && this.pictures.has(x)) return `<span class="eq"${this.idAttribute(x)}>${this.figure(x, false)}</span>`;
-    if (!x.tree) return `<span role="math"${this.idAttribute(x)} aria-label="${spoken}">${this.inline(x.kids, { begun: false })}</span>`;
-    const show = (tree) => clean(pageMath(tree, x.display, ` alttext="${spoken}"`));
-    if (!x.display) return this.breadth(piecesOf(x)) > NARROW ? `<span class="wide" role="group" tabindex="0"${this.english} aria-label="Formula">${show(x.tree)}</span>` : show(x.tree);
+    if (!x.tree) return `<span role="math"${this.idAttribute(x)}${this.wordsAttribute(x)} aria-label="${spoken}">${this.inline(x.kids, { begun: false })}</span>`;
+    const show = (tree) => clean(pageMath(tree, x.display, `${this.wordsAttribute(x)} alttext="${spoken}"`));
+    if (!x.display) return this.breadth(piecesOf(x)) > NARROW ? `<span class="wide" role="group" tabindex="0"${this.english} aria-label="${this.says.formula}">${show(x.tree)}</span>` : show(x.tree);
     const [tree, number] = numberApart(x.tree);
     const math = show(tree).replace(/^(<math[^>]*>(?:<mrow>)?<mtable)(?=[ >])/, `$1 class="lines${hasSignColumn(tree) ? ' signs' : ''}"`);
-    const wide = this.breadth(number ? this.withoutNumber(piecesOf(x), number) : piecesOf(x)) > NARROW ? ` role="group" tabindex="0"${this.english} aria-label="Formula${number ? ` ${number}` : ''}"` : '';
+    const wide = this.breadth(number ? this.withoutNumber(piecesOf(x), number) : piecesOf(x)) > NARROW ? ` role="group" tabindex="0"${this.english} aria-label="${this.says.formula}${number ? ` ${number}` : ''}"` : '';
     return `<span class="eq"${this.idAttribute(x)}${wide}>${math}${number ? `<span class="no">${number}</span>` : ''}</span>`;
   }
 
@@ -341,18 +349,18 @@ class Page {
   figure(x, inText, picture = this.pictures.get(x)) {
     const alt = text(x.alt || '');
     const id = x.role === 'Figure' ? this.idAttribute(x) : '';
-    if (!picture) { this.drawn.missing++; return `<span class="desc"${id}>${alt}</span>`; }
+    if (!picture) { this.drawn.missing++; return `<span class="desc"${id}${this.wordsAttribute(x)}>${alt}</span>`; }
     this.drawn[{ 'image/svg+xml': 'svg', 'image/png': 'png', 'image/jpeg': 'jpeg' }[picture.type]]++;
     const data = typeof picture.data === 'string'
       ? `data:image/svg+xml,${picture.data.replace(/[%#<>"&]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`
       : `data:${picture.type};base64,${picture.data.toString('base64')}`;
-    return `<img${id}${inText ? ' class="in"' : ''} src="${data}" width="${Math.ceil(picture.width)}" height="${Math.ceil(picture.height)}" alt="${alt}">`;
+    return `<img${id}${inText ? ' class="in"' : ''} src="${data}" width="${Math.ceil(picture.width)}" height="${Math.ceil(picture.height)}" alt="${alt}"${this.wordsAttribute(x)}>`;
   }
 
   /** The author's description for everybody, behind a line that opens it. */
   descriptions(figures) {
     return figures.filter((x) => x.described || x.float?.descriptions.some(({ words }) => x.alt === words))
-      .map((x) => `<details class="desc"><summary${this.english}>Description of the picture</summary><p>${text(x.alt)}</p></details>`).join('');
+      .map((x) => `<details class="desc"><summary${this.english}>${this.says.description}</summary><p>${text(x.alt)}</p></details>`).join('');
   }
 
   // ---- blocks
@@ -387,7 +395,7 @@ class Page {
       case 'Sect': return x.float ? this.float(x) : this.blocks(x.kids);
       case 'Note': this.note(x); return '';
       case 'TOC': return '';
-      case 'Span': return x.alt ? `<p class="desc">${text(x.alt)}</p>` : this.blocks(x.kids);
+      case 'Span': return x.alt ? `<p class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</p>` : this.blocks(x.kids);
       default: return /^H\d$/.test(x.role) ? this.heading(x) : this.blocks(x.kids);
     }
   }
@@ -446,7 +454,7 @@ class Page {
     }
     if (!lines.length) return '';
     const long = maxOf(lines.map((l) => l.length)) > CODE_COLUMNS;
-    return `<pre${long ? ` role="group" tabindex="0"${this.english} aria-label="Code"` : ''}><code>${lines.map((l, i) => (ids.get(i) || '') + escape(l)).join('\n')}</code></pre>`;
+    return `<pre${long ? ` role="group" tabindex="0"${this.english} aria-label="${this.says.code}"` : ''}><code>${lines.map((l, i) => (ids.get(i) || '') + escape(l)).join('\n')}</code></pre>`;
   }
 
   list(x) {
@@ -481,8 +489,8 @@ class Page {
   backLinks(item) {
     const from = this.cited.get(item);
     if (!from) return '';
-    const link = (id, i) => `<a href="#${id}" aria-label="Back to citation ${i + 1} of ${from.length}">${from.length > 1 ? i + 1 : '↩'}</a>`;
-    return ` <span class="back"${this.englishIn(item)}>${from.length > 1 ? '<span aria-hidden="true">↩</span> ' : ''}${from.slice(0, MAX_BACK).map(link).join(' ')}</span>`;
+    const link = (id, i) => `<a href="#${id}" aria-label="${this.says.cited(i + 1, from.length)}">${from.length > 1 ? i + 1 : '↩'}</a>`;
+    return ` <span class="back"${this.ownIn(item)}>${from.length > 1 ? '<span aria-hidden="true">↩</span> ' : ''}${from.slice(0, MAX_BACK).map(link).join(' ')}</span>`;
   }
 
   aside(x) {
@@ -557,12 +565,12 @@ class Page {
       let inner = this.inItem(cell.kids);
       // the head of a column is read with each cell, by its text
       const words = name === 'th' && this.nameOf(cell, inner);
-      if (words) inner = `<span class="words"${this.englishIn(cell)}>${words}</span>${inner.replace(/<math/g, '<math aria-hidden="true"')}`;
+      if (words) inner = `<span class="words"${this.namesAttribute(cell)}>${words}</span>${inner.replace(/<math/g, '<math aria-hidden="true"')}`;
       return `<${name}${name === 'th' ? ` scope="${cell.scope === 'Row' ? 'row' : 'col'}"` : ''}${cell.columns > 1 ? ` colspan="${cell.columns}"` : ''}${cell.rows > 1 ? ` rowspan="${cell.rows}"` : ''}${look && ` class="${look}"`}${this.languageAttribute(cell)}>${inner}</${name}>`;
     }).join('')}</tr>`;
     const head = rows.slice(0, heads).map(row).join('\n');
     const body = rows.slice(heads).map(row).join('\n');
-    const called = this.caption ? ` aria-labelledby="${this.caption}"` : `${this.english} aria-label="Table"`;
+    const called = this.caption ? ` aria-labelledby="${this.caption}"` : `${this.english} aria-label="${this.says.table}"`;
     const wide = this.breadth(piecesOf(x)) + (rows[0]?.length || 0) > NARROW;
     const summary = x.summary ? `<p class="desc">${text(x.summary)}</p>\n` : '';
     return `${summary}<div class="scroll"${this.idAttribute(x)}${wide ? ` role="group" tabindex="0"${called}` : ''}><table${this.caption ? called : ''}>${head ? `<thead>\n${head}\n</thead>\n` : ''}<tbody>\n${body}\n</tbody></table></div>`;
@@ -583,7 +591,7 @@ class Page {
       html += `<li><a href="#${this.idOf(x, 'part')}">${this.byWords(clean(textOf(x)))}</a>`;
     }
     html += '</li></ul>'.repeat(open.length);
-    return `<nav aria-labelledby="contents"><details open><summary id="contents"${this.english}>Contents</summary>${html}</details></nav>`;
+    return `<nav aria-labelledby="contents"><details open><summary id="contents"${this.english}>${this.says.contents}</summary>${html}</details></nav>`;
   }
 
   write(font) {
@@ -597,8 +605,8 @@ class Page {
     const written = [];
     // a note may hold the mark of another
     for (let i = 0; i < this.notes.length; i++) written.push(this.endNote(this.notes[i]));
-    const notes = written.length ? `<section role="doc-endnotes" aria-labelledby="notes"><h2 id="notes"${this.english}>Notes</h2>\n<ol class="labelled" role="list">\n${written.join('\n')}\n</ol></section>` : '';
-    const heading = title.element ? '' : `<h1>${text(title.text || 'Untitled')}</h1>\n`;
+    const notes = written.length ? `<section role="doc-endnotes" aria-labelledby="notes"><h2 id="notes"${this.english}>${this.says.notes}</h2>\n<ol class="labelled" role="list">\n${written.join('\n')}\n</ol></section>` : '';
+    const heading = title.element ? '' : `<h1>${text(title.text || this.says.untitled)}</h1>\n`;
     const body = `${heading}${front}\n${contents}\n<div id="text">\n${rest}\n</div>\n${notes}`;
 
     let style = fs.readFileSync(path.join(__dirname, 'web.css'), 'utf8').trim();
@@ -614,11 +622,11 @@ class Page {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'sha256-${hash}'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>${text(title.text || 'Untitled')}</title>
+<title>${text(title.text || this.says.untitled)}</title>
 <style>${style}</style>
 </head>
 <body${contents ? ' class="side"' : ''}>
-<a class="skip" href="#text"${this.english}>Skip to the text</a>
+<a class="skip" href="#text"${this.english}>${this.says.skip}</a>
 <main>
 ${body}
 </main>
@@ -631,7 +639,7 @@ ${body}
   endNote(x) {
     const label = x.kids.find((k) => k.role === 'Lbl');
     const marks = [...this.ids].filter(([r]) => r.role === 'Reference' && r.note === x).map(([, id]) => id);
-    const back = marks.map((id) => `<a href="#${id}" role="doc-backlink" aria-label="Back to the text">↩</a>`).join(' ');
+    const back = marks.map((id) => `<a href="#${id}" role="doc-backlink" aria-label="${this.says.back}">↩</a>`).join(' ');
     return `<li id="${this.idOf(x, 'note')}">${this.inItem(x.kids.filter((k) => k !== label), label ? `<span class="lbl">${this.line(label, { plain: true })}</span> ` : '')} <span class="back"${this.english}>${back}</span></li>`;
   }
 }

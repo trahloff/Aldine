@@ -6,7 +6,7 @@
  * superscript times" without one. A leading underscore in an intent stands
  * for words to be spoken as they are.
  */
-const { isBeforeSum, isRule, areErrors, isEntryOfInverse, countOf, isAdded, holdsMore, delimited, isBinomial, isLongBinomial, isFactor, goesOn, isZeroOne, barOf, isLongCount, speech, wordOf, wordInFace, upperIndex, isMisnamed, isVariant, isAlwaysBold, isOpen, isOrdinal } = require('./speech.js');
+const { isBeforeSum, isRule, areErrors, isEntryOfInverse, countOf, isAdded, holdsMore, delimited, isBinomial, binomialWords, isBrokenLine, isClosedBinomial, isFactor, goesOn, isZeroOne, barOf, isLongCount, speech, wordOf, wordInFace, upperIndex, isMisnamed, isVariant, isAlwaysBold, isOpen, isOrdinal } = require('./speech.js');
 const { takesPowers, unitOverPoint, ELEMENTS } = require('./meaning.js');
 const { DEEPEST, kept } = require('./brackets.js');
 
@@ -97,7 +97,7 @@ const withUpperLeft = (kids) => kids.flatMap((k, i) => {
   const isBefore = (n) => isUpperLeft(kids[n]) && isLettered(bodyOf(kids[n + 1])) && !(BIG.test(kids[n - 1]?.text) && kids[n].type !== 'msup');
   if (isBefore(i - 1)) {
     const before = kids[i - 1];
-    const isTranspose = before.type === 'msup' && !before.said && /^[tT]$/.test(before.script.text?.normalize('NFKC') || '');
+    const isTranspose = before.type === 'msup' && !before.said && !before.isPlaced && /^[tT]$/.test(before.script.text?.normalize('NFKC') || '');
     return [{ type: 'mmultiscripts', base: k, before: isTranspose ? { ...before, script: { ...before.script, said: 'transpose' } } : before }];
   }
   return isBefore(i) ? [] : [k];
@@ -235,7 +235,7 @@ const lastSuchThat = kept((kids) => kids.findLastIndex((k) => k.said === 'such t
 const withUnseen = (parts, isWord) => withUpperLeft(withPrices(parts)).flatMap((k, i, kids) => {
   // a bar with an index and nothing before it makes MathCAT refuse the formula
   if (SCRIPTED.has(k.type) && k.base?.type === 'mo' && /^[|∣]$/.test(k.base.text) && !k.base.said && (!i || kids[i - 1].text === '(')) k = { ...k, base: { ...k.base, said: 'vertical bar' } };
-  if (SCRIPTED.has(k.type) && highOf(k)?.upper && isBeforeSum(k, kids[i + 1])) k = { ...k, hasEnd: true };
+  if (SCRIPTED.has(k.type) && highOf(k)?.upper && isBeforeSum(k, kids[i + 1], kids[i + 2])) k = { ...k, hasEnd: true };
   const said = notBond(kids, i);
   if (k.type === 'mo' && !k.said && isJoined(kids) && /^[‖∥]$/.test(k.text)) k = { ...k, said: 'double vertical bar' };
   // {f : A → B | …}: of two signs in a set MathCAT says "such that" for both
@@ -268,7 +268,8 @@ function readAs(type, attributes, parts, reads) {
 }
 
 /** A binomial with a script: MathCAT gives the power of "n choose k to the 5" to the k, and reads one with an index as a fraction. */
-const raised = ({ kids: [open, { top, bottom }, close] }) => `<mrow intent="_(_quantity,$n,_choose,$k,_end-quantity)">${element(open)}<mfrac linethickness="0">${mark(element(delimited(top)), 'arg="n"')}${mark(element(delimited(bottom)), 'arg="k"')}</mfrac>${element(close)}</mrow>`;
+const intentOfBinomial = (x) => { const [open, choose, close] = binomialWords(x).map((w) => `_${w.replaceAll(' ', '-')}`); return isClosedBinomial(x) ? `_(${open},$n,${choose},$k,${close})` : `_($n,${choose},$k)`; };
+const raised = ({ kids, chooses, isRaised, kids: [open, { top, bottom }, close] }) => `<mrow intent="${intentOfBinomial({ kids, chooses, isRaised })}">${element(open)}<mfrac linethickness="0">${mark(element(delimited(top)), 'arg="n"')}${mark(element(delimited(bottom)), 'arg="k"')}</mfrac>${element(close)}</mrow>`;
 const isNothing = (x) => !x || (x.type === 'mrow' && !x.kids.length);
 /** The words of stars and daggers above, as the marks of significance: ∗∗∗. */
 const marksIn = (x) => (x?.type === 'mrow' && x.kids.length > 1 && x.kids.some((k) => k.text !== ',') && x.kids.every((k, i) => /^[∗*⋆†‡§¶]$/.test(k.text) || (i && k.text === ',')) ? x.kids.filter((k) => k.text !== ',').map((k) => RAISED[k.text] || wordOf(k.text)).join(' ') : '');
@@ -316,6 +317,9 @@ const isPrimedSum = (x) => /^m(subsup|underover)$/.test(x.type) && /^[∑∏]$/.
 
 /** Something with a script that MathCAT takes for something else, with its words, or null. */
 function scripted(x) {
+  // the power of a matrix with an intent of its own: MathCAT takes the table for lines, whose cells run together
+  const held = x.base?.type === 'mrow' && x.base.kids.filter((k) => k.type !== 'mspace');
+  if (held?.length === 3 && held[1].type === 'mtable' && !held[1].lines && /^[([]$/.test(signIn(held[0]) || '')) held[1].isMatrix = true;
   const bar = x.type === 'msubsup' && barOf(x);
   if (bar === 'at' || bar === 'on' || bar === 'power') {
     // behind a plain | MathCAT has its own words for both scripts, whatever the intent
@@ -617,9 +621,9 @@ function plainElement(x) {
   const intent = said || (type === 'mi' && x.upright && x.text === 'Ω') || isMisnamed(x) || isVariant(x.text) || isAlwaysBold(x.text || '') || /^[\p{L}∂∇]\p{M}+$/u.test(x.text || '') ? ` intent="${literal(said || wordOf(x.text))}"`
     // behind a slash MathCAT would leave µm as it is
     : type === 'mi' && x.upright && /^µ\p{L}/u.test(x.text) ? ' intent=":unit"' : '';
-  if (isBinomial(x) && (x.isRaised || isLongBinomial(x))) return raised(x);
+  if (isBinomial(x) && (isClosedBinomial(x) || x.chooses)) return raised(x);
   if (type === 'msup' && barred(x.base) && !scripted(x)) return `<msup>${barred(x.base)}${element(x.script)}</msup>`;
-  if (/^msu(b|p|bsup)$/.test(type) && isBinomial(x.base)) return `<${type}>${raised(x.base)}${[x.low, x.high, x.script].filter(Boolean).map(element).join('')}</${type}>`;
+  if (/^msu(b|p|bsup)$/.test(type) && isBinomial(x.base)) return `<${type}>${raised({ ...x.base, isRaised: true })}${[x.low, x.high, x.script].filter(Boolean).map(element).join('')}</${type}>`;
   switch (type) {
     // a single letter is italic by itself
     // MathCAT loses what follows the name of this operation in a row with a sign nobody sees
@@ -633,7 +637,7 @@ function plainElement(x) {
     case 'mrow': if (x.named) return readAs('mrow', '', { o: element(x.kids[0]), x: element({ type, kids: x.kids.slice(1, -1) }), c: element(x.kids.at(-1)) }, [x.named, 'x', ...(x.hasEnd || holdsMore(x) ? [`end ${x.named}`] : [])]); return inRow(x);
     case 'mfrac':
       // two things over each other without a line are no fraction
-      if (!x.bar && !x.isChosen) return isNothing(x.top) || (x.top.type === 'mrow' ? x.top.kids : [x.top]).every((k) => k.type === 'mspace' || (k.type === 'mtext' && !k.text.trim())) ? readAs('mfrac', ' linethickness="0"', { t: element(x.top), b: heard(x.bottom) }, ['above', 'b']) : readAs('mfrac', ' linethickness="0"', { t: heard(x.top), b: heard(x.bottom) }, ['t', 'above', 'b']);
+      if (!x.bar && !x.isChosen) return isNothing(x.top) || (x.top.type === 'mrow' ? x.top.kids : [x.top]).every((k) => k.type === 'mspace' || (k.type === 'mtext' && !k.text.trim())) ? readAs('mfrac', ' linethickness="0"', { t: element(x.top), b: heard(x.bottom) }, ['above', 'b']) : readAs('mfrac', ' linethickness="0"', { t: heard(x.top), b: heard(x.bottom) }, isBrokenLine(x) ? ['t', 'b'] : ['t', 'above', 'b']);
       if (isRule(x)) return readAs('mfrac', '', { t: element(x.top), b: element(x.bottom) }, ['the rule', isNothing(x.top) ? 'without premise' : 't', 'gives', 'b', 'end rule']);
       if (x.hasEnd && x.bar) return readAs('mfrac', '', { t: element(x.top), b: element(x.bottom) }, ['the fraction', 't', 'over', 'b', 'end fraction']); return `<mfrac${x.bar ? '' : ' linethickness="0"'}>${barred(x.top) || element(x.top)}${element(x.bottom)}</mfrac>`;
     case 'menclose': {
@@ -642,11 +646,13 @@ function plainElement(x) {
       return x.to ? readAs('msup', '', { b: crossed, t: element(x.to) }, ['b', 'becomes', 't']) : crossed;
     }
     case 'msqrt': return `<msqrt>${element(x.base)}</msqrt>`;
-    case 'mtable': return `<mtable${x.lines ? ' intent=":lines"' : ''}>${x.rows.map((r) => `<mtr>${r.map((c) => `<mtd>${c ? element(c) : ''}</mtd>`).join('')}</mtr>`).join('')}</mtable>`;
+    case 'mtable': return `<mtable${x.lines ? ' intent=":lines"' : x.isMatrix ? ' intent=":matrix"' : ''}>${x.rows.map((r) => `<mtr>${r.map((c) => `<mtd>${c ? element(c) : ''}</mtd>`).join('')}</mtr>`).join('')}</mtable>`;
     case 'msub': return scripted(x) || `<msub>${heard(x.base)}${heard(x.script)}</msub>`;
     case 'msup':
       if (isNablaSquared(x)) return `<mrow intent="_nabla-squared"><msup><mo>∇</mo><mn>2</mn></msup></mrow>`;
       if (/^[′″‴]$/.test(x.script.text || '') && signIn(x.base?.kids?.[0]) === '[') return readAs('msup', '', { b: element(x.base), s: element(x.script) }, ['b', wordOf(x.script.text)]);
+      // h(p)′ and h(p′) differ by their brackets, of which MathCAT says none around one letter
+      if (/^[′″‴]$/.test(x.script.text || '') && x.base?.kids?.length === 3 && signIn(x.base.kids[0]) === '(' && signIn(x.base.kids[2]) === ')' && isLetter(x.base.kids[1])) return `<msup>${element({ ...x.base, kids: x.base.kids.with(0, { ...x.base.kids[0], plainly: true }) })}${element(x.script)}</msup>`;
       return scripted(x) || `<msup>${isUncertainty(x.base) ? heard(x.base) : element(x.base)}${element(x.script)}</msup>`;
     case 'msubsup': return scripted(x) || `<msubsup>${heard(x.base)}${heard(x.low)}${element(x.high)}</msubsup>`;
     case 'mmultiscripts': {
@@ -682,10 +688,11 @@ const whole = (x) => (unitOverPoint(x) ? `<mrow intent="${literal(speech(x))}">$
  * table, which nobody hears, it does not guess.
  */
 const endsInTable = (x) => (x?.type === 'mrow' ? endsInTable(x.kids.at(-1)) : x?.type === 'mtable');
+const isNumberOnly = (x) => !!x.number || (x.type === 'mrow' && x.kids.length > 0 && x.kids.every((k) => k.type === 'mspace' || isNumberOnly(k)));
 /** A formula whose full stop is the sentence's: MathCAT says "dot" for it, as for a derivative. */
 const withoutStop = (x) => {
   if (x?.type === 'mo' && x.text === '.') return { type: 'mo', text: '.', isStop: true };
-  if (x?.type === 'mtable' && x.lines) return { ...x, rows: x.rows.map((r) => { const n = r.findLastIndex(Boolean); return n < 0 ? r : r.with(n, withoutStop(r[n])); }) };
+  if (x?.type === 'mtable' && x.lines) return { ...x, rows: x.rows.map((r) => { const n = r.findLastIndex((c) => c && !isNumberOnly(c)); return n < 0 ? r : r.with(n, withoutStop(r[n])); }) };
   if (x?.type !== 'mrow' || x.fenced || x.kids.length < 2 && x.kids[0]?.type !== 'mrow' && x.kids[0]?.type !== 'mtable') return x;
   const n = x.kids.findLastIndex((k) => k.type !== 'mspace' && !k.number);
   return n < 1 && x.kids[n]?.type === 'mo' || n < 0 ? x : { ...x, kids: x.kids.with(n, withoutStop(x.kids[n])) };

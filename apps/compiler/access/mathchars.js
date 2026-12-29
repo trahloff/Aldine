@@ -125,7 +125,9 @@ function unicodeChar(text, font = '') {
   const letter = GREEK_ORDER[p - 0x1d6e2]?.trim() || text.normalize('NFKC');
   // math italic is what a letter is in a formula by itself
   if (text === 'ℎ' || (p >= 0x1d434 && p < 0x1d468) || (p >= 0x1d6e2 && p < 0x1d71c)) return { text: letter, face: 'it' };
-  const face = /bold/i.test(font) && !/math/i.test(font) ? (/italic|oblique/i.test(font) ? 'bi' : 'bf') : 'rm';
+  // Libertine, the font of acmart, has a letter for it: LinLibertineOB
+  const isBold = /bold|^lin(libertine|biolinum)o[bz]/i.test(font) && !/math/i.test(font);
+  const face = isBold ? (/italic|oblique|^lin\w+i$/i.test(font) ? 'bi' : 'bf') : 'rm';
   const bold = face !== 'rm' && inAlphabet(text, face);
   return bold && bold !== text ? { text: bold, face } : { text: SAME[text] || text.replace(/[\ufe00-\ufe0f]/g, ''), face: 'rm' };
 }

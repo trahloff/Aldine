@@ -168,7 +168,7 @@ function isLikeAWord(word) {
 const NAMES_OF_THINGS = /^(src|dst|tgt|ref|img|obs|env|est|avg|pos|neg|enc|dec|emb|cls|seg|val|idx|len|num|tok|ctx)$/;
 const SHORT_NAMES = /^(old|new|off|out|cut|src|dst|tgt|ref|img|obs|env|est|avg|pos|neg|gen|enc|dec|emb|rec|reg|cls|seg|det|adv|cur|pre|acc|val)$/;
 /** The usual short names an index spells even when the paper's prose never writes them out: max, opt, eff and their like. in/out count only inside \text or \mathrm. */
-const INDEX_WORDS = /^(max|min|opt|ref|eff|tot|avg|loc|obs|pred|init|train|test|src|tgt)$/;
+const INDEX_WORDS = /^(max|min|opt|ref|eff|tot|avg|loc|obs|pred|init|train|test|src|tgt|net|app|ext|crit|total|norm|mean|exp|err|const)$/;
 
 class Source {
   /** `dir`: the project; `rootFile`: the main file in it; `files`: the record's, whose paths count from `runIn`, the folder TeX ran in. */
@@ -235,7 +235,7 @@ class Source {
     return this.lists;
   }
 
-  /** Whether a package or class is there: by the files TeX has read, of which LuaTeX's notes name few, or as the author asks for it. */
+  /** Whether a package or class is there: by the files TeX has read, or as the author asks for it. */
   uses(name) {
     this.used ??= new Map();
     if (!this.used.has(name)) {
@@ -295,15 +295,17 @@ class Source {
 
   /** The decimals typed with a comma and no braces, 14,2135: none unless there are three, and far more than with a point; the pairs in brackets are lists. */
   decimals() {
-    const parts = [...this.partsInFormulas(false)].join('\n').replace(/[([{]\s*-?\d+(?:,\d+)+\s*[)\]}]/g, ' ');
+    const parts = [...this.partsInFormulas(false)].join('\n').replace(/[([{]\s*-?\d+(?:,\d+)+\s*[)\]}]/g, ' ').replace(/_\s*\{[^{}]*\}/g, ' ');
     const found = [...parts.matchAll(/(?<![\d,.}])\d+,\d+(?![\d.]|\s*,\s*\d)/g)].map((m) => m[0]);
     return new Set(found.length > 2 && found.length > 3 * (parts.match(/(?<![\d.])\d+\.\d/g) || []).length ? found : []);
   }
 
-  /** Whether the paper types a comma for the decimal point: 0{,}084 or 2{,}5 somewhere, and neither 0.5 nor 1{,}250{,}000. */
+  /** Whether the paper types a comma for the decimal point: 0{,}084 or 2{,}5, and hardly ever 0.5 or 1{,}250{,}000. */
   hasDecimalComma() {
     const parts = [...this.partsInFormulas(false)].join('\n');
-    return /(?<![\d,.}])(?:0\{,\}\d|\d+\{,\}\d{1,2}(?!\d|\{,\}))/.test(parts) && !/(?<![\d.])0\.\d|\d\{,\}\d{3}\{,\}\d{3}/.test(parts);
+    const count = (is) => (parts.match(is) || []).length;
+    const commas = count(/(?<![\d,.}])(?:0\{,\}\d|\d+\{,\}\d{1,2}(?!\d|\{,\}))/g);
+    return commas > 0 && 10 * count(/(?<![\d.])0\.\d|\d\{,\}\d{3}\{,\}\d{3}/g) <= commas;
   }
 
   /** The runs of letters typed in any formula or definition of the paper: all that is known of a formula in an argument, whose place TeX gives as the argument's end. */
@@ -340,7 +342,7 @@ class Source {
         for (let i = m.index + m[0].length; i < end && depth > 0; i++) {
           if ('([{'.includes(part[i])) depth++;
           else if (')]}'.includes(part[i])) depth--;
-          else if (part[i] === ',' && depth === 1) { this.functions.add(m[1]); break; }
+          else if (part[i] === ',' && depth === 1) { if (!/^[a-z][A-Z]+$/.test(m[1])) this.functions.add(m[1]); break; }
         }
       }
     }
@@ -448,7 +450,7 @@ class Source {
 
   /** The words of the author's files with their capitals. */
   wordsAsTyped() {
-    if (!this.typedWords) this.typedWords = new Set(this.own().flatMap((file) => this.lines(file).map(withoutComment).join('\n').replace(/\$[^$]*\$/g, ' ').match(/(?<![A-Za-z\\{])[a-z]+[A-Z][A-Za-z]*/g) || []));
+    if (!this.typedWords) this.typedWords = new Set(this.own().flatMap((file) => this.lines(file).map(withoutComment).join('\n').replace(/\$\$[\s\S]*?\$\$|\$[^$]*\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\\begin\s*\{(equation|eqnarray|align|alignat|flalign|gather|multline|displaymath|math)\*?\}[\s\S]*?\\end\s*\{\1\*?\}/g, ' ').match(/(?<![A-Za-z\\{])[a-z]+[A-Z][A-Za-z]*/g) || []));
     return this.typedWords;
   }
 
@@ -512,6 +514,13 @@ class Source {
     return false;
   }
 
+  /** The words an author types with blanks in one argument of a formula, \mathit{Number of loads}: Map of them without the blanks, as TeX sets them, to them. */
+  phrasesInFormulas() {
+    const text = this.own().map((file) => this.lines(file).map(withoutComment).join('\n')).join('\n');
+    const found = [...text.matchAll(/\\(?:math(?:it|rm|sf|bf|tt|normal)|operatorname\*?)\s*\{\s*([A-Za-z]+(?:\s+[A-Za-z]+)+)\s*\}/g)].map((m) => m[1].split(/\s+/));
+    return new Map(found.filter((words) => words.some((w) => w.length > 2) && words.every((w) => w.length > 1 || w === 'a')).map((words) => [words.join(''), words.join(' ')]));
+  }
+
   /** The files the author wrote. */
   own() {
     return this.files.map((_, i) => i).filter((i) => i && !GENERATED.test(this.files[i]) && this.lines(i).length);
@@ -553,6 +562,34 @@ class Source {
     const start = Math.max(0, from.column - 1);
     if (from.line === to.line) return L[from.line].slice(start, to.column);
     return [L[from.line].slice(start), ...L.slice(from.line + 1, to.line), L[to.line]?.slice(0, to.column) || ''].join('\n');
+  }
+
+  /**
+   * What stands in an environment, from the event of its begin to that of its
+   * end. LuaTeX and XeTeX tell only the line of the end, and of the begin
+   * where a macro holds it: then by \begin{name} and its \end; '' where the
+   * first line has several.
+   */
+  inEnvironment(from, to, name) {
+    if (to.column) return this.between(from, to);
+    const L = this.lines(from.file);
+    if (from.file !== to.file || !L[from.line]) return '';
+    // the place of a begin is behind its name
+    const text = [L[from.line].slice(from.column || 0), ...L.slice(from.line + 1, to.line + 1)].map(withoutComment).join('\n');
+    const marks = [...text.matchAll(/\\(begin|end)\s*\{([^{}]*)\}/g)].filter((m) => m[2].trim() === name);
+    let at = 0;
+    let depth = 1;
+    if (!from.column) {
+      const first = marks.filter((m) => m[1] === 'begin' && !text.slice(0, m.index).includes('\n'));
+      if (first.length !== 1) return '';
+      at = first[0].index + first[0][0].length;
+    }
+    for (const m of marks) {
+      if (m.index < at) continue;
+      depth += m[1] === 'begin' ? 1 : -1;
+      if (!depth) return text.slice(at, m.index + m[0].length);
+    }
+    return '';
   }
 
   /**

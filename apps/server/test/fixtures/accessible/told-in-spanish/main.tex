@@ -1,0 +1,39 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath,amssymb,tikz-cd}
+\usetikzlibrary{babel}
+\begin{document}
+\title{El jardín en fórmulas}
+\author{Una jardinera}
+\maketitle
+\section*{Abstract}
+In this paper we count the leaves of a hedge, and we show that the number of leaves $n \leq 40$ does not depend on the wall.
+\section{El seto}
+El seto crece junto al muro, y su altura es $x^2 + y^3 = z^n$ con un número $a_{ij}$ para cada cama. Para cada rama se tiene
+\[ \sum_{i=1}^{n} a_i \leq \int_0^\infty f(t) \, dt = \frac{a+b}{c}, \]
+y el número de las hojas es menor que el de las ramas, si
+\[ f(x) = \begin{cases} 1 & \text{si } x > 0, \\ -\frac{1}{2} & \text{en otro caso} \end{cases} \]
+es cierto. Aquí $\binom{n+1}{k}$ es la elección de las camas y $n_{\text{par}}$ es lo que el jardín da por cada par de días.
+\section{El pozo}
+El agua del pozo no sube por encima del borde, porque se tiene
+\[ \lim_{n \to \infty} x_n = \max_{x \in \mathbb{R}^n} \log \lVert x \rVert - 1{,}5, \]
+y el pozo está en el muro con la matriz
+\[ M = \begin{pmatrix} a & b \\ c & d \end{pmatrix} \]
+que ya hemos visto. Escribimos $X \sim \mathcal{N}(\mu, \sigma^2)$ para la lluvia que cae sobre el seto.
+\section{El camino}
+El camino va del seto al pozo. El diagrama lo muestra con los lugares de los árboles:
+\[ \begin{tikzcd} A \arrow[r, "f"] \arrow[d, hook, dashed] & B \\ C & D \arrow[l, equal] \end{tikzcd} \]
+Se tiene $\forall \varepsilon > 0 \; \exists \delta > 0$, y $\sqrt{x^2+1} \neq \mathbf{v}^\top \mathbf{A} \mathbf{v}$ es cierto en el camino.
+\section{El dibujo}
+El dibujo muestra lo que da el jardín cada par de días.
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\draw (0,0) rectangle (4,1); \node at (2,0.5) {cada par de hojas};
+\draw (5,0) rectangle (9,1); \node at (7,0.5) {el resto: $K$};
+\draw (0,-2) circle (0.4); \node at (3,-2) {no hay casa};
+\end{tikzpicture}
+\caption{Lo que da el jardín y lo que no}
+\end{figure}
+\end{document}

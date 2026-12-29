@@ -1,0 +1,39 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{amsmath,amssymb,tikz-cd}
+\usetikzlibrary{babel}
+\begin{document}
+\title{Il giardino in formule}
+\author{Una giardiniera}
+\maketitle
+\section*{Abstract}
+In this paper we count the leaves of a hedge, and we show that the number of leaves $n \leq 40$ does not depend on the wall.
+\section{La siepe}
+La siepe cresce lungo il muro, e la sua altezza è $x^2 + y^3 = z^n$ con un numero $a_{ij}$ per ogni aiuola. Per ogni ramo si ha
+\[ \sum_{i=1}^{n} a_i \leq \int_0^\infty f(t) \, dt = \frac{a+b}{c}, \]
+e il numero delle foglie è minore di quello dei rami, se
+\[ f(x) = \begin{cases} 1 & \text{se } x > 0, \\ -\frac{1}{2} & \text{altrimenti} \end{cases} \]
+è vero. Qui $\binom{n+1}{k}$ è la scelta delle aiuole e $n_{\text{per}}$ è quello che il giardino dà per ogni giorno.
+\section{Il pozzo}
+L'acqua del pozzo non sale sopra il bordo, perché si ha
+\[ \lim_{n \to \infty} x_n = \max_{x \in \mathbb{R}^n} \log \lVert x \rVert - 1{,}5, \]
+e il pozzo è nel muro con la matrice
+\[ M = \begin{pmatrix} a & b \\ c & d \end{pmatrix} \]
+che abbiamo già visto. Scriviamo $X \sim \mathcal{N}(\mu, \sigma^2)$ per la pioggia che cade sulla siepe.
+\section{Il sentiero}
+Il sentiero va dalla siepe al pozzo. Il diagramma lo mostra con i luoghi degli alberi:
+\[ \begin{tikzcd} A \arrow[r, "f"] \arrow[d, hook, dashed] & B \\ C & D \arrow[l, equal] \end{tikzcd} \]
+Si ha $\forall \varepsilon > 0 \; \exists \delta > 0$, e $\sqrt{x^2+1} \neq \mathbf{v}^\top \mathbf{A} \mathbf{v}$ è vero sul sentiero.
+\section{Il disegno}
+Il disegno mostra quello che il giardino dà per ogni giorno.
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\draw (0,0) rectangle (4,1); \node at (2,0.5) {foglie per ramo};
+\draw (5,0) rectangle (9,1); \node at (7,0.5) {il resto: $K$};
+\draw (0,-2) circle (0.4); \node at (3,-2) {senza casa};
+\end{tikzpicture}
+\caption{Quello che il giardino dà e quello che non dà}
+\end{figure}
+\end{document}

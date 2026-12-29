@@ -1,0 +1,1295 @@
+%PDF-1.7
+%ÌÕÁÔÅØĞÄÆ
+8 0 obj
+<< /Type /Metadata /Subtype /XML  /Length 63876 >>      
+stream
+<?xpacket begin="ï»¿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about=""
+                     xmlns:pdf="http://ns.adobe.com/pdf/1.3/"
+                     xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/"
+                     xmlns:dc="http://purl.org/dc/elements/1.1/"
+                     xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+                     xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+                     xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"
+                     xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#"
+                     xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"
+                     xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/"
+                     xmlns:pdfx="http://ns.adobe.com/pdfx/1.3/"
+                     xmlns:prism="http://prismstandard.org/namespaces/basic/3.0/"
+                     xmlns:jav="http://www.niso.org/schemas/jav/1.0/"
+                     xmlns:xmpTPg="http://ns.adobe.com/xap/1.0/t/pg/"
+                     xmlns:stFnt="http://ns.adobe.com/xap/1.0/sType/Font#"
+                     xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/"
+                     xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/"
+                     xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#"
+                     xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#"
+                     xmlns:pdfaType="http://www.aiim.org/pdfa/ns/type#"
+                     xmlns:pdfaField="http://www.aiim.org/pdfa/ns/field#">
+      <pdfaExtension:schemas>
+        <rdf:Bag>
+          <rdf:li rdf:parseType="Resource">
+            <pdfaSchema:schema>Adobe PDF Schema</pdfaSchema:schema>
+            <pdfaSchema:prefix>pdf</pdfaSchema:prefix>
+            <pdfaSchema:namespaceURI>http://ns.adobe.com/pdf/1.3/</pdfaSchema:namespaceURI>
+            <pdfaSchema:property>
+              <rdf:Seq>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>Trapped</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>Indication if the document has been modified to include trapping information</pdfaProperty:description>
+                </rdf:li>
+              </rdf:Seq>
+            </pdfaSchema:property>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <pdfaSchema:schema>XMP Media Management Schema</pdfaSchema:schema>
+            <pdfaSchema:prefix>xmpMM</pdfaSchema:prefix>
+            <pdfaSchema:namespaceURI>http://ns.adobe.com/xap/1.0/mm/</pdfaSchema:namespaceURI>
+            <pdfaSchema:property>
+              <rdf:Seq>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>DocumentID</pdfaProperty:name>
+                  <pdfaProperty:valueType>URI</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>UUID based identifier for all versions and renditions of a document</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>InstanceID</pdfaProperty:name>
+                  <pdfaProperty:valueType>URI</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>UUID based identifier for specific incarnation of a document</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>VersionID</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>Document version identifier</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>RenditionClass</pdfaProperty:name>
+                  <pdfaProperty:valueType>RenditionClass</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>The manner in which a document is rendered</pdfaProperty:description>
+                </rdf:li>
+              </rdf:Seq>
+            </pdfaSchema:property>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <pdfaSchema:schema>IPTC Core Schema</pdfaSchema:schema>
+            <pdfaSchema:prefix>Iptc4xmpCore</pdfaSchema:prefix>
+            <pdfaSchema:namespaceURI>http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/</pdfaSchema:namespaceURI>
+            <pdfaSchema:property>
+              <rdf:Seq>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>CreatorContactInfo</pdfaProperty:name>
+                  <pdfaProperty:valueType>ContactInfo</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Document creator's contact information</pdfaProperty:description>
+                </rdf:li>
+              </rdf:Seq>
+            </pdfaSchema:property>
+            <pdfaSchema:valueType>
+              <rdf:Seq>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaType:type>ContactInfo</pdfaType:type>
+                  <pdfaType:namespaceURI>http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/</pdfaType:namespaceURI>
+                  <pdfaType:prefix>Iptc4xmpCore</pdfaType:prefix>
+                  <pdfaType:description>Basic set of information to get in contact with a person</pdfaType:description>
+                  <pdfaType:field>
+                    <rdf:Seq>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaField:name>CiAdrCity</pdfaField:name>
+                        <pdfaField:valueType>Text</pdfaField:valueType>
+                        <pdfaField:description>Contact information city</pdfaField:description>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaField:name>CiAdrCtry</pdfaField:name>
+                        <pdfaField:valueType>Text</pdfaField:valueType>
+                        <pdfaField:description>Contact information country</pdfaField:description>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaField:name>CiAdrExtadr</pdfaField:name>
+                        <pdfaField:valueType>Text</pdfaField:valueType>
+                        <pdfaField:description>Contact information address</pdfaField:description>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaField:name>CiAdrPcode</pdfaField:name>
+                        <pdfaField:valueType>Text</pdfaField:valueType>
+                        <pdfaField:description>Contact information local postal code</pdfaField:description>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaField:name>CiAdrRegion</pdfaField:name>
+                        <pdfaField:valueType>Text</pdfaField:valueType>
+                        <pdfaField:description>Contact information regional information such as state or province</pdfaField:description>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaField:name>CiEmailWork</pdfaField:name>
+                        <pdfaField:valueType>Text</pdfaField:valueType>
+                        <pdfaField:description>Contact information email address(es)</pdfaField:description>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaField:name>CiTelWork</pdfaField:name>
+                        <pdfaField:valueType>Text</pdfaField:valueType>
+                        <pdfaField:description>Contact information telephone number(s)</pdfaField:description>
+                      </rdf:li>
+                      <rdf:li rdf:parseType="Resource">
+                        <pdfaField:name>CiUrlWork</pdfaField:name>
+                        <pdfaField:valueType>Text</pdfaField:valueType>
+                        <pdfaField:description>Contact information Web URL(s)</pdfaField:description>
+                      </rdf:li>
+                    </rdf:Seq>
+                  </pdfaType:field>
+                </rdf:li>
+              </rdf:Seq>
+            </pdfaSchema:valueType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <pdfaSchema:schema>PRISM Basic Metadata</pdfaSchema:schema>
+            <pdfaSchema:prefix>prism</pdfaSchema:prefix>
+            <pdfaSchema:namespaceURI>http://prismstandard.org/namespaces/basic/3.0/</pdfaSchema:namespaceURI>
+            <pdfaSchema:property>
+              <rdf:Seq>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>complianceProfile</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>PRISM specification compliance profile to which this document adheres</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>publicationName</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Publication name</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>aggregationType</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Publication type</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>bookEdition</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Edition of the book in which the document was published</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>volume</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Publication volume number</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>number</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Publication issue number within a volume</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>pageRange</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Page range for the document within the print version of its publication</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>issn</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>ISSN for the printed publication in which the document was published</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>eIssn</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>ISSN for the electronic publication in which the document was published</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>isbn</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>ISBN for the publication in which the document was published</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>doi</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Digital Object Identifier for the document</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>url</pdfaProperty:name>
+                  <pdfaProperty:valueType>URL</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>URL at which the document can be found</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>byteCount</pdfaProperty:name>
+                  <pdfaProperty:valueType>Integer</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>Approximate file size in octets</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>pageCount</pdfaProperty:name>
+                  <pdfaProperty:valueType>Integer</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>Number of pages in the print version of the document</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>subtitle</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Document's subtitle</pdfaProperty:description>
+                </rdf:li>
+              </rdf:Seq>
+            </pdfaSchema:property>
+          </rdf:li>
+        </rdf:Bag>
+      </pdfaExtension:schemas>
+      <pdf:Producer>LuaHBTeX, Version 1.24.0 (TeX Live 2026)</pdf:Producer>
+      <pdf:Keywords></pdf:Keywords>
+      <pdf:PDFVersion>1.7</pdf:PDFVersion>
+      <dc:format>application/pdf</dc:format>
+      <dc:title>
+        <rdf:Alt>
+          <rdf:li xml:lang="en">Hay</rdf:li>
+        </rdf:Alt>
+      </dc:title>
+      <dc:publisher>
+        <rdf:Bag>
+          <rdf:li>Association for Computing Machinery</rdf:li>
+        </rdf:Bag>
+      </dc:publisher>
+      <dc:date>
+        <rdf:Seq>
+          <rdf:li>2023-11-14T22:13:20Z</rdf:li>
+        </rdf:Seq>
+      </dc:date>
+      <dc:type>
+        <rdf:Bag>
+          <rdf:li>Text</rdf:li>
+        </rdf:Bag>
+      </dc:type>
+      <dc:creator>
+        <rdf:Seq>
+          <rdf:li>Bea Moor</rdf:li>
+        </rdf:Seq>
+      </dc:creator>
+      <dc:source>main.tex</dc:source>
+      <dc:language>
+        <rdf:Bag>
+          <rdf:li>en</rdf:li>
+        </rdf:Bag>
+      </dc:language>
+      <xmp:CreateDate>2023-11-14T22:13:20Z</xmp:CreateDate>
+      <xmp:ModifyDate>2023-11-14T22:13:20Z</xmp:ModifyDate>
+      <xmp:MetadataDate>2023-11-14T22:13:20Z</xmp:MetadataDate>
+      <xmp:CreatorTool>LaTeX with acmart 2026/06/27 v2.19 Typesetting articles for the Association for Computing Machinery and hyperref 2026-06-17 v7.01r Hypertext links for LaTeX</xmp:CreatorTool>
+      <xmpMM:DocumentID>uuid:75fd75f2-b182-4bbb-ac9b-620a88d7aeae</xmpMM:DocumentID>
+      <xmpMM:InstanceID>uuid:fd7a3ea3-ef7f-47f2-85fd-7fd7fd18888d</xmpMM:InstanceID>
+      <xmpMM:VersionID>1</xmpMM:VersionID>
+      <xmpMM:RenditionClass>default</xmpMM:RenditionClass>
+      <Iptc4xmpCore:CreatorContactInfo rdf:parseType="Resource">
+        <Iptc4xmpCore:CiAdrCtry>Nowhere</Iptc4xmpCore:CiAdrCtry>
+      </Iptc4xmpCore:CreatorContactInfo>
+      <prism:complianceProfile>three</prism:complianceProfile>
+      <prism:aggregationType>journal</prism:aggregationType>
+      <prism:volume>1</prism:volume>
+      <prism:number>1</prism:number>
+      <prism:byteCount>80756</prism:byteCount>
+      <prism:pageCount>1</prism:pageCount>
+      <xmpTPg:Fonts>
+        <rdf:Bag>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>LMRoman10-Regular</stFnt:fontFace>
+            <stFnt:fontFamily>LM Roman 10</stFnt:fontFamily>
+            <stFnt:fontName>LMRoman10-Regular</stFnt:fontName>
+            <stFnt:versionString>2.004;PS 2.004;hotconv 1.0.49;makeotf.lib2.0.14853</stFnt:versionString>
+            <stFnt:fontFileName>lmroman10-regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>LMRoman9-Regular</stFnt:fontFace>
+            <stFnt:fontFamily>LM Roman 9</stFnt:fontFamily>
+            <stFnt:fontName>LMRoman9-Regular</stFnt:fontName>
+            <stFnt:versionString>2.004;PS 2.004;hotconv 1.0.49;makeotf.lib2.0.14853</stFnt:versionString>
+            <stFnt:fontFileName>lmroman9-regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>LMRoman9-Bold</stFnt:fontFace>
+            <stFnt:fontFamily>LM Roman 9</stFnt:fontFamily>
+            <stFnt:fontName>LMRoman9-Bold</stFnt:fontName>
+            <stFnt:versionString>2.004;PS 2.004;hotconv 1.0.49;makeotf.lib2.0.14853</stFnt:versionString>
+            <stFnt:fontFileName>lmroman9-bold.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>cmmi9</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>cmmi7</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>cmmi5</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>msam10</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>msam7</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>msam5</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>msbm10</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>msbm7</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>msbm5</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>LatinModernMath-Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Latin Modern Math</stFnt:fontFamily>
+            <stFnt:fontName>LatinModernMath-Regular</stFnt:fontName>
+            <stFnt:versionString>1.959</stFnt:versionString>
+            <stFnt:fontFileName>latinmodern-math.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>LatinModernMath-Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Latin Modern Math</stFnt:fontFamily>
+            <stFnt:fontName>LatinModernMath-Regular</stFnt:fontName>
+            <stFnt:versionString>1.959</stFnt:versionString>
+            <stFnt:fontFileName>latinmodern-math.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>LatinModernMath-Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Latin Modern Math</stFnt:fontFamily>
+            <stFnt:fontName>LatinModernMath-Regular</stFnt:fontName>
+            <stFnt:versionString>1.959</stFnt:versionString>
+            <stFnt:fontFileName>latinmodern-math.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>LatinModernMath-Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Latin Modern Math</stFnt:fontFamily>
+            <stFnt:fontName>LatinModernMath-Regular</stFnt:fontName>
+            <stFnt:versionString>1.959</stFnt:versionString>
+            <stFnt:fontFileName>latinmodern-math.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>LatinModernMath-Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Latin Modern Math</stFnt:fontFamily>
+            <stFnt:fontName>LatinModernMath-Regular</stFnt:fontName>
+            <stFnt:versionString>1.959</stFnt:versionString>
+            <stFnt:fontFileName>latinmodern-math.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>LatinModernMath-Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Latin Modern Math</stFnt:fontFamily>
+            <stFnt:fontName>LatinModernMath-Regular</stFnt:fontName>
+            <stFnt:versionString>1.959</stFnt:versionString>
+            <stFnt:fontFileName>latinmodern-math.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineO</stFnt:fontName>
+            <stFnt:versionString>5.3.0</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineO</stFnt:fontName>
+            <stFnt:versionString>5.3.0</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineO</stFnt:fontName>
+            <stFnt:versionString>5.3.0</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOB</stFnt:fontName>
+            <stFnt:versionString>5.1.4</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RB.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Italic</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOI</stFnt:fontName>
+            <stFnt:versionString>5.1.6</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RI.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Bold Italic</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOBI</stFnt:fontName>
+            <stFnt:versionString>5.1.8</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RBI.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineO</stFnt:fontName>
+            <stFnt:versionString>5.3.0</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineO</stFnt:fontName>
+            <stFnt:versionString>5.3.0</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineO</stFnt:fontName>
+            <stFnt:versionString>5.3.0</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOB</stFnt:fontName>
+            <stFnt:versionString>5.1.4</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RB.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Italic</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOI</stFnt:fontName>
+            <stFnt:versionString>5.1.6</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RI.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Bold Italic</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOBI</stFnt:fontName>
+            <stFnt:versionString>5.1.8</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RBI.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineO</stFnt:fontName>
+            <stFnt:versionString>5.3.0</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumO</stFnt:fontName>
+            <stFnt:versionString>1.1.8</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumO</stFnt:fontName>
+            <stFnt:versionString>1.1.8</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumO</stFnt:fontName>
+            <stFnt:versionString>1.1.8</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumOB</stFnt:fontName>
+            <stFnt:versionString>1.3.2</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_RB.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O Italic</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumOI</stFnt:fontName>
+            <stFnt:versionString>1.1.3</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_RI.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O Bold Oblique</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumOBO</stFnt:fontName>
+            <stFnt:versionString>1.3.2</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_RBO.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumO</stFnt:fontName>
+            <stFnt:versionString>1.1.8</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumO</stFnt:fontName>
+            <stFnt:versionString>1.1.8</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumO</stFnt:fontName>
+            <stFnt:versionString>1.1.8</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumOB</stFnt:fontName>
+            <stFnt:versionString>1.3.2</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_RB.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O Italic</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumOI</stFnt:fontName>
+            <stFnt:versionString>1.1.3</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_RI.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O Bold Oblique</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumOBO</stFnt:fontName>
+            <stFnt:versionString>1.3.2</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_RBO.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Semibold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOZ</stFnt:fontName>
+            <stFnt:versionString>5.1.2</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RZ.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Semibold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOZ</stFnt:fontName>
+            <stFnt:versionString>5.1.2</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RZ.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Semibold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOZ</stFnt:fontName>
+            <stFnt:versionString>5.1.2</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RZ.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Semibold Italic</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOZI</stFnt:fontName>
+            <stFnt:versionString>5.1.2</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RZI.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine Display O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine Display O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineDisplayO</stFnt:fontName>
+            <stFnt:versionString>5.1.3</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_DR.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine Display O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine Display O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineDisplayO</stFnt:fontName>
+            <stFnt:versionString>5.1.3</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_DR.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine Display O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine Display O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineDisplayO</stFnt:fontName>
+            <stFnt:versionString>5.1.3</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_DR.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine Mono O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine Mono O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineMO</stFnt:fontName>
+            <stFnt:versionString>5.1.7</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_M.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine Mono O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine Mono O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineMO</stFnt:fontName>
+            <stFnt:versionString>5.1.7</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_M.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine Mono O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine Mono O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineMO</stFnt:fontName>
+            <stFnt:versionString>5.1.7</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_M.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine Mono O Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine Mono O </stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineMOB</stFnt:fontName>
+            <stFnt:versionString>5.1.7</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_MB.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine Mono O Oblique</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine Mono O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineMOO</stFnt:fontName>
+            <stFnt:versionString>5.1.7</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_MO.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine Mono O Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine Mono O </stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineMOB</stFnt:fontName>
+            <stFnt:versionString>5.1.7</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_MBO.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum Keyboard O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum Keyboard O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumOKb</stFnt:fontName>
+            <stFnt:versionString>0.6.1</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_K.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum Keyboard O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum Keyboard O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumOKb</stFnt:fontName>
+            <stFnt:versionString>0.6.1</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_K.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum Keyboard O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum Keyboard O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumOKb</stFnt:fontName>
+            <stFnt:versionString>0.6.1</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_K.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine Initials O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine Initials O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineIO</stFnt:fontName>
+            <stFnt:versionString>5.0.6</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_I.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine Initials O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine Initials O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineIO</stFnt:fontName>
+            <stFnt:versionString>5.0.6</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_I.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine Initials O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine Initials O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineIO</stFnt:fontName>
+            <stFnt:versionString>5.0.6</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_I.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Inconsolata zi4r Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Inconsolatazi4</stFnt:fontFamily>
+            <stFnt:fontName>Inconsolatazi4-Regular</stFnt:fontName>
+            <stFnt:versionString>1.015</stFnt:versionString>
+            <stFnt:fontFileName>Inconsolatazi4-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Inconsolata zi4r Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Inconsolatazi4</stFnt:fontFamily>
+            <stFnt:fontName>Inconsolatazi4-Regular</stFnt:fontName>
+            <stFnt:versionString>1.015</stFnt:versionString>
+            <stFnt:fontFileName>Inconsolatazi4-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Inconsolata zi4r Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Inconsolatazi4</stFnt:fontFamily>
+            <stFnt:fontName>Inconsolatazi4-Regular</stFnt:fontName>
+            <stFnt:versionString>1.015</stFnt:versionString>
+            <stFnt:fontFileName>Inconsolatazi4-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Inconsolata zi4 Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Inconsolatazi4</stFnt:fontFamily>
+            <stFnt:fontName>Inconsolatazi4-Bold</stFnt:fontName>
+            <stFnt:versionString>1.015</stFnt:versionString>
+            <stFnt:fontFileName>Inconsolatazi4-Bold.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Inconsolata zi4r Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Inconsolatazi4</stFnt:fontFamily>
+            <stFnt:fontName>Inconsolatazi4-Regular</stFnt:fontName>
+            <stFnt:versionString>1.015</stFnt:versionString>
+            <stFnt:fontFileName>Inconsolatazi4-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Inconsolata zi4r Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Inconsolatazi4</stFnt:fontFamily>
+            <stFnt:fontName>Inconsolatazi4-Regular</stFnt:fontName>
+            <stFnt:versionString>1.015</stFnt:versionString>
+            <stFnt:fontFileName>Inconsolatazi4-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Inconsolata zi4r Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Inconsolatazi4</stFnt:fontFamily>
+            <stFnt:fontName>Inconsolatazi4-Regular</stFnt:fontName>
+            <stFnt:versionString>1.015</stFnt:versionString>
+            <stFnt:fontFileName>Inconsolatazi4-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Inconsolata zi4 Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Inconsolatazi4</stFnt:fontFamily>
+            <stFnt:fontName>Inconsolatazi4-Bold</stFnt:fontName>
+            <stFnt:versionString>1.015</stFnt:versionString>
+            <stFnt:fontFileName>Inconsolatazi4-Bold.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>pzdr</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>psyr</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineO</stFnt:fontName>
+            <stFnt:versionString>5.3.0</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>cmmi7</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>cmmi5</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Libertinus Math Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Libertinus Math</stFnt:fontFamily>
+            <stFnt:fontName>LibertinusMath-Regular</stFnt:fontName>
+            <stFnt:versionString>7.051;RELEASE</stFnt:versionString>
+            <stFnt:fontFileName>LibertinusMath-Regular.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>msam7</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>msam5</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>msbm7</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontName>msbm5</stFnt:fontName>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>LatinModernMath-Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Latin Modern Math</stFnt:fontFamily>
+            <stFnt:fontName>LatinModernMath-Regular</stFnt:fontName>
+            <stFnt:versionString>1.959</stFnt:versionString>
+            <stFnt:fontFileName>latinmodern-math.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>LatinModernMath-Regular</stFnt:fontFace>
+            <stFnt:fontFamily>Latin Modern Math</stFnt:fontFamily>
+            <stFnt:fontName>LatinModernMath-Regular</stFnt:fontName>
+            <stFnt:versionString>1.959</stFnt:versionString>
+            <stFnt:fontFileName>latinmodern-math.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineO</stFnt:fontName>
+            <stFnt:versionString>5.3.0</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumO</stFnt:fontName>
+            <stFnt:versionString>1.1.8</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumOB</stFnt:fontName>
+            <stFnt:versionString>1.3.2</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_RB.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineO</stFnt:fontName>
+            <stFnt:versionString>5.3.0</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumO</stFnt:fontName>
+            <stFnt:versionString>1.1.8</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumO</stFnt:fontName>
+            <stFnt:versionString>1.1.8</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Biolinum O Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Biolinum O</stFnt:fontFamily>
+            <stFnt:fontName>LinBiolinumOB</stFnt:fontName>
+            <stFnt:versionString>1.3.2</stFnt:versionString>
+            <stFnt:fontFileName>LinBiolinum_RB.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOB</stFnt:fontName>
+            <stFnt:versionString>5.1.4</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RB.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOB</stFnt:fontName>
+            <stFnt:versionString>5.1.4</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RB.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O Bold</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineOB</stFnt:fontName>
+            <stFnt:versionString>5.1.4</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_RB.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <stFnt:fontFace>Linux Libertine O</stFnt:fontFace>
+            <stFnt:fontFamily>Linux Libertine O</stFnt:fontFamily>
+            <stFnt:fontName>LinLibertineO</stFnt:fontName>
+            <stFnt:versionString>5.3.0</stFnt:versionString>
+            <stFnt:fontFileName>LinLibertine_R.otf</stFnt:fontFileName>
+            <stFnt:fontType>opentype</stFnt:fontType>
+          </rdf:li>
+        </rdf:Bag>
+      </xmpTPg:Fonts>
+      <xmpTPg:NPages>1</xmpTPg:NPages>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+<?xpacket end="w"?>
+
+endstream
+endobj
+10 0 obj
+<< /Filter /FlateDecode /Length 460 >>        
+stream
+xÚÅS»Ü0ìıúSøõ Şxàº îWå4Ù"U~?”,>¯³W-ËâC‘æ§ó¥ƒÃzYºO3¢7ˆ6‰`0ËõšÀÖ94>&KHf¹™—€€# ‡×å¹À£A°	ô9ƒ{gCàÎj^†'È® úsµüšj`	&Úä=Ç}Xd²Ó1.;¥•Mé	O¡Ï«î§–§ìÂ–5ènTóÙGMÅ•ìÍc.‘J ¸ÎÎÂCìóçV¾?£©ÕDãÙYr©±D­5I?UJÔ’?,»İ&‹$5^’¹0©Œİ}ÈvB'Ä	Oï—XG!2)İ
+ST²ä}WP½ùˆ‚ÏÊ ]ãxyÜUç-GÄ—JròiO
+£;¸<&í“E'ÿ&}ù`#Úâ~.¨¦±ëÒı>¶]°¢ƒóıÖ½¼êÁ›Ú³Ë)š?ÅõfÅ²óË|ë¾®ZÍ±)p”“á@N·–ÑÀ.OoZiÒÈƒ ~šöãA®Î\=i“Èæ1ÖF„-¸k,Y¥Ô"àeCqØ;±ïå©C)©ßËî?á¾km-WôÊqå.E‹Ì*—`!ùÀ½ÿÔ›
+endstream
+endobj
+21 0 obj
+<< /Filter /FlateDecode /Length 17 >>         
+stream
+xÚcà`Ô, D 
+endstream
+endobj
+22 0 obj
+<< /Subtype /CIDFontType0C /Filter /FlateDecode /Length 743 >>        
+stream
+xÚ}’İKSqÇÇmgSK]ƒéæÙ1¬„PtÔM‘`R¤DYF¤âËt+sºåztìåÌ37·Ôãe…"f¹.*˜ƒ4"(/•ôRÊüä÷“c¬³Œ.z.¾|¾ÏëÍƒ©`FV–TÜº^|êŠ¹Îh¥Í-v[Y-mÊ»fl²7×Zã—…²9‚D:€²€È¤— ô<!	RİNnŸ×i´:å7Y XÚ‘¸Riº¤eâ˜ˆ	ûDN<£!¹x/»Úîôÿ{õL~A‰¥µÓjn2ÑÔ!
+
+y†ÃiªÂd¤G©«VË]c=MÛi“ÅjËÿ«_KıYûOº¸ÁRg¼Ô`l¡Ít'ƒHz‘ ,ÎR M©p‰}¹ÁEĞî2&jNDÂI»_~Àâ[?ujXC°HÉpQÇIˆ;ØC¿k²ƒ!¹pFÕBÊà\¹;ù :#ŒF$0êVóÌÇó
+è„N9Ïs3¯DÆ¾c‘§œa¸6{peº>‹m÷%˜ŠaË¢dHŸB.ÕLÜP»-İ=ufV£êğx¼İ‡Â÷fÑ·¤…5øÌ¶—ÓO¬<]}u¿WQn©ºxA+$à¶Şñg.àÒï":8;1ş:1ï'=ÃÕMÆj_‘ÃzØv¿{Õ,±£½®û
+¥ŞÿIaõüä×>µÏ}U­Á—P¡v¶É\6O“Ùj[ø¯ÎÃnw¨WÛØÚÑİ¯eƒüpp6ğX¿‡êeªõ‰Ï#a.3Äú¤ê{kIoËÚ4¬Ï ç½²±‡.{Ÿ·Ëm×7
+¥²|i™6j)!KÈ
++ÆÛzÕZô]xû£Ş¿¡.¼}­´A{ÏùaeoÜy5]i¢»ªZnê•ñ—NEZâ„ø” WIJ:Ã£â±G<<:òbln£ròìèû‘ÈÉ‹I›É›!"-«"PS%
+endstream
+endobj
+23 0 obj
+<< /Filter /FlateDecode /Length 375 >>        
+stream
+xÚRM‹Â0½çWÌ=ÔFEX¤´]¡°~`e×kMÆh“’¦ÿı&ñ–E¶ÂLŞ›yïµ½·mÌ¹:b0RØa«:Í0HVECz½T±®FiÖˆùı¶ÁV+–£~’¥™f`Á™dUÇñú´ÀRÈ'ÄíşÁw²?äóàSQ!»vU˜s°Ã²«
+PÇİSYÎà`1ğ~äêV(9ƒÑRj’'ªv[ŞtCxwr’ë›x8:+d4.˜¹UşÍj#ç—Ö`É“"Q¡İ,Z£/ŞÁ€„ÍQYBÿ¥R‹Ì»¦©Ğ©Jâ8ì›İº¨BHÆí­0—×É<™ûKƒ0öõè*)mS0Ô…,‘D6C´´OLPò_÷“+ëxbçB{tbÑ”±­æó…­Ò÷É4M&KßY¤Îtä'Ş¸n¶‹ìaˆuZ[7>W/ÖÉÑ7ªq,ü7»ÿQ®Ú,É pìH
+endstream
+endobj
+27 0 obj
+<< /Filter /FlateDecode /Length 14 >>         
+stream
+xÚc`     	
+endstream
+endobj
+28 0 obj
+<< /Subtype /CIDFontType0C /Filter /FlateDecode /Length 990 >>        
+stream
+xÚmTkhU¾“}fÓºÛ]Ón®¥&›¤“˜4‚`Ó*«»¨H$Ù½“ŒİÎ,»“&ù‘æm7¹MÛ5]È.ÅRãƒh`‰d«ÔBQgÕşğHı!†ƒ¥¾ftÒ^ïİRõÂ|œós¾sî¸°ZÇq¾gõv>z8(ÉAi%TIF¡Né2 ñæıÆv`ìà™Qc1¶YëxK·ŞùÂüv{eõŸØ¶ î‡-~à¿“VÄïbş:¿8Ê | škãæú¹wøûµš-”ƒ³pp†‡¥˜ÃƒVb±zW(dØ­È*‘£({QâH*"iX•ä!Ø@ö(¢::@T.‚ä$Jv¸„ƒpÏ$£Ä@†GcRä^´Jê0ÕÕ4AqURd8 Ga¨›ıÓô^~Àµ?T½[ÈbİJbÁ=ÃªïhldR"cI1 #µÎÕCUáŞ¦&¡aK	[KøH	ÛJØ^Â}››JØ\Oaï¿w‚J,úöñ¨2ˆŒ"Y•Ôq@OxÂBÿ =`aÿâ°Q&õá‚±Qà(î*X
+Æ-¯ş˜¹`ÒÏöV?µõæÛL¨\òğæK6ó9ê˜,tÛ6Ûoû½FêğfÊ^ñúìòáUãËe·n×¡yß3¦ßZõ†ìG'^¾ZcÔ:ğõ¥3—OgÒøµéô¾¹#sÁ¦}ãéãx$sürjé$nwnîvx.âvådoê.ïôŒaİ1O@­Vôğ Ø=ß\›Å5™BFKDÈïBÖ¼@ÈÌ*«ÊòKv‘;‚àİ/öìÄÎŠ…éâïè7Wõ¾å£î:a§îó\"ÜóÙıZÑKÈúšHÈMVş9"ëÌú5¨áC8ú	ÖË1­A ;åAC¶r¯‰o°u
+PÍÈjA `Uş`‘¦?(´P¬¤qr›UVR ××†„”kš¢³dÀºéLˆt]r`aİ¯	‚—İˆ^æ2–ùS6‡©,Ğ´IœBË‰,vz­d®f¿:7Ÿ}e6MÈ§LÍÆ$~c	_q}íô
+öŸ{ñÌŒ_œ|tª+•š<uììÌg'ÎÎán:ÕD6ç dƒe×´$]+İù¾*‡M/6m¦›Utê+LÓËfı0X$ ‰%}C—í¹ôB@• LĞ¦ñøë^Í:+Ø3²Õ¨ækés ö4Œ»ñ6£à\4º²‹Yİy÷üÒ‚İœ¹àğwL=ßÈ—§yWŞ•çyİwŸîËğ÷Ÿâ+şòØ
+endstream
+endobj
+29 0 obj
+<< /Filter /FlateDecode /Length 357 >>        
+stream
+xÚ}’QkÂ0…ßó+î}¨Ûƒ”ÂÔ	NÅ–±í­M®.`“’¦şû%±*Œ²B·çœäËi»,xáªÄàqLaj5Ã`ñ^Ôd0X*ÖV(Í‘#¿ªÍvZ±é2•ÂŒ¬9•ìÔr¼ºúMs<
+y·¸}`˜ãgğı•Ïß¶ÁZÈµ(Q!q;¨ËäÂœ¬÷?Xz5ğK| n„’3˜Œ)¥öÅ«äU¹³5$ìø ¼„äºƒ„Ò!“I\0ÓMşÉ*[’gçÆ`•Êƒ"qáŞŠÑgO<"áVsÔBaØKhY[×'t4@I’ Çƒ]Øv³)*„Ğ<åVæÜßÀ=‘Ÿk„ÈÏ“,S›º`¨yDÛhñÊ^	AÉÿèÑ%UØO¡;ZZ7¥ÓEâ¦é“Ÿ§>Û¹Ü*®Œ2kµ¶¼¾1å€,é­ÔZÕ.åoÿ5®ÿ„›¶+òé'Ö’
+endstream
+endobj
+33 0 obj
+<< /Filter /FlateDecode /Length 28 >>         
+stream
+xÚc`U°Tæ`ĞOŸ×À0¼ •Íc ¡ĞS
+endstream
+endobj
+34 0 obj
+<< /Subtype /CIDFontType0C /Filter /FlateDecode /Length 4889 >>       
+stream
+xÚY	xSÕ¶Ş!¤9@-Òµ*IAPQ¨•,òğ—QCEQñ
+¥ä´•tbl“Ò4ivÚ$J[(ƒÅ”A
+ˆ¢ÏTÅ«‚(F¹
+¸œÊ~kŸ”ÊÕ÷üŞg?Xßé9{X{­­õ¯]êßÉd2ÕÌùúyÏÌ½_Ÿœ¦O^nX•œfxœ}˜)h„(ªîDÂ0™ î'¨å‚ªÿèP¹/´ÿµ·ÅÊ;o»ãêÅ0„d]ƒAörç€e¡#àñö)¡#Ù›¡£PH?$C*t»l‚l–L/[ø¿m7>ZorVGõ½ŒZ¾&j^RrJrFFÔìè¨yé))c>aH‹š™–•“¶Â°*j¡aUjVT:ÅÃçô¼ä´Ä¨™«†¨é|v^ü*,—`HË2d=<pÖ<}Ô½³i†Uñ)Qór–§$'\ÿ::*/9;	ÖHËkX`ÈÈNNO‹ŠO[õøL˜ôû¦×ÇGüç*C|¶aEp"û63}U¢!êŞ¤ììŒ‡x€-Å³7ÑY|tš!{ôÀ°jÔ¸˜í&u’/É	’|H’±’œÈäƒ1’|pˆq´ÍãSW¤/7ÌYaHËNÎ^ƒàç&4…£;Ğt‰îA÷¡hô Ò¡ih:šf¢YhzÍEqèq4-@Ñ"ô$z*äóKåà øÑ sUr¢Ùó²†~•òErÚ¿G±!¤A™Â°{ l|ĞÚPî¦©7‹|üæÎ!óÃÇ„Ÿ‰xqèZÕñ[ÜúÃ|PøöäÈƒòƒÂyD,á¿¢ù9x&åìw…E^•~Ã=N…ø,ü">B\ä<VôÄşv‡J°^‰ë±†„õ#›ˆü¼ŒÜÚ!¿ø*%'7]ƒ)ıÂˆ¶Sú«m¶Ö—Ô™q6ÎMü×â|l*-*/:Q}¼ŸäNdv$¨aÓeÙ±Ëòc/«Òš²^x¡©é…²šÒÒ²²ÒÔaâ-%^áÃ<I<%'{H˜Š\PâÉôş7@útµ˜¢ş~?¥¿EH«£´Çˆ@7|ZJ?÷Áïoé»(ıFï×.‡n¥—@ ş</éWIé• OÑX#ª§è#rÕc¢›Ùrr#ÊJÖˆİJ›Q<Ãj6ã\—ù€¢»ü] 'hµ°ûnÈÛxŞvĞæráF³kFÙZ'>Í…‰bıe2ã²ìäeùIBş|:±µÿŸO|¡ÄKø—„ApæM¤U•ƒ‹Ê@Eõ~PŒ×j©¬ŸOçÂßŠÛb»¸Lu„ŒR8k]&Ì‘D|\œ¬ h³Éçpú‰ÿm°	‘¾ËÜãöÏÑf?bïÀ{p»mw¯Ş0ìÇNMéiéI‹üä®¥(F«ãÄåÂ»Šõ…Æ|Ì‰y=^Eæ\JÏ‘™ÒŒ¨×:ÛÁ.Q>-Hµ¾V?hkë[½öGıÜgÁú°2Ìü0:ÒÃ…Á¡_k!¸%üò$å³äóY ìWÆU_ı uÔ„y©±ê©!Éıß‰¸D†{äÁiéqâ˜ùÛßĞ,šT”~»Qú&ì¼ÂÔä¤µ®Çr=£À{kû¼×šğ GE2¿İåc>¼]ßUr“%øğ|?ûˆnWªŒ(	:F2ÅÇ0”hõoÃğ	z?~;íK1'áE%‰˜;dÚ#|Ù&kzåäŠIõ>·ïsÅ•E.#>yVJ4h·†çAnu{ÈLî†udV¸…­;œ„F2ÌIÛ<èö¼q|ç«àO5>2qûøE|:@Â ½ßUüjQ§éÈSÎç|â`<OO™·ˆÒƒÙGşO17×GBdĞŸ£t¾V{‰ÒTY	Õl½·X})ŞğK_½·mWÄO¤•|¬ú—e—=ç27b—Ë¶ÍFÑ>h9NKÑp#£İr»Ù•‹ÍfëBkşÌE“Ù!¯ÕT½¢ŞroKØ2³W—V”QzÕïßCé¿I-ã“(½Æp¤A)ó{?†­kìØˆéon¦ïOz=lŒÈNBÙ<ˆ\H
+£B"N¯Äóí	éàİöƒö½x/>ĞëŞp$ÿR†‰‡ |ê•]şBN@6`îé:çÉ²àÈ¥6#ù‰”CNKò8ó³¹ç^°LŒú‘†è.)%Ä@JØû‡”@¬Õ¹L…ğˆe´_µOG8•óa8³Şo{Ôz=0}öfÜ+ŒõûÁÃµºŞUf•±Hƒö‡$@¯jc(šïïã|©Õ	`5Ÿî5§ûGp8'ŞZ"&õ8“ÕR‚Kà,¿18+¤<Àp¦t{81^pŠ£JÁÍßµ¸JŠ¦À’øXò*Ì Ç"=”üüâà°fû‹ö&Ü„}¶æ^İæ8a,s¬¯´ŠÕwqíÂ¨RLz6)"Áé,+	lçæ_!ÒãÂ.ì(wTp$GØ^Ša¯èçÂè«…ÃB¥JüT¹‹Ô¼~sZ'~/Ìï¸®òËÖæ$W&×3^‰Ç­5Ï(ê}ŞË³@¿UòÆ­R¸ğ¶—®û¤|­8òº²{*Ô.\m¬ËáÈÏ=s{«××nÂœ»²¦^#(ñ¹:×Éòà¼å%>Èó,2èw,Jè{z¿}i/J¸“Eu Ÿ©Uø®Ev"œYäG·çŒœÊlnÏ•A´^×« £huõ°Rrğ€®ãfãáğXÍŒù$ˆwüW)ú/fÀóÌ€sXÔ|H„‘õP‡ Cïùıñ”¶iuÁ$ò(xŸåP”`DàÔ‹>­ƒÒË|"„óë¯	W¼ãGfÍ3ÿº#ÀgSô”øcüÑı2ƒ˜›#sïD#jíÍW“%ëşC’Ï³åZÙ¦Ñ,µHpğ°ñ1VÀna>¯‹tCîõ³”²\rR¬Ûòá œÅÃ«]sæ@µc'¿¦ÕAÒ@~e¹T×;-;A}·ç0˜Vmê\²Gäo=ıØ)2ş“ˆl²lP‰·)q¾¹h£9379;?s|xŞÛ¸ïÃz®[ŒUEx])°ºÛ“;3›£»Á‹­uõé`K–“Cõ~È¸³Ó%°3
+aB`]a¸Àò+YrJ³uìÓ{”dÄäÓ&Æ.šŸUS°õ…Íµj\n+/qØÊl .n×KÕí-û×Š
+5.²Z¬6n|®""ûş¬™OâYxâÑÌ“,×úYşPkµ¯´p›aâ$ÓAî•µ%s¿”#*KåFG¡=yé²œe˜›÷!@úuvui^ÇI¤²wa#æwÖî:2ßwÿ½ÃÇ‰#DÕûãH¸æ>\ğs.lœiÑra7y®yG^xÇY’ÑqˆüHnVáÕ½¸X~ù™q†‹ş.~åÊu«ğ"¼àuL†à÷İ>Oã®ı/•5àV¼-¿!›s¯++Â)œ‘^ô~U!y JˆŒ¹²w Yğö’cO@O0®°:á3Ğ.é3‘¿eónÏ,Ô<f×cÎÂz|€Vú>¬.·”ªW™¦lH°–l,]ç2¿j­qâ‡8q¨²¨¤„¥‡åuÏã9xiN‚aÙ²Ìyx*qHüæƒ©;p[ÃŠî&Şk:@-$ìz†,9+'7“İªz¢8YÙ„ÛñŞ\ü.´HEÈUÈïç>ªxCÚº'p"oL9”ç-Ø‡s¤¾DQSîª>“úµ¨Ñ‰ŠXqŒ/p/òZög½?Æ¯íö½j­2;ì°m;”^±ƒ´È¾ï&šÏääŸŒÑ6WVº•š¥ÃZZ¬Ñ±½¯É«nÆ›
+ÜIkª74â:ÜÔˆpqsî¦ÌÍ™eÌ==MŒÑ$<¥\S\°Q“¯,¶ÛêwÅÆ»Î²Èr½î¶û°wö•ÃÉ³ƒ•¢ù ŒğªÙWİ„ï–“IT6,À« ªHO¥Ÿ8Ÿ®B–ÅÅ8Ñ*÷H¡3d#¥¿°ÄBşÛHO¥?hu¥”ƒ OåÄ1J<ÑdY\\ú8Í;í-’>^›×æ}Š]œFşœ#£•øˆT¡r2tœgÛ¨Ù„Ûè(üşš$Hjo³DÁ*R~Ü,‰Î‚`¡xÅí†Ü {º9–2ºHâ/AÓ3j8Ä·Vky¢×X^VÁÚû @cı]¶}äµK«uJ†Oå~İùBr!üëÚîáká{UfSfÓÎ& H¬@«"k›rwf¨³Ò³²4—=™'ô~%p;ŸÎñV;ŠË6ª!ƒ@ì”Î,,1—®+5½d‡¾Êl*%A¨Àx>'.uÖ¸âëªvHvl;öVû8‡1¨ß 9¿2·~×-ÿóŠãúèQÛæÅ•5âÿ;nqYñ .‹%ÀÈ¾í&Ø?ùĞXh¯B»ÆJÂ0Ÿ®¤BFìT€j°ôgîa)Éy~#N7föóµâêbü„t®‰ùÅ-×‰E»¤¸Ìß|£ù{q«Ä7b°ÈPy7{ÅrËP!(;˜kß™5[#Nƒ6/²¸­× ^`¸A >í(t²…µJìÆn[Mçá½µ0yKLÎĞ[¼ø“w0‚“öN§<·ş¤VÍ’ãGôĞtıÈ`ùV€_hˆúıæâP˜ÚÎ=ÇñübüÌxKêWÙ×X±9ÉJ©Ø[Ü,+K‚QödĞF–AÜê%7@[ÃYÑú­C™[ 	İ/Ø33ÑßtÉòxóóI&hîsÎSNÓï©©¨loÛ»¥rUc~MvU^iÆŸ“ clVXãÏIÀÒ™½kí–ögX¯ïÊ‡p÷igqa1¦İÂàİ²=gIÙYù¯õ¨ #ÔM‘ÒQãX·°£`'Î:†µ÷³$áâ‰fLš~q>¹I;bm<k3(ı”O\’ùâC‡rxÜ=%€<M–¨Î,ÃMyö®d~êËÆs_kÂÄ,ğÆOoÊ.€+¦#BßåÉÔ‰üÛF-°ÌíËâÁhß÷{Sã,(cMF‰·×l­Ù\½i«·WâÊ ó‘’ñ”Ë¾qÇ7AvfXü…ÅÈ0×´uÛ6Š""=k Ëğñšgñò¥Ù+ÌFVô´¬èu9!•Ä›¼B„Wöæ{døÇòN¢V9){ÇW•VÙ¸¸{yÉ¢–6|ÿ²ÿ¦®ïzBüg×jû•¸õ) h0Tı#xOëÖ¼ßX;Áen°»\e­¥mvoŠs‰{1æ¦Î^ò˜Oó¦œZy:¹>/ÃÏ,Éåñ
+Æ¶™)oÒK§ƒÕút9[¯˜·™]«mf3¨ü¢éù±Cv®[ş²0UµÁò{m|]|-dú®ô}ê}øà–WJ˜Kº ß*|Z“=3/uc&æ2ÌÍojˆë¢²êÆ’Ú"%G`‚|’˜
+¿Br*Ä»(õˆDj\#ë ¶v®V0æOW˜û/ƒXotJgDR›kb²³Èfİï%>	:ü©v±k‘ÇLûÉo^VŸh¥šTxÃŸÓq­÷—ş­
+ôÑªÓAZ0“®Ä˜a†İÈ­¸^rE*›`u™µ¬X]l[o[WâD{ro/sÀZ[€çpâ"%^]²qC¿Ò lK}Ú}NCıË©·?Ê‰•3›gÿ¤#c*s…h¯Œ,F¨‚0Nµ%Ù±üµúgú5TßàdŠ`éİ ,^–ºHÏb(ï…^üXáÚPa®ÌW¸Ê7qÿ&¶_Dûï\6Ğ]KN*(º™‡¢|o€šg¤çPo¿ŸgË±¥âToOíİõ#Ãë¬Øæ?37~&50^>I\¡0­²°KFğ+aÚ•šïfèâÓ¡SşÑˆö—Vv\?Y¬½
+?ß·ö~	,ŠÒú,açz_«ã®øu3ÄŠüç!€Yì^c®¼ÈrDĞâId9Û!ÒÓißÔY(ÿTx>xíÓ!'ª+qãâUx:È 'uTäÉ/k!«¿ vÆ#.É/ìz$\ùVU{«zKÈG—jÿ¡é™ØË˜t}Œ‰¢ÑZ°¦Hw­ıeÜñ?„uÆè¾ÈÚJ·.Èœ(j
+ğÊ¿b—µ}ì2Ib—I7°ËÚÿ»|ÉŞ yrŞb{ùo³Ë$‰]Ö»ä¤&K(Y©®—Ykã÷û0ÆŒ(ÁĞo™7Id-»w[ÁÔzŠ†»NºÑÀ»š¦^·§²*p9n|HÄã#Xè4”•à’l³<gZl\Re©±Õ`¬ßğé¾í]˜;ÒVeˆÓô¨¤Û¦I7\@”n6&H]÷IGhÎû. ¹I½×MìOD7w„Ş=!4…ıÑga8*|£*¨¦Ön®!C«v×6W…ˆ…ÕÊÿ|ÅÁ«ê‡«ĞĞ®Ğ­[CC»u—‡Şô?Ÿ(×
+endstream
+endobj
+35 0 obj
+<< /Filter /FlateDecode /Length 494 >>        
+stream
+xÚ}“]‹â0†ïû+²‚sÑ1ı¤àøg•eÙ;mnÀ¦%m/ü÷›ä­3°È,<“œç$§£Û½?õ‰üè™³µu¯KòçÇÆuÙW¤ºO"AâmßØV×å:6‹BÉîÉ$ª¼ö‚îY“Şé"ÕwŠ­ÃÆúå¯vëíï-ÕZHwRÑÆçvÉAvW“úŸ,fBìQˆ¹~’ne­ŞXğÌ97,•˜×•m¬õ&ƒ›ÜuÏR	=²“õõ‚	Yv¹wY™²‹÷·¶£ªPçÚ›NÙdg‚m§oÎ÷É›l´ -Õ…	š„}ß4W²2Œ{yÎÍ¾æ\>±‰íº&*»ÛÃö¿n±Ğq Õ²Ô6Ç’ôQ]È›šöyÎ¦+óä)ñO<âXv:—Ú¥/L:çá<w´-¡£( ½ƒfBÄbÄÂ‚bPÊ@)hz-AªÇ¨a—»Ä¨—¢^ŒX:ÄPJA	ÕST7e½€à’Â%ÆI¤8‰f)Ìb˜¥0K8hBïzO`–Á,Y³fÌ’Pf)]Øê!œËk‚zIWs‘ÃÙ+µsù5>e¯µ™7¼nFìt˜©ùšï¦nì*÷sÆıÛ´´Yy\/"ª
+endstream
+endobj
+39 0 obj
+<< /Filter /FlateDecode /Length 15 >>         
+stream
+xÚc`a`0bš  I É
+endstream
+endobj
+40 0 obj
+<< /Subtype /CIDFontType0C /Filter /FlateDecode /Length 1595 >>       
+stream
+xÚ…U{LGŸõØc¡'>p«ˆë3âÅC‹4ZŸ`õ*ˆšúªdÎÀ=_m+Ñ½›»SA8ï@ê»5­EÁV…şaëaM¬­µÖÕ[ë£³:ÖéÌÓ41éNö—of¿ï›ïñ›DD ãºe¼3sò,ë«Mh³ÚÔ’¢L¶>YOĞ%h2ë½€Ş›ÓÍt³A#M†zSÄósx{¯ñO»ğ½àÎtbxµK³©/"§›ú³ù¦ÀØp ˆãFqS¸i\ö+öJNJNJ¥%+%«-Wv8mª,å®’²
+l…¶âbij’”e/,Y,«Rº]uJ%jìfË¢e’]‘úÙ¾Â¦æKéY–fÙçŠ‡Lİ-‘Õeò²´èŒ,«4(CVeGN¡”U’[h[òòk¢´Âæ, >Tç0yå¹Øi³«Rš'e¦S£7}©Ÿ=É!ç8å¼†ì[ºİ‘/Kƒ
+œÎâ´áÃ™+…­$-S’TÙ™=‹z•FaÊ0%Œ£Â8:Œo„15Œc&còP
+#_Ôæe½¤Ì	yö\ùí<YuÚœ« }:‚¾ ’À`1Ğ‚ÓG +ıp»ÕA3Œ‰è‘ËÏ-„Mú“ÅşM†&ıÃ˜¾ü¾ETFlÎc	5‡gğÙ&/¤<mF·!ÿ,õïxQ×Ìx¦cğYí‡º6o	B!B~)B”,–rLe Ğ™.çL$¿Q\ªÚç/…k	0Z,„<mW¨j£R\ğ45¬·4omƒW¨éxæö&ÕñqAB.S=Ğ1.(l0r=dğ§¢r¿zû‹Mo•!æŞ¶åhÍQ]\ÁÎo.¶ˆKÃqrQ)prİ¢!İˆRü–ÍÕ§”P´Œ°QŸàq»â…<‰ló }¨+²?t€4pò•5$_ŸBÈùP›¸;ìƒ€)eÀC@_šì!Øâ& ³znm;AÈG,ß×Á±4kæõN¨­ÖWkéØkµy÷qtg8²vãìHÄê@üßç‡Õtì€~–“E6–zæö|²Ë8úÑäÁ»,ï_µt¤­ièúğR¯/ù=VGÙz«½Š¶¤>åçÖ%Fg;RÍc‹#nc¡¨–‰É4–ÒmMæÍ
+M)~‘°X?-ÚVû`‚Kã+³½p¼€]‘p¼kòº9‚Gãa­ï€ùX©İ„h<q^ƒw§µ¤ìbõ“»‚-ğ\Á<Àmb*`+
+4!G+÷ğše£…"ŠŠ<kçËŸwmqà¸Åğn4Ÿµş½õ8
+?FÂZÏƒŠ]ê‰Ì¥0Á»‘wWº©"¬ôÔx‚ËÇèrº—C×ÿ7^´Ç¸ît×¸¯wÜ°
+Vy‚JÁµ‘‡xP)îi.ßå~ k…„¶-çĞœ'ƒÅ¼h6ş,gVûª kJ%¬Ö‚h¯­”™WiÕ@Æ$?å(Šb$`z`+!‹)‘Aº%>‹‡uÆï	Øm±\ š¡¶ŸP2U60b’v…ÒMd-ÈµR’Å2Ûü@€€Æ±ùKĞWƒtìA---Byv´ApP
+wT”gå„ FS`mã	9ÄH²‹cAmgn(€ÏC!š•²¶Q¿ÔÈ5?Ğ'=0 ¤?QŸ[CpÎHŒØ„÷Ñl¤<¼t7]Ç‡D4÷AİñTœ{ã¡x.‡àNh<š…D”€šcÎÓCw´l EewYs‹è96³ƒËÅ÷z	èÅ¸.•HC%—ØˆŸÊvåàÌã)Õ¶:ßX?aCcí!ä\ÜVR™R;_uìÏqŠI³Yİ{2‰gÉÆ²2ÙoDZRNïı²™şFšVÉß¿àØ[>+tÀ7Ë‹ P
+‹=¥^áUüğj¼ß»×ã§İİëö‡Ù±îk×wğ¢p[&¹âÄ Ç¤N˜‰Öû6İ2Ç°ë²³oH¯=0]ïw…İôOÅR¿>aë¶ êZu`ë¾*#ş¸:ò¿K]Š2§Uh!¦¨Í¦èÆèF“éòk—wš:şA)ˆî
+endstream
+endobj
+41 0 obj
+<< /Filter /FlateDecode /Length 377 >>        
+stream
+xÚu’]kƒ0…ïó+Ş]Úk´ë¥km‡Ğ¯Í2vk“×.P‰zÑ¿|ôF'(<óšs{O»<xãê€ÁhHáÕi†Á|]Ô¤×Kë*”í‘#¿ªÍvZ±[èÏ³4“¢s&Ù©ãxu=6Íğ(äİb×ş¿ƒ÷õGš¯‚•3¡NBvÕ6 vb/Ú“qşo£ÀÜøêF(9hH)5/’ÏUe[5$¼$ƒğšµ’ëK<8Ø°$ŠÖ^È=Ye¶Ççç¦Å*“¥"Ó)„ŸFlZ}vi$ÜjZÈ#ôä3zŞÕõ	m $I€ci>ködST¡­œq£Šöü¨ûİ¿?×±ãÈeŠcSu!H¦¦<M`º4WBPò?ú«Ÿ:”ì§ĞÎ7¥ñ<±Ç#O#O±§OcOO©£õ´ôäçÆ±KpYËf±Ûy«Í:­Mg·ç®œ­%$Ş¥Vµr·;Ïëÿdi»$¿¢áàm
+endstream
+endobj
+45 0 obj
+<< /Filter /FlateDecode /Length 20 >>         
+stream
+xÚc`P``pa`PaèP  è1
+endstream
+endobj
+46 0 obj
+<< /Subtype /CIDFontType0C /Filter /FlateDecode /Length 1614 >>       
+stream
+xÚ…UkpU¾Kºd)!HK˜–Öt¥©-RD@À ¥‰¶¼f`>6m$Mjš&<7€Ó$§-hÕZñtlAhm;B¤ø ŸÔ*
+FGñÇ]XğzojÕqİL¾¹÷Üs¾sîwÎÎr(.qgX¶pÉªÅEY›c¾Íi·9j*ç³ƒ<ETnQIEÊ­œb¢¤i”Ñq™:M§.î·sjkjRÊõ]ü­q_dx}TT7.´]º¶¿ª´C‡h,7[Â­æÖqÿ–.Ç”kšJ-5D‹­Dr¹mI,Ù(UØì¶ª*q‘I,rÚíÙñ…U’CÌw:Üb£Lr‰+$Weµè´ŠVzìôÚåb¾K’ÄåN«Û[ì’(]©ä¨–ªgÅYÄ‰’CrÛÅ¢š»­tğ4SôÚÜ”Ãá$m(•ªÜ6§C,v”‰…ù4è¯¤ƒş¦ø.©Ø-•²³|§«\'V¸İU³&OfTVf1U[MÉ¿œ²ŠS§LÉÍf8-†wÆpzïŠáŒÎd˜3%†9ÙşĞfP0±Pœï´—ıÓ8¯ÌY"-.“n›{#¢OÊD“Ğ|´¡h•†¶‚>ÃĞ0Ö”ûQ·ˆërRs3îŞ¸+üó+ ¢|ÿG1#¢‰(?ğ\u§Jÿ|ÛZºÆ;ÙWE|<¶ƒ¼º†nÔ¹¸_şÆŒ›)Åíşş¡ú’²­»ßËáÍ8U£hğRnÔF»»ê›¡Áµp¯GÕ<dòõëøÆ^há©:Gyšê×ÂœÀŠ­Ë…:?¡—uûÁXâ·òGà3A¥>wörWpîÆå9e©a¦Úı…úw|¸«O†xXí¯°­1àçw-ÛQ fAhÁ\›·meŒúhè`ÇÑêmoÖ¾ıÖànUó?>ÿÎ¡o‡ÊÛ^î*-¶ğc4 şïkBLx,ÔaÄo}>hÚ`s°Â®;R·KìàAÍ®QÇ·?¼O	ú2ß)|é×Çât<FƒßÆ.CÀÄÃB”d™ï(Ñp»İ²*¡¦öAôéÎö”İi&hj.…¹f—¨#p`Î=Ôm6£øµ™ú§ä²•®’h¹h¡¡©tKŞ`$ÃeDÈ»Q@Öújà¯m5·ùHÏ^èçcÅ !G¨Ëv­?(¨Ãì|–{éP ùçÊŞ§¹nghZTnêíê‡6—ìÛÔı§9'*‡Û%ä7V­@Üdh-}7”‚'í‚şï­J’Á{½	=x.ÄI‰Ç”a8Ù@ÓËhÉz!Ë„•åGñ(œBPV³ÜNĞ«œö*Í1]â
+(­ÎÊHPëãê¡a%ŸøH l4RXV‘Î€c[=å¤b6³:³¢r°)Ö¼mİòy63§µp 8æ8…hÌ±ôÁNBTK_ˆkf*M4*û¨@Í²7V¥_ c2àMÎ³`Æ@^¥®÷wk7ì'ä}µr‰&_DÃ?g}¾ÊZóëÙ—æûÖVÒce²÷&ËBâ1udÖÏ e%£ı™èõ{|üK„ë¢Š­Áã4]¸Ø &_™‰3ñ¤Ë­díæšqBŞOê5}Âlu²û°Åp±Õ¢¦©Ú’õkÓ}XóÉ7»Ï¦WS}=›~À½	'qü—xxâ†˜7lÎâ{OxßÙ~ğxı¼G¥Z•,ç”•óò›¬QLöËÍ+x	^?sÁ5MNaİÓßB|ÕK÷¬†˜ı Ì……t.Øe/°éÁ¸x¶ï£Ò}¡ÖØ½ù…(»²¼¯ò-A¿Yµ{®åx¹V%Ï@'Ÿ¥{½U4'Ib«	ŒïIKŸ@gš‰ù£Œøõ„¼ÂÄÿ(×<—ÊËÌ]æp¨§¾›p ö¦ã´Qy¸ıœÏï ıYÁh916VØÇ’åuYÂÖ:6İÒÊÒ~Ê¶Æz³Yú¶øËáQØBë~QBò£!AÏ>Ë·()º	ôóŠî`ŸÚÓ	0Z9nxl¯2¯©%ŒÇ„6µ…‡ª[÷huñ‘øˆN‡“†ã$İˆ:şwæ¨7
+endstream
+endobj
+47 0 obj
+<< /Filter /FlateDecode /Length 388 >>        
+stream
+xÚ}’]kÂ0†ïó+Î.½¨MµÛT¤à'”m**cì®&G°IIÛÿıòa†¬ĞÂ“÷=É{NÚzÚì‚	Wú]
+[,U­³¬ ­Ö\±:GY­9òF-G°ÑŠí°‚ö,§RTcN%;××cÓOBŞ-öhïñ+Ø.Ş¾ÓMğ.äT¨³u¾Ô–ìEu6Ö\`$x$Ûàu)”AÔ¥”š……ä3•ÛÆJ^ÃAØÄ=
+Éõ5!l^õ€V]É}Yn&d‹w—²Â<•GEÆc·F,+}qy;$\kZÈ´4†]]g´a€’$G³¯™Ë*ËBÛuÊ*ªËÃöïûKĞsù¨Lq,‹Œ¡Îä	ÉØ´O/Í“”ü>ğU‡#ûÉ´uG=ã¦´%–zCGñÀÓÜÓÌQì/Ş?{Š=SOKO±£×¾§‰§¡Ës=Ù&³ã½MÕZ›¸;p­Ú&…ÄÛ5ª°Uîu÷Ûüb–ÖKòĞİäµ
+endstream
+endobj
+53 0 obj
+<< /Title(\376\377\000H\000a\000y)/Subject()/Creator(\376\377\000L\000a\000T\000e\000X\000\040\000w\000i\000t\000h\000\040\000a\000c\000m\000a\000r\000t\000\040\0002\0000\0002\0006\000/\0000\0006\000/\0002\0007\000\040\000v\0002\000.\0001\0009\000\040\000T\000y\000p\000e\000s\000e\000t\000t\000i\000n\000g\000\040\000a\000r\000t\000i\000c\000l\000e\000s\000\040\000f\000o\000r\000\040\000t\000h\000e\000\040\000A\000s\000s\000o\000c\000i\000a\000t\000i\000o\000n\000\040\000f\000o\000r\000\040\000C\000o\000m\000p\000u\000t\000i\000n\000g\000\040\000M\000a\000c\000h\000i\000n\000e\000r\000y\000\040\000a\000n\000d\000\040\000h\000y\000p\000e\000r\000r\000e\000f\000\040\0002\0000\0002\0006\000-\0000\0006\000-\0001\0007\000\040\000v\0007\000.\0000\0001\000r\000\040\000H\000y\000p\000e\000r\000t\000e\000x\000t\000\040\000l\000i\000n\000k\000s\000\040\000f\000o\000r\000\040\000L\000a\000T\000e\000X)/Producer(LuaHBTeX, Version 1.24.0 (TeX Live 2026)) /CreationDate (D:20231114221320Z) /ModDate (D:20231114221320Z) /Trapped /False /PTEX.FullBanner (This is LuaHBTeX, Version 1.24.0 (TeX Live 2026)) >>
+endobj
+2 0 obj
+<< /Type /ObjStm /N 34 /First 249 /Filter /FlateDecode /Length 1325 >>       
+stream
+xÚµ—[SÛ:Çßùzs&XwÉ33„”–S8p€Ş <¸‰šz&ØÛ™–oşë$!…K^­öòÓ.Œ3Ãg–yÎBáIn™LÎ“±f1SÊ33­1Á™özC8ægR3o0i˜àk°’[È’_ë+”ÀLI&¼™0´¾[&Eo(Ç¤rØÇC#ô	UÖ1Ré9v$C •ÊTy|÷Li‰1~I?T+«íÄ—Œ<pÚ0ƒ=Fâ×‰ím±èm~³hÈzeUim‰M¶³³ÑûªœÅŸûÊ9ôøÊ5§ßCzäôHè1¦G¹¹±ªï±äì”EûiÅ®H%	œßÌ‹N’	{yV…¬*­Fò4”ù¼…Á®'Â8Mù/(#‹„¸XB4XJ.“`«|aÓÏ_.˜“[Züè-o<ËæÓé!«²ª–µ±İŠMü4Yí¶bíVd÷á«_å_µ1°ùlÆQîÛ”8ÛèİµÁÇ"…
+›G'Ã}Ä.üj#yIh^Â±t ë’àCdÿÈĞ—«…“]ÃPŠtVåE3ş'¹Æ—O{çŸÏvÿ:L¿…¢J³yy”T?ú§a2Ÿ&$8M&%ÓÍŠA“Œ¾•Î°¾°á,xŠ´ì–#J‹Çy‰ö’Ù»N~T)14ßúR[TÉ4íf“i€¿ÑY®?"°p»FË¸Ùr?€/›í)$ÔBŞï<„¦ù·ªÒ$4¿ÉFù8Í&ØrŒíÓê¦ÿEƒ¤ü#Ş7VØ‘ª—tØik8{ÈRh8¶šÃi¦µêÉû¯¤M¶'å¢Û€Ü”ßAö=¯ÁÃÚ´¬ŠÖÛçßÂ&‹‹q((½.›dÙl6×”N¸ÕX¡L€$G$YâÈXñd.¾œş>†'YçL8<Àà^²>ªWƒà8Œø(µ„_ÆÇ½>8}Å×`?›‡‚½‚‹íp‘æ5pÁ¡Ç ”WTĞn_=U 46*G4‹w…E+FòÈº®§êRåIPS=Cw£W‹Wo614òVÈÒmj:}[åú´ JĞÖNÕ•Ô¸®ŞŞjt4yM½8ó$¥ú`L]ÙbI{Òé4©Î4Kë«b2½ıéEuÿôğäâh9?¿=ÒØö,i^µ”*½t”z©³°Şç5GÁŞ?
+Ê<û(<êåÔ(Ù%^ù$4 #æVÔûÉlO³ºa°3Ô½-çOfëíÑ¿Ã³CrxæSôŒëGĞ²m™õño›´ÿÿdY¾H–æËdÅ/EÖZïƒ¥å}°´x6Xëã¼Â•¿åÊ½
+W5=uwÔÄ‰³õkİ¦½ïj¢©Ik:v\—2^7ošõ„£TJãzVÅO&íôÍû‹ƒ“¥AÍu]Ê?g*ªbÚ.±¦ÍK±¶Şç5°ù5°¹gÃö@¨—S£uG›V/OÛòı¬dtC›Ó%‹EïÓqy{	Z¹ÌÏ+ØyÜôŠ©h,;LîŞ;=İº´B–ÛÿHvY[Û+^ªÄ!íÜæ£şY•Õ&İ}H¢7ƒ•t[‚Å¬êrs˜^§Õª‚EÉ»K^(!høıî%`3Ÿtaiïœw~··¶š[w&áPDÊĞ‰FÓğ3'Eøà,nºÛÛÑ0-gÓäö5q©ŠyØÙAü²I/d›¸WÉ&°nßYÈvkû™íŒı/©š
+endstream
+endobj
+54 0 obj
+<< /Type /XRef /Index [ 0 55 ] /Size 55 /W [ 1 3 1 ] /Root 52 0 R /Info 53 0 R /ID [ <3504863E112F7A0CF8E61E0CD86C6A5C> <3504863E112F7A0CF8E61E0CD86C6A5C> ] /Filter /FlateDecode /Length 165 >>        
+stream
+xÚÎOÁ`†ñy?´õ·h)J±ÀJšˆ8€›ˆS8–XˆXH¬í$¤æÍ/“<“ÉˆˆNÄ	°İ'dÄ‘Db«>äó¶©L*dDú¤KZ¤FÆ$ UÈ7å¨;P'ÒpÖğR¼ÜjHÚ¤øOÁAIïV#“E²“²H¬&d@†Àò¡aµWÖ?«)™)™‘9ßtew•?¯{ú
+endstream
+endobj
+startxref
+80334
+%%EOF

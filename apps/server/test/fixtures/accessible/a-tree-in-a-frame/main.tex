@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,tikz}
+\usetikzlibrary{calc}
+\begin{document}
+\section{Orders of a baker}
+In modal logic there is a pair of operators, $\Diamond, \Box$. The operator $\Box$ is strong: $\Box p\to\Box\Box p$, and $\Box_a^{-1}$ undoes it.
+The share of each shelf is $\langle\hat n^\nu_i\rangle$ and its moment is $\langle X^n\rangle$.
+\begin{figure}[h]\centering
+\definecolor{mine}{RGB}{20,80,160}
+\begin{tikzpicture}[level 1/.style={sibling distance=12em},yscale=0.8]
+\begin{scope}[every node/.style={font=\ttfamily}]
+\node (top) {Add} child {node (one) {$x$}} child {node (two) {\textbf{read}$(y)$; $z$}};
+\end{scope}
+\node[anchor=east] (left) at ($(top.west)+(-0.1cm,0cm)$) {\textbf{do}};
+\node[anchor=west] (right) at ($(top.east)+(0.1cm,0cm)$) {\textbf{with} $f$};
+\draw[line width=0.5mm, rounded corners, mine, dashed] ($(two.south east)+(0.5cm,-0.2cm)$) rectangle ($(left.north west)+(-0.7cm,0.2cm)$);
+\end{tikzpicture}\caption{A tree in a frame.}
+\end{figure}
+\end{document}

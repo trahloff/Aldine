@@ -1,0 +1,27 @@
+H1: 1 Loads
+P: Dry carts weigh 5 kg 1, and the wet ones are at x2 in the yard.
+  Span lang=en-US alt=reference 1
+  Formula alt=x
+  Span lang=en-US alt=reference 2
+P: A cart holds 30 kg 1;2 of hay.
+P: It is 3 m2 large.
+  Formula alt=superscript 2
+Sect
+  Table
+    TR
+      TH: Dry
+      TD: 45 kg1
+    TR
+      TH: Wet
+      TD: 50 kg1
+  P: 1
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: B. Moor, Dry hay (2001).
+  LI
+    Lbl: [2]
+    LBody
+      P: N. Field, Wet hay (2002).

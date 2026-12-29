@@ -1,0 +1,12 @@
+P: The dough flows at random, Re ∼ Pe ∼ 1, and Re ∼ Pe in a small oven, where x ∼ y ∼ 0.5. A loaf is drawn, X ∼ N
+  Formula alt=Re tilde sign Pe tilde sign 1
+  Formula alt=Re tilde sign Pe
+  Formula alt=x tilde sign y tilde sign 0.5
+  Formula alt=capital X is distributed as capital N open paren mu comma sigma squared close paren
+  Formula alt=capital W scales as capital L cubed
+  Formula alt=capital C scales as capital L to the power 3 over 2 end power
+  Formula alt=capital G square capital H
+  Formula alt=a sub n is less than or similar to b sub n
+  Formula alt=vertical bar capital W vertical bar plus vertical bar capital C vertical bar; is less than or similar to capital L cubed plus 2; vertical bar capital C vertical bar is less than or similar to 1; vertical bar capital T vertical bar is greater than or similar to 1 over 2.
+  Formula alt=vertical bar capital W vertical bar is less than or similar to n the square root of n.
+  Formula alt=g sub 0 open paren x close paren equals 3 cases; case 1: the fraction 1 over 2 end fraction x plus the fraction 1 over 2 end fraction, if x in open bracket 0 comma 1 over 4 close paren; case 2: 2 x, if x in open bracket 1 over 4 comma 1 over 2 close paren; case 3: x minus 1, if x in open bracket 1 over 2 comma 1 close paren; end cases

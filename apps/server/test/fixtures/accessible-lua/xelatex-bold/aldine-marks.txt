@@ -1,5 +1,26 @@
 aldine-marks 1
 N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/unicode-math/unicode-math.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/l3kernel/expl3.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/unicode-math/unicode-math-luatex.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/l3packages/xparse/xparse.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/l3packages/l3keys2e/l3keys2e.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec-luatex.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fontenc.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.cfg
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fix-cm.sty
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/base/ts1enc.def
+N 21 /usr/local/texlive/2026/texmf-dist/tex/lualatex/lualatex-math/lualatex-math.sty
+N 22 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
 E 1 V 0 1 4 16 0 document
 E 2 X 0 1 4 0 0 lang english
 E 3 Y 0 1 5 0 0 H2

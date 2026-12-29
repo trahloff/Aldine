@@ -1,0 +1,140 @@
+Sect
+  Caption: Table 1: Doughs.
+  Table
+    TR
+      TH: 
+      TH: 
+      TH [2x1]: Mill
+      TH [2x1]: Oven
+    TR
+      TH: 
+      TH: 
+      TH [2x1]: Rye
+      TH [2x1]: 
+    TR
+      TH: Loaf
+      TH: (n, p)
+        Formula alt=open paren n comma p close paren
+      TH: Cov
+      TH: Len
+      TH: Cov
+      TH: Len
+    TR
+      TH [1x2]: (a)
+      TD: (500, 1000)
+        Formula alt=open paren 500 comma 1000 close paren
+      TD: 0.940
+      TD: 0.278
+      TD: 0.941
+      TD: 0.278
+    TR
+      TD: (500, 5000)
+        Formula alt=open paren 500 comma 5000 close paren
+      TD: 0.930
+      TD: 0.271
+      TD: 0.942
+      TD: 0.279
+    TR
+      TH [1x2]: (b)
+      TD: (500, 1000)
+        Formula alt=open paren 500 comma 1000 close paren
+      TD: 0.920
+      TD: 0.268
+      TD: 0.943
+      TD: 0.277
+    TR
+      TD: (500, 5000)
+        Formula alt=open paren 500 comma 5000 close paren
+      TD: 0.910
+      TD: 0.272
+      TD: 0.944
+      TD: 0.276
+Sect
+  Caption: Table 2: Mills.
+  Table
+    TR
+      TH: 
+      TH: 
+      TH [2x1]: Old mills
+    TR
+      TH: Kind
+      TH: Feature
+      TH: North
+      TH: South
+    TR
+      TH [1x2]: Data
+      TD: Grain
+      TD: Rye
+      TD: Rye, oat
+    TR
+      TD: Years
+      TD: 1900
+      TD: Many
+    TR
+      TH [1x2]: Care
+      TD: Miller
+      TD: Human (U)
+      TD: Human sense (S)
+    TR
+      TD: Stone
+      TD: ×
+        Formula alt=cross
+      TD: √
+        Formula alt=check mark
+Sect
+  Caption: Table 3: Loaves beside loaves.
+  Table
+    TR
+      TH [1x2]: Loaf
+      TH [1x2]: Day
+      TH [3x1]: Oven
+      TH [1x2]: Loaf
+      TH [1x2]: Day
+      TH [3x1]: Oven
+    TR
+      TH: Heat
+      TH: Time
+      TH: Rise
+      TH: Heat
+      TH: Time
+      TH: Rise
+    TR
+      TH [1x2]: Rye
+      TH: D1
+      TD: 0.80
+      TD: 0.50
+      TD: 0.81
+      TH [1x2]: Oat
+      TH: D1
+      TD: 0.67
+      TD: 0.41
+      TD: 0.68
+    TR
+      TH: D2
+      TD: 0.86
+      TD: 0.52
+      TD: 0.87
+      TH: D2
+      TD: 0.69
+      TD: 0.42
+      TD: 0.70
+    TR
+      TH [1x2]: Corn
+      TH: D1
+      TD: 0.83
+      TD: 0.48
+      TD: 0.84
+      TH [1x2]: Rice
+      TH: D1
+      TD: 0.71
+      TD: 0.44
+      TD: 0.72
+    TR
+      TH: D2
+      TD: 0.85
+      TD: 0.49
+      TD: 0.88
+      TH: D2
+      TD: 0.73
+      TD: 0.45
+      TD: 0.74

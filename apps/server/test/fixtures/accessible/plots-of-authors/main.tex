@@ -1,0 +1,49 @@
+\documentclass{article}
+\usepackage{pgfplots,pgfplotstable}
+\pgfplotsset{compat=1.17}
+\usepgfplotslibrary{groupplots,colorbrewer,fillbetween,dateplot,polar}
+\usepgfplotslibrary{colormaps}
+\newcommand{\rye}{\mathrm{Rye}}
+\begin{document}
+\section{Plots}
+The plots of a miller have names at their axes.
+\begin{figure}\centering % 1 symbolic bar chart
+\begin{tikzpicture}\begin{axis}[ybar,symbolic x coords={Rye,Oats,Spelt flour},xtick=data,ylabel={Sacks per day},xlabel={Kind of grain},nodes near coords,ymin=0,ymax=10,enlarge x limits=0.3,legend style={at={(0.5,-0.3)},anchor=north,legend columns=-1}]
+\addplot coordinates {(Rye,3) (Oats,5) (Spelt flour,7)}; \addplot coordinates {(Rye,4) (Oats,6) (Spelt flour,8)};
+\legend{Mill $A_1$,Mill $A_2$}\end{axis}\end{tikzpicture}\caption{Bars.}\end{figure}
+\begin{figure}\centering % 2 horizontal bars
+\begin{tikzpicture}\begin{axis}[xbar,symbolic y coords={Rye,Oats,Malt},ytick=data,xlabel={Loaves},xmin=0]
+\addplot coordinates {(3,Rye) (5,Oats) (7,Malt)};\end{axis}\end{tikzpicture}\caption{Across.}\end{figure}
+\begin{figure}\centering % 3 loglog with formula legend
+\begin{tikzpicture}\begin{loglogaxis}[xlabel={Grain size $n$},ylabel={Error $\|e\|$},legend pos=south west,grid=both,domain=0.001:100]
+\addplot {x^(-1)}; \addlegendentry{$O(n^{-1})$}\addplot {x^(-2)}; \addlegendentry{$\hat{u}_h$ of $\rye$}\end{loglogaxis}\end{tikzpicture}\caption{Logs.}\end{figure}
+\begin{figure}\centering % 4 semilog with log ticks with fixed point
+\begin{tikzpicture}\begin{semilogyaxis}[xlabel=Hours,ylabel=Heat,xmin=0,xmax=4,title=\textbf{Oven}]
+\addplot coordinates {(0,1) (1,10) (2,1000) (4,100000)};\end{semilogyaxis}\end{tikzpicture}\caption{Semilog.}\end{figure}
+\begin{figure}\centering % 5 colour bar
+\begin{tikzpicture}\begin{axis}[view={0}{90},colorbar,colorbar style={ylabel={Heat in K}},xlabel={Width},ylabel={Depth},domain=0:1]
+\addplot3[surf,shader=flat,samples=5] {x*y};\end{axis}\end{tikzpicture}\caption{Colour.}\end{figure}
+\begin{figure}\centering % 6 3D
+\begin{tikzpicture}\begin{axis}[xlabel=$x_1$,ylabel=$x_2$,zlabel={$f(x_1,x_2)$},domain=0:1]
+\addplot3[mesh,samples=5] {x*y};\end{axis}\end{tikzpicture}\caption{Three.}\end{figure}
+\begin{figure}\centering % 7 groupplot with labels at edges
+\begin{tikzpicture}\begin{groupplot}[group style={group size=2 by 2,xlabels at=edge bottom,ylabels at=edge left,xticklabels at=edge bottom},width=4cm,xlabel=Day,ylabel=Sacks,ymin=0,ymax=4]
+\nextgroupplot[title=North] \addplot coordinates {(1,1) (2,2) (3,3)};
+\nextgroupplot[title=South] \addplot coordinates {(1,1) (2,2) (3,3)};
+\nextgroupplot[title=East] \addplot coordinates {(1,1) (2,2) (3,3)};
+\nextgroupplot[title=West,legend to name=shared] \addplot coordinates {(1,1) (2,2) (3,3)}; \addlegendentry{Grain}
+\end{groupplot}\node at (3,-6) {\pgfplotslegendfromname{shared}};\end{tikzpicture}\caption{Group.}\end{figure}
+\pgfplotsset{mill/.style={xlabel=Month,ylabel={Price in EUR},width=6cm}}
+\begin{figure}\centering % 8 names in a style, axis lines middle, typed tick labels
+\begin{tikzpicture}\begin{axis}[mill,axis lines=middle,xtick={1,2,3},xticklabels={Jan,Feb,Mar},ymin=0,ymax=20]
+\addplot coordinates {(1,10) (2,12) (3,15)}; \addlegendentry{Flour};\end{axis}\end{tikzpicture}\caption{Style.}\end{figure}
+\begin{figure}\centering % 9 two axes on one picture
+\begin{tikzpicture}\begin{axis}[axis y line*=left,xlabel=Time,ylabel={Heat $T$},ymin=0,ymax=10,xmin=0,xmax=4]\addplot {x};\end{axis}
+\begin{axis}[axis y line*=right,axis x line=none,ylabel={Damp $h$},ymin=0,ymax=100,xmin=0,xmax=4]\addplot {20*x};\end{axis}\end{tikzpicture}\caption{Two.}\end{figure}
+\begin{figure}\centering % 10 small multiples of plain axes; negative decimals
+\begin{tikzpicture}[scale=.6]\begin{axis}[name=a,xlabel={$\lambda$},ylabel={$\mathcal{L}(\lambda)$},xmin=-1,xmax=1]\addplot {-x/10};\end{axis}\begin{axis}[at={(8cm,0)},xlabel={$\mu$},ylabel={$\mathcal{L}(\mu)$},ymode=log]\addplot coordinates {(1,.01) (2,1) (3,100)};\end{axis}\end{tikzpicture}\caption{Pair.}\end{figure}
+\begin{figure}\centering % 11 polar
+\begin{tikzpicture}\begin{polaraxis}\addplot[domain=0:360,samples=50] {1+cos(x)};\end{polaraxis}\end{tikzpicture}\caption{Round.}\end{figure}
+\begin{figure}\centering % 12 percent ticks
+\begin{tikzpicture}\begin{axis}[ybar stacked,xticklabel={\pgfmathprintnumber{\tick}\%},xlabel=Share,ylabel=Mills,xtick={10,20,30}]\addplot coordinates {(10,1) (20,2) (30,3)};\end{axis}\end{tikzpicture}\caption{Percent.}\end{figure}
+\end{document}

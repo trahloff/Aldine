@@ -1,0 +1,29 @@
+H1: Le jardin en formules
+P: Une jardinière
+P: 14 novembre 2023
+H2 lang=en-US: Abstract
+P lang=en-US: In this paper we count the leaves of a hedge, and we show that the number of leaves n ≤ 40 does not depend on 
+  Formula alt=n is less than or equal to 40
+H2: 1 La haie
+P: La haie pousse contre le mur, et sa hauteur est x2 + y3 = zn avec un nombre aij pour chaque lit. Pour chaque b
+  Formula alt=x au carré plus y au cube égale z exposant n
+  Formula alt=a indice i j fin indice
+  Formula alt=la somme de i égale 1 à n de a indice i inférieur ou égal à l'intégrale de 0 à infini de f parenthèse gauche t parenthèse droite d t égale fraction a plus b sur c fin fraction,
+  Formula alt=f parenthèse gauche x parenthèse droite égale 2 cas; cas 1: 1, si x supérieur à 0; cas 2: moins 1 sur 2, sinon; fin cas
+  Formula alt=quantité k parmi n plus 1 fin quantité
+  Formula alt=n indice par
+H2: 2 Le puits
+P: L’eau du puits ne monte pas au-dessus du bord, car on a lim n→∞ xn = max x∈Rn log∥x∥ − 1,5, et le puits est da
+  Formula alt=la limite quand n tend vers infini de x indice n égale max sur x dans R majuscule ajouré puissance n de log double barre verticale x double barre verticale moins 1 virgule 5,
+  Formula alt=M majuscule égale parenthèse gauche tableau de 2 lignes; ligne 1: a, b; ligne 2: c, d; fin tableau parenthèse droite
+  Formula alt=X majuscule suit la loi N majuscule calligraphique parenthèse gauche mu virgule sigma au carré parenthèse droite
+H2: 3 Le chemin
+P: Le chemin va de la haie au puits. Le diagramme le montre avec les lieux des arbres : A B C D f On a ∀ε > 0 ∃δ 
+  Formula alt=diagramme de 2 lignes; ligne 1: A majuscule, B majuscule; ligne 2: C majuscule, D majuscule; flèche de A majuscule vers B majuscule, avec l'étiquette f; flèche, pointillée et à crochet, de A majuscule vers C majuscule; signe égal de D majuscule vers C majuscule; fin diagramme
+  Formula alt=pour tout epsilon supérieur à 0 il existe delta supérieur à 0
+  Formula alt=racine carrée de x au carré plus 1 fin racine différent de v transposée A majuscule gras v
+H2: 4 Le dessin
+P: Le dessin montre ce que le jardin donne par jour.
+Sect
+  Figure alt=Figure 1: dessin avec les étiquettes donne par jour, le reste : K majuscule, pas de maison; pas encore de description
+  Caption: Figure 1 – Ce que le jardin donne et ce qui manque

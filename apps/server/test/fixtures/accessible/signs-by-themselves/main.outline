@@ -8,7 +8,7 @@ P: A rule may name what is open (! denotes negation and matches any argument), a
   Formula alt=n factorial
   Formula alt=vertical bar capital G vertical bar factorial k
   Formula alt=call open paren a comma underscore close paren
-  Formula alt=n l underscore open
+  Formula alt=nl underscore open
   Formula alt=ENC open paren capital M comma t close paren
   Formula alt=DEC
   Formula alt=blackboard capital N

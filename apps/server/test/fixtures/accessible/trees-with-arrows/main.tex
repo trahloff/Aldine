@@ -1,0 +1,32 @@
+\documentclass{article}
+\usepackage{tikz,forest}
+\usetikzlibrary{mindmap,trees}
+\begin{document}
+\section{Trees that are none}
+What hangs under what is told of a tree alone.
+\begin{figure}[h]\centering\begin{tikzpicture}[mindmap,scale=.5,transform shape,concept color=gray!40]
+\node[concept] (bread) {Bread} [clockwise from=135] child {node[concept] (dough) {Dough} child {node[concept] (flour) {Flour}}} child {node[concept] (salt) {Salt}};
+\draw[->] (flour) -- (dough); \draw[->] (dough) -- (bread);
+\end{tikzpicture}\caption{A map of thoughts.}\end{figure}
+\begin{figure}[h]\centering\begin{tikzpicture}
+\node (a) {Loaf} child {node (b) {Rye}} child {node (c) {Oats}};
+\draw[->] (b) to[bend left] (c);
+\end{tikzpicture}\caption{Arrows of its own.}\end{figure}
+\begin{figure}[h]\centering\begin{tikzpicture}
+\node (a) {Loaf} child {node (b) {Rye}} child {node (c) {Oats}};
+\draw[dashed] (b) -- (c); \draw[red,->] (0,1) -- (a);
+\end{tikzpicture}\caption{A line of its own.}\end{figure}
+\begin{figure}[h]\centering\begin{tikzpicture}[grow=right,level distance=2cm]
+\node {Mill} child {node {Rye}} child {node {Oats}};
+\end{tikzpicture}
+\begin{tikzpicture}[grow'=up]
+\node {Oven} child {node {Heat}} child {node {Wood}};
+\end{tikzpicture}\caption{To the right, and up.}\end{figure}
+\begin{figure}[h]\centering\begin{forest} for tree={grow'=0,child anchor=west,parent anchor=south,anchor=west,calign=first,inner xsep=7pt,edge path={\noexpand\path[draw,\forestoption{edge}](!u.south west)+(7.5pt,0)|-(.child anchor)\forestoption{edge label};},before typesetting nodes={if n=1{insert before={[,phantom]}}{}},fit=band,before computing xy={l=15pt}}
+[Store [Sacks [Rye] [Oats]] [Tins]]
+\end{forest}
+\begin{forest} for tree={grow=east} [Shop [Bread] [Beer]] \end{forest}\caption{Folders.}\end{figure}
+\begin{figure}[h]\centering\begin{tikzpicture}[every node/.style={draw}]
+\node at (0,0) {Rye,}; \node at (2,0) {Oats, dry,}; \node at (4,0) {Salt;};
+\end{tikzpicture}\caption{Words with a comma.}\end{figure}
+\end{document}

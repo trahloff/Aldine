@@ -44,7 +44,11 @@
 \directlua{aldine.levels={part=0,chapter=1,section=2,subsection=3,subsubsection=4,paragraph=5,subparagraph=6}}
 \protected\def\a@heading#1{\directlua{aldine.heading("\luaescapestring{#1}")}}
 \protected\def\a@headingregion#1{\a@heading{#1}\aftergroup\a@close}
-\AddToHook{begindocument/end}{%
+% a style may have a \@sect of its own that knows how each level looks and leaves the style argument alone
+\def\a@bodyof#1->#2\a@bodyof{#2}
+\def\a@ownsect{\@ifundefined{@sect}{}{\edef\a@x{\noexpand\in@{\string##6}{\expandafter\a@bodyof\meaning\@sect->\a@bodyof}}\a@x
+  \ifin@\else\let\a@@sect\@sect\def\@sect##1##2##3##4##5##6[##7]##8{\a@heading{##1}\a@@sect{##1}{##2}{##3}{##4}{##5}{##6}[{##7}]{##8}\a@close}\fi}}
+\AddToHook{begindocument/end}{\a@ownsect
   \@ifundefined{@startsection}{}{\let\a@startsection\@startsection
     \def\@startsection#1#2#3#4#5#6{\a@startsection{#1}{#2}{#3}{#4}{#5}{\a@headingregion{#1}#6}}}%
   \a@aroundone{@makechapterhead}{scr@makechapterhead}{H1}\a@aroundone{@makeschapterhead}{scr@makeschapterhead}{H1}%
@@ -72,13 +76,26 @@
 % IEEEtran's biography is one paragraph for TeX: \par is \edef'd to break the line there. The line of the source is told behind it
 \AddToHook{env/IEEEbiography/begin}[aldine]{\let\a@break\break\def\break{\a@break\a@e{.}}}
 
+% where the author ends a line by hand, the source is told anew: whether a list of
+% names or a prompt is one paragraph is seen from what is typed at the end of each
+\AddToHook{begindocument/end}{\@ifundefined{@gnewline}{}{\AddToHook{cmd/@gnewline/after}[aldine]{\a@e{.}}}}
+% \newline at the end of a line of the source has not seen the next one yet
+\def\a@linehere{\a@e{.}}
+\AddToHook{begindocument/end}{\let\a@newline\newline\protected\def\newline{\a@newline\futurelet\a@next\a@linehere}}
+
+% and fancyvrb, with which minted sets code, makes a box of each line and no paragraph
+\AddToHook{begindocument/end}{\@ifundefined{FV@PreProcessLine}{}{\AddToHook{cmd/FV@PreProcessLine/before}[aldine]{\a@e{.}}}}
+
 % captions, notes, notes in the margin, running heads, numbers of formulas, lists
 \def\a@note#1{\@ifundefined{#1}{}{\a@owns{#1}{\AddToHook{cmd/#1/before}[aldine]{\directlua{aldine.note(\number\footins)}}\AddToHook{cmd/#1/after}[aldine]{\directlua{aldine.endnote()}}}{}}}
+\long\def\a@makecaption#1#2{\a@open{K}\a@@makecaption{#1}{#2}\a@close}
 \def\a@captionof#1#2{\a@et{X}{KO {\detokenize{#2}}}\a@@captionof#1{#2}}
 \AddToHook{begindocument/end}{%
   \a@around{@makecaption}{K}\a@around{@makesubfigurecaption}{K}\a@around{@makesubtablecaption}{K}\a@around{caption@@make}{K}\a@around{floatc@plain}{K}\a@around{floatc@ruled}{K}%
   % floats of Elsevier's and IFAC's classes choose one of these for \@makecaption when they begin
   \a@around{@makefigurecaption}{K}\a@around{@maketablecaption}{K}%
+  % others give it commands of their own there, so it is seen to when a caption is made
+  \@ifundefined{@caption}{}{\AddToHook{cmd/@caption/before}[aldine]{\ifx\@makecaption\a@makecaption\else\let\a@@makecaption\@makecaption\let\@makecaption\a@makecaption\fi}}%
   \a@around{algocf@makecaption}{K}\a@around{algocf@makecaption@ruled}{K}%
   \@ifundefined{LT@makecaption}{}{\@ifpackageloaded{caption}{}{% in a cell: nothing may stand before it
     \let\a@LT@makecaption\LT@makecaption
@@ -98,8 +115,15 @@
 % lineno sets the numbers of the lines in an output routine of its own
 \AddToHook{begindocument/end}{\@ifundefined{MakeLineNo}{}{\let\a@MakeLineNo\MakeLineNo \def\MakeLineNo{\a@e{O}\a@MakeLineNo\a@e{o}}}}
 
-% \url and its like set their words as a formula
-\AddToHook{begindocument/end}{\@ifundefined{Url@MathSetup}{}{\let\a@Url@MathSetup\Url@MathSetup \def\Url@MathSetup{\a@et{X}{URL}\a@Url@MathSetup}}}
+% with formulas at the left, one too wide for its number stands in the first row of an
+% alignment and the number in the second. The formula is done by then, and in no cell
+\AddToHook{begindocument/end}{\@for\a@x:=emdf@Ra,emdf@La\do{\@ifundefined{\a@x}{}{\AddToHook{cmd/\a@x/before}[aldine]{\a@e{.}}}}}
+
+% words between the lines of an alignment that stand before its first line are in no cell
+\AddToHook{begindocument/end}{\@ifundefined{intertext@}{}{\AddToHook{cmd/intertext@/after}[aldine]{\let\a@intertext\intertext\def\intertext#1{\a@intertext{#1}\noalign{\a@e{.}}}}}}
+
+% \url and its like set their words as a formula, also in a title that a class sets while the document begins
+\AddToHook{package/url/after}{\@ifundefined{Url@MathSetup}{}{\let\a@Url@MathSetup\Url@MathSetup \def\Url@MathSetup{\a@et{X}{URL}\a@Url@MathSetup}}}
 
 % saved boxes. \sbox tells from inside when its box is done, by the first token
 % that comes after it: enumitem has a token of its own there, which reads what

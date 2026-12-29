@@ -3,7 +3,7 @@ P: A. Müller
 P: Mai 2020
 H2: Zusammenfassung
 P: Wir zählen die n Mühlen.
-  Formula lang=en-US alt=n
+  Formula alt=n
 H2 lang=en-US: Abstract
 P lang=en-US: We count the mills that stand on the river and say for each of them in which year it was built, by whom, and w
   Formula alt=s sub i
@@ -11,4 +11,4 @@ P lang=en-US: We also count the m bakers, 3 in all.
   Formula alt=m
 H2: 1 Mühlen
 P: Die Mühle mit si = 2 Steinen steht am Fluss, und das Buch dazu heißt „The mills of the river and the men who t
-  Formula lang=en-US alt=s sub i equals 2
+  Formula alt=s Index i gleich 2

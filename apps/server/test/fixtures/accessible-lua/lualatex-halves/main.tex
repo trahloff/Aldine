@@ -1,0 +1,20 @@
+\documentclass{article}
+\usepackage{graphicx}
+% A picture and its caption in two figures, nothing between them: LuaTeX tells
+% no more than the line where the first one ends, and they stayed two
+\begin{document}
+\section{Loads}
+Figure~\ref{a} shows the barn.
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=3cm]{example-image-a.png}
+\end{figure}
+\begin{figure}[!ht] % the caption alone
+\caption{The barn by the river.}\label{a}
+\end{figure}
+More words about the barn.
+\begin{figure}[!ht]
+\includegraphics[width=3cm]{example-image-b.png}
+\caption{The cart.}
+\end{figure}
+\end{document}

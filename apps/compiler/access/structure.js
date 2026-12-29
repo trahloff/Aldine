@@ -1,5 +1,6 @@
 /** Writes the elements into the PDF as its structure tree, with what PDF/UA-1 wants beside it. */
 const { Str, name, dict, textString, textOfString } = require('./pdf.js');
+const { PAGE } = require('./tongue.js');
 const { piecesOf, textOf, wordsOf, isText, element, each } = require('./elements.js');
 
 /** Roles that are no standard ones of PDF 1.7, or are written as another. */
@@ -10,9 +11,9 @@ const MAX_SOURCE = 1000;
 const LONGEST_NAME = 200;
 
 /** What a link is called: its address, or its words. */
-function linkName(pdf, link, x) {
+function linkName(pdf, link, x, says) {
   const uri = pdf.get(pdf.get(link.annotation.get('A'))?.get('URI'));
-  if (uri) return `Link to ${uri.bytes.toString('latin1')}`;
+  if (uri) return `${says.linkTo} ${uri.bytes.toString('latin1')}`;
   // of a formula or a drawing that holds a link only what the link lies on, in a drawing with the word before it, as nobody hears that
   const holder = x.kids.find((k) => k.role === 'Formula' || k.role === 'Figure');
   let own = '';
@@ -21,11 +22,11 @@ function linkName(pdf, link, x) {
     const from = pieces.findIndex((p) => p.link === link);
     own = wordsOf(pieces.filter((p) => p.link === link));
     if (own && holder.role === 'Figure') own = (/(?:\p{L}+\.?|§+)\s*$/u.exec(wordsOf(pieces.slice(Math.max(0, from - 40), from)).concat(pieces[from].space ? ' ' : ''))?.[0] || '') + own;
-    if (!own && x.links.length > 1) return 'Link: target in this document';
+    if (!own && x.links.length > 1) return `${says.link}: ${says.here}`;
   }
   const said = own || textOf(x) || link.said || '';
   // a caption in a list of figures may be a page long
-  return `Link: ${(said.length > LONGEST_NAME ? `${said.slice(0, LONGEST_NAME).replace(/\s+\S*$/, '')} …` : said) || 'target in this document'}`;
+  return `${says.link}: ${(said.length > LONGEST_NAME ? `${said.slice(0, LONGEST_NAME).replace(/\s+\S*$/, '')} …` : said) || says.here}`;
 }
 
 /** The rectangle around a figure on the page it begins on. */
@@ -45,7 +46,9 @@ function boxOf(pdf, figure) {
 }
 
 class StructureWriter {
-  constructor(pdf, pages) {
+  /** `says`: the words of links. */
+  constructor(pdf, pages, says = PAGE) {
+    this.says = says;
     this.pdf = pdf;
     this.pages = pages;
     /** How many elements of each role were written. */
@@ -126,7 +129,7 @@ class StructureWriter {
   nameAnnotation(link, x) {
     const { annotation } = link;
     const has = (key) => { const v = this.pdf.get(annotation.get(key)); return v instanceof Str && !!textOfString(v).trim(); };
-    if (x.role === 'Form') { if (!has('TU')) annotation.set('TU', has('T') ? annotation.get('T') : textString('Field')); } else if (x.role !== 'Annot') annotation.set('Contents', textString(linkName(this.pdf, link, x)));
+    if (x.role === 'Form') { if (!has('TU')) annotation.set('TU', has('T') ? annotation.get('T') : textString(this.says.field)); } else if (x.role !== 'Annot') annotation.set('Contents', textString(linkName(this.pdf, link, x, this.says)));
     else if (!has('Contents')) annotation.set('Contents', textString(`${this.pdf.get(annotation.get('Subtype')).name} without words`));
   }
 

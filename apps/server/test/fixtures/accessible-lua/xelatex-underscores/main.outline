@@ -1,0 +1,24 @@
+P: We count n_df_vox ← 1, and adj_c.
+  Formula alt=n underscore df underscore vox left arrow 1
+  Formula alt=adj underscore c
+L
+  LI
+    Lbl: 1:
+    LBody
+      P: n_df_vox ← loaves(D)
+        Formula alt=n underscore df underscore vox left arrow loaves open paren capital D close paren
+  LI
+    Lbl: 2:
+    LBody
+      P: for j = 1 to n_df_vox do
+        Formula alt=j equals 1
+        Formula alt=n underscore df underscore vox
+      L
+        LI
+          Lbl: 3:
+          LBody
+            P: go
+  LI
+    Lbl: 4:
+    LBody
+      P: end for

@@ -1,0 +1,21 @@
+H1: 1 Loads
+P: The two carts have
+P: Dry loads:
+P: RSD = 0.183 (mm) R = 0.913
+  Formula alt=capital R capital S capital D equals 0.183 open paren mm close paren; capital R equals 0.913
+P: Wet loads:
+P: w(0) = 0.3
+  Formula alt=w open paren 0 close paren equals 0.3
+Sect
+  Caption: Table 1: Loads
+  Table
+    TR
+      TH: Dry
+      TD: 3
+    TR
+      TH: Wet
+      TD: 4
+  L
+    LI
+      LBody
+        P: Note: Loads of one day in parentheses.

@@ -28,27 +28,27 @@ TOC
 H2: Tema 1 El viento
 H3: §1.1 Primeras ideas
 P: Definición 1 (Viento): El viento es aire que se mueve con velocidad v > 0. ¿Seguro? ¡Sí!
-  Formula lang=en-US alt=v is greater than 0
+  Formula alt=v mayor que 0
 P: Ejercicio 1.1: Halla la fuerza cuando
 L
   LI
     Lbl: (i)
     LBody
       P: v = 3 m/s,
-        Formula lang=en-US alt=v equals 3
+        Formula alt=v igual a 3
   LI
     Lbl: (ii)
     LBody
       P: v = 5 m/s.
-        Formula lang=en-US alt=v equals 5
+        Formula alt=v igual a 5
 P: Solución. Por la definición, F = v2 (1.1) = 9, G 1 si v > 0, 0 en otro caso. = {︄ (1.2) Listo. ■
-  Formula lang=en-US alt=capital F equals v squared, equation (1.1); equals 9; capital G equals 2 cases; case 1: 1, si v is greater than 0; case 2: 0, en otro caso; end cases, equation (1.2)
-  Formula lang=en-US alt=black square
+  Formula alt=F mayúscula igual a v al cuadrado, ecuación (1.1); igual a 9; G mayúscula igual a 2 casos; caso 1: 1, si v mayor que 0; caso 2: 0, en otro caso; fin casos, ecuación (1.2)
+  Formula alt=cuadrado negro
 P: Nota: La fórmula vale siempre.
 P: Importante: no soplar.
 P: Demostración. Es claro que 1a = sen x.
-  Formula lang=en-US alt=1 to the power a underlined end power equals sine x
-  Span lang=en-US alt=end of proof
+  Formula alt=1 elevado a a subrayado fin potencia igual a seno x
+  Span alt=fin de la demostración
 Table
   TR
     TH: Molino

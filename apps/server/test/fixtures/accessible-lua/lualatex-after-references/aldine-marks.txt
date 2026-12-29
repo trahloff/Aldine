@@ -1,5 +1,8 @@
 aldine-marks 1
 N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
 E 1 V 0 1 7 16 0 document
 E 2 X 0 1 7 0 0 lang english
 E 3 Y 0 1 8 0 0 H2
@@ -29,14 +32,14 @@ E 26 Y 0 1 10 0 0 H2
 E 27 P 0 1 10 0 1 
 E 28 p 0 1 10 0 1 
 E 29 y 0 1 10 0 0 
-N 2 /tmp/tmp.i3FCLyo8rK/out/main.lof
-E 30 P 0 2 1 0 1 
-E 31 M 0 2 1 0 3 
+N 5 /tmp/tmp.rrkAFIfbmf/out/main.lof
+E 30 P 0 5 1 0 1 
+E 31 M 0 5 1 0 3 
 F 15 LMRoman10-Regular
 U 15 46 .
 T 31 [{"t":"kern","w":294912},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"c":46,"f":15}]}]},"u":null,"b":null},{"t":"kern","w":294912}]
-E 32 m 0 2 1 0 2 
-E 33 p 0 2 1 0 1 
+E 32 m 0 5 1 0 2 
+E 33 p 0 5 1 0 1 
 E 34 O 0 1 11 0 1 
 B 1
 F 17 LMRoman12-Bold

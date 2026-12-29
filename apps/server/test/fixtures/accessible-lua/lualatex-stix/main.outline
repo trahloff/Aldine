@@ -1,0 +1,18 @@
+H1: 1 Loads
+P: Dry hay lasts.
+Sect
+  Table
+    TR
+      TH [2x1]: Sets
+    TR
+      TH: 𝒩
+        Formula alt=script capital N
+      TD: carts in the field
+    TR
+      TH: ℒ
+        Formula alt=script capital L
+      TD: loads in the field
+    TR
+      TH: ℬ
+        Formula alt=script capital B
+      TD: carts with hay

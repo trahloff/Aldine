@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage{amsmath,unicode-math}
+% unicode-math ends a cell of cases with an empty formula, and LuaTeX gives that
+% the number of the formula before it: every condition was told twice
+\begin{document}
+\section{Loads}
+The cart takes
+\begin{equation}
+f(h) = \begin{cases} 1 & \text{if } h > 3 \\ 0 & h < 3 \end{cases}
+\end{equation}
+sacks of hay, and $\begin{cases} a & b \\ c & d \end{cases}$ of straw.
+\end{document}

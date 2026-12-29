@@ -3,16 +3,16 @@
  * that stand in it, each label whole, its axes by their names, and how many
  * numbers there are. Nothing is said of what it shows.
  */
-const { withoutComment, letters } = require('./source.js');
-const { isText, leaf, wordsOf, textOf } = require('./elements.js');
+const { isText, leaf, textOf } = require('./elements.js');
 const { boxAround, maxOf, minOf } = require('./lists.js');
 const { kept } = require('./brackets.js');
+const { axesIn, scalesIn, nodesAbove, bare } = require('./plots.js');
+const { treesIn } = require('./trees.js');
 
 /** Environments that draw. */
 const DRAWN = /^(tikzpicture|pgfpicture|picture|circuitikz|tikzcd|pspicture|forest|[oO]verpic|quantikz|xy)\*?$/;
 /** Of these, the ones that do not move each label to its place by itself. */
 const PLAIN = /^(picture|pspicture|[oO]verpic|xy)\*?$/;
-const AXIS = /^((semilog[xy]|loglog|polar|ternary|smith)?axis|groupplot)\*?$/;
 
 /** More labels than this tell nothing without the drawing. */
 const MOST_LABELS = 20;
@@ -25,8 +25,6 @@ const LONE = { '×': 'cross', '+': 'plus sign', '−': 'minus sign', '=': 'equal
 
 /** A number as an axis or a node has it, its power written behind: 0.5, −3, 10−2, 4*, 32/171, 95%. */
 const NUMBER = /^[+\-−–±]?(\d[\d.,]*|\.\d+)([·×]?10)?([\-−–]\d+)?(\/\d+)?[%°*∗]?$/;
-
-const nodesAbove = function* (p, builder) { for (let n = builder.tree.at[p.moment]; n; n = n.up) yield n; };
 
 /** Of each letter of a drawing the paragraph it stands in there, as in a node of TikZ with a width; null for none. */
 function paragraphsIn(pieces, builder) {
@@ -100,7 +98,9 @@ function labelled(pieces, builder, paragraphOf = null) {
     const isBeside = last && last.stream === p.stream && p.x > last.x2 - 0.5 * size;
     const isOneNode = isBeside && nodeOf(p, builder) && nodeOf(p, builder) === nodeOf(last, builder);
     const isOneFormula = isBeside && formulaOf(p, builder) && formulaOf(p, builder) === formulaOf(last, builder);
-    const goesOn = isBeside && cellOf(p, builder) === cellOf(last, builder) && Math.abs(last.y - p.y) < 0.6 * size && (isOneNode || isOneFormula || (p.x - last.x2 < 0.65 * size && !areApart(last, p) && !areNodes(i)));
+    // the atoms of a molecule touch each other: H, O
+    const isTouching = isBeside && nodeOf(p, builder) && formulaOf(p, builder) && formulaOf(last, builder) && Math.abs(labels.at(-1)[0].y - p.y) < 0.05 * size && Math.abs(p.x - last.x2) < 0.08 * size;
+    const goesOn = isBeside && cellOf(p, builder) === cellOf(last, builder) && Math.abs(last.y - p.y) < 0.6 * size && (isOneNode || isOneFormula || isTouching || (p.x - last.x2 < 0.65 * size && !areApart(last, p) && !areNodes(i)));
     // a wide blank in a line of a sentence, as behind its dots
     const isInLine = last && !goesOn && paragraphOf?.(p) && paragraphOf(p) === paragraphOf(last) && last.stream === p.stream && Math.abs(last.y - p.y) < 0.1 * size && p.x > last.x2;
     if (goesOn || isInLine) labels.at(-1).push(p);
@@ -117,7 +117,7 @@ function isInParagraph(p, builder) {
 }
 
 /** Words behind others, with a blank unless they stand in brackets or carry a sign of the sentence. */
-const joined = (list) => list.reduce((said, x) => (!said || /[([{“‘]$/.test(said) || /^([)\]}”’,;:!?]|[-–.](?!\d))/.test(x) ? said + x : `${said} ${x}`), '');
+const joined = (list) => list.reduce((said, x) => (!said || /[([{“‘]$/.test(said) || /^([)\]}”’,;:!?%]|[-–.](?!\d))/.test(x) ? said + x : `${said} ${x}`), '');
 
 /** The words of a line of a label, its formulas as they are told in the text. `said`: those told in the lines above, of which this one has the rest. */
 function wordsOfLabel(label, builder, said = new Set()) {
@@ -159,12 +159,12 @@ function wordsOfLines(lines, builder) {
     if (!words) return;
     const before = lines[i - 1];
     const isApart = out && !/[,;:.]$/.test(out) && [before, line].every((l) => isOneFormula(l, builder) || NUMBER.test(bare(l)));
-    out += `${isApart ? ',' : ''}${out && !before.at(-1).soft ? ' ' : ''}${words}`;
+    // a line may end behind the hyphen of a word
+    const isWhole = !before?.at(-1).soft && !/\p{L}-$/u.test(out);
+    out += `${isApart ? ',' : ''}${out && isWhole ? ' ' : ''}${words}`;
   });
   return out.replace(/\s+/g, ' ').trim();
 }
-
-const bare = (pieces) => wordsOf(pieces).normalize('NFKC').replace(/\s/g, '');
 
 /** What a label is: 'words' with a letter, a 'number', a 'sign' for others that can be told, or null. */
 function kindOf(label, builder) {
@@ -197,7 +197,9 @@ function labelsIn(pieces, builder) {
     const areFormulas = above && [above.pieces.at(-1), line].every((x) => isOneFormula(x, builder)) && formulaOf(above.last, builder) !== formula;
     // a name set aslant below its bar is one by itself
     const isAslant = Math.abs(end.py - first.py) > 0.3 * first.size && Math.abs(end.px - first.px) > 0.3 * first.size;
-    const goesOn = above && isInCell && !areFormulas && !isAslant && drop > 0.75 * first.size && drop < 1.4 * first.size && first.px < above.x2 && end.px2 > above.x && drawn.get(above.last) === drawn.get(first);
+    // each node is moved to its place by itself
+    const areNodes = above && node && nodeOf(above.last, builder) && node !== nodeOf(above.last, builder);
+    const goesOn = above && isInCell && !areNodes && !areFormulas && !isAslant && drop > 0.75 * first.size && drop < 1.4 * first.size && first.px < above.x2 && end.px2 > above.x && drawn.get(above.last) === drawn.get(first);
     const isInText = above && !areFormulas && !isAslant && drop > 0.9 * first.size && paragraphOf(first) && paragraphOf(first) === paragraphOf(above.last);
     if (isOne || goesOn || isInText) { above.pieces.push(line); Object.assign(above, { last: end, y: first.py, x: Math.min(above.x, first.px), x2: Math.max(above.x2, end.px2) }); }
     else {
@@ -206,10 +208,12 @@ function labelsIn(pieces, builder) {
       labels.push({ pieces: [line], last: end, top: upper.py, left: upper.px, y: first.py, x: first.px, x2: end.px2, size: first.size });
     }
   }
-  const sayOf = kept((x) => LONE[bare(x.pieces.flat())] || wordsOfLines(x.pieces, builder));
+  const sayOf = kept((x) => LONE[x.text] || wordsOfLines(x.pieces, builder));
   for (const x of labels) {
     const own = x.pieces.flat();
-    x.words = () => sayOf(x);
+    // they stand in a list
+    x.words = () => sayOf(x).replace(/[,;]+$/, '');
+    x.text = bare(own);
     x.kind = kindOf(x, builder);
     x.box = boxAround(own.map((p) => [Math.min(p.px, p.px2), p.py, Math.max(p.px, p.px2), p.py + 0.7 * p.size]));
   }
@@ -297,135 +301,6 @@ function inPanels(units, strokes) {
   return [...inRows(across.filter((u) => u.box[1] > high)), ...panels.flatMap(inRows), ...inRows(across.filter((u) => u.box[1] <= high))];
 }
 
-/** What a number is worth, to tell whether it goes on from another. */
-function worth(label) {
-  const text = bare(label.pieces.flat()).replace(/[−–]/g, '-').replace(',', '.');
-  const power = /^10-(\d+)$/.exec(text);
-  return power ? -power[1] : parseFloat(text);
-}
-
-/**
- * The numbers of `labels` that stand in a row or below each other and rise or
- * fall, three or more, as at an axis: lists of labels, each with `isAcross`.
- */
-function scalesIn(labels) {
-  const numbers = labels.filter((x) => x.kind === 'number');
-  const taken = new Set();
-  const scales = [];
-  for (const isAcross of [true, false]) {
-    const places = isAcross ? [(x) => x.box[1]] : [(x) => x.box[2], (x) => x.box[0], (x) => (x.box[0] + x.box[2]) / 2];
-    for (const placeOf of places) {
-      const lines = [];
-      for (const x of numbers.filter((y) => !taken.has(y)).sort((a, b) => placeOf(a) - placeOf(b))) {
-        if (lines.length && placeOf(x) - placeOf(lines.at(-1).at(-1)) < 0.1 * x.size) lines.at(-1).push(x); else lines.push([x]);
-      }
-      for (const line of lines) {
-        line.sort((a, b) => (isAcross ? a.box[0] - b.box[0] : a.box[1] - b.box[1]));
-        let run = [];
-        const end = () => { if (run.length > 2) { scales.push(Object.assign(run, { isAcross })); for (const x of run) taken.add(x); } };
-        for (const x of line) {
-          const way = run.length ? Math.sign(worth(x) - worth(run.at(-1))) : 0;
-          if (run.length && way && (run.length < 2 || way === run.way)) { run.push(x); run.way = way; } else { end(); run = [x]; }
-        }
-        end();
-      }
-    }
-  }
-  return scales;
-}
-
-/** The values of a key in the options and the body of an axis, as typed. */
-function typedValues(text, key) {
-  const out = [];
-  for (const m of text.matchAll(new RegExp(`(?<![A-Za-z])${key}\\s*=\\s*`, 'g'))) {
-    let depth = 0;
-    let i = m.index + m[0].length;
-    const from = i;
-    for (; i < text.length; i++) {
-      if (text[i] === '\\') { i++; continue; }
-      if (text[i] === '{') depth++;
-      else if (text[i] === '}' && --depth < 0) break;
-      else if (!depth && /[,\]\n]/.test(text[i])) break;
-    }
-    out.push(text.slice(from, i).trim().replace(/^\{([\s\S]*)\}$/, '$1'));
-  }
-  return out.filter(Boolean);
-}
-
-/**
- * The axes of pgfplots in a drawing by what their author typed: takes the
- * labels that are the name of an axis, the title or in the legend out of
- * `labels` (sets `role`), and gives a line of words for each axis.
- */
-function axesIn(labels, scales, builder) {
-  const axes = new Map();
-  for (const x of labels) {
-    let table = false;
-    let axis = null;
-    for (const n of nodesAbove(x.last, builder)) {
-      if (n.kind === 'V' && AXIS.test(n.text)) { axis = n; break; }
-      if (n.kind === 'A') table = true;
-    }
-    if (!axis) continue;
-    x.inTable = table;
-    if (!axes.has(axis)) axes.set(axis, []);
-    axes.get(axis).push(x);
-  }
-  const out = [];
-  for (const [axis, own] of axes) {
-    const text = builder.source.between(axis.event, builder.event(axis.to) || axis.event).split('\n').map(withoutComment).join('\n');
-    const isGroup = axis.text.startsWith('group');
-    const greek = (s) => s.replace(/\p{Script=Greek}/gu, '');
-    const isTurned = (x) => Math.abs(x.pieces[0][0].frame?.[1] || 0) > 0.5;
-    if (/\\addlegendentry|\\legend(?![A-Za-z])|legend entries/.test(text)) for (const x of own) if (x.inTable && x.kind) x.role = 'legend';
-    for (const [key, name] of [['ylabel', 'y'], ['xlabel', 'x'], ['zlabel', 'z'], ['title', 'title']]) {
-      for (const typed of typedValues(text, key)) {
-        const want = builder.source.lettersOf(typed);
-        // they are set when all else is
-        const like = own.filter((x) => !x.role && x.kind && x.kind !== 'number' && greek(letters(textOf(leaf(x.pieces.flat())))) === greek(want) && (want || /\\[A-Za-z]/.test(typed)));
-        for (const hit of isGroup ? like : [(key === 'ylabel' && like.findLast(isTurned)) || like.at(-1)]) if (hit) hit.role = name;
-      }
-    }
-    for (const plot of isGroup ? plotsIn(own) : [own]) {
-      const said = (role) => [...new Set(plot.filter((x) => x.role === role).map((x) => x.words()))].join(', ');
-      const names = Object.fromEntries(['title', 'x', 'y', 'z', 'legend'].map((role) => [role, said(role)]));
-      if (/^(semilog|loglog|group)?([xy]?axis|plot)/.test(axis.text)) giveScales(plot, scales, names);
-      const line = Object.entries(names).filter(([, words]) => words).map(([role, words]) => `${role.length > 1 ? role : `${role} axis`}: ${words}`).join('; ');
-      if (line) out.push(line);
-    }
-  }
-  return [...new Set(out)];
-}
-
-/** The labels of each plot of a group: it sets its numbers first and its names last. */
-function plotsIn(labels) {
-  const plots = [[]];
-  let isNamed = false;
-  for (const x of [...labels].sort((a, b) => a.last.moment - b.last.moment)) {
-    const isName = !!x.role;
-    if (isNamed && !isName) plots.push([]);
-    isNamed = isName;
-    plots.at(-1).push(x);
-  }
-  return plots;
-}
-
-/** Adds to the `names` of a plot's axes from which number to which each goes, where it has one scale across and one upwards. */
-function giveScales(plot, scales, names) {
-  const factors = plot.filter((x) => /^[·×⋅]10/.test(bare(x.pieces.flat())));
-  for (const [name, isAcross] of [['x', true], ['y', false]]) {
-    const mine = scales.filter((s) => s.isAcross === isAcross && plot.includes(s[0]) && !s.some((x) => x.role));
-    if (mine.length !== 1) continue;
-    const [scale] = mine;
-    // the power all of them are to be multiplied by stands above an axis upwards, below one across
-    const own = factors.filter((x) => (x.box[1] > maxOf(scale.map((y) => y.box[1]))) !== isAcross);
-    if (own.length > 1) continue;
-    const by = own.map((x) => `, times ${x.words().replace(/^(dot|times) /, '')}`).join('');
-    names[name] = [names[name], `numbers ${scale[0].words()} to ${scale.at(-1).words()}${by}`].filter(Boolean).join(', ');
-    for (const x of [...scale, ...own]) x.role = 'scale';
-  }
-}
-
 const counted = (n, what) => `${n} ${what}${n > 1 ? 's' : ''}`;
 
 /**
@@ -436,19 +311,19 @@ const counted = (n, what) => `${n} ${what}${n > 1 ? 's' : ''}`;
 function wordsOfDrawing(pieces, builder) {
   const labels = labelsIn(pieces, builder);
   const scales = scalesIn(labels);
-  const axes = axesIn(labels, scales, builder);
+  const own = [...axesIn(labels, scales, builder), ...treesIn(labels, builder)];
   const free = labels.filter((x) => x.kind && !x.role);
   // by their letters: a large drawing has thousands, and nobody hears them
-  const different = (list) => new Set(list.map((x) => bare(x.pieces.flat()))).size;
+  const different = (list) => new Set(list.map((x) => x.text)).size;
   const words = different(free.filter((x) => x.kind === 'words'));
   // numbers are told as labels where none of them stand as at an axis, nor the same again and again with nothing else
   const numbers = free.filter((x) => x.kind === 'number');
-  const areLabels = !scales.flat().some((x) => !x.role) && (words > 0 || different(numbers) === numbers.length);
+  const areLabels = !scales.flat().some((x) => !x.role) && !numbers.some((x) => x.isValue) && (words > 0 || different(numbers) === numbers.length);
   const told = [...(areLabels ? [free] : []), free.filter((x) => x.kind !== 'number'), free.filter((x) => x.kind === 'words')].find((list) => different(list) <= MOST_LABELS) || [];
   const list = [...new Set(told.map((x) => x.words()))].filter(Boolean);
   const rest = free.filter((x) => !told.includes(x) && (list.length || x.kind !== 'words')).length;
   const parts = [list.length ? `the label${list.length > 1 ? 's' : ''} ${list.join(', ')}` : words ? `${words} different labels` : '', rest ? counted(rest, 'number') : ''].filter(Boolean).join(' and ');
-  return [...axes, parts].filter(Boolean).join('; ');
+  return [...own, parts].filter(Boolean).join('; ');
 }
 
 /** The words in a picture, those that stand apart each on its own. By where TeX set them, which a turned box does not change. */
