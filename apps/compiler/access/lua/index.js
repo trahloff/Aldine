@@ -54,7 +54,7 @@ async function markWithLua({ base, main, engine, outAbs, original, known = [], r
       return (message.startsWith(said) || said.startsWith(message)) && (!k.line || k.line === line);
     });
     const added = errors.find((e) => !isKnown(e));
-    if (added || !errors.length) throw new Unmarked(added ? { ...added, message: added.message.slice(0, 300) } : null);
+    if (added || !errors.length) throw new Unmarked(added ? { ...added, message: added.message.slice(0, 300) } : null, known.length > 0);
   }
   return marks;
 }

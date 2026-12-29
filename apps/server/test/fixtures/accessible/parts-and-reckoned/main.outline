@@ -1,0 +1,44 @@
+P: The parts ℜz, ℜ(z), ℜz1z̄2, ℜ ∫︁1 0 f, (︁ )︁ ℑ z + w , supℜλ≥0 |D(λ)|, ℜf(z), ℜ1 z, 2ℜ{z}, ℜeiz, ℜ⟨u, v⟩, {ℜ =
+  Formula alt=the real part of z
+  Formula alt=the real part of open paren z close paren
+  Formula alt=the real part of z sub 1 z bar sub 2
+  Formula alt=the real part of the integral from 0 to 1 of f
+  Formula alt=the imaginary part of open paren z plus w close paren
+  Formula alt=the sup over the real part of lambda is greater than or equal to 0 of vertical bar capital D open paren lambda close paren vertical bar
+  Formula alt=the real part of f open paren z close paren
+  Formula alt=the real part of 1 over z
+  Formula alt=2 the real part of open brace z close brace
+  Formula alt=the real part of e to the power i z end power
+  Formula alt=the real part of open angle bracket u comma v close angle bracket
+  Formula alt=open brace fraktur capital R equals 0 close brace
+  Formula alt=fraktur capital R x
+P: Reckoned: |V|−|W|, ρ|α|−|β|, f(−|x|), (−1), (x, −y). Places: K(−), K(−, ω), L(− | −), [−, −], Hom(A, −), u(−) 
+  Formula alt=vertical bar capital V vertical bar minus vertical bar capital W vertical bar
+  Formula alt=rho to the power vertical bar alpha vertical bar minus vertical bar beta vertical bar end power
+  Formula alt=f open paren minus vertical bar x vertical bar close paren
+  Formula alt=open paren minus 1 close paren
+  Formula alt=open paren x comma minus y close paren
+  Formula alt=capital K open paren dash close paren
+  Formula alt=capital K open paren dash comma omega close paren
+  Formula alt=capital L open paren dash vertical bar dash close paren
+  Formula alt=open bracket dash comma dash close bracket
+  Formula alt=Hom open paren capital A comma dash close paren
+  Formula alt=u superscript open paren minus close paren plus u superscript open paren plus close paren
+P: Powers: (︁ )︁e(r−1)ℓ tt , (︁ )︁k ℓ2 , (︁ )︁kr r!∆ , and indices (Φ−1)t, X∆, Ω(p,q)∆ . The space RΛ. Let E[X] =
+  Formula alt=open paren the fraction e open paren r minus 1 close paren ell over t end fraction close paren superscript t
+  Formula alt=open paren k over ell close paren squared
+  Formula alt=open paren the fraction k superscript r over r factorial end fraction close paren to the capital delta
+  Formula alt=open paren capital phi to the minus 1 close paren superscript t
+  Formula alt=capital X superscript capital delta
+  Formula alt=capital omega superscript open paren p comma q close paren superscript capital delta end superscript
+  Formula alt=blackboard capital R superscript capital lambda
+  Formula alt=blackboard capital E open bracket capital X close bracket equals 0
+  Formula alt=open paren capital S comma capital T close paren is distributed as alpha CUA open paren n close paren
+  Formula alt=capital U is distributed as UA open paren n close paren
+  Formula alt=capital G is distributed as, or similar to, GL open paren n close paren
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Author and B. Writer. The linearized and damped equations of a small gas in a box and the system of Navier-

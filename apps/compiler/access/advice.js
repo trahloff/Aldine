@@ -43,9 +43,18 @@ function isPartlyBold(table, fonts) {
   return bold.size > 1;
 }
 
+/** What the text says of its own frames: "every guest who stays appears in framed text", "the winners are boxed". */
+const FRAMES = /\b(?:framed|boxed)\s+(?:text|names?|entries|cells?|numbers?|values?|letters?)\b|\b(?:is|are|appears?|shown|marked|set|highlighted)\s+(?:\p{L}+\s+)?(?:framed|boxed|(?:in|by|with|using)\s+(?:a\s+)?(?:box(?:es)?|frames?))(?!\p{L})/iu;
+
 /** Notes for the author: [{ kind, text, element }]. `hasColours`: the paper loads a package for them. */
 function advice(doc, fonts, hasColours) {
   const notes = [];
+  const framed = [];
+  each(doc, (x) => { if (x.role === 'Table' && x.hasFrames) framed.push(x); });
+  if (framed.length && doc.some((x) => FRAMES.test(textOf(x)))) {
+    const event = piecesOf(framed[0]).find((p) => p.file);
+    notes.push({ kind: 'advice', event, text: `The text gives a meaning to frames, and ${framed.length === 1 ? 'a table has' : `${framed.length} tables have`} words in them. A listener does not hear a frame: say it in the text, or mark the words with a sign` });
+  }
   each(doc, (x) => {
     if (!x.float || !x.kids) return;
     const tables = x.kids.filter((y) => y.role === 'Table');

@@ -5,6 +5,8 @@ P: Claim 1. A loaf that is cut in two weighs what it weighed before.
 P: Proof. The two halves weigh a and b, and so a + b ≥ m.
   Formula alt=a
   Formula alt=b
-  Formula alt=a plus b is greater than or equal to m
+  Formula alt=a plus b is greater than or equal to m.
+  Span lang=en-US alt=end of proof
 P: Proof. Again we add the two halves on the scale of the mill, and find the same.
+  Span lang=en-US alt=end of proof
 P: The bread is good.

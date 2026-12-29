@@ -62,7 +62,7 @@ broken('formulas', ['letters'], () => { const { x } = find('formulas', (y) => y.
 broken('formulas', ['spoken'], formula('formulas', /<mi>b<\/mi>/, ''), 'the words have a letter the MathML does not have');
 broken('formulas', ['spoken'], () => { const { x } = find('formulas', (y) => y.alt === 'x is not equal to y'); return put(x, { alt: 'y is not equal to x' }); }, 'the words have another order than the MathML');
 broken('notations', ['scripts'], formula('notations', /^(<math[^>]*>)<msub>(<mi>.<\/mi><m.>.<\/m.>)<\/msub>/u, '$1<msup>$2</msup>'), 'a lowered letter is told as raised');
-broken('notations', ['letters'], formula('notations', /<mo>≈<\/mo>/, '<mo>≥</mo>'), 'another sign than the page has');
+broken('notations', ['letters'], formula('notations', /<mo[^>]*>≈<\/mo>/, '<mo>≥</mo>'), 'another sign than the page has');
 // a name every object of JavaScript has
 eq(['constructor'].map((word) => { const { x } = find('formulas', (y) => y.alt === 'x is not equal to y'); const undo = put(x, { alt: `${x.alt} ${word}`, mathml: x.mathml.replace('</mrow></math>', `<mtext>${word}</mtext></mrow></math>`) }); const n = notesOf('formulas'); undo(); return n; }), [[]], 'words of a formula are no keys');
 broken('formulas', ['signs'], () => { const { x } = find('formulas', (y) => y.role === 'Formula'); return put(x, { alt: 'x \ufffd y' }); }, 'a sign nobody can name');

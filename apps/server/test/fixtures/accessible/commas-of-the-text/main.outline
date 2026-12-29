@@ -1,0 +1,26 @@
+H1: 1 Commas of the text
+P: The stone weighs kg/m3, E = 106 and the wheel τ. In our mill a, b, c; and xi, turn, m = 0, 1, . . . , n, A = 3
+  Formula alt=kg over m cubed
+  Formula alt=capital E equals 10 to the 6
+  Formula alt=tau
+  Formula alt=a
+  Formula alt=b
+  Formula alt=c
+  Formula alt=x sub i
+  Formula alt=m equals 0 comma 1 comma dot dot dot comma n
+  Formula alt=capital A equals 3
+  Formula alt=f open paren x close paren
+  Formula alt=n equals 5
+  Formula alt=1 comma 2 comma dot dot dot
+  Formula alt=dot dot dot
+Sect
+  Caption: Table 1: A
+  Table
+    TR
+      TH: a
+      TD: x,
+        Formula alt=x
+    TR
+      TH: b
+      TD: y,
+        Formula alt=y

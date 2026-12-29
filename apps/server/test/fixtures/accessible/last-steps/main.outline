@@ -1,8 +1,8 @@
 H1: Days of a mill
 P: Ada Example
 P: The levels are (u0, u1, . . . , uT), one for each day. They stand in b1 b2 ... bT b = ⎡ ⎢⎢ ⎢ ⎣ ⎤ ⎥⎥ ⎥ ⎦ . The 
-  Formula alt=open paren bold u superscript 0 comma bold u superscript 1 comma dot dot dot comma bold u superscript capital T close paren
-  Formula alt=bold b equals open bracket a table of 4 rows; row 1: bold b superscript 1; row 2: bold b superscript 2; row 3: vertical dots; row 4: bold b superscript capital T; end table close bracket
+  Formula alt=open paren u superscript 0 comma u superscript 1 comma dot dot dot comma u superscript capital T close paren
+  Formula alt=b equals open bracket a table of 4 rows; row 1: b superscript 1; row 2: b superscript 2; row 3: vertical dots; row 4: b superscript capital T; end table close bracket.
   Formula alt=capital A transpose capital A
-  Formula alt=bold c transpose
-  Formula alt=bold b superscript capital T
+  Formula alt=c transpose
+  Formula alt=b superscript capital T

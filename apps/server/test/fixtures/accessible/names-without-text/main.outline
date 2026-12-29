@@ -3,7 +3,7 @@ P: Otto Oar
 H2: 1 Scores
 P: A score is aij = softmax (︁qi r )︁ or 0.2 · tfidf_cosinei + bigrami. Products are abcdefg and xyzrst, an index
   Formula alt=a sub i j end sub equals softmax open paren the fraction q sub i over r end fraction close paren
-  Formula alt=0.2 dot tfidf _ cosine sub i plus bigram sub i
+  Formula alt=0.2 dot tfidf underscore cosine sub i plus bigram sub i
   Formula alt=a b c d e f g
   Formula alt=x y z r s t
   Formula alt=capital T sub i j k l m n end sub

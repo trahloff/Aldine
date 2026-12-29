@@ -1,0 +1,25 @@
+H1: 1 Beds
+P: In each round a guest who may stay appears in framed text.
+Table
+  TR
+    TH: Inn
+    TH: First
+    TH: Second
+  TR
+    TH: Red
+    TD: Ada, Otto
+    TD: Rye
+  TR
+    TH: Blue
+    TD: Ann
+    TD: Ben
+Table
+  TR
+    TH: Inn
+    TH: Beds
+  TR
+    TH: Red
+    TD: 4
+  TR
+    TH: Blue
+    TD: 5

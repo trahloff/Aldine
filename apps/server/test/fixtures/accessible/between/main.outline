@@ -7,10 +7,10 @@ P: a ≤ b,
 P: which holds since b is large, and in the same way
   Formula alt=b
 P: c ≤ d + e = f.
-  Formula alt=c is less than or equal to d plus e; equals f
+  Formula alt=c is less than or equal to d plus e; equals f.
 P: as claimed; finally,
 P: g = h.
-  Formula alt=g equals h
+  Formula alt=g equals h.
 P: And with numbers
 P: x = y (1)
   Formula alt=x equals y, equation (1)

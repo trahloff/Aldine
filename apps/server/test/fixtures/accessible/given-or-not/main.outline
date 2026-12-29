@@ -1,0 +1,13 @@
+P: The crumbs are random. What a baker knows is given in E[X | Y], p(x | y), K(B | x), F(z | T), Beta(x | a, b), 
+  Formula alt=blackboard capital E open bracket capital X given capital Y close bracket
+  Formula alt=p open paren x given y close paren
+  Formula alt=capital K open paren capital B given x close paren
+  Formula alt=capital F open paren z given capital T close paren
+  Formula alt=Beta open paren x given a comma b close paren
+  Formula alt=Corr open paren capital X comma capital Y given capital Z close paren
+  Formula alt=capital H open paren capital X given capital Y close paren
+  Formula alt=script capital B sub capital phi open paren psi plus h vertical bar psi close paren
+  Formula alt=capital D open paren p vertical bar q close paren
+  Formula alt=capital H open paren capital Q sub n vertical bar blackboard capital P close paren
+  Formula alt=Aut open paren capital M vertical bar capital K close paren
+  Formula alt=r open paren the square root of a end root vertical bar c vertical bar minus the square root of b end root the square root of n end root vertical bar d vertical bar close paren

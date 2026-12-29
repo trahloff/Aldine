@@ -1,0 +1,49 @@
+H1: 1 Mills
+Sect
+  Caption: Table 1: What each miller likes, best first.
+  Table
+    TR
+      TH: m1
+        Formula alt=m sub 1
+      TH: m2
+        Formula alt=m sub 2
+      TH: m13
+        Formula alt=m sub 13
+    TR
+      TD: rye
+      TD: oat
+      TD: rye
+    TR
+      TD: oat
+      TD: rye
+      TD: bran
+    TR
+      TD: bran
+      TD: bran
+      TD: oat
+Sect
+  Caption: Table 2: Who works where.
+  Table
+    TR
+      TH: Mill A
+      TH: Mill B
+      TH: Mill C
+    TR
+      TD: Ada, Otto
+      TD: Rye
+      TD: 
+Sect
+  Caption: Table 3: Sacks by mill.
+  Table
+    TR
+      TH: Miller
+      TH: Mill 1
+      TH: Mill 2
+    TR
+      TH: Ada
+      TD: 12
+      TD: 15
+    TR
+      TH: Otto
+      TD: 9
+      TD: 11

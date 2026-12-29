@@ -1,0 +1,81 @@
+H1: 1 Side by side
+Sect
+  Table
+    TR
+      TD: Why there are so many blue dots on this map
+      TD: I loved the pretty dots until I looked again
+  Caption: Figure 1: Two headlines.
+Sect
+  Table
+    TR
+      TH: L1: Seeing
+      TH: L2: Knowing
+      TH: L3: Telling
+    TR
+      TD: Object names
+      TD: Scene order
+      TD: Cause and end
+    TR
+      TD: Object places
+      TD: Scene change
+      TD: Count of steps
+    TR
+      TD: Fine letters
+      TD: 
+      TD: Path
+  Caption: Table 1: The questions of three levels.
+Sect
+  Table
+    TR
+      TH: Model
+      TH: 1
+      TH: 2
+    TR
+      TH: Small mill
+      TD: 3
+      TD: 4
+    TR
+      TH: Large mill
+      TD: 5
+      TD: 6
+  Caption: Table 2: A table with names.
+Sect
+  Table
+    TR
+      TH: Accuracy of all
+      TD: 3.1
+      TD: 4.2
+  Caption: Table 3: One row with a name.
+Sect
+  Table
+    TR
+      TH: Mill
+      TH: Way
+      TH: Sacks
+    TR
+      TH [1x4]: Stone
+      TH: slow
+      TD: 3
+    TR
+      TH: fast
+      TD: 4
+    TR
+      TH: wet
+      TD: 5
+    TR
+      TH: dry
+      TD: 6
+    TR
+      TH [1x4]: Steel (large)
+      TH: slow
+      TD: 7
+    TR
+      TH: fast
+      TD: 8
+    TR
+      TH: wet
+      TD: 9
+    TR
+      TH: dry
+      TD: 10
+  Caption: Table 4: A name in two lines.

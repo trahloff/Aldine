@@ -28,16 +28,19 @@ replace a test by someone who uses a screen reader.
 
 ## How well it reads
 
-Not every paper is right yet. Twelve arXiv papers of 2026 that had not been used
-to build this were read from the first word to the last and held against their
-source, in December 2026:
+Most papers still have a place that misleads. In December 2026, 73 arXiv papers
+that had not been used to build this were read from the first word to the last
+and held against their source:
 
-- 5 of the 12 had nothing that misleads. The other 7 had, most of them one kind
-  of fault that comes back, such as x ∘ s told as "composed with" where the
-  paper means a product of entries.
-- 46 of their 6,080 formulas had a word that misleads.
-- One of the 12 had most of the faults in its tables: values in the first column told
-  as the names of rows.
+- 23 of the 73 had nothing that misleads. Most of the others had one or two kinds
+  of fault that come back, such as an upper index told as a power.
+- About 2 in 100 formulas had a word that misleads, in algebra 4.
+
+In another count of 380 papers each got its accessible PDF, and no letter was
+lost.
+
+The kinds of fault found there have been mended since. What is left shows only
+in papers nobody has read yet, so the count goes on.
 
 Nobody who uses a screen reader every day has tested it yet. So listen to your
 formulas and tables before you share the PDF, above all where a sign means

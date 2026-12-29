@@ -39,10 +39,10 @@ function kept(find) {
   return (kids) => { if (!known.has(kids)) known.set(kids, find(kids)); return known.get(kids); };
 }
 
-/** How many equal bars stand before each place of a row. */
+/** How many equal bars stand before each place of a row; that of ‖x‖_T counts too. */
 function barsBefore(kids) {
   const seen = {};
-  return kids.map((k) => { const { text } = k || {}; return /^[|∣‖∥]$/.test(text) ? (seen[text] = (seen[text] || 0) + 1) - 1 : 0; });
+  return kids.map((k) => { const text = /^m(sub|sup|subsup)$/.test(k?.type) && k.base?.type === 'mo' ? k.base.text : k?.text; return /^[|∣‖∥]$/.test(text) ? (seen[text] = (seen[text] || 0) + 1) - 1 : 0; });
 }
 
 module.exports = { WIDEST, DEEPEST, before, behind, lastBefore, barsBefore, bracketsIn, endsOfPairs, kept };

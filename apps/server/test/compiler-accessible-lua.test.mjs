@@ -69,6 +69,7 @@ eq(made['lualatex-boxes'].report.notes.filter((n) => n.kind === 'glyph').map((n)
   const marked = (done, known) => markWithLua({ known, base: 'main', main: 'main.tex', engine: 'lualatex', outAbs, original: path.join(outAbs, 'main.pdf'), run: async () => { fs.writeFileSync(path.join(outAbs, 'aldine-marks.txt'), 'aldine-marks 1\nZ\n'); return done; } });
   eq(await marked({ code: 0, out: '' }), path.join(outAbs, 'aldine-marks.txt'), 'marks without errors are taken');
   await throws(() => marked({ code: 1, out: 'x\n./main.tex:4: Argument of \\hook_use:nnw has an extra }.\ny' }), 'not once more with the marks', 'those of a run with errors are not');
+  await throws(() => marked({ code: 1, out: './main.tex:4: Another error.' }, [{ message: 'Missing $ inserted.', line: 2 }]), 'The document typesets, but not once more', 'nor is a document with errors of its own called free of them');
   const at = async (out) => { try { await marked({ code: 1, out }); } catch (err) { return err.at && [err.at.file, err.at.line, err.at.message]; } return 'taken'; };
   eq(await at('x\n./a/main.tex:4: Argument of \\hook_use:nnw has an extra }.\ny'), ['a/main.tex', 4, 'Argument of \\hook_use:nnw has an extra }.'], 'where TeX stopped');
   eq(await at('x\n! Emergency stop.\n'), [null, null, 'Emergency stop.'], 'an error without a place');

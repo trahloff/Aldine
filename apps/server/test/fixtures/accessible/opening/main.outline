@@ -28,7 +28,7 @@ Sect
 H2: 1 Turns
 P: We see that a ≲ b, c ⇒ d, e ☆ f and g ↤ h.
   Formula alt=a is less than or about b
-  Formula alt=c implies d
+  Formula alt=c double arrow d
   Formula alt=e star f
   Formula alt=g maps from h
 Sect

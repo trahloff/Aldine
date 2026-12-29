@@ -1,4 +1,4 @@
 P: The mill SELFGO MÜLLER of HERE turns, and m ∈ {HUMAN, AGENT} is who turns it: CALCLOAD(x) > WIND(y). Then c ← 
   Formula alt=m in open brace Human comma Agent close brace
-  Formula alt=CalcLoad open paren x close paren is greater than Wind open paren y close paren
+  Formula alt=CalcLoad open paren x close paren is greater than Wind open paren y close paren.
   Formula alt=c left arrow CalcConfidence open paren x close paren

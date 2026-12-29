@@ -3,7 +3,7 @@ P: Ada Example
 P: November 14, 2023
 P: Two in a line: ; . In a set: B = { , , 1}. In a matrix, 1 0 (︄ )︄ , and in cases, 1 2 f = {︄ Under a sum, i ∑︁
   Formula alt=drawing: wire semicolon drawing: wire
-  Formula alt=capital B equals open brace drawing: gate comma drawing: wire comma 1 close brace
+  Formula alt=capital B equals open brace drawing: gate comma drawing: wire comma 1 close brace.
   Formula alt=open paren a table of 2 rows; row 1: drawing: wire, 1; row 2: 0, drawing: gate; end table close paren
   Formula alt=f equals open brace a table of 2 rows; row 1: drawing: wire, 1; row 2: 2, drawing: gate; end table
   Formula alt=the sum over drawing: wire; i of x

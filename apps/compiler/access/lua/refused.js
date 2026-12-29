@@ -6,10 +6,10 @@ class Refused extends Error {
   }
 }
 
-/** The second run has an error where the first had none; `at`: { message, file, line } of TeX's first one, or null. */
+/** The second run has an error the first had not; `at`: { message, file, line } of it, or null; `hadErrors`: whether the first had others. */
 class Unmarked extends Refused {
-  constructor(at) {
-    super('The document typesets without errors, but not once more with the marks an accessible PDF needs.');
+  constructor(at, hadErrors = false) {
+    super(`The document typesets${hadErrors ? '' : ' without errors'}, but not once more with the marks an accessible PDF needs.`);
     this.at = at;
   }
 }

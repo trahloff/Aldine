@@ -28,6 +28,8 @@ const LINE_FONT = 1e6;
 
 const IMAGE = 14;
 const FORM = 12;
+/** One command of PSTricks. */
+const PSTRICKS = 13;
 const LITERAL = 7;
 
 /** Words from right to left change their places within so many characters. */
@@ -109,7 +111,15 @@ function readMarks(bytes) {
       case '<': case '>': case '(': case ')': page.push({ kind: line[0] }); break;
       case 's': case 'r': page.push({ kind: line[0].toUpperCase(), moment: +f[1], leader, isTyped: line[0] === 's' && f[2] === '1' }); break;
       case 'm': lacking.push({ moment: +f[1], font: +f[2], code: +f[3] }); break;
-      case 'w': page.push({ kind: 'W', moment: +f[1], what: +f[2], paints: +(f[3] || 1), leader }); break;
+      case 'w':
+        // the driver draws commands that stand together as one picture, or as a few
+        if (+f[2] === PSTRICKS) {
+          const last = page.at(-1);
+          if (last?.commands && last.moment === +f[1]) last.commands++;
+          else page.push({ kind: 'W', moment: +f[1], what: LITERAL, paints: 0, commands: 1, leader });
+          break;
+        }
+        page.push({ kind: 'W', moment: +f[1], what: +f[2], paints: +(f[3] || 1), leader }); break;
       case 'a': begun.push(+f[1]); break;
       case 'z': if (begun.length) links.push({ from: begun.pop(), to: +f[1] }); break;
       case 'l': spoken = +f[1]; break;
@@ -568,7 +578,8 @@ function withoutEmptyHeadings({ events, pages }) {
   });
 }
 
-const isPicture = (x) => x.what === IMAGE || x.what === FORM;
+/** What stands in XeLaTeX's PDF as a picture or a form. */
+const isPicture = (x) => x.what === IMAGE || x.what === FORM || x.commands > 0;
 
 /**
  * Where a page goes on at another place of the run: the pieces behind its last
@@ -590,7 +601,13 @@ const STEPS = { rule: 4, picture: 3, literal: 1 };
 function placePaints(drawn, pieces, moments, from, to) {
   const out = [];
   const write = (d, x) => out.push({ to: d, line: x.kind === 'R' ? `R ${d.offset} ${moments[x.moment]}` : `W ${d.offset} ${moments[x.moment]} ${x.what}` });
-  const pictures = pieces.filter(isPicture);
+  // the commands of PSTricks may have more than one form
+  let spare = drawn.filter((d) => d.picture).length - pieces.filter(isPicture).length;
+  const pictures = pieces.filter(isPicture).flatMap((x) => {
+    const more = Math.max(0, Math.min(spare, (x.commands || 1) - 1));
+    spare -= more;
+    return Array(more + 1).fill(x);
+  });
   const strokes = pieces.filter((x) => x.what === undefined || (x.what === LITERAL && x.paints));
 
   // TeX's own literals do not tell what they paint: they are found by their place among the operators

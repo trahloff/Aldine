@@ -1,0 +1,37 @@
+\documentclass{article}
+\usepackage{pgfplots,xspace}
+\newcommand\tool{{\textsc{Mill}}\xspace}
+\begin{document}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[ybar, width=9cm, height=6.5cm, ymin=0, ymax=22, ylabel={Count},
+    symbolic x coords={Rye,OldRye,Wheat,Barley,Maize, Buckwheat, Sorghum,Oats, Spelt, w3,TEFF,Rice,Emmer,Millet,Farro,FinRye},
+    xtick=data, xticklabel style={rotate=45, anchor=east, font=\small}, bar width=7pt]
+\addplot coordinates {(Rye,18) (OldRye,11) (Wheat,6) (Barley,5) (Maize,3) (Buckwheat,2) (Sorghum,2) (Oats,2) (w3,1) (Spelt,1) (TEFF,1) (Rice,1) (Emmer,1) (Millet,1) (Farro,1) (FinRye,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{Names below an axis.}
+\end{figure}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=4.3cm, height=4cm, xmode=log, xmin=900000, xmax=4.5e9, ymin=0, ymax=100, ylabel={Bus BW (GB/s)}, xlabel={Message size},
+    xtick={1048576,268435456,4294967296}, xticklabels={1\,MB,256\,MB,4\,GB}, font=\small]
+\addplot coordinates {(1048576,20) (268435456,70) (4294967296,90)};
+\node at (axis cs:60000000,30) {two words};
+\end{axis}
+\end{tikzpicture}
+\caption{Sizes close to each other below an axis.}
+\end{figure}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar, width=7cm, height=3.5cm, ymin=-.5, ymax=2.5, tick label style={font=\scriptsize}, ytick={0,1,2}, yticklabels={\tool,\tool\;$^{\dagger}$,\tool\;$^{*}$}]
+\addplot coordinates {(3,0) (4,1) (5,2)};
+\end{axis}
+\end{tikzpicture}
+\caption{Three names told apart by a sign.}
+\end{figure}
+Words.
+\end{document}

@@ -150,7 +150,8 @@ class StructureWriter {
     each(doc, (x) => {
       if (x.role !== 'Reference' || !x.written || !x.note.written) return;
       x.written.dict.set('Ref', [x.note.written.ref]);
-      x.note.written.dict.set('Ref', [x.written.ref]);
+      // a note may be called for at several places
+      x.note.written.dict.set('Ref', [...(x.note.written.dict.get('Ref') || []), x.written.ref]);
     });
     pdf.set(top, dict({ Type: name('StructElem'), S: name('Document'), P: root, K: kids }));
     const parents = this.pages.flatMap((page, i) => [i, pdf.add(Array.from(page.elements, (r) => r ?? null))]);

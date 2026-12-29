@@ -196,7 +196,9 @@ class Source {
     // with LuaTeX what begins no paragraph has the place of what ended before it, where the call is not yet: no letter is of an empty line
     if (!column) for (let i = 0; i < 3 && this.lines(file)[line] !== undefined && !this.lines(file)[line].trim(); i++) line++;
     // LuaTeX tells the line alone: the call is the last in it
-    const before = this.before({ file, line, column: column ? column + 1 : (this.lines(file)[line] || '').replace(/[^}]*$/, '').length }, 300);
+    const typed = this.before({ file, line, column: column ? column + 1 : (this.lines(file)[line] || '').replace(/[^}]*$/, '').length }, 400);
+    // a box that may break sets what it holds at its end
+    const before = typed.replace(/\\end\s*\{tcolorbox\}\s*$/, '');
     const [, ended] = /\\end\s*\{([^{}]+)\}\s*$/.exec(before) || [];
     if (/\\VerbatimInsertBuffer\s*(\[[^\]]*\])?\s*$/.test(before)) return true;
     if (ended) return ended === 'tcblisting' || this.own().some((file) => this.lines(file).some((l) => /TCBListing|\\newtcblisting/.test(l) && l.includes(`{${ended}}`)) || /\\verbatiminput/.test(this.lines(file).join('\n').split(`environment{${ended}}`)[1]?.slice(0, 800).split(/\\newenvironment|\\begin\{document/)[0]));

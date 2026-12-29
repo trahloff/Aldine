@@ -4,7 +4,7 @@ H2: 1 How alike two boats are
 P: The likeness is sim(u, u′) ∈ [0, 1], the distance d(u, u′) = 1 − sim(u, u′), and (1) simi j = aibj c , gapw (︂
   Formula alt=sim open paren u comma u prime close paren in open bracket 0 comma 1 close bracket
   Formula alt=d open paren u comma u prime close paren equals 1 minus sim open paren u comma u prime close paren
-  Formula alt=sim sub j to the i equals the fraction a sub i b sub j over c end fraction comma, gap sub w open paren a over b comma c close paren equals 3. equation (1)
+  Formula alt=sim sub j superscript i equals the fraction a sub i b sub j over c end fraction comma, gap sub w open paren a over b comma c close paren equals 3. equation (1)
   Formula alt=sim sub old
   Formula alt=sim is greater than t
   Formula alt=k i t open paren x plus y close paren

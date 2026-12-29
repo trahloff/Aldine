@@ -48,6 +48,9 @@ function withOtherCode(bytes, codeOf) {
   return Buffer.concat(out);
 }
 
+/** The $ of a bitmap font is called a36: without a meaning every reader takes it for the character of its code. */
+const byNumber = (info, code) => (code > 32 && code < 127 && info.dict?.get('Subtype')?.name === 'Type3' && info.names?.[code] === `a${code}` ? String.fromCharCode(code) : '');
+
 /**
  * Repairs the fonts and forms the pages use. `guess(font, code)`: the meaning
  * of a code its own font does not tell, or ''. Returns the fonts that were
@@ -144,7 +147,7 @@ function clean(pdf, fonts, pages, guess) {
     // such a range may be all codes there are
     const meaning = new Map(isIrregular ? [...info.meaning].filter(([c]) => info.used.has(c)) : info.meaning);
     // PDF/UA wants every code to have a meaning; U+FFFD says that it is not known
-    for (const code of silent) meaning.set(code, info.wrong?.get(code) || fonts.meaning(info, code) || info.told?.get(code) || guess(f, code) || '\ufffd');
+    for (const code of silent) meaning.set(code, info.wrong?.get(code) || fonts.meaning(info, code) || info.told?.get(code) || guess(f, code) || byNumber(info, code) || '\ufffd');
     f.set('ToUnicode', pdf.addStream({}, writeToUnicode(meaning, info.twoBytes ? 2 : 1)));
   };
 
@@ -251,4 +254,4 @@ function whereShown(pdf, streams, pages, fonts) {
   return out;
 }
 
-module.exports = { clean, whereShown, withoutMarks };
+module.exports = { byNumber, clean, whereShown, withoutMarks };

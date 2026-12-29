@@ -1,0 +1,13 @@
+H1: 1 The river
+P: The river turns the wheel, as Figure 1 shows, and Figure 2 has no words.
+Sect
+  Figure alt=Figure 1: drawing with the labels Wheel, River, Mill; no description by the author yet
+  Caption: Figure 1: A wheel in the river.
+Sect
+  Figure alt=Figure 2, part 1 of 2: no description by the author yet
+  Figure alt=Figure 2, part 2 of 2: no description by the author yet
+  Caption: Figure 2: Two gates.
+P: A gate by itself:
+Figure alt=Figure: no description by the author yet
+P: The wheel turns the mill, whose sign stands in the line. The baker waits at the A gate.
+P: The mill is closed on Sundays, and the baker sleeps until noon.
