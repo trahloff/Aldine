@@ -62,6 +62,8 @@ Worth knowing before changing this code:
   right after an early one waits for the pages in between (up to 18 s in the
   heaviest paper). No way around this is known; the PDF header says
   "typesetting…".
+- LuaTeX reads its font map at the first page, 60 ms, and did so again with
+  every key on page 1. pdfTeX's was read before the first copy already.
 
 ## Not done
 
