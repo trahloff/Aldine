@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { FilesBusyError, outlivedRewrite, settledOrShut } from '../rewriting.js';
+import { FilesBusyError, outlivedRewrite, settledOrShut, unlessShutError } from '../rewriting.js';
 import path from 'node:path';
 import { isUtf8 } from 'node:buffer';
 import { fileURLToPath } from 'node:url';
@@ -1825,7 +1825,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         if (!('link' in l)) return l;
         if (l.meta.agentSync !== true) return fail(NOT_ALLOWED);
         flushBranchDocs(l.meta.id, 'main');
-        await gitops.autoCommit(l.meta.id, 'main').catch(() => {});
+        await gitops.autoCommit(l.meta.id, 'main').catch(unlessShutError);
         try {
           await gitops.pushToRemote(l.meta.id, l.remoteBranch, l.url);
         } catch (err) {

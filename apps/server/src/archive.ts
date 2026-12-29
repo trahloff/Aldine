@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import * as gitops from './gitops.js';
 import { branchDir } from './store.js';
 import { flushBranchDocs } from './collab.js';
-import { ProjectShutError } from './rewriting.js';
+import { unlessShutError } from './rewriting.js';
 import type { ProjectMeta } from './db/types.js';
 
 /** ASCII file name for a project archive, the fallback beside the UTF-8 one
@@ -29,7 +29,7 @@ export async function branchArchive(meta: ProjectMeta, branch: string, author?: 
       tree = await gitops.withRepoLock(meta.id, () => { flushBranchDocs(meta.id, branch); return gitops.workingTreeId(meta.id, branch); });
     } else {
       flushBranchDocs(meta.id, branch);
-      await gitops.autoCommit(meta.id, branch, 'aldine: autosave', author).catch((err) => { if (err instanceof ProjectShutError) throw err; });
+      await gitops.autoCommit(meta.id, branch, 'aldine: autosave', author).catch(unlessShutError);
     }
   }
   return gitops.archiveZip(meta.id, branch, tree);

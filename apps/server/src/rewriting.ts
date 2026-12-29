@@ -148,6 +148,9 @@ export class ProjectShutError extends FilesBusyError {
   constructor(message = GIT_AT_WORK) { super(message); }
 }
 
+/** For a step that may fail without harm: only the refusal of a shut project goes on. */
+export const unlessShutError = (err: unknown): void => { if (err instanceof ProjectShutError) throw err; };
+
 let shutWaitMs = 3000;
 /** Overridable for tests. */
 export function _setShutWait(ms: number): void { shutWaitMs = ms; }

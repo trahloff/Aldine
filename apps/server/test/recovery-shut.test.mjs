@@ -57,6 +57,7 @@ const collab = await import('../src/collab.ts');
 const pull = await import('../src/pull.ts');
 const { rewriting, branchesSettled, _setShutWait, ProjectShutError } = await import('../src/rewriting.ts');
 const { branchArchive } = await import('../src/archive.ts');
+const remotes = await import('../src/remotes.ts');
 const { registerRoutes } = await import('../src/routes.ts');
 const { explainGitFailure, plainFailure } = await import('../src/sync-errors.ts');
 const app = (await import('fastify')).default();
@@ -189,6 +190,24 @@ try {
     merge: (p, tip) => { if (!p.draft) { p.draft = tip; git(p.dir, 'branch', 'draft', tip); } return gitops.merge(p.id, 'draft', 'main', undefined, { around: pull.underDocs(p.id, 'main') }); },
     revert: (p) => app.inject({ method: 'POST', url: `/api/projects/${p.id}/revert`, payload: { branch: 'main', hashes: [p.added] } }).then((r) => { throw new Error(r.json().error); }),
   };
+  // ---- a push already waiting for the repository when that happens ----
+  {
+    pull._setPauses(QUICK);
+    const p = await project();
+    await remotes.setConnection('local', 'github', { token: 'none', login: 'kim' });
+    await store.updateMeta(p.id, (m) => { store.setRemoteLink(m, { provider: 'github', fullName: 'kim/paper', owner: 'kim', repo: 'paper', remoteBranch: 'main', cloneUrl: url }); return m; });
+    let free; const held = gitops.withRepoLock(p.id, () => new Promise((r) => { free = r; }));
+    const merging = RUN.merge(p, without(p)).catch((e) => e); // takes the lock next
+    const pushing = app.inject({ method: 'POST', url: `/api/projects/${p.id}/remote/push`, payload: {} });
+    await sleep(300);
+    eq(rewriting(p.id), false, 'the push is past the guard');
+    fill(true); free(); await held; await merging;
+    const r = await Promise.race([pushing, sleep(5000)]);
+    eq([r?.statusCode, r?.json().code], [503, 'project-shut'], 'a waiting push does not say ok without the latest edits');
+    eq(git(path.join(tmp, 'host.git'), 'for-each-ref'), '', 'and sends nothing');
+    fill(false);
+    check(await until(() => !rewriting(p.id)), 'the project opens again');
+  }
   for (const [what, run] of Object.entries(RUN)) {
     pull._setPauses(QUICK);
     const p = await project();
