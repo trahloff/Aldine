@@ -1,0 +1,214 @@
+aldine-tags 1 pdftex
+N 1 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftex/glyphtounicode.tex
+N 2 ./main.tex
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+E 1 O 0 3 640 12
+E 2 o 0 3 640 12
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/pdftex.def
+E 3 X 0 2 3 97 title \raisebox {-0.85cm}{\includegraphics [width=4cm]{plot.pdf}}: Wheels Can\\x5cTurn by Themselves
+E 4 V 0 2 6 16 document
+E 5 v 0 2 6 16
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
+N 12 ./main.aux
+N 13 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+E 6 X 0 2 7 10 T
+E 7 V 0 2 7 10 center
+E 8 X 0 2 7 10 I
+E 9 P 0 2 7 10
+E 10 p 0 2 7 10
+E 11 P 0 2 7 10
+E 12 X 0 2 7 10 G [width=4cm]{plot.pdf}
+E 13 p 0 2 7 10
+E 14 P 0 2 7 10
+E 15 p 0 2 7 10
+E 16 P 0 2 7 10
+E 17 p 0 2 7 10
+E 18 V 0 2 7 10 tabular
+E 19 P 0 2 7 10
+E 20 p 0 2 7 10
+E 21 P 0 2 7 10
+E 22 A 0 2 7 10
+E 23 R 0 2 7 10
+E 24 C 0 2 7 10
+E 25 c 0 2 7 10
+E 26 r 0 2 7 10
+E 27 a 0 2 7 10
+E 28 v 0 2 7 10
+E 29 p 0 2 7 10
+E 30 v 0 2 7 10
+E 31 P 0 2 8 9
+E 32 p 0 2 8 9
+E 33 P 0 2 8 9
+E 34 X 0 2 8 25 G
+E 35 p 0 2 9 1
+E 36 P 0 2 10 1
+E 37 p 0 2 10 1
+E 38 P 0 2 10 1
+E 39 p 0 2 11 14
+E 40 O 0 2 11 14
+B 1 4
+W 0 0 1
+S 0 8
+W 0 12 42
+W 29 12 41
+W 54 12 14
+W 81 12 43
+G 83 12 2 7 10 41 58 0
+S 153 12
+G 153 12 2 7 10 41 87 0
+G 160 12 2 7 10 41 104 0
+G 161 12 2 7 10 41 101 0
+G 162 12 2 7 10 41 101 0
+G 163 12 2 7 10 41 108 0
+G 164 12 2 7 10 41 115 0
+S 165 12
+G 165 12 2 7 10 41 67 0
+G 172 12 2 7 10 41 97 0
+G 173 12 2 7 10 41 110 0
+G 174 16 2 7 10 41 84 0
+G 201 16 2 7 10 41 117 0
+G 206 16 2 7 10 41 114 0
+G 207 16 2 7 10 41 110 0
+S 208 16
+G 208 16 2 7 10 41 98 0
+G 215 16 2 7 10 41 121 0
+S 220 16
+G 220 16 2 7 10 41 84 0
+G 227 16 2 7 10 41 104 0
+G 228 16 2 7 10 41 101 0
+G 229 16 2 7 10 41 109 0
+G 230 16 2 7 10 41 115 0
+G 231 16 2 7 10 41 101 0
+G 232 16 2 7 10 41 108 0
+G 233 16 2 7 10 41 118 0
+G 234 16 2 7 10 41 101 0
+G 239 16 2 7 10 41 115 0
+R 240 21
+S 240 24
+S 240 24
+G 240 24 2 7 10 42 65 0
+G 281 24 2 7 10 42 110 0
+G 282 24 2 7 10 42 110 0
+S 283 24
+G 283 24 2 7 10 42 79 0
+G 290 24 2 7 10 42 97 0
+G 291 24 2 7 10 42 114 0
+S 292 24
+W 292 34 42
+W 329 34 41
+W 354 34 14
+W 381 34 43
+G 383 38 2 10 1 32 84 0
+G 452 38 2 10 2 32 104 0
+G 453 38 2 10 3 32 101 0
+S 454 38
+G 454 38 2 10 5 32 114 0
+G 461 38 2 10 6 32 105 0
+G 462 38 2 10 7 32 118 0
+G 463 38 2 10 8 32 101 0
+G 468 38 2 10 9 32 114 0
+S 469 38
+G 469 38 2 10 11 32 116 0
+G 476 38 2 10 12 32 117 0
+G 477 38 2 10 13 32 114 0
+G 478 38 2 10 14 32 110 0
+G 479 38 2 10 15 32 115 0
+S 480 38
+G 480 38 2 10 17 32 116 0
+G 487 38 2 10 18 32 104 0
+G 488 38 2 10 19 32 101 0
+S 489 38
+G 489 38 2 10 21 32 119 0
+G 496 38 2 10 22 32 104 0
+G 501 38 2 10 23 32 101 0
+G 505 38 2 10 24 32 101 0
+G 510 38 2 10 25 32 108 0
+G 511 38 2 10 26 32 44 0
+S 512 38
+G 512 38 2 10 28 32 97 0
+G 519 38 2 10 29 32 110 0
+G 520 38 2 10 30 32 100 0
+S 521 38
+G 521 38 2 10 32 32 116 0
+G 528 38 2 10 33 32 104 0
+G 529 38 2 10 34 32 101 0
+S 530 38
+G 530 38 2 10 36 32 119 0
+G 537 38 2 10 37 32 104 0
+G 538 38 2 10 38 32 101 0
+G 539 38 2 10 39 32 101 0
+G 540 38 2 10 40 32 108 0
+S 545 38
+G 545 38 2 10 42 32 116 0
+G 552 38 2 10 43 32 117 0
+G 553 38 2 10 44 32 114 0
+G 554 38 2 10 45 32 110 0
+G 555 38 2 10 46 32 115 0
+S 556 38
+G 556 38 2 10 48 32 116 0
+G 563 38 2 10 49 32 104 0
+G 564 38 2 10 50 32 101 0
+S 565 38
+G 565 38 2 10 52 32 115 0
+G 572 38 2 10 53 32 116 0
+G 573 38 2 10 54 32 111 0
+G 574 38 2 10 55 32 110 0
+G 575 38 2 10 56 32 101 0
+G 576 38 2 10 57 32 46 0
+G 577 40 2 11 14 32 49 0
+E 41 o 0 2 11 14
+E 42 O 0 2 11 14
+E 43 o 0 2 11 14
+E 44 O 0 2 11 14
+E 45 o 0 2 11 14
+F 1 cmr10
+F 2 cmr10
+F 3 cmr10
+F 4 cmr10
+F 5 cmr10
+F 6 cmr10
+F 7 cmr10
+F 8 cmr10
+F 9 cmr10
+F 10 cmr10
+F 11 cmr10
+F 12 cmr10
+F 13 cmr10
+F 14 cmr10
+F 15 cmr10
+F 16 cmr10
+F 17 cmr10
+F 18 cmr10
+F 19 cmr10
+F 20 cmr10
+F 21 cmr10
+F 22 cmr10
+F 23 cmr10
+F 24 cmr10
+F 25 cmex10
+F 26 line10
+F 27 linew10
+F 28 lcircle10
+F 29 lcirclew10
+F 30 cmr5
+F 31 cmr7
+F 32 cmr10
+F 33 cmmi5
+F 34 cmmi7
+F 35 cmmi10
+F 36 cmsy5
+F 37 cmsy7
+F 38 cmsy10
+F 39 cmr10
+F 40 cmr10
+F 41 cmr17
+F 42 cmr12
+Z

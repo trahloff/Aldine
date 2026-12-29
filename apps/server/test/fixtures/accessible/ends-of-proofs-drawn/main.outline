@@ -1,0 +1,25 @@
+P: Theorem 1. Every wheel turns.
+P: Proof. The wind blows, and the wheel turns.
+  Span lang=en-US alt=end of proof
+P: Second proof. It holds that a = b.
+  Formula alt=a equals b.
+  Span lang=en-US alt=end of proof
+P: Proof. There are two cases.
+L
+  LI
+    Lbl: •
+    LBody
+      P: One.
+  LI
+    Lbl: •
+    LBody
+      P: Two.
+        Span lang=en-US alt=end of proof
+P: Theorem 2. No wheel stands.
+  Span lang=en-US alt=square
+P: Proof. By a = b and a longer sentence that goes on to the end of the line, so that the mark has to stand in a 
+  Formula alt=a equals b
+  Span lang=en-US alt=end of proof
+P: Proof. The square is drawn in another order.
+  Span lang=en-US alt=end of proof
+P: A framed letter A and an empty frame end no proof.

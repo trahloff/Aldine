@@ -1,0 +1,84 @@
+H1: 1 Labels above a letter
+P: The operator dΛ squares to zero, (dΛ)2 = 0, as d2 = 0 does, and ddΛ + dΛd = 0. A class of H2n−k d(X) is given 
+  Formula alt=d superscript capital lambda
+  Formula alt=open paren d superscript capital lambda close paren squared equals 0
+  Formula alt=d squared equals 0
+  Formula alt=d d superscript capital lambda plus d superscript capital lambda d equals 0
+  Formula alt=capital H sub d superscript 2 n minus k end superscript open paren capital X close paren
+  Formula alt=capital omega superscript 2 k end superscript open paren capital X comma blackboard capital C close paren
+  Formula alt=script capital P superscript 2 i end superscript open paren capital X breve comma blackboard capital C close paren
+  Formula alt=open paren capital I union open brace 1 close brace close paren superscript c
+  Formula alt=capital I superscript c
+  Formula alt=capital omega superscript open paren p comma q close paren superscript capital lambda end superscript open paren capital U close paren
+  Formula alt=script capital H superscript vertical bar alpha vertical bar end superscript
+  Formula alt=script capital H squared
+  Formula alt=open paren minus 1 close paren to the power vertical bar alpha vertical bar end power
+  Formula alt=x to the power vertical bar alpha vertical bar end power
+  Formula alt=bold capital A
+  Formula alt=capital V open paren capital G close paren superscript bold capital A equals capital V open paren capital G superscript bold capital A close paren
+  Formula alt=capital W superscript capital M to the minus 1 end superscript
+  Formula alt=capital V open paren capital G close paren
+  Formula alt=capital W
+  Formula alt=capital T sub n superscript i
+  Formula alt=capital U sub ell comma j end sub superscript capital T sub n superscript i end superscript open paren u close paren is less than or equal to capital D sub ell superscript capital T sub n superscript i end superscript
+  Formula alt=2 to the power k sub n superscript i end power
+  Formula alt=capital D sub ell squared
+  Formula alt=open paren capital phi to the minus 1 close paren superscript t
+  Formula alt=capital phi superscript t
+H1: 2 Fillings
+P: For a filling T ∈ Fill(α) we write xT = xβ1 1xβ2 2 and wt(T) = xTqmaj(T), and x|T| is the monomial of |T|.
+  Formula alt=capital T in Fill open paren alpha close paren
+  Formula alt=bold x superscript capital T equals x sub 1 superscript beta sub 1 end superscript x sub 2 superscript beta sub 2 end superscript
+  Formula alt=wt open paren capital T close paren equals bold x superscript capital T q to the power maj open paren capital T close paren end power
+  Formula alt=bold x to the power vertical bar capital T vertical bar end power
+  Formula alt=vertical bar capital T vertical bar
+H1: 3 Signs
+P: The paper has a ∧ b, b ∧ c, c ∧ d, a ∧ d in a lattice, and it is absurd that f(x) ≥ 0 ∧ f(x) ̸> 0. The functor
+  Formula alt=a wedge b
+  Formula alt=b wedge c
+  Formula alt=c wedge d
+  Formula alt=a wedge d
+  Formula alt=f open paren x close paren is greater than or equal to 0 and f open paren x close paren is not greater than 0
+  Formula alt=capital S open paren capital A comma dash close paren
+  Formula alt=capital L open paren dash vertical bar dash close paren
+  Formula alt=the real part of lambda is greater than or equal to 0
+  Formula alt=the imaginary part of lambda
+  Formula alt=capital A set minus capital B
+  Formula alt=capital Y to the power n minus 1 end power plus 1
+  Formula alt=capital Y to the power n minus 1 end power
+  Formula alt=x sub i to the power 2 k end power y
+  Formula alt=blackboard capital E open bracket capital X squared close bracket
+  Formula alt=blackboard capital E open bracket capital X to the 4 close bracket
+  Formula alt=blackboard capital E open bracket capital X squared close bracket blackboard capital E open bracket capital Y squared close bracket
+  Formula alt=capital X superscript 1
+    Reference
+  Formula alt=capital X superscript 2
+  Formula alt=a arrow with Paris fit slash record above b
+H1: 4 Chains
+P: ∫︂1 0 f(x) dx + sup x g(x) ≤ C ∫︂1 0 |f(x)| dx. (1) (︁ P A ≥ (c − δ) )︁(1 − e−c)K ≥ 1 − C. (2) i∂tu = ∆u, u(0)
+  Formula alt=the integral from 0 to 1 of f open paren x close paren d x plus the sup over x of g open paren x close paren; is less than or equal to capital C the integral from 0 to 1 of vertical bar f open paren x close paren vertical bar d x. equation (1)
+  Formula alt=capital P open paren capital A is greater than or equal to open paren c minus delta close paren open paren 1 minus e to the minus c close paren capital K close paren; is greater than or equal to 1 minus capital C. equation (2)
+  Formula alt=open brace a table of 2 rows; row 1: i partial sub t u equals capital delta u; row 2: u open paren 0 close paren equals u sub 0; end table, equation (3)
+  Formula alt=f open paren x close paren equals open brace a table of 2 rows; row 1: 1 comma, x is greater than 0; row 2: 0 comma, x is less than or equal to 0; end table, equation (4)
+Sect
+  Table
+    TR
+      TH: Name
+      TH: Time
+    TR
+      TH: A
+      TD: Err 1
+        Reference
+    TR
+      TH: B
+      TD: 3
+  Caption: Table 1: Times.
+Note: 1 Out of memory.
+  Lbl: 1
+  P: Out of memory.
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Author and B. Writer. The linearized and damped equations of a gas in a box and the system of Vlasov-Poisso

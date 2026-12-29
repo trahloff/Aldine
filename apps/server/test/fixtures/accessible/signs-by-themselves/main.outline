@@ -1,0 +1,54 @@
+H1: 1 Signs
+P: A rule may name what is open (! denotes negation and matches any argument), and the miller returns a plan or ⊥
+  Formula alt=exclamation mark
+  Formula alt=underscore
+  Formula alt=bottom
+  Formula alt=p left arrow bottom
+  Formula alt=Body is defined as capital A vertical bar exclamation mark psi vertical bar t sub 1 equals t sub 2 vertical bar psi comma psi; Rule is defined as q open paren t bar close paren
+  Formula alt=n factorial
+  Formula alt=vertical bar capital G vertical bar factorial k
+  Formula alt=call open paren a comma underscore close paren
+  Formula alt=n l underscore open
+  Formula alt=ENC open paren capital M comma t close paren
+  Formula alt=DEC
+  Formula alt=blackboard capital N
+  Formula alt=blackboard capital R blackboard capital P squared
+P: Ann Oar♣ is at the mill, and the mark of a wheel is ⋆.
+  Formula alt=superscript clubs
+  Formula alt=superscript star
+P: The marking changes from {p0} |a⟩ {p1} by firing a transition.
+  Formula alt=open brace p sub 0 close brace vertical bar a close angle bracket open brace p sub 1 close brace
+Sect
+  Caption: Table 1: Sacks found per kind.
+  Table
+    TR
+      TH: MHG
+      TH: UCI
+      TH: SLRO
+      TH: IEC
+      TH: UDS
+      TH: DEP
+    TR
+      TD: 157/210
+      TD: 7/15
+      TD: 21/44
+      TD: 9/14
+      TD: 2/14
+      TD: 2/7
+    TR
+      TH: SC
+      TH: BCC
+      TH: DMP
+      TH: OBF
+      TH: HCC
+      TH: Total
+    TR
+      TD: 13/24
+      TD: 4/4
+      TD: 34/72
+      TD: 2/2
+      TD: 5/10
+      TD: 256/416
+P: The wheels show that the first estimate β1 is low, and β1 stays low2.
+  Formula alt=beta sub 1
+  Formula alt=beta sub 1

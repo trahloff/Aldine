@@ -88,7 +88,7 @@ const FACES = [
   ['frak', /^eu[fm](?!s)|frak|eufm|^(tx|px|jkp)mia/],
   ['cal', /^z?eus|^(cmsy|cmbsy|oasy|rsfs|lmsy|zxxr|(ntx|zpl|tx|px|jkp)sy(?!c)|zplsc|futsy|boondox|r?dutchcal|esstixcal|mathpzc|pzc|urwchancal|xcal|mnsymbols|.*[ks]cr|.*-math(cal|scr)|\w+7y)/],
   ['bi', /^(cmmib|lmmib|ntxbmi|zplmbi|txbmi|.*mib|.*bmi|.*-mathit-bold)/],
-  ['bf', /^(cmbx|cmb|ptmb|.*-bx|.*bx\d*|.*-b-|.*b8t|.*b7t|lmbx|eccbx|ecbx|.*-bold|[tp]xb\d*$|jkpb)/],
+  ['bf', /^(cmbx|cmb|ptmb|.*-bx|.*bx\d*|.*-b-|.*b8t|.*b7t|lmbx|eccbx|ecbx|.*-bold|([tp]|t1|p1)xb\d*$|jkpb|(\w+-)?q(tm|pl|hv|cr|bk|cs|ag)b)/],
   ['sf', /^((?:rm-|ec-|ot1-)?(?:cm|lm)ss|(?:rm-|ec-|ot1-)?[pqu]hv|.*ss\d)/],
   ['tt', /^(cmtt|lmtt|.*tt\d)/],
   // a text italic font (\\mathit, \\textit in a formula) is a word font, not math italic (cmmi): its letters in a row read as the word, not a product

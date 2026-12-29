@@ -4,7 +4,7 @@ H2: 1 Rules
 P: A loaf is baked by three rules. w : τ2 f : τ1 f w : τ1 Mix cool(v) → v Cool A name is kept for later. f : τ g 
   Formula alt=Mix; the fraction f colon tau sub 1, w colon tau sub 2 over f w colon tau sub 1 end fraction, Cool; the fraction with nothing over cool open paren v close paren to v end fraction
   Formula alt=the fraction f colon tau, g colon sigma over let x equals f in g colon sigma end fraction
-  Formula alt=the fraction capital gamma comma capital A proves capital B over capital gamma proves capital A to capital B end fraction open paren to close paren, the fraction the fraction capital A, capital B over capital A and capital B end fraction and over capital C end fraction
+  Formula alt=the fraction capital gamma comma capital A proves capital B over capital gamma proves capital A to capital B end fraction open paren to close paren, the fraction the fraction capital A, capital B over capital A and capital B end fraction wedge over capital C end fraction
   Formula alt=boxed a end boxed, a; b
 L
   LI

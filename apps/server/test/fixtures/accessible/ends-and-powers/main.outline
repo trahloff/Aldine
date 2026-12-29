@@ -1,0 +1,62 @@
+H1: 1 Where things end
+P: Fractions: a b+1, a b + 1, 2ab a+b+1, 2ab a+b + 1, n(n+1) 2 + 1.
+  Formula alt=the fraction a over b plus 1 end fraction
+  Formula alt=the fraction a over b end fraction plus 1
+  Formula alt=the fraction 2 a b over a plus b plus 1 end fraction
+  Formula alt=the fraction 2 a b over a plus b end fraction plus 1
+  Formula alt=the fraction n open paren n plus 1 close paren over 2 end fraction plus 1
+P: Powers: [a, b]2, [0, L]d, {1, . . . , 16}2, (0, 1)n, [−1, 1]h×w, x ∈ [0, 1]n.
+  Formula alt=open bracket a comma b close bracket squared
+  Formula alt=open bracket 0 comma capital L close bracket to the d
+  Formula alt=open brace 1 comma dot dot dot comma 16 close brace squared
+  Formula alt=open paren 0 comma 1 close paren to the n
+  Formula alt=open bracket minus 1 comma 1 close bracket to the power h times w end power
+  Formula alt=x in open bracket 0 comma 1 close bracket to the n
+P: Calls: ˆ︂PI(s), ˆ︁Λc(O)−1, 1B1(0)(x), 1A(x), (S#µ)(A), R2(%).
+  Formula alt=quantity capital P capital I end quantity hat open paren s close paren
+  Formula alt=capital lambda hat sub c open paren capital O close paren to the minus 1
+  Formula alt=bold 1 sub capital B sub 1 open paren 0 close paren end sub open paren x close paren
+  Formula alt=bold 1 sub capital A open paren x close paren
+  Formula alt=open paren capital S sub hash mu close paren open paren capital A close paren
+  Formula alt=capital R to the bold 2 open paren percent close paren
+P: Numbers: 2.664 (0.015), [1, 256, 256, 1], [3, 224, 224], 1,256, [0, 1].
+  Formula alt=2.664 open paren 0.015 close paren
+  Formula alt=open bracket 1 comma 256 comma 256 comma 1 close bracket
+  Formula alt=open bracket 3 comma 224 comma 224 close bracket
+  Formula alt=open bracket 0 comma 1 close bracket
+P: Bars: |W − V|, |W − V| + 1, |W − V|2, ∥a − b∥, |a|, ∂t − A, ∂t − ∆.
+  Formula alt=vertical bar capital W minus capital V vertical bar
+  Formula alt=vertical bar capital W minus capital V vertical bar plus 1
+  Formula alt=vertical bar capital W minus capital V vertical bar squared
+  Formula alt=double vertical bar a minus b double vertical bar
+  Formula alt=vertical bar a vertical bar
+  Formula alt=partial sub t minus script capital A
+  Formula alt=partial sub t minus capital delta
+P: The probability-0/1 rule, a 1/2 and 0/1 loss, 24/7.
+  Formula alt=0 slash 1
+  Formula alt=1 over 2
+  Formula alt=0 slash 1
+  Formula alt=24 over 7
+L
+  LI
+    Lbl: ↪→
+      Formula alt=right arrow with hook
+    LBody
+      P: a mark
+  LI
+    Lbl: •
+    LBody
+      P: X ↪→ Y
+        Formula alt=capital X embeds into capital Y
+Table
+  TR
+    TH: Plain
+    TD: 3
+  TR
+    TH: ↪→ with noise
+      Formula alt=right arrow with hook
+    TD: 4
+  TR
+    TH: ↪→
+      Formula alt=right arrow with hook
+    TD: 5

@@ -1,0 +1,19 @@
+H1: 1 Ropes
+Sect
+  Caption: Table 1: Ropes laid anew.
+  Table
+    TR
+      TH: Plan
+      TH: Ropes
+    TR
+      TH: One
+      TD: (2,3) ⇒ (1,3)
+        Formula alt=right double arrow
+    TR
+      TH: Two
+      TD: (4,5) ⇒ (3,5); (7,8) ⇒ (6,8)
+        Formula alt=right double arrow
+        Formula alt=right double arrow
+P: We show (1) ⇒ (2) and that the rope is wet ⇒ it is heavy.
+  Formula alt=implies
+  Formula alt=implies

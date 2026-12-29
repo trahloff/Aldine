@@ -2,7 +2,7 @@
 const { asTypeset, plain, letters, withoutComment, CAPTION_WORDS } = require('./source.js');
 const { inOutput, placeOf, unescape, utf8 } = require('./record.js');
 const { serialise, Str, textOfString } = require('./pdf.js');
-const { MONOSPACED, option, argumentsInText } = require('./build.js');
+const { BROKEN, MONOSPACED, option, argumentsInText } = require('./build.js');
 const { joinPages } = require('./tables.js');
 const { goesOn } = require('./place.js');
 const { findNotices } = require('./running.js');
@@ -371,7 +371,9 @@ function markLength(text, own) {
   const most = Math.min(own, 4);
   let n = 0;
   // raised, or smaller than the note's words
-  while (n < most && text[n + 1] && (text.slice(n + 1, most + 1).some((p) => text[n].y > p.y + 0.15 * text[n].size) || text[n].size < 0.85 * text[text.length - 1].size)) n++;
+  // no letters with an index behind them: RQ₃
+  const isIndex = (p, q) => q.size < 0.85 * p.size;
+  while (n < most && text[n + 1] && (text.slice(n + 1, most + 1).some((p) => text[n].y > p.y + 0.15 * text[n].size && !isIndex(text[n], p)) || text[n].size < 0.85 * text[text.length - 1].size)) n++;
   if (n) return /\p{L}{3}/u.test(wordsOf(text.slice(0, n))) ? 0 : n;
   const numbered = /^\d{1,2}\.(?=\s)/.exec(wordsOf(text.slice(0, 4)));
   if (numbered && numbered[0].length <= own && text.length > numbered[0].length) return numbered[0].length;
@@ -453,11 +455,18 @@ function findMark(places, note, mark, before, onOther = false) {
       // the mark may stand in a part of its own, as a title's
       const i = list.indexOf(x);
       const left = p[from - 1] || p[from].follows || lastText(list.slice(0, i));
-      const right = p[to] || firstText({ kids: list.slice(i + 1) });
-      const around = Math.max(left && Math.abs(left.y - p[from].y) < left.size ? left.size : 0, right?.size || 0);
+      // the first in its line: what goes on behind the note tells its size
+      const right = p[to] || firstText({ kids: list.slice(i + 1).filter((y) => y.role !== 'Note') });
+      // the 1 of Reed b,1 stands beside other marks: the name before them counts
+      let name = from - 1;
+      while (p[name]?.y === p[from].y && p[name].size === p[from].size && /^[\da-z,]$/.test(p[name].text)) name--;
+      const word = name < from - 1 && p[name + 1].text !== ',' && p[from].y > p[name]?.y && p[name].stream === p[from].stream && /\p{L}/u.test(p[name].text) ? p[name].size : 0;
+      const around = Math.max(left && Math.abs(left.y - p[from].y) < left.size ? left.size : 0, right?.size || 0, word);
       // alone it may follow another small sign, as in $m_x$\footnote
       // the 3. of a step is no x³ at the end of a sentence
-      const raised = p.slice(from, to).every((q) => q.size < 0.85 * around) || (!p[from - 1] && !p[to] && p[from].size < 9) || (left && isRaisedSign(p[from], left));
+      // β₁ has an index, no mark
+      const isLowered = [left, right].some((q) => q && q.stream === p[from].stream && p[from].size < 0.85 * q.size && p[from].y < q.y && q.y - p[from].y < 0.6 * q.size);
+      const raised = !isLowered && (p.slice(from, to).every((q) => q.size < 0.85 * around) || (!p[from - 1] && !p[to] && p[from].size < 9) || (left && isRaisedSign(p[from], left)));
       if (raised && isBetter(p[from].moment)) best = { list, x, from, to, moment: p[from].moment };
     }
   }
@@ -527,10 +536,35 @@ function linkNotes(doc) {
     list.splice(list.indexOf(x), 1, ...before, reference, ...after);
     places.replace(x, [...before, ...after]);
   }
+  linkCells(doc, labels);
+}
+
+/** Links what is raised at the end of a table's cell with the note it calls for, as "Err" with note 4 in several rows; behind a number it is a power. */
+function linkCells(doc, labels) {
+  const byMark = new Map([...labels].map(([note, marks]) => [wordsOf(marks).trim(), note]));
+  const called = new Set();
+  each(doc, (x) => { if (x.role === 'Reference') called.add(x.note); });
+  const visit = (x, isCell) => {
+    for (const k of [...x.kids]) if (k.kids && !/^(Reference|Link|Lbl|Formula|Code|Caption|Note)$/.test(k.role)) visit(k, isCell || /^T[HD]$/.test(k.role));
+    const leafs = isCell || /^T[HD]$/.test(x.role) ? x.kids.filter((k) => k.pieces) : [];
+    const last = leafs.at(-1);
+    if (!last || x.kids.at(-1) !== last) return;
+    const text = leafs.flatMap((k) => k.pieces.filter(isText)).filter((p) => p.text.trim());
+    let n = text.length;
+    const word = () => text.slice(0, n).findLast((p) => p.size > 1.15 * text.at(-1).size);
+    while (n > 1 && word() && text[n - 1].size < 0.85 * word().size && text[n - 1].y > word().y + 0.15 * word().size) n--;
+    const marks = text.slice(n);
+    const note = byMark.get(marks.map((p) => p.text).join(''));
+    if (!marks.length || !n || !called.has(note) || !/^\p{L}$/u.test(text[n - 1].text.at(-1)) || !marks.every((p) => last.pieces.includes(p))) return;
+    const from = last.pieces.indexOf(marks[0]);
+    const before = last.pieces.slice(0, from);
+    x.kids.splice(-1, 1, ...(before.length ? [leaf(before)] : []), element('Reference', [leaf(last.pieces.slice(from))], { note }));
+  };
+  each(doc, (x) => { if (x.role === 'Table') visit(x, false); });
 }
 
 /** The raised letters, numbers and signs that lead to an affiliation or a note of a table. */
-const RAISED_MARK = /^[\da-k∗*⋆★†‡§¶‖,]$/;
+const RAISED_MARK = /^[\da-z∗*⋆★†‡§¶‖,]$/;
 
 /** Behind how many words the numbers of sources are raised in a paper that numbers them so: one alone may be a power. */
 const MIN_RAISED = 3;
@@ -606,28 +640,36 @@ function raisePowers(doc) {
   doc.forEach((x) => { if (x.kids && !/^(Code|Formula|Figure|H)$/.test(x.role)) visit(x); });
 }
 
+/** Whether raised letters are the end of a word, 19th, 2nd or TM: marks beyond the first few letters stand alone or have commas. */
+const isEnding = (marks) => /(?=[a-z]{2})[a-z]*[l-z]/.test(marks.map((p) => p.text).join(''));
+
 /** Parts the raised mark behind an author's name or in a cell from the word before it: Oar 1, not Oar1. */
 function partMarks(doc) {
   const part = (text, isCell) => {
     // 1 River School
     const own = text.findIndex((q) => !RAISED_MARK.test(q.text) || q.size > 0.85 * text.at(-1).size);
-    if (own > 0 && own < 4 && /^[\da-k†‡]/.test(text[0].text) && /^\p{L}/u.test(text[own].text) && text[0].y > text[own].y + 0.15 * text[own].size) text[own].space = true;
-    // … 2 Hill Mill in the same line; 13C and 18FDG are one word
-    for (let i = 1; i + 3 < text.length; i++) {
-      const p = text[i];
-      const next = /^\d$/.test(text[i + 1].text) ? i + 2 : i + 1;
-      const q = text[next];
-      if (p.space && /^[\da-k†‡]$/.test(p.text) && !q.space && p.size < 0.85 * q.size && p.y > q.y + 0.15 * q.size && text[next - 1].y === p.y && /^\p{Lu}\p{Ll}{2}/u.test(text.slice(next, next + 3).map((k) => (k !== q && k.space ? ' ' : '') + k.text).join(''))) q.space = true;
-    }
+    if (own > 0 && own < 4 && /^[\da-z†‡]/.test(text[0].text) && !(own > 1 && isEnding(text.slice(0, own))) && /^\p{L}/u.test(text[own].text) && text[0].y > text[own].y + 0.15 * text[own].size) text[own].space = true;
     for (let i = 1; i < text.length; i++) {
       const [a, p] = [text[i - 1], text[i]];
       const isRaised = (q) => !!q && ((q.size < 0.85 * a.size && q.y > a.y + 0.15 * a.size) || isRaisedSign(q, a));
       if (p.space || p.newline || p.text === ',' || !RAISED_MARK.test(p.text) || !isRaised(p)) continue;
       // km2 in a table is a unit
-      const word = (isCell ? /(\p{L}{3,}[,;]?|[\d)%][.)]?)$/u : /(\p{L}{2,}[,;]?|[\d)%][.)]?)$/u).exec(text.slice(Math.max(0, i - 8), i).map((q) => (q.space ? ' ' : '') + q.text).join(''))?.[1];
+      const word = (isCell ? /(\p{L}{3,}[,;]?|[\d)%][.)]?)$/u : /(\p{L}{2,}[,;]?|\p{L} \p{Lu}[,;]?|[\d)%][.)]?)$/u).exec(text.slice(Math.max(0, i - 8), i).map((q) => (q.space ? ' ' : '') + q.text).join(''))?.[1];
+      const from = i;
       while (isRaised(text[i]) && RAISED_MARK.test(text[i].text)) i++;
+      if (isEnding(text.slice(from, i))) continue;
       // no ordinal: 1st, 2nd
       if (word && !(isRaised(text[i]) && /^\p{L}/u.test(text[i].text)) && (/\p{L}/u.test(word) || (isCell && !/\d/.test(p.text)))) p.space = true;
+    }
+    // … 2 Hill Mill in the same line, or Ann Oar a, b Ben Reed a and; 13C and 18FDG are one word
+    for (let i = 1; i + 3 < text.length; i++) {
+      const p = text[i];
+      // {1ann, 2ben}@mill.example
+      if (!(p.space || /^[{([]$/.test(text[i - 1].text)) || !/^[\da-z†‡]$/.test(p.text)) continue;
+      let next = i + 1;
+      while (next < i + 6 && text[next]?.y === p.y && /^[\da-z†‡,]$/.test(text[next].text) && (/^[\d,]$/.test(text[next].text) || text[next - 1].text === ',')) next++;
+      const q = text[next];
+      if (q && !q.space && p.size < 0.85 * q.size && p.y > q.y + 0.15 * q.size && (/^(\p{Lu}\p{Ll}{2}|and )/u.test(text.slice(next, next + 4).map((k) => (k !== q && k.space ? ' ' : '') + k.text).join('')) || (/^\d$/.test(p.text) && /^[{,(]$/.test(text[i - 1].text) && /^\p{L}{3}/u.test(text.slice(next, next + 3).map((k) => k.text).join(''))))) q.space = true;
     }
   };
   const visit = (x, isCell) => {
@@ -644,6 +686,16 @@ function partMarks(doc) {
   const heading = doc.findIndex((x, i) => x.role === 'H' && i > 1);
   for (const x of doc.slice(0, Math.max(heading, 0))) if (x.role === 'P') visit(x, false);
   each(doc, (x) => { if (x.role === 'Table') visit(x, false); });
+  // SFDIPOT with note a, as a minipage has them, is no SFDIPOTa
+  each(doc, (x, siblings) => {
+    if (x.role !== 'Reference' || !/^([a-z]|\d{1,3})$/.test(textOf(x).trim())) return;
+    const at = siblings.indexOf(x);
+    const before = piecesOf(siblings[at - 1] || { kids: [] }).findLast(isText);
+    const first = piecesOf(x).find(isText);
+    // "in Table 6." with note 10 behind it is no Table 6.10, and 1984 with note 3 no 19843
+    if (/^\d/.test(textOf(x).trim())) { if (first && /\d[.,]?$/.test(siblings.slice(Math.max(0, at - 2), at).map(textOf).join(''))) first.space = true; return; }
+    if (first && before && /^\p{L}$/u.test(before.text)) first.space = true;
+  });
 }
 
 // ---- the title
@@ -851,7 +903,8 @@ function findTitle(doc, builder, firstStream, given) {
   // \title{short}{long}: the page has the long one
   const onPage = hit && textWithoutNotes(hit.element).replace(/\s+/g, ' ').trim();
   if (text && onPage && letters(onPage).startsWith(letters(text)) && letters(onPage).length > letters(text).length + 3) text = onPage;
-  if (!text || /[\\$]/.test(text)) text = hit ? textWithoutNotes(hit.element).replace(/\s+/g, ' ').trim() : text.replace(/\\[A-Za-z]+|\$/g, '').trim();
+  // what is left of commands in it: the page has its words
+  if (!text || /[\\${}]/.test(text)) text = hit ? textWithoutNotes(hit.element).replace(/\s+/g, ' ').trim() : text.replace(/\\[A-Za-z]+|\$/g, '').trim();
   if (!hit) {
     const heading = !text && find(doc, (x) => x.role === 'H');
     if (heading) text = textOf(heading).replace(/\s+/g, ' ');
@@ -1181,10 +1234,14 @@ function dropDots(doc) {
 function setLevels(doc, title) {
   const open = [];
   const depths = new Map();
+  let references = null;
   each(doc, (x) => {
     if (x.role !== 'H') return;
-    while (open.length && open[open.length - 1] >= x.heading.level) open.pop();
-    open.push(x.heading.level);
+    // the acknowledgements a class sets as paragraphs behind the references are no part of those
+    if (x.heading.level < 4) references = /^[\d.\s]*(references|bibliography|literature( cited)?)[.:]?$/i.test(textOf(x).trim()) ? x : null;
+    const { level } = (references || x).heading;
+    while (open.length && open[open.length - 1] >= level) open.pop();
+    open.push(level);
     depths.set(x, open.length);
   });
   // there are six levels: a book with parts needs the title's own for them
@@ -1266,6 +1323,14 @@ function markCodeFiles(doc, { source, record, titleIn }) {
     known.used = true;
     siblings.splice(siblings.indexOf(x), textPieces(x).length ? 0 : 1, caption);
   });
+  // the signs of fvextra where it broke the lines of such a file
+  each(doc, (x, siblings) => {
+    if (typeof x.listing !== 'string') return;
+    for (let next; (next = siblings[siblings.indexOf(x) + 1])?.role === 'P' && next.kids.length && next.kids.every((k) => BROKEN.test(textOf(k).trim()));) {
+      for (const p of piecesOf(next)) p.repeated = true;
+      siblings.splice(siblings.indexOf(next), 1);
+    }
+  });
   // from the author's own command around \lstinputlisting
   each(doc, (x, siblings) => {
     if (x.role !== 'P' || x.listing || !/^listing\s*[\d.]+\s*[:.]/i.test(textOf(x))) return;
@@ -1325,10 +1390,18 @@ function labelled(pieces, builder) {
   let last = null;
   // two formulas without a word between them are two labels, as at the marks of an axis
   const areApart = (a, b) => { const [one, other] = [formulaOf(a, builder), formulaOf(b, builder)]; return !!one && !!other && one !== other; };
-  for (const p of pieces) {
-    if (!isText(p) || !p.text || p.x === undefined) continue;
+  // nor are two nodes of TikZ close to each other one, 256 MB and 4 GB below an axis: each is moved to its place by itself. The letters of a word set along a path are, though each is a node
+  const texts = pieces.filter((p) => isText(p) && p.text && p.x !== undefined);
+  const areNodes = (i) => {
+    const [a, b] = [texts[i - 1].frame, texts[i].frame];
+    return !!a && !!b && a !== b && [0, 1, 2, 3].every((k) => a[k] === b[k]) && (texts[i - 2]?.frame === a || texts[i + 1]?.frame === b);
+  };
+  // what stands in one node is one label, with a wider blank too; \put moves nothing
+  const hasNodes = new Set(texts.map((p) => p.frame)).size > 1;
+  const isOneNode = (i) => hasNodes && texts[i - 1].frame === texts[i].frame;
+  for (const [i, p] of texts.entries()) {
     const size = Math.max(p.size, last?.size || 0);
-    const goesOn = last && last.stream === p.stream && Math.abs(last.y - p.y) < 0.6 * size && p.x > last.x2 - 0.5 * size && p.x - last.x2 < 0.65 * size && !areApart(last, p);
+    const goesOn = last && last.stream === p.stream && Math.abs(last.y - p.y) < 0.6 * size && p.x > last.x2 - 0.5 * size && p.x - last.x2 < (isOneNode(i) ? 1.2 : 0.65) * size && !areApart(last, p) && !areNodes(i);
     if (goesOn) labels.at(-1).push(p);
     else labels.push([p]);
     last = p;
@@ -1384,9 +1457,15 @@ function labelsOfDrawing(pieces, builder) {
     const drop = above ? above.y - first.py : 0;
     // two entries of a legend have their marks between them
     const areFormulas = above && [above.pieces.at(-1), line].every((x) => isOneFormula(x, builder)) && formulaOf(above.last, builder) !== formulaOf(first, builder);
-    const goesOn = above && !areFormulas && drop > 0.9 * first.size && drop < 1.4 * first.size && first.px < above.x2 && end.px2 > above.x && drawn.get(above.last) === drawn.get(first);
+    // a name set aslant below its bar is one by itself
+    const isAslant = Math.abs(end.py - first.py) > 0.3 * first.size && Math.abs(end.px - first.px) > 0.3 * first.size;
+    const goesOn = above && !areFormulas && !isAslant && drop > 0.9 * first.size && drop < 1.4 * first.size && first.px < above.x2 && end.px2 > above.x && drawn.get(above.last) === drawn.get(first);
     if (goesOn) { above.pieces.push(line); Object.assign(above, { last: end, y: first.py, x: Math.min(above.x, first.px), x2: Math.max(above.x2, end.px2) }); }
-    else labels.push({ pieces: [line], last: end, top: first.py, left: first.px, y: first.py, x: first.px, x2: end.px2, size: first.size });
+    else {
+      // the names below an axis hang from their upper ends
+      const upper = isAslant && end.py > first.py ? end : first;
+      labels.push({ pieces: [line], last: end, top: upper.py, left: upper.px, y: first.py, x: first.px, x2: end.px2, size: first.size });
+    }
   }
   const told = labels.filter((x) => x.pieces.flat().some((p) => /\p{L}/u.test(p.text)));
   // in rows, from above
@@ -1720,12 +1799,20 @@ function joinAddresses(doc, source, fonts) {
     return near.includes(joined) && !near.split(/\s+/).some((w, k, all) => w.endsWith(before.slice(-12)) && all[k + 1]?.startsWith(next.slice(0, 12)));
   };
   const isAddress = (link) => /https?:|www\.|doi/i.test(link?.target || '');
+  /** Whether a word goes on behind a hyphen or a dash with braces or another hyphen between, {Navier}-{Stokes} and Navier--Stokes, as the source has it. */
+  const isWhole = (last, p) => {
+    if (!/[-–—]$/.test(last.text) || !p.file || p.file !== last.file || p.line !== last.line || p.place - last.place > 8 || p.place <= last.place) return false;
+    const [from, to] = [last, p].map((y) => y.place - placeOf(y.line, 0));
+    // TeX has read what follows a dash before it sets it, also a blank
+    return /^\S?[-{}]*\S?$/.test((source.lines(p.file)[p.line] || '').slice(Math.max(0, from - 1), to));
+  };
   each(doc, (x) => {
     if (x.role === 'Formula') return;
     for (const { pieces } of x.kids.filter((k) => k.pieces)) {
       const text = pieces.filter((p) => isText(p) && p.text);
       text.forEach((p, i) => {
         const [last, next] = [text[i - 1], text[i + 1]];
+        if (last && p.newline && p.space && isWhole(last, p)) { p.space = false; return; }
         // the point at the line's end may lie outside the link
         if (!p.link && isAddress(last?.link) && next?.link?.target === last.link.target && !p.space && !next.space && /^[.,\-_/?&=~%#:]$/.test(p.text)) p.link = last.link;
         const { link } = last || {};
@@ -1993,6 +2080,28 @@ function splitFloats(list) {
   }
 }
 
+/** Takes the digits behind a formula that ends in a point with a sign of angles over it: $1\\farcs$5 is 1.5″, no "1 point" and a 5. */
+function joinSeconds(doc) {
+  each(doc, (x) => {
+    for (let i = 0; i + 1 < x.kids.length; i++) {
+      const [formula, text] = [x.kids[i], x.kids[i + 1]];
+      if (formula.role !== 'Formula' || !text.pieces || !/\d ?\. (double )?prime$/.test(formula.alt || '')) continue;
+      const row = formula.tree?.type === 'mrow' ? formula.tree : null;
+      const [number, raised] = row ? row.kids.slice(-2) : [];
+      if (number?.type !== 'mn' || !/^\d+$/.test(number.text) || raised?.type !== 'msup' || raised.base?.text !== '.') continue;
+      const signs = text.pieces.filter(isText);
+      let n = 0;
+      while (/^\d$/.test(signs[n]?.text) && !signs[n].space && !signs[n].newline) n++;
+      if (!n || /^\p{L}/u.test(signs[n]?.space === false ? signs[n].text : '')) continue;
+      const digits = text.pieces.splice(0, text.pieces.indexOf(signs[n - 1]) + 1);
+      append(formula.kids.at(-1).pieces, digits);
+      row.kids.splice(-2, 2, { ...raised, base: { ...number, text: `${number.text}.${signs.slice(0, n).map((p) => p.text).join('')}` } });
+      Object.assign(formula, { alt: speech(row), mathml: mathml(row, false) });
+      if (!text.pieces.length) x.kids.splice(i + 1, 1);
+    }
+  });
+}
+
 /** Everything above, in the order it has to happen. Returns { doc, title, figures, links }. */
 function finish(builder, placed, pdf) {
   let doc = builder.document();
@@ -2029,7 +2138,8 @@ function finish(builder, placed, pdf) {
   const links = findLinks(pdf, placed.pages, placed.streams, builder.record);
   noteDrawings(doc, placed, builder);
   partKeys(doc);
-  readPaper(doc);
+  joinSeconds(doc);
+  readPaper(doc, builder.inDiagrams);
   const figures = describeFigures(doc, builder.inFormulas, builder);
   joinAddresses(doc, builder.source, builder.record.fonts);
   placeLinks(doc);

@@ -7,6 +7,7 @@ const { Ref, Str, Stream, textOfString } = require('./pdf.js');
 const { inOutput } = require('./record.js');
 const { signsOf, NO_CHARACTER } = require('./mathsigns.js');
 const { circled, CIRCLE, ON_LETTER, DOTLESS, STROKES, XY_FONT, mathChar } = require('./mathchars.js');
+const { maxOf, minOf } = require('./lists.js');
 const { operators, multiply, TextState, PATH, PAINT, DRAW } = require('./content.js');
 
 const isText = (p) => p.kind === 'G';
@@ -90,6 +91,54 @@ function setEnd(piece, m) {
 /** Of a drawing with more parts nobody asks what simple shape it has. */
 const MOST_PARTS = 40;
 
+/** What pointsDrawn found, for each form; null while it is asked, as a form may show itself. */
+const drawnIn = new WeakMap();
+/**
+ * Points that hold what a form of the size of a sheet of A0 draws, or null for
+ * another one: xdvipdfmx gives each drawing of PSTricks such a form. Of its
+ * text, as the dots of \psdots, only the places count.
+ */
+function pointsDrawn(pdf, form, [a, b, c, d]) {
+  if (a || b || Math.abs(c - 2384) > 1 || Math.abs(d - 3370) > 1) return null;
+  if (drawnIn.has(form)) return drawnIn.get(form);
+  drawnIn.set(form, null);
+  const inner = { resources: pdf.get(form.dict.get('Resources')) || new Map() };
+  const out = [];
+  const kept = [];
+  let m = [1, 0, 0, 1, 0, 0];
+  let clip = [a, b, c, d];
+  let path = [];
+  let clips = false;
+  let line = m;
+  let size = 0;
+  const within = ([x, y]) => [Math.min(Math.max(x, clip[0]), clip[2]), Math.min(Math.max(y, clip[1]), clip[3])];
+  for (const o of operators(pdf.data(form))) {
+    if (o.op === 'q') kept.push([m, clip]);
+    else if (o.op === 'Q') [m, clip] = kept.pop() || [m, clip];
+    else if (o.op === 'cm') m = multiply(o.args, m);
+    else if (o.op === 'W' || o.op === 'W*') clips = true;
+    else if (o.op === 'BT') line = [1, 0, 0, 1, 0, 0];
+    else if (o.op === 'Tf') size = o.args[1];
+    else if (o.op === 'Tm') line = o.args;
+    else if (o.op === 'Td' || o.op === 'TD') line = multiply([1, 0, 0, 1, ...o.args], line);
+    else if (o.op === 'Tj' || o.op === 'TJ') for (const y of [0, size]) out.push(within(multiply([1, 0, 0, 1, y, y], multiply(line, m)).slice(4)));
+    else if (PATH.has(o.op)) for (const [x, y] of cornersOf(pdf, inner, o)) path.push(multiply([1, 0, 0, 1, x, y], m).slice(4));
+    else if (o.op === 'sh') out.push([clip[0], clip[1]], [clip[2], clip[3]]);
+    else if (DRAW.has(o.op)) for (const [x, y] of cornersOf(pdf, inner, o)) out.push(within(multiply([1, 0, 0, 1, x, y], m).slice(4)));
+    else if (PAINT.has(o.op) || o.op === 'n') {
+      if (o.op !== 'n') for (const p of path) out.push(within(p));
+      if (clips && path.length) {
+        const [xs, ys] = [path.map((p) => p[0]), path.map((p) => p[1])];
+        clip = [...within([minOf(xs), minOf(ys)]), ...within([maxOf(xs), maxOf(ys)])];
+      }
+      path = [];
+      clips = false;
+    }
+  }
+  drawnIn.set(form, out);
+  return out;
+}
+
 /** Points that hold what a drawing operator draws, before the current matrix. */
 function cornersOf(pdf, stream, { op, args }) {
   if (op === 're') return [[args[0], args[1]], [args[0] + args[2], args[1] + args[3]]];
@@ -101,7 +150,7 @@ function cornersOf(pdf, stream, { op, args }) {
   if (pdf.get(x.dict.get('Subtype'))?.name === 'Image') return [[0, 0], [1, 0], [0, 1], [1, 1]];
   const [a, b, c, d] = (pdf.get(x.dict.get('BBox')) || [0, 0, 0, 0]).map((v) => pdf.get(v));
   const m = (pdf.get(x.dict.get('Matrix')) || [1, 0, 0, 1, 0, 0]).map((v) => pdf.get(v));
-  return [[a, b], [c, b], [a, d], [c, d]].map(([p, q]) => multiply([1, 0, 0, 1, p, q], m).slice(4));
+  return (pointsDrawn(pdf, x, [a, b, c, d]) || [[a, b], [c, b], [a, d], [c, d]]).map(([p, q]) => multiply([1, 0, 0, 1, p, q], m).slice(4));
 }
 
 /** Widens a piece's `box` to hold the origin of a matrix. */
@@ -181,7 +230,7 @@ function walk(pdf, stream, state, fonts, counter, keepsWords) {
         const mark = isAccent(text) && /^\p{L}$/u.test(glyph?.text);
         // the code in the PDF, another than TeX's where a virtual font draws the character; none of two
         if (glyph) glyph.pdfCode = glyph.pdfCode === undefined ? code : null;
-        if (glyph && (glyph.x === undefined || letter)) setStart(glyph, state.matrix(), state.size, font);
+        if (glyph && (glyph.x === undefined || letter)) { setStart(glyph, state.matrix(), state.size, font); glyph.frame = state.page; }
         if (glyph) {
           if (text === undefined) glyph.unknown = code;
           else glyph.text += text;

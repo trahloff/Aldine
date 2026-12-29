@@ -203,6 +203,7 @@ local KERN, GLUE, DISC, MATH, WHATSIT = node.id 'kern', node.id 'glue', node.id 
 local MARGIN = node.id 'margin_kern'
 local DIR = node.id 'dir'
 local LITERAL = node.subtype 'pdf_literal'
+local SPECIAL = node.subtype 'special'
 local LINK, LINKED = node.subtype 'pdf_start_link', node.subtype 'pdf_end_link'
 local LINE = 1 -- a box that holds a line of a paragraph
 local fontinfo = {}
@@ -679,6 +680,11 @@ local function common(n, i, box)
     local paints = s == 'data' and -1 or 0
     for w in s:gmatch '%S+' do if PAINTS[w] then paints = paints + 1 end end
     if paints ~= 0 then put('w %d 7 %d', has(n, MOMENT) or 0, paints) end
+  elseif i == WHATSIT and n.subtype == SPECIAL then
+    -- PSTricks: XeTeX's driver has it drawn as a picture, LuaTeX draws nothing;
+    -- \pstVerb, which mostly computes, writes PST
+    local s = tostring(n.data or '')
+    if s:find '^pst:' or (s:find '^PST:' and (s:find '%f[%a]stroke%f[%A]' or s:find '%f[%a]fill%f[%A]')) then put('w %d 13', has(n, MOMENT) or 0) end
   elseif i == WHATSIT and (n.subtype == LINK or n.subtype == LINKED) then put('%s %d', n.subtype == LINK and 'a' or 'z', has(n, MOMENT) or 0)
   elseif i == GLUE and n.leader then
     -- shown as often as there is room

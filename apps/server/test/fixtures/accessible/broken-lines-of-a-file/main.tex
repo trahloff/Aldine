@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{fvextra,tcolorbox}
+\tcbuselibrary{breakable}
+\begin{document}
+\section{The prompt}
+The mill was asked this.
+\VerbatimInput[breaklines=true]{recipe.txt}
+Then it turned: $X \hookrightarrow Y$.
+\begin{tcolorbox}[title=The same,breakable,parbox=false]
+\VerbatimInput[breaklines=true]{recipe.txt}
+\end{tcolorbox}
+\begin{tcolorbox}[breakable]
+A box of words with \texttt{one word} of code.
+\end{tcolorbox}
+\end{document}

@@ -129,7 +129,7 @@ function tag(given) {
   const placed = place(pdf, fonts, record, tree.at);
   const notes = [];
   findRunningHeads(placed.streams, tree.at);
-  const builder = new Builder({ record, tree, placed, source, notes, wordsOfForm: (form) => wordsOfForm(pdf, fonts, form, 3000) });
+  const builder = new Builder({ record, tree, placed, source, notes, wordsOfForm: (form) => wordsOfForm(pdf, fonts, form, 6000) });
   const { doc, title, figures, links } = finish(builder, placed, pdf);
   const saidByFile = pdf.get(pdf.root().get('Lang'));
   const language = languageOf(builder.language, saidByFile instanceof Str ? textOfString(saidByFile) : '');

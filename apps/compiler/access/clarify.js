@@ -114,8 +114,13 @@ function readBetween(k, last, next, known) {
   if (/^[·⋅]$/.test(k.text) && before.text !== '∇' && before.type !== 'mn' && (after.type !== 'mn' || before.upright) && ![before, after].some((y) => y.type === 'mfrac' || isSign(y, '∑∏∫'))) k.said = 'dot';
   // L/K and ℤ/nℤ divide nothing
   if (k.text === '/' && (isStructure(last) || isStructure(next) || [last, next].every((y) => isCapital(y) && !y.upright))) k.aloud = 'over';
+  // G/N, S³/Γ and W/Z: only the paper tells whether these are numbers (paper.js)
+  if (k.text === '/' && [before, after].every((y) => (isCapital(y) && (!y.upright || /^[Α-Ω]$/.test(y.text))) || isStructure(y))) k.isOfCapitals = true;
+  // what works on a matrix, 𝒪 ∘ 𝐀, is no map behind another
+  if (k.text === '∘' && isStructure(last) && /^[\u{1d400}-\u{1d419}\u{1d468}-\u{1d481}]$/u.test(after.text || '')) k.said = 'circle';
   if (k.text === '≅') k.said = known.isGeometry ? 'is congruent to' : 'is isomorphic to';
-  if (k.text === '≡' && known.isModular) k.said = 'is equivalent to';
+  // a definition and f ≡ c have both sides the same; two structures, 𝒜 ≡ ℬ, are not
+  if (k.text === '≡' && (known.isModular || [last, next].every((y) => isLetter(y) && /^[\p{Lu}]$/u.test(y.text.normalize('NFKC')) && !/^[\p{Script=Latin}\p{Script=Greek}]$/u.test(y.text)))) k.said = 'is equivalent to';
   // bits are added, spaces summed
   if (k.text === '⊕' && [before, after].every((y) => y.type === 'mn' || (isLetter(y) && !isCapital(y) && !isStructure(y)))) k.said = 'circled plus';
 }
@@ -181,12 +186,16 @@ function clarify(tree) {
   const visit = (x, isAbove) => {
     const high = highOf(x);
     if (SCRIPTED.test(x.type) && !isNothing(x.base)) nameRelation(x);
+    // ≡_T is one of several relations
+    if (/^msub(sup)?$/.test(x.type) && isSign(x.base, '≡≢') && !x.base.said) x.base.said = x.base.text === '≢' ? 'is not equivalent to' : 'is equivalent to';
     if (high && !high.upper && !high.said && !isNothing(x.base) && isIndexAbove(x, known)) high.upper = true;
     const inDerivative = isAbove || isOverPartial(x);
     readPartial(x, inDerivative);
     (x.kids || []).forEach((k, i) => {
       readBefore(k);
       readBetween(k, x.kids[i - 1], x.kids[i + 1], known);
+      // {⊥} ⊕ ℕ puts one order behind the other, {0} ⊕ ℝ² is a sum
+      if (isSign(k, '⊕') && ((isSign(x.kids[i - 1], '}') && isSign(x.kids[i - 2], '⊥⊤') && isSign(x.kids[i - 3], '{')) || (isSign(x.kids[i + 1], '{') && isSign(x.kids[i + 2], '⊥⊤') && isSign(x.kids[i + 3], '}')))) k.said = 'circled plus';
       readBracket(x.kids, i, known);
       readNorm(x.kids, k);
       readName(k, x.kids[i + 1]);

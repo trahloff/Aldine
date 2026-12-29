@@ -51,6 +51,21 @@ class Reader {
   }
 }
 
+/** Goes behind the end of a matrix or an alignment whose \begin has just been read; whether it was one. */
+function skipInner(reader) {
+  const [, name] = /^\s*\{\s*((?:[bBpvV]?matrix|smallmatrix|array|tabular|aligned|alignedat|gathered|split|cases|substack)\*?)\s*\}/.exec(reader.text.slice(reader.at, reader.at + 40)) || [];
+  if (!name) return false;
+  const ends = /\\(begin|end)\s*\{\s*([A-Za-z]+\*?)\s*\}/g;
+  ends.lastIndex = reader.at;
+  let depth = 1;
+  for (let m = ends.exec(reader.text); m; m = ends.exec(reader.text)) {
+    if (m[2] !== name) continue;
+    depth += m[1] === 'begin' ? 1 : -1;
+    if (!depth) { reader.at = ends.lastIndex; return true; }
+  }
+  return false;
+}
+
 /** The options between commas that stand in no braces and no quotes. */
 function optionsIn(text) {
   const out = [''];
@@ -169,6 +184,8 @@ function arrowsOf(text, isXy) {
       else if (sign === '&') here = { ...here, column: here.column + 1 };
       continue;
     }
+    // the rows of a matrix in a cell are none of the diagram
+    if (name === 'begin' && skipInner(reader)) continue;
     if (name === 'cr') here = { row: here.row + 1, column: 0 };
     if (!(isXy ? name === 'ar' : /^(ar|arrow|[rlud]{1,2}ar)$/.test(name))) continue;
     const arrow = isXy ? xyArrow(reader, here) : cdArrow(reader, name, here);
@@ -265,8 +282,12 @@ function loneArrow(cells, text) {
  * labels, in that order, the likeliest first; `words(tex)`: what is said of a
  * label when none of them has as many as the source. Null when the source tells no arrows.
  */
-function describeDiagram({ cells, text, isXy, arrows = arrowsOf(text, isXy), labels, words }) {
+function describeDiagram({ cells: all, text, isXy, arrows = arrowsOf(text, isXy), labels, words }) {
   if (!arrows?.length) return null;
+  // \\ behind the last row begins another, with nothing in it
+  let rows = all.length;
+  while (rows > 1 && all[rows - 1].every((c) => !c) && !arrows.some((a) => [a.from, a.to].some((end) => end.row >= rows - 1))) rows--;
+  const cells = all.slice(0, rows);
   const typed = arrows.reduce((n, a) => n + a.labels.length, 0);
   const set = labels.find((l) => l.length === typed);
   let nth = 0;
@@ -285,7 +306,7 @@ function describeDiagram({ cells, text, isXy, arrows = arrowsOf(text, isXy), lab
     let kind = [...looks, 'arrow'].join(' ');
     if (looks.includes('line')) kind = [...looks.filter((l) => l !== 'line'), 'line'].join(' ');
     if (looks.includes('equal sign')) kind = 'equal sign';
-    return `${kind} from ${nameOf(arrow.from)} to ${arrow.to === arrow.from ? 'itself' : nameOf(arrow.to)}${name ? `, labelled ${name}` : ''}`;
+    return `${kind} from ${nameOf(arrow.from)} to ${arrow.to === arrow.from ? 'itself' : nameOf(arrow.to)}${name ? `, labelled ${/^1 minus 1$/.test(name) ? 'one-to-one' : name}` : ''}`;
   }).filter(Boolean);
   return `a diagram of ${cells.length} ${cells.length === 1 ? 'row' : 'rows'}; ${cells.map((r, i) => `row ${i + 1}: ${r.map((c) => c || 'empty').join(', ')}`).join('; ')}; ${said.join('; ')}; end diagram`;
 }

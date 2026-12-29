@@ -233,7 +233,8 @@ function splitText(o, ownerOf, emptyOf) {
       if (i && piece === owners[i - 1] && !Array.isArray(piece?.as)) continue; // a code of two bytes is not cut
       const owner = ownerOf(piece);
       const space = piece && !piece.shown && owner ? (piece.space && !piece.ended ? 1 : 0) + (piece.indent || 0) : 0;
-      const said = Array.isArray(piece?.as) ? piece.as[piece.shown ? 1 : 0] : piece?.as;
+      // the ff of a virtual font is two letters of the file, shown one by one: the first says both
+      const said = Array.isArray(piece?.as) ? piece.as[piece.shown ? 1 : 0] : piece?.as && piece.shown ? NO_LETTER : piece?.as;
       const empty = emptyOf(piece);
       const as = (piece?.soft ? piece.text !== HYPHEN && HYPHEN : owner && said) || (empty && (/^\ufffd*$/.test(piece.text) ? empty.text : piece.text)) || null;
       if (piece) piece.shown = true;
@@ -248,4 +249,4 @@ function splitText(o, ownerOf, emptyOf) {
   return parts;
 }
 
-module.exports = { Marker };
+module.exports = { Marker, splitText };

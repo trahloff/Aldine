@@ -87,17 +87,17 @@ Sect
       TH: Flour
     TR
       TH [1x2]: 16 mills
-      TD: soft
+      TH: soft
       TD: 9.3
     TR
-      TD: hard
+      TH: hard
       TD: 9.4
     TR
       TH [1x2]: 32 mills
-      TD: soft
+      TH: soft
       TD: 7.3
     TR
-      TD: hard
+      TH: hard
       TD: 7.4
 Sect
   Caption: Table 4: Groups

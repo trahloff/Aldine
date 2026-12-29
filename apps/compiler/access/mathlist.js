@@ -79,6 +79,9 @@ function areLines(rows) {
   const splits = (k) => isJoint(k) && k.role !== 'bin';
   // `={}&` ends the first cell with the relation; a row that goes on begins with its sign
   const at = rows.map((r) => [signs(r[0]).at(-1), signs(r[1])[0]]).filter(([, start]) => start);
+  const isFree = rows.map((r) => r.length === 2 && !signs(r[0]).length);
+  // & A \\ & = B, where the signs stand under the beginning, and P(a & b) \\ & = c, where the first line has none
+  if (rows.length > 1 && isFree.slice(1).every(Boolean) && (isFree[0] || rows[0].length === 2) && rows.slice(1).every((r) => signs(r[1])[0]) && (isFree[0] || rows.slice(1).every((r) => splits(signs(r[1])[0])))) return true;
   return at.some((x) => x.some(splits)) && at.every(([end, start]) => splits(end) || splits(start) || start.role === 'bin' || /^[+−±∓]$/.test(start.text));
 }
 
@@ -157,6 +160,8 @@ function accented(x) {
  * face: {T\!er}.
  */
 function asWord(list, tight) {
+  // \mathbb{ENC}: the numbers ℕ and ℂ are not meant; ℝℙ is no word
+  if (list.length > 2 && list.every((x) => x.type === 'mi' && x.face === 'bb' && /^[A-Z]$/.test(x.text.normalize('NFKC')))) return [{ type: 'mi', text: list.map((x) => x.text).join('').normalize('NFKC'), upright: true }];
   // \lim in Spanish: an accent over a letter of the word
   const plain = list.map((x) => {
     const accent = list.length > 2 && x.type === 'mover' && x.accent && isMark(x.script, '´') && x.base?.type === 'mi' && accentedLetter(x.script.text, x.base.text);
@@ -307,14 +312,19 @@ function looseDots(list) {
 }
 
 /** What stands between the last opening bracket and the end. */
-function inBrackets(list) {
+function inBrackets(list, [open, close] = '()') {
   let depth = 1;
-  return list.slice(list.findLastIndex((x) => !(depth += (signOf(x) === ')') - isMark(x, '('))) + 1);
+  return list.slice(list.findLastIndex((x) => !(depth += (signOf(x) === close) - isMark(x, open))) + 1);
 }
-/** Whether what brackets hold has degrees with a ring behind them: (36⁺³³₋₃₀), (θ₁ − θ₂). A set (A × B) has an interior. */
+/** Whether braces hold several numbers and nothing else, {−2, 0, 2}: their ring is that of degrees. {0} may have a polar. */
+const holdsNumbers = (kids) => {
+  const inside = kids.flatMap((k) => (k.type === 'mrow' && !k.fenced ? k.kids : [k])).filter((k) => k.type !== 'mspace');
+  return inside.filter((k) => k.type === 'mn').length > 1 && inside.every((k) => k.type === 'mn' || (k.type === 'mo' && /^[,;+−±…⋯]$/.test(k.text)));
+};
+/** Whether what brackets hold has degrees with a ring behind them: (36⁺³³₋₃₀), (θ₁ − θ₂). A set (A × B) or (supp μ) has an interior. */
 function holdsAngle(kids) {
   const inside = kids.flatMap((k) => (k.type === 'mrow' && !k.fenced ? k.kids : [k])).map((k) => { while (/^m(sub|sup|subsup)$/.test(k?.type)) k = k.base; return k; });
-  return inside.some((k) => k?.type === 'mn') || (inside.some((k) => k?.type === 'mi') && !inside.some((k) => isMark(k, ',') || (k?.type === 'mi' && /^\p{Lu}$/u.test(k.text.normalize('NFKC')))));
+  return inside.some((k) => k?.type === 'mn') || (inside.some((k) => k?.type === 'mi') && !inside.some((k) => isMark(k, ',') || (k?.type === 'mi' && /^(\p{Lu}|spt|supp|dom|epi|conv|cone|span|graph)$/u.test(k.text.normalize('NFKC')))));
 }
 
 /** `x`, a letter or a letter with an accent, in bold. */
@@ -431,6 +441,9 @@ function lettersIn(formulas, charOf) {
       const isAlone = raised.size === 1 && all.size === 1 && text.length === base.length + [...all][0].length;
       if (all.has('T') && (isFirst(all) ? DOTS.test(text) : isAlone && dots > begun.get(base) && i - begun.get(base) <= MOST_BETWEEN)) out.steps.add(base);
       if (isAlone && isFirst(all)) begun.set(base, i);
+      // 𝐱^T of a filling T, as wt(T) = 𝐱^T, the sum over T ∈ F of 𝐱^T and 𝐱^{|T|} show
+      if (all.has('T') && /T∈|(?<=\p{L})\(T\)/u.test(text)) out.steps.add(base);
+      if (all.has('|T|')) out.steps.add(base);
     }
   });
   return out;
@@ -702,15 +715,24 @@ class MathList {
     return text || UNKNOWN;
   }
 
+  /** Visits the characters of formulas: { text, face }. */
+  eachChar(formulas, visit) {
+    if (!formulas || typeof formulas !== 'object') return;
+    if (formulas.c !== undefined && formulas.f !== undefined) visit(this.char(formulas));
+    else for (const x of Object.values(formulas)) this.eachChar(x, visit);
+  }
+
+  /** The letters of all formulas that stand in them in another face than bold. */
+  notInBold(formulas) {
+    const letters = new Set();
+    this.eachChar(formulas, ({ text }) => { if (text && text.normalize('NFKC') === text) letters.add(text); });
+    return letters;
+  }
+
   /** The sans serif letters of all formulas that stand in italics as well: S and 𝖲 are two things. */
   inTwoFaces(formulas) {
     const faces = { sf: new Set(), it: new Set() };
-    const visit = (x) => {
-      if (!x || typeof x !== 'object') return;
-      if (x.c !== undefined && x.f !== undefined) { const { text, face } = this.char(x); if (faces[face] && /^\p{L}$/u.test(text)) faces[face].add(text); return; }
-      for (const y of Object.values(x)) visit(y);
-    };
-    visit(formulas);
+    this.eachChar(formulas, ({ text, face }) => { if (faces[face] && /^\p{L}$/u.test(text)) faces[face].add(text); });
     return [...faces.sf].filter((c) => faces.it.has(asText(c)));
   }
 
@@ -727,7 +749,7 @@ class MathList {
     if (!f) return null;
     if (f.c !== undefined) return this.atom(f, 'ord');
     if (!f.m) {
-      if (isUnderscore(f.x)) { this.shown.rules.shift(); return { type: 'mi', text: '_', upright: true }; }
+      if (isUnderscore(f.x)) { this.shown.rules.shift(); return { type: 'mi', text: '_', said: 'underscore', upright: true }; }
       const x = this.box(f.x);
       return isEmpty(x) || (x.type === 'mtext' && !x.text.trim()) ? this.drawing(f.x) || x : x;
     }
@@ -768,6 +790,8 @@ class MathList {
     // no other alphabet: a number in typewriter type is a number, and nobody wants to hear the type of each digit
     if ((face === 'tt' || face === 'sf') && /^\p{Nd}$/u.test(text)) return { type: 'mn', text: asText(text) };
     if (/^[0-9]$/.test(text) || ((face === 'rm' || face === 'bf') && /^\p{Nd}$/u.test(text))) return { type: 'mn', text };
+    // \Re and \Im are signs of the font of symbols, \mathfrak{R} a letter
+    if (/^[ℜℑ]$/.test(text) && face !== 'frak') return { type: 'mi', text, isPartOf: text === 'ℜ' ? 'the real part of' : 'the imaginary part of' };
     if (/^\p{L}\p{M}?$/u.test(text) || /^[∞∅ℏ∂∇]$/u.test(text)) return { type: 'mi', text, upright: face === 'rm', face: typeOf({ k }, face) };
     if (/^\p{L}+( \p{L}+)*$/u.test(text)) return { type: 'mi', text, upright: true };
     return { type: 'mo', text };
@@ -859,8 +883,8 @@ class MathList {
     const inside = list.length === 1 && list[0].t === 'hb' ? list[0].l : list;
     // 1 and l pushed into one another are the sign of the identity, \openone and its like
     if (inside.length === 3 && inside[1].t === 'kern' && inside[1].w < -65536 && inside[0].c !== undefined && inside[2].c !== undefined && this.char(inside[0]).text === '1' && /^[1l]$/.test(this.char(inside[2]).text)) return { type: 'mi', text: '𝟙', upright: true };
-    // \textbf{1}, a vector of ones, is another sign than 1
-    if (inside.length === 1 && inside[0].c !== undefined && /^\p{Nd}$/u.test(asText(this.char(inside[0]).text)) && this.char(inside[0]).face === 'bf') return this.atom(inside[0], 'ord');
+    // \textbf{1}, a vector of ones, is another sign than 1, and \textbf{A} a vector
+    if (inside.length === 1 && inside[0].c !== undefined && /^[\p{Nd}\p{L}]$/u.test(asText(this.char(inside[0]).text)) && this.char(inside[0]).face === 'bf') return this.atom(inside[0], 'ord');
     return row(this.words(list.length === 1 && list[0].t === 'hb' ? list[0].l : list));
   }
 
@@ -921,6 +945,8 @@ class MathList {
       const [one] = rows[0];
       // plain TeX draws \angle as the stroke of \not over a line
       if (isMark(one, STROKE)) return { type: 'mo', text: '∠' };
+      // \mathrlap{\overrightarrow{\phantom{S}}}S: the letter comes behind
+      if (boxes.length === 2 && /^[→←↔⟶⟵⟷]$/.test(one?.text || '') && isEmpty(this.box([boxes[1]])) && !isEmpty(this.box([boxes[0]]))) return { type: 'mover', base: empty(), script: { type: 'mo', text: one.text, accent: true }, accent: true };
       return isBelow && /^[¯\u0304]$/.test(one?.text || '') ? { ...one, isBelow } : one;
     }
     if (rows.length === 3 && rows.every((r) => r.length === 1 && isDot(r[0]))) return { type: 'mo', text: '⋮' };
@@ -1315,7 +1341,7 @@ class MathList {
       return;
     }
     // n + ^{3}\mathrm{H}: TeX has the mass number at the plus
-    if (/^[+−=(,[±×→]$/.test(base?.type === 'mo' ? base.text : '') && [high, low].every((s) => !s || (s.type === 'mn' && /^\d+$/.test(s.text))) && high && (isLetterNext || isEndNext)) {
+    if (!(high && low && base?.text === '±') && /^[+−=(,[±×→]$/.test(base?.type === 'mo' ? base.text : '') && [high, low].every((s) => !s || (s.type === 'mn' && /^\d+$/.test(s.text))) && high && (isLetterNext || isEndNext)) {
       this.append(out, base);
       out.push({ type: low ? 'msubsup' : 'msup', base: empty(), ...(low ? { low, high } : { script: high }) });
       return;
@@ -1335,7 +1361,7 @@ class MathList {
     if (isLetterNext && !low && high.type === 'mn' && words?.type === 'mtext' && /(?<=\p{L}.*)[\s\u00a0([]$/u.test(words.text)) { this.append(out, base, parted); base = empty(); }
     // 70~$^\circ$C: the number stands in the text
     if (signOf(high) === '∘' && isEmpty(base) && !out.length && !low) { out.push({ type: 'mi', text: '°', upright: true }); return; }
-    if (signOf(high) === '∘' && (base.type === 'mn' || (isMark(out[out.length - 1], ')') && isEmpty(base)) || isMark(base, '(') || (isMark(base, ')') && holdsAngle(inBrackets(out))) || (base.fenced && holdsAngle(base.kids.slice(1, -1))))) high.text = '°';
+    if (signOf(high) === '∘' && (base.type === 'mn' || (isMark(out[out.length - 1], ')') && isEmpty(base)) || isMark(base, '(') || (isMark(base, ')') && holdsAngle(inBrackets(out))) || (isMark(base, '}') && holdsNumbers(inBrackets(out, '{}'))) || (base.fenced && (isMark(base.kids.at(-1), '}') ? holdsNumbers : holdsAngle)(base.kids.slice(1, -1))))) high.text = '°';
     const limits = x.t === 'op' && x.s !== 2 && (x.s === 1 || this.display || ['munder', 'mover', 'munderover'].includes(base.type));
     if (signOf(base) === '=' && !low && x.t === 'op' && /^[.˙]$/.test(high.text)) { this.append(out, { type: 'mo', text: '≐', role: 'rel' }); return; }
     const above = limits && (high && !low ? signOf(high) + signOf(base) : low && !high ? signOf(base) + signOf(low) : '');
@@ -1424,4 +1450,4 @@ class MathList {
   }
 }
 
-module.exports = { inFrame, MathList, raiseTyped, row, rulesIn };
+module.exports = { inFrame, isUnderscore, MathList, raiseTyped, row, rulesIn };

@@ -15,6 +15,20 @@
     else depth = math.max(depth - 1, 0) end
     token.put_next(token.create(real[depth] and "aldineluatex" or "aldinexetex"))
   end}
+% bytes that are no UTF-8, as in a file or a comment in Latin 1, stop LuaTeX; XeTeX
+% reads one replacement character for each broken sequence and goes on
+\directlua{
+  local more = function(lead) return lead >= 0xF0 and 3 or lead >= 0xE0 and 2 or lead >= 0xC2 and 1 or 0 end
+  luatexbase.add_to_callback("process_input_buffer", function(line)
+    local ok, at = utf8.len(line)
+    while not ok do
+      local last, most = at, at + more(line:byte(at))
+      while last < most and (line:byte(last + 1) or 0) >= 0x80 and line:byte(last + 1) < 0xC0 do last = last + 1 end
+      line = line:sub(1, at - 1) .. utf8.char(0xFFFD) .. line:sub(last + 1)
+      ok, at = utf8.len(line)
+    end
+    return line
+  end, "aldine_utf8")}
 \def\aldinexetex{\let\ifpdf\iffalse\let\ifxetex\iftrue\let\ifXeTeX\iftrue\let\ifluatex\iffalse\let\ifLuaTeX\iffalse\chardef\XeTeXversion=0 \def\XeTeXrevision{.999997}\a@names}
 \def\aldineluatex{\let\ifpdf\iftrue\let\ifxetex\iffalse\let\ifXeTeX\iffalse\let\ifluatex\iftrue\let\ifLuaTeX\iftrue\let\XeTeXversion\@undefined\let\XeTeXrevision\@undefined\a@nonames}
 % primitives this engine has under another name; the packages of the distribution take
@@ -81,6 +95,10 @@
   \ifdefined\@pdfcolorstack\else\def\@pdfcolorstack{\z@}\fi\def\xP@setcolor##1##2##3{\pdfcolorstack\@pdfcolorstack push{##1 ##2 ##1 ##3}}%
   \def\xP@resetcolor{\pdfcolorstack\@pdfcolorstack pop\relax}\fi}
 \AddToHook{package/xy/after}{\a@xydraws}
+
+% PSTricks: its commands as XeTeX's driver gets them, which marks.lua tells as
+% pictures; LuaTeX itself would draw them
+\AddToHook{file/pstricks.tex/after}{\long\def\pstverb#1{\special{pst: #1}}\long\def\pstVerb#1{\special{PST: #1}}}
 
 \declare@file@substitution{bidi.sty}{luabidi.sty}
 \declare@file@substitution{xeCJK.sty}{\aldinedir xetex/cjk.sty}

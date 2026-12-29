@@ -26,7 +26,7 @@ const { mathChar, unicodeChar } = require(path.join(access, 'mathchars.js'));
 const { signsOf } = require(path.join(access, 'mathsigns.js'));
 const { mathml } = require(path.join(access, 'mathml.js'));
 const { interpret } = require(path.join(access, 'meaning.js'));
-const { speech } = require(path.join(access, 'speech.js'));
+const { speech, tellBold } = require(path.join(access, 'speech.js'));
 const { plain } = require(path.join(access, 'source.js'));
 const { languageOf, languageByWords, isEnglish } = require(path.join(access, 'languages.js'));
 const { describe } = require(path.join(access, 'metadata.js'));
@@ -140,6 +140,7 @@ eq(made['signs-in-pictures'].report.notes.filter((n) => n.kind === 'drawing').ma
 eq(made['marks-in-tables'].report.notes.map((n) => [n.kind, n.line, n.text.split(' says that ')[1].split('.')[0]]), [
   ['advice', 7, 'bold and a line below mark the best values'], ['advice', 9, 'a colour marks something'], ['advice', 11, 'bold marks the best values'],
 ], 'a caption that gives a meaning to the look of numbers is told to the author; bold boats on a red river are not');
+eq(made['frames-in-cells'].report.notes.filter((n) => n.kind === 'advice').map((n) => [n.kind, n.line, n.text.split('. ')[0]]), [['advice', 7, 'The text gives a meaning to frames, and a table has words in them']], 'frames that the text gives a meaning to');
 eq(made['bold-of-libertine'].report.notes.map((n) => n.kind), ['advice'], 'the bold font of a class with a name of its own');
 eq(made['head-with-drawing'].report.notes, [], 'a sign in the head of each page is no drawing without words');
 eq(made['calculation-in-array'].report.notes.filter((n) => n.kind === 'table'), [], 'neither the lines of a calculation nor a list of names and what they mean lack a head');
@@ -296,6 +297,9 @@ eq(made.boxes.report.figures.map((f) => [f.label, f.caption]), [['Figure 1', 'Th
   };
   eq(read3([0, 's956', 40, 's40', 's41', 97, 's97'], [0, 40, 97]), ['μ', '(', 'a'], 'the number is the character');
   eq(read3([40, 's41', 's42'], [40, 41]), [undefined, undefined], 'only where the codes say the same');
+  const { byNumber } = require(path.join(access, 'hygiene.js'));
+  const bitmap = { dict: new Map([['Subtype', new Name('Type3')]]), names: { 36: 'a36', 37: 'a41', 12: 'a12' } };
+  eq([36, 37, 12].map((c) => byNumber(bitmap, c)), ['$', '', ''], 'the $ of a bitmap font in a picture, as readers take it without a word of ours');
 }
 
 // ---- title and language ----
@@ -399,7 +403,10 @@ eq(speech(math([copy, { t: 'kern', w: 26214 }, copy]).tree).length, 2 * speech(m
 const numbered = (n) => ({ t: 'ord', n: { x: [{ t: 'hb', l: [{ t: '$', s: 0, n }, { c: 120, f: 1 }, { t: '$', s: 1, n }] }] }, u: null, b: null });
 const withFormula = (list) => { const m = new MathList({ fonts: { 1: 'cmmi10' }, told: () => null, meaning: () => null, formula: () => ({ type: 'mi', text: 'x' }) }); return speech(row(m.list(list))); };
 const hair = { t: 'kern', w: 14562 };
+tellBold(new Set('x'));
 eq(withFormula([numbered(7), hair, numbered(7), hair, numbered(7)]), 'bold x', '\\bm without a bold font: one box three times, a hair apart');
+tellBold(new Set());
+eq(withFormula([numbered(7), hair, numbered(7)]), 'x', 'a letter that is bold wherever it stands is called by its name alone');
 eq(withFormula([numbered(7), hair, numbered(8)]), 'x x', 'two boxes are two letters');
 eq(withFormula([{ t: 'rad', s: null, n: { m: [numbered(7)] }, u: null, b: null }]), 'x', 'a root without a sign only cramps');
 eq(withFormula([{ t: 'rad', s: { c: 112, f: 1, k: 2 }, n: { m: [numbered(7)] }, u: null, b: null }]), 'the square root of x', 'a root with one is a root');
@@ -705,6 +712,15 @@ Z
   eq([alone.readUInt32BE(0), alone.readUInt16BE(4)], [0x10000, NAMES.length], 'one font, with its tables');
   eq(NAMES.map((_, i) => alone.latin1Slice(alone.readUInt32BE(20 + 16 * i), alone.readUInt32BE(20 + 16 * i) + 8)), NAMES.map((_, i) => `table ${i} `), 'each in its place');
   eq([firstOfCollection(collection(true)), firstOfCollection(alone), firstOfCollection(Buffer.from('ttcf'))], [null, null, null], 'not where the fonts have other glyphs, no single font, no broken one');
+}
+
+// the ff at the end of a line, two letters of the file with a virtual font: "off ff" was in the PDF, which no outline shows
+{
+  const { splitText } = require(path.join(access, 'marks.js'));
+  const { NO_LETTER } = require(path.join(access, 'place.js'));
+  const { Str } = require(path.join(access, 'pdf.js'));
+  const said = (...strings) => { const p = { text: 'ff', as: 'ff ' }; const o = { op: 'TJ', args: [strings.map((x) => new Str(Buffer.from(x)))], owners: strings.map((x) => [...x].map(() => p)) }; return splitText(o, () => ({}), () => null).map((x) => x.as); };
+  eq([said('f', 'f'), said('\u001b')], [['ff ', NO_LETTER], ['ff ']], 'a ligature shown in parts is said once');
 }
 
 console.log('compiler-accessible-writer: ok');
