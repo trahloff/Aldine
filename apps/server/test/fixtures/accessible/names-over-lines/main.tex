@@ -1,0 +1,14 @@
+% A name in a typewriter font that is broken at a line's end without a hyphen is one word; two words stay two.
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{seqsplit}
+\newcommand\narrow[2]{\par\noindent\parbox[t]{#1}{\setlength\parindent{0pt}\raggedright\hspace{0pt}#2}\par\medskip}
+\begin{document}
+\section{Names of the mill}
+\narrow{3cm}{\texttt{open\_upper\_gate\allowbreak\_of\_mill}}
+\narrow{3cm}{\texttt{open\_lower\_gate\discretionary{}{}{}\_of\_mill}}
+\narrow{3cm}{\texttt{\seqsplit{wheelsandstonesandsacks}}}
+\narrow{3cm}{\texttt{turn\_the\_wheel \_of\_the\_mill}}
+\narrow{3cm}{\texttt{grind the grain today}}
+\narrow{3cm}{\texttt{mill.gates.upper\allowbreak.open()}}
+\end{document}

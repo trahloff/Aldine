@@ -67,3 +67,5 @@ apps/server/assets/pdf-viewer.html
 
 # live pages, built by apps/compiler/Dockerfile (or by hand: gcc -shared -fPIC)
 apps/compiler/live.so
+# accessible PDFs: the recording pdfTeX, taken out of the Dockerfile's stage for the e2e suites
+apps/compiler/aldine-pdftex

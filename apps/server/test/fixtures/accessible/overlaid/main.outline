@@ -1,0 +1,20 @@
+H1: 1 Mills
+Sect
+  P: Grain is weighed.
+  P: Grain is ground.
+  P: Flour is sold.
+  Figure alt=Figure 1: no description by the author yet
+  Caption: Figure 1: How grain becomes bread.
+Sect
+  Figure alt=Figure 2, part 1 of 2: no description by the author yet
+  Figure alt=Figure 2, part 2 of 2: no description by the author yet
+  Caption: Figure 2: Two shapes.
+Sect
+  P: Rye is weighed.
+    Span alt=red square
+  P: Oats are ground.
+    Span alt=blue square
+  Figure alt=Figure 3: no description by the author yet
+  Caption: Figure 3: What the carts bring: rye, oats.
+    Span alt=red square
+    Span alt=blue square

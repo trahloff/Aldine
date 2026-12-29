@@ -1,0 +1,43 @@
+H1: 1 Yield
+Sect
+  Caption: Table 1: What two mills gave
+  Table
+    TR
+      TH [4x1]: North mill, all winds
+    TR
+      TH: Grain
+      TH: Sacks
+      TH: Hours
+      TH: Loss rate
+    TR
+      TH: Rye
+      TD: 31
+      TD: h = 4
+        Formula alt=h equals 4
+      TD: 0.2
+    TR
+      TH: Oats
+      TD: 12
+      TD: h = 7
+        Formula alt=h equals 7
+      TD: 0.4
+    TR
+      TH [4x1]: South mill, all winds
+    TR
+      TH: Grain
+      TH: Sacks
+      TH: Hours
+      TH: Loss rate
+    TR
+      TH: Rye
+      TD: 29
+      TD: h = 5
+        Formula alt=h equals 5
+      TD: 0.3
+    TR
+      TH: Oats
+      TD: 17
+      TD: h = 6
+        Formula alt=h equals 6
+      TD: 0.1
+P: The north mill gave more rye.

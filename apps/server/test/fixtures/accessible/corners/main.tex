@@ -1,0 +1,38 @@
+\documentclass{article}
+\usepackage{multirow,diagbox}
+\begin{document}
+\begin{table}[h]
+\begin{tabular}{l|ccc}
+\hline
+\multirow{2}{*}{length} & 2.9 & 5.8 & 8.7\\
+ & plateau & low & high\\
+rate & 82 & 81 & 83\\
+\hline
+\end{tabular}
+\caption{A head of two rows without a rule below}
+\end{table}
+\begin{table}[h]
+\begin{tabular}{|c|cc|}
+\hline
+\backslashbox{$L$}{$h_1$} & 0.5 & 0.25\\
+\hline
+2 & 102 & 100\\
+4 & 85 & 83\\
+\hline
+\end{tabular}
+\caption{Two names in one corner}
+\end{table}
+\begin{table}[h]
+\begin{tabular}{lcc}
+\hline
+\multirow{3}{*}{Rye} & 1 & 2\\
+ & 3 & 4\\
+ & 5 & 6\\
+\multirow{3}{*}{Oats} & 7 & 8\\
+ & 9 & 10\\
+ & 11 & 12\\
+\hline
+\end{tabular}
+\caption{Groups of rows without a head}
+\end{table}
+\end{document}

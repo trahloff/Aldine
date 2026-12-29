@@ -1,0 +1,34 @@
+\documentclass{article}
+\usepackage{booktabs}
+\begin{document}
+\title{Tables of Mills}\author{A. Miller}\date{}\maketitle
+\begin{table}[h]
+\begin{tabular}{lrrr}
+\toprule
+Machine & \multicolumn{3}{c}{Stone mill} \\
+Grain & \multicolumn{3}{c}{Rye} \\
+Wind & \multicolumn{3}{c}{12} \\
+Sails & \multicolumn{3}{c}{4} \\
+Wheels & \multicolumn{3}{c}{2} \\
+\toprule
+Width & 4 & 8 & 16 \\
+\midrule
+Flour (total = 90) & 30 & 30 & 31 \\
+Bran (total = 24) & 11 & 9 & 10 \\
+\bottomrule
+\end{tabular}
+\caption{Flour by width of the stone.}
+\end{table}
+\begin{table}[h]
+\begin{tabular}{lrrr}
+\toprule
+& \multicolumn{3}{c}{Stone mill} \\
+\midrule
+Flour & 30 & 12 & 31 \\
+\midrule
+Bran & 11 & 9 & 10 \\
+\bottomrule
+\end{tabular}
+\caption{A row of numbers is no head.}
+\end{table}
+\end{document}

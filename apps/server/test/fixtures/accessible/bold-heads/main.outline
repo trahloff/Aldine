@@ -1,0 +1,32 @@
+H1: Tables without lines
+P: Ada Example
+Sect
+  Caption: Table 1: Ways to listen
+  Table
+    TR
+      TH: 
+      TH: By ear
+      TH: By microphone
+    TR
+      TH: Reach
+      TD: Low
+      TD: High
+    TR
+      TH: Price
+      TD: None
+      TD: Medium
+Sect
+  Caption: Table 2: Birds and woods
+  Table
+    TR
+      TH: Lark
+      TD: high
+      TD: low
+    TR
+      TH: Owl
+      TD: low
+      TD: high
+    TR
+      TH: Wren
+      TD: low
+      TD: low

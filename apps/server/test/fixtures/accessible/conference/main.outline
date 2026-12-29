@@ -1,0 +1,115 @@
+H1: Loud Birds in Towns
+P: Ada Example 1,* Bob Sample 2
+P: 1 House of Birds 2 Wood of Birds
+P: ada@example.org
+H2: Abstract
+P: We listen to birds in towns. The abstract is in the first column, and it has more than one line of text in it.
+H2: 1 Introduction
+P: Motivation. Birds are loud. We contribute
+L
+  LI
+    Lbl: (i)
+    LBody
+      P: a count,
+  LI
+    Lbl: (ii)
+    LBody
+      P: a song, and
+  LI
+    Lbl: (iii)
+    LBody
+      P: a map.
+P: Also:
+L
+  LI
+    Lbl: (1)
+    LBody
+      P: inline one
+  LI
+    Lbl: (2)
+    LBody
+      P: inline two
+P: .
+P: Contributions. They are
+L
+  LI
+    Lbl: •
+    LBody
+      P: small,
+  LI
+    Lbl: •
+    LBody
+      P: many.
+Sect
+  Caption: Table 1: A wide table with marks. Best in bold.
+  Table
+    TR
+      TH: 
+      TH [2x1]: Town
+      TH [2x1]: Wood
+    TR
+      TH: Method
+      TH: Loud↑
+        Formula alt=up arrow
+      TH: Quiet↓
+        Formula alt=down arrow
+      TH: Loud↑
+        Formula alt=up arrow
+      TH: Quiet↓
+        Formula alt=down arrow
+    TR
+      TH: Ear (Example, 2020)
+        Link: Example, 2020
+      TD: 1.0±0.1
+        Formula alt=sub plus or minus 0.1
+      TD: ✗
+      TD: 2.0
+      TD: ✓
+    TR
+      TH: Microphone
+      TD: 3.0
+      TD: ✓
+      TD: 4.0
+      TD: ✓
+    TR
+      TH: Ours
+      TD: 5.0 (+2.0)
+      TD: ✓
+      TD: 6.0
+      TD: ✓
+H3: 1.1 Method
+P: Let fθ : Rd → R and (︁ )︁ s.t. (1) θ̂ = arg min θ∈Θ 1 n n∑︂ i=1 ℓ fθ(xi), yi +λ∥θ∥2 2, θj ≥ 0 ∀j. E [X | Y] = 
+  Formula alt=f sub theta colon blackboard capital R to the d to blackboard capital R
+  Formula alt=theta hat equals the argmin over theta in capital theta of the fraction 1 over n end fraction the sum from i equals 1 to n of ell open paren f sub theta open paren x sub i close paren comma y sub i close paren plus lambda double vertical bar theta double vertical bar sub 2 squared comma, s.t. theta sub j is greater than or equal to 0 for all j. equation (1)
+  Formula alt=blackboard capital E open bracket capital X given capital Y close bracket equals integral x p open paren x given y close paren d x; is less than or equal to with open paren a close paren above the max over 1 is less than or equal to i is less than or equal to n of vertical bar x sub i vertical bar ( star )
+  Formula alt=nabla sub theta script capital L equals 0
+  Formula alt=bold capital W transpose bold x in open brace 0 comma 1 close brace to the k
+Sect
+  Figure alt=Figure 1: no description by the author yet
+  Caption: Figure 1: Left bird.
+Sect
+  Figure alt=Figure 2: no description by the author yet
+  Caption: Figure 2: Right bird.
+Sect
+  Figure alt=Figure 3, part 1 of 2: no description by the author yet
+  Figure alt=Figure 3, part 2 of 2: no description by the author yet
+  P: (a) Morning (b) Evening
+  Caption: Figure 3: Typed names of parts.
+H4: Setup
+P: Without a dot, the head goes on into text.1 1 Note one, with a formula x2 and a https://example.org.
+  Reference
+    Link: 1
+  Note: 1 Note one, with a formula x2 and a https://example.org.
+    Lbl: 1
+    P: Note one, with a formula x2 and a https://example.org.
+      Formula alt=x squared
+      Link: https://example.org
+P: A quoted passage about birds.
+H2: References
+L
+  LI
+    LBody
+      P: A. Example. On songs. Bird Journal, 3:1, 2020.
+H2: A Proofs
+H3: A.1 First proof
+P: Text.

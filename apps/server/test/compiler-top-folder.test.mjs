@@ -149,6 +149,23 @@ try {
   eq((await typeset('later')).ok, false, 'a picture that is nowhere');
   put('later', { 'paper/a.png': PNG });
   good(await typeset('later'), 'is found once it is there');
+  // ---- its accessible copy: the second typeset and the reading of the sources count from the top as well ----
+  const { accessible = {} } = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+  for (const engine of ENGINES.filter((e) => accessible[e])) {
+    const id = `accessible-${engine}`;
+    put(id, {
+      'paper/main.tex': doc('\\title{The Mill}\\author{Ada Leaf}\\maketitle\n\\input{paper/parts/two}\n\\lstinputlisting{paper/code/a.py}\n\\lstinputlisting{code/b.py}', '\\usepackage{graphicx,listings}\\lstset{basicstyle=\\ttfamily,columns=fullflexible}'),
+      'paper/parts/two.tex': '\\section{Power}\nA mill turns.\n\n\\includegraphics[width=1cm,alt={A dot on the wheel}]{paper/figs/a.png}\n\nBefore the second.\n\n\\includegraphics[width=1cm]{paper/figs/a.png}\n',
+      'paper/figs/a.png': PNG, 'paper/code/a.py': 'grind(rye)\n', 'paper/code/b.py': 'grind(oats)\n',
+    });
+    const made = await post('/accessible', { projectDir: id, rootFile: 'paper/main.tex', engine, web: true });
+    eq([made.ok, made.error, made.pdf], [true, null, 'paper/.aldine-out/main.accessible.pdf'], `${engine}: the accessible PDF of such a paper`);
+    eq(made.report.figures.map((x) => [x.file, x.line]), [['paper/parts/two.tex', 8]], `${engine}: the picture without a description, in its file`);
+    const page = fs.readFileSync(path.join(data, id, made.web), 'utf8');
+    check(page.includes('A dot on the wheel'), `${engine}: the description of the other`);
+    for (const line of ['grind(rye)', 'grind(oats)']) check(new RegExp(`<code[^>]*>[^<]*${line.replace(/[()]/g, '\\$&')}`).test(page), `${engine}: ${line} is code`);
+  }
+
   // ---- one time limit for all the runs of a request ----
   // The first run is long and then lacks a file; the one in the top folder never ends.
   const slowPort = port + 1;

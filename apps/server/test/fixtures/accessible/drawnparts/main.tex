@@ -1,0 +1,39 @@
+\documentclass{article}
+\usepackage{amsmath,cancel,ytableau,tikz,graphicx,rotating}
+\newcommand{\arr}{\mathrel{\tikz[baseline=-.5ex]\draw[->] (0,0)--(.6,0);}}
+\newcommand{\sq}{\begin{picture}(14,14)\put(0,0){\line(1,1){14}}\end{picture}}
+\title{Marks on mills}
+\date{}
+\begin{document}\maketitle
+$\cancel{x}+1$.
+
+$\bcancel{y}+1$.
+
+$\xcancel{z}+1$.
+
+$\frac{\cancel{a}b}{\cancel{a}c}$.
+
+$\cancelto{0}{v}+1$.
+
+$s_\lambda=\ydiagram{3,1}$.
+
+$\ytableaushort{12,3}+T$.
+
+$A\arr B$.
+
+$A\sq B$.
+
+$A\rotatebox{90}{$x$} B$.
+
+$A\mathrel{\rule[.5ex]{1em}{.4pt}} B$.
+
+$A\rule{1ex}{1ex} B$.
+
+$A\includegraphics[width=1em]{plot} B$.
+
+$A\tikz\fill (0,0) circle (.1); B$, and $\boxed{x}$, $\underline{x}$, $\sqrt{x}$, $\not{D}$, $\slash{D}$, $x\hspace{1em}\strut y$.
+
+Text \tikz\draw[->] (0,0)--(.6,0); in the line, \ydiagram{2,1} too, and \cancel{word}.
+
+The mass $m_x$\footnote{Of the wheel alone.} is about 4\,g\,cm$^1$ per turn.
+\end{document}

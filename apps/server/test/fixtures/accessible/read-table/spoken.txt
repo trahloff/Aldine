@@ -1,0 +1,16 @@
+H1 A Table of Birds
+P Ada Example
+P Before the table. After the table.
+Caption Table 1: Songs.
+TH Song
+TH Bird
+TH short
+TH long
+TH Robin
+TD 1
+TD 2 a
+TH Wren
+TD 3
+TD 4
+Lbl a
+P On Sundays.

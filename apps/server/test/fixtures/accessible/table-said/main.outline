@@ -1,0 +1,60 @@
+H1: Mills and their tables
+H2: 1 Counts
+Table
+  TR
+    TD: north
+    TD: 12
+  TR
+    TD: south
+    TD: 14
+Sect
+  Caption: Table 1: Without a word
+  Table
+    TR
+      TH: north
+      TD: 12
+    TR
+      TH: south
+      TD: 14
+Sect
+  Caption: Table 2: Names in the first column
+  Table
+    TR
+      TH: 1810
+      TD: 12
+    TR
+      TH: 1820
+      TD: 14
+Sect
+  Caption: Table 3: Names in the first row
+  Table
+    TR
+      TH: Mill
+      TH: Wheels
+    TR
+      TD: north
+      TD: 12
+    TR
+      TD: south
+      TD: 14
+Sect
+  Table
+    TR
+      TH: Mill
+      TH: Wheels
+    TR
+      TH: 
+      TH: in use
+    TR
+      TH: north
+      TD: 12
+    TR
+      TH: south
+      TD: 14
+Table
+  TR
+    TH: north
+    TD: 12
+  TR
+    TH: south
+    TD: 14

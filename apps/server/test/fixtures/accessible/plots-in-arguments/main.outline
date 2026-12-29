@@ -1,0 +1,9 @@
+H1: Plots in arguments
+P: Ada Example
+Sect
+  Figure alt=Figure 1: drawing with the labels songs, one, two, three, time; no description by the author yet
+  Caption: (a) A first plot
+  Caption: Figure 1: Songs over time
+P: The plot shows what the miller hears. He hears more every day.
+Note: Ask the miller again.
+  P: Ask the miller again.

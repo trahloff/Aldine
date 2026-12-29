@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage{amsmath,empheq,tikz}
+\begin{document}
+The river obeys three rules.
+\begin{empheq}[left=\empheqlbrace]{align} & x+y=0, \label{a}\\ & \int_D x\,dy=1,\nonumber\\ & z=2. \end{empheq}
+Its bed looks like this.
+\begin{equation} \begin{tikzpicture} \draw (0,0)--(1,1)--(2,0); \end{tikzpicture} \end{equation}
+Two stones lie in it.
+\begin{align*} \begin{tikzpicture} \draw (0,0) circle (.5); \end{tikzpicture} \\ \begin{tikzpicture} \draw (0,0) -- (1,0); \end{tikzpicture} \end{align*}
+A small one is a letter.
+\[ K = \begin{tikzpicture}[baseline=0] \draw (0,0) circle (.4); \end{tikzpicture} + 1. \]
+\end{document}

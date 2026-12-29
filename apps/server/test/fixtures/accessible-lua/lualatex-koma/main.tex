@@ -1,0 +1,11 @@
+% KOMA-Script's \@makechapterhead leads to a command that finds the title behind it.
+\documentclass{scrbook}
+\begin{document}
+\part{The upper mills}
+\chapter{Wheels}Written on \today.
+\section{Of oak}They turn slowly.
+\chapter*{Weirs}They hold the water.
+\addchap{Bridges}They cross it.
+\part*{The lower mills}
+\chapter[Stones]{Stones from the south}They grind rye.
+\end{document}

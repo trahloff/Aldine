@@ -1,0 +1,44 @@
+\documentclass{article}
+\usepackage{listings,fancyvrb,xcolor}
+\begin{document}
+\title{Code of mills}\author{Ada Example}\date{}\maketitle
+\section{Steps}
+\begin{lstlisting}[language=Python]
+def grind(x):
+    for i in x:
+        if i:
+            turn(i)
+
+    return x
+\end{lstlisting}
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize,columns=fullflexible,numbers=left,language=Python]
+def saw(x):
+    for i in x:
+        turn(i)
+\end{lstlisting}
+\begin{verbatim}
+def rest(x):
+    if x:
+        sleep(x)
+\end{verbatim}
+\begin{Verbatim}[numbers=left,fontsize=\small]
+wheel:
+  speed: 3
+    stone: 4
+\end{Verbatim}
+\newpage
+\begin{lstlisting}[gobble=2,language=C]
+  while (oats) {
+	grind();
+  }
+\end{lstlisting}
+\begin{lstlisting}[basicstyle=\rmfamily,breaklines=true,language=Python]
+if stone and wheel and water and wind and oats and rye and barley and a miller who is awake:
+    grind()
+\end{lstlisting}
+\begin{lstlisting}[basicstyle=\ttfamily\small,numbers=left,numbersep=5pt,firstnumber=9]
+for w in wheels:
+    turn(w)
+\end{lstlisting}
+\lstinputlisting[numbers=left,language=Python]{mill.py}
+\end{document}

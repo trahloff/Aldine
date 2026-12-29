@@ -1,0 +1,18 @@
+\documentclass{article}
+\usepackage{xcolor,soul,tikz}
+\usepackage[normalem]{ulem}
+\sethlcolor{yellow}
+\setstcolor{green}
+\newcommand{\blueline}{\bgroup\markoverwith{\textcolor{blue}{\rule[-0.5ex]{2pt}{0.4pt}}}\ULon}
+\title{Marks in a Borrowed Book}
+\author{A. Writer}
+\date{May 2026}
+\begin{document}
+\maketitle
+\noindent\begin{minipage}{52mm}
+Somebody has marked \hl{the second and (if there is one) the third line} of the page, and \st{two short words} are struck out, as \st{cancelled feast} is.
+\end{minipage}
+
+\blueline{A few of them} have a line below. A key stands alone: \textcolor{blue}{\rule[0.5ex]{6mm}{1pt}} is the river.
+The map has a road (\tikz[baseline=-0.6ex]\draw[red,thick] (0,0) -- (6mm,0);) and a wall.
+\end{document}

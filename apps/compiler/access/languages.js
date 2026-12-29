@@ -1,0 +1,87 @@
+/** Languages as babel and polyglossia call them, as BCP 47 tags. */
+const TAGS = {
+  english: 'en-US', american: 'en-US', usenglish: 'en-US', british: 'en-GB', ukenglish: 'en-GB', australian: 'en-AU', canadian: 'en-CA', newzealand: 'en-NZ',
+  german: 'de-DE', ngerman: 'de-DE', germanb: 'de-DE', austrian: 'de-AT', naustrian: 'de-AT', swissgerman: 'de-CH', nswissgerman: 'de-CH',
+  french: 'fr-FR', francais: 'fr-FR', frenchb: 'fr-FR', acadian: 'fr-CA', canadien: 'fr-CA', spanish: 'es-ES', catalan: 'ca-ES', galician: 'gl-ES', basque: 'eu-ES', italian: 'it-IT',
+  portuguese: 'pt-PT', portuges: 'pt-PT', brazilian: 'pt-BR', brazil: 'pt-BR', romanian: 'ro-RO', latin: 'la', greek: 'el-GR', polutonikogreek: 'el-GR',
+  dutch: 'nl-NL', afrikaans: 'af-ZA', danish: 'da-DK', norwegian: 'nb-NO', norsk: 'nb-NO', nynorsk: 'nn-NO', swedish: 'sv-SE', icelandic: 'is-IS', finnish: 'fi-FI', estonian: 'et-EE',
+  polish: 'pl-PL', czech: 'cs-CZ', slovak: 'sk-SK', slovene: 'sl-SI', slovenian: 'sl-SI', croatian: 'hr-HR', serbian: 'sr-RS', serbianc: 'sr-RS', bosnian: 'bs-BA', macedonian: 'mk-MK', bulgarian: 'bg-BG',
+  russian: 'ru-RU', ukrainian: 'uk-UA', belarusian: 'be-BY', lithuanian: 'lt-LT', latvian: 'lv-LV', hungarian: 'hu-HU', magyar: 'hu-HU', albanian: 'sq-AL', turkish: 'tr-TR', azerbaijani: 'az-AZ',
+  irish: 'ga-IE', welsh: 'cy-GB', scottish: 'gd-GB', breton: 'br-FR', esperanto: 'eo', indonesian: 'id-ID', malay: 'ms-MY', vietnamese: 'vi-VN', thai: 'th-TH',
+  arabic: 'ar', persian: 'fa-IR', farsi: 'fa-IR', hebrew: 'he-IL', urdu: 'ur-PK', hindi: 'hi-IN', bengali: 'bn-BD', tamil: 'ta-IN', japanese: 'ja-JP', korean: 'ko-KR', chinese: 'zh-CN', armenian: 'hy-AM', georgian: 'ka-GE',
+};
+
+/** The tag of a language by its name, or null. */
+const tagOf = (named) => (Object.hasOwn(TAGS, named.toLowerCase()) ? TAGS[named.toLowerCase()] : null);
+
+/**
+ * { tag, from }: `named`: the last language babel or polyglossia chose; `tag`:
+ * what the PDF says already, by hyperref's pdflang. `from` is `document`, or
+ * `default` when neither tells (languageByWords may then).
+ */
+function languageOf(named, tag = '') {
+  if (/^[a-z]{2,3}(-[a-z\d]{2,8})*$/i.test(tag)) return { tag, from: 'document' };
+  const known = tagOf(named);
+  return known ? { tag: known, from: 'document' } : { tag: 'en-US', from: 'default' };
+}
+
+/** Small words every text of a language is full of, chosen to tell it from its neighbours: about a third of all its words. */
+const SMALL_WORDS = {
+  'en-US': 'the of and is in to that for with this are we be by as',
+  'de-DE': 'der die und das ist nicht mit eine den von zu wird sich auf im dem',
+  'fr-FR': 'le les des est une dans que pour pas sur qui du et au cette ce',
+  'es-ES': 'el los las una que del por con para es en se y como lo',
+  'it-IT': 'il di che della per una sono con del è gli nel si le dei',
+  'pt-PT': 'o os que não uma do da em para com as dos é no na',
+  'nl-NL': 'de het een van en is dat niet met voor op te zijn die aan',
+};
+const LISTS = Object.entries(SMALL_WORDS).map(([tag, words]) => [tag, new Set(words.split(' '))]);
+const NAMES = { 'de-DE': 'German', 'fr-FR': 'French', 'es-ES': 'Spanish', 'it-IT': 'Italian', 'pt-PT': 'Portuguese', 'nl-NL': 'Dutch', 'zh-CN': 'Chinese', 'ja-JP': 'Japanese', 'ko-KR': 'Korean', 'ru-RU': 'Russian', 'uk-UA': 'Ukrainian', 'el-GR': 'Greek' };
+
+/** The language a text's letters alone tell; null for one in Latin letters and for a short one. Formulas and names bring Greek and Latin letters into any text. */
+function languageByLetters(text) {
+  const count = (is) => (text.match(is) || []).length;
+  const all = count(/\p{L}/gu);
+  if (all < 100) return null;
+  const kana = count(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu);
+  if (kana + count(/\p{Script=Han}/gu) > 0.3 * all) return kana > 0.05 * all ? 'ja-JP' : 'zh-CN';
+  if (count(/\p{Script=Hangul}/gu) > 0.3 * all) return 'ko-KR';
+  if (count(/\p{Script=Cyrillic}/gu) > 0.5 * all) return count(/[іїєґ]/giu) > 0.02 * all ? 'uk-UA' : 'ru-RU';
+  return count(/\p{Script=Greek}/gu) > 0.5 * all ? 'el-GR' : null;
+}
+
+/** How many of `words` are small words of each language, the most first: [{ tag, share, kinds }]. */
+function sharesOf(words) {
+  return LISTS.map(([tag, list]) => { const hits = words.filter((w) => list.has(w)); return { tag, share: hits.length / words.length, kinds: new Set(hits).size }; })
+    .sort((a, b) => b.share - a.share);
+}
+
+/** The language of a paragraph when its words leave no doubt that it is another than the document's (`own`, a tag); else null. */
+function otherLanguage(text, own) {
+  const words = text.toLowerCase().match(/\p{L}+/gu) || [];
+  if (words.length < 25) return null;
+  const [first, second] = sharesOf(words);
+  return first.tag.split('-')[0] !== own.split('-')[0] && first.share > 0.25 && first.share > 2 * second.share && first.kinds >= 5 ? first.tag : null;
+}
+
+/**
+ * The language a text is written in, by its small words: { tag, name }; `tag`
+ * is null when it is none of those known here. Null for a text of few words.
+ */
+function languageByWords(text) {
+  const byLetters = languageByLetters(text);
+  if (byLetters) return { tag: byLetters, name: NAMES[byLetters] };
+  const words = text.toLowerCase().match(/\p{L}+/gu) || [];
+  if (words.length < 100) return null;
+  const [first, second] = sharesOf(words);
+  const standsOut = first.share > 0.1 && first.share > 1.25 * second.share && first.kinds >= 5;
+  return standsOut ? { tag: first.tag, name: NAMES[first.tag] } : { tag: null };
+}
+
+/** Whether a text, also a short one, is English by its small words. */
+function isEnglish(text) {
+  const [first, second] = sharesOf(text.toLowerCase().match(/\p{L}+/gu) || []);
+  return first.tag === 'en-US' && first.share > 0.1 && first.share > 1.25 * second.share;
+}
+
+module.exports = { languageOf, tagOf, languageByWords, otherLanguage, isEnglish };

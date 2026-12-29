@@ -1,0 +1,35 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,tikz,tikz-cd,hyperref}
+\usepackage[all]{xy}
+\title{Maps between birds}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\section{Diagrams}
+The square
+\[\begin{tikzcd} A \arrow[r,"f"] \arrow[d,"g"'] & B \arrow[d,"{h,k}"]\\ C \arrow[r,dashed,"\alpha_1"'] & D\end{tikzcd}\]
+commutes, and so does
+\begin{equation}\label{q}\begin{tikzcd}
+	{X} & {Y} \\
+	& {Z\times W}
+	\arrow["p", hook, from=1-1, to=1-2]
+	\arrow["q"', two heads, from=1-1, to=2-2]
+	\arrow[equal, from=1-2, to=2-2]
+\end{tikzcd}.\end{equation}
+Old ones: \[\begin{tikzcd} A \arrow{r}{f} \arrow[swap]{d}{g} & B \arrow{d}{h}\\ C \rar{k} & D\end{tikzcd}\]
+In a centre:
+\begin{center}\begin{tikzcd}[column sep=small] 0 \ar[r] & A \ar[r,"i"] & B \ar[r] & 0\end{tikzcd}\end{center}
+And in the text \begin{tikzcd}[cramped,sep=small] A \ar[r] & B\end{tikzcd} it stands. With Xy-pic:
+\[\xymatrix{ A \ar[r]^f \ar[d]_{g} & B \ar[d]^h\\ C \ar@{-->}[r]_-{k} & D }\]
+A Feynman-like drawing in a formula:
+\begin{equation} I = \begin{tikzpicture}[baseline=-2pt]\draw (0,0) -- (1,0) node[right] {$p$}; \draw (0,0) circle (4pt);\end{tikzpicture} + 1\end{equation}
+Without words, and in lines:
+\begin{align} 2\times\begin{tikzpicture}\draw(0,0)--(1,1);\draw(0,1)--(1,0);\end{tikzpicture}&=-i\lambda,\\ K&=\vcenter{\hbox{\begin{tikzpicture}\draw(0,0)--(1,1)node{birds};\draw(0,1)--(1,0);\end{tikzpicture}}}.\end{align}
+Xy-pic without a formula around it:
+
+{\hspace*{2em}{
+\xymatrix @R=2em @C=4em{
+ & P \ar[d]^{u}\ar[ld]_{v}\\
+ Q \ar[r]_{w} & R
+}}}
+
+The end.
+\end{document}

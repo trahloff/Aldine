@@ -1,0 +1,39 @@
+\documentclass{article}
+\usepackage{amsmath,tikz,plumbing}
+% !alt = a wire with a dot
+\newcommand{\wire}{\tikz[baseline=-.6ex]{\draw (0,0)--(.6,0); \fill (.3,0) circle (1.5pt);}}
+% !alt = these words come after the options
+\newcommand{\gate}{\mathbin{\begin{tikzpicture}[alt/.try={an empty gate},baseline]\draw (0,-.2) rectangle (.4,.2);\end{tikzpicture}}}
+% !alt =
+\newcommand{\ornament}{\tikz{\draw (0,0)--(.2,.2)--(.4,0);}}
+\newcommand{\CBcopier}{\vcenter{\hbox{\tikz{\draw (0,0)--(.3,0)--(.5,.2); \draw (.3,0)--(.5,-.2);}}}}
+\newcommand{\wave}[1]{\tikz{\draw (0,0) .. controls (.2,.#1) .. (.4,0);}}
+\newsavebox{\kept}\savebox{\kept}{\tikz{\draw (0,0) circle (.1);}}
+\newcommand{\loopAround}{\ensuremath{\usebox{\kept}}}
+\newcommand{\sq}{\tikz{\draw (0,0) rectangle (.2,.2);}}
+\newcommand{\arrow}{\tikz{\draw (0,0)--(.4,0);}}
+\newcommand{\twoWires}{x\,\wire\,\wire}
+\title{Drawings with a name}\author{Ada Example}
+\begin{document}\maketitle
+A copier copies: $a\CBcopier b$ and $c=\CBcopier$.
+
+Described where they are defined: $\wire+\wire=a\gate b$, in the text \wire, and $\twoWires$.
+% !alt = the wire that breaks
+Here one is another: $a+\wire$.
+
+An ornament says nothing here \ornament, but it is a sign in $a\ornament b$.
+
+Waves differ, $\wave{3}+1=\wave{9}$, and loops do not: $\loopAround+1$, $\loopAround^2$, \loopAround.
+
+A name that is no word, $\sq+1=\sq$. From a package, $\valve+1$ and $\valve+2$.
+
+The same name for two: $\arrow+1$ and $\arrow+2$.
+
+% !alt = an arrow down
+\renewcommand{\arrow}{\tikz{\draw (0,0)--(0,-.3);}}
+Now $\arrow+3$.
+
+{\renewcommand{\sq}{\tikz{\draw (0,0)--(.2,.2);}}Nobody can tell $\sq+4$.}
+
+Typed by itself, $a+\tikz{\draw (0,0)--(0,.3);}$.
+\end{document}

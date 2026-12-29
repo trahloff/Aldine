@@ -1,0 +1,25 @@
+H1: Two Ovens
+P: A. Miller
+H2: 1 Ovens
+P: We look at two ovens side by side, one in the hall and one in the yard.
+Sect
+  Figure alt=Figure 1: no description by the author yet
+  Caption: Figure 1: The oven in the hall.
+Sect
+  Figure alt=Figure 2: no description by the author yet
+  Caption: Figure 2: The oven in the yard.
+Sect
+  Caption: Table 1: Loaves in the hall.
+  Table
+    TR
+      TH: Day
+      TH: Loaves
+    TR
+      TH: Monday
+      TD: 12
+    TR
+      TH: Friday
+      TD: 20
+P: The hall is warm, and more loaves are made there on a Friday than on any other day of the week.
+P: In the yard the oven is cold until noon.
+P: The ovens rest on Sundays.

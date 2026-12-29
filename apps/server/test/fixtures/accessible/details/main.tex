@@ -1,0 +1,37 @@
+\documentclass{article}
+\usepackage[english]{babel}
+\usepackage{amsmath,graphicx,booktabs,subcaption,listings,accsupp,hyperref}
+\providecommand{\Description}[1]{}
+\DeclareRobustCommand{\low}[1]{\leavevmode{\ooalign{#1\cr\hidewidth\raisebox{-.5ex}{.}\hidewidth\cr}}}
+\begin{document}
+\title{Small things that are easy to get wrong}\author{J\"org M\"uller}\date{May 2024}
+\maketitle
+\section{Yield $Q_1$ (in sacks)}The millers J\"org, Ren\'e, \'Eva Nu\~nez and Fran\c{c}ois Garc\'{\i}a weigh rye
+in the village of \low{r}ama\low{n}a, near \d{R}\b{n}a.
+
+\paragraph{Miller and Baker (1994, 1997)} write to \url{https://example.org/~miller/list/} in autumn.
+
+With $\mathit{Rev}=100$, $\mathsf{lex}(a,b)$, $T_{\rm out}$ and $\mathbf{0.432}\pm 0.02$ the wheel turns by $180^\circ$.
+The energy E$_{\rm br}$ and $\not\!p+\boldsymbol{\mathrm{cp}}$ stay in \texttt{gem\_group}.
+There are \BeginAccSupp{ActualText=seven}VII\EndAccSupp{} stones, \underline{all of them round}. It leans by $(90-x)^\circ$. Take $\vec{c}_i\neq\hat{c}_i$, $\overrightarrow{ab\colon c}$ and $\hat{\hat{\mu}}_b$.
+
+\begin{table}[h]\centering\caption{Two parts in one table.}\Description{Rye does better than oats.}
+\begin{tabular}{lcc}\toprule Test&Rye error&Oats error\\ \midrule Spring&0.77&4.45\\ Autumn&0.54&3.10\\ \midrule
+Mill&Speed error&Weight error\\ North&0.01&0.19\\ South&0.02&0.31\\ \bottomrule\end{tabular}\end{table}
+
+\begin{figure}[h]\centering
+\begin{subfigure}{.4\linewidth}\centering\sbox0{\includegraphics[width=1cm]{example-image-a.png}}\pdfxform0\pdfrefxform\pdflastxform\caption{Wheel.}\end{subfigure}
+\begin{subfigure}{.4\linewidth}\centering\includegraphics[width=1cm]{example-image-b.png}\caption{Stone.}\end{subfigure}
+\caption{The mill.}\end{figure}
+
+\begin{table}[h]\centering\caption{Two mills.}
+\begin{tabular}{lcccc}\toprule &\multicolumn{2}{c}{Upper mill}&\multicolumn{2}{c}{Lower mill}\\ \midrule
+&Rye&Oats&Rye&Oats\\ \midrule Spring&1&2&3&4\\ Autumn&5&6&7&8\\ \bottomrule\end{tabular}\end{table}
+
+\begin{figure}[h]
+\begin{lstlisting}
+grind(rye)
+\end{lstlisting}
+\caption{A program.}\Description{One call that grinds rye.}\end{figure}
+\[ \underbrace{x+\mathbf{1}}_{\mathrm{input}} = \overbrace{y}^{\text{all of it}} \]
+\end{document}

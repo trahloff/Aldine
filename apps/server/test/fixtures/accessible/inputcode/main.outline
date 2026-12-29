@@ -1,0 +1,18 @@
+H1: Code from files
+P: Ada Example
+H2: 1 Boxes
+P: The prompt follows.
+P: Rules of the mill
+P: Rules:
+  Code: Rules:
+P: - grind the oats: n = 10
+  Code: - grind the oats: n = 10
+P: - grind the rye: k = 16
+  Code: - grind the rye: k = 16
+P: Then a file.
+Caption: Listing 1: The wheel
+P: def turn(wheel):
+  Code: def turn(wheel):
+P: return wheel + 1
+  Code indent=4: return wheel + 1
+P: The text goes on.

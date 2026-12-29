@@ -1,0 +1,62 @@
+\documentclass[11pt,twoside,openright]{book}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsthm,graphicx,makeidx,booktabs,fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\makeindex
+\newtheorem{theorem}{Theorem}[chapter]
+\title{The mills of the river}\author{Ann Miller}
+\begin{document}
+\frontmatter
+\begin{titlepage}\centering
+{\Huge\bfseries The mills of the river\par}\vspace{1cm}
+{\Large Ann Miller\par}\vspace{1cm}
+A thesis submitted for the degree of Doctor of Milling\par
+\end{titlepage}
+\chapter*{Abstract}\addcontentsline{toc}{chapter}{Abstract}
+We study the mills.
+\cleardoublepage
+\chapter{Preface}
+Thanks to all\footnote{The millers above all.}.
+\tableofcontents
+\listoffigures
+\listoftables
+\mainmatter
+\part{Water}
+\chapter[Wheels]{Wheels and their many blades in the river}
+\begin{quote}\itshape Water runs. \upshape --- A miller\end{quote}
+Wheels\index{wheel} turn. See Section~\ref{s} and Appendix~\ref{a}.
+\section{Blades}\label{s}
+Blades\index{blade!wooden} are many. The stream carries each blade\footnote{A board.} on.
+\begin{figure}\centering\rule{3cm}{2cm}\caption{A blade}\end{figure}
+\begin{table}\centering\caption{Counts}\begin{tabular}{lr}\toprule Mill & Count\\\midrule A & 2\\B & 3\\\bottomrule\end{tabular}\end{table}
+\subsection{Oak}
+\begin{theorem}[Miller]\label{t} Oak lasts.\end{theorem}
+\begin{proof} It does. \end{proof}
+\subsubsection{Old oak}
+Old oak is hard.
+\paragraph{Age.} Some are old.
+\subparagraph{Ages.} More.
+\part{Wind}
+\chapter{Sails}
+Sails\index{sail} turn too \cite{m1}.
+\appendix
+\chapter{Tables of oak}\label{a}
+Oak\index{oak} is counted.
+\section{More}
+The sum of $\pmb{x}$ and $\pmb{M}_i\dot{\pmb{x}}$.
+
+\parbox{2.6cm}{\raggedright The up- and downstream wheels of the well-known water-mill.}
+
+\newcommand\say[1]{#1}\parbox{2.6cm}{\raggedright\say{The up- and downstream wheels of the well-known water-mill.}}
+\backmatter
+\begin{thebibliography}{9}
+\bibitem{m1} A. Miller. \emph{Sails}. 1900.
+\bibitem{m2} B. Miller. \emph{Wheels}. 1901.
+\end{thebibliography}
+\begin{theindex}
+\item blade
+\subitem wooden, \hyperpage{3}
+\indexspace
+\item oak, \hyperpage{9}
+\end{theindex}
+\end{document}

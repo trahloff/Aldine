@@ -1,0 +1,379 @@
+aldine-tags 1 pdftex
+N 1 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftex/glyphtounicode.tex
+N 2 ./main.tex
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+E 1 O 0 3 640 12
+E 2 o 0 3 640 12
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/amssymb.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/amsfonts.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/tikz-cd/tikz-cd.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/frontendlayer/tikz.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/basiclayer/pgf.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgfrcs.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfutil-common.tex
+N 17 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfutil-latex.def
+N 18 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfrcs.code.tex
+N 19 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/pgf.revision.tex
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/basiclayer/pgfcore.sty
+N 21 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 22 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 23 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/pdftex.def
+N 27 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/systemlayer/pgfsys.sty
+N 28 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsys.code.tex
+N 29 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfkeys.code.tex
+N 30 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfkeyslibraryfiltered.code.tex
+N 31 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgf.cfg
+N 32 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsys-pdftex.def
+N 33 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsys-common-pdf.def
+N 34 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsyssoftpath.code.tex
+N 35 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsysprotocol.code.tex
+N 36 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/xcolor.sty
+N 37 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 38 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 39 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcore.code.tex
+N 40 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmath.code.tex
+N 41 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathutil.code.tex
+N 42 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathparser.code.tex
+N 43 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.code.tex
+N 44 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.basic.code.tex
+N 45 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.trigonometric.code.tex
+N 46 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.random.code.tex
+N 47 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.comparison.code.tex
+N 48 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.base.code.tex
+N 49 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.round.code.tex
+N 50 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.misc.code.tex
+N 51 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.integerarithmetics.code.tex
+N 52 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathcalc.code.tex
+N 53 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfloat.code.tex
+N 54 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfint.code.tex
+N 55 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepoints.code.tex
+N 56 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepathconstruct.code.tex
+N 57 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepathusage.code.tex
+N 58 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorescopes.code.tex
+N 59 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoregraphicstate.code.tex
+N 60 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoretransformations.code.tex
+N 61 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorequick.code.tex
+N 62 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreobjects.code.tex
+N 63 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepathprocessing.code.tex
+N 64 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorearrows.code.tex
+N 65 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreshade.code.tex
+N 66 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreimage.code.tex
+N 67 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreexternal.code.tex
+N 68 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorelayers.code.tex
+N 69 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoretransparency.code.tex
+N 70 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepatterns.code.tex
+N 71 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorerdf.code.tex
+N 72 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/modules/pgfmoduleshapes.code.tex
+N 73 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/modules/pgfmoduleplot.code.tex
+N 74 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/compatibility/pgfcomp-version-0-65.sty
+N 75 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/compatibility/pgfcomp-version-1-18.sty
+N 76 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgffor.sty
+N 77 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgfkeys.sty
+N 78 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/math/pgfmath.sty
+N 79 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgffor.code.tex
+N 80 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/frontendlayer/tikz/tikz.code.tex
+N 81 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/libraries/pgflibraryplothandlers.code.tex
+N 82 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/modules/pgfmodulematrix.code.tex
+N 83 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/frontendlayer/tikz/libraries/tikzlibrarytopaths.code.tex
+N 84 /usr/local/texlive/2026/texmf-dist/tex/generic/tikz-cd/tikzlibrarycd.code.tex
+N 85 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/frontendlayer/tikz/libraries/tikzlibrarymatrix.code.tex
+N 86 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/frontendlayer/tikz/libraries/tikzlibraryquotes.code.tex
+N 87 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/libraries/pgflibraryarrows.meta.code.tex
+E 3 V 0 2 3 16 document
+E 4 v 0 2 3 16
+N 88 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
+N 89 ./main.aux
+N 90 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 91 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 92 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+E 5 P 0 2 4 1
+E 6 p 0 2 4 1
+E 7 P 0 2 4 1
+E 8 M 0 2 4 22
+N 93 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/umsa.fd
+N 94 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/umsb.fd
+T 8 [{"t":"ord","s":0,"n":{"c":57,"f":38,"k":2},"u":null,"b":null},{"t":"close","s":0,"n":{"c":33,"f":32,"k":0},"u":null,"b":null},{"t":"sp","w":196608,"s":99},{"t":"ord","s":0,"n":{"c":120,"f":35,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":50,"f":38,"k":2},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":88,"f":35,"k":1},"u":null,"b":null}]
+E 9 m 0 2 4 33
+E 10 M 0 2 4 41
+T 10 [{"t":"ord","s":0,"n":{"c":102,"f":35,"k":1},"u":null,"b":null},{"t":"open","s":0,"n":{"c":40,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":120,"f":35,"k":1},"u":null,"b":null},{"t":"close","s":0,"n":{"c":41,"f":32,"k":0},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":32,"k":0},"u":null,"b":null}]
+E 11 m 0 2 4 47
+E 12 M 0 2 4 61
+T 12 [{"t":"ord","s":0,"n":{"c":56,"f":38,"k":2},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":121,"f":35,"k":1},"u":null,"b":null},{"t":"sp","w":218453,"s":0},{"t":"ord","s":0,"n":{"c":57,"f":38,"k":2},"u":null,"b":null},{"t":"close","s":0,"n":{"c":33,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":122,"f":35,"k":1},"u":null,"b":null},{"t":"sp","w":131072,"s":99},{"t":"punct","s":0,"n":{"m":[]},"u":null,"b":null},{"t":"sp","w":0,"s":98},{"t":"kern","w":-196608},{"t":"ord","s":0,"n":{"m":[{"t":"rel","s":0,"n":{"c":58,"f":32,"k":0},"u":null,"b":null}]},"u":null,"b":null},{"t":"sp","w":393216,"s":99},{"t":"ord","s":0,"n":{"c":121,"f":35,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":122,"f":35,"k":1},"u":null,"b":null},{"t":"close","s":0,"n":{"c":33,"f":32,"k":0},"u":null,"b":null}]
+E 13 m 0 2 4 87
+E 14 M 0 2 4 95
+T 14 [{"t":"ord","s":0,"n":{"c":110,"f":35,"k":1},"u":null,"b":null},{"t":"close","s":0,"n":{"c":33,"f":32,"k":0},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":54,"f":38,"k":2},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":57,"f":38,"k":2},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":110,"f":35,"k":1},"u":null,"b":null}]
+E 15 m 0 2 4 111
+E 16 V 0 2 5 2 equation*
+E 17 D 0 2 5 2
+E 18 V 0 2 5 2 equation*
+E 19 V 0 2 5 17 tikzcd
+E 20 V 0 2 5 19 pgfpicture
+E 21 A 0 2 5 19
+E 22 R 0 2 5 19
+E 23 C 0 2 5 19
+E 24 M 0 2 5 19
+T 24 [{"t":"ord","s":0,"n":{"c":65,"f":35,"k":1},"u":null,"b":null}]
+E 25 m 0 2 5 50
+E 26 c 0 2 5 50
+E 27 C 0 2 5 50
+E 28 c 0 2 5 50
+E 29 C 0 2 5 50
+E 30 M 0 2 5 50
+T 30 [{"t":"ord","s":0,"n":{"c":66,"f":35,"k":1},"u":null,"b":null}]
+E 31 m 0 2 5 63
+E 32 c 0 2 5 63
+E 33 C 0 2 5 63
+E 34 c 0 2 5 63
+E 35 r 0 2 5 63
+E 36 a 0 2 5 63
+E 37 M 0 2 5 63
+T 37 []
+E 38 m 0 2 5 63
+E 39 M 0 2 5 63
+T 39 []
+E 40 m 0 2 5 63
+E 41 M 0 2 5 63
+T 41 []
+E 42 m 0 2 5 63
+E 43 M 0 2 5 63
+T 43 []
+E 44 m 0 2 5 63
+E 45 M 0 2 5 63
+T 45 []
+E 46 m 0 2 5 63
+E 47 M 0 2 5 63
+T 47 []
+E 48 m 0 2 5 63
+E 49 M 0 2 5 63
+T 49 []
+E 50 m 0 2 5 63
+E 51 M 0 2 5 63
+E 52 M 0 2 5 63
+T 52 [{"t":"ord","s":0,"n":{"c":104,"f":35,"k":1},"u":null,"b":null}]
+E 53 m 0 2 5 63
+T 53 [{"t":"style","s":2},{"t":"ord","s":0,"n":{"m":[{"t":"ord","s":0,"n":{"c":57,"f":37,"k":2},"u":null,"b":null},{"t":"close","s":0,"n":{"c":33,"f":31,"k":0},"u":null,"b":null},{"t":"acc","a":{"c":22,"f":32},"n":{"c":104,"f":34,"k":1},"u":null,"b":null}]},"u":null,"b":null}]
+E 54 m 0 2 5 63
+E 55 M 0 2 5 63
+T 55 []
+E 56 m 0 2 5 63
+E 57 v 0 2 5 63
+E 58 v 0 2 5 63
+T 58 [{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"t":"sp","w":1861515,"s":0},{"t":"hb","l":[{"t":"lit","n":20},{"t":"hb","l":[{"t":"lit","n":20},{"t":"hb","l":[{"t":"hb","l":[{"t":"lit","n":20},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":36},{"t":"hb","l":[{"t":"sp","w":-1861515,"s":0},{"t":"hb","l":[{"t":"lit","n":36},{"t":"hb","l":[{"t":"hb","l":[{"t":"vb","l":[{"t":"hb","l":[{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":527928,"s":0},{"t":"hb","l":[{"t":"lit","n":23},{"t":"hb","l":[{"t":"hb","l":[{"t":"lit","n":25},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"sp","w":-245760,"s":0},{"t":"hb","l":[{"t":"lit","n":25},{"t":"hb","l":[{"t":"hb","l":[{"t":"lit","n":25},{"t":"hb","l":[{"t":"$","s":0,"n":24},{"c":65,"f":35},{"t":"$","s":1,"n":24}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"lit","n":25}]}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":527928,"s":0},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":2120018,"s":0},{"t":"hb","l":[{"t":"lit","n":29},{"t":"hb","l":[{"t":"hb","l":[{"t":"lit","n":31},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"sp","w":-264988,"s":0},{"t":"hb","l":[{"t":"lit","n":31},{"t":"hb","l":[{"t":"hb","l":[{"t":"lit","n":31},{"t":"hb","l":[{"t":"$","s":0,"n":30},{"c":66,"f":35},{"t":"kern","w":32881},{"t":"$","s":1,"n":30}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"lit","n":31}]}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":547156,"s":0},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":12}]}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"$","s":0,"n":37},{"t":"$","s":1,"n":37},{"t":"sp","w":0,"s":0},{"t":"$","s":0,"n":39},{"t":"$","s":1,"n":39},{"t":"sp","w":0,"s":0},{"t":"$","s":0,"n":41},{"t":"$","s":1,"n":41},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"$","s":0,"n":43},{"t":"$","s":1,"n":43},{"t":"$","s":0,"n":45},{"t":"$","s":1,"n":45},{"t":"sp","w":0,"s":0},{"t":"$","s":0,"n":47},{"t":"$","s":1,"n":47},{"t":"$","s":0,"n":49},{"t":"$","s":1,"n":49},{"t":"lit","n":54},{"t":"$","s":0,"n":55},{"t":"$","s":1,"n":55},{"t":"lit","n":56},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"hb","l":[{"t":"lit","n":54},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"sp","w":-395189,"s":0},{"t":"hb","l":[{"t":"lit","n":54},{"t":"hb","l":[{"t":"hb","l":[{"t":"lit","n":54},{"t":"hb","l":[{"t":"$","s":0,"n":53},{"t":"hb","l":[{"c":57,"f":37},{"c":33,"f":31},{"t":"vb","l":[{"t":"hb","l":[{"c":22,"f":31}]},{"t":"kern","w":-197518},{"t":"hb","l":[{"c":104,"f":34}]}]}]},{"t":"$","s":1,"n":53}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0}]},{"t":"lit","n":56},{"t":"sp","w":0,"s":0}]}]}]},"u":null,"b":null}]
+E 59 v 0 2 5 66
+E 60 d 0 2 5 66
+E 61 v 0 2 5 66
+E 62 p 0 2 6 14
+E 63 O 0 2 6 14
+B 1 6
+W 0 63 40
+W 8 63 40
+W 16 0 1
+W 16 2 40
+G 24 7 2 4 1 32 70 0
+G 64 7 2 4 2 32 111 0
+G 69 7 2 4 3 32 114 0
+S 70 7
+G 70 7 2 4 5 32 101 0
+G 77 7 2 4 6 32 97 0
+G 78 7 2 4 7 32 99 0
+G 79 7 2 4 8 32 104 0
+S 84 7
+G 84 7 2 4 10 32 109 0
+G 91 7 2 4 11 32 105 0
+G 92 7 2 4 12 32 108 0
+G 93 7 2 4 13 32 108 0
+S 94 7
+G 94 8 2 4 33 38 57 0
+G 120 8 2 4 33 32 33 0
+S 142 8
+G 142 8 2 4 33 35 120 0
+S 168 8
+G 168 8 2 4 33 38 50 0
+S 194 8
+G 194 8 2 4 33 35 88 0
+S 220 9
+G 220 9 2 4 35 32 119 0
+G 246 9 2 4 36 32 105 0
+G 247 9 2 4 37 32 116 0
+G 248 9 2 4 38 32 104 0
+S 249 9
+G 249 10 2 4 47 35 102 0
+G 275 10 2 4 47 32 40 0
+G 304 10 2 4 47 35 120 0
+G 326 10 2 4 47 32 41 0
+S 351 10
+G 351 10 2 4 47 32 61 0
+S 358 10
+G 358 10 2 4 47 32 48 0
+G 365 11 2 4 48 32 44 0
+S 366 11
+G 366 11 2 4 50 32 97 0
+G 373 11 2 4 51 32 110 0
+G 374 11 2 4 52 32 100 0
+S 375 11
+G 375 12 2 4 87 38 56 0
+G 401 12 2 4 87 35 121 0
+S 423 12
+G 423 12 2 4 87 38 57 0
+G 449 12 2 4 87 32 33 0
+G 471 12 2 4 87 35 122 0
+S 493 12
+S 493 12
+G 493 12 2 4 87 32 58 0
+S 519 12
+G 519 12 2 4 87 35 121 0
+S 545 12
+G 545 12 2 4 87 32 61 0
+S 571 12
+G 571 12 2 4 87 35 122 0
+G 597 12 2 4 87 32 33 0
+G 622 13 2 4 88 32 44 0
+S 623 13
+G 623 13 2 4 90 32 98 0
+G 630 13 2 4 91 32 117 0
+G 631 13 2 4 92 32 116 0
+S 632 13
+G 632 14 2 4 111 35 110 0
+G 658 14 2 4 111 32 33 0
+S 680 14
+G 680 14 2 4 111 38 54 0
+G 706 14 2 4 111 32 61 0
+S 728 14
+G 728 14 2 4 111 38 57 0
+G 754 14 2 4 111 35 110 0
+G 776 15 2 4 112 32 46 0
+S 798 56
+W 798 20 7
+W 836 20 7
+W 841 20 7
+W 846 20 7
+W 856 20 7
+W 859 20 7
+W 862 36 7
+W 865 36 7
+W 919 36 7
+S 922 25
+W 922 23 7
+W 944 25 7
+W 947 25 7
+W 950 25 7
+W 998 25 7
+W 1001 25 7
+W 1006 25 7
+G 1011 24 2 5 50 35 65 0
+W 1080 25 7
+W 1118 25 7
+W 1140 25 7
+W 1143 25 7
+S 1146 27
+S 1146 31
+W 1146 29 7
+W 1169 31 7
+W 1172 31 7
+W 1175 31 7
+W 1223 31 7
+W 1226 31 7
+W 1231 31 7
+G 1236 30 2 5 63 35 66 0
+W 1305 31 7
+W 1343 31 7
+W 1365 31 7
+W 1368 31 7
+S 1371 33
+W 1371 36 7
+W 1395 36 7
+W 1422 36 7
+W 1425 54 7
+W 1428 56 7
+W 1439 56 7
+W 1461 56 7
+W 1482 56 7
+W 1485 56 7
+W 1488 56 7
+W 1526 56 7
+W 1671 56 7
+W 1674 54 7
+W 1677 54 7
+W 1680 54 7
+W 1731 54 7
+W 1734 54 7
+W 1739 54 7
+G 1744 53 2 5 63 37 57 0
+G 1813 53 2 5 63 31 33 0
+G 1835 53 2 5 63 31 22 0
+G 1861 53 2 5 63 34 104 0
+W 1900 54 7
+W 1938 54 7
+W 1964 54 7
+W 1967 56 7
+W 1970 56 7
+W 1973 56 7
+W 1976 56 7
+W 1979 63 40
+G 1987 63 2 6 14 32 49 0
+W 2055 63 40
+E 64 o 0 2 6 14
+E 65 O 0 2 6 14
+E 66 o 0 2 6 14
+E 67 O 0 2 6 14
+E 68 o 0 2 6 14
+E 69 O 0 2 6 14
+E 70 o 0 2 6 14
+F 1 cmr10
+F 2 cmr10
+F 3 cmr10
+F 4 cmr10
+F 5 cmr10
+F 6 cmr10
+F 7 cmr10
+F 8 cmr10
+F 9 cmr10
+F 10 cmr10
+F 11 cmr10
+F 12 cmr10
+F 13 cmr10
+F 14 cmr10
+F 15 cmr10
+F 16 cmr10
+F 17 cmr10
+F 18 cmr10
+F 19 cmr10
+F 20 cmr10
+F 21 cmr10
+F 22 cmr10
+F 23 cmr10
+F 24 cmr10
+F 25 cmex10
+F 26 line10
+F 27 linew10
+F 28 lcircle10
+F 29 lcirclew10
+F 30 cmr5
+F 31 cmr7
+F 32 cmr10
+F 33 cmmi5
+F 34 cmmi7
+F 35 cmmi10
+F 36 cmsy5
+F 37 cmsy7
+F 38 cmsy10
+F 39 cmr10
+F 40 cmr10
+F 41 cmex7
+F 42 cmex7
+F 43 msam10
+F 44 msam7
+F 45 msam5
+F 46 msbm10
+F 47 msbm7
+F 48 msbm5
+Z

@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{pifont,tikz,amsmath}
+\newcommand*\ca[1]{\raisebox{.5pt}{\textcircled{\raisebox{-.9pt}{#1}}}}
+\newcommand*\cb[1]{\tikz[baseline=(char.base)]{\node[shape=circle,draw,inner sep=1pt] (char) {#1};}}
+\begin{document}
+\title{Steps of a Miller}\author{A. Miller}\date{}\maketitle
+First \ca{1} fill the mill, \ca{2} turn it, \textcircled{\small 3} stop it, \textcircled{a} rest.
+Then \cb{1} fill the oven, \cb{12} heat it. As \ding{172}, \ding{183} show, $\text{\ca{4}}$ is last.
+\begin{equation}\underset{x}{\text{maximize}}\ f(x)\quad\text{subject to}\ x>0\end{equation}
+\begin{equation}\underset{x\in A}{\mathrm{minimize}}\ g(x)\end{equation}
+\end{document}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{amsmath,tikz}
+\newcommand{\vane}[2]{\tikz[baseline=-3pt,scale=#2,rotate=#1]{\draw (-.4em,0)--(.1em,0); \draw (.1em,-.2em)--(.5em,0)--(.1em,.2em)--cycle;}}
+\newcommand{\turned}[1]{\mathchoice{\vane{#1}{1}}{\vane{#1}{1}}{\vane{#1}{.7}}{\vane{#1}{.5}}}
+\newcommand{\UpVane}{\turned{90}}
+% !alt = turned by wind from above
+\newcommand{\DownVane}{\turned{-90}}
+\begin{document}
+The mill turns by $s\UpVane t$ and stops by $s\DownVane t$, in small $x_{\UpVane}$.
+\[ a\UpVane b=\frac{c\DownVane d}{2}, \qquad y^{\DownVane}=\UpVane \]
+\end{document}

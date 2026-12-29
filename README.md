@@ -279,6 +279,7 @@ comparison is at
 - Templates, including your group's own from a git repository: [library/templates/README.md](library/templates/README.md).
 - How typesets are kept inside their project: [docs/SANDBOX.md](docs/SANDBOX.md).
 - Live pages while you type in long documents (experimental): [docs/LIVE_PAGES.md](docs/LIVE_PAGES.md).
+- Accessible PDF for screen readers (experimental): [docs/ACCESSIBLE_PDF.md](docs/ACCESSIBLE_PDF.md).
 - How it scales past one box: [docs/SCALING.md](docs/SCALING.md).
 - Large projects, what is done, being built and open: [docs/plans/large-projects](docs/plans/large-projects/README.md).
 

@@ -1,0 +1,27 @@
+\documentclass{article}
+\usepackage{amsmath,mathpartir,proof,ebproof}
+\begin{document}
+\title{Rules for Bread}\author{A. Miller}\date{}\maketitle
+\section{Rules}
+A loaf is baked by three rules.
+\begin{mathpar}
+\inferrule[Mix]{f : \tau_1 \\ w : \tau_2}{f\,w : \tau_1}
+
+\inferrule[Cool]{ }{\mathsf{cool}(v) \to v}
+\end{mathpar}
+A name is kept for later.
+\[ \frac{f : \tau \qquad g : \sigma}{\mathbf{let}\ x = f\ \mathbf{in}\ g : \sigma} \]
+Other packages draw the line themselves.
+\[ \infer[(\to)]{\Gamma \vdash A \to B}{\Gamma, A \vdash B} \qquad
+\begin{prooftree}\hypo{A} \hypo{B} \infer2[$\land$]{A \land B} \infer1{C}\end{prooftree} \]
+A line around or in a matrix is no such line.
+\[ \boxed{a} \quad \begin{array}{c} a \\ \hline b \end{array} \]
+\begin{itemize}
+\item[$\Rightarrow$] From left to right.
+\item $\Rightarrow$ is an arrow.
+\end{itemize}
+
+\underline{Game $G_0$} is played by the miller.
+
+Two bold letters $\mathbf{AB}$ are no word.
+\end{document}

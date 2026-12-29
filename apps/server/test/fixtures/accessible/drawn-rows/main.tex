@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{tikz,booktabs,amsmath}
+\newcommand{\cross}{\tikz{\draw (0,0)--(.4,.4); \draw (.4,0)--(0,.4);}}
+\title{Rows of drawings}\author{Ada Example}
+\begin{document}\maketitle
+\begin{tabular}{ccc}Name&Before&After\\\midrule one&two&three\\&\cross&\cross\\\multicolumn{3}{c}{\tikz\draw[red] (0,0)--(3,0);}\\four&five&six\\\bottomrule\end{tabular}
+
+\begin{tabular}{cc}\cross&\cross\\\cross&\cross\end{tabular}
+
+\begin{tabular}{cc}\begin{tabular}{c}one\\\cross\end{tabular}&two\\three&four\end{tabular}
+
+In a cell $\begin{array}{c}\cross\\1\end{array}$ there.
+\end{document}

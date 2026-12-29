@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage{tikz,colortbl,booktabs,xcolor,graphicx}
+\newcommand{\Badge}[1]{\tikz[baseline=-0.6ex,scale=0.22]{\draw[fill=black!2] (0,0) circle (1.9);#1}}
+\newcommand{\YesMark}{\scalebox{0.5}{\Badge{\draw[line width=2pt] (-1,-0.2) -- (-0.2,-1) -- (1.1,0.9);}}}
+\newcommand{\NoMark}{\Badge{\draw (-1.1,-1.1) -- (1.1,1.1);\draw (-1.1,1.1) -- (1.1,-1.1);}}
+\newcommand{\harvey}[1]{\tikz{\draw (0,0) circle (3pt);\fill (0,0) -- (90:3pt) arc (90:90-#1:3pt);}}
+\title{Mills and their parts}\author{Ada Example}\date{}
+\begin{document}
+\maketitle
+\section{Signs drawn by hand}
+A sign \YesMark{} in the text.
+\begin{table}[h]\centering\caption{Which mill has what}
+\begin{tabular}{lcccc}\toprule
+Mill & Wheel & Stone & Roof & Door\\\midrule
+North & \YesMark & \NoMark & \harvey{180} & \cellcolor{yellow}\\
+South & \NoMark & \YesMark & \harvey{90} & 3\\
+East & \YesMark & \NoMark & 2 & \YesMark\\
+\bottomrule
+\label{mills}
+\end{tabular}\end{table}
+\end{document}

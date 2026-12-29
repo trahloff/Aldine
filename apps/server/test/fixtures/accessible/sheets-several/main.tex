@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage{pdfpages}
+\begin{document}
+\section{Mills}
+They turn.
+% pdfpages itself makes the pages after the first artifacts
+\includepdf[pages=-]{appendix.pdf}
+% page 2 is one because the author says so
+\includepdf[pages=-,alt={The appendix again},alt*={2,\Artifact}]{appendix.pdf}
+% and here every page
+\includepdf[pages=-,artifact]{appendix.pdf}
+\end{document}

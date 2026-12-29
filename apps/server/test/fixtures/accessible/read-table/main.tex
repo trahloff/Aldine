@@ -1,0 +1,22 @@
+\documentclass{article}
+\usepackage{booktabs,threeparttable}
+\title{A Table of Birds}
+\author{Ada Example}
+\date{}
+\begin{document}
+\maketitle
+Before the table.
+\begin{table}[h]\centering
+\begin{threeparttable}
+\caption{Songs.}
+\begin{tabular}{lcc}
+\toprule & \multicolumn{2}{c}{Song}\\ \cmidrule{2-3}
+Bird & short & long\\ \midrule
+Robin & 1 & 2\tnote{a}\\
+Wren & 3 & 4\\ \bottomrule
+\end{tabular}
+\begin{tablenotes}\item[a] On Sundays.\end{tablenotes}
+\end{threeparttable}
+\end{table}
+After the table.
+\end{document}

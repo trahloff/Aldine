@@ -1,0 +1,18 @@
+H1: Ovens that Listen
+P: Ann Miller
+P: Mill School
+P: Oat, Nowhere
+Sect
+  Figure alt=A box with the word oven.
+  Caption: Figure 1: An oven that listens.
+H2: Abstract
+P: An oven hears a baker.
+H2: 1 Program
+P: The oven runs this.
+Sect
+  Caption: Listing 1: A program for a loaf
+  P: bake dough
+    Code: bake dough
+  P: cool dough
+    Code: cool dough
+P: It ends when the loaf is brown.

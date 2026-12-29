@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{tikz,amsmath}
+\usetikzlibrary{shapes.geometric}
+\newcommand{\curve}[2]{\tikz[baseline=-.6ex]{\draw[thick,#2] (0,0) -- (3mm,0) -- (6mm,0); #1}}
+\begin{document}
+\section{Keys of curves}
+The rye is \curve{}{red}, the oats are \curve{}{blue,dashed}, the wheat is \curve{}{orange,dotted} and the hay is \curve{}{violet,dash dot}.
+
+With a mark in its middle: \curve{\fill[red] (3mm,0) circle (1.5pt);}{red} is the old mill, \curve{\fill[blue] (3mm,0) ++(-1.5pt,-1.5pt) rectangle +(3pt,3pt);}{blue} the new one, and \curve{\draw[teal,thick] (3mm,0) ++(-1.5pt,-1.5pt) -- +(3pt,3pt) ++(0,3pt) -- +(3pt,-3pt);}{teal} the one by the lake.
+
+On one map \curve{}{teal,dashed} is the footpath and \curve{}{teal,loosely dashed} the cart track; both have one name and are pictures. An uneven line \tikz\draw[blue] (0,0) -- (3pt,5pt) -- (6pt,1pt) -- (9pt,6pt); tells how the price rose and fell.
+
+Shapes: \tikz\fill[red] (0,0) -- (6pt,0) -- (3pt,5pt) -- cycle; is a tent, \tikz\draw[blue] (0,0) -- (6pt,0) -- (3pt,5pt) -- cycle; an empty tent, \tikz\fill[red] (0,0) -- (12pt,0) -- (6pt,1.5pt) -- cycle; a low roof, \tikz\draw[red] (0,0) -- (3pt,5pt) -- (6pt,0); a peak, \tikz\fill[orange] (0,3pt) -- (3pt,6pt) -- (6pt,3pt) -- (3pt,0) -- cycle; a kite and \tikz\fill[blue] (0,0) -- (2pt,5pt) -- (8pt,5pt) -- (6pt,0) -- cycle; a slope.
+\end{document}

@@ -1,0 +1,39 @@
+H1: Saved boxes
+P: Ada Example
+H2: 1 Words
+P: You must never stop this drug. You never see it, and a2 + bi is a formula.
+  Formula alt=a squared plus b sub i
+P: A paragraph between the box and its figure.
+Sect
+  P: x = 1
+    Code: x = 1
+  P: y = 2
+    Code: y = 2
+  Caption: Figure 1: A piece of code.
+P: Another paragraph between. The last words.
+Sect
+  Caption: Table 1: A saved table.
+  Table
+    TR
+      TH: Bird
+      TH: Song
+    TR
+      TH: Robin
+      TD: loud
+Sect
+  Caption: Table 2: A fitted table.
+  Table
+    TR
+      TH: Bird
+      TH: Weight
+    TR
+      TH: Wren
+      TD: light
+Sect
+  Caption: Table 3: A fitted table with a strut.
+  Table
+    TR
+      TH [1x2]: Gull
+      TD: grey
+    TR
+      TD: white

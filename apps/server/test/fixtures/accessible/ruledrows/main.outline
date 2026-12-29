@@ -1,0 +1,50 @@
+H1: Lines between all rows
+P: Anna Miller
+P: May 2030
+H2: 1 Three mills
+P: Table 1 compares the mills. The oldest note on them is nucl-th/0407101. The set B ∈ ℶ is large, and the speed 
+  Link: 1
+  Link: nucl-th/0407101
+  Formula alt=capital B in beth
+  Formula alt=v open paren p close paren equals p squared plus 1, equation (1)
+Sect
+  Caption: Table 1: What the three mills of the town have.
+  Table
+    TR
+      TH: Part
+      TH: Upper mill
+      TH: Lower mill
+      TH: Sea mill
+    TR
+      TH: Millers
+      TD: Anna, Ben, Cora
+      TD: Dora, Emil
+      TD: Frida
+    TR
+      TH: Store for sacks
+      TD: 127 sacks each
+      TD: Loft: 25 sacks; cellar: 36 sacks
+      TD: 112 sacks in all
+    TR
+      TH: Wheels
+      TD: 4
+      TD: 6
+      TD: 4
+    TR
+      TH: Way to town
+      TD: 1.5 × 103 steps downhill
+        Formula alt=1.5 times 10 cubed
+      TD: 2.0 × 102 steps uphill
+        Formula alt=2.0 times 10 squared
+      TD: 3.0×102 steps by boat
+        Formula alt=3.0 times 10 squared
+    TR
+      TH: Bread
+      TD: –
+      TD: 5 loaves
+      TD: 3 loaves
+P: in the morning, and
+P: w(p) = p3 ˆ︁= π(p|q) ̸= ⊥ (2)
+  Formula alt=w open paren p close paren equals p cubed equals with hat above pi open paren p given q close paren is not equal to bottom, equation (2)
+P: in the evening. The largest is ln(28).
+  Formula alt=natural log open paren 2 to the 8 close paren

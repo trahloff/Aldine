@@ -1,0 +1,67 @@
+H1: LOUD BIRDS AND THEIR MAPS
+P: ADA EXAMPLE AND BOB SAMPLE
+P: To all birds
+P: Abstract. We listen to Z-graded birds.
+  Formula alt=blackboard capital Z
+Note: Date: November 14, 2023.
+  P: Date: November 14, 2023.
+Note: 2020 Mathematics Subject Classification. Primary 00A00; Secondary 00B00.
+  P: 2020 Mathematics Subject Classification. Primary 00A00; Secondary 00B00.
+Note: Key words and phrases. birds, songs.
+  P: Key words and phrases. birds, songs.
+Note: Funded by nobody.
+  P: Funded by nobody.
+H2: Contents
+TOC
+  TOCI
+    P: 1. Introduction 1
+      Link: 1. Introduction
+  TOCI
+    P: Outlook 1
+      Link: Outlook
+  TOCI
+    P: References 2
+      Link: References
+H2: 1. Introduction
+P: Theorem 1.1 (Song theorem). Let X be a bird. The following are equivalent:
+  Formula alt=capital X
+L
+  LI
+    Lbl: (i)
+    LBody
+      P: X sings;
+        Formula alt=capital X
+  LI
+    Lbl: (ii)
+    LBody
+      P: Hi(X, OX) = 0 for all i > 0.
+        Formula alt=capital H superscript i open paren capital X comma script capital O sub capital X close paren equals 0
+        Formula alt=i is greater than 0
+P: In particular, lim−→ ∼=n Xn HomC(X, Y)∨.
+  Formula alt=the direct limit over n of capital X sub n is isomorphic to Hom sub script capital C open paren capital X comma capital Y close paren dual
+P: Proof of ?? 1.1. (i)⇒(ii). We have − −−→ 0→ A f B ↠ C → 0 and thus i=0 i even a b c d □ (1.1) ∞∑︂ (︃ n i )︃ = 
+  Link: (i)
+  Formula alt=implies
+  Formula alt=0 to capital A arrow with f above capital B maps onto capital C to 0
+  Formula alt=the sum from i equals 0; i even to infinity of n choose i equals open paren a table of 2 rows; row 1: a, b; row 2: c, d; end table close paren to the minus 1 the product over p vertical bar n of open paren 1 minus the fraction 1 over p end fraction close paren. equation (1.1)
+P: Definition 1.2. A map ϕ : A ↪→ B with ker ϕ = {0} and A ⊊ B \ ⋃︁ i Ai is loud.
+  Formula alt=phi colon capital A embeds into capital B
+  Formula alt=ker phi equals open brace 0 close brace
+  Formula alt=capital A bar is a proper subset of capital B set minus the union over i of capital A sub i
+H3: Outlook.
+P: By (1.1) and [Exa20, Theorem 2], x2 if x ≥ 0, 0 otherwise. f(x) = {︄
+  Link: 1.1
+  Link: Exa20
+  Formula alt=f open paren x close paren equals open brace a table of 2 rows; row 1: x squared, if x is greater than or equal to 0; row 2: 0, otherwise.; end table
+H2: References
+L
+  LI
+    Lbl: [Exa20]
+    LBody
+      P: A. Example, On songs, Bird J. 3 (2020), 1.
+P: The name beside a formula may be words: [proof below] m ≤ 1 + n.
+  Formula alt=m is less than or equal to 1 plus n period [proof below]
+P: House of Birds, Kiel
+P: Email address: ada@example.org
+P: Wood of Birds
+P: Current address: At sea

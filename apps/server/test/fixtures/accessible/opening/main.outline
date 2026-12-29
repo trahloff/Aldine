@@ -1,0 +1,39 @@
+H1: How fast the corn is ground
+P: Ada Example 1,2
+P: Bo Sample 2,∗
+P: 1 University of Mills
+P: 2 Institute of Stones
+H2: Abstract
+P: The stones lose 10−8 of their weight a year, or 3+0.2 −0.1 kg.
+  Formula alt=superscript minus 8
+  Formula alt=with plus 0.2 above and minus 0.1 below
+P: Each turn takes 5−1 of a minute.
+  Formula alt=superscript minus 1
+Sect
+  Caption: Table 1: Two mills.
+  Table
+    TR
+      TH: Mill
+      TH: Weight
+    TR
+      TH: Prot
+        Formula alt=sub rot
+      TD: 0.59+0.15 −0.13
+        Formula alt=with plus 0.15 above and minus 0.13 below
+    TR
+      TH: Width
+      TD: 49 ± 5(∗)
+        Formula alt=plus or minus
+        Formula alt=superscript open paren star close paren
+H2: 1 Turns
+P: We see that a ≲ b, c ⇒ d, e ☆ f and g ↤ h.
+  Formula alt=a is less than or about b
+  Formula alt=c implies d
+  Formula alt=e star f
+  Formula alt=g maps from h
+Sect
+  Figure alt=Figure 1: no description by the author yet
+  Caption: Figure 1: The old mill at the river, seen from the bridge.
+Sect
+  Figure alt=Figure 2: no description by the author yet
+  Caption: Figure 2: The new mill at the river, seen from the road.

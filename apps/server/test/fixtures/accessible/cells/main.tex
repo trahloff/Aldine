@@ -1,0 +1,31 @@
+\documentclass{article}
+\usepackage{listings,xcolor}
+\lstset{frame=single,breaklines=true,keywordstyle=\color{blue}\bfseries}
+\title{Answers of the mill}
+\author{Ada Example}
+\date{}
+\begin{document}
+\maketitle
+\section{In the letters of the text}
+Each letter stands in a cell of its own, whatever its width.
+\begin{lstlisting}
+The miller is likely to fill the little mill, I think.
+WWW mmm lll iii: still 12 full mills (in all).
+\end{lstlisting}
+\begin{lstlisting}[language=C,numbers=left]
+if(a==b){ call(f_i, 12); }  // little skill
+\end{lstlisting}
+\section{In other letters}
+\begin{lstlisting}[basicstyle=\ttfamily\small,language=C]
+for (int i=0; i<10; i++) { fill(mill[i]); }
+\end{lstlisting}
+\begin{lstlisting}[basicstyle=\itshape\footnotesize,columns=flexible]
+fill it all, little miller
+\end{lstlisting}
+The text goes on after the code.
+\makeatletter\def\fnum@lstlisting{\lstlistingname~\thelstlisting}\long\def\@makecaption#1#2{\vskip4pt\hbox to\hsize{\hfil#1.\hskip.5em#2\hfil}\vskip4pt}\makeatother
+And one with a caption:
+\begin{lstlisting}[caption={A cart for the rye}]
+push(cart)
+\end{lstlisting}
+\end{document}

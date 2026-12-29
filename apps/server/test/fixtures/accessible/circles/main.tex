@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{tikz,xcolor,booktabs}
+\DeclareRobustCommand*\circled[1]{\tikz[baseline=(char.base)]{\node[shape=circle,draw,inner sep=1pt] (char) {#1};}}
+\newcommand*\badge[1]{\begin{tikzpicture}[baseline=(b.base)]\node[fill=orange!40,rounded corners,inner sep=2pt] (b) {\textsf{#1}};\end{tikzpicture}}
+\DeclareRobustCommand*\way{\tikz\draw (0,0) -- (0.3,0.2) -- (0.6,0);}
+\begin{document}
+\title{Three Steps to a Scarf}\author{Dora Hill}\date{}\maketitle
+\section{Steps}
+A scarf needs three steps: \circled{1} wash the wool, \circled{2} spin it, and \circled{3} knit until the wool is used up.
+A step marked with \badge{easy work} can be done by a child, one marked with \circled{$n$} takes $n$ days, so that $x_{\circled{3}} > 2$.
+
+\circled{4} At the end the scarf is washed again, and hung in the sun for a day.
+\begin{figure}[h]\centering
+\begin{tikzpicture}\node[draw] {Wool};\end{tikzpicture}
+\caption{Where a scarf begins. After \circled{2} there is yarn, and \way\ shows its way.}
+\end{figure}
+\begin{table}[h]\centering\caption{Days for each step.}
+\begin{tabular}{lcc}\toprule Step & Child & Woman\\\midrule
+\circled{1} Washing & 1 & 2\\ \circled{2} Spinning & 5 & 3\\\bottomrule\end{tabular}\end{table}
+\end{document}

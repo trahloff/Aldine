@@ -1,0 +1,11 @@
+% hyperref's \@part leads to the class's own, which finds the title behind it.
+\documentclass{book}
+\usepackage{hyperref}
+\begin{document}
+\part{The upper mills}
+\chapter{Wheels}Written on \today.
+\section{Of oak}They turn slowly.
+\chapter*{Weirs}They hold the water.
+\part*{The lower mills}
+\chapter{Stones}They grind rye.
+\end{document}

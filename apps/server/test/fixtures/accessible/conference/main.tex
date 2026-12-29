@@ -1,0 +1,26 @@
+\documentclass[10pt]{article}
+\usepackage[margin=2cm]{geometry}\usepackage{amsmath,amssymb,graphicx,booktabs,multirow,array,paralist,natbib,xcolor,colortbl,pifont,arydshln,makecell}\usepackage[inline]{enumitem}\usepackage{hyperref}
+\newcommand{\cmark}{\ding{51}}\newcommand{\xmark}{\ding{55}}
+\newcommand{\R}{\mathbb{R}}\DeclareMathOperator*{\argmin}{arg\,min}
+\begin{document}
+\twocolumn[
+\begin{center}{\Large\bfseries Loud Birds in Towns\par}\vskip 1em
+\textbf{Ada Example}\textsuperscript{1,*}\quad\textbf{Bob Sample}\textsuperscript{2}\\ \textsuperscript{1}House of Birds \textsuperscript{2}Wood of Birds\\ \texttt{ada@example.org}\end{center}\vskip 1em]
+\begin{abstract}We listen to birds in towns. The abstract is in the first column, and it has more than one line of text in it.\end{abstract}
+\section{Introduction}
+\textbf{Motivation.} Birds are loud. We contribute \begin{inparaenum}[(i)]\item a count, \item a song, and \item a map.\end{inparaenum} Also: \begin{enumerate*}[label=(\arabic*)]\item inline one \item inline two\end{enumerate*}.
+
+\noindent\textbf{Contributions.} They are \begin{compactitem}\item small, \item many.\end{compactitem}
+\begin{table*}[t]\centering\caption{A wide table with marks. Best in \textbf{bold}.}\resizebox{.8\textwidth}{!}{\begin{tabular}{@{}l|cc|cc@{}}\toprule & \multicolumn{2}{c|}{\textbf{Town}} & \multicolumn{2}{c}{\textbf{Wood}}\\\cmidrule(lr){2-3}\cmidrule(l){4-5} Method & Loud$\uparrow$ & Quiet$\downarrow$ & Loud$\uparrow$ & Quiet$\downarrow$\\\midrule Ear \citep{a} & 1.0$_{\pm 0.1}$ & \xmark & 2.0 & \cmark\\ Microphone & \underline{3.0} & \cmark & \textbf{4.0} & \cmark\\\hdashline \rowcolor{gray!10} \textbf{Ours} & \textbf{5.0} {\scriptsize\textcolor{green}{(+2.0)}} & \cmark & 6.0 & \cmark\\\bottomrule\end{tabular}}\end{table*}
+\subsection{Method}
+Let $f_\theta:\R^d\to\R$ and
+\begin{equation}\hat\theta = \argmin_{\theta\in\Theta} \frac1n\sum_{i=1}^n \ell\big(f_\theta(x_i),y_i\big) + \lambda\|\theta\|_2^2,\qquad \text{s.t. } \theta_j\ge 0\ \forall j.\end{equation}
+\begin{align*} \mathbb{E}\left[ X \mid Y \right] &= \int x\, p(x\mid y)\,\mathrm{d}x \\ &\overset{(a)}{\le} \max_{1\le i\le n} \left| x_i \right| \tag{$\star$} \end{align*}
+where (a) holds since $\nabla_\theta \mathcal{L} = 0$ and $\mathbf{W}^\top \mathbf{x} \in \{0,1\}^k$.
+\begin{figure}[b]\centering\begin{minipage}{.48\linewidth}\centering\includegraphics[width=\linewidth]{example-image-a}\caption{Left bird.}\end{minipage}\hfill\begin{minipage}{.48\linewidth}\centering\includegraphics[width=\linewidth]{example-image-b}\caption{Right bird.}\end{minipage}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=.45\linewidth]{example-image-a}\includegraphics[width=.45\linewidth]{example-image-b}\\ (a) Morning \hspace{2cm} (b) Evening\caption{Typed names of parts.}\end{figure}
+\paragraph{Setup} Without a dot, the head goes on into text.\footnote{Note one, with a formula $x^2$ and a \url{https://example.org}.}
+\begin{quote}\itshape A quoted passage about birds.\end{quote}
+\begin{thebibliography}{9}\bibitem[Example(2020)]{a} A. Example. On songs. \emph{Bird Journal}, 3:1, 2020.\end{thebibliography}
+\appendix\section{Proofs}\subsection{First proof}Text.
+\end{document}

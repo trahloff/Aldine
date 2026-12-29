@@ -1,0 +1,79 @@
+H1: Mühlen und Wind
+P: Dissertation
+P: Eine kleine Geschichte
+P: Anna Beispiel ∗
+  Reference
+P: Mai 2020
+P: Verlag am Bach
+Note: ∗ Dank an die Müller.
+  Lbl: ∗
+  P: Dank an die Müller.
+P: Für die Müller
+H2: Vorwort
+P: Die Mühle steht am Bach. Sie mahlt seit vielen Jahren das Korn der Bauern aus der Umgebung.
+H2: Inhaltsverzeichnis
+TOC
+  TOCI
+    P: Vorwort v
+  TOCI
+    P: I. Die Anfänge 1
+  TOCI
+    P: 1. Wasser 3
+  TOCI
+    P: 1.1. Kurzer Titel 3
+  TOCI
+    P: A. Quellen 5
+H2: Teil I. Die Anfänge
+H3: 1. Wasser
+P: Wer zuerst kommt, mahlt zuerst.
+P: Sprichwort
+P: Das Wasser treibt das Rad. Wie der Müller „Ein Rad dreht sich ‚immer‘ weiter“ sagte, geht es immer weiter.1 1 
+  Reference
+  Note: 1 Siehe auch das Vorwort.
+    Lbl: 1
+    P: Siehe auch das Vorwort.
+H4: Zur Lage
+P: Der Bach ist kurz und führt nur im Frühjahr genug Wasser für zwei Räder.
+Note: Zwei Räder!
+  P: Zwei Räder!
+H4: 1.1. Ein ziemlich langer Titel über die Räder und die Steine der Mühlen im Tal
+P: Wasser ist das Blut der Mühle, sagte der Müller, und Steine sind ihr Herz.
+L
+  LI
+    Lbl: Rad
+    LBody
+      P: Das drehende Teil.
+  LI
+    Lbl: Stein
+    LBody
+      P: Das mahlende Teil.
+L
+  LI
+    Lbl: Welle
+    LBody
+      P: Trägt das Rad.
+  LI
+    Lbl: Mühlstein
+    LBody
+      P: Mahlt das Korn.
+H5: Preise
+P: Ein Sack kostet drei Taler, zwei Säcke kosten fünf.
+H6: Rabatt
+P: Ab zehn Säcken.
+Sect
+  Caption: Tabelle 1.1.: Preise der Säcke
+  Table
+    TR
+      TH: Sorte
+      TH: Preis
+    TR
+      TH: Roggen
+      TD: 3
+    TR
+      TH: Weizen
+      TD: 4
+    TR
+      TH: Hafer
+      TD: 2
+H3: A. Quellen
+P: Die Quellen liegen im Archiv.

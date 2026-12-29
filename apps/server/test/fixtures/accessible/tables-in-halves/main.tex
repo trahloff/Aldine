@@ -1,0 +1,18 @@
+\documentclass{article}
+\usepackage{booktabs}
+\title{Tables in halves}\author{Otto Oar}\date{}
+\begin{document}\maketitle
+\section{Boats}
+\begin{table}[h]\centering\caption{Boats in two halves}
+\begin{tabular}{lc||lc}\toprule
+Boat & Speed & Boat & Speed \\ \midrule
+Barge & 1.2 & Raft & 2.0 \\
+Canoe & 3.4 & Punt & 1.9 \\ \bottomrule
+\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Two seasons, no halves}
+\begin{tabular}{lcc}\toprule
+Boat & Mean & Mean \\ \midrule
+Barge & 1.2 & 1.3 \\
+Canoe & 3.4 & 3.2 \\ \bottomrule
+\end{tabular}\end{table}
+\end{document}

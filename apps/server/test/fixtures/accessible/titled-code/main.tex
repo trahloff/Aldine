@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{amsmath,listings}
+\title{Code with formulas in its captions}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\section{Grinding}
+The mill counts its sacks with the lines below.
+\begin{lstlisting}[captionpos=b, caption={Function for counting $s_{\mathrm{rye}}$ of a mill}]
+def count(sacks):
+    return len(sacks)
+\end{lstlisting}
+Another one stands under its caption.
+\begin{lstlisting}[caption={Function for weighing $w^2$}]
+def weigh(sack):
+    return sack.weight
+\end{lstlisting}
+That is all.
+\end{document}

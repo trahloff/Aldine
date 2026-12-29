@@ -1,0 +1,32 @@
+\documentclass[a4paper,12pt,parskip=half,bibliography=totoc]{scrreprt}
+\usepackage[T1]{fontenc}\usepackage[ngerman]{babel}\usepackage{csquotes,scrlayer-scrpage,hyperref}
+\ihead{\headmark}\ohead{\pagemark}
+\titlehead{Universität am Fluss}\subject{Masterarbeit}\title{Die Mühlen am Fluss}\subtitle{Eine Zählung}\author{Anna Müller}\date{Mai 2020}\publishers{Betreuer: B. Bäcker}
+\begin{document}
+\maketitle
+\begin{abstract}
+Wir zählen die Mühlen.
+\end{abstract}
+\tableofcontents
+\addchap{Vorwörter}
+Dank an alle.
+\chapter{Einleitung}
+\dictum[Ein Müller]{Wasser läuft bergab.}
+Die Mühle dreht sich\footnote{Sofern Wasser da ist.}. Siehe \autoref{s:rad} und \enquote{alte} Mühlen.
+
+Ein zweiter Absatz.
+\section{Das Rad}\label{s:rad}
+\begin{labeling}{Breite}
+\item[Höhe] zwei Meter
+\item[Breite] ein Meter
+\end{labeling}
+\minisec{Holz}
+Eiche hält lange.
+\begin{table}\centering\caption{Zählung}\begin{tabular}{|l|r|}\hline Mühle & Zahl\\\hline A & 2\\\hline B & 3\\\hline\end{tabular}\end{table}
+\begin{figure}\begin{captionbeside}{Ein Rad}\rule{1cm}{1cm}\end{captionbeside}\end{figure}
+\begin{center}\Large\bfseries Danksagung\end{center}
+Dank auch an die Bäcker.
+\appendix
+\chapter{Listen}
+Mehr Eiche.
+\end{document}

@@ -1,0 +1,41 @@
+\documentclass{article}
+\usepackage{tikz,listings}
+% a class has the word in several languages
+\def\ackname{Acknowledgments.}
+\def\switchtogerman{\def\ackname{Danksagung.}}
+% and one takes the first heading before the page begins
+\newcommand{\firsttext}{}
+\newcommand{\firstsection}[1]{\renewcommand{\firsttext}{#1}}
+\newcommand{\startpage}{\section{\firsttext}}
+\begin{document}
+\firstsection{The lock}
+\startpage
+The barge carries grain up the river in spring. A keeper who opens both gates
+\[ \begin{tikzpicture}[baseline=0pt] \draw (0,0) rectangle (1,0.6); \node at (0.5,0.3) {$\phi$}; \draw (0.5,-0.4)--(0.5,0); \node[right] at (0.5,-0.2) {$A$}; \end{tikzpicture}
+ \ = \ \begin{tikzpicture}[baseline=0pt] \draw (0,0) rectangle (1,0.6); \node at (0.5,0.3) {$\psi$}; \draw (0.5,-0.4)--(0.5,0); \node[right] at (0.5,-0.2) {$B$}; \end{tikzpicture} \]
+finds the same water on either side.
+
+\paragraph{The gate that stuck}
+
+\begin{figure}[h]
+\begin{lstlisting}
+open the gate
+wait for the water
+read the gauge
+if it is low
+  close the gate
+  call the keeper
+if it is high
+  open the weir
+  wait again
+let the barge in
+close the gate
+\end{lstlisting}
+\caption{What the keeper does.}
+\end{figure}
+
+The hinge was full of sand, and the keeper had to dig it out by hand.
+
+\paragraph*{\ackname}
+We thank the keeper of the lock for the long evenings by the river.
+\end{document}

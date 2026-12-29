@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage{amsmath,tikz,tikz-cd}
+\newcommand{\wire}{\tikz[baseline=-.6ex]{\draw (0,0)--(.6,0); \fill (.3,0) circle (1.5pt);}}
+\newcommand{\by}[1]{\begin{tikzcd}[ampersand replacement=\&,cramped]{}\arrow[r,"#1"]\&{}\end{tikzcd}}
+\title{Drawings and what stands beside them}\author{Ada Example}
+\begin{document}\maketitle
+Scripts $x_{\wire}+y^{\wire}$, a set $\{\wire,1\}$, a fraction $\frac{\wire}{2}+\frac{3}{\wire}$.
+
+Cases $f=\begin{cases}\wire&1\\2&\text{else}\end{cases}$ and a matrix $\begin{pmatrix}\wire&Y=2\\4&\wire\end{pmatrix}$.
+\begin{align} \wire&=1\\ Y&=2\\ &\wire \end{align}
+\begin{equation}\wire\end{equation}
+\begin{equation}\begin{aligned}\wire&=A\\ B&=\wire\end{aligned}\end{equation}
+\begin{multline} a+\wire\\ +b\\ =\wire \end{multline}
+\[\wire\]
+\begin{equation}\begin{aligned}A&\by{f}B\\ Y&=2\end{aligned}\end{equation}
+$\begin{pmatrix}A\by{f}B&1\\2&3\end{pmatrix}$
+
+$g=\begin{cases}A\by{f}B&\text{if }x\\ 0&\text{else}\end{cases}$
+% !alt =
+In $c+\wire$ it is decoration.
+\end{document}

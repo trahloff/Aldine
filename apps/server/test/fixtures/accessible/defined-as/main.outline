@@ -1,0 +1,7 @@
+P: A mill is f(x) := x2, or g =: h, or c := d; a term is t ::= a | b. It is no map f : A → B, and the set M := {x
+  Formula alt=f open paren x close paren is defined as x squared
+  Formula alt=g defines h
+  Formula alt=c is defined as d
+  Formula alt=t is defined as a vertical bar b
+  Formula alt=f colon capital A to capital B
+  Formula alt=capital M is defined as open brace x such that x equals 1 close brace comma, capital N is defined as open brace y such that y is greater than 0 close brace

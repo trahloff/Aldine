@@ -176,6 +176,8 @@ jobs:
           load: true
           push: false
           cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/aldine-compiler:buildcache-compiler-linux-amd64
+      - name: The recording pdfTeX keeps within its arrays
+        run: apps/compiler/access/pdftex/record-fuzz.sh
       - name: Start the compiler with the user-facing compose file's sandbox
         run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml up -d compiler
       # As the app does: the project written into the shared volume as uid

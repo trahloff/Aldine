@@ -1,0 +1,15 @@
+% !TeX program = xelatex
+\documentclass{article}
+\usepackage{fontspec,graphicx,subcaption}
+\setmainfont{texgyrepagella-regular.otf}[BoldFont=texgyrepagella-bold.otf]
+\begin{document}
+\section{Two pictures}
+The words in a picture are its own.
+\begin{figure}[h]
+\centering
+\begin{subfigure}{.4\linewidth}\centering\includegraphics[width=.9\linewidth]{bars.eps}\caption{All}\end{subfigure}
+\begin{subfigure}{.4\linewidth}\centering\includegraphics{bars}\caption{First}\end{subfigure}
+\caption{Labels of two subjects.}
+\end{figure}
+The text goes on.
+\end{document}

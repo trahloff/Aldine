@@ -1,0 +1,32 @@
+\documentclass{article}
+\usepackage{array,caption}
+\let\cut\part
+\renewcommand{\part}{\partial}
+\renewcommand{\subsubsection}{\ensuremath{\S}}
+\newcommand{\up}[1]{$\vcenter{\hbox{#1}}$}
+\title{Names Used Twice}
+\author{Ada Example}
+\date{}
+\begin{document}
+\maketitle
+\section{The edge of a field}
+The edge $\part(n)$ is what the mower meets first. It is as long as $\part_x f + \part g(x)$ says,
+\[ \part\Omega = \part_1\Omega \cup \part_2\Omega, \]
+and nobody cuts it twice.
+
+\begin{tabular}{p{50mm}p{50mm}}
+\subsection{Left bank}
+Reeds grow on this side of the brook. &
+\subsection{Right bank}
+Nettles grow on the other side.
+\end{tabular}
+
+\begin{figure}[h]
+\centering
+\up{\begin{minipage}{40mm}\centering\rule{30mm}{10mm}\caption{The brook from above}\end{minipage}}
+\up{\begin{minipage}{40mm}\centering\rule{30mm}{10mm}\captionof{table}{The brook in numbers}\end{minipage}}
+\end{figure}
+
+\section{What is left}
+Hay is left, says \subsubsection\,4 of the book, and $\part$ stands for the edge again.
+\end{document}

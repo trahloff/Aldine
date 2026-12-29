@@ -1,0 +1,51 @@
+H1: 1 Blocks of a table
+P: The first rule stands below the first block, not below a head.
+Sect
+  Caption: Table 1: Speed and flour
+  Table
+    TR
+      TH [4x1]: Upper mill
+    TR
+      TH: Speed
+      TD: 0.5
+      TD: 1.0
+      TD: 1.5
+    TR
+      TH: Flour
+      TD: 44%
+      TD: 47%
+      TD: 49%
+    TR
+      TH [4x1]: Lower mill
+    TR
+      TH: Speed
+      TD: 1.0
+      TD: 2.0
+      TD: 3.0
+    TR
+      TH: Flour
+      TD: 54%
+      TD: 50%
+      TD: 48%
+Sect
+  Caption: Table 2: Speed and flour once more
+  Table
+    TR
+      TH [4x1]: Upper mill
+    TR
+      TH: Stone
+      TH: new
+      TH: old
+      TH: worn
+    TR
+      TH: granite
+      TD: 44%
+      TD: 47%
+      TD: 49%
+    TR
+      TH [4x1]: Lower mill
+    TR
+      TH: granite
+      TD: 54%
+      TD: 50%
+      TD: 48%

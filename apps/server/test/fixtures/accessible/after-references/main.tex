@@ -1,0 +1,11 @@
+% biblatex looks for options first, and begins its list without an environment. What follows on the same line of the source is no reference.
+\documentclass{article}
+\makeatletter
+\newcommand\references{\@ifnextchar[{}{\typed@references}}
+\newcommand\typed@references{\begingroup\section*{References}\list{[\arabic{enumi}]}{\usecounter{enumi}}\item A. Stein. Mills. 1990.\item B. Wehr. Weirs. 1991.\endlist\endgroup}
+\makeatother
+\begin{document}
+\section{Wheels}They turn.
+\begin{figure}[h]\centering A wheel.\caption{Of oak}\end{figure}
+\references\listoffigures
+\end{document}

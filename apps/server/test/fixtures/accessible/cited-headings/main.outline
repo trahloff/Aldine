@@ -1,0 +1,29 @@
+H1: Headings with citations
+P: Ada Example
+H2: 1 Birds
+P: Some words about birds in towns and in woods.
+H3: A comparison with Lark (2019) and Owl (2025):
+  Link: Lark (2019)
+  Link: Owl (2025)
+P: We provide complete details.
+H3: The open problem (Lark, 2019).
+  Link: Lark, 2019
+P: As was said before, it goes on in the text.
+H3: Results in towns (θ∗ = 7, ℓ = 1003)
+  Formula alt=theta star equals 7
+  Formula alt=ell equals 1003
+P: The birds are as loud as before.
+H3: A lemma about x2 and birds, well known.
+  Formula alt=x squared
+P: Lemma (loud birds). It is true.
+H3: A lemma of Owl (2025).
+  Link: Owl (2025)
+P: Lemma (quiet birds). It is true too.
+H2: References
+L
+  LI
+    LBody
+      P: A. Lark. Songs. 2019.
+  LI
+    LBody
+      P: B. Owl. Nights. 2025.

@@ -1,0 +1,21 @@
+H1: 1 Mills
+P: Condition 1. The wind blows.
+P: Condition 2. The corn is dry.
+H2: Condition 1.
+  Link: 1
+P: This holds in winter, as the miller knows, and in the spring.
+H2: Condition 2.
+  Link: 2
+P: This holds in summer.
+H2: Condition 2.
+  Link: 2
+P: By the law of f, no sacks are given to Ba or Bb. Therefore, w.p. 1, we have |{t ∈ B}| = 0 ≤ β2.
+  Formula alt=f
+  Formula alt=capital B sub a
+  Formula alt=capital B sub b
+  Formula alt=vertical bar open brace t in capital B close brace vertical bar equals 0 is less than or equal to beta squared
+H2: Section 1.
+  Link: 1
+P: This holds always.
+H2: Sails.
+P: They turn.

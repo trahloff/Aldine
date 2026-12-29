@@ -1,0 +1,160 @@
+P: Graphical Abstract
+P: Loud Birds in Towns ⋆
+  Reference
+P: Ada Example, Bob Sample
+Figure alt=Figure: no description by the author yet
+P: Highlights
+P: Loud Birds in Towns
+P: Ada Example, Bob Sample
+L
+  LI
+    Lbl: •
+    LBody
+      P: Birds are loud.
+  LI
+    Lbl: •
+    LBody
+      P: Towns are louder.
+H1: Loud Birds in Towns
+P: Ada Example a,1,∗, Bob Sample b
+  Reference
+P: a House of Birds, Kiel, Germany
+P: b Wood of Birds, Bonn, Germany
+P: ⋆ Funded by nobody. ∗ Corresponding author Email address: ada@example.org (Ada Example) 1 Now at sea.
+  Note: ⋆ Funded by nobody.
+    Lbl: ⋆
+    P: Funded by nobody.
+  Note: ∗ Corresponding author
+    Lbl: ∗
+    P: Corresponding author
+  Note: Email address: ada@example.org (Ada Example)
+    P: Email address: ada@example.org (Ada Example)
+  Note: 1 Now at sea.
+    Lbl: 1
+    P: Now at sea.
+H2: Abstract
+P: We listen to birds in towns. This takes two lines of text, so that there is a break somewhere in it, and then 
+P: Keywords: birds, songs
+P: 2020 MSC: 00A00
+H2: 1. Introduction
+P: With line numbers in the margin, this paragraph runs over some lines, as papers in review do, and every line h
+Sect
+  Caption: Table 1: Tabularx.
+  Table
+    TR
+      TH: Bird
+      TH: What it does
+      TH: n
+        Formula alt=n
+    TR
+      TH [3x1]: Small birds
+    TR
+      TH: Robin
+      TD: sings in the morning and in the evening, and when it is warm at night
+      TD: 3
+    TR
+      TH: Wren
+      TD: sings
+      TD: −4.5 ± 0.1
+        Formula alt=minus 4.5 plus or minus 0.1
+    TR
+      TH [3x1]: Large birds
+    TR
+      TH: Crow
+      TD: caws
+      TD: –
+Sect
+  Figure alt=Figure 1, part 1 of 2: no description by the author yet
+  Caption: (a) Morning
+  Figure alt=Figure 1, part 2 of 2: no description by the author yet
+  Caption: (b) Evening
+  Caption: Figure 1: Two times.
+Sect
+  Caption: Algorithm 1 Count the songs
+  L
+    LI
+      Lbl: Require:
+      LBody
+        P: n > 0
+          Formula alt=n is greater than 0
+    LI
+      Lbl: 1:
+      LBody
+        P: function Count(n)
+          Formula alt=n
+        L
+          LI
+            Lbl: 2:
+            LBody
+              P: k ← 0
+                Formula alt=k left arrow 0
+          LI
+            Lbl: 3:
+            LBody
+              P: while n > 0 do
+                Formula alt=n is greater than 0
+              L
+                LI
+                  Lbl: 4:
+                  LBody
+                    P: k ← k + 1 ▷ one more
+                      Formula alt=k left arrow k plus 1
+                      Formula alt=comment:
+          LI
+            Lbl: 5:
+            LBody
+              P: end while
+          LI
+            Lbl: 6:
+            LBody
+              P: return k
+                Formula alt=k
+    LI
+      Lbl: 7:
+      LBody
+        P: end function
+Sect
+  Caption: Table 2: Regression.
+  Table
+    TR
+      TH: 
+      TH: (1)
+      TH: (2)
+    TR
+      TH: 
+      TH: Loud
+      TH: Quiet
+    TR
+      TH [1x2]: Town
+      TD: 0.52***
+      TD: 0.31**
+    TR
+      TD: (0.10)
+      TD: (0.12)
+    TR
+      TH [1x2]: Wood
+      TD: 0.20
+      TD: 
+    TR
+      TD: (0.15)
+      TD: 
+    TR
+      TH: N
+        Formula alt=capital N
+      TD: 100
+      TD: 100
+    TR
+      TH: R2
+        Formula alt=capital R squared
+      TD: 0.4
+      TD: 0.3
+    TR
+      TD [3x1]: Standard errors in parentheses. *** p < 0.01, ** p < 0.05
+        Formula alt=p is less than 0.01
+        Formula alt=p is less than 0.05
+H2: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Example, On songs, Bird Journal 3 (2020) 1.

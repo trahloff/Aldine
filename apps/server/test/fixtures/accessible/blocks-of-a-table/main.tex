@@ -1,0 +1,29 @@
+\documentclass{article}
+\usepackage{booktabs}
+\begin{document}
+\section{Blocks of a table}
+The first rule stands below the first block, not below a head.
+\begin{table}
+\caption{Speed and flour}
+\begin{tabular}{lccc}
+\toprule
+\multicolumn{4}{l}{\textit{Upper mill}} \\
+Speed & 0.5 & 1.0 & 1.5 \\
+Flour & 44\% & 47\% & 49\% \\ \midrule
+\multicolumn{4}{l}{\textit{Lower mill}} \\
+Speed & 1.0 & 2.0 & 3.0 \\
+Flour & 54\% & 50\% & 48\% \\ \bottomrule
+\end{tabular}
+\end{table}
+\begin{table}
+\caption{Speed and flour once more}
+\begin{tabular}{lccc}
+\toprule
+\multicolumn{4}{l}{\textit{Upper mill}} \\
+Stone & new & old & worn \\ \midrule
+granite & 44\% & 47\% & 49\% \\ \midrule
+\multicolumn{4}{l}{\textit{Lower mill}} \\
+granite & 54\% & 50\% & 48\% \\ \bottomrule
+\end{tabular}
+\end{table}
+\end{document}

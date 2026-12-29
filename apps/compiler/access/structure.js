@@ -1,0 +1,167 @@
+/** Writes the elements into the PDF as its structure tree, with what PDF/UA-1 wants beside it. */
+const { Str, name, dict, textString, textOfString } = require('./pdf.js');
+const { piecesOf, textOf, wordsOf, isText, element, each } = require('./elements.js');
+
+/** Roles that are no standard ones of PDF 1.7, or are written as another. */
+const WRITTEN_AS = { Sect: 'Div', Title: 'H1' };
+const MAX_SOURCE = 1000;
+
+/** Characters in the name of a link. */
+const LONGEST_NAME = 200;
+
+/** What a link is called: its address, or its words. */
+function linkName(pdf, link, x) {
+  const uri = pdf.get(pdf.get(link.annotation.get('A'))?.get('URI'));
+  if (uri) return `Link to ${uri.bytes.toString('latin1')}`;
+  // of a formula or a drawing that holds a link only what the link lies on, in a drawing with the word before it, as nobody hears that
+  const holder = x.kids.find((k) => k.role === 'Formula' || k.role === 'Figure');
+  let own = '';
+  if (holder) {
+    const pieces = piecesOf(x).filter(isText);
+    const from = pieces.findIndex((p) => p.link === link);
+    own = wordsOf(pieces.filter((p) => p.link === link));
+    if (own && holder.role === 'Figure') own = (/(?:\p{L}+\.?|§+)\s*$/u.exec(wordsOf(pieces.slice(Math.max(0, from - 40), from)).concat(pieces[from].space ? ' ' : ''))?.[0] || '') + own;
+    if (!own && x.links.length > 1) return 'Link: target in this document';
+  }
+  const said = own || textOf(x);
+  // a caption in a list of figures may be a page long
+  return `Link: ${(said.length > LONGEST_NAME ? `${said.slice(0, LONGEST_NAME).replace(/\s+\S*$/, '')} …` : said) || 'target in this document'}`;
+}
+
+/** The rectangle around a figure on the page it begins on. */
+function boxOf(pdf, figure) {
+  const pieces = piecesOf(figure).filter((p) => p.stream?.page);
+  const page = pieces[0]?.stream.page;
+  if (!page) return null;
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  const hold = (x, y) => { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); };
+  for (const p of pieces) {
+    if (p.stream.page !== page) continue;
+    if (p.box) { hold(p.box[0], p.box[1]); hold(p.box[2], p.box[3]); }
+    if (p.x !== undefined && p.kind === 'G') { hold(p.px, p.py); hold(p.px2, p.py + p.size); }
+  }
+  const sheet = pdf.get(page.dict.get('MediaBox')).map((v) => pdf.get(v));
+  return box.every(Number.isFinite) ? box.map((v, i) => (i < 2 ? Math.max(v, sheet[i]) : Math.min(v, sheet[i]))) : sheet;
+}
+
+class StructureWriter {
+  constructor(pdf, pages) {
+    this.pdf = pdf;
+    this.pages = pages;
+    /** How many elements of each role were written. */
+    this.counts = {};
+    /** ParentTree entries of annotations: [key, element]. */
+    this.annotations = [];
+    this.notes = [];
+    pages.forEach((page, i) => {
+      page.elements = [];
+      page.dict.set('StructParents', i);
+      if (page.dict.has('Annots')) page.dict.set('Tabs', name('S'));
+    });
+    this.nextKey = pages.length;
+    this.formulas = 0;
+  }
+
+  /** Writes an element and those in it; null for one without content. */
+  element(x, parent) {
+    const { pdf } = this;
+    const ref = pdf.add(null);
+    const role = WRITTEN_AS[x.role] || x.role;
+    const kids = [];
+    for (const k of x.kids) {
+      if (!k.pieces) { const kid = this.element(k, ref); if (kid) kids.push(kid); continue; }
+      for (const { page, id } of k.marks || []) {
+        kids.push(dict({ Type: name('MCR'), Pg: page.ref, MCID: id }));
+        page.elements[id] = ref;
+      }
+    }
+    for (const link of x.links || []) if (!link.written) kids.push(this.annotation(link, x, ref));
+    if (!kids.length && role !== 'TD' && role !== 'TH') return null;
+    this.counts[role] = (this.counts[role] || 0) + 1;
+    const d = dict({ Type: name('StructElem'), S: name(role), P: parent, K: kids.length === 1 ? kids[0] : kids });
+    if (x.alt) d.set('Alt', textString(x.alt));
+    if (x.language) d.set('Lang', textString(x.language));
+    if (role === 'Note') {
+      const id = `note${String(this.notes.length + 1).padStart(5, '0')}`;
+      d.set('ID', textString(id));
+      this.notes.push([textString(id), ref]);
+    }
+    const attributes = this.attributes(x, role);
+    if (attributes.length) d.set('A', attributes.length === 1 ? attributes[0] : attributes);
+    if (x.mathml) this.formula(x, d);
+    x.written = { ref, dict: d };
+    pdf.set(ref, d);
+    return ref;
+  }
+
+  attributes(x, role) {
+    const out = [];
+    if (role === 'TH' || role === 'TD') {
+      const a = dict({
+        O: name('Table'), ColSpan: x.columns > 1 ? x.columns : undefined, RowSpan: x.rows > 1 ? x.rows : undefined,
+        Scope: role === 'TH' && x.scope ? name(x.scope) : undefined,
+      });
+      if (a.size > 1) out.push(a);
+    }
+    if (role === 'Table' && x.summary) out.push(dict({ O: name('Table'), Summary: textString(x.summary) }));
+    if (role === 'L') out.push(dict({ O: name('List'), ListNumbering: name(x.numbered ? 'Decimal' : 'Disc') }));
+    if (role === 'Figure') {
+      const box = boxOf(this.pdf, x);
+      if (box) out.push(dict({ O: name('Layout'), BBox: box, Placement: name(x.block ? 'Block' : 'Inline') }));
+    }
+    if (x.display) out.push(dict({ O: name('Layout'), Placement: name('Block') }));
+    return out;
+  }
+
+  formula(x, d) {
+    const file = this.pdf.addStream({ Type: name('EmbeddedFile'), Subtype: name('application/mathml+xml') }, Buffer.from(x.mathml));
+    const called = textString(`f${++this.formulas}.mml`);
+    d.set('AF', [this.pdf.add(dict({
+      Type: name('Filespec'), F: called, UF: called, AFRelationship: name('Supplement'), Desc: textString('MathML'), EF: dict({ F: file, UF: file }),
+    }))]);
+    if (x.tex) d.set('T', textString(x.tex.replace(/\s+/g, ' ').slice(0, MAX_SOURCE)));
+  }
+
+  /** A comment has its words, a field of a form is named by its hint; a link gets its address or its words. */
+  nameAnnotation(link, x) {
+    const { annotation } = link;
+    const has = (key) => { const v = this.pdf.get(annotation.get(key)); return v instanceof Str && !!textOfString(v).trim(); };
+    if (x.role === 'Form') { if (!has('TU')) annotation.set('TU', has('T') ? annotation.get('T') : textString('Field')); } else if (x.role !== 'Annot') annotation.set('Contents', textString(linkName(this.pdf, link, x)));
+    else if (!has('Contents')) annotation.set('Contents', textString(`${this.pdf.get(annotation.get('Subtype')).name} without words`));
+  }
+
+  annotation(link, x, ref) {
+    link.written = true;
+    const key = this.nextKey++;
+    link.annotation.set('StructParent', key);
+    this.nameAnnotation(link, x);
+    this.annotations.push([key, ref]);
+    return dict({ Type: name('OBJR'), Pg: link.page.ref, Obj: link.ref });
+  }
+
+  /** Writes the document: `doc` its elements, `links` its link annotations. */
+  document(doc, links) {
+    const { pdf } = this;
+    const root = pdf.add(null);
+    const top = pdf.add(null);
+    const kids = doc.map((x) => this.element(x, top)).filter(Boolean);
+    // links over nothing that was typeset as text
+    for (const link of links) if (!link.written) kids.push(this.element(element('Link', [], { links: [link] }), top));
+    each(doc, (x) => {
+      if (x.role !== 'Reference' || !x.written || !x.note.written) return;
+      x.written.dict.set('Ref', [x.note.written.ref]);
+      x.note.written.dict.set('Ref', [x.written.ref]);
+    });
+    pdf.set(top, dict({ Type: name('StructElem'), S: name('Document'), P: root, K: kids }));
+    const parents = this.pages.flatMap((page, i) => [i, pdf.add(Array.from(page.elements, (r) => r ?? null))]);
+    for (const [key, ref] of this.annotations) parents.push(key, ref);
+    pdf.set(root, dict({
+      Type: name('StructTreeRoot'), K: [top], ParentTree: pdf.add(dict({ Nums: parents })), ParentTreeNextKey: this.nextKey,
+      IDTree: this.notes.length ? pdf.add(dict({ Names: this.notes.flat() })) : undefined,
+    }));
+    pdf.root().set('StructTreeRoot', root);
+    pdf.root().set('MarkInfo', dict({ Marked: true }));
+  }
+}
+
+module.exports = { StructureWriter, boxOf };

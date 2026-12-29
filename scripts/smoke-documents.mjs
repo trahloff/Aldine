@@ -31,6 +31,24 @@ A document that needs nothing but pdf\LaTeX.
 \end{document}
 `;
 
+/** A heading, a formula and a table: what an accessible PDF has tags for. */
+export const accessibleMain = String.raw`\documentclass{article}
+\usepackage[english]{babel}
+\title{Sacks of rye}
+\author{A. Miller}
+\begin{document}
+\maketitle
+\section{Weights}
+A sack weighs $w = 12$ stones.
+
+\begin{tabular}{lr}
+Sack & Weight \\ \hline
+First & 12 \\
+Second & 11
+\end{tabular}
+\end{document}
+`;
+
 /**
  * Theorems that share a counter, declared both ways, under amsthm and thmtools
  * (apps/compiler/thmtools-sibling.sh). The log gets the numbers: a lemma after

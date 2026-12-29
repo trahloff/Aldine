@@ -11,11 +11,12 @@
 // share a counter typeset without an error, \cref names theorems and minted
 // colours code and memoize keeps a picture, in every engine; linguistics,
 // PSTricks, chess and English papers with a package for Japanese or Korean
-// typeset; no document reads, lists or writes another project's files
+// typeset; every engine makes an accessible PDF that looks like the ordinary
+// one; no document reads, lists or writes another project's files
 // (smoke-confinement.mjs), which needs a kernel with Landlock: SMOKE_CONFINEMENT=0 leaves that out.
 import fs from 'node:fs';
 import path from 'node:path';
-import { biblatexMain, biblatexRefs, plainMain, theoremsMain, THEOREM_NUMBERS, crefMain, CREF_BY_HAND, MISSING_CREF_NAME, mintedMain, MINTED_COLOURED, memoizeMain, linguisticsMain, pstricksMain, chessMain, eastAsianMains, UNRESOLVED_CITATION, pagesWritten, fetchWithTimeout } from './smoke-documents.mjs';
+import { accessibleMain, biblatexMain, biblatexRefs, plainMain, theoremsMain, THEOREM_NUMBERS, crefMain, CREF_BY_HAND, MISSING_CREF_NAME, mintedMain, MINTED_COLOURED, memoizeMain, linguisticsMain, pstricksMain, chessMain, eastAsianMains, UNRESOLVED_CITATION, pagesWritten, fetchWithTimeout } from './smoke-documents.mjs';
 import { attacks, ordinary, SECRETS, victimFiles } from './smoke-confinement.mjs';
 
 const COMPILER = (process.env.COMPILER_URL || 'http://compiler:4020').replace(/\/$/, '');
@@ -112,6 +113,29 @@ for (const engine of ['pdf', 'xelatex', 'lualatex']) {
 for (const [name, main, engine] of [['linguistics', linguisticsMain, 'pdf'], ['pstricks', pstricksMain, 'xelatex'], ['pstricks', pstricksMain, 'lualatex'], ['chess', chessMain, 'pdf'], ...Object.entries(eastAsianMains).map(([name, main]) => [name, main, 'pdf'])]) {
   const r = await typeset(`${name}-${engine}`, { 'main.tex': main }, engine);
   ok(`${name} (${engine}): ${r.pdf.length} bytes, ${r.result.durationMs} ms`);
+}
+
+// Accessible PDFs (apps/compiler/access/README.md): the recording pdfTeX is built with the image.
+// An image from before them reports no such field.
+if (health.accessible) {
+  if (Object.values(health.accessible).some((can) => can !== true)) fail(`/health: accessible PDFs are not available: ${JSON.stringify(health.accessible)}`);
+  for (const engine of Object.keys(health.accessible)) {
+    const projectDir = `compiler-smoke/accessible-${engine}`;
+    const abs = path.join(DATA_DIR, projectDir);
+    fs.rmSync(abs, { recursive: true, force: true });
+    fs.mkdirSync(abs, { recursive: true });
+    fs.writeFileSync(path.join(abs, 'main.tex'), accessibleMain);
+    const res = await fetchWithTimeout(`${COMPILER}/accessible`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ projectDir, rootFile: 'main.tex', engine }),
+    }, COMPILE_WAIT_MS);
+    const r = await res.json().catch(() => null);
+    if (!r?.ok || !r.report?.passed) fail(`accessible (${engine}): ${JSON.stringify({ status: res.status, ...r })}`);
+    const { headings, formulas, tables } = r.report.counts;
+    if (headings !== 2 || formulas !== 1 || tables !== 1) fail(`accessible (${engine}): tags missing: ${JSON.stringify(r.report.counts)}`);
+    ok(`accessible PDF (${engine}): ${r.report.pages.total} page(s) look like the original, nothing left to do`);
+  }
 }
 
 if (process.env.SMOKE_CONFINEMENT !== '0') {

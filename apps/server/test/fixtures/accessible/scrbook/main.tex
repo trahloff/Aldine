@@ -1,0 +1,48 @@
+\documentclass[paper=a4,twoside,12pt]{scrbook}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage[babel,german=quotes]{csquotes}
+\usepackage{scrlayer-scrpage,epigraph,lettrine,makeidx,longtable,booktabs}
+\clearpairofpagestyles\ohead{\headmark}\ofoot*{\pagemark}\automark[section]{chapter}
+\makeindex
+\subject{Dissertation}\title{Mühlen und Wind}\subtitle{Eine kleine Geschichte}\author{Anna Beispiel\thanks{Dank an die Müller.}}\date{Mai 2020}\publishers{Verlag am Bach}
+\dedication{Für die Müller}
+\begin{document}
+\frontmatter
+\maketitle
+\addchap{Vorwort}
+Die Mühle steht am Bach. Sie mahlt seit vielen Jahren das Korn der Bauern aus der Umgebung.
+\tableofcontents
+\mainmatter
+\part{Die Anfänge}
+\chapter{Wasser}
+\epigraph{Wer zuerst kommt, mahlt zuerst.}{\textsc{Sprichwort}}
+\lettrine{D}{as} Wasser treibt das Rad.\index{Rad} Wie der Müller \enquote{Ein Rad dreht sich \enquote{immer} weiter} sagte, geht es immer weiter.\footnote{Siehe auch das Vorwort.}
+\minisec{Zur Lage}
+Der Bach ist kurz und führt nur im Frühjahr genug Wasser für zwei Räder.\marginpar{Zwei Räder!}
+\section[Kurzer Titel]{Ein ziemlich langer Titel über die Räder und die Steine der Mühlen im Tal}
+\begin{quote}
+Wasser ist das Blut der Mühle, sagte der Müller, und Steine sind ihr Herz.
+\end{quote}
+\begin{description}
+\item[Rad] Das drehende Teil.\index{Rad!Holz}
+\item[Stein] Das mahlende Teil.\index{Stein}
+\end{description}
+\begin{labeling}{Mühlstein}
+\item[Welle] Trägt das Rad.
+\item[Mühlstein] Mahlt das Korn.
+\end{labeling}
+\paragraph{Preise} Ein Sack kostet drei Taler, zwei Säcke kosten fünf.
+\subparagraph{Rabatt} Ab zehn Säcken.
+\begin{longtable}{lr}
+\caption{Preise der Säcke}\\ \toprule Sorte & Preis \\ \midrule \endfirsthead
+\toprule Sorte & Preis \\ \midrule \endhead
+\bottomrule \endfoot
+Roggen & 3 \\ Weizen & 4 \\ Hafer & 2 \\
+\end{longtable}
+\appendix
+\chapter{Quellen}
+Die Quellen liegen im Archiv.
+\backmatter
+\printindex
+\end{document}

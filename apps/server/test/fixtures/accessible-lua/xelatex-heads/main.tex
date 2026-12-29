@@ -1,0 +1,38 @@
+\documentclass{article}
+\usepackage{makecell}
+\begin{document}
+\begin{table}[h]
+\caption{Mills.}
+\begin{tabular}{lll}
+\cline{1-3}
+\multicolumn{1}{|l|}{Mill} & \multicolumn{1}{l|}{ Wind}  & \multicolumn{1}{l|}{ \thead{ Water} } \\ \cline{1-3}
+\multicolumn{1}{|l|}{Upper} & \multicolumn{1}{l|}{N/A} & \multicolumn{1}{l|}{25.7} \\ \cline{1-3}
+\multicolumn{1}{|l|}{Lower} & \multicolumn{1}{l|}{12.5} & \multicolumn{1}{l|}{16.4} \\ \cline{1-3}
+\end{tabular}
+\end{table}
+A line under some of the columns only:
+\begin{table}[h]
+\caption{Loads.}
+\begin{tabular}{lrr}
+\cline{1-3}
+Day & Wind & Water\\ \cline{1-3}
+Monday & 12 & 13\\ \cline{2-3}
+Tuesday & 14 & 15\\ \cline{3-3}
+Friday & 16 & 17\\ \cline{1-3}
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\caption{Times.}
+\footnotesize
+\begin{tabular}{lccc}
+\hline
+\textbf{Stage} & \textbf{Time (min)} & \textbf{Count} & \textbf{Success (\%)} \\
+\hline
+Grinding by stones & 0.29 & 1.00 & 100.00 \\
+Sifting & 10.96 & 10.24 & 92.58 \\
+\hline
+All of it & 15.70 & -- & -- \\
+\hline
+\end{tabular}
+\end{table}
+\end{document}

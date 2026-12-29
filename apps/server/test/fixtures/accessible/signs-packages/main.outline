@@ -1,0 +1,28 @@
+H1: Signs of packages
+P: Ada Example 1,✉,☯ orcid google scholar
+P: ☯ These authors contributed equally.
+H2: 1 Mills
+Table
+  TR
+    TH: Mill
+    TH: Wind
+    TH: Water
+    TH: Steam
+  TR
+    TH: Old
+    TD: 
+      Figure alt=check mark
+    TD: 
+      Figure alt=cross
+    TD: ✓
+  TR
+    TH: New
+    TD: 
+      Figure alt=cross
+    TD: 
+      Figure alt=check mark
+    TD: ✗
+P: The miller is glad.
+  Figure alt=smile
+H2: Appendices
+P: One ell is long.

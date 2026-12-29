@@ -1,0 +1,55 @@
+H1: Headings near floats
+P: Otto Oar
+H2: I. LOADING
+P: The boat is loaded in the morning, and the crew counts the sacks.
+Sect
+  Caption: Algorithm 1 Loading a boat
+  L
+    LI
+      Lbl: 1:
+      LBody
+        P: take a sack
+    LI
+      Lbl: 2:
+      LBody
+        P: weigh it
+    LI
+      Lbl: 3:
+      LBody
+        P: carry it to the boat
+    LI
+      Lbl: 4:
+      LBody
+        P: put it down
+    LI
+      Lbl: 5:
+      LBody
+        P: write a line
+    LI
+      Lbl: 6:
+      LBody
+        P: go back
+    LI
+      Lbl: 7:
+      LBody
+        P: look at the river
+    LI
+      Lbl: 8:
+      LBody
+        P: take the next one
+    LI
+      Lbl: 9:
+      LBody
+        P: count again
+    LI
+      Lbl: 10:
+      LBody
+        P: close the hatch
+    LI
+      Lbl: 11:
+      LBody
+        P: ring the bell
+H3: 1) Order of the Sacks:
+P: The heavy sacks go to the bottom, and the light ones on top of them.
+H4: a) Who Counts:
+P: The mate counts them, and the keeper writes them down.

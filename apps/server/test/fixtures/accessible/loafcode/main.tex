@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{amsmath,booktabs,multirow,listings}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,frame=single}
+\title{Ferries by hand}\author{Otto Oar}\date{}
+\begin{document}\maketitle
+\section{How to row}
+\paragraph{Before.} Have a boat.
+\paragraph{Untie.}
+\begin{lstlisting}[language=bash]
+cd <boat>
+./untie     # finds the knot
+\end{lstlisting}
+
+The boat floats, and so do $1, 2, ..., n$. The mark is $\mathtt{SHA256}(n)\,\|\,\mathtt{diff}_n$.
+\paragraph{Row.}
+\begin{verbatim}
+row --slowly
+\end{verbatim}
+\end{document}

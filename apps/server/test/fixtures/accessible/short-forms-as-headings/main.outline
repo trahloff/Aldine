@@ -1,0 +1,26 @@
+H1: Short forms as headings
+P: Otto Oar
+P: A Mill
+P: Norway
+H2: Abstract
+P: Three ways to measure a mill.
+H2: 1 Measures
+P: What we measure is told in the parts below.
+H3: 1.1 Flow over the Wheel (FOW)
+  Link: Flow over the Wheel (FOW)
+P: It tells how much water runs over the wheel.
+H4: 1.1.1 Water.
+P: Water is measured in the brook.
+H4: 1.1.2 Grinding Rate per Day (GRD).
+  Link: Grinding Rate per Day (GRD)
+P: GRD counts the sacks that leave the mill in a day, and it goes on for more than one line, so that the letters 
+  Link: GRD
+H5: FOW.
+  Link: FOW
+P: FOW is measured once a year.
+  Link: FOW
+H4: 1.1.3 Millstone.
+P: Millstone tells how worn the stone is.
+H4: 1.1.4 The GRD of a week.
+  Link: GRD
+P: It is seven times as much.

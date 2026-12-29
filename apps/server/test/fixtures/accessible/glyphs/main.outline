@@ -1,0 +1,6 @@
+H1: A figure with a character its font does not have
+P: Ada Example
+Sect
+  Figure alt=The axis of a plot.
+  Caption: Figure 1: An axis.
+P: Words below it.

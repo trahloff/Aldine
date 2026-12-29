@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{tikz}
+\begin{document}
+\section{Mills}
+Two mills stand by the river, and the drawing has their sets.
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node[draw] (a) at (0,0) {Rye};
+\node[draw] (b) at (5,0) {Oats};
+\node[font=\footnotesize] at (3.6,-1) {$S_2=\{q,r\}$};
+\node[font=\footnotesize] at (2.6,-1.35) {$\{p\}\subseteq X_1=\{p,q\}$};
+\draw (a) -- node[above] {$\sim$1.08 s} (b);
+\node at (0,1.2) {Wheat $\sim$2 times faster};
+\node at (6,1.2) {5$\sim$7 days};
+\node[align=center] at (3,2) {the weight $w$\\of a sack};
+\end{tikzpicture}
+\caption{The mills and their sets.}
+\end{figure}
+\end{document}

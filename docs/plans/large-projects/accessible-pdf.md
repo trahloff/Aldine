@@ -27,6 +27,22 @@ A figure the author never described is reported to the author. A description is
 never made up. 100 papers are kept away from the people building it. Blind and
 low-vision readers have to test the result; no checker replaces that.
 
+## First result
+
+December 2026: twelve arXiv papers of 2026 that had not been used to build it,
+each read whole. One misleading place anywhere, in a formula, a table, a note
+or a label, counts against the whole paper.
+
+| | |
+|---|---|
+| Papers without a misleading place | 5 of 12 |
+| Formulas with a misleading word | 46 of 6,080 |
+| Papers that pass the automatic check | 9 of 12 |
+
+The automatic check passed four papers with faults, so its number alone says too
+little. What is left is mostly signs that mean something else in one paper than in
+most, and tables whose form does not tell what is a header. The goal is 95 of 100.
+
 ## Known so far
 
 - **veraPDF alone proves little.** Of 30 copies of a good test paper, each
@@ -37,12 +53,44 @@ low-vision readers have to test the result; no checker replaces that.
 - **Switching on LaTeX's own tagging changes the pages** (first results, TeX
   Live 2026): `\DocumentMetadata` replaces the code for lists, headings,
   floats and the contents page. No paper of 26 tried kept all its pages.
-- **Two routes that leave the page alone work on first papers:** marking a
-  second, invisible copy typeset by LuaLaTeX and carrying the tags over to the
-  original PDF; and a pdfTeX that records what each piece is while it typesets,
-  with a separate program writing the tags. They are being compared.
-- pdf.js ignores `ActualText` and drops soft hyphens. Chromium's PDF viewer
+- **Two routes that leave the page alone work, and both are used:** a pdfTeX
+  that records what each piece is while it typesets, for pdfLaTeX; a second,
+  marked copy typeset by LuaLaTeX, for LuaLaTeX and XeLaTeX. Both give the same
+  record, and one program writes the tags.
+- pdf.js ignores `ActualText` and drops soft hyphens, and then its search does not
+  find the word: a hyphen that TeX put in is an artifact that stays "-". Chromium's PDF viewer
   passes on only headings, links, pictures and paragraphs.
+
+## What people see
+
+Built, experimental and off: **Download accessible PDF…** and its dialog
+([ACCESSIBLE_PDF.md](../../ACCESSIBLE_PDF.md)). `apps/server/src/accessible.ts`
+makes the copy and checks the compiler's report,
+`apps/web/src/components/AccessibleDialog.tsx` shows it, and
+`apps/web/src/access/describe.ts` plans the edits to the source. Every run
+makes the web page too; **Download web page** stands beside **Download PDF**.
+
+- **What is written into the source must typeset without Aldine.** Tried with
+  pdfLaTeX, LuaLaTeX and XeLaTeX on TeX Live 2023 and 2026:
+  - `\includegraphics[alt={}]` works on both. The key `artifact` stops TeX Live
+    2023, so decoration is an empty `alt`. LaTeX's own tagging warns at that
+    one and uses the file name.
+  - `\begin{tikzpicture}[alt/.try={…}]` works on both, and LaTeX's own tagging
+    takes it (2026). Without that tagging, plain `alt={…}` stops.
+  - The TikZ library `overlay-beamer-styles` has an `alt` of its own, at which
+    `alt/.try` stops too, and the old `graphics` package stops at any option.
+    The server looks for both (`avoidIn`), and the description then goes into
+    a comment.
+  - `graphicx` of June 2021 stops at `alt`.
+- **`% !alt = …`** above a line is for all other pictures. LaTeX has nothing
+  for them yet.
+- **Tried with real papers** in a browser, on two cores: four papers and a
+  thesis, 6 to 109 pages with 6 to 56 pictures. One run, web page included,
+  took 14 to 27 seconds, and adding a description 0.3 seconds. After every
+  picture had words, the four papers had nothing open; the thesis still had
+  two tables without a header row and a title page without `\title`.
+- **Open:** a test of the dialog with people who use a screen reader; the same
+  report as a tool for assistants.
 
 ## Constraints
 
@@ -51,3 +99,27 @@ low-vision readers have to test the result; no checker replaces that.
   (`apps/compiler/pdfcheck.js`).
 - Aldine runs no model of its own. A person's assistant may suggest a figure
   description; the author approves it.
+
+## The compiler side
+
+`POST /accessible` in `apps/compiler/access`; its README has the interface, the
+report and the record format.
+
+- The stock engine makes every ordinary PDF. `aldine-pdftex` lies beside it in
+  the image and runs only for an accessible one. It is built from TeX Live's
+  source with the change file in `access/pdftex`.
+- The writer runs in its own process, confined like a typeset, with limits on
+  memory and time.
+- The finished PDF is compared with the original page by page. If a page
+  differs beyond a stand-in font, there is no download.
+- The size a paper may have is set by the writer's memory, and that by its
+  letters. As an object each they took some 600 bytes, and 747 full pages were
+  the most in 1.5 GB. In columns (`access/letters.js`) 1246 go in; of 1500 the
+  PDF is made and the web page is not. What is left is the pieces of text as
+  the PDF has them (`Str`, a Buffer for every three letters or so) and the
+  lists that hold the letters. Longer books also need more than the 300 s.
+- Each kind of fault found so far has a small made-up paper in
+  `apps/server/test/fixtures/accessible`.
+
+**Open:** a test on an arm64 machine; under emulation it builds and works. A figure that uses a character its font does not have cannot
+pass PDF/UA; the author is told.

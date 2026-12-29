@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{ifpdf}
+% as tlp: a class asks which engine writes PDF itself
+\ifpdf\pdfpagewidth=\the\paperwidth\else\def\engine{one that does not}\fi
+% as lipics: whether there is a title, and the size of the page
+\makeatletter
+\def\@maketitle{\if!\@title!No title\else{\LARGE\@title\par}\fi{\@author\par}}
+\AtBeginDocument{\dimen0=\pdfpagewidth \edef\wide{\ifdim\dimen0>0pt has a width\else has no width\fi}}
+\makeatother
+\title{Engines in the mill}
+\author{Nora Field}
+\begin{document}
+\maketitle
+This is \engine. The page \wide.
+\section{Wheels}
+They turn.
+\end{document}

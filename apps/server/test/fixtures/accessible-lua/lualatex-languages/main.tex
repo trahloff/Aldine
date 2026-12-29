@@ -1,0 +1,16 @@
+% !TeX program = lualatex
+\documentclass{article}
+\usepackage{fontspec}
+\setmainfont{texgyrepagella-regular.otf}[ItalicFont=texgyrepagella-italic.otf]
+\usepackage[ngerman,french,english]{babel}
+\begin{document}
+\section{Mills}
+The millers said \foreignlanguage{ngerman}{Glück zu} to each other, and
+\foreignlanguage{french}{bonne route} to the carter who brought the corn.
+
+\selectlanguage{ngerman}
+Die Mühle stand am Bach.
+\selectlanguage{english}
+
+It stood there for 300 years.
+\end{document}

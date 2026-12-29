@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,accents}
+\newcommand{\nm}[1]{\underaccent{\tilde}{#1}}
+\newcommand{\nam}[1]{\oalign{$#1$\crcr\hidewidth$\scriptscriptstyle\sim$\hidewidth}}
+\def\mathunderaccent#1{\let\theaccent#1\mathpalette\putaccentunder}
+\def\putaccentunder#1#2{\oalign{$#1#2$\crcr\hidewidth \vbox to.2ex{\hbox{$#1\theaccent{}$}\vss}\hidewidth}}
+\def\name#1{\mathunderaccent\tilde{#1}}
+\begin{document}
+The names of mills are $\nm{q}$ and $\nm{Q}_\alpha\le \nm{q}_\beta$, or $\nam{q}\le\nam{Q}$, or
+$p\Vdash\name{q}_\alpha\le\name{Q}$, and two lines are $\substack{a\\ b}$.
+\end{document}

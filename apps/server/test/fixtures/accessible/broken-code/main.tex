@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{fvextra,listings,amssymb}
+\begin{document}
+\section{Orders}
+\begin{Verbatim}[breaklines=true,breakanywhere=true]
+You are the head miller and you tell everybody in the mill what to do next, so listen to all that the "farmer" says.
+Count the sacks.
+\end{Verbatim}
+Text between.
+\begin{lstlisting}[breaklines=true,postbreak=\mbox{$\hookrightarrow$\space},basicstyle=\ttfamily]
+grind(rye, oats, wheat, barley, millet, until="evening", wind="north", stones=[1, 2, 3])
+rest()
+\end{lstlisting}
+\end{document}

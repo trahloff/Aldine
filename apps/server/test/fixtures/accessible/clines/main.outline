@@ -1,0 +1,175 @@
+Sect
+  Caption: Table 1: Notations
+  Table
+    TR
+      TH: Notation
+      TH: Meaning
+      TH: 
+      TH: 
+      TH: 
+    TR
+      TH: x(t)
+        Formula alt=x open paren t close paren
+      TD: Place of the mill
+      TD: 
+      TD: 
+      TD: 
+    TR
+      TH: y(t)
+        Formula alt=y open paren t close paren
+      TD: Speed of the wind
+      TD: 
+      TD: 
+      TD: 
+    TR
+      TH: z(t)
+        Formula alt=z open paren t close paren
+      TD: Weight of the stone
+      TD: 
+      TD: 
+      TD: 
+Sect
+  Caption: Table 2: Chances
+  Table
+    TR
+      TH: Zi \ Zj
+        Formula alt=capital Z sub i
+        Formula alt=capital Z sub j
+      TH: 0
+      TH: 1
+      TH: 2
+      TH: 
+    TR
+      TH: 0
+      TD: pr − qs
+        Formula alt=p r minus q s
+      TD: ps + qs
+        Formula alt=p s plus q s
+      TD: p(1 − r − s)
+        Formula alt=p open paren 1 minus r minus s close paren
+      TD: p
+        Formula alt=p
+    TR
+      TH: 1
+      TD: qr + qs
+        Formula alt=q r plus q s
+      TD: gqs
+        Formula alt=g q s
+      TD: q(1 − r − s)
+        Formula alt=q open paren 1 minus r minus s close paren
+      TD: q
+        Formula alt=q
+    TR
+      TH: 2
+      TD: (1 − p − q)r
+        Formula alt=open paren 1 minus p minus q close paren r
+      TD: (1 − p − q)s
+        Formula alt=open paren 1 minus p minus q close paren s
+      TD: (1 − r − s)
+        Formula alt=open paren 1 minus r minus s close paren
+      TD: 1 − p − q
+        Formula alt=1 minus p minus q
+    TR
+      TD: 
+      TD: r
+        Formula alt=r
+      TD: s
+        Formula alt=s
+      TD: 1 − r − s
+        Formula alt=1 minus r minus s
+      TD: 1
+Sect
+  Caption: Table 3: Mills
+  Table
+    TR
+      TH: Wind
+      TH: Stone
+      TH: Flour
+    TR
+      TH [1x2]: 16 mills
+      TD: soft
+      TD: 9.3
+    TR
+      TD: hard
+      TD: 9.4
+    TR
+      TH [1x2]: 32 mills
+      TD: soft
+      TD: 7.3
+    TR
+      TD: hard
+      TD: 7.4
+Sect
+  Caption: Table 4: Groups
+  Table
+    TR
+      TH: 
+      TH [2x1]: Winter
+      TH [2x1]: Summer
+    TR
+      TH: Mill
+      TH: Flour
+      TH: Bran
+      TH: Flour
+      TH: Bran
+    TR
+      TH: North
+      TD: 1
+      TD: 2
+      TD: 3
+      TD: 4
+    TR
+      TH: South
+      TD: 5
+      TD: 6
+      TD: 7
+      TD: 8
+Sect
+  Caption: Table 5: Two lines
+  Table
+    TR
+      TH: 
+      TH: Winter
+      TH: Summer
+    TR
+      TH: Mill
+      TH: Flour
+      TH: Bran
+    TR
+      TH: North
+      TD: 1
+      TD: 2
+    TR
+      TH: South
+      TD: 5
+      TD: 6
+P: Two seasons in one table, with a line below every row:
+Table
+  TR
+    TH [3x1]: Spring
+  TR
+    TH: 
+    TH: Nests found
+    TH: Nests kept
+  TR
+    TH: Day 1
+    TD: 16
+    TD: 13
+  TR
+    TH: Day 2
+    TD: 15
+    TD: 12
+  TR
+    TH [3x1]: Autumn
+  TR
+    TH: 
+    TH: Nests found
+    TH: Nests kept
+  TR
+    TH: Day 1
+    TD: 9
+    TD: 8
+  TR
+    TH: Day 2
+    TD: 7
+    TD: 7

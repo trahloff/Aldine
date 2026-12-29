@@ -1,0 +1,29 @@
+\documentclass{article}
+\usepackage{tikz}
+\usetikzlibrary{tikzmark}
+\newcommand{\flow}[2]{\begin{tikzpicture}[remember picture, overlay, thick]\draw[->] (pic cs:#1) -- (pic cs:#2);\end{tikzpicture}}
+\newcommand{\flows}{\flow{a}{b}\flow{b}{c}}
+\begin{document}
+\section{Mills}
+\begin{figure}[h]
+\tikzmark{a}Grain is weighed.\par\bigskip
+\tikzmark{b}Grain is ground.\par\bigskip
+\tikzmark{c}Flour is sold.
+\flow{a}{b}
+\flow{b}{c}
+\flows
+\caption{How grain becomes bread.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}\draw (0,0) circle (3mm);\end{tikzpicture}
+\begin{tikzpicture}\draw (0,0) rectangle (6mm,6mm);\end{tikzpicture}
+\caption{Two shapes.}
+\end{figure}
+\DeclareRobustCommand{\sq}[1]{\tikz[baseline=0]{\fill[#1] (0,0) rectangle (6pt,6pt);}}
+\begin{figure}[h]
+\tikzmark{d}Rye \sq{red} is weighed.\par\bigskip
+\tikzmark{e}Oats \sq{blue} are ground.
+\flow{d}{e}
+\caption{What the carts bring: rye \sq{red}, oats \sq{blue}.}
+\end{figure}
+\end{document}

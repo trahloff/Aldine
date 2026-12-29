@@ -1,0 +1,40 @@
+H1: Crosses in cells
+P: Otto Oar
+H2: 1 Boats
+Sect
+  Caption: Table 1: What the boats have
+  Table
+    TR
+      TH: Boat
+      TH: Oars
+      TH: Sail
+      TH: Size
+      TH: Law
+    TR
+      TH: Barge
+      TD: ✓
+        Formula alt=check mark
+      TD: ×
+        Formula alt=cross
+      TD: 3 × 4
+        Formula alt=3 times 4
+      TD: a × b
+        Formula alt=a times b
+    TR
+      TH: Canoe
+      TD: ×
+        Formula alt=cross
+      TD: ✓
+        Formula alt=check mark
+      TD: 2×
+        Formula alt=2 times
+      TD: ◦
+        Formula alt=circle
+P: The sign × means that a boat has none, a check mark (✓) that it has. With a sail it is 3 × faster, or n × m as
+  Formula alt=cross
+  Formula alt=check mark
+  Formula alt=times
+  Formula alt=n
+  Formula alt=times
+  Formula alt=m
+  Formula alt=cross

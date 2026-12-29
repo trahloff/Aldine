@@ -213,6 +213,47 @@ function runEnv(dir) {
   return { HOME: path.join(dir, 'home'), TEXMFHOME: process.env.TEXMFHOME || path.join(HOME, 'texmf'), TMPDIR: tmp, TMP: tmp, TEMP: tmp };
 }
 
+const varDirOf = (outAbs) => path.join(outAbs, `.texmf-var-${path.basename(tex.root) || 'tex'}`);
+
+/** A larger font cache is not carried. */
+const CARRY_FILES = 20_000;
+const CARRY_BYTES = 512 * 1024 * 1024;
+
+/**
+ * Copies what the font cache at `fromOut` has and the one at `toOut` lacks,
+ * between output directories of one project and its throwaway copies: a cache
+ * is code to LuaTeX, so no other project may get it. Links stay behind, and
+ * another typeset may be reading or filling either one.
+ */
+function carryFonts(fromOut, toOut) {
+  if (!status().available) return;
+  const files = [];
+  let bytes = 0;
+  const walk = (rel) => {
+    for (const e of fs.readdirSync(path.join(varDirOf(fromOut), rel), { withFileTypes: true })) {
+      const at = path.join(rel, e.name);
+      if (e.isDirectory() && !e.name.startsWith('seed.')) walk(at);
+      else if (e.isFile() && !e.name.endsWith('.carried')) {
+        files.push(at);
+        bytes += fs.lstatSync(path.join(varDirOf(fromOut), at)).size;
+        if (files.length > CARRY_FILES || bytes > CARRY_BYTES) throw new Error('too large');
+      }
+    }
+  };
+  // without it the only cost is the time to build one
+  try {
+    walk('');
+    for (const f of files) {
+      const to = path.join(varDirOf(toOut), f);
+      if (fs.lstatSync(to, { throwIfNoEntry: false })) continue;
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      const part = `${to}.${process.pid}.carried`;
+      fs.copyFileSync(path.join(varDirOf(fromOut), f), part, fs.constants.COPYFILE_EXCL);
+      fs.renameSync(part, to);
+    }
+  } catch { /* none there, or it is gone */ }
+}
+
 /**
  * TEXMFVAR for a project: LuaLaTeX's font cache and generated bitmap fonts,
  * kept in the project's output directory so that the next run finds them.
@@ -221,7 +262,7 @@ function runEnv(dir) {
  */
 function texmfVar(outAbs, lua) {
   if (!status().available) return {};
-  const dir = path.join(outAbs, `.texmf-var-${path.basename(tex.root) || 'tex'}`);
+  const dir = varDirOf(outAbs);
   fs.mkdirSync(dir, { recursive: true });
   const seed = path.join(tex.varDir || '/nonexistent', 'luatex-cache');
   const cache = path.join(dir, 'luatex-cache');
@@ -251,4 +292,4 @@ function warmFonts() {
   child.on('close', done);
 }
 
-module.exports = { decided, adopt, warmFonts, command, status, openRun, closeRun, sweepRuns, fillHome, runEnv, texmfVar, warning, without };
+module.exports = { decided, adopt, warmFonts, command, status, openRun, closeRun, sweepRuns, fillHome, runEnv, texmfVar, carryFonts, warning, without };

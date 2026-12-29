@@ -1,0 +1,59 @@
+Sect
+  Table
+    TR
+      TH [1x2]: length
+      TH: 2.9
+      TH: 5.8
+      TH: 8.7
+    TR
+      TH: plateau
+      TH: low
+      TH: high
+    TR
+      TH: rate
+      TD: 82
+      TD: 81
+      TD: 83
+  Caption: Table 1: A head of two rows without a rule below
+Sect
+  Table
+    TR
+      TH: L h1
+        P: L
+          Formula alt=capital L
+        P: h1
+          Formula alt=h sub 1
+      TH: 0.5
+      TH: 0.25
+    TR
+      TD: 2
+      TD: 102
+      TD: 100
+    TR
+      TD: 4
+      TD: 85
+      TD: 83
+  Caption: Table 2: Two names in one corner
+Sect
+  Table
+    TR
+      TH [1x3]: Rye
+      TD: 1
+      TD: 2
+    TR
+      TD: 3
+      TD: 4
+    TR
+      TD: 5
+      TD: 6
+    TR
+      TH [1x3]: Oats
+      TD: 7
+      TD: 8
+    TR
+      TD: 9
+      TD: 10
+    TR
+      TD: 11
+      TD: 12
+  Caption: Table 3: Groups of rows without a head

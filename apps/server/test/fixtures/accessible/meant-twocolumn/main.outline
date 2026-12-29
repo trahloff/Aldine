@@ -1,0 +1,44 @@
+H1: Floats at the head
+P: Ada Example
+H2: 1 One
+P: Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Ut purus elit, vestibulum ut, placerat ac, adipiscin
+  Reference
+  Note: 1 A note at the foot of the first or the second column.
+    Lbl: 1
+    P: A note at the foot of the first or the second column.
+Sect
+  Caption: Table 1: A table at the head of a column
+  Table
+    TR
+      TH: Bird
+      TH: Sound
+    TR
+      TH: Lark
+      TD: high
+    TR
+      TH: Owl
+      TD: low
+Sect
+  P: a wide picture
+  Caption: Figure 1: A picture over both columns
+H3: 1.1 A heading near an end
+P: Nulla malesuada porttitor diam. Donec felis erat, congue non, volutpat at, tincidunt tristique, libero. Vivamu
+P: Quisque ullamcorper placerat ipsum. Cras nibh. Morbi vel justo vitae lacus tincidunt ultrices. Lorem ipsum dol
+Sect
+  Caption: Table 2: A table at the foot
+  Table
+    TR
+      TH: Wood
+      TH: Birds
+    TR
+      TH: Oak
+      TD: 3
+    TR
+      TH: Elm
+      TD: 4
+P: Suspendisse vel felis. Ut lorem lorem, interdum eu, tincidunt sit amet, laoreet vitae, arcu. Aenean faucibus p
+P: Sed commodo posuere pede. Mauris ut est. Ut quis purus. Sed ac odio. Sed vehicula hendrerit sem. Duis non odio
+P: Pellentesque habitant morbi tristique senectus et netus et malesuada fames ac turpis egestas. Donec odio elit,
+H2: 2 Two
+P: Morbi luctus, wisi viverra faucibus pretium, nibh est placerat odio, nec commodo wisi enim eget quam. Quisque 
+P: Suspendisse vitae elit. Aliquam arcu neque, ornare in, ullamcorper quis, commodo eu, libero. Fusce sagittis er

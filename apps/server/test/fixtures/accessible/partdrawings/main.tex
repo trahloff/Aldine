@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{subcaption,tikz}
+\begin{document}
+\title{Drawings of a mill}\author{Ada Example}\date{}\maketitle
+\section{Parts}
+The mill has parts, see Figure~\ref{p}.
+\begin{figure}[h]\centering
+\begin{subfigure}{0.4\linewidth}\centering\tikz\draw (0,0) rectangle (1,1);\caption{Stone}\end{subfigure}\hfill
+\begin{subfigure}{0.4\linewidth}\centering\tikz\draw (0,0) circle (0.5);\caption{Wheel}\end{subfigure}
+\caption{Parts of the mill.}\label{p}\end{figure}
+\begin{figure}[h]\centering
+\begin{subfigure}{0.4\linewidth}\centering\begin{tikzpicture}\draw (0,0) rectangle (1,1);\end{tikzpicture}\caption{Stone again}\end{subfigure}\hfill
+\begin{subfigure}{0.4\linewidth}\centering\begin{tikzpicture}\draw (0,0) circle (0.5);\node at (0,0) {hub};\end{tikzpicture}\caption{Wheel again}\end{subfigure}
+\caption{Parts of the other mill.}\end{figure}
+\end{document}

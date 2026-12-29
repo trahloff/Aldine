@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{amsmath}
+\def\Xint#1{\mathchoice{\XXint\displaystyle\textstyle{#1}}{\XXint\textstyle\scriptstyle{#1}}{\XXint\scriptstyle\scriptscriptstyle{#1}}{\XXint\scriptscriptstyle\scriptscriptstyle{#1}}\!\int}
+\def\XXint#1#2#3{{\setbox0=\hbox{$#1{#2#3}{\int}$}\vcenter{\hbox{$#2#3$}}\kern-.5\wd0}}
+\def\dashint{\Xint-}
+\newcommand{\mint}{\mathop{\int\hskip -1.05em -\, \!\!\!}\nolimits}
+\def\wiggle{\Xint\sim}
+\begin{document}
+The mean of a mill is $\dashint_C f\,d\mu$, and
+\[ \int_\Omega f\,d\mu = \lim_{\delta\to 0}\dashint_{C_\delta} f\,d\mu = -\int_\Omega g\,d\mu . \]
+Made the other way it is $\mint_C f\,dx$; another integral is $\wiggle_C f\,dx$, and
+$a-\!\int_C f\,dx$ is a difference.
+\end{document}
