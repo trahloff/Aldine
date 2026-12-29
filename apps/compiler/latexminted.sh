@@ -9,5 +9,7 @@
 #
 # It reads files in the folder TeX runs in and in TEXMFOUTPUT. The second is the
 # project's, so that a main file in a folder can list a file beside that folder.
+#
+# ALDINE_MINTED_SERVES: live.c's, for live pages (liveminted.py).
 HOME=/etc/latexminted XDG_CONFIG_HOME= TEXMFHOME= TEXMFOUTPUT="${ALDINE_PROJECT_DIR:-$TEXMFOUTPUT}" \
-  exec python3 -I /usr/local/lib/latexminted.py "$@"
+  exec python3 -I ${ALDINE_MINTED_SERVES:+"$ALDINE_MINTED_SERVES"} /usr/local/lib/latexminted.py "$@"

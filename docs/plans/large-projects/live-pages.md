@@ -65,6 +65,23 @@ Worth knowing before changing this code:
 - LuaTeX reads its font map at the first page, 60 ms, and did so again with
   every key on page 1. pdfTeX's was read before the first copy already.
 
+- What the engine writes is in a folder per run, so a program TeX starts does
+  not find it. For minted, `liveminted.py` puts the files where its program looks
+  and gives them back; it also stays loaded, since a new start costs 0.26 to
+  0.36 s per key. Most of what is left of a listing's time is Pygments building
+  the rules of a language, so they are kept too.
+- Without a cache minted only marks the place of a listing and colours all at
+  the end of the pass, for the next one. A live page would show the mark until
+  the next full typeset, so live pages ask it to colour at once: 25 ms for each
+  listing, in the first pass only. minted also sets itself up in the first
+  listing, after its text is read and so where no copy can sleep; done at the
+  beginning of the document, a key there takes 0.08 s instead of 0.13 (pdfLaTeX).
+- LuaTeX looks for a file with `__xstat64`, pdfTeX and XeTeX with `__xstat`.
+- In a paper with ten listings, a key in a listing takes 0.05 to 0.06 s with
+  pdfLaTeX, 0.11 to 0.12 s with XeLaTeX and 0.06 s with LuaLaTeX, without the
+  browser's drawing. In LuaLaTeX a letter new to one of the fonts takes 0.17 s:
+  the engine writes the font again, as it does for text.
+
 ## Not done
 
 See [#635](https://github.com/trahloff/Aldine/issues/635). The same speed without a server belongs to [browser.md](browser.md).

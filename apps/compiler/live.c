@@ -9,7 +9,8 @@
  *
  * Environment: ALDINE_LIVE_DIR (work folder), ALDINE_LIVE_OUT (the engine's
  * -output-directory), ALDINE_LIVE_SRC (the document's folder),
- * ALDINE_LIVE_PROJECT (the project's), all absolute. Events go to fd 3, one line each. A command is a file
+ * ALDINE_LIVE_PROJECT (the project's), all absolute, and ALDINE_LIVE_MINTED
+ * (liveminted.py). Events go to fd 3, one line each. A command is a file
  * <dir>/c.<id> followed by SIGUSR1: the sandbox lets nothing make a FIFO.
  */
 #define _GNU_SOURCE
@@ -26,6 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
@@ -42,7 +44,7 @@ static long (*r_ftell)(FILE *);
 static void (*r_rewind)(FILE *);
 static size_t (*r_fread)(void *, size_t, size_t, FILE *);
 static size_t (*r_fwrite)(const void *, size_t, size_t, FILE *);
-static int (*r_access)(const char *, int);
+static int (*r_access)(const char *, int), (*r_system)(const char *);
 static int (*r_remove)(const char *), (*r_rename)(const char *, const char *);
 
 static char dir[PATH_MAX], out[PATH_MAX], srcdir[PATH_MAX], project[PATH_MAX];
@@ -86,7 +88,7 @@ __attribute__((constructor)) static void init(void) {
   r_fopen = dlsym(RTLD_NEXT, "fopen"); r_fclose = dlsym(RTLD_NEXT, "fclose"); r_getc = dlsym(RTLD_NEXT, "getc");
   r_ungetc = dlsym(RTLD_NEXT, "ungetc"); r_fflush = dlsym(RTLD_NEXT, "fflush"); r_putc = dlsym(RTLD_NEXT, "putc"); r_fputc = dlsym(RTLD_NEXT, "fputc");
   r_uflow = dlsym(RTLD_NEXT, "__uflow"); r_fseek = dlsym(RTLD_NEXT, "fseek"); r_fseeko = dlsym(RTLD_NEXT, "fseeko"); r_ftell = dlsym(RTLD_NEXT, "ftell"); r_rewind = dlsym(RTLD_NEXT, "rewind");
-  r_access = dlsym(RTLD_NEXT, "access"); r_fwrite = dlsym(RTLD_NEXT, "fwrite"); r_fread = dlsym(RTLD_NEXT, "fread"); r_remove = dlsym(RTLD_NEXT, "remove"); r_rename = dlsym(RTLD_NEXT, "rename");
+  r_access = dlsym(RTLD_NEXT, "access"); r_fwrite = dlsym(RTLD_NEXT, "fwrite"); r_fread = dlsym(RTLD_NEXT, "fread"); r_remove = dlsym(RTLD_NEXT, "remove"); r_rename = dlsym(RTLD_NEXT, "rename"); r_system = dlsym(RTLD_NEXT, "system");
   const char *d = getenv("ALDINE_LIVE_DIR"), *o = getenv("ALDINE_LIVE_OUT"), *s = getenv("ALDINE_LIVE_SRC");
   if (d && getenv("ALDINE_LIVE_SERVE")) {
     snprintf(dir, sizeof dir, "%s", d); snprintf(serve, sizeof serve, "%s/%s", dir, getenv("ALDINE_LIVE_SERVE"));
@@ -147,7 +149,10 @@ static const char *resolve(const char *path, char *b, int writing) {
     /* Only what this process wrote before the runs parted: a run that got further may have written more. */
     int mine = 0;
     for (int i = 0; i < nfiles && !mine; i++) mine = files[i].wr && !strcmp(files[i].path, a);
-    if (!mine) return path;
+    if (!mine) { /* what a program made for this run (minted) */
+      snprintf(b, PATH_MAX, "%s/r.%s/%s", dir, run, q);
+      return stat(b, &st) ? path : b;
+    }
     for (int i = nlin - 1; i >= 0; i--) {
       snprintf(b, PATH_MAX, "%s/r.%s/%s", dir, lineage[i], q);
       if (!stat(b, &st)) return b;
@@ -160,6 +165,57 @@ static const char *resolve(const char *path, char *b, int writing) {
     if (!stat(b, &st)) return b;
   }
   return path;
+}
+
+/* A copy of this process as its sibling: the reaper (init) collects it, and
+ * the engine's own system() and pclose() see no child they did not start. */
+static pid_t copy(void) { return syscall(SYS_clone, CLONE_PARENT | SIGCHLD, 0, 0, 0, 0); }
+
+/* minted's program, kept loaded for this process and all copies of it (liveminted.py); it ends when the last of them has.
+ * Started when the document loads minted, so that no copy has to start its own. */
+static int minted = -1;
+static void startminted(void) {
+  const char *script = getenv("ALDINE_LIVE_MINTED"); int s[2];
+  if (minted != -1) return;
+  minted = -2;
+  if (!script || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, s)) return;
+  pid_t p = copy();
+  if (!p) {
+    int n = open("/dev/null", O_RDWR);
+    dup2(s[1], 0); dup2(n, 1); dup2(n, 2);
+    syscall(SYS_close_range, 3, ~0U, 0); /* the events' among them: they end with the engine */
+    setenv("ALDINE_MINTED_SERVES", script, 1);
+    execlp("latexminted", "latexminted", (char *)NULL);
+    _exit(127);
+  }
+  close(s[1]);
+  if (p > 0) minted = s[0]; else close(s[0]);
+}
+
+/* The exit status of `latexminted <args>`, or -1 when nobody is there to run it. */
+static int askminted(const char *args) {
+  char text[8192], c[CMSG_SPACE(sizeof(int))] = {0}; unsigned char code; int s[2]; ssize_t k;
+  int n = snprintf(text, sizeof text, "%s\n%s", run, args);
+  startminted();
+  if (minted < 0 || n >= (int)sizeof text || socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, s)) return -1;
+  struct iovec v = {text, n};
+  struct msghdr m = {.msg_iov = &v, .msg_iovlen = 1, .msg_control = c, .msg_controllen = sizeof c};
+  struct cmsghdr *h = CMSG_FIRSTHDR(&m);
+  h->cmsg_level = SOL_SOCKET; h->cmsg_type = SCM_RIGHTS; h->cmsg_len = CMSG_LEN(sizeof(int));
+  memcpy(CMSG_DATA(h), &s[1], sizeof(int));
+  k = sendmsg(minted, &m, MSG_NOSIGNAL);
+  close(s[1]);
+  if (k == n) while ((k = read(s[0], &code, 1)) < 0 && errno == EINTR);
+  close(s[0]);
+  if (k != 1) { close(minted); minted = -2; return -1; }
+  return code << 8;
+}
+
+/* TeX has decided by now that the document may run it. */
+int system(const char *cmd) {
+  init();
+  int r = on && cmd && !strncmp(cmd, "latexminted ", 12) ? askminted(cmd + 12) : -1;
+  return r < 0 ? r_system(cmd) : r;
 }
 
 /* LuaTeX's fonts come from Lua: the code livedoc.js puts before the document opens this name with each font it defines. */
@@ -184,6 +240,7 @@ FILE *fopen(const char *path, const char *mode) {
   memset(x, 0, sizeof *x);
   x->path = strdup(a); x->f = f; x->wr = wr;
   size_t n = strlen(a);
+  if (!wr && n > 11 && !strcmp(a + n - 11, "/minted.sty")) startminted();
   if (!wr && n > 4 && !strcmp(a + n - 4, ".tfm")) { nfonts++; event("font %s %016llx", run, fnv(a, n)); }
   return f;
 }
@@ -215,6 +272,7 @@ int remove(const char *p) {
 }
 int rename(const char *p, const char *q) { init(); char b[PATH_MAX], c[PATH_MAX]; return on ? r_rename(resolve(p, b, 1), resolve(q, c, 1)) : r_rename(p, q); }
 int __xstat(int v, const char *p, struct stat *s) { init(); char b[PATH_MAX]; return stat(on ? resolve(p, b, 0) : p, s); }
+int __xstat64(int v, const char *p, struct stat64 *s) { init(); char b[PATH_MAX]; return stat64(on ? resolve(p, b, 0) : p, s); } /* LuaTeX */
 
 /* Files the process has open, with the offset its kernel handle had when the
  * snapshot was taken: parent and child share that offset afterwards. */
@@ -276,10 +334,6 @@ static void positions(const char *id) {
 }
 
 static void nothing(int s) { (void)s; }
-
-/* A copy of this process as its sibling: the reaper (init) collects it, and
- * the engine's own system() and pclose() see no child they did not start. */
-static pid_t copy(void) { return syscall(SYS_clone, CLONE_PARENT | SIGCHLD, 0, 0, 0, 0); }
 
 static sigset_t held;
 static void hold(void) { sigset_t s; signal(SIGUSR1, nothing); sigemptyset(&s); sigaddset(&s, SIGUSR1); sigprocmask(SIG_BLOCK, &s, &held); }

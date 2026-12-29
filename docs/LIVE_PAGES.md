@@ -38,6 +38,12 @@ the unfinished PDF and sent to the browser as a PDF of one page. XeTeX writes
 no PDF itself: there a sleeping copy of xdvipdfmx makes one of each page
 (`apps/compiler/livexdv.js`).
 
+Code that `minted` colours is coloured by a program TeX starts, and starting
+it takes a quarter of a second. On live pages it stays loaded beside the engine
+(`apps/compiler/liveminted.py`), so a listing you type in keeps its colours and
+its page takes about 0.03 to 0.05 seconds longer than one of text. The engine
+starts it, so it is confined as the engine is, and it ends with the session.
+
 A session works in a temporary folder of its own. It reads the project and
 the files of the last full typeset, and writes to neither. It runs under the
 same confinement as every typeset ([SANDBOX.md](SANDBOX.md)), and may write
@@ -64,6 +70,8 @@ two of `LIVE_SESSIONS`. When memory runs out, the kernel ends live pages first.
 | `LIVE_SESSIONS` | `2` | Documents live at the same time. With one more, the one that has gone longest without an edit goes back to normal typesetting |
 | `LIVE_COPIES` | `40` | Sleeping copies per document. More makes the first keystroke at a new place faster |
 | `LIVE_MEMORY_MB` | `350` | Memory the copies of one document may hold; above it there are fewer copies. LuaLaTeX gets three times as much |
+
+A document with `minted` takes one process and about 25 MB more.
 
 Give the container more memory and processes (`mem_limit`, `pids_limit`)
 before you raise them: 1 GB and 64 processes for every two further documents.
