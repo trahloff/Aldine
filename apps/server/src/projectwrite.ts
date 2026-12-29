@@ -18,7 +18,7 @@ import { NotUtf8Error } from './util.js';
  * Not flushed to disk: the Yjs snapshot is (durable.ts), and these files are
  * written on every pause in typing.
  */
-const pendingDir = path.join(config.dataDir, '.pending-writes');
+export const pendingDir = path.join(config.dataDir, '.pending-writes');
 
 const code = (err: unknown) => (err as NodeJS.ErrnoException)?.code ?? '';
 
@@ -36,10 +36,10 @@ try {
 export const SWAP_UNSUPPORTED = new Set(['EXDEV', 'EBUSY', 'EPERM', 'EACCES', 'EROFS']);
 let warned = false;
 
-/** A new folder to prepare several files in. The caller removes it. */
-export function pendingFolder(): string {
+/** A new folder to prepare several files in. The caller removes it; `name` says whose it is. */
+export function pendingFolder(name: string): string {
   fs.mkdirSync(pendingDir, { recursive: true });
-  return fs.mkdtempSync(path.join(pendingDir, 'files-'));
+  return fs.mkdtempSync(path.join(pendingDir, name));
 }
 
 /** Replace the file at `abs` in one step, or create it; its folder must

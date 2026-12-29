@@ -1,6 +1,6 @@
 import { readMeta, updateMeta, writeFile, fileExists, listProjects, ProjectMeta } from './store.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk } from './collab.js';
-import { branchesSettled, rewriting } from './rewriting.js';
+import { rewriting, settledOrShut } from './rewriting.js';
 import { commitPaths, ensureWorktree, type CommitAuthor } from './gitops.js';
 import { paperBibFormat, type BibFormat } from './bibload.js';
 import { db } from './db/index.js';
@@ -192,7 +192,7 @@ export async function syncProject(projectId: string, branch = 'main', force = fa
   const written = await queued(writing, projectId, async () => {
     // The link is checked after the wait for a pull, not before: it may go meanwhile.
     do {
-      await branchesSettled(projectId);
+      await settledOrShut(projectId);
       if (!linkNow(await readMeta(projectId))) return false;
     } while (rewriting(projectId));
     // The refresh resets every open doc that differs from its file: what was

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { branchesSettled, FilesBusyError, outlivedRewrite } from '../rewriting.js';
+import { FilesBusyError, outlivedRewrite, settledOrShut, unlessShutError } from '../rewriting.js';
 import path from 'node:path';
 import { isUtf8 } from 'node:buffer';
 import { fileURLToPath } from 'node:url';
@@ -1825,7 +1825,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
         if (!('link' in l)) return l;
         if (l.meta.agentSync !== true) return fail(NOT_ALLOWED);
         flushBranchDocs(l.meta.id, 'main');
-        await gitops.autoCommit(l.meta.id, 'main').catch(() => {});
+        await gitops.autoCommit(l.meta.id, 'main').catch(unlessShutError);
         try {
           await gitops.pushToRemote(l.meta.id, l.remoteBranch, l.url);
         } catch (err) {
@@ -2024,7 +2024,7 @@ export function registerTools(server: McpServer, identity: McpIdentity, ctx: Too
   }, async ({ project }) => {
     try {
       const meta = await resolveProject(identity, project, { settle: false });
-      if (!outlivedRewrite(meta.id)) await branchesSettled(meta.id); // as REST: the trash itself moves no files
+      if (!outlivedRewrite(meta.id)) await settledOrShut(meta.id).catch(() => {}); // as REST: the trash itself moves no files
       assertWritableProject(meta, identity);
       if (meta.createdVia !== 'agent') return fail('Only projects created through the Agent API can be trashed by it — ask the user to delete this one from their workspace');
       if (!isOwner(meta, identity.user)) return fail('Only the owner of the project can move it to the trash');

@@ -3,7 +3,7 @@
  * answers within a short wait: 503 with a sentence, over REST and to an
  * assistant, instead of nothing until that git ends. Nobody the project is not
  * open to is told. It can be moved to the trash, which moves none of its files,
- * but not deleted for good.
+ * but not deleted for good while that git is at work.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,12 +16,15 @@ for (const k of ['DATABASE_URL', 'REDIS_URL', 'ALDINE_PROTECTED_PROJECTS', 'ALDI
 await (await import('../src/db/index.ts')).initDb();
 const auth = await import('../src/auth.ts');
 const store = await import('../src/store.ts');
-const { beginRewrite, _setShutWait } = await import('../src/rewriting.ts');
+const { beginRewrite, shutRewrite, _setShutWait } = await import('../src/rewriting.ts');
 const { registerRoutes } = await import('../src/routes.ts');
 const { createMcpServer } = await import('../src/mcp/server.ts');
 const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
 const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
+const { withRepoLock } = await import('../src/gitops.ts');
+const { initObservability } = await import('../src/observability.ts');
 const app = (await import('fastify')).default();
+await initObservability(app);
 await registerRoutes(app);
 await app.ready();
 _setShutWait(200);
@@ -75,6 +78,15 @@ try {
   const waiting = ask('GET', `/api/projects/${id}`);
   setTimeout(pulled, 1000);
   eq((await waiting).status, 200, 'a pull of the running server is waited for');
+
+  // one that is past the door when the project becomes shut
+  let free, over;
+  const held = withRepoLock(id, () => new Promise((r) => { free = r; }));
+  const saving = ask('POST', `/api/projects/${id}/commit`, owner, { branch: 'main', message: 'Mine' });
+  setTimeout(() => { over = shutRewrite(id, 'main', { message: SENTENCE }); }, 500);
+  const saved = await saving;
+  eq([saved.status, saved.body, saved.again], [503, JSON.stringify({ error: SENTENCE, code: 'project-shut' }), '5'], 'one already waiting for the history is answered');
+  over(); free(); await held;
 
   for (const [what, trash] of [
     ['a person', async (p) => eq((await ask('DELETE', `/api/projects/${p}`)).status, 200, 'a person can move it to the trash')],

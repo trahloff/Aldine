@@ -23,6 +23,8 @@ const store = await import('../src/store.ts');
 const gitops = await import('../src/gitops.ts');
 const collab = await import('../src/collab.ts');
 const pull = await import('../src/pull.ts');
+const { branchesSettled } = await import('../src/rewriting.ts');
+pull._setPauses({ first: 300, longest: 300, asked: 300 });
 
 const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=Kim', '-c', 'user.email=kim@example.org', ...a], { cwd, stdio: 'pipe' }).toString().trim();
 const url = `file://${tmp}/host.git`;
@@ -250,9 +252,11 @@ const CASES = {
   await write(id, 'main', { 'main.tex': next, 'b.tex': next }, 'Next');
   const target = git(store.repoDir(id), 'rev-parse', 'HEAD');
   git(store.repoDir(id), 'reset', '-q', '--hard', head);
-  fs.writeFileSync(path.join(store.repoDir(id), 'main.tex'), next);
-  fs.writeFileSync(path.join(store.repoDir(id), 'b.tex'), next.slice(0, 60));
-  fs.writeFileSync(note, JSON.stringify({ from: head, target, branch: 'main' }));
+  const half = () => {
+    fs.writeFileSync(path.join(store.repoDir(id), 'main.tex'), next);
+    fs.writeFileSync(path.join(store.repoDir(id), 'b.tex'), next.slice(0, 60));
+    fs.writeFileSync(note, JSON.stringify({ from: head, target, branch: 'main' }));
+  };
   const PATH = process.env.PATH, fails = path.join(tmp, 'fails');
   fs.mkdirSync(fails);
   const startWith = async (script) => {
@@ -261,9 +265,13 @@ const CASES = {
     try { await start(); } finally { process.env.PATH = PATH; }
   };
   for (const cmd of ['cat-file --batch-check', 'rev-parse --verify', 'ls-tree']) {
+    half();
     await startWith(`*" ${cmd} "*) exit 128`);
-    check(fs.existsSync(note), `${cmd} fails: the next start tries again`);
+    check(fs.existsSync(note), `${cmd} fails: the note stays`);
+    await branchesSettled(id);
+    eq([read(id, 'main', 'main.tex'), read(id, 'main', 'b.tex'), fs.existsSync(note)], [old, old, false], `${cmd} works again: so are the files`);
   }
+  half();
   const pending = path.join(tmp, 'data', '.pending-writes');
   for (const f of fs.readdirSync(pending)) fs.rmSync(path.join(pending, f), { recursive: true }); // of the server killed above
   await startWith(`*" checkout-index "*) echo "error: unable to write file b.tex" >&2; exit 128;; *" checkout -f "*) [ -z "$(ls -A '${pending}')" ] || exit 128`);

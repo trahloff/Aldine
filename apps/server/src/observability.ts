@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import type { FastifyInstance } from 'fastify';
 import { NotStoredError, diskTrouble } from './diskerror.js';
+import { ProjectShutError } from './rewriting.js';
 
 /**
  * Optional error tracking. Structured error logging is always on; Sentry is
@@ -151,6 +152,11 @@ export async function initObservability(app: FastifyInstance, transport?: Sentry
   }
 
   app.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
+    // Logged when the project became shut; a request that was under way then is answered as a later one.
+    if (err instanceof ProjectShutError) {
+      if (!reply.sent) reply.code(err.statusCode).header('retry-after', '5').send({ error: err.message, code: err.code });
+      return;
+    }
     const status = err.statusCode;
     // A document that cannot be stored was logged and reported when it first
     // failed; every request meanwhile fails alike, and the log may be on the full disk.

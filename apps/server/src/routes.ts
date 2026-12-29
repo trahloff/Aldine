@@ -23,7 +23,7 @@ import { autopullStatus, closedMs, resetAutopull, retryFailedAutopulls } from '.
 import { latePush, pullIntoEditors, resetEditorsToRemote, switchEditorsTo, underDocs } from './pull.js';
 import { pruneImages, restoreImage, saveImage } from './undoImages.js';
 import { plainFailure, explainGitFailure, explainCreateRepoFailure, explainChangeRequestFailure, explainRepoReadFailure, noAnswer } from './sync-errors.js';
-import { betweenRewrites, branchesSettled, outlivedRewrite, ProjectShutError, settledOrShut } from './rewriting.js';
+import { betweenRewrites, mayGiveUp, outlivedRewrite, ProjectShutError, settledOrShut, unlessShutError } from './rewriting.js';
 import { flushBranchDocs, refreshBranchDocsFromDisk, signalCommitted, bumpFilesSignal, evictDoc, evictTree, holdForDeletion, placeDocs, docHasClient, scheduleCommit, closeProjectConnections, markPathsChanged, markTreeChanged, contentVersion, fileVersion, versionConflict, applySuggestionToDoc, protectedProjects, agentSessionActive, docView, withCrlf, commentText, anchorsAt, bumpCommentsSignal, signalThread } from './collab.js';
 import { publishProjectEvent } from './events.js';
 import { trashProject, restorableUntil } from './trash.js';
@@ -1219,8 +1219,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   app.addHook('preHandler', async (req) => {
     const id = readsFiles(req);
     if (id) {
-      // The trash marks the project and moves none of its files; deleting it for good does.
-      if (outlivedRewrite(id) && req.method === 'DELETE' && req.routeOptions.url === '/api/projects/:id' && (req.query as { permanent?: string }).permanent !== '1') return;
+      // The trash marks the project and moves none of its files; deleting it for good
+      // does, which a git still at work would undo.
+      if (outlivedRewrite(id) && req.method === 'DELETE' && req.routeOptions.url === '/api/projects/:id' && ((req.query as { permanent?: string }).permanent !== '1' || mayGiveUp(id))) return;
       // Said only after the guard below: not to someone the project is not open to.
       try { await settledOrShut(id); } catch (err) { if (!(err instanceof ProjectShutError)) throw err; (req as any)._shut = err; }
     }
@@ -1315,7 +1316,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // The guard above read the project's record, and the database may take its
     // time: a pull that began meanwhile is waited for as well.
     const id = readsFiles(req);
-    if (id && !outlivedRewrite(id)) await branchesSettled(id);
+    if (id && !outlivedRewrite(id)) await settledOrShut(id);
   });
 
   // OAuth 2.1 authorization server for the MCP connector (src/oauth/). Wired
@@ -4937,7 +4938,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const l = await linkedRemote(req, reply); if (!l) return;
     flushBranchDocs(req.params.id, 'main'); // capture unsaved editor content before committing
     const message = cleanCommitMessage(req.body?.message, 'Update from Aldine');
-    const commit = await gitops.autoCommit(req.params.id, 'main', message, reqAuthor(req)).catch(() => ({ committed: false, hash: undefined as string | undefined }));
+    const commit = await gitops.autoCommit(req.params.id, 'main', message, reqAuthor(req)).catch((err) => { unlessShutError(err); return { committed: false, hash: undefined as string | undefined }; });
     // HEAD is the commit hash we just made (when we committed), else look it up.
     const head = commit.committed ? commit.hash ?? null : await gitops.headCommit(req.params.id).catch(() => null);
     // Auto-sync (client sends auto:true, fires ~every 20s) skips the full git-push
@@ -4986,7 +4987,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!(await requireOwner(req, reply, 'combine the commits not yet pushed'))) return;
     const l = await linkedRemote(req, reply); if (!l) return;
     flushBranchDocs(req.params.id, 'main');
-    await gitops.autoCommit(req.params.id, 'main', 'Local changes before combining', reqAuthor(req)).catch(() => {});
+    await gitops.autoCommit(req.params.id, 'main', 'Local changes before combining', reqAuthor(req)).catch(unlessShutError);
     const message = cleanCommitMessage(req.body?.message, 'Update from Aldine');
     const moveMark = await keepMark(req.params.id, looker(req));
     let r: Awaited<ReturnType<typeof gitops.combineUnpushed>>;
@@ -5104,7 +5105,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!BRANCH_RE.test(name) || name.includes('..')) return reply.code(400).send({ error: 'Invalid branch name' });
     flushBranchDocs(req.params.id, 'main');
     try {
-      await gitops.autoCommit(req.params.id, 'main', cleanCommitMessage(String(req.body?.checkpoint ?? ''), `Start branch ${name}`), reqAuthor(req)).catch(() => {});
+      await gitops.autoCommit(req.params.id, 'main', cleanCommitMessage(String(req.body?.checkpoint ?? ''), `Start branch ${name}`), reqAuthor(req)).catch(unlessShutError);
       await gitops.pushToRemote(req.params.id, name, l.url); // push creates the remote branch
       await trackBranch(l, name);
       return { ok: true, branch: name };
@@ -5120,7 +5121,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     let base = '';
     try {
       flushBranchDocs(req.params.id, 'main'); // capture unsaved editor content before committing (parity with push/pull/switch/create)
-      await gitops.autoCommit(req.params.id, 'main', cleanCommitMessage(String(req.body?.checkpoint ?? ''), `Update before ${noun}`), reqAuthor(req)).catch(() => {});
+      await gitops.autoCommit(req.params.id, 'main', cleanCommitMessage(String(req.body?.checkpoint ?? ''), `Update before ${noun}`), reqAuthor(req)).catch(unlessShutError);
       await gitops.pushToRemote(req.params.id, l.remoteBranch, l.url);
       const repo = await l.provider.getRepo(l.conn, l.link.fullName);
       base = repo.defaultBranch;

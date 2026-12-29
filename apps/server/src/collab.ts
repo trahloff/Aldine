@@ -7,13 +7,13 @@ import type { Hocuspocus } from '@hocuspocus/server';
 import * as Y from 'yjs';
 import { BranchGoneError, assertUtf8, beingPurged, branchDir, fileExists, listedName, projectDeleted, readMeta } from './store.js';
 import { config } from './config.js';
-import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
+import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, takeBackOf, type Writer } from './gitops.js';
 import { NotUtf8Error, hasOtherForms, nameKey, safeJoin, debouncePerKey, importPath, isHiddenPath, overlongName } from './util.js';
 import { replaceFileDurable } from './durable.js';
 import { TEXT_KEY, YJS_DIR, docName, inPlace, savePath, snapPath, typedPath, withoutSnapshot } from './docFiles.js';
 import { writeProjectFile } from './projectwrite.js';
 import { mergeBoth, mergeCutOffSave, readSaveRecord, writeSaveRecord } from './unfinishedSaves.js';
-import { beginRewrite, branchesSettled, outlivedRewrite, rewriting } from './rewriting.js';
+import { beginRewrite, branchesSettled, outlivedRewrite, rewriting, wantsOpen } from './rewriting.js';
 import { keepDocState, keptPaths, takeDocState } from './keptDocs.js';
 import { forgetUndoneDeletions, trailsOf } from './movedFiles.js';
 import { AUTH_ENABLED, TOKEN_PREFIX, onCredentialsEnded, userFromRequest, userFromToken } from './auth.js';
@@ -587,19 +587,30 @@ interface Hold {
   deferred: Map<string, Y.Doc>;
   /** The text saveTyped last put aside, by document. */
   aside: Map<string, string>;
+  /** saveTyped failed and said so. */
+  told?: boolean;
+  /** The project is shut (rewriting.ts): nothing is stored until further notice, and the tabs know. */
+  shut?: boolean;
 }
 const holds = new Map<string, Hold>();
+function inShutHold(name: string): boolean {
+  const at = parseDocName(name);
+  const hold = at && holds.get(changesKey(at.projectId, at.branch));
+  return !!hold?.shut && hold.docs.has(name);
+}
 
 /** For shutdown: waits for running rewrites, however long git needs. Storing
  *  a document before git is done would put the old version of its file back,
  *  and the typing would be merged in twice. The supervisor may kill the
  *  process first: what was typed is put aside for recoverTyped meanwhile. */
 export async function settleForShutdown(): Promise<void> {
-  const putAside = () => { for (const h of holds.values()) for (const [name, { doc }] of h.docs) saveTyped(h, name, doc); };
-  putAside();
-  const timer = setInterval(putAside, 1000);
+  const all = () => { for (const h of holds.values()) putAside(h); };
+  all();
+  const timer = setInterval(all, 1000);
   try { await branchesSettled(); } finally { clearInterval(timer); }
+  all(); // of a project that stays shut; the next start goes on with it
 }
+const putAside = (h: Hold) => { for (const [name, { doc }] of h.docs) saveTyped(h, name, doc); };
 
 function forgetTyped(name: string): void {
   try { fs.rmSync(typedPath(name), { force: true }); } catch { /* read again at the next start, which changes nothing */ }
@@ -617,7 +628,11 @@ function saveTyped(hold: Hold, name: string, doc: Y.Doc): void {
     fs.mkdirSync(YJS_DIR, { recursive: true });
     replaceFileDurable(typedPath(name), Buffer.concat([Buffer.from(`${name}\n`), Y.encodeStateAsUpdate(doc)]));
     hold.aside.set(name, text);
-  } catch (err) { console.error('[collab] could not put typed text aside', (err as Error).message); }
+    hold.told = false;
+  } catch (err) {
+    if (!hold.told) console.error('[collab] could not put typed text aside', (err as Error).message);
+    hold.told = true;
+  }
 }
 
 function textIn(state: Uint8Array): string {
@@ -892,10 +907,31 @@ export async function rewriteUnderDocs(projectId: string, branch: string, rewrit
     changed = await rewrite(open);
     done = true;
   } finally {
-    if (holds.get(key) === hold) holds.delete(key);
-    finish(!done || changed.length > 0); // whoever waits goes on after this tick
-    mergeRewritten(projectId, branch, new Set(changed.map(nameKey)), hold);
-    for (const name of hold.aside.keys()) forgetTyped(name);
+    const settle = () => {
+      if (holds.get(key) === hold) holds.delete(key);
+      finish(!done || changed.length > 0); // whoever waits goes on after this tick
+      mergeRewritten(projectId, branch, new Set(changed.map(nameKey)), hold);
+      for (const name of hold.aside.keys()) forgetTyped(name);
+    };
+    // The caller learns now that it failed, also as a result; the files are whole only then.
+    const later = takeBackOf(projectId);
+    if (later) {
+      const timer = setInterval(() => putAside(hold), 5000);
+      hold.shut = true;
+      const open = () => [...hold.docs].filter(([name, { doc }]) => hocuspocus.documents.get(name) === doc) as unknown as [string, { doc: LiveDoc }][];
+      for (const [, { doc }] of open()) doc.broadcastStateless(storedMessage(false));
+      void later.then(() => {
+        clearInterval(timer);
+        settle();
+        if (projectDeleted(projectId)) return;
+        for (const [name, { doc }] of open()) {
+          storeOrRetry(name, doc);
+          const f = failing.get(name);
+          if (f?.lostSince) f.warned = true; // its tabs hear once it is stored
+          else { answerAskers(doc); doc.broadcastStateless(storedMessage(true)); }
+        }
+      });
+    } else settle();
   }
 }
 
@@ -1172,7 +1208,8 @@ const usersOf = (name: string, doc: { getConnectionsCount(): number }): number =
 /** Documents kept in memory only because they could not be stored. */
 export const heldDocs = (): number => [...failing.values()].filter((f) => f.held).length;
 /** Documents whose text is nowhere on the disk. */
-export const unstoredDocs = (): number => [...failing.values()].filter((f) => f.lostSince !== null).length;
+export const unstoredDocs = (): number => [...failing.values()].filter((f) => f.lostSince !== null).length
+  + [...holds.values()].flatMap((h) => [...h.docs].filter(([name, d]) => d.doc.getText(TEXT_KEY).toString() !== (h.aside.get(name) ?? d.text))).length;
 
 /** A file's text as `lastWritten` counts it. */
 function fileHash(bytes: Buffer): string {
@@ -1631,6 +1668,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     try { await ensureWorktree(projectId, branch); } catch (err) { throw err instanceof BranchGoneError ? new DocEnded('branch-gone') : err; }
     // Everything from here to `seeded` is synchronous: a document either
     // loads before a rewrite takes stock of the open ones, or after it.
+    wantsOpen(projectId);
     while (rewriting(projectId)) await branchesSettled(projectId);
     if (!fs.existsSync(branchDir(projectId, branch))) throw new DocEnded('branch-gone'); // removed while this waited
     if (isGone(documentName)) throw new Error('file was deleted'); // renamed or deleted while this waited
@@ -1731,7 +1769,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
   // A tab that opens or reconnects during an outage missed the message to all.
   async connected({ documentName, connectionInstance }: { documentName: string; connectionInstance: { sendStateless(payload: string): void } }) {
     if (STORED_ANSWERED && !isSignalDoc(parseDocName(documentName)?.filePath ?? '')) connectionInstance.sendStateless(STORED_ANSWERED);
-    if (failing.get(documentName)?.warned) connectionInstance.sendStateless(storedMessage(false));
+    if (failing.get(documentName)?.warned || inShutHold(documentName)) connectionInstance.sendStateless(storedMessage(false));
   },
   async onStateless({ documentName, document, connection, payload }: { documentName: string; document: Y.Doc; connection: Asker; payload: string }) {
     let asked: { type?: unknown; n?: unknown } | null;
@@ -1743,7 +1781,7 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
       return;
     }
     if (asked?.type !== STORED_QUESTION) return;
-    if (!failing.get(documentName)?.lostSince && lastWritten.get(documentName) === sha1(diskText(documentName, document.getText(TEXT_KEY).toString()))) {
+    if (!inShutHold(documentName) && !failing.get(documentName)?.lostSince && lastWritten.get(documentName) === sha1(diskText(documentName, document.getText(TEXT_KEY).toString()))) {
       connection.sendStateless(storedMessage(true));
       return;
     }
@@ -1821,7 +1859,7 @@ export function flushAllDocs(): { projectId: string; branch: string }[] {
  *  anonymous autosave (docs/AGENT_API.md). */
 export function shutdownFlushSet(): { projectId: string; branch: string }[] {
   const set = new Map<string, { projectId: string; branch: string }>();
-  for (const d of [...flushAllDocs(), ...pendingAttributionKeys()]) set.set(`${d.projectId}::${d.branch}`, d);
+  for (const d of [...flushAllDocs(), ...pendingAttributionKeys()]) if (!outlivedRewrite(d.projectId)) set.set(`${d.projectId}::${d.branch}`, d);
   return [...set.values()];
 }
 

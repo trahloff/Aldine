@@ -13,7 +13,7 @@ import { forgetProjectStorage, noteStorageChanged } from './storage.js';
 import { forgetProjectKeptDocs } from './keptDocs.js';
 import { forgetProjectMoved } from './movedFiles.js';
 import { writeProjectFile } from './projectwrite.js';
-import { assertSettled } from './rewriting.js';
+import { assertSettled, giveUpShut } from './rewriting.js';
 
 export type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } from './db/types.js';
 
@@ -325,6 +325,7 @@ export const projectDeleted = (id: string): boolean => deleted.has(id);
 
 export async function deleteProject(id: string): Promise<void> {
   deleted.add(id);
+  await giveUpShut(id);
   try { await removeProject(id); } catch (err) {
     // One claimed for the purge never comes back, however far this got.
     if (!(await readMeta(id).then(beingPurged, (e) => (e as Error).message === 'project not found'))) deleted.delete(id);
