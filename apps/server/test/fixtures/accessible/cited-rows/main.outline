@@ -1,0 +1,35 @@
+H1: Mills
+P: A. Miller
+P: November 14, 2023
+P: The table has the mills.
+Sect
+  Caption: Table 1: Mills and distances
+  Table
+    TR
+      TH: Design
+      TH: Method
+      TH: Mean distance
+    TR
+      TH [1x2]: Wooden
+      TD: Two wheels in a row
+      TD: 1.1659
+    TR
+      TD: Ref. [1]
+      TD: 1.0898
+    TR
+      TH [1x2]: Stone
+      TD: Two wheels in a row
+      TD: 0.1606
+    TR
+      TD: Ref. [2]
+      TD: 1.0013
+H2: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: O. Oar, Oars, 2001.
+  LI
+    Lbl: [2]
+    LBody
+      P: K. Keel, Keels, 2002.

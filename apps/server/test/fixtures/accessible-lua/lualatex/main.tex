@@ -1,0 +1,76 @@
+% !TeX program = lualatex
+\documentclass[twocolumn]{article}
+\usepackage{fontspec,amsmath,booktabs,multirow,caption,tikz,titlesec}
+\usepackage[hidelinks]{hyperref}
+\titleformat{\paragraph}[runin]{\bfseries}{}{0pt}{}
+\setmainfont{texgyrepagella-regular.otf}[BoldFont=texgyrepagella-bold.otf,ItalicFont=texgyrepagella-italic.otf]
+\DeclareRobustCommand{\low}[1]{\leavevmode{\ooalign{#1\cr\hidewidth\raisebox{-.5ex}{.}\hidewidth\cr}}}
+\title{Wells of the upper valley}
+\author{A.~Writer}
+\date{}
+\newcommand{\pictures}{example-grid}
+\begin{document}
+\maketitle
+\begingroup\renewcommand{\thefootnote}{*}\footnotetext[1]{Both wrote the text.}\endgroup
+\begin{abstract}
+Forty wells were measured, and the office of the valley has the list.
+\end{abstract}
+
+\section{Depth and water}
+A well of depth $d$ holds $V = \pi r^2 d$ litres\footnote{Measured in spring.} when it
+is \emph{full}, and the well in the village of \low{r}ama\low{n}a holds twice of that
+because it is wider. The efficient pump of the office finds $d_{\text{max}} \le 40$.
+\begin{equation}
+\label{eq:flow}
+  y_s^i = \frac{a+b}{2}, \qquad \sum_{k=1}^{n} k = u.
+\end{equation}
+By~\eqref{eq:flow} the flow is known.
+\begin{align}
+  a &= b + 1 \\
+  c &= \sqrt[3]{d} \nonumber
+\end{align}
+
+\subsection{What the list has}
+\begin{itemize}
+  \item the name of the well,
+  \item its depth.
+\end{itemize}
+
+\paragraph{Names.} The word for peace is ``{\fontspec[Script=Arabic]{Amiri-Regular.ttf}\textdir TRT سلام}'' there.
+
+\begin{table}[t]
+\caption{Depth of the wells in metres.}
+\centering
+\begin{tabular}{llr}
+\toprule
+\multirow{2}{*}{Well} & \multicolumn{2}{c}{Measured} \\
+\cmidrule{2-3}
+ & Month & Depth \\
+\midrule
+North & May & 12 \\
+South & June & 31 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\begin{minipage}{\columnwidth}
+\centering
+\begin{tabular}{|c|c|}
+\hline
+1 & 2 \\ \hline
+3 & 4 \\ \hline
+\end{tabular}
+\captionof{table}{Four numbers.}
+\end{minipage}
+
+\begin{figure}[b]
+\centering
+\begin{tikzpicture}[alt/.try={A bucket on a rope.}]\draw (0,0) -- (1,1);\end{tikzpicture}
+\begin{tikzpicture}\draw (0,0) -- (1,0);\end{tikzpicture} \begin{tikzpicture}[artifact/.try]\draw (0,0) -- (0,1);\end{tikzpicture}
+\includegraphics[width=1cm,alt={The well, 5\,\% full.}]{example-grid-100x100bp.png}
+\includegraphics[width=1cm,artifact]{example-grid-100x100bp.png}
+\includegraphics[width=1cm,alt={}]{example-grid-100x100bp.png}
+\includegraphics[width=1cm,artifact=false]{\pictures-100x100bp}
+\caption{Buckets}
+\end{figure}
+\end{document}

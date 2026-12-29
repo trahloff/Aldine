@@ -1,0 +1,267 @@
+/**
+ * "Download accessible PDF" (accessible.ts) against a stand-in for the
+ * compiler's POST /accessible: who may ask, what the report looks like after
+ * the server read it, which answers hand out no PDF or no web page, and what
+ * is left behind.
+ */
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { check, eq } from './assert.mjs';
+
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-accessible-')));
+process.env.AUTH_ENABLED = '1';
+process.env.DATA_DIR = path.join(tmp, 'data');
+process.env.META_DIR = path.join(tmp, 'meta');
+process.env.CACHE_DIR = path.join(tmp, 'cache');
+process.env.ALDINE_AUTOCOMMIT_MS = '600000';
+process.env.ALDINE_ACCESSIBLE_JOB_TTL_MS = '1500';
+process.env.ALDINE_ACCESSIBLE_TIMEOUT_MS = '5000';
+process.env.RL_COMPILE_CONCURRENCY = '1';
+for (const k of ['DATABASE_URL', 'REDIS_URL', 'SES_FROM', 'SMTP_HOST', 'ALDINE_PUBLIC_URL', 'ALDINE_PROTECTED_PROJECTS', 'ALDINE_BASE_PATH', 'ALDINE_TEST_HOOKS']) delete process.env[k];
+
+let answer = {};
+let status = 200;
+let hold = null;
+/** What a long run does after its first blank: 'answer', 'cut' or 'silent'. */
+let long = null;
+const asked = [];
+const compiler = http.createServer((req, res) => {
+  if (req.url !== '/accessible') { res.statusCode = 503; res.end(); return; }
+  let raw = '';
+  req.on('data', (c) => { raw += c; });
+  req.on('end', async () => {
+    const body = JSON.parse(raw);
+    const dir = path.join(process.env.DATA_DIR, body.projectDir);
+    asked.push({ url: req.url, ...body, files: fs.readdirSync(dir).sort() });
+    fs.mkdirSync(path.join(dir, '.aldine-out'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.aldine-out/main.accessible.pdf'), `%PDF-1.7\nrun ${asked.length}`);
+    fs.writeFileSync(path.join(dir, '.aldine-out/main.accessible.html'), `<!DOCTYPE html>\n<title>run ${asked.length}</title>`);
+    fs.symlinkSync('/etc/passwd', path.join(dir, '.aldine-out/link.pdf'));
+    if (hold) await hold;
+    res.statusCode = status;
+    res.setHeader('content-type', 'application/json');
+    if (long) {
+      res.write(' ');
+      await new Promise((f) => setTimeout(f, 50));
+      if (long === 'cut') { res.destroy(); return; }
+      if (long === 'silent') return;
+    }
+    res.end(JSON.stringify(answer));
+  });
+});
+await new Promise((r) => compiler.listen(0, '127.0.0.1', r));
+process.env.COMPILER_URL = `http://127.0.0.1:${compiler.address().port}`;
+
+const { initDb, db } = await import('../src/db/index.ts');
+await initDb();
+const auth = await import('../src/auth.ts');
+const { GUEST_COOKIE } = await import('../src/guest.ts');
+const { registerRoutes } = await import('../src/routes.ts');
+const { avoidIn, readReport, accessibleMemory, sweepAccessibleWork } = await import('../src/accessible.ts');
+const app = (await import('fastify')).default();
+await registerRoutes(app);
+await app.ready();
+
+let ip = 0;
+const call = (method, url, who, payload) => app.inject({ method, url, remoteAddress: `10.0.0.${++ip % 250 + 1}`, headers: who ?? {}, ...(payload ? { payload } : {}) });
+async function person(email) {
+  const user = await auth.register(email, 'password123', email.split('@')[0]);
+  await db().setEmailPending(user.id, null);
+  return { cookie: `${auth.COOKIE}=${await auth.createSession(user.id)}` };
+}
+const owner = await person('olive@example.com');
+const sam = await person('sam@example.com');
+const P = (await call('POST', '/api/projects', owner, { name: 'Tea & cups' })).json().id;
+const base = `/api/projects/${P}/accessible`;
+
+/** Starts one and follows it to its end. */
+async function make(who = owner) {
+  const started = await call('POST', base, who, { branch: 'main' });
+  eq(started.statusCode, 202, `it starts: ${started.body}`);
+  for (;;) {
+    const r = await call('GET', `${base}/${started.json().job}`, who);
+    if (r.json().state !== 'running') return { status: r.statusCode, ...r.json() };
+    await new Promise((f) => setTimeout(f, 20));
+  }
+}
+
+// ---- the report is read, not trusted
+const figure = { file: 'main.tex', line: 88, page: 4, kind: 'includegraphics', graphic: 'plots/speed.pdf', label: 'Figure 2', part: 1, parts: 2, caption: 'Speed\nover time' };
+const read = readReport({
+  passed: 'yes', title: { text: 'A paper', from: 'source' }, language: { tag: 'en-US', from: 'default' },
+  pages: { total: 12, equal: 11, standIn: [4, 'x', -1], different: [] },
+  figures: [figure, { file: '/usr/share/x.tex', line: 3, page: 1, kind: 'other' }, { file: '../../secret.tex', line: 3 }, 'nonsense'],
+  described: 3, fonts: [{ name: 'Helvetica', standIn: null, pages: [4], graphic: 'a.pdf' }], notes: [{ kind: 'table', text: 'x'.repeat(5000), file: 'main.tex', line: 1 }, { kind: 'table' }],
+});
+eq(read.figures[0], { ...figure, caption: 'Speed over time', nth: 1, source: null, command: null, times: 1, inFormula: false }, 'a figure arrives as it was sent, its caption on one line');
+eq(read.figures.slice(1).map((f) => [f.file, f.line, f.kind, f.parts]), [[null, null, 'other', 1], [null, null, 'other', 1], [null, null, 'other', 1]], 'a file outside the project is no place to go to');
+eq([read.passed, read.pages.standIn, read.notes.length, read.notes[0].text.length], [false, [4], 1, 401], 'other values are dropped or cut');
+eq(readReport({ notes: [{ kind: 'drawing', text: '3 drawings', file: 'main.tex', line: 9, page: 2 }, { kind: 'brand new', text: 'Something else' }, { text: 'No kind' }] }).notes,
+  [{ kind: 'drawing', text: '3 drawings', file: 'main.tex', line: 9, page: 2 }, { kind: 'brand new', text: 'Something else', file: null, line: null, page: null }, { kind: '', text: 'No kind', file: null, line: null, page: null }], 'a note of any kind arrives');
+const ofErrors = { kind: 'errors', text: 'The document has 2 errors. First error: Undefined control sequence (main.tex, line 4)', file: 'main.tex', line: 4 };
+eq(readReport({ notes: [ofErrors], doubts: [{ check: 'cells', text: 'x' }] }), { ...readReport({}), notes: [{ ...ofErrors, page: null }] }, 'what the writer only doubts is not for authors');
+eq(readReport({ named: [{ text: 'ORCID', times: 2 }, { text: 'E-mail' }, { times: 3 }, 'x'] }).named, [{ text: 'ORCID', times: 2 }, { text: 'E-mail', times: 1 }], 'small pictures that say what they are');
+eq(readReport(null).figures, [], 'no report has empty lists');
+const src = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Buffer.from(v)]));
+const placed = readReport({ figures: [{ file: 'a.tex', line: 2, kind: 'other', nth: 2 }, { file: 'a.tex', line: 9 }, { file: 'toString', line: 1 }] }, src({ 'a.tex': 'x\n  \\pair{a}{b}\r\n' }));
+const again = readReport({ figures: [{ file: 'a.tex', line: 1, kind: 'drawing', command: 'wire', times: 8, inFormula: true }] }).figures[0];
+eq([again.command, again.times, again.inFormula], ['wire', 8, true], "a drawing the author's command makes again and again comes with its name");
+eq(placed.figures.map((f) => [f.nth, f.source]), [[2, '\\pair{a}{b}'], [1, null], [1, null]], 'a figure comes with the line that puts it in');
+eq(avoidIn(src({ 'main.tex': '\\usepackage{graphicx,tikz}\n\\tikzset{alt/.try={x}}' })), [], 'an ordinary paper takes both keys');
+eq(avoidIn(src({ 'main.tex': '\\usepackage{graphics} % graphicx' })), ['graphicx'], 'the older package takes none');
+eq(avoidIn(src({ 'main.tex': '\\includegraphics[width=2cm]{a}' })), [], 'options in use are taken');
+eq(avoidIn(src({ 'main.tex': '\\usepackage{tikz}', 'my.sty': '\\tikzset{alt/.code args={<#1>#2#3}{}}' })), ['tikz'], 'an alt key of the paper’s own is not ours');
+eq(avoidIn(src({ 'main.tex': '\\usepackage{tikz}\\usetikzlibrary{overlay-beamer-styles}' })), ['tikz'], 'nor one of a library');
+
+eq([readReport({}).webError, readReport({ web: { error: null } }).webError, readReport({ web: { error: 'limit' } }).webError, readReport({ web: { error: 'odd' } }).webError], [null, null, 'limit', 'failed'], 'why there is no web page');
+
+// ---- a PDF, its web page and its report
+answer = { ok: true, reason: null, error: null, pdf: '.aldine-out/main.accessible.pdf', web: '.aldine-out/main.accessible.html', report: { passed: false, pages: { total: 1, equal: 1, standIn: [], different: [] }, figures: [figure], described: 0 } };
+const done = await make();
+eq([done.status, done.state, done.report.figures.length], [200, 'done', 1], `it is made: ${done.error}`);
+eq([asked[0].url, asked[0].projectDir.startsWith('accessible-work/'), asked[0].rootFile, asked[0].fixedClock], ['/accessible', true, 'main.tex', true], 'from a copy of the project');
+eq([asked[0].web, asked[0].fontsOf], [true, `projects/${P}`], 'with the web page, and fonts of this project only');
+check(Math.abs(asked[0].sourceDateEpoch - Date.now() / 1000) < 60, 'dated today, since people read it');
+eq(fs.readdirSync(path.join(process.env.DATA_DIR, 'accessible-work')), [], 'the copy is gone');
+const file = await call('GET', done.url, owner);
+eq([file.statusCode, file.headers['content-type'], file.body], [200, 'application/pdf', '%PDF-1.7\nrun 1'], 'the PDF downloads');
+check(/attachment; filename="[^"]*-accessible\.pdf"; filename\*=UTF-8''Tea%20%26%20cups%20\(accessible\)\.pdf/.test(file.headers['content-disposition']), `under the paper's name: ${file.headers['content-disposition']}`);
+const page = await call('GET', done.web, owner);
+eq([page.statusCode, page.headers['content-type'], page.headers['x-content-type-options'], page.headers['content-security-policy'], page.body], [200, 'text/html; charset=utf-8', 'nosniff', 'sandbox', '<!DOCTYPE html>\n<title>run 1</title>'], 'the web page of the same run downloads, with no origin of ours');
+check(/^attachment; filename="[^"]*-accessible\.html"; filename\*=UTF-8''Tea%20%26%20cups%20\(accessible\)\.html$/.test(page.headers['content-disposition']), `under the paper's name: ${page.headers['content-disposition']}`);
+check((await call('GET', `/api/projects/${P}/log?branch=main&limit=50`, owner)).body.includes('accessible') === false, 'nothing of it is in the history');
+
+// ---- who may ask
+eq((await call('POST', base, null, {})).statusCode, 401, 'nobody without an account');
+eq((await call('POST', base, sam, {})).statusCode, 403, 'nor someone the project is not shared with');
+eq((await call('GET', base, sam)).statusCode, 403, 'who does not see the one made last either');
+const token = (await call('POST', '/api/tokens', owner, { name: 't' })).json().token;
+check(token, 'setup: a token');
+eq((await call('POST', base, { authorization: `Bearer ${token}` }, {})).statusCode, 403, 'an access token starts none');
+const link = (role) => call('POST', `/api/projects/${P}/links`, owner, { role, guests: true }).then((r) => r.json().link);
+const view = await link('view');
+eq((await call('POST', '/api/share-links/join', sam, { project: P, token: view.token })).statusCode, 200, 'setup: Sam joins to view');
+answer.report.passed = true;
+eq((await make(sam)).state, 'done', 'a viewer may, as they may typeset');
+eq((await call('GET', `${base}/${done.job}`, sam)).statusCode, 404, 'but not follow another person’s');
+const joined = await call('POST', '/api/share-links/guest', null, { project: P, token: (await link('edit')).token, name: 'Gus' });
+const gus = { cookie: [joined.headers['set-cookie']].flat().find((c) => c.startsWith(`${GUEST_COOKIE}=`)).split(';')[0] };
+eq((await call('POST', base, gus, {})).statusCode, 403, 'a guest never typesets');
+const latest = await call('GET', base, gus);
+eq(latest.statusCode, 200, 'but sees the one made last');
+eq((await call('GET', latest.json().url, gus)).body, '%PDF-1.7\nrun 2', 'and downloads it, as they do the PDF');
+eq([latest.json().older, Date.now() - latest.json().madeAt < 60_000], [false, true], 'made just now, from the text as it is');
+eq((await call('GET', latest.json().web, gus)).body, '<!DOCTYPE html>\n<title>run 2</title>', 'and its web page');
+const main = (await call('GET', `/api/projects/${P}/file?branch=main&path=main.tex`, owner)).body;
+const save = (content) => call('PUT', `/api/projects/${P}/file`, owner, { branch: 'main', path: 'main.tex', content });
+const mine = await make();
+eq(mine.older, false, 'the one who made it is told the same');
+eq((await save(`${main}\n% later`)).statusCode, 200, 'setup: an edit');
+eq((await call('GET', base, gus)).json().older, true, 'older than the text after an edit');
+eq((await call('GET', `${base}/${mine.job}`, owner)).json().older, true, 'for its maker too');
+eq((await call('POST', `/api/projects/${P}/commit`, owner, { branch: 'main', message: 'A checkpoint' })).statusCode, 200, 'setup: a checkpoint');
+eq((await call('GET', base, gus)).json().older, true, 'and after a checkpoint of it');
+eq((await save(main)).statusCode, 200, 'setup: the edit taken back');
+eq((await call('GET', base, gus)).json().older, false, 'not when the text is what it was');
+
+// ---- one at a time
+let go;
+hold = new Promise((r) => { go = r; });
+const one = (await call('POST', base, owner, {})).json();
+eq((await call('POST', base, owner, {})).json().job, one.job, 'asking again joins the one that runs');
+eq((await call('POST', `/api/projects/${P}/submission`, owner, {})).statusCode, 429, 'it takes the place of a typeset');
+go(); hold = null;
+while ((await call('GET', `${base}/${one.job}`, owner)).json().state === 'running') await new Promise((f) => setTimeout(f, 20));
+
+// ---- answers without a PDF
+const failing = async (a, code = 200) => { answer = a; status = code; const r = await make(); status = 200; return r; };
+const changed = await failing({ ok: false, reason: 'changed', pdf: null, error: 'x', report: { pages: { total: 9, equal: 7, different: [3, 4] } } });
+eq([changed.status, changed.state, changed.url, changed.report.pages.different], [200, 'done', null, [3, 4]], 'pages that look different: the report, no PDF');
+const broken = await failing({ ok: false, reason: 'typeset', pdf: null, error: 'x', errors: [{ type: 'warning', message: 'w' }, { type: 'error', message: 'Undefined control sequence' }] });
+eq([broken.status, broken.error], [422, 'The document gives no complete PDF (Undefined control sequence). Fix that first.'], 'an error of TeX is named');
+const many = await failing({ ok: false, reason: 'typeset', pdf: null, error: 'x', errors: [{ type: 'error', message: 'Undefined control sequence', file: 'chapters/one.tex', line: 4 }, { type: 'warning', message: 'w' }, { type: 'error', message: 'Missing $ inserted' }] });
+eq([many.status, many.error], [422, 'The document gives no complete PDF. It has 2 errors: fix the first one (chapters/one.tex, line 4: Undefined control sequence), then try again.'], 'of several errors, how many there are and where the first is');
+eq((await failing({ ok: false, reason: 'typeset', error: 'x', errors: [] })).error, 'The document gives no complete PDF. Fix that first.', 'none is made up');
+const turned = await failing({ ok: false, reason: 'direction', error: 'x' });
+eq([turned.status, turned.error], [422, 'The document sets text from right to left, and with pdfLaTeX that would be read backwards. Choose LuaLaTeX or XeLaTeX under Compiler in the project settings.'], 'text from right to left: which compiler helps');
+const nested = await failing({ ok: false, reason: 'limit', nested: true, error: 'x' });
+eq([nested.status, /too deeply/.test(nested.error), /too long/.test(nested.error)], [422, true, false], 'nested too deeply is no matter of time');
+const poster = await failing({ ok: false, reason: 'limit', pages: 1 });
+eq([poster.status, poster.error.split('. ')[0]], [422, 'This document takes too much memory for an accessible PDF, although it has only 1 page'], 'nor is one page too many');
+const late = await failing({ ok: false, reason: 'limit' });
+eq([late.status, /took too long/.test(late.error)], [422, true], 'out of time');
+const large = await failing({ ok: false, reason: 'limit', pages: 1002, fit: 768 });
+eq([large.status, large.error], [422, 'This document is too large for an accessible PDF: it has 1002 pages, and about 760 like these can be done at once. Make one of each part, for example with \\includeonly.'], 'too large, with how much would do');
+const busy = await failing({ ok: false, reason: 'busy', error: 'x' });
+eq([busy.status, busy.error], [503, 'Another accessible PDF is being made on this server. Try again in a minute.'], 'another one is being made');
+const SHORT = 'The server is short of disk space, so no accessible PDF was made. Tell whoever runs the server.';
+const full = await failing({ ok: false, reason: 'disk', error: 'x' });
+eq([full.status, full.error], [507, SHORT], 'a full disk is no fault to report');
+const starved = await failing({ ok: false, reason: 'memory', error: 'x' });
+eq([starved.status, starved.error], [503, 'The server ran out of memory, so the accessible PDF was given up. Typesets come first. Try again when fewer people typeset.'], 'nor is memory that ran out, and nobody is told that their paper is too large');
+process.env.ALDINE_ACCESSIBLE_KEEP_FREE_MB = '1000000000';
+const before = asked.length;
+const shut = await failing({ ok: true });
+eq([shut.status, shut.error, asked.length], [507, SHORT, before], 'the space that stays free is not even taken for the copy');
+delete process.env.ALDINE_ACCESSIBLE_KEEP_FREE_MB;
+eq((await failing({ ok: false, reason: 'stopped' })).status, 422, 'stopped');
+eq((await failing({ ok: false, reason: 'unavailable' })).status, 501, 'an image that cannot do it');
+eq((await failing({}, 404)).status, 501, 'an older compiler');
+eq((await call('PATCH', `/api/projects/${P}`, owner, { engine: 'lualatex' })).statusCode, 200, 'setup: LuaLaTeX');
+const lua = await failing({ ok: false, reason: 'unavailable' });
+eq([lua.status, lua.error], [501, 'This server cannot make accessible PDFs of papers typeset with LuaLaTeX yet.'], 'an engine it cannot do is named');
+eq((await call('PATCH', `/api/projects/${P}`, owner, { engine: 'pdf' })).statusCode, 200, 'setup: pdfLaTeX again');
+eq((await failing({}, 500)).status, 503, 'a compiler that fails');
+eq((await failing({ ok: false, reason: 'failed', error: 'boom' })).status, 500, 'a fault of ours');
+const unmarked = await failing({ ok: false, reason: 'marks', error: 'x', errors: [{ type: 'error', message: 'Package enumitem Error: Non standard \\item.', file: 'chapters/one.tex', line: 27 }] });
+eq([unmarked.status, unmarked.error.split('. ')[0]], [422, 'The document typesets, but not with the marks an accessible PDF needs (one.tex, line 27: Package enumitem Error: Non standard \\item.)'], 'a second run with errors: which one, and where');
+check(/please report it\. Until then, leave out the package or command it stops at, or typeset with pdfLaTeX/.test(unmarked.error), 'and what helps');
+check(/^The document typesets, but not with the marks an accessible PDF needs\. /.test((await failing({ ok: false, reason: 'marks', error: 'x', errors: [] })).error), 'also when TeX named none');
+long = 'answer';
+eq((await failing({ ok: false, reason: 'busy', error: 'x' })).status, 503, 'after blanks an answer is read the same');
+eq((await failing({ ok: false, error: 'boom' })).status, 500, 'and an error without a reason is a fault');
+long = 'cut';
+eq((await failing({ ok: true })).status, 503, 'a compiler that dies after its first blank');
+long = 'silent';
+const slow = await failing({ ok: true });
+eq([slow.status, slow.error], [422, 'Making the accessible PDF took too long, so it was given up.'], 'the limit counts after the first blank too');
+long = null;
+eq((await failing({ ok: true, pdf: '../../../../etc/passwd' })).status, 500, 'a path out of the copy is refused');
+eq((await failing({ ok: true, pdf: '.aldine-out/link.pdf' })).status, 500, 'and a link');
+const report = { passed: true };
+const noPage = await failing({ ok: true, pdf: '.aldine-out/main.accessible.pdf', web: null, report: { ...report, web: { error: 'limit' } } });
+eq([noPage.state, !!noPage.url, noPage.web, noPage.report.webError], ['done', true, null, 'limit'], 'no web page costs no PDF');
+eq((await call('GET', base, gus)).json().web, null, 'nor is one of an earlier PDF offered beside it');
+for (const web of ['../../../../etc/passwd', '.aldine-out/link.pdf', '.aldine-out/main.accessible.pdf']) {
+  const bad = await failing({ ok: true, pdf: '.aldine-out/main.accessible.pdf', web, report });
+  eq([bad.state, !!bad.url, bad.web, bad.report.webError], ['done', true, null, 'failed'], `no web page: ${web}`);
+}
+check((await call('GET', base, gus)).json().url, 'a failure leaves the one made before');
+
+// ---- what a killed server left
+const works = path.join(process.env.DATA_DIR, 'accessible-work');
+eq(fs.readdirSync(works), [], 'every run cleared its copy away');
+const left = (name, ageMs) => { fs.mkdirSync(path.join(works, name, 'sub'), { recursive: true }); fs.writeFileSync(path.join(works, name, 'sub/main.tex'), 'x'); const t = (Date.now() - ageMs) / 1000; fs.utimesSync(path.join(works, name), t, t); };
+left('young', 0); left('old', 10 * 60_000);
+eq([sweepAccessibleWork({ old: true }), fs.readdirSync(works)], [1, ['young']], 'later only what no run can still need goes');
+answer = { ok: true, pdf: '.aldine-out/main.accessible.pdf', report };
+let release;
+hold = new Promise((r) => { release = r; });
+const running = (await call('POST', base, owner, { branch: 'main' })).json().job;
+for (let i = 0; i < 200 && fs.readdirSync(works).length < 2; i++) await new Promise((f) => setTimeout(f, 10));
+eq([sweepAccessibleWork({ old: false }), fs.readdirSync(works)], [1, [running]], 'at the start all of it, but no run of this server');
+const outDir = path.join(process.env.DATA_DIR, 'projects', P, '.aldine-out');
+fs.writeFileSync(path.join(outDir, `accessible-${'a'.repeat(16)}-${'b'.repeat(40)}.pdf.1.tmp`), 'half');
+release(); hold = null;
+while ((await call('GET', `${base}/${running}`, owner)).json().state === 'running') await new Promise((f) => setTimeout(f, 20));
+eq([fs.readdirSync(works), fs.readdirSync(outDir).filter((f) => f.endsWith('.tmp'))], [[], []], 'nor does a half-written result stay');
+
+await new Promise((r) => setTimeout(r, 1700));
+eq(accessibleMemory(), { jobs: 0, liveFiles: 0 }, 'a forgotten job leaves nothing behind');
+await app.close();
+compiler.close();
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log('accessible PDF: ok');
+process.exit(0);

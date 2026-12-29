@@ -1,0 +1,44 @@
+H1: 1 Fields
+H2: Visits to the rye field
+P: They are short.
+H2: Harvest of the oats
+P: It was large.
+Sect
+  Figure alt=Figure 1 shows the rye field (a) and OF (b), 3 × 4 steps at 20°.
+  Figure alt=Figure 1, part 2 of 2: see the description of part 1
+  P: (a)
+  P: (b)
+  Caption: Figure 1: Two plots of rye.
+Sect
+  Figure alt=The curve of OF falls, as Figure does. It ends at t sub 0.
+  Caption: Figure 2: One plot of oats.
+Sect
+  Table
+    TR
+      TH: Field
+      TH: Sacks
+    TR
+      TH: Rye
+      TD: 3
+  Caption: Table 1: Sacks of rye.
+Sect
+  Table
+    TR
+      TH: Field
+      TH: Sacks
+    TR
+      TH: Oats
+      TD: 4
+  Caption: Table 2: Sacks of oats.
+Sect
+  Figure alt=The share falls in dry years.
+  Caption: Figure 3: Share of the fields with grain in dry years.
+Sect
+  Figure alt=The share rises in wet years.
+  Caption: Figure 4: Share of the fields with grain in wet years.
+Sect
+  Figure alt=Two curves of the rain, both flat.
+  Caption: Figure 5: Rain in spring.
+Sect
+  Figure alt=Figure 6: see the description of Figure 5
+  Caption: Figure 6: Rain in autumn.

@@ -1,0 +1,23 @@
+H1 Over Two Pages
+P Ada Example
+H2 1 Table
+Caption Table 1: Counts.
+TH Bird
+TH Count
+TH Robin
+TD 1
+TH Wren
+TD 2
+TH Owl
+TD 3
+TH Crow
+TD 4
+TH Rook
+TD 5
+TH Swift
+TD 6
+TH Tern
+TD 7
+TH Gull
+TD 8
+P A sentence that begins on one page and has to go on for a while, so that it ends on the next one, whatever number that page has, because there are not many lines on a page of this paper, which is a small one, made for this test only, and the last words are here.

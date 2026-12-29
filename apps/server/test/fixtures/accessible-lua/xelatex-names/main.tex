@@ -1,0 +1,16 @@
+\documentclass{article}
+% primitives of XeTeX that the second typeset, by LuaLaTeX, has under other names
+\setlength{\pdfpagewidth}{8.5in}
+\setlength{\pdfpageheight}{11in}
+\XeTeXprotrudechars=2
+\XeTeXupwardsmode=0
+\newcommand{\season}[1]{\ifnum\strcmp{#1}{winter}=0 The river is frozen.\else The river is open.\fi}
+\title{Names of a Mill}
+\author{Ada Example}
+\date{May 2026}
+\begin{document}
+\maketitle
+\section{Seasons}
+\season{winter} \season{summer}
+\ifnum\shellescape>0 The wheel turns.\fi
+\end{document}

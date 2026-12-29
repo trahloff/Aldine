@@ -1,0 +1,86 @@
+H1: Small things that are easy to get wrong
+P: Jörg Müller
+P: May 2024
+H2: 1 Yield Q1 (in sacks)
+  Formula alt=capital Q sub 1
+P: The millers Jörg, René, Éva Nuñez and François García weigh rye in the village of ṛamaṇa, near Ṛṉa.
+H3: Miller and Baker (1994, 1997)
+P: write tohttps://example.org/~miller/list/ in autumn.
+  Link: https://example.org/~miller/list/
+P: With Rev = 100, lex(a, b), Tout and 0.432 ± 0.02 the wheel turns by 180◦. The energy Ebr and cp ̸ p+ stay in g
+  Formula alt=Rev equals 100
+  Formula alt=lex open paren a comma b close paren
+  Formula alt=capital T sub out
+  Formula alt=bold 0.432 plus or minus 0.02
+  Formula alt=180 degrees
+  Formula alt=sub br
+  Formula alt=p slash plus cp
+  Formula alt=open paren 90 minus x close paren degrees
+  Formula alt=c vector sub i is not equal to c hat sub i
+  Formula alt=quantity a b colon c end quantity vector
+  Formula alt=mu hat hat sub b
+Sect
+  Caption: Table 1: Two parts in one table.
+  Table
+    TR
+      TH: Test
+      TH: Rye error
+      TH: Oats error
+    TR
+      TH: Spring
+      TD: 0.77
+      TD: 4.45
+    TR
+      TH: Autumn
+      TD: 0.54
+      TD: 3.10
+    TR
+      TH: Mill
+      TH: Speed error
+      TH: Weight error
+    TR
+      TH: North
+      TD: 0.01
+      TD: 0.19
+    TR
+      TH: South
+      TD: 0.02
+      TD: 0.31
+Sect
+  Figure alt=Figure 1, part 1 of 2: no description by the author yet
+  Caption: (a) Wheel.
+  Figure alt=Figure 1, part 2 of 2: no description by the author yet
+  Caption: (b) Stone.
+  Caption: Figure 1: The mill.
+Sect
+  Caption: Table 2: Two mills.
+  Table
+    TR
+      TH: 
+      TH [2x1]: Upper mill
+      TH [2x1]: Lower mill
+    TR
+      TH: 
+      TH: Rye
+      TH: Oats
+      TH: Rye
+      TH: Oats
+    TR
+      TH: Spring
+      TD: 1
+      TD: 2
+      TD: 3
+      TD: 4
+    TR
+      TH: Autumn
+      TD: 5
+      TD: 6
+      TD: 7
+      TD: 8
+Sect
+  P: grind(rye)
+    Span alt=One call that grinds rye.
+    Code: grind(rye)
+  Caption: Figure 2: A program.
+P: x + 1⏞ ⏟⏟ ⏞ ⏟⏞⏞⏟ y input = all of it
+  Formula alt=the part x plus bold 1 end part, labelled input, equals the part y end part, labelled all of it,

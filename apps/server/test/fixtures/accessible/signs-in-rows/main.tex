@@ -1,0 +1,27 @@
+\documentclass{article}
+\usepackage{graphicx,pifont,booktabs}
+\usepackage[normalem]{ulem}
+\newcommand{\no}{\ding{55}}
+\newcommand{\boxed}[1]{\resizebox{90mm}{!}{#1}}
+\newcommand{\graded}[2]{#1: #2.}
+\begin{document}
+\section{Signs in rows}
+\boxed{\begin{tabular}{lccccc}
+Mill & Mon & Tue & Wed & Thu & Fri\\\midrule
+North & \no & \no & \no & \no & \no\\
+South & -- & -- & -- & -- & --\\
+East & * & * & * & * & *\\
+West & . & . & . & . & .\\
+Ford & 0 & 0 & 0 & 0 & 0\\
+Weir & $\circ$ & $\circ$ & $\circ$ & $\circ$ & $\circ$\\
+Lock & $-$ & $-$ & $-$ & $-$ & $-$
+\end{tabular}}
+
+\graded{Bread}{\ding{72}\ding{72}\ding{72}\ding{72}\ding{73}}
+\graded{Cheese}{\ding{72} \ding{72} \ding{72} \ding{72} \ding{73}}
+\graded{Water}{* * * * is enough}
+
+A \uwave{crooked wave} and a \dotuline{line of dots} are drawn, not \xout{said out loud}.
+
+\noindent Name \dotfill{} here \dingfill{229} there
+\end{document}

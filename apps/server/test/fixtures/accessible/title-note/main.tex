@@ -1,0 +1,12 @@
+\documentclass{article}
+\makeatletter
+% a class that sets each line of the title by itself, with its note
+\def\maketitle{{\Large\bfseries\centering\@title\par}\bigskip{\centering\@author\par}\bigskip}
+\makeatother
+\begin{document}
+\title{A Small Oven for\\ Rye and Oats\footnote{This is a longer version of an earlier text on ovens.}}
+\author{Ann Miller}
+\maketitle
+\section{Introduction}
+The oven is warm, and the rye is in it.
+\end{document}

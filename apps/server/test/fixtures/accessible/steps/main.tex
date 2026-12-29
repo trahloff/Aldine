@@ -1,0 +1,34 @@
+\documentclass{article}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\begin{document}
+\section{Grinding}
+\begin{algorithm}[h]\caption{A day at the mill}
+\begin{algorithmic}[1]
+\Require sacks $S$
+\State open the gate
+\For{each sack $s$ in $S$}
+\State weigh $s$
+\If{$s$ is wet}
+\State dry $s$
+\Else
+\State grind $s$
+\EndIf
+\State tie the sack
+\EndFor
+\State close the gate
+\State\Return the flour
+\end{algorithmic}
+\end{algorithm}
+\begin{algorithm}[h]\caption{The same without numbers}
+\begin{algorithmic}
+\State open the gate
+\If{the wind is up}
+\State turn the cap
+\Else
+\State wait
+\EndIf
+\State close the gate
+\end{algorithmic}
+\end{algorithm}
+\end{document}

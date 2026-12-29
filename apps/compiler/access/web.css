@@ -1,0 +1,56 @@
+:root{color-scheme:light dark;--paper:#fff;--ink:#1b1b1b;--soft:#555;--line:#8a8a8a;--link:#0a4f9e;--shade:#f3f3f1;--rule:#d5d5d2}
+@media (prefers-color-scheme:dark){:root{--paper:#17191c;--ink:#e9e7e2;--soft:#b5b3ae;--line:#85888d;--link:#93bfff;--shade:#23262a;--rule:#43474d}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:1rem}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.125rem/1.6 Charter,"Bitstream Charter","Sitka Text",Cambria,"Noto Serif",serif;overflow-wrap:break-word}
+main{max-width:46rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1,h2,h3,h4,h5,h6{line-height:1.25;margin:2em 0 .6em;text-wrap:balance}
+h1{font-size:1.9rem;margin-top:.5em}h2{font-size:1.45rem}h3{font-size:1.22rem}h4,h5,h6{font-size:1.08rem}
+p,ul,ol,pre,figure,.float,.scroll{margin:0 0 1em}
+ul,ol{padding-left:1.4em}li{margin:.3em 0}li>p{margin:.3em 0}
+.labelled{list-style:none;padding-left:0}.labelled .labelled,.labelled ul{padding-left:1.4em}
+.lbl{font-weight:600}
+a{color:var(--link);text-underline-offset:.15em}
+a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--link);outline-offset:2px;border-radius:2px}
+:target{background:var(--shade);box-shadow:0 0 0 .3rem var(--shade)}
+.skip{position:absolute;left:-100rem;padding:.6rem 1rem;background:var(--paper);z-index:2}.skip:focus{left:.5rem;top:.5rem}
+sup,sub{font-size:.75em;line-height:0}
+code,pre{font-family:ui-monospace,"Cascadia Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:.86em}
+pre{padding:.8em 1em;background:var(--shade);overflow-x:auto;line-height:1.45}pre code{font-size:1em}
+nav{margin:2em 0;border:solid var(--line);border-width:1px 0;padding:.6em 0;font-size:1rem}
+nav ul{list-style:none;padding-left:0;margin:.4em 0}nav ul ul{padding-left:1.2em;margin:0}nav li{margin:0}
+nav a{display:block;padding:.25rem 0;line-height:1.35;text-decoration:none}nav a:hover{text-decoration:underline}
+summary{cursor:pointer;padding:.25rem 0}nav summary{font-weight:700}
+figure,.float{margin:2em 0;padding:0}
+figcaption,.caption{font-size:1rem;line-height:1.5;margin:.6em 0}
+.words{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}th{position:relative}
+.desc{font-size:1rem;color:var(--soft)}
+.pics{display:flex;flex-wrap:wrap;gap:1rem;justify-content:center;align-items:flex-start}
+img{max-width:100%;height:auto;background:#fff}
+.pics img{padding:.35rem;border-radius:3px}
+.in{vertical-align:middle;max-height:3em;width:auto}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:1rem;line-height:1.4;margin:0 auto;border-top:2px solid var(--line);border-bottom:2px solid var(--line);overflow-wrap:normal}
+td,th{padding:.35em .6em;border-top:1px solid var(--rule);text-align:left;vertical-align:top;font-weight:400}
+thead{border-bottom:1px solid var(--line)}thead th,thead td{vertical-align:bottom;font-weight:600}
+.r{text-align:right}.c{text-align:center}td p,th p{margin:0 0 .3em}
+.as-one{white-space:nowrap}
+math{padding-inline:.06em;font-family:"Page Math","Latin Modern Math","STIX Two Math","Cambria Math",math}
+/* Chromium does not draw what crosses a part out */
+menclose{--l:transparent calc(50% - .026em),currentColor 0 calc(50% + .026em),transparent 0;-webkit-print-color-adjust:exact;print-color-adjust:exact;forced-color-adjust:none;forced-color-adjust:preserve-parent-color}
+menclose[notation~=updiagonalstrike]{background-image:linear-gradient(to bottom right,var(--l))}menclose[notation~=downdiagonalstrike]{background-image:linear-gradient(to top right,var(--l))}
+menclose[notation~=updiagonalstrike][notation~=downdiagonalstrike]{background-image:linear-gradient(to bottom right,var(--l)),linear-gradient(to top right,var(--l))}
+menclose[notation~=horizontalstrike]{background-image:linear-gradient(var(--l))}
+mn[mathvariant=bold],math .bold{font-weight:700}
+math .thin{padding-left:.17em}math .gap{padding-left:.33em}math .quad{padding-left:1em}
+.eq{display:flex;align-items:center;gap:1em;margin:1em 0;overflow-x:auto;overflow-y:hidden;padding:.2em 0}
+.eq math,.eq img{margin:0 auto;flex:none}.eq .no{flex:none}
+.wide{display:inline-block;max-width:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle}
+/* what a cell of a formula holds is a block, which Chromium moves only by these names; Firefox knows them too */
+.lines>mtr>mtd:nth-child(odd){text-align:-webkit-right}.lines>mtr>mtd:nth-child(even),.signs>mtr>mtd:nth-child(3){text-align:-webkit-left}.lines>mtr>mtd:only-child,.signs>mtr>mtd:nth-child(2){text-align:-webkit-center}
+.note{font-size:1rem;border-left:3px solid var(--line);padding-left:.8em;margin:0 0 1em}
+.back a{display:inline-block;min-width:1.5rem;line-height:1.5rem;text-align:center}
+.back{font-size:1rem;color:var(--soft)}
+@media (max-width:40rem){body{font-size:1.0625rem}h1{font-size:1.55rem}h2{font-size:1.3rem}h3{font-size:1.15rem}main{hyphens:auto}}
+@media (min-width:82rem){body.side main{margin-left:max(22rem,calc(50vw - 18rem))}body.side nav{position:fixed;left:max(1rem,calc(50vw - 40rem));top:1.5rem;width:18rem;max-height:calc(100vh - 3rem);overflow-y:auto;margin:0;border:0;font-size:.95rem}}
+@media print{:root{color-scheme:light;--paper:#fff;--ink:#000;--soft:#333;--link:#000;--shade:#f3f3f1;--rule:#bbb}body{font-size:10.5pt}body.side main,main{max-width:none;margin:0;padding:0}nav,.skip,.back{display:none}figure,.float,tr,img,.eq{break-inside:avoid}h1,h2,h3,h4{break-after:avoid}.scroll,.eq,.wide,pre{overflow:visible}pre{white-space:pre-wrap}}

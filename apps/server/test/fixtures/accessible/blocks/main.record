@@ -1,0 +1,1534 @@
+aldine-tags 1 pdftex
+N 1 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftex/glyphtounicode.tex
+N 2 ./main.tex
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+E 1 O 0 3 640 12
+E 2 o 0 3 640 12
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fontenc.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/nicematrix/nicematrix.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/basiclayer/pgfcore.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/pdftex.def
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/systemlayer/pgfsys.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgfrcs.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfutil-common.tex
+N 17 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfutil-latex.def
+N 18 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfrcs.code.tex
+N 19 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/pgf.revision.tex
+N 20 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsys.code.tex
+N 21 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfkeys.code.tex
+N 22 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfkeyslibraryfiltered.code.tex
+N 23 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgf.cfg
+N 24 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsys-pdftex.def
+N 25 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsys-common-pdf.def
+N 26 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsyssoftpath.code.tex
+N 27 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsysprotocol.code.tex
+N 28 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/xcolor.sty
+N 29 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 30 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 31 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcore.code.tex
+N 32 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmath.code.tex
+N 33 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathutil.code.tex
+N 34 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathparser.code.tex
+N 35 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.code.tex
+N 36 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.basic.code.tex
+N 37 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.trigonometric.code.tex
+N 38 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.random.code.tex
+N 39 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.comparison.code.tex
+N 40 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.base.code.tex
+N 41 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.round.code.tex
+N 42 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.misc.code.tex
+N 43 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.integerarithmetics.code.tex
+N 44 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathcalc.code.tex
+N 45 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfloat.code.tex
+N 46 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfint.code.tex
+N 47 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepoints.code.tex
+N 48 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepathconstruct.code.tex
+N 49 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepathusage.code.tex
+N 50 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorescopes.code.tex
+N 51 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoregraphicstate.code.tex
+N 52 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoretransformations.code.tex
+N 53 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorequick.code.tex
+N 54 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreobjects.code.tex
+N 55 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepathprocessing.code.tex
+N 56 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorearrows.code.tex
+N 57 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreshade.code.tex
+N 58 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreimage.code.tex
+N 59 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreexternal.code.tex
+N 60 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorelayers.code.tex
+N 61 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoretransparency.code.tex
+N 62 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepatterns.code.tex
+N 63 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorerdf.code.tex
+N 64 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/modules/pgfmoduleshapes.code.tex
+N 65 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 66 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 67 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 68 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 69 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 70 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/array.sty
+N 71 /usr/local/texlive/2026/texmf-dist/tex/latex/booktabs/booktabs.sty
+E 3 V 0 2 4 16 document
+E 4 v 0 2 4 16
+N 72 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
+N 73 ./main.aux
+N 74 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 75 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 76 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+E 5 X 0 2 5 22 title Seeds and Days
+E 6 X 0 2 5 57 T
+E 7 V 0 2 5 57 center
+E 8 X 0 2 5 57 I
+E 9 P 0 2 5 57
+E 10 p 0 2 5 57
+E 11 P 0 2 5 57
+E 12 p 0 2 5 57
+E 13 V 0 2 5 57 tabular
+E 14 P 0 2 5 57
+E 15 p 0 2 5 57
+E 16 P 0 2 5 57
+E 17 A 0 2 5 57
+E 18 R 0 2 5 57
+E 19 C 0 2 5 57
+E 20 c 0 2 5 57
+E 21 r 0 2 5 57
+E 22 a 0 2 5 57
+E 23 v 0 2 5 57
+E 24 p 0 2 5 57
+E 25 v 0 2 5 57
+E 26 X 0 2 6 8 H2
+E 27 P 0 2 6 15
+E 28 p 0 2 6 15
+E 29 P 0 2 6 15
+E 30 p 0 2 6 15
+E 31 P 0 2 7 1
+E 32 p 0 2 7 1
+E 33 P 0 2 7 1
+E 34 V 0 2 8 13 table
+E 35 X 0 2 8 34 K
+E 36 V 0 2 9 19 NiceTabular
+E 37 P 0 2 9 35
+E 38 p 0 2 9 35
+E 39 P 0 2 9 35
+E 40 M 0 2 9 35
+E 41 A 0 2 9 35
+E 42 V 0 2 9 35 pgfpicture
+E 43 v 0 2 9 35
+E 44 V 0 2 10 6 pgfpicture
+E 45 v 0 2 10 6
+E 46 R 0 2 10 6
+E 47 C 0 2 10 6
+E 48 V 0 2 10 6 pgfpicture
+E 49 v 0 2 10 6
+E 50 V 0 2 10 17 tabular
+E 51 A 0 2 10 17
+E 52 R 0 2 10 17
+E 53 C 0 2 10 17
+E 54 c 0 2 10 17
+E 55 r 0 2 10 17
+E 56 a 0 2 10 17
+E 57 v 0 2 10 17
+E 58 V 0 2 10 19 pgfpicture
+E 59 v 0 2 10 19
+E 60 c 0 2 10 19
+E 61 C 0 2 10 19
+E 62 V 0 2 10 37 tabular
+E 63 A 0 2 10 37
+E 64 R 0 2 10 37
+E 65 C 0 2 10 37
+E 66 c 0 2 10 37
+E 67 r 0 2 10 37
+E 68 a 0 2 10 37
+E 69 v 0 2 10 37
+E 70 V 0 2 10 39 pgfpicture
+E 71 v 0 2 10 39
+E 72 c 0 2 10 39
+E 73 C 0 2 10 39
+E 74 V 0 2 10 62 tabular
+E 75 A 0 2 10 62
+E 76 R 0 2 10 62
+E 77 C 0 2 10 62
+E 78 c 0 2 10 62
+E 79 r 0 2 10 62
+E 80 a 0 2 10 62
+E 81 v 0 2 10 62
+E 82 c 0 2 10 64
+E 83 C 0 2 10 64
+E 84 c 0 2 10 65
+E 85 C 0 2 10 65
+E 86 V 0 2 10 91 tabular
+E 87 A 0 2 10 91
+E 88 R 0 2 10 91
+E 89 C 0 2 10 91
+E 90 c 0 2 10 91
+E 91 r 0 2 10 91
+E 92 a 0 2 10 91
+E 93 v 0 2 10 91
+E 94 c 0 2 10 94
+E 95 r 0 2 10 94
+E 96 V 0 2 10 94 pgfpicture
+E 97 v 0 2 10 94
+E 98 R 0 2 11 1
+E 99 C 0 2 11 1
+E 100 V 0 2 11 1 pgfpicture
+E 101 v 0 2 11 1
+E 102 c 0 2 11 1
+E 103 C 0 2 11 1
+E 104 c 0 2 11 3
+E 105 C 0 2 11 3
+E 106 V 0 2 11 11 pgfpicture
+E 107 v 0 2 11 11
+E 108 c 0 2 11 11
+E 109 C 0 2 11 11
+E 110 V 0 2 11 18 pgfpicture
+E 111 v 0 2 11 18
+E 112 c 0 2 11 18
+E 113 C 0 2 11 18
+E 114 V 0 2 11 26 pgfpicture
+E 115 v 0 2 11 26
+E 116 c 0 2 11 26
+E 117 C 0 2 11 26
+E 118 V 0 2 11 41 pgfpicture
+E 119 v 0 2 11 41
+E 120 c 0 2 11 41
+E 121 r 0 2 11 41
+E 122 V 0 2 11 41 pgfpicture
+E 123 v 0 2 11 41
+E 124 V 0 2 12 6 pgfpicture
+E 125 v 0 2 12 6
+E 126 R 0 2 12 6
+E 127 C 0 2 12 6
+E 128 V 0 2 12 6 pgfpicture
+E 129 v 0 2 12 6
+E 130 V 0 2 12 18 tabular
+E 131 A 0 2 12 18
+E 132 R 0 2 12 18
+E 133 C 0 2 12 18
+E 134 c 0 2 12 18
+E 135 r 0 2 12 18
+E 136 a 0 2 12 18
+E 137 v 0 2 12 18
+E 138 V 0 2 12 20 pgfpicture
+E 139 v 0 2 12 20
+E 140 c 0 2 12 20
+E 141 C 0 2 12 20
+E 142 V 0 2 12 27 pgfpicture
+E 143 v 0 2 12 27
+E 144 c 0 2 12 27
+E 145 C 0 2 12 27
+E 146 V 0 2 12 31 pgfpicture
+E 147 v 0 2 12 31
+E 148 c 0 2 12 31
+E 149 C 0 2 12 31
+E 150 V 0 2 12 35 pgfpicture
+E 151 v 0 2 12 35
+E 152 c 0 2 12 35
+E 153 C 0 2 12 35
+E 154 V 0 2 12 40 pgfpicture
+E 155 v 0 2 12 40
+E 156 c 0 2 12 40
+E 157 C 0 2 12 40
+E 158 V 0 2 12 46 pgfpicture
+E 159 v 0 2 12 46
+E 160 c 0 2 12 46
+E 161 r 0 2 12 46
+E 162 V 0 2 12 46 pgfpicture
+E 163 v 0 2 12 46
+E 164 R 0 2 13 1
+E 165 C 0 2 13 1
+E 166 V 0 2 13 1 pgfpicture
+E 167 v 0 2 13 1
+E 168 c 0 2 13 1
+E 169 C 0 2 13 1
+E 170 V 0 2 13 7 pgfpicture
+E 171 v 0 2 13 7
+E 172 c 0 2 13 7
+E 173 C 0 2 13 7
+E 174 V 0 2 13 11 pgfpicture
+E 175 v 0 2 13 11
+E 176 c 0 2 13 11
+E 177 C 0 2 13 11
+E 178 V 0 2 13 15 pgfpicture
+E 179 v 0 2 13 15
+E 180 c 0 2 13 15
+E 181 C 0 2 13 15
+E 182 V 0 2 13 20 pgfpicture
+E 183 v 0 2 13 20
+E 184 c 0 2 13 20
+E 185 C 0 2 13 20
+E 186 V 0 2 13 26 pgfpicture
+E 187 v 0 2 13 26
+E 188 c 0 2 13 26
+E 189 r 0 2 13 26
+E 190 V 0 2 13 26 pgfpicture
+E 191 v 0 2 13 26
+E 192 R 0 2 14 1
+E 193 C 0 2 14 1
+E 194 V 0 2 14 1 pgfpicture
+E 195 v 0 2 14 1
+E 196 V 0 2 14 7 pgfpicture
+E 197 v 0 2 14 7
+E 198 c 0 2 14 7
+E 199 C 0 2 14 7
+E 200 V 0 2 14 15 pgfpicture
+E 201 v 0 2 14 15
+E 202 c 0 2 14 15
+E 203 C 0 2 14 15
+E 204 V 0 2 14 19 pgfpicture
+E 205 v 0 2 14 19
+E 206 c 0 2 14 19
+E 207 C 0 2 14 19
+E 208 V 0 2 14 24 pgfpicture
+E 209 v 0 2 14 24
+E 210 c 0 2 14 24
+E 211 C 0 2 14 24
+E 212 V 0 2 14 29 pgfpicture
+E 213 v 0 2 14 29
+E 214 c 0 2 14 29
+E 215 C 0 2 14 29
+E 216 V 0 2 14 45 pgfpicture
+E 217 v 0 2 14 45
+E 218 c 0 2 14 45
+E 219 r 0 2 14 45
+E 220 V 0 2 14 45 pgfpicture
+E 221 v 0 2 14 45
+E 222 V 0 2 15 4 pgfpicture
+E 223 v 0 2 15 4
+E 224 R 0 2 15 17
+E 225 C 0 2 15 17
+E 226 V 0 2 15 17 pgfpicture
+E 227 v 0 2 15 17
+E 228 V 0 2 15 17 pgfpicture
+E 229 v 0 2 15 17
+E 230 c 0 2 15 17
+E 231 C 0 2 15 17
+E 232 V 0 2 15 17 pgfpicture
+E 233 v 0 2 15 17
+E 234 c 0 2 15 17
+E 235 C 0 2 15 17
+E 236 V 0 2 15 17 pgfpicture
+E 237 v 0 2 15 17
+E 238 c 0 2 15 17
+E 239 C 0 2 15 17
+E 240 V 0 2 15 17 pgfpicture
+E 241 v 0 2 15 17
+E 242 c 0 2 15 17
+E 243 C 0 2 15 17
+E 244 V 0 2 15 17 pgfpicture
+E 245 v 0 2 15 17
+E 246 c 0 2 15 17
+E 247 C 0 2 15 17
+E 248 V 0 2 15 17 pgfpicture
+E 249 v 0 2 15 17
+E 250 c 0 2 15 17
+E 251 r 0 2 15 17
+E 252 a 0 2 15 17
+T 252 [{"t":"ord","s":0,"n":{"x":[{"t":"vb","l":[{"t":"hb","l":[{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":42},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":2},{"t":"hb","l":[{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":44},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"rule"},{"t":"sp","w":183363,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"rule"},{"t":"sp","w":393216,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":48},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"hb","l":[{"t":"sp","w":709800,"s":0},{"t":"hb","l":[{"t":"lit","n":58},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":58},{"t":"hb","l":[{"t":"sp","w":-709800,"s":0},{"t":"hb","l":[{"t":"lit","n":58},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":655200,"s":0},{"t":"hb","l":[{"t":"lit","n":70},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":70},{"t":"hb","l":[{"t":"sp","w":-655200,"s":0},{"t":"hb","l":[{"t":"lit","n":70},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12}]},{"t":"sp","w":0,"s":1},{"t":"hb","l":[{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":96},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"sp","w":0,"s":1},{"t":"hb","l":[{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"rule"},{"t":"sp","w":393216,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":100},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":770770,"s":0},{"t":"hb","l":[{"t":"lit","n":106},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":106},{"t":"hb","l":[{"t":"sp","w":-770770,"s":0},{"t":"hb","l":[{"t":"lit","n":106},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":76,"f":41},{"c":101,"f":41},{"c":97,"f":41},{"c":115,"f":41},{"c":116,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":720720,"s":0},{"t":"hb","l":[{"t":"lit","n":110},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":110},{"t":"hb","l":[{"t":"sp","w":-720720,"s":0},{"t":"hb","l":[{"t":"lit","n":110},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":77,"f":41},{"c":111,"f":41},{"c":115,"f":41},{"c":116,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":770770,"s":0},{"t":"hb","l":[{"t":"lit","n":114},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":114},{"t":"hb","l":[{"t":"sp","w":-770770,"s":0},{"t":"hb","l":[{"t":"lit","n":114},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":76,"f":41},{"c":101,"f":41},{"c":97,"f":41},{"c":115,"f":41},{"c":116,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":720720,"s":0},{"t":"hb","l":[{"t":"lit","n":118},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":118},{"t":"hb","l":[{"t":"sp","w":-720720,"s":0},{"t":"hb","l":[{"t":"lit","n":118},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":77,"f":41},{"c":111,"f":41},{"c":115,"f":41},{"c":116,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12}]},{"t":"sp","w":0,"s":1},{"t":"hb","l":[{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":122},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"sp","w":112838,"s":0},{"t":"sp","w":0,"s":2},{"t":"hb","l":[{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":124},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"rule"},{"t":"sp","w":183363,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"rule"},{"t":"sp","w":393216,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":128},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"hb","l":[{"t":"sp","w":806260,"s":0},{"t":"hb","l":[{"t":"lit","n":138},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":138},{"t":"hb","l":[{"t":"sp","w":-806260,"s":0},{"t":"hb","l":[{"t":"lit","n":138},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":723450,"s":0},{"t":"hb","l":[{"t":"lit","n":142},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":142},{"t":"hb","l":[{"t":"sp","w":-723450,"s":0},{"t":"hb","l":[{"t":"lit","n":142},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":66,"f":41},{"c":101,"f":41},{"c":97,"f":41},{"c":110,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":163800,"s":0},{"t":"hb","l":[{"t":"lit","n":146},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":146},{"t":"hb","l":[{"t":"sp","w":-163800,"s":0},{"t":"hb","l":[{"t":"lit","n":146},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":53,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":163800,"s":0},{"t":"hb","l":[{"t":"lit","n":150},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":150},{"t":"hb","l":[{"t":"sp","w":-163800,"s":0},{"t":"hb","l":[{"t":"lit","n":150},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":57,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":327600,"s":0},{"t":"hb","l":[{"t":"lit","n":154},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":154},{"t":"hb","l":[{"t":"sp","w":-327600,"s":0},{"t":"hb","l":[{"t":"lit","n":154},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":49,"f":41},{"c":50,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":327600,"s":0},{"t":"hb","l":[{"t":"lit","n":158},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":158},{"t":"hb","l":[{"t":"sp","w":-327600,"s":0},{"t":"hb","l":[{"t":"lit","n":158},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":50,"f":41},{"c":48,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12}]},{"t":"sp","w":0,"s":1},{"t":"hb","l":[{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":162},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"sp","w":0,"s":1},{"t":"hb","l":[{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"rule"},{"t":"sp","w":393216,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":166},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":523250,"s":0},{"t":"hb","l":[{"t":"lit","n":170},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":170},{"t":"hb","l":[{"t":"sp","w":-523250,"s":0},{"t":"hb","l":[{"t":"lit","n":170},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":80,"f":41},{"t":"kern","w":-18200},{"c":101,"f":41},{"c":97,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":163800,"s":0},{"t":"hb","l":[{"t":"lit","n":174},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":174},{"t":"hb","l":[{"t":"sp","w":-163800,"s":0},{"t":"hb","l":[{"t":"lit","n":174},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":54,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":163800,"s":0},{"t":"hb","l":[{"t":"lit","n":178},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":178},{"t":"hb","l":[{"t":"sp","w":-163800,"s":0},{"t":"hb","l":[{"t":"lit","n":178},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":56,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":327600,"s":0},{"t":"hb","l":[{"t":"lit","n":182},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":182},{"t":"hb","l":[{"t":"sp","w":-327600,"s":0},{"t":"hb","l":[{"t":"lit","n":182},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":49,"f":41},{"c":48,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":327600,"s":0},{"t":"hb","l":[{"t":"lit","n":186},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":186},{"t":"hb","l":[{"t":"sp","w":-327600,"s":0},{"t":"hb","l":[{"t":"lit","n":186},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":49,"f":41},{"c":53,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12}]},{"t":"sp","w":0,"s":1},{"t":"hb","l":[{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":190},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"sp","w":0,"s":1},{"t":"hb","l":[{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"rule"},{"t":"sp","w":393216,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":194},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"hb","l":[{"t":"sp","w":800800,"s":0},{"t":"hb","l":[{"t":"lit","n":196},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":196},{"t":"hb","l":[{"t":"sp","w":-800800,"s":0},{"t":"hb","l":[{"t":"lit","n":196},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":83,"f":41},{"c":109,"f":41},{"c":97,"f":41},{"c":108,"f":41},{"c":108,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":905450,"s":0},{"t":"hb","l":[{"t":"lit","n":200},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":200},{"t":"hb","l":[{"t":"sp","w":-905450,"s":0},{"t":"hb","l":[{"t":"lit","n":200},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":80,"f":41},{"t":"kern","w":-18200},{"c":111,"f":41},{"c":112,"f":41},{"c":112,"f":41},{"t":"kern","w":-18200},{"c":121,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":163800,"s":0},{"t":"hb","l":[{"t":"lit","n":204},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":204},{"t":"hb","l":[{"t":"sp","w":-163800,"s":0},{"t":"hb","l":[{"t":"lit","n":204},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":55,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":327600,"s":0},{"t":"hb","l":[{"t":"lit","n":208},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":208},{"t":"hb","l":[{"t":"sp","w":-327600,"s":0},{"t":"hb","l":[{"t":"lit","n":208},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":49,"f":41},{"c":49,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":327600,"s":0},{"t":"hb","l":[{"t":"lit","n":212},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":212},{"t":"hb","l":[{"t":"sp","w":-327600,"s":0},{"t":"hb","l":[{"t":"lit","n":212},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":49,"f":41},{"c":52,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":393216,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":1,"s":0},{"t":"hb","l":[{"t":"sp","w":327600,"s":0},{"t":"hb","l":[{"t":"lit","n":216},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"lit","n":216},{"t":"hb","l":[{"t":"sp","w":-327600,"s":0},{"t":"hb","l":[{"t":"lit","n":216},{"t":"hb","l":[{"t":"hb","l":[{"t":"hb","l":[{"c":51,"f":41},{"c":48,"f":41}]}]}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"sp","w":393216,"s":0}]},{"t":"sp","w":0,"s":12}]},{"t":"sp","w":0,"s":1},{"t":"hb","l":[{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":220},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"sp","w":112838,"s":0},{"t":"sp","w":0,"s":2},{"t":"hb","l":[{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":222},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"rule"},{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":226},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]},{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":228},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":232},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":236},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":240},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":244},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"sp","w":0,"s":12},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[{"t":"lit","n":248},{"t":"hb","l":[{"t":"sp","w":0,"s":0},{"t":"hb","l":[]},{"t":"sp","w":0,"s":0}]},{"t":"sp","w":0,"s":0}]}]}]},{"t":"sp","w":0,"s":12}]}]}]},"u":null,"b":null}]
+E 253 m 0 2 15 17
+E 254 V 0 2 15 17 minipage
+E 255 V 0 2 15 17 pgfpicture
+E 256 V 0 2 15 17 pgfscope
+E 257 v 0 2 15 17
+E 258 V 0 2 15 17 pgfscope
+E 259 v 0 2 15 17
+E 260 v 0 2 15 17
+E 261 V 0 2 15 17 pgfpicture
+E 262 v 0 2 15 17
+E 263 V 0 2 15 17 pgfpicture
+E 264 V 0 2 15 17 pgfscope
+E 265 v 0 2 15 17
+E 266 V 0 2 15 17 pgfscope
+E 267 v 0 2 15 17
+E 268 v 0 2 15 17
+E 269 V 0 2 15 17 pgfpicture
+E 270 v 0 2 15 17
+E 271 V 0 2 15 17 pgfpicture
+E 272 V 0 2 15 17 pgfscope
+E 273 v 0 2 15 17
+E 274 V 0 2 15 17 pgfscope
+E 275 v 0 2 15 17
+E 276 v 0 2 15 17
+E 277 V 0 2 15 17 pgfpicture
+E 278 v 0 2 15 17
+E 279 V 0 2 15 17 pgfpicture
+E 280 V 0 2 15 17 pgfscope
+E 281 v 0 2 15 17
+E 282 V 0 2 15 17 pgfscope
+E 283 v 0 2 15 17
+E 284 v 0 2 15 17
+E 285 V 0 2 15 17 pgfpicture
+E 286 v 0 2 15 17
+E 287 V 0 2 15 17 pgfpicture
+E 288 V 0 2 15 17 pgfscope
+E 289 v 0 2 15 17
+E 290 V 0 2 15 17 pgfscope
+E 291 v 0 2 15 17
+E 292 v 0 2 15 17
+E 293 V 0 2 15 17 pgfpicture
+E 294 v 0 2 15 17
+E 295 v 0 2 15 17
+E 296 V 0 2 15 17 pgfpicture
+E 297 v 0 2 15 17
+E 298 V 0 2 15 17 pgfpicture
+E 299 v 0 2 15 17
+E 300 V 0 2 15 17 pgfpicture
+E 301 v 0 2 15 17
+E 302 V 0 2 15 17 pgfpicture
+E 303 v 0 2 15 17
+E 304 v 0 2 15 17
+E 305 p 0 2 15 28
+E 306 I 255 2 15 28
+E 307 i 0 2 15 28
+E 308 v 0 2 15 28
+E 309 p 0 2 16 14
+E 310 O 0 2 16 14
+E 311 o 0 2 16 14
+E 312 O 0 2 16 14
+E 313 o 0 2 16 14
+E 314 O 0 2 16 14
+B 1 6
+W 0 314 40
+W 8 314 40
+W 16 0 1
+W 16 2 40
+W 24 8 40
+W 32 8 40
+S 40 8
+G 40 11 2 5 57 42 83 0
+G 81 11 2 5 57 42 101 0
+G 82 11 2 5 57 42 101 0
+G 83 11 2 5 57 42 100 0
+G 84 11 2 5 57 42 115 0
+S 85 11
+G 85 11 2 5 57 42 97 0
+G 92 11 2 5 57 42 110 0
+G 93 11 2 5 57 42 100 0
+S 94 11
+G 94 11 2 5 57 42 68 0
+G 101 11 2 5 57 42 97 0
+G 102 11 2 5 57 42 121 0
+G 107 11 2 5 57 42 115 0
+R 108 16
+S 108 19
+S 108 19
+G 108 19 2 5 57 43 70 0
+G 149 19 2 5 57 43 105 0
+G 150 19 2 5 57 43 110 0
+G 151 19 2 5 57 43 110 0
+S 152 19
+G 152 19 2 5 57 43 71 0
+G 159 19 2 5 57 43 114 0
+G 160 19 2 5 57 43 97 0
+G 161 19 2 5 57 43 121 0
+S 166 19
+G 166 26 2 6 15 45 49 0
+S 209 26
+G 209 29 2 6 15 45 83 0
+G 217 29 2 6 15 45 101 0
+G 218 29 2 6 15 45 101 0
+G 219 29 2 6 15 45 100 0
+G 220 29 2 6 15 45 115 0
+W 221 30 1
+G 221 33 2 7 1 41 84 0
+G 256 33 2 7 2 41 104 0
+G 257 33 2 7 3 41 101 0
+S 258 33
+G 258 33 2 7 5 41 116 0
+G 265 33 2 7 6 41 97 0
+G 266 33 2 7 7 41 98 0
+G 267 33 2 7 8 41 108 0
+G 268 33 2 7 9 41 101 0
+S 269 33
+G 269 33 2 7 11 41 116 0
+G 276 33 2 7 12 41 101 0
+G 277 33 2 7 13 41 108 0
+G 278 33 2 7 14 41 108 0
+G 279 33 2 7 15 41 115 0
+S 280 33
+G 280 33 2 7 17 41 104 0
+G 287 33 2 7 18 41 111 0
+G 288 33 2 7 19 41 119 0
+S 293 33
+G 293 33 2 7 21 41 109 0
+G 300 33 2 7 22 41 97 0
+G 301 33 2 7 23 41 110 0
+G 302 33 2 7 24 41 121 0
+S 307 33
+G 307 33 2 7 26 41 100 0
+G 314 33 2 7 27 41 97 0
+G 315 33 2 7 28 41 121 0
+G 320 33 2 7 29 41 115 0
+S 321 33
+G 321 33 2 7 31 41 97 0
+S 328 33
+G 328 33 2 7 33 41 115 0
+G 335 33 2 7 34 41 101 0
+G 336 33 2 7 35 41 101 0
+G 337 33 2 7 36 41 100 0
+S 338 33
+G 338 33 2 7 38 41 110 0
+G 345 33 2 7 39 41 101 0
+G 346 33 2 7 40 41 101 0
+G 347 33 2 7 41 41 100 0
+G 348 33 2 7 42 41 115 0
+S 349 33
+G 349 33 2 7 44 41 105 0
+G 356 33 2 7 45 41 110 0
+S 357 33
+G 357 33 2 7 47 41 119 0
+G 364 33 2 7 48 41 97 0
+G 369 33 2 7 49 41 114 0
+G 370 33 2 7 50 41 109 0
+S 371 33
+G 371 33 2 7 52 41 97 0
+G 378 33 2 7 53 41 110 0
+G 379 33 2 7 54 41 100 0
+S 380 33
+G 380 33 2 7 56 41 105 0
+G 387 33 2 7 57 41 110 0
+S 388 33
+G 388 33 2 7 59 41 99 0
+G 395 33 2 7 60 41 111 0
+G 396 33 2 7 61 41 108 0
+G 397 33 2 7 62 41 100 0
+S 398 33
+G 398 33 2 7 64 41 115 0
+G 405 33 2 7 65 41 111 0
+G 406 33 2 7 66 41 105 0
+G 407 33 2 7 67 41 108 0
+G 408 33 2 7 68 41 46 0
+S 409 33
+W 409 34 40
+W 422 35 1
+W 422 35 40
+G 430 35 2 8 62 41 84 0
+G 453 35 2 8 62 41 97 0
+G 458 35 2 8 62 41 98 0
+G 459 35 2 8 62 41 108 0
+G 460 35 2 8 62 41 101 0
+S 461 35
+G 461 35 2 8 62 41 49 0
+G 468 35 2 8 62 41 58 0
+S 469 35
+G 469 35 2 8 62 41 68 0
+G 476 35 2 8 62 41 97 0
+G 477 35 2 8 62 41 121 0
+G 482 35 2 8 62 41 115 0
+S 483 35
+G 483 35 2 8 62 41 117 0
+G 490 35 2 8 62 41 110 0
+G 491 35 2 8 62 41 116 0
+G 496 35 2 8 62 41 105 0
+G 497 35 2 8 62 41 108 0
+S 498 35
+G 498 35 2 8 62 41 116 0
+G 505 35 2 8 62 41 104 0
+G 506 35 2 8 62 41 101 0
+S 507 35
+G 507 35 2 8 62 41 28 0
+G 517 35 2 8 62 41 114 0
+G 518 35 2 8 62 41 115 0
+G 519 35 2 8 62 41 116 0
+S 520 35
+G 520 35 2 8 62 41 108 0
+G 527 35 2 8 62 41 101 0
+G 528 35 2 8 62 41 97 0
+G 529 35 2 8 62 41 102 0
+G 530 35 2 8 62 41 46 0
+W 531 35 40
+W 544 42 7
+W 577 42 7
+W 582 42 7
+W 587 42 7
+W 597 42 23
+W 597 42 1
+W 597 42 7
+W 600 42 7
+W 603 44 7
+W 606 44 7
+W 611 44 7
+W 616 44 7
+W 626 44 23
+W 626 44 1
+W 626 44 7
+W 629 44 7
+R 632 45
+R 694 40
+S 694 47
+S 694 47
+W 694 48 7
+W 722 48 7
+W 727 48 7
+W 732 48 7
+W 742 48 23
+W 742 48 1
+W 742 48 7
+W 745 48 7
+S 748 58
+W 748 58 7
+W 771 58 7
+W 776 58 7
+W 781 58 7
+W 791 58 7
+W 794 58 7
+W 843 58 7
+W 846 58 7
+W 849 58 7
+W 872 58 23
+W 872 58 1
+W 872 58 7
+W 875 58 7
+S 878 59
+S 878 61
+S 878 61
+S 878 70
+W 878 70 7
+W 901 70 7
+W 906 70 7
+W 911 70 7
+W 921 70 7
+W 924 70 7
+W 971 70 7
+W 974 70 7
+W 977 70 7
+W 998 70 23
+W 998 70 1
+W 998 70 7
+W 1001 70 7
+S 1004 71
+S 1004 73
+S 1004 73
+S 1004 81
+S 1004 83
+S 1004 83
+S 1004 83
+S 1004 85
+S 1004 85
+S 1004 93
+W 1004 96 7
+W 1033 96 7
+W 1038 96 7
+W 1043 96 7
+W 1053 96 23
+W 1053 96 1
+W 1053 96 7
+W 1056 96 7
+R 1059 40
+S 1059 99
+S 1059 99
+W 1059 100 7
+W 1086 100 7
+W 1091 100 7
+W 1096 100 7
+W 1106 100 23
+W 1106 100 1
+W 1106 100 7
+W 1109 100 7
+S 1112 101
+S 1112 103
+S 1112 103
+S 1112 103
+S 1112 105
+S 1112 105
+S 1112 106
+W 1112 106 7
+W 1134 106 7
+W 1139 106 7
+W 1144 106 7
+W 1154 106 7
+W 1157 106 7
+W 1206 106 7
+G 1209 105 2 11 5 41 76 0
+G 1278 105 2 11 6 41 101 0
+G 1279 105 2 11 7 41 97 0
+G 1280 105 2 11 8 41 115 0
+G 1281 105 2 11 9 41 116 0
+W 1282 106 7
+W 1320 106 7
+W 1343 106 23
+W 1343 106 1
+W 1343 106 7
+W 1346 106 7
+S 1349 107
+S 1349 109
+S 1349 109
+S 1349 110
+W 1349 110 7
+W 1372 110 7
+W 1377 110 7
+W 1382 110 7
+W 1392 110 7
+W 1395 110 7
+W 1444 110 7
+G 1447 109 2 11 13 41 77 0
+G 1514 109 2 11 14 41 111 0
+G 1515 109 2 11 15 41 115 0
+G 1516 109 2 11 16 41 116 0
+W 1517 110 7
+W 1554 110 7
+W 1577 110 23
+W 1577 110 1
+W 1577 110 7
+W 1580 110 7
+S 1583 111
+S 1583 113
+S 1583 113
+S 1583 114
+W 1583 114 7
+W 1606 114 7
+W 1611 114 7
+W 1616 114 7
+W 1626 114 7
+W 1629 114 7
+W 1678 114 7
+G 1681 113 2 11 20 41 76 0
+G 1750 113 2 11 21 41 101 0
+G 1751 113 2 11 22 41 97 0
+G 1752 113 2 11 23 41 115 0
+G 1753 113 2 11 24 41 116 0
+W 1754 114 7
+W 1792 114 7
+W 1815 114 23
+W 1815 114 1
+W 1815 114 7
+W 1818 114 7
+S 1821 115
+S 1821 117
+S 1821 117
+S 1821 118
+W 1821 118 7
+W 1844 118 7
+W 1849 118 7
+W 1854 118 7
+W 1864 118 7
+W 1867 118 7
+W 1916 118 7
+G 1919 117 2 11 28 41 77 0
+G 1988 117 2 11 29 41 111 0
+G 1989 117 2 11 30 41 115 0
+G 1990 117 2 11 31 41 116 0
+W 1991 118 7
+W 2029 118 7
+W 2052 118 23
+W 2052 118 1
+W 2052 118 7
+W 2055 118 7
+S 2058 119
+W 2058 122 7
+W 2088 122 7
+W 2093 122 7
+W 2098 122 7
+W 2108 122 23
+W 2108 122 1
+W 2108 122 7
+W 2111 122 7
+W 2114 124 7
+W 2137 124 7
+W 2142 124 7
+W 2147 124 7
+W 2157 124 23
+W 2157 124 1
+W 2157 124 7
+W 2160 124 7
+R 2163 125
+R 2225 40
+S 2225 127
+S 2225 127
+W 2225 128 7
+W 2253 128 7
+W 2258 128 7
+W 2263 128 7
+W 2273 128 23
+W 2273 128 1
+W 2273 128 7
+W 2276 128 7
+S 2279 138
+W 2279 138 7
+W 2302 138 7
+W 2307 138 7
+W 2312 138 7
+W 2322 138 7
+W 2325 138 7
+W 2374 138 7
+W 2377 138 7
+W 2380 138 7
+W 2403 138 23
+W 2403 138 1
+W 2403 138 7
+W 2406 138 7
+S 2409 139
+S 2409 141
+S 2409 141
+S 2409 142
+W 2409 142 7
+W 2432 142 7
+W 2437 142 7
+W 2442 142 7
+W 2452 142 7
+W 2455 142 7
+W 2504 142 7
+G 2507 141 2 12 22 41 66 0
+G 2576 141 2 12 23 41 101 0
+G 2577 141 2 12 24 41 97 0
+G 2578 141 2 12 25 41 110 0
+W 2579 142 7
+W 2617 142 7
+W 2640 142 23
+W 2640 142 1
+W 2640 142 7
+W 2643 142 7
+S 2646 143
+S 2646 145
+S 2646 145
+S 2646 146
+W 2646 146 7
+W 2669 146 7
+W 2674 146 7
+W 2679 146 7
+W 2689 146 7
+W 2692 146 7
+W 2739 146 7
+G 2742 145 2 12 29 41 53 0
+W 2811 146 7
+W 2849 146 7
+W 2870 146 23
+W 2870 146 1
+W 2870 146 7
+W 2873 146 7
+S 2876 147
+S 2876 149
+S 2876 149
+S 2876 150
+W 2876 150 7
+W 2899 150 7
+W 2904 150 7
+W 2909 150 7
+W 2919 150 7
+W 2922 150 7
+W 2969 150 7
+G 2972 149 2 12 33 41 57 0
+W 3041 150 7
+W 3079 150 7
+W 3100 150 23
+W 3100 150 1
+W 3100 150 7
+W 3103 150 7
+S 3106 151
+S 3106 153
+S 3106 153
+S 3106 154
+W 3106 154 7
+W 3129 154 7
+W 3134 154 7
+W 3139 154 7
+W 3149 154 7
+W 3152 154 7
+W 3199 154 7
+G 3202 153 2 12 37 41 49 0
+G 3271 153 2 12 38 41 50 0
+W 3272 154 7
+W 3310 154 7
+W 3331 154 23
+W 3331 154 1
+W 3331 154 7
+W 3334 154 7
+S 3337 155
+S 3337 157
+S 3337 157
+S 3337 158
+W 3337 158 7
+W 3360 158 7
+W 3365 158 7
+W 3370 158 7
+W 3380 158 7
+W 3383 158 7
+W 3430 158 7
+G 3433 157 2 12 42 41 50 0
+G 3502 157 2 12 43 41 48 0
+W 3503 158 7
+W 3541 158 7
+W 3562 158 23
+W 3562 158 1
+W 3562 158 7
+W 3565 158 7
+S 3568 159
+W 3568 162 7
+W 3598 162 7
+W 3603 162 7
+W 3608 162 7
+W 3618 162 23
+W 3618 162 1
+W 3618 162 7
+W 3621 162 7
+R 3624 40
+S 3624 165
+S 3624 165
+W 3624 166 7
+W 3651 166 7
+W 3656 166 7
+W 3661 166 7
+W 3671 166 23
+W 3671 166 1
+W 3671 166 7
+W 3674 166 7
+S 3677 167
+S 3677 169
+S 3677 169
+S 3677 170
+W 3677 170 7
+W 3700 170 7
+W 3705 170 7
+W 3710 170 7
+W 3720 170 7
+W 3723 170 7
+W 3771 170 7
+G 3774 169 2 13 3 41 80 0
+G 3843 169 2 13 4 41 101 0
+G 3848 169 2 13 5 41 97 0
+W 3849 170 7
+W 3887 170 7
+W 3909 170 23
+W 3909 170 1
+W 3909 170 7
+W 3912 170 7
+S 3915 171
+S 3915 173
+S 3915 173
+S 3915 174
+W 3915 174 7
+W 3938 174 7
+W 3943 174 7
+W 3948 174 7
+W 3958 174 7
+W 3961 174 7
+W 4008 174 7
+G 4011 173 2 13 9 41 54 0
+W 4080 174 7
+W 4118 174 7
+W 4139 174 23
+W 4139 174 1
+W 4139 174 7
+W 4142 174 7
+S 4145 175
+S 4145 177
+S 4145 177
+S 4145 178
+W 4145 178 7
+W 4168 178 7
+W 4173 178 7
+W 4178 178 7
+W 4188 178 7
+W 4191 178 7
+W 4238 178 7
+G 4241 177 2 13 13 41 56 0
+W 4310 178 7
+W 4348 178 7
+W 4369 178 23
+W 4369 178 1
+W 4369 178 7
+W 4372 178 7
+S 4375 179
+S 4375 181
+S 4375 181
+S 4375 182
+W 4375 182 7
+W 4398 182 7
+W 4403 182 7
+W 4408 182 7
+W 4418 182 7
+W 4421 182 7
+W 4468 182 7
+G 4471 181 2 13 17 41 49 0
+G 4540 181 2 13 18 41 48 0
+W 4541 182 7
+W 4579 182 7
+W 4600 182 23
+W 4600 182 1
+W 4600 182 7
+W 4603 182 7
+S 4606 183
+S 4606 185
+S 4606 185
+S 4606 186
+W 4606 186 7
+W 4629 186 7
+W 4634 186 7
+W 4639 186 7
+W 4649 186 7
+W 4652 186 7
+W 4699 186 7
+G 4702 185 2 13 22 41 49 0
+G 4771 185 2 13 23 41 53 0
+W 4772 186 7
+W 4810 186 7
+W 4831 186 23
+W 4831 186 1
+W 4831 186 7
+W 4834 186 7
+S 4837 187
+W 4837 190 7
+W 4867 190 7
+W 4872 190 7
+W 4877 190 7
+W 4887 190 23
+W 4887 190 1
+W 4887 190 7
+W 4890 190 7
+R 4893 40
+S 4893 193
+S 4893 193
+W 4893 194 7
+W 4920 194 7
+W 4925 194 7
+W 4930 194 7
+W 4940 194 23
+W 4940 194 1
+W 4940 194 7
+W 4943 194 7
+S 4946 196
+W 4946 196 7
+W 4969 196 7
+W 4974 196 7
+W 4979 196 7
+W 4989 196 7
+W 4992 196 7
+W 5041 196 7
+G 5044 195 2 14 1 41 83 0
+G 5113 195 2 14 2 41 109 0
+G 5114 195 2 14 3 41 97 0
+G 5115 195 2 14 4 41 108 0
+G 5116 195 2 14 5 41 108 0
+W 5117 196 7
+W 5155 196 7
+W 5178 196 23
+W 5178 196 1
+W 5178 196 7
+W 5181 196 7
+S 5184 197
+S 5184 199
+S 5184 199
+S 5184 200
+W 5184 200 7
+W 5207 200 7
+W 5212 200 7
+W 5217 200 7
+W 5227 200 7
+W 5230 200 7
+W 5279 200 7
+G 5282 199 2 14 9 41 80 0
+G 5351 199 2 14 10 41 111 0
+G 5356 199 2 14 11 41 112 0
+G 5357 199 2 14 12 41 112 0
+G 5358 199 2 14 13 41 121 0
+W 5363 200 7
+W 5401 200 7
+W 5424 200 23
+W 5424 200 1
+W 5424 200 7
+W 5427 200 7
+S 5430 201
+S 5430 203
+S 5430 203
+S 5430 204
+W 5430 204 7
+W 5453 204 7
+W 5458 204 7
+W 5463 204 7
+W 5473 204 7
+W 5476 204 7
+W 5523 204 7
+G 5526 203 2 14 17 41 55 0
+W 5595 204 7
+W 5633 204 7
+W 5654 204 23
+W 5654 204 1
+W 5654 204 7
+W 5657 204 7
+S 5660 205
+S 5660 207
+S 5660 207
+S 5660 208
+W 5660 208 7
+W 5683 208 7
+W 5688 208 7
+W 5693 208 7
+W 5703 208 7
+W 5706 208 7
+W 5753 208 7
+G 5756 207 2 14 21 41 49 0
+G 5825 207 2 14 22 41 49 0
+W 5826 208 7
+W 5864 208 7
+W 5885 208 23
+W 5885 208 1
+W 5885 208 7
+W 5888 208 7
+S 5891 209
+S 5891 211
+S 5891 211
+S 5891 212
+W 5891 212 7
+W 5914 212 7
+W 5919 212 7
+W 5924 212 7
+W 5934 212 7
+W 5937 212 7
+W 5984 212 7
+G 5987 211 2 14 26 41 49 0
+G 6056 211 2 14 27 41 52 0
+W 6057 212 7
+W 6095 212 7
+W 6116 212 23
+W 6116 212 1
+W 6116 212 7
+W 6119 212 7
+S 6122 213
+S 6122 215
+S 6122 215
+S 6122 216
+W 6122 216 7
+W 6145 216 7
+W 6150 216 7
+W 6155 216 7
+W 6165 216 7
+W 6168 216 7
+W 6215 216 7
+G 6218 215 2 14 31 41 51 0
+G 6287 215 2 14 32 41 48 0
+W 6288 216 7
+W 6326 216 7
+W 6347 216 23
+W 6347 216 1
+W 6347 216 7
+W 6350 216 7
+S 6353 217
+W 6353 220 7
+W 6383 220 7
+W 6388 220 7
+W 6393 220 7
+W 6403 220 23
+W 6403 220 1
+W 6403 220 7
+W 6406 220 7
+W 6409 222 7
+W 6432 222 7
+W 6437 222 7
+W 6442 222 7
+W 6452 222 23
+W 6452 222 1
+W 6452 222 7
+W 6455 222 7
+R 6458 223
+W 6520 226 7
+W 6543 226 7
+W 6548 226 7
+W 6553 226 7
+W 6563 226 23
+W 6563 226 1
+W 6563 226 7
+W 6566 226 7
+W 6569 228 7
+W 6592 228 7
+W 6597 228 7
+W 6602 228 7
+W 6612 228 23
+W 6612 228 1
+W 6612 228 7
+W 6615 228 7
+W 6618 232 7
+W 6641 232 7
+W 6646 232 7
+W 6651 232 7
+W 6661 232 23
+W 6661 232 1
+W 6661 232 7
+W 6664 232 7
+W 6667 236 7
+W 6690 236 7
+W 6695 236 7
+W 6700 236 7
+W 6710 236 23
+W 6710 236 1
+W 6710 236 7
+W 6713 236 7
+W 6716 240 7
+W 6739 240 7
+W 6744 240 7
+W 6749 240 7
+W 6759 240 23
+W 6759 240 1
+W 6759 240 7
+W 6762 240 7
+W 6765 244 7
+W 6788 244 7
+W 6793 244 7
+W 6798 244 7
+W 6808 244 23
+W 6808 244 1
+W 6808 244 7
+W 6811 244 7
+W 6814 248 7
+W 6837 248 7
+W 6842 248 7
+W 6847 248 7
+W 6857 248 23
+W 6857 248 1
+W 6857 248 7
+W 6860 248 7
+W 6863 255 7
+W 6886 255 7
+W 6891 255 7
+W 6896 255 7
+W 6906 256 7
+W 6909 256 7
+W 6912 256 7
+W 6966 256 7
+W 6969 256 7
+W 6972 256 7
+W 7001 256 7
+W 7004 258 7
+W 7007 258 7
+W 7010 258 7
+W 7064 258 7
+W 7067 258 7
+W 7070 258 7
+W 7099 258 7
+W 7102 259 23
+W 7102 259 1
+W 7102 259 7
+W 7105 259 7
+W 7108 261 7
+W 7111 261 7
+W 7116 261 7
+W 7121 261 7
+W 7131 261 7
+W 7134 261 7
+W 7189 261 7
+W 7192 260 40
+W 7200 49 40
+R 7208 50
+S 7208 53
+G 7208 53 2 10 17 41 75 0
+G 7277 53 2 10 17 41 105 0
+G 7278 53 2 10 17 41 110 0
+G 7279 53 2 10 17 41 100 0
+W 7280 57 40
+W 7293 260 40
+W 7301 261 7
+W 7334 261 7
+W 7364 261 23
+W 7364 261 1
+W 7364 261 7
+W 7367 261 7
+W 7370 263 7
+W 7373 263 7
+W 7378 263 7
+W 7383 263 7
+W 7393 264 7
+W 7396 264 7
+W 7399 264 7
+W 7453 264 7
+W 7456 264 7
+W 7459 264 7
+W 7488 264 7
+W 7491 266 7
+W 7494 266 7
+W 7497 266 7
+W 7550 266 7
+W 7553 266 7
+W 7556 266 7
+W 7584 266 7
+W 7587 267 23
+W 7587 267 1
+W 7587 267 7
+W 7590 267 7
+W 7593 269 7
+W 7596 269 7
+W 7601 269 7
+W 7606 269 7
+W 7616 269 7
+W 7619 269 7
+W 7673 269 7
+W 7676 268 40
+W 7684 61 40
+R 7692 62
+S 7692 65
+G 7692 65 2 10 37 41 83 0
+G 7761 65 2 10 37 41 101 0
+G 7762 65 2 10 37 41 101 0
+G 7763 65 2 10 37 41 100 0
+W 7764 69 40
+W 7777 268 40
+W 7785 269 7
+W 7818 269 7
+W 7847 269 23
+W 7847 269 1
+W 7847 269 7
+W 7850 269 7
+W 7853 271 7
+W 7856 271 7
+W 7861 271 7
+W 7866 271 7
+W 7876 272 7
+W 7879 272 7
+W 7882 272 7
+W 7937 272 7
+W 7940 272 7
+W 7943 272 7
+W 7973 272 7
+W 7976 274 7
+W 7979 274 7
+W 7982 274 7
+W 8037 274 7
+W 8040 274 7
+W 8043 274 7
+W 8073 274 7
+W 8076 275 23
+W 8076 275 1
+W 8076 275 7
+W 8079 275 7
+W 8082 277 7
+W 8085 277 7
+W 8090 277 7
+W 8095 277 7
+W 8105 277 7
+W 8108 277 7
+W 8163 277 7
+W 8166 276 40
+R 8174 74
+S 8174 77
+G 8174 77 2 10 62 41 87 0
+G 8243 77 2 10 62 41 97 0
+G 8248 77 2 10 62 41 114 0
+G 8249 77 2 10 62 41 109 0
+S 8250 77
+G 8250 77 2 10 62 41 115 0
+G 8257 77 2 10 62 41 111 0
+G 8258 77 2 10 62 41 105 0
+G 8259 77 2 10 62 41 108 0
+W 8260 276 40
+W 8273 277 7
+W 8306 277 7
+W 8336 277 23
+W 8336 277 1
+W 8336 277 7
+W 8339 277 7
+W 8342 279 7
+W 8345 279 7
+W 8350 279 7
+W 8355 279 7
+W 8365 280 7
+W 8368 280 7
+W 8371 280 7
+W 8425 280 7
+W 8428 280 7
+W 8431 280 7
+W 8460 280 7
+W 8463 282 7
+W 8466 282 7
+W 8469 282 7
+W 8523 282 7
+W 8526 282 7
+W 8529 282 7
+W 8558 282 7
+W 8561 283 23
+W 8561 283 1
+W 8561 283 7
+W 8564 283 7
+W 8567 285 7
+W 8570 285 7
+W 8575 285 7
+W 8580 285 7
+W 8590 285 7
+W 8593 285 7
+W 8647 285 7
+W 8650 284 40
+R 8658 86
+S 8658 89
+G 8658 89 2 10 91 41 67 0
+G 8725 89 2 10 91 41 111 0
+G 8726 89 2 10 91 41 108 0
+G 8727 89 2 10 91 41 100 0
+S 8728 89
+G 8728 89 2 10 91 41 115 0
+G 8735 89 2 10 91 41 111 0
+G 8736 89 2 10 91 41 105 0
+G 8737 89 2 10 91 41 108 0
+W 8738 284 40
+W 8751 285 7
+W 8783 285 7
+W 8812 285 23
+W 8812 285 1
+W 8812 285 7
+W 8815 285 7
+W 8818 287 7
+W 8821 287 7
+W 8826 287 7
+W 8831 287 7
+W 8841 288 7
+W 8844 288 7
+W 8847 288 7
+W 8903 288 7
+W 8906 288 7
+W 8909 288 7
+W 8938 288 7
+W 8941 290 7
+W 8944 290 7
+W 8947 290 7
+W 9003 290 7
+W 9006 290 7
+W 9009 290 7
+W 9038 290 7
+W 9041 291 23
+W 9041 291 1
+W 9041 291 7
+W 9044 291 7
+W 9047 293 7
+W 9050 293 7
+W 9055 293 7
+W 9060 293 7
+W 9070 293 7
+W 9073 293 7
+W 9128 293 7
+W 9131 292 40
+W 9139 129 40
+R 9147 130
+S 9147 133
+G 9147 133 2 12 18 41 76 0
+G 9216 133 2 12 18 41 97 0
+G 9217 133 2 12 18 41 114 0
+G 9218 133 2 12 18 41 103 0
+G 9219 133 2 12 18 41 101 0
+W 9220 137 40
+W 9233 292 40
+W 9241 293 7
+W 9274 293 7
+W 9302 293 23
+W 9302 293 1
+W 9302 293 7
+W 9305 293 7
+W 9308 296 7
+W 9311 296 7
+W 9316 296 7
+W 9321 296 7
+W 9331 296 7
+W 9334 296 7
+W 9389 296 7
+W 9392 296 7
+W 9395 296 7
+W 9425 296 7
+W 9428 296 7
+W 9483 296 7
+W 9486 296 7
+W 9489 296 7
+W 9519 296 7
+W 9522 296 7
+W 9576 296 7
+W 9579 296 7
+W 9582 296 7
+W 9611 296 7
+W 9614 296 7
+W 9669 296 7
+W 9672 296 7
+W 9675 296 7
+W 9703 296 7
+W 9706 296 7
+W 9761 296 7
+W 9764 296 7
+W 9767 296 7
+W 9795 296 7
+W 9798 296 7
+W 9853 296 7
+W 9856 296 7
+W 9859 296 7
+W 9887 296 23
+W 9887 296 1
+W 9887 296 7
+W 9890 296 7
+W 9893 298 7
+W 9896 298 7
+W 9901 298 7
+W 9906 298 7
+W 9916 298 7
+W 9919 298 7
+W 9922 300 7
+W 9925 300 7
+W 9930 300 7
+W 9935 300 7
+W 9945 300 23
+W 9945 300 1
+W 9945 300 7
+W 9948 300 7
+W 9951 302 7
+W 9954 302 7
+W 9959 302 7
+W 9964 302 7
+W 9974 302 7
+W 9979 302 7
+W 9990 302 23
+W 9990 302 1
+W 9990 302 7
+W 9993 302 7
+W 9996 305 40
+W 10004 314 40
+G 10012 314 2 16 14 41 49 0
+W 10079 314 40
+E 315 o 0 2 16 14
+E 316 O 0 2 16 14
+E 317 o 0 2 16 14
+E 318 O 0 2 16 14
+E 319 o 0 2 16 14
+E 320 O 0 2 16 14
+E 321 o 0 2 16 14
+F 1 cmr10
+F 2 cmr10
+F 3 cmr10
+F 4 cmr10
+F 5 cmr10
+F 6 cmr10
+F 7 cmr10
+F 8 cmr10
+F 9 cmr10
+F 10 cmr10
+F 11 cmr10
+F 12 cmr10
+F 13 cmr10
+F 14 cmr10
+F 15 cmr10
+F 16 cmr10
+F 17 cmr10
+F 18 cmr10
+F 19 cmr10
+F 20 cmr10
+F 21 cmr10
+F 22 cmr10
+F 23 cmr10
+F 24 cmr10
+F 25 cmex10
+F 26 line10
+F 27 linew10
+F 28 lcircle10
+F 29 lcirclew10
+F 30 cmr5
+F 31 cmr7
+F 32 cmr10
+F 33 cmmi5
+F 34 cmmi7
+F 35 cmmi10
+F 36 cmsy5
+F 37 cmsy7
+F 38 cmsy10
+F 39 cmr10
+F 40 cmr10
+F 41 ecrm1000
+F 42 ecrm1728
+F 43 ecrm1200
+F 44 ecrm1440
+F 45 ecbx1440
+F 46 cmex7
+F 47 cmex7
+Z

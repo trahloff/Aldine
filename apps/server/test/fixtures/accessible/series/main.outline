@@ -1,0 +1,51 @@
+H1: Tables of Mills
+P: A. Miller
+Sect
+  Table
+    TR
+      TH: Machine
+      TH [3x1]: Stone mill
+    TR
+      TH: Grain
+      TH [3x1]: Rye
+    TR
+      TH: Wind
+      TH [3x1]: 12
+    TR
+      TH: Sails
+      TH [3x1]: 4
+    TR
+      TH: Wheels
+      TH [3x1]: 2
+    TR
+      TH: Width
+      TH: 4
+      TH: 8
+      TH: 16
+    TR
+      TH: Flour (total = 90)
+      TD: 30
+      TD: 30
+      TD: 31
+    TR
+      TH: Bran (total = 24)
+      TD: 11
+      TD: 9
+      TD: 10
+  Caption: Table 1: Flour by width of the stone.
+Sect
+  Table
+    TR
+      TH: 
+      TH [3x1]: Stone mill
+    TR
+      TH: Flour
+      TD: 30
+      TD: 12
+      TD: 31
+    TR
+      TH: Bran
+      TD: 11
+      TD: 9
+      TD: 10
+  Caption: Table 2: A row of numbers is no head.

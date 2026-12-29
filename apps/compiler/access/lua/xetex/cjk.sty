@@ -1,0 +1,75 @@
+% Stands in for xeCJK, which needs XeTeX: characters the Latin font does not
+% have come from the CJK font. The spacing between scripts is not imitated.
+\ProvidesPackage{xeCJK}
+\RequirePackage{fontspec}
+\directlua{aldine_cjk={}}
+\ExplSyntaxOn
+\keys_define:nn { aldine/cjk }
+  {
+    Path .tl_set:N = \l_aldine_path_tl, UprightFont .tl_set:N = \l_aldine_upright_tl, Extension .tl_set:N = \l_aldine_extension_tl
+  }
+\cs_new_protected:Npn \a@setcjk #1 #2 #3 #4
+  {
+    \keys_set_known:nn { aldine/cjk } { Path=,Extension=,UprightFont=,#2,#4 }
+    \directlua{aldine_cjk["#1"]={"\luaescapestring{\l_aldine_path_tl}","\luaescapestring{\tl_to_str:n{#3}}","\luaescapestring{\l_aldine_upright_tl}","\luaescapestring{\l_aldine_extension_tl}"}}
+  }
+\ExplSyntaxOff
+\NewDocumentCommand\setCJKmainfont{O{}mO{}}{\a@setcjk{main}{#1}{#2}{#3}}
+\NewDocumentCommand\setCJKsansfont{O{}mO{}}{\a@setcjk{sans}{#1}{#2}{#3}}
+\NewDocumentCommand\setCJKmonofont{O{}mO{}}{\a@setcjk{mono}{#1}{#2}{#3}}
+\let\setCJKromanfont\setCJKmainfont
+\NewDocumentCommand\setCJKfamilyfont{mO{}mO{}}{\newfontfamily{#1}[#2]{#3}[#4]\expandafter\let\csname a@cjk@#1\endcsname#1}
+\NewDocumentCommand\newCJKfontfamily{omO{}mO{}}{\newfontfamily#2[#3]{#4}[#5]}
+\NewDocumentCommand\CJKfontspec{O{}mO{}}{\fontspec[#1]{#2}[#3]}
+\NewDocumentCommand\CJKfamily{m}{\@nameuse{a@cjk@#1}}
+\NewDocumentCommand\xeCJKsetup{m}{}
+\NewDocumentCommand\xeCJKDeclareCharClass{smm}{}
+\NewDocumentCommand\xeCJKDeclareSubCJKBlock{mm}{}
+\NewDocumentCommand\CJKspace{}{}\NewDocumentCommand\CJKnospace{}{}
+\NewDocumentCommand\makexeCJKactive{}{}\NewDocumentCommand\makexeCJKinactive{}{}
+\newenvironment{CJK*}[2]{}{}\newenvironment{CJK}[2]{}{}
+\DeclareOption*{}\ProcessOptions\relax
+
+% The font of a character is changed before luaotfload shapes the line.
+\directlua{
+  local ids = {}
+  local function font_of(id)
+    if ids[id] == nil then
+      local f = font.getfont(id)
+      local c = aldine_cjk.main or {"", "FandolSong-Regular", "", ".otf"}
+      ids[id] = false
+      if f and f.size then
+        local name = c[3] \string~= "" and c[3]:gsub("\csstring\%*", function() return c[2] end) or c[2]
+        name = name .. c[4]
+        local file = c[1] \string~= "" and c[1] .. name or name
+        local isfile = name:find("\csstring\%.[ot]t[fc]$")
+        local spec = (isfile and "file:" or "name:") .. file .. ":mode=harf;script=hani;"
+        local ok, new = pcall(luaotfload.define_font, spec, f.size)
+        if ok and type(new) == "number" then ids[id] = new end
+      end
+    end
+    return ids[id]
+  end
+  local function cjk(c)
+    return c >= 0x2E80 and c <= 0x9FFF or c >= 0xAC00 and c <= 0xD7AF or c >= 0xF900 and c <= 0xFAFF
+      or c >= 0xFE30 and c <= 0xFE4F or c >= 0xFF00 and c <= 0xFFEF or c >= 0x20000 and c <= 0x3FFFF
+      or c == 0x2018 or c == 0x2019 or c == 0x201C or c == 0x201D or c == 0x2026 or c == 0x2014 or c == 0xB7
+  end
+  local GLYPH = node.id "glyph"
+  local function change(head)
+    local after
+    for n in node.traverse_id(GLYPH, head) do
+      if cjk(n.char) then
+        if n.char >= 0x2E80 or after or (n.next and n.next.id == GLYPH and n.next.char >= 0x2E80) then
+          local id = font_of(n.font)
+          if id then n.font = id after = true end
+        end
+      else after = false end
+    end
+    return true
+  end
+  for _, list in ipairs{"pre_linebreak_filter", "hpack_filter"} do
+    luatexbase.add_to_callback(list, change, "aldine cjk")
+    luatexbase.declare_callback_rule(list, "aldine cjk", "before", "luaotfload.node_processor")
+  end}
+\endinput

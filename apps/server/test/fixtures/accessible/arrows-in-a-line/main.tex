@@ -1,0 +1,9 @@
+\documentclass{article}
+\usepackage{amsmath,tikz-cd}
+\newcommand{\into}{\begin{tikzcd}[ampersand replacement=\&,cramped,sep=small]{}\arrow[r,tail]\&{}\end{tikzcd}}
+\newcommand{\onto}{\mathrel{\begin{tikzcd}[ampersand replacement=\&,cramped,column sep=1.2em]\phantom{}\ar[r,two heads] \& \phantom{}\end{tikzcd}}}
+\newcommand{\from}{\begin{tikzcd}[ampersand replacement=\&,cramped,sep=small]{}\&{}\arrow[l]\end{tikzcd}}
+\begin{document}
+A mill is a relation $R\into X\times X$ and it turns, as $f\colon A\onto B$ and $C\from D$ do.
+The sign \into{} stands in the text too.
+\end{document}

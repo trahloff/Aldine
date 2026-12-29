@@ -1,0 +1,58 @@
+\documentclass{article}
+\usepackage{graphicx,xspace,own}
+\providecommand{\Description}[1]{}
+\begin{document}
+\section{Fields}
+\paragraph{Visits to \rye} They are short.
+\paragraph{\swapped{Harvest of the oats}{What the oats gave}} It was large.
+\begin{figure}\centering
+\begin{tabular}{cc}\includegraphics[width=2cm]{plot.pdf}&\includegraphics[width=2cm]{plot.pdf}\\(a)&(b)\end{tabular}
+\caption{\label{fig:rye}Two plots of rye.}
+\Description{Figure~\ref{fig:rye} shows \rye (a) and \oat (b), $3 \times 4$ steps at $20^\circ$.}
+\bigskip
+\includegraphics[width=2cm]{plot.pdf}
+\caption{One plot of oats.}
+\Description{The curve of \oat falls, as Figure~\ref{fig:nowhere} does.
+
+It ends at $t_0$.}
+\end{figure}
+\begin{table}\centering
+\begin{tabular}{lr}Field&Sacks\\\hline Rye&3\end{tabular}\caption{Sacks of rye.}\Description{One row for \rye.}
+\bigskip
+\begin{tabular}{lr}Field&Sacks\\\hline Oats&4\end{tabular}\caption{Sacks of oats.}\Description{One row for \oat.}
+\end{table}
+% typed twice, for two classes: only the second is typeset
+\newcommand\chosen[2]{#2}
+\chosen{\begin{figure}\centering
+\includegraphics[width=2cm]{plot.pdf}
+\caption{Share of the fields with grain in dry years.}
+\Description{The share falls in dry years.}
+\end{figure}
+\begin{figure}\centering
+\includegraphics[width=2cm]{plot.pdf}
+\caption{Share of the fields with grain in wet years.}
+\Description{The share rises in wet years.}
+\end{figure}}{\begin{figure}
+\begin{minipage}{.45\linewidth}\centering
+\includegraphics[width=2cm]{plot.pdf}
+\caption{Share of the fields with grain in dry years.}
+\Description{The share falls in dry years.}
+\end{minipage}\hfill
+\begin{minipage}{.45\linewidth}\centering
+\includegraphics[width=2cm]{plot.pdf}
+\caption{Share of the fields with grain in wet years.}
+\Description{The share rises in wet years.}
+\end{minipage}
+\end{figure}}
+\begin{figure}\centering
+\begin{minipage}{.45\linewidth}\centering
+\includegraphics[width=2cm]{plot.pdf}
+\caption{Rain in spring.}
+\end{minipage}\hfill
+\begin{minipage}{.45\linewidth}\centering
+\includegraphics[width=2cm]{plot.pdf}
+\caption{Rain in autumn.}
+\end{minipage}
+\Description{Two curves of the rain, both flat.}
+\end{figure}
+\end{document}

@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{amsmath,graphicx,listings,hyperref}
+\begin{document}
+\section{Mills}
+The wheel in \eqref{wheel} turns, and line \ref{grind} grinds.
+\begin{equation}\label{wheel}
+\includegraphics{wheel.pdf}
+\end{equation}
+The miller works by a list.
+\begin{lstlisting}[escapechar=|]
+open the gate
+grind the grain |\label{grind}|
+close the gate
+\end{lstlisting}
+\end{document}

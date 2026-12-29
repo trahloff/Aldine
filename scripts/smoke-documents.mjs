@@ -31,6 +31,24 @@ A document that needs nothing but pdf\LaTeX.
 \end{document}
 `;
 
+/** A heading, a formula and a table: what an accessible PDF has tags for. */
+export const accessibleMain = String.raw`\documentclass{article}
+\usepackage[english]{babel}
+\title{Sacks of rye}
+\author{A. Miller}
+\begin{document}
+\maketitle
+\section{Weights}
+A sack weighs $w = 12$ stones.
+
+\begin{tabular}{lr}
+Sack & Weight \\ \hline
+First & 12 \\
+Second & 11
+\end{tabular}
+\end{document}
+`;
+
 /**
  * Theorems that share a counter, declared both ways, under amsthm and thmtools
  * (apps/compiler/thmtools-sibling.sh). The log gets the numbers: a lemma after
@@ -81,6 +99,67 @@ export const crefMain = String.raw`\documentclass{article}
 /** What crefMain writes to the log, and what cleveref writes for a name it does not have (it prints "??"). */
 export const CREF_BY_HAND = 'BYHAND truth';
 export const MISSING_CREF_NAME = /cref reference format for|undefined references/i;
+
+/** minted's colours come from a program TeX starts (apps/compiler/latexminted.sh). */
+export const mintedMain = String.raw`\documentclass{article}
+\usepackage{minted}
+\begin{document}
+\begin{minted}{python}
+def double(x):  # twice
+    return 2 * x
+\end{minted}
+\end{document}
+`;
+/** TeX reading the coloured listing that program wrote. */
+export const MINTED_COLOURED = /_minted\/\w+\.highlight\.minted/;
+
+/** memoize keeps the picture as a PDF of its own; without its program (memoize-extract.pl) the typeset fails. */
+export const memoizeMain = String.raw`\documentclass{article}
+\usepackage{memoize}
+\usepackage{tikz}
+\begin{document}
+\begin{tikzpicture}\fill (0,0) circle (1);\end{tikzpicture}
+\end{document}
+`;
+
+/** Linguistics: numbered examples with glosses, and a tree. */
+export const linguisticsMain = String.raw`\documentclass{article}
+\usepackage{qtree}
+\usepackage{gb4e}
+\begin{document}
+\begin{exe}
+\ex\label{cat} \gll die Katze schl\"aft\\ the cat sleeps\\
+\trans The cat sleeps.
+\end{exe}
+Example (\ref{cat}) has this tree: \Tree [.S [.NP die Katze ] [.VP schl\"aft ] ]
+\end{document}
+`;
+
+/** PSTricks, for XeLaTeX and LuaLaTeX, and a chess board, which needs fonts of its own. */
+export const pstricksMain = String.raw`\documentclass{article}
+\usepackage{pstricks,pst-node,pst-plot}
+\begin{document}
+\begin{pspicture}(0,0)(4,3)
+\psframe[fillstyle=solid,fillcolor=red](0,0)(1,1)
+\rput(3,2){\circlenode{a}{A}}\rput(1,2){\circlenode{b}{B}}\ncline{->}{a}{b}
+\psplot{0}{4}{x 90 mul sin}
+\end{pspicture}
+\end{document}
+`;
+export const chessMain = String.raw`\documentclass{article}
+\usepackage{xskak,chessboard,sgame}
+\begin{document}
+\newchessgame\mainline{1. e4 e5 2. Nf3}\par\chessboard
+\begin{game}{2}{2} & $L$ & $R$\\ $T$ & $2,2$ & $0,3$\\ $B$ & $3,0$ & $1,1$ \end{game}
+\end{document}
+`;
+
+/** Papers in English that load a package for Japanese or Korean, by its name. */
+export const eastAsianMains = Object.fromEntries([
+  ['ascmac', String.raw`\usepackage{ascmac}`, String.raw`\begin{screen}A note in a box.\end{screen}`],
+  ['babel-japanese', String.raw`\usepackage[main=english,japanese]{babel}`, 'A paper in English.'],
+  ['kotex', String.raw`\usepackage{kotex}`, 'A paper in English.'],
+].map(([name, loads, text]) => [name, `\\documentclass{article}\n${loads}\n\\begin{document}\n${text}\n\\end{document}\n`]));
 
 /** A log that says a citation stayed unresolved, or that biber has yet to run through. */
 export const UNRESOLVED_CITATION = /undefined (references|citations)|Citation .* undefined|Please \(re\)run Biber/i;

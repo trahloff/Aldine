@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{fontspec}
+\setmainfont{texgyrepagella-regular.otf}
+\usepackage{pdftexcmds}
+% as minted 2 asks for the time
+\expandafter\ifx\csname XeTeXrevision\endcsname\relax\else
+\def\yearof#1:#2#3#4#5#6\relax{#2#3#4#5}
+\edef\made{\expandafter\yearof\creationdate\relax}\fi
+\begin{document}
+A mill was drawn in \made.
+Rye is \ifnum\strcmp{rye}{wheat}<0 before\else behind\fi\ wheat.
+\makeatletter
+The sum of a sign is \pdf@mdfivesum{\detokenize{¬}}.
+\end{document}

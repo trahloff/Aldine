@@ -1,0 +1,81 @@
+H1: 1 Grinding
+Sect
+  Caption: Algorithm 1 A day at the mill
+  L
+    LI
+      Lbl: Require:
+      LBody
+        P: sacks S
+          Formula alt=capital S
+    LI
+      Lbl: 1:
+      LBody
+        P: open the gate
+    LI
+      Lbl: 2:
+      LBody
+        P: for each sack s in S do
+          Formula alt=s
+          Formula alt=capital S
+        L
+          LI
+            Lbl: 3:
+            LBody
+              P: weigh s
+                Formula alt=s
+          LI
+            Lbl: 4:
+            LBody
+              P: if s is wet then
+                Formula alt=s
+              L
+                LI
+                  Lbl: 5:
+                  LBody
+                    P: dry s
+                      Formula alt=s
+          LI
+            Lbl: 6:
+            LBody
+              P: else
+              L
+                LI
+                  Lbl: 7:
+                  LBody
+                    P: grind s
+                      Formula alt=s
+          LI
+            Lbl: 8:
+            LBody
+              P: tie the sack
+    LI
+      Lbl: 9:
+      LBody
+        P: close the gate
+    LI
+      Lbl: 10:
+      LBody
+        P: return the flour
+Sect
+  Caption: Algorithm 2 The same without numbers
+  L
+    LI
+      LBody
+        P: open the gate
+    LI
+      LBody
+        P: if the wind is up then
+        L
+          LI
+            LBody
+              P: turn the cap
+    LI
+      LBody
+        P: else
+        L
+          LI
+            LBody
+              P: wait
+    LI
+      LBody
+        P: close the gate

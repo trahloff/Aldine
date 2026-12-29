@@ -1,0 +1,40 @@
+% !TeX program = lualatex
+\documentclass[twocolumn]{article}
+\usepackage{fontspec,graphicx,amsmath}
+\setmainfont{texgyrepagella-regular.otf}[BoldFont=texgyrepagella-bold.otf]
+\newsavebox{\mill}
+\newsavebox{\sacks}
+\newsavebox{\built}
+\sbox{\mill}{the mill at $a+b$}
+\usepackage{url}\newcommand{\file}[1]{\path{#1}}
+\begin{document}
+\sbox{\sacks}{\begin{tabular}{lr}Mill & Sacks \\ Upper & $x^2$\end{tabular}}
+\begin{lrbox}{\built}\begin{minipage}{5cm}It was built in \textbf{spring}.\par It rests in winter.\end{minipage}\end{lrbox}
+First there is a word about \usebox{\mill}, which is old.
+
+Then the list is shown: \usebox{\sacks} and it goes on.
+
+\begin{tabular}{ll}
+Place & \usebox{\mill} \\
+Table & \scalebox{.8}{\usebox{\sacks}} \\
+\end{tabular}
+
+\noindent\usebox{\built}
+
+At last \usebox{\mill} again, with $y = \mbox{\usebox{\mill}}$.
+
+A word in the margin\marginpar{Seen in $1712$.} is no word of the text, and the
+number of a long formula stands below it:
+\begin{equation} a_1+a_2+a_3+a_4+a_5+a_6+a_7+a_8+a_9+a_{10} = b\end{equation}
+or it is set by hand
+$$ a_1+a_2+a_3+a_4+a_5+a_6+a_7+a_8+a_9+a_{10} = c \eqno(7) $$
+or in lines
+\begin{align} a_1+a_2+a_3+a_4+a_5+a_6+a_7+a_8+a_9+a_{10} &= d\\ a_1 &= e\end{align}
+or in pieces
+\begin{multline} a_1+a_2+a_3+a_4+a_5+a_6+a_7+a_8+a_9\\ +a_1+a_2+a_3+a_4+a_5+a_6+a_7+a_8+a_9+a_{10} = f\end{multline}
+as the paper is narrow.
+Its font has no {\fontencoding{T1}\fontfamily{ptm}\selectfont dotted ṣ, and ṣ again}.
+Its own has no ඞ.
+
+\underline{Mill $M_0$} keeps its hours in \file{mill/open_hours.txt}.
+\end{document}

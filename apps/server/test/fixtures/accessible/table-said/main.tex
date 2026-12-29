@@ -1,0 +1,51 @@
+\documentclass{article}
+\usepackage{tabularx,longtable}
+\title{Mills and their tables}\date{}
+\begin{document}\maketitle
+
+\section{Counts}
+% !header = none
+\begin{tabular}{ll}
+north & 12 \\
+south & 14
+\end{tabular}
+
+\begin{table}\caption{Without a word}
+\begin{tabular}{ll}
+north & 12 \\
+south & 14
+\end{tabular}
+\end{table}
+
+\begin{table}\caption{Names in the first column}
+% !header = first column
+\centering
+\begin{tabular}{ll}
+1810 & 12 \\
+1820 & 14
+\end{tabular}
+\end{table}
+
+% !header = first row
+\begin{table}\caption{Names in the first row}
+\begin{tabularx}{\linewidth}{lX}
+Mill & Wheels \\
+north & 12 \\
+south & 14
+\end{tabularx}
+\end{table}
+
+\begin{longtable}{ll}
+% !header = 2 rows, first column
+Mill & Wheels \\
+& in use \\
+north & 12 \\
+south & 14
+\end{longtable}
+
+\begin{tabular}{ll}
+% !header = perhaps
+north & 12 \\
+south & 14
+\end{tabular}
+\end{document}

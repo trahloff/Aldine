@@ -3,8 +3,9 @@
 #
 #   medium (default) — scheme-medium plus the collections it leaves out that
 #     papers reach for (pictures, latexextra, bibtexextra), the publisher
-#     classes, and the Arabic/Persian, Cyrillic, Greek and "other" script
-#     collections. CJK is the one family left to full. About 5 GB on disk;
+#     classes, the humanities, PSTricks, chess, and the Arabic/Persian,
+#     Cyrillic, Greek and "other" script collections. CJK is the one family
+#     left to full. About 5 GB on disk;
 #     this is the published aldine-compiler:<version> image. Anything else:
 #     `RUN tlmgr install <pkg>` in a derived image (README, "Need a package").
 #   full — all of TeX Live preinstalled (~9 GB on disk). Every script and
@@ -43,6 +44,44 @@ RUN tlmgr option repository https://texlive.info/tlnet-archive/2026/07/18/tlnet/
        collection-publishers collection-langarabic collection-langcyrillic \
        collection-langgreek collection-langother
 
+# About 8 MB more: linguistics, critical editions, verse and law
+# (collection-humanities: gb4e, qtree, reledmac, verse, …), PSTricks with its
+# common packages, and chess and game theory. pst-plot and pst-eucl do
+# not load without pstricks-add and pst-calculate, nor PSTricks in LuaLaTeX
+# without luapstricks; TeX Live declares none of the three as needed. A step of
+# its own, from the same snapshot: a word changed in the step above makes every
+# instance download its 1.4 GB again.
+#
+# A paper in English that only loads ascmac, kotex (cjk-ko) or babel's Japanese
+# needs these small packages, not the fonts of those languages.
+#
+# tlmgr reports success when downloads failed, and the cache would keep a layer
+# without them. So everything named here, and all that the collections of both
+# steps consist of, must be there; what is missing is asked for twice more.
+RUN set -- collection-humanities \
+       pstricks pst-node pst-plot pst-tools pst-text pst-tree pst-grad pst-coil \
+       pst-3d pst-eps pst-fill pst-math pst-pdf auto-pst-pdf pst-arrow pst-func \
+       pst-3dplot pst-pdgr pst-eucl pst-slpe pst-blur pst-optic pst-circ \
+       pstricks-add pst-calculate luapstricks \
+       skak skaknew chessboard chessfss xskak sgame \
+       ascmac babel-japanese cjk-ko \
+    && db="$(kpsewhich -var-value=TEXMFROOT)/tlpkg/texlive.tlpdb" \
+    && missing() { \
+         { printf '%s\n' "$@" collection-pictures collection-latexextra collection-bibtexextra \
+             collection-publishers collection-langarabic collection-langcyrillic \
+             collection-langgreek collection-langother; \
+           sed -n '/^name collection-/,/^$/s/^depend //p' "$db"; } | sort -u > /tmp/named; \
+         sed -n 's/^name //p' "$db" | sort | comm -23 /tmp/named -; rm /tmp/named; \
+       } \
+    && todo="$*" \
+    && for try in 1 2 3; do \
+         tlmgr install $todo; status=$?; \
+         todo="$(missing "$@")"; \
+         [ -n "$todo" ] || exit $status; \
+         echo "try $try of 3: tlmgr did not install" $todo; \
+         [ "$try" = 3 ] || sleep 30; \
+       done; exit 1
+
 FROM texlive/texlive:latest-full@sha256:4984977ccf5afe883cb382d0163f267de0d029d140bb7a9e8f4c19f0b781d57b AS texlive-full
 # scheme-full already contains every CTAN package — nothing to install.
 
@@ -53,6 +92,22 @@ FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev && rm -rf /var/lib/apt/lists/*
 COPY live.c /src/live.c
 RUN gcc -O2 -Wall -Werror -Wno-format-truncation -shared -fPIC -o /src/live.so /src/live.c
+
+# Accessible PDFs (access/README.md): pdfTeX with a recorder beside it, from the
+# source of the TeX Live year the bases have, whose formats it loads. Same
+# older Debian as above. (texlive.info, which has the same file, answers builders
+# with a bot check.) Every other PDF comes from TeX Live's own pdfTeX.
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS recorder
+# libasan8/libubsan1: record-fuzz.sh (run by build.sh) checks the recorder's
+# memory-safety guards under AddressSanitizer before the engine is built.
+RUN apt-get update && apt-get install -y --no-install-recommends gcc g++ make perl xz-utils ca-certificates curl libasan8 libubsan1 && rm -rf /var/lib/apt/lists/*
+RUN mkdir /src && cd /src && for mirror in ftp.math.utah.edu/pub/tex ftp.tu-chemnitz.de/pub/tug; do \
+      curl -fsSL --retry 2 --connect-timeout 20 --speed-limit 10000 --speed-time 60 --max-time 900 -o texlive-source.tar.xz \
+        "https://$mirror/historic/systems/texlive/2026/texlive-20260301-source.tar.xz" \
+      && echo 'cb120d314d3ceb23ac608af17ddd2c623afcf02331f400a0f25eead5b8ac1d70  texlive-source.tar.xz' | sha256sum -c && exit 0; \
+    done; exit 1
+COPY access/pdftex /src/pdftex
+RUN mkdir /work && cd /work && /src/pdftex/build.sh /src/texlive-source.tar.xz /src/aldine-pdftex /src/pdftex-source.tar.xz && rm -rf /work
 
 FROM texlive-${TEXLIVE_SCHEME} AS base
 
@@ -110,6 +165,15 @@ RUN --mount=type=bind,source=cleveref-names.sh,target=/tmp/cleveref-names.sh sh 
 # Overleaf/TeX Live default; safe alongside the no-egress + dropped-caps sandbox.
 RUN tlmgr conf texmf shell_escape p
 
+# Of the programs that shell allows, tlmgr installs two outside PATH: minted's
+# (through latexminted.sh) and memoize's. The other programs of the collections
+# stay outside: TeX may not start them, and nothing here does. /usr/local/bin
+# comes first in PATH: the full base has links of its own in /usr/bin.
+COPY --chmod=0755 latexminted.sh /usr/local/bin/latexminted
+RUN ln -s "$(kpsewhich -format=texmfscripts latexminted.py)" /usr/local/lib/latexminted.py \
+    && ln -s "$(kpsewhich -format=texmfscripts memoize-extract.pl)" /usr/local/bin/memoize-extract.pl \
+    && latexminted --version && memoize-extract.pl --version
+
 # pdf.js for the typeset-PDF check (pdfcheck.js): the release tarball of the
 # pdfjs-dist the app already depends on (package-lock.json), pinned by its
 # SHA-256 and unpacked, not installed: the service stays free of npm. Keep the
@@ -136,8 +200,17 @@ RUN mkdir /tmp/fontwarm && chown 10001:0 /tmp/fontwarm && cd /tmp/fontwarm \
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/aldine-entrypoint
 
 WORKDIR /srv
-COPY server.js catalog.js preamble.js record.js thumbnail.js format.js latexdiff.js sandbox.js sandbox.pl pdfcheck.js pdfcheck-child.js pdfcheck-engine.js parcache.js live.js livedoc.js livepdf.js livexdv.js ./
+COPY server.js catalog.js preamble.js record.js thumbnail.js format.js latexdiff.js sandbox.js sandbox.pl topfolder.js pdfcheck.js pdfcheck-child.js pdfcheck-engine.js parcache.js live.js livedoc.js livepdf.js livexdv.js liveminted.py ./
 COPY --from=live /src/live.so ./
+COPY access ./access
+# beside TeX Live's own pdfTeX, by whose place it finds the TeX tree; it must load that one's formats
+RUN --mount=type=bind,from=recorder,source=/src,target=/recorder \
+    dir="$(dirname "$(readlink -f "$(command -v pdftex)")")" && cp /recorder/aldine-pdftex "$dir/" \
+    && cp /recorder/pdftex-source.tar.xz access/pdftex/source.tar.xz \
+    && mkdir /tmp/recorder && cd /tmp/recorder \
+    && printf '%s\n' '\documentclass{article}\begin{document}x\end{document}' > t.tex \
+    && ALDINE_TAGS=t.tags "$dir/aldine-pdftex" -fmt=pdflatex -progname=pdflatex -interaction=batchmode t.tex >/dev/null \
+    && tail -1 t.tags | grep -qx Z && cd / && rm -r /tmp/recorder
 # server.js reports the scheme at GET /health; the ARG must be re-declared
 # after FROM to be visible in this stage.
 ARG TEXLIVE_SCHEME

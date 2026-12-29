@@ -1,0 +1,24 @@
+H1: 1 The mills
+Sect
+  Caption: Table 1: What the mills grind
+  Table
+    TR
+      TH [4x1]: A: Share of the grain that comes from the farms up the river in spring
+    TR
+      TH: Mill
+      TH: Rye
+      TH: Oats
+      TH: Wheat
+    TR
+      TH: 
+      TH [3x1]: per cent of all that was weighed, more is better in every one of the rows
+    TR
+      TH: Upper mill
+      TD: 45
+      TD: 64
+      TD: 63
+    TR
+      TH: Lower mill
+      TD: 61
+      TD: 70
+      TD: 68

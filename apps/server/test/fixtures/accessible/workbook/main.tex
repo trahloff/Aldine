@@ -1,0 +1,41 @@
+\documentclass{article}
+\usepackage{amsmath,fancyvrb,framed,xcolor,booktabs,xltabular,tabularray}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+\definecolor{shadecolor}{gray}{.95}
+\newcommand{\Call}[1]{\textbf{#1}}
+\title{Counting geese}\author{Nils Grey}\date{}
+\begin{document}\maketitle
+\section{The program}
+It has three lines.
+\begin{snugshade}
+\begin{Highlighting}[]
+x = \Call{read}("geese.csv")
+for g in x:
+  \Call{print}(g)
+\end{Highlighting}
+\end{snugshade}
+It prints every goose.
+\section{Words}
+The words of the bakers are in the table, and nobody has changed them.
+\begin{xltabular}{\textwidth}{lX}
+\caption{Words of the bakers}\\ \toprule Baker & Words\\ \midrule\endfirsthead
+\toprule Baker & Words\\ \midrule\endhead \bottomrule\endfoot
+First & It rises when it is warm, and it falls when the door is open.\\
+Second & I do not look at the weather. The weather looks at me.\\
+\end{xltabular}
+\section{Two kinds}
+There are two kinds of bread, and one of them is sold on Sundays.
+\begin{table}[h]\centering\caption{Loaves by day}
+\begin{talltblr}[caption={},entry=none,label=none,note{a}={On Sundays only.}]{colspec={lrr},hline{1,2,Z}={solid}}
+Day & White & Brown\TblrNote{a}\\
+Monday & 30 & 12\\
+Sunday & 50 & 40\\
+\end{talltblr}\end{table}
+\section{Who waits}
+The one who waits longest is
+\[ w = \max_{i} (t - t_i).\footnote{The one who came first, that is.} \]
+Nobody waits longer. The sum is
+\begin{equation} s = \sum_i (t-t_i)\text{ for all of us}\footnotemark \end{equation}
+\footnotetext{Without the ferryman.}
+and it grows. In the line, $a<b\footnote{Sometimes $a=b$.}$ holds.
+\end{document}

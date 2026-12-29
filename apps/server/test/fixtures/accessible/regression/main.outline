@@ -1,0 +1,35 @@
+H1: 1 Flour
+Sect
+  Caption: Table 1: Effect of water on flour
+  Table
+    TR
+      TH: 
+      TH: (1)
+      TH: (2)
+    TR
+      TH: 
+      TH: Flour
+      TH: Bread
+    TR
+      TH [1x2]: Water
+      TD: 0.12∗∗
+        Formula alt=star star
+      TD: 0.01
+    TR
+      TD: (0.05)
+      TD: (0.02)
+    TR
+      TH [1x2]: Wind
+      TD: 
+      TD: 0.02
+    TR
+      TD: 
+      TD: (0.04)
+    TR
+      TH: Observations
+      TD: 100
+      TD: 90
+  L
+    LI
+      LBody
+        P: Notes: Standard errors in parentheses.

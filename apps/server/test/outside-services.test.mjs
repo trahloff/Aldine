@@ -195,7 +195,7 @@ eq([providerReachable(gitlab('https://gitlab.com'), S('off')), providerReachable
 const SWITCHED = ['ai.ts', 'avatars.ts', 'references.ts', 'refcheck-lookup.ts', 'venuekits.ts', 'zotero.ts', 'zotero-oauth.ts', 'oauth/cimd.ts', 'github.ts', 'gitlab.ts', 'remote-types.ts', 'templaterepos.ts'];
 /** The stack's own compiler, or what the administrator names in a setting of its own. */
 const NAMED = {
-  'compile.ts': 'compiler', 'catalog.ts': 'compiler', 'changes.ts': 'compiler', 'pdfcheck.ts': 'compiler', 'submission.ts': 'compiler', 'templatepreviews.ts': 'compiler', 'live.ts': 'compiler', 'thumbnail.ts': 'compiler',
+  'compile.ts': 'compiler', 'catalog.ts': 'compiler', 'changes.ts': 'compiler', 'pdfcheck.ts': 'compiler', 'submission.ts': 'compiler', 'templatepreviews.ts': 'compiler', 'live.ts': 'compiler', 'thumbnail.ts': 'compiler', 'accessible.ts': 'compiler',
   'oauth.ts': 'sign-in providers (GOOGLE_*, GITHUB_LOGIN_*, ORCID_*)', 'oidc.ts': 'OIDC_ISSUER', 'ldap.ts': 'LDAP_URL', 'saml.ts': 'SAML_IDP_METADATA', 'email.ts': 'SMTP_HOST, SES_FROM', 'observability.ts': 'SENTRY_DSN', 'redis.ts': 'REDIS_URL',
   'gitops.ts': 'git, whose addresses pass gitTransportConfig (remote-types.ts)', 'runner.ts': 'ALDINE_RUNNER_SOCKET, a socket on this machine', 'outside.ts': 'the switch itself',
 };

@@ -1,0 +1,26 @@
+Sect
+  Table
+    TR
+      TH [2x1]: Spring
+      TH [2x1]: Autumn
+    TR
+      TH: Bird
+      TH: Share
+      TH: Bird
+      TH: Share
+    TR
+      TH: Lark
+      TD: 53 %
+      TH: Crane
+      TD: 65 %
+    TR
+      TH: Finch
+      TD: 29 %
+      TH: Heron
+      TD: 4 %
+    TR
+      TH: Swift
+      TD: 4 %
+      TH: Goose
+      TD: 3 %
+  Caption: Table 1: Birds by season.

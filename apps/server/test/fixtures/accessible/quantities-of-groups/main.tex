@@ -1,0 +1,46 @@
+% a second column of names, the same for each group; and a column of words that are values
+\documentclass{article}\usepackage{multirow}
+\begin{document}
+\section{Woods}
+\begin{table}\caption{Models of woods}
+\begin{tabular}{llcc}
+\hline
+Wood & Quantity & Model A & Model B\\
+\hline
+\multirow{3}{*}{Oak} & cutoff & 6 & 7\\
+ & energy & 0.5 & 0.6\\
+ & force & 11 & 12\\
+\hline
+\multirow{3}{*}{Ash} & cutoff & 5 & 8\\
+ & energy & 0.7 & 0.9\\
+ & force & 13 & 14\\
+\hline
+\end{tabular}
+\end{table}
+\begin{table}\caption{Deliveries}
+\begin{tabular}{llcc}
+\hline
+Wood & Month & Carts & Price\\
+\hline
+\multirow{2}{*}{Oak} & May & 6 & 7\\
+ & June & 5 & 6\\
+\hline
+\multirow{2}{*}{Ash} & June & 4 & 8\\
+ & July & 7 & 9\\
+\hline
+\end{tabular}
+\end{table}
+\begin{table}\caption{State of the barrels}
+\begin{tabular}{llcc}
+\hline
+Wood & State & Barrels & Price\\
+\hline
+\multirow{2}{*}{Oak} & dry & 6 & 7\\
+ & dry & 5 & 6\\
+\hline
+\multirow{2}{*}{Ash} & dry & 4 & 8\\
+ & dry & 7 & 9\\
+\hline
+\end{tabular}
+\end{table}
+\end{document}

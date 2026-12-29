@@ -1,0 +1,65 @@
+H1: Counting geese
+P: Nils Grey
+H2: 1 The program
+P: It has three lines.
+P: x = read("geese.csv")
+  Code: x = read("geese.csv")
+P: for g in x:
+  Code: for g in x:
+P: print(g)
+  Code indent=2: print(g)
+P: It prints every goose.
+H2: 2 Words
+P: The words of the bakers are in the table, and nobody has changed them.
+Sect
+  Caption: Table 1: Words of the bakers
+  Table
+    TR
+      TH: Baker
+      TH: Words
+    TR
+      TH: First
+      TD: It rises when it is warm, and it falls when the door is open.
+    TR
+      TH: Second
+      TD: I do not look at the weather. The weather looks at me.
+H2: 3 Two kinds
+P: There are two kinds of bread, and one of them is sold on Sundays.
+Sect
+  Caption: Table 2: Loaves by day
+  Table
+    TR
+      TH: Day
+      TH: White
+      TH: Brown a
+    TR
+      TH: Monday
+      TD: 30
+      TD: 12
+    TR
+      TH: Sunday
+      TD: 50
+      TD: 40
+  L
+    LI
+      Lbl: a
+      LBody
+        P: On Sundays only.
+H2: 4 Who waits
+P: The one who waits longest is w = max i (t − ti).1 1 The one who came first, that is. Nobody waits longer. The 
+  Formula alt=w equals the max over i of open paren t minus t sub i close paren.
+  Reference
+  Note: 1 The one who came first, that is.
+    Lbl: 1
+    P: The one who came first, that is.
+  Formula alt=s equals the sum over i of open paren t minus t sub i close paren for all of us, equation (1)
+  Reference
+  Note: 2 Without the ferryman.
+    Lbl: 2
+    P: Without the ferryman.
+  Formula alt=a is less than b
+  Reference
+  Note: 3 Sometimes a = b.
+    Lbl: 3
+    P: Sometimes a = b.
+      Formula alt=a equals b

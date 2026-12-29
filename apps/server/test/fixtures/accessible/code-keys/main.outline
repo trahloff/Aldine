@@ -1,0 +1,17 @@
+H1: 1 Mills
+P: r |= (rye[i] ^ oat[i]);
+  Code: r |= (rye[i] ^ oat[i]);
+P: s = ~r; t = 'mill'; u = `ls`;
+  Code: s = ~r; t = 'mill'; u = `ls`;
+P: a = b ^ c
+  Code: a = b ^ c
+P: d = '~'
+  Code: d = '~'
+Sect
+  Sect
+    Caption: Listing 1: A roman font (bold lines are left out)
+    P: raise Fault("Invalid Mill Type Told.")
+      Code: raise Fault("Invalid Mill Type Told.")
+    P: x = a - b * 2
+      Code: x = a - b * 2
+P: The miller’s “wind” is no code.

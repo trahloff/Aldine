@@ -1,0 +1,19 @@
+\documentclass[twocolumn]{article}
+\usepackage{tikz,amsmath}
+\newcommand{\pointto}[2]{\begin{tikzpicture}[remember picture,overlay]\draw[->,red,thick] (#1,#2) -- ++(0.4,0.3);\end{tikzpicture}}
+\makeatletter\def\tagform@#1{\maketag@@@{[#1]}}\makeatother
+\begin{document}
+\section{Mills}
+The arrows show the sails. \begin{equation} x = y \label{a}\end{equation}
+\begin{figure}[h]\centering
+\includegraphics[width=3cm]{example-image-a}\pointto{-2}{1}\pointto{-1.5}{1.2}\pointto{-1}{0.6}
+\includegraphics[width=3cm]{example-image-b}\pointto{-2}{1}\pointto{-1.5}{1.2}
+\caption{Two mills. The arrows point to their sails.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}\node[inner sep=0] at (0,0) {\includegraphics[width=3cm]{example-image-c}};\draw[->,red] (0,0)--(1,1);\end{tikzpicture}
+\pointto{-2}{1}
+\caption{A third mill.}
+\end{figure}
+More words of the mill, and rye \pointto{-1}{0.2} with an arrow over it.
+\end{document}

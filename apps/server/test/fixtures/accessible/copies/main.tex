@@ -1,0 +1,28 @@
+\documentclass{article}
+\title{Boxes made in one place and shown in another}
+\author{Ada Example}
+\date{}
+\newbox\words
+\newsavebox\kept
+\begin{document}
+\maketitle
+\setbox\words\hbox{warning}
+First \copy\words{} here.
+
+Second \copy\words{} there. Third \copy\words{} too.
+
+\copy\words{} begins this one, \textbf{bold \copy\words{} here}.
+
+First \setbox\words\hbox{late words}a sentence \copy\words{} here, and a
+formula: \setbox\words\hbox{$x^2$}now, behind $y$, \copy\words{} is shown.
+
+\begin{lrbox}{\kept}\begin{minipage}{4cm}Box text \begin{itemize}\item inner one\item inner two\end{itemize}\end{minipage}\end{lrbox}
+Middle \usebox\kept{} end.
+
+A sum $a + \usebox\kept$ of a box.
+
+\sbox\kept{first}
+\section{Accumulated}
+\sbox\kept{\unhbox\kept{} second}
+The box: \usebox\kept. After the box.
+\end{document}

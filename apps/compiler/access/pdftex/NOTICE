@@ -1,0 +1,11 @@
+aldine-pdftex, in the folder of TeX Live's pdftex, is a changed pdfTeX. It
+makes the accessible PDFs. pdfTeX is by Hàn Thế Thành and others, on TeX by
+Donald E. Knuth. The program is free software under the GNU General Public
+License, version 2 or later (/usr/share/common-licenses/GPL-2), and comes
+WITHOUT ANY WARRANTY. Linked into it: xpdf (GPL version 2 or 3), kpathsea
+(LGPL version 2.1 or later), libpng and zlib (their own permissive licenses).
+
+The complete source is in this folder. The changes are the files beside this
+one, under the same license. The rest is source.tar.xz, the part of TeX Live
+2026's archive (texlive-20260301-source.tar.xz, https://tug.org/texlive) that
+the program is built from. `build.sh source.tar.xz OUT` makes it from both.

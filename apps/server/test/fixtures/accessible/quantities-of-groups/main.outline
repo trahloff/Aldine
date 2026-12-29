@@ -1,0 +1,87 @@
+H1: 1 Woods
+Sect
+  Caption: Table 1: Models of woods
+  Table
+    TR
+      TH: Wood
+      TH: Quantity
+      TH: Model A
+      TH: Model B
+    TR
+      TH [1x3]: Oak
+      TH: cutoff
+      TD: 6
+      TD: 7
+    TR
+      TH: energy
+      TD: 0.5
+      TD: 0.6
+    TR
+      TH: force
+      TD: 11
+      TD: 12
+    TR
+      TH [1x3]: Ash
+      TH: cutoff
+      TD: 5
+      TD: 8
+    TR
+      TH: energy
+      TD: 0.7
+      TD: 0.9
+    TR
+      TH: force
+      TD: 13
+      TD: 14
+Sect
+  Caption: Table 2: Deliveries
+  Table
+    TR
+      TH: Wood
+      TH: Month
+      TH: Carts
+      TH: Price
+    TR
+      TH [1x2]: Oak
+      TD: May
+      TD: 6
+      TD: 7
+    TR
+      TD: June
+      TD: 5
+      TD: 6
+    TR
+      TH [1x2]: Ash
+      TD: June
+      TD: 4
+      TD: 8
+    TR
+      TD: July
+      TD: 7
+      TD: 9
+Sect
+  Caption: Table 3: State of the barrels
+  Table
+    TR
+      TH: Wood
+      TH: State
+      TH: Barrels
+      TH: Price
+    TR
+      TH [1x2]: Oak
+      TD: dry
+      TD: 6
+      TD: 7
+    TR
+      TD: dry
+      TD: 5
+      TD: 6
+    TR
+      TH [1x2]: Ash
+      TD: dry
+      TD: 4
+      TD: 8
+    TR
+      TD: dry
+      TD: 7
+      TD: 9

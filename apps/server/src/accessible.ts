@@ -1,0 +1,464 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { keepOutOfGit } from './outputdir.js';
+import { config } from './config.js';
+import * as gitops from './gitops.js';
+import { branchDir, readMeta } from './store.js';
+import { branchArchive } from './archive.js';
+import { flushBranchDocs } from './collab.js';
+import { decodeText } from './detect.js';
+import { unzip } from './unzip.js';
+import { guessRoot } from './root.js';
+import { safeJoin } from './util.js';
+import { CompilerUnavailableError, outputOnDisk } from './compile.js';
+import { isVolumeFull } from './diskerror.js';
+
+/**
+ * "Download accessible PDF": a copy of the branch's PDF that says what is a
+ * heading, a table, a figure or a formula, for people who use a screen
+ * reader, the same paper as one web page, and a report of what its authors
+ * still have to do. The compiler makes all of it in one run from a throwaway
+ * copy of the source (apps/compiler/access/README.md has the interface); the
+ * project, its files and its history are not touched. PDF and page land in the
+ * branch's output folder. A PDF whose pages do not look like the original's is
+ * never handed out, only the report on it. A page that fails costs no PDF.
+ *
+ * It can outlast a proxy's timeout, so it is a job: startAccessible answers
+ * at once, accessibleJob tells how it is going.
+ */
+
+/** Above the compiler's own limit (ACCESSIBLE_TIMEOUT_MS, 300 s), whose answer says more than a cut connection. */
+const TIMEOUT_MS = Number(process.env.ALDINE_ACCESSIBLE_TIMEOUT_MS || 420_000);
+const JOB_TTL_MS = Number(process.env.ALDINE_ACCESSIBLE_JOB_TTL_MS || 30 * 60_000);
+/** So much of the disk a run leaves free, as the compiler does (ACCESSIBLE_KEEP_FREE_MB): people's own work needs it. */
+const keepFree = () => Number(process.env.ALDINE_ACCESSIBLE_KEEP_FREE_MB || 200) * 1024 * 1024;
+/** Longest list and text a report is passed on with: it describes a PDF nobody vouches for. */
+const MAX_ENTRIES = 500;
+const MAX_TEXT = 400;
+
+export interface AccessiblePlace { file: string | null; line: number | null; page: number | null }
+export interface OpenFigure extends AccessiblePlace {
+  /** drawing: made in the source (TikZ and the like). */
+  kind: 'includegraphics' | 'drawing' | 'other';
+  /** The argument of \includegraphics as written. */
+  graphic: string | null;
+  label: string | null;
+  caption: string | null;
+  /** One of several pictures under one caption. */
+  part: number;
+  parts: number;
+  /** Which picture of its line in the source, from 1. */
+  nth: number;
+  /** That line as it was typeset, to find it again after edits. */
+  source: string | null;
+  /** The author's command that makes the same drawing at each of `times` places: the place is its definition. Else null and 1. */
+  command: string | null;
+  times: number;
+  /** Some of them stand in formulas, where a sign is no decoration. */
+  inFormula: boolean;
+}
+export interface AccessibleReport {
+  /** The compiler's own check found nothing open. */
+  passed: boolean;
+  /** Null: the PDF has no title of its own. */
+  title: { text: string; from: string } | null;
+  language: { tag: string; from: string } | null;
+  pages: { total: number; equal: number; standIn: number[]; different: number[] };
+  /** Figures without a description. */
+  figures: OpenFigure[];
+  described: number;
+  decorative: number;
+  /** Small pictures that say what they are without a description, such as an ORCID sign. */
+  named: Array<{ text: string; times: number }>;
+  /** Fonts a figure uses and does not contain; standIn null: nothing could take their place. */
+  fonts: Array<{ name: string; standIn: string | null; pages: number[]; graphic: string | null }>;
+  /** Signs nobody can tell the meaning of. */
+  symbols: Array<AccessiblePlace & { font: string }>;
+  /** Words of a page that no part of the document's structure holds. */
+  untagged: Array<{ page: number | null; text: string }>;
+  notes: Array<AccessiblePlace & { kind: string; text: string }>;
+  /** Options that would stop this paper from typesetting, so a description goes into a comment instead: see avoidIn. */
+  avoid: Array<'graphicx' | 'tikz'>;
+  /** Why there is no web page: too large or too slow, or a fault. Null when there is one, or this compiler makes none. */
+  webError: 'limit' | 'failed' | null;
+}
+
+export class AccessibleError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? v as Obj : {});
+const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.slice(0, MAX_ENTRIES).map(obj) : []);
+const text = (v: unknown): string | null => {
+  // eslint-disable-next-line no-control-regex
+  const s = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim() : '';
+  return s ? (s.length > MAX_TEXT ? `${s.slice(0, MAX_TEXT)}…` : s) : null;
+};
+const count = (v: unknown): number => (Number.isSafeInteger(v) && (v as number) > 0 ? v as number : 0);
+const pageList = (v: unknown): number[] => (Array.isArray(v) ? v.slice(0, MAX_ENTRIES).map(count).filter(Boolean) : []);
+/** A path in the project, or null: anything else is a file of TeX's own. */
+const projectFile = (v: unknown): string | null => {
+  if (typeof v !== 'string' || !v || v.length > MAX_TEXT || v.startsWith('/')) return null;
+  const rel = path.posix.normalize(v);
+  return rel === '.' || rel === '..' || rel.startsWith('../') ? null : rel;
+};
+const place = (o: Obj): AccessiblePlace => {
+  const file = projectFile(o.file);
+  return { file, line: (file && count(o.line)) || null, page: count(o.page) || null };
+};
+
+type Files = Record<string, Uint8Array>;
+const uncommented = (tex: string) => tex.replace(/(^|[^\\])%[^\n]*/g, '$1');
+
+/**
+ * graphicx: nothing here says that the paper loads it, and the older graphics
+ * package stops at an option. tikz: something here gives TikZ an `alt` of its
+ * own (the library overlay-beamer-styles does), which takes other arguments.
+ */
+export function avoidIn(files: Files): AccessibleReport['avoid'] {
+  let graphicx = false;
+  let tikz = false;
+  for (const [name, bytes] of Object.entries(files)) {
+    if (!/\.(tex|ltx|sty|cls|def|cfg)$/i.test(name)) continue;
+    const tex = uncommented(decodeText(Buffer.from(bytes)).text);
+    graphicx ||= /\bgraphicx\b|\\includegraphics\*?\s*\[[^\]]*=|\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\b(?:tikz|pgfplots|circuitikz|epsfig|adjustbox|overpic)\b/.test(tex);
+    tikz ||= /overlay-beamer-styles|aobs-tikz|(?:^|[^\w-])alt\s*\/\.(?!try\b)/.test(tex);
+  }
+  return [...(graphicx ? [] : ['graphicx' as const]), ...(tikz ? ['tikz' as const] : [])];
+}
+
+/** The compiler's report in the shape the browser relies on, whatever it sent. `files`: the source it is about. */
+export function readReport(raw: unknown, files: Files = {}): AccessibleReport {
+  const lines = new Map<string, string[]>();
+  const lineOf = ({ file, line }: AccessiblePlace): string | null => {
+    if (!file || !line || !Object.hasOwn(files, file)) return null;
+    let all = lines.get(file);
+    if (!all) lines.set(file, all = decodeText(Buffer.from(files[file])).text.split('\n'));
+    const s = all[line - 1]?.trim();
+    // a longer line is no line someone typed, and would not be found again when cut
+    return s && s.length <= 5000 ? s : null;
+  };
+  const r = obj(raw);
+  const pages = obj(r.pages);
+  const webError = obj(r.web).error;
+  const said = (v: unknown, key: string) => { const o = obj(v); const t = text(o[key]); return t ? { [key]: t, from: text(o.from) ?? '' } : null; };
+  return {
+    passed: r.passed === true,
+    title: said(r.title, 'text') as AccessibleReport['title'],
+    language: said(r.language, 'tag') as AccessibleReport['language'],
+    pages: { total: count(pages.total), equal: count(pages.equal), standIn: pageList(pages.standIn), different: pageList(pages.different) },
+    figures: list(r.figures).map((f) => ({
+      ...place(f),
+      source: lineOf(place(f)), nth: count(f.nth) || 1,
+      kind: f.kind === 'includegraphics' || f.kind === 'drawing' ? f.kind : 'other',
+      graphic: text(f.graphic), label: text(f.label), caption: text(f.caption),
+      part: count(f.part) || 1, parts: count(f.parts) || 1,
+      command: text(f.command), times: count(f.times) || 1, inFormula: f.inFormula === true,
+    })),
+    described: count(r.described),
+    decorative: count(r.decorative),
+    named: list(r.named).flatMap((n) => { const t = text(n.text); return t ? [{ text: t, times: count(n.times) || 1 }] : []; }),
+    fonts: list(r.fonts).map((f) => ({ name: text(f.name) ?? 'unnamed', standIn: text(f.standIn), pages: pageList(f.pages), graphic: text(f.graphic) })),
+    symbols: list(r.symbols).map((s) => ({ ...place(s), font: text(s.font) ?? 'unnamed' })),
+    untagged: list(r.untagged).map((u) => ({ page: count(u.page) || null, text: text(u.text) ?? '' })),
+    notes: list(r.notes).flatMap((n) => { const t = text(n.text); return t ? [{ ...place(n), kind: text(n.kind) ?? '', text: t }] : []; }),
+    avoid: avoidIn(files),
+    webError: webError === 'limit' ? 'limit' : webError ? 'failed' : null,
+  };
+}
+
+/** The job's id and the tree (gitops.workingTreeId) of the source it was made from. */
+export const ACCESSIBLE_FILE_RE = /^accessible-([a-f0-9]{16})-([a-f0-9]{40,64})\.(pdf|html)$/;
+/** Jobs still running or recently finished: a newer one does not delete their files. */
+const liveFiles = new Set<string>();
+
+/** The branch's source as it is now, edits not saved yet included. */
+async function treeNow(projectId: string, branch: string): Promise<string> {
+  await gitops.ensureWorktree(projectId, branch);
+  flushBranchDocs(projectId, branch);
+  return gitops.workingTreeId(projectId, branch);
+}
+/** Whether the project changed since the PDF at `rel` was made. */
+export async function olderThanSource(projectId: string, branch: string, rel: string): Promise<boolean> {
+  const made = ACCESSIBLE_FILE_RE.exec(rel.slice(rel.lastIndexOf('/') + 1))?.[2];
+  return !!made && made !== await treeNow(projectId, branch);
+}
+
+const workRoot = () => path.join(config.dataDir, 'accessible-work');
+const shortOfDisk = () => new AccessibleError('The server is short of disk space, so no accessible PDF was made. Tell whoever runs the server.', 507);
+/** Copies of runs of this process. */
+const liveWork = new Set<string>();
+
+/**
+ * Removes the copies a server that was killed left behind. At its start all of
+ * them: the runs ended with it (the compiler stops when nobody waits). `old`:
+ * only those no run can still need, for later and for servers that share the folder.
+ */
+export function sweepAccessibleWork({ old }: { old: boolean }, now = Date.now()): number {
+  let names: string[] = [];
+  try { names = fs.readdirSync(workRoot()); } catch { return 0; }
+  let removed = 0;
+  for (const name of names) {
+    const dir = path.join(workRoot(), name);
+    const st = fs.lstatSync(dir, { throwIfNoEntry: false });
+    if (!st || liveWork.has(name) || (old && now - st.mtimeMs < TIMEOUT_MS + 60_000)) continue;
+    removeWork(dir);
+    removed++;
+  }
+  return removed;
+}
+
+function removeWork(dir: string): void {
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+  catch (err) { console.warn(`[aldine] accessible PDF: could not remove ${dir}: ${(err as Error).message}`); }
+}
+
+/** Pages from which a paper is called long before the run, and the most full ones the compiler has memory for (README.md there). */
+const LONG_PAPER = 300;
+const MOST_PAGES = 1000;
+/** `pages`: 0 when it was not the size; `fit`: how many pages like these can be done, 0 when unknown. */
+const tooLarge = (pages: number, fit: number): string => (!pages
+  ? 'Making the accessible PDF took too long, so it was given up. Try again when fewer people typeset, or make it of one part of the document at a time.'
+  : !fit && pages <= LONG_PAPER
+    ? `This document takes too much memory for an accessible PDF, although it has only ${pages} ${pages === 1 ? 'page' : 'pages'}. A very large page or drawing can be the reason. Take it out, or put it in as a picture.`
+  : `This document is too large for an accessible PDF: it has ${pages} pages, and about ${fit ? Math.floor(fit / 10) * 10 || fit : MOST_PAGES} like these can be done at once. Make one of each part, for example with \\includeonly.`);
+
+/** Why TeX made no whole PDF: how many errors, and the first with its place. */
+function noPdf(errors: Obj[]): string {
+  const [first] = errors;
+  const { file, line } = place(first ?? {});
+  const at = [file, line && `line ${line}`].filter(Boolean).join(', ');
+  const why = [at, text(first?.message)].filter(Boolean).join(': ');
+  return errors.length > 1
+    ? `The document gives no complete PDF. It has ${errors.length} errors: fix the first one${why ? ` (${why})` : ''}, then try again.`
+    : `The document gives no complete PDF${why ? ` (${why})` : ''}. Fix that first.`;
+}
+
+const NOT_HERE = 'This server cannot make accessible PDFs yet: its typesetting service has to be updated first.';
+
+interface Answer { pages?: unknown; fit?: unknown; nested?: unknown; ok?: unknown; reason?: unknown; error?: unknown; pdf?: unknown; web?: unknown; report?: unknown; errors?: unknown }
+
+async function ask(projectDir: string, fontsOf: string, rootFile: string, engine: string | undefined): Promise<Answer> {
+  let res: Response;
+  let body: string;
+  try {
+    res = await fetch(`${config.compilerUrl}/accessible`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      // This PDF is read by people, so \today in it is today; the clock only has to be the same in both runs.
+      body: JSON.stringify({ projectDir, fontsOf, rootFile, web: true, sourceDateEpoch: Math.floor(Date.now() / 1000), fixedClock: true, ...(engine ? { engine } : {}) }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    // A long run is answered with blanks first, so the limit or a cut connection may come here.
+    body = await res.text();
+  } catch (err) {
+    if ((err as Error)?.name === 'TimeoutError') throw new AccessibleError('Making the accessible PDF took too long, so it was given up.', 422);
+    throw new CompilerUnavailableError();
+  }
+  if (res.status === 404) throw new AccessibleError(NOT_HERE, 501);
+  if (!res.ok) throw new CompilerUnavailableError();
+  try { return obj(JSON.parse(body)) as Answer; } catch { return {}; }
+}
+
+/** A file the compiler says it made. It writes that folder, so a path out of it, or a link, is refused. */
+function made(work: string, rel: unknown, start: RegExp): Buffer {
+  const bytes = fs.readFileSync(safeJoin(work, String(rel)));
+  if (!start.test(bytes.subarray(0, 32).toString('latin1'))) throw new Error('not the kind of file it should be');
+  return bytes;
+}
+
+interface Built { rel: string | null; web: string | null; report: AccessibleReport }
+
+async function build(projectId: string, branch: string, jobId: string, author: gitops.CommitAuthor | undefined, progress: (s: string) => void): Promise<Built> {
+  const meta = await readMeta(projectId);
+  // before the copy: an edit between the two makes the PDF count as older, never as newer
+  const tree = await treeNow(projectId, branch);
+  const files = unzip(await branchArchive(meta, branch, author));
+  const root = meta.rootFile && files[meta.rootFile] ? meta.rootFile : guessRoot(files);
+  if (!root) throw new AccessibleError('There is no main .tex file to typeset. Pick the main document first.', 422);
+
+  const work = path.join(workRoot(), jobId);
+  liveWork.add(jobId);
+  try {
+    fs.mkdirSync(work, { recursive: true });
+    const { bavail, bsize } = fs.statfsSync(work);
+    if (bavail * bsize - Object.values(files).reduce((sum, bytes) => sum + bytes.length, 0) < keepFree()) throw shortOfDisk();
+    for (const [rel, bytes] of Object.entries(files)) {
+      const abs = path.join(work, rel);
+      if (!abs.startsWith(work + path.sep)) continue;
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, bytes);
+    }
+    // as many as the last typeset counted: said now, not after the minutes it takes to find out
+    const long = outputOnDisk(projectId, branch, root)?.pages ?? 0;
+    progress(`Typesetting a copy and marking its parts${long > LONG_PAPER ? `. ${long} pages take several minutes, and about ${MOST_PAGES} full pages are the most this can do` : ''}`);
+    const answer = await ask(path.relative(config.dataDir, work), path.relative(config.dataDir, branchDir(projectId, branch)), root, meta.engine);
+    const report = readReport(answer.report, files);
+    if (answer.ok !== true) {
+      const errors = (Array.isArray(answer.errors) ? answer.errors.map(obj) : []).filter((e) => e.type === 'error');
+      const [first] = errors;
+      const why = text(first?.message) ?? text(answer.error);
+      if (answer.reason === 'changed') return { rel: null, web: null, report };
+      if (answer.reason === 'typeset') throw new AccessibleError(noPdf(errors), 422);
+      if (answer.reason === 'marks') {
+        const at = [first?.file && path.basename(String(first.file)), Number.isInteger(first?.line) && `line ${first?.line}`].filter(Boolean).join(', ');
+        if (why) console.warn(`[aldine] accessible PDF: the marked run stopped at ${at}: ${why}`);
+        throw new AccessibleError(`The document typesets, but not with the marks an accessible PDF needs${text(first?.message) ? ` (${at ? `${at}: ` : ''}${text(first?.message)})` : ''}. This is a fault in Aldine, not in your document; please report it. Until then, leave out the package or command it stops at, or typeset with pdfLaTeX if the document allows it.`, 422);
+      }
+      if (answer.reason === 'unavailable') {
+        const other = meta.engine === 'lualatex' ? 'LuaLaTeX' : meta.engine === 'xelatex' ? 'XeLaTeX' : null;
+        throw new AccessibleError(other ? `This server cannot make accessible PDFs of papers typeset with ${other} yet.` : NOT_HERE, 501);
+      }
+      if (answer.reason === 'busy') throw new AccessibleError('Another accessible PDF is being made on this server. Try again in a minute.', 503);
+      if (answer.reason === 'disk') throw shortOfDisk();
+      if (answer.reason === 'memory') throw new AccessibleError('The server ran out of memory, so the accessible PDF was given up. Typesets come first. Try again when fewer people typeset.', 503);
+      if (answer.reason === 'stopped') throw new AccessibleError('It was stopped before the PDF was ready.', 422);
+      if (answer.reason === 'direction') throw new AccessibleError('The document sets text from right to left, and with pdfLaTeX that would be read backwards. Choose LuaLaTeX or XeLaTeX under Compiler in the project settings.', 422);
+      if (answer.reason === 'limit' && answer.nested === true) throw new AccessibleError('Boxes, tables or formulas stand in each other too deeply for an accessible PDF. Look for a command that puts itself into itself, and take some levels out.', 422);
+      if (answer.reason === 'limit') throw new AccessibleError(tooLarge(count(answer.pages), count(answer.fit)), 422);
+      if (why) console.warn(`[aldine] accessible PDF failed: ${why}`);
+      throw new AccessibleError('The accessible PDF could not be made. This is a fault in Aldine, not in your document; please report it.', 500);
+    }
+    let pdf: Buffer;
+    try { pdf = made(work, answer.pdf, /^%PDF-/); } catch (err) {
+      console.warn(`[aldine] accessible PDF: ${(err as Error).message}`);
+      throw new AccessibleError('The typesetting service named no PDF that can be read.', 500);
+    }
+    let web: Buffer | null = null;
+    if (answer.web) {
+      try { web = made(work, answer.web, /^<!doctype html/i); } catch (err) {
+        console.warn(`[aldine] accessible web page: ${(err as Error).message}`);
+        report.webError = 'failed';
+      }
+    }
+
+    const rootDir = path.posix.dirname(root);
+    const outDir = path.join(branchDir(projectId, branch), rootDir, '.aldine-out');
+    fs.mkdirSync(outDir, { recursive: true });
+    keepOutOfGit(outDir);
+    const save = (bytes: Buffer, ext: 'pdf' | 'html'): string => {
+      const name = `accessible-${jobId}-${tree}.${ext}`;
+      const tmp = path.join(outDir, `${name}.${process.pid}.tmp`);
+      fs.writeFileSync(tmp, bytes);
+      fs.renameSync(tmp, path.join(outDir, name));
+      return path.posix.join(rootDir === '.' ? '' : rootDir, '.aldine-out', name);
+    };
+    // the page first: whoever finds the PDF finds its page beside it
+    const page = web && save(web, 'html');
+    const rel = save(pdf, 'pdf');
+    for (const f of fs.readdirSync(outDir)) {
+      const of = ACCESSIBLE_FILE_RE.exec(f)?.[1];
+      // written and renamed in one go, so a half one is a killed server's
+      const half = /^accessible-[a-f0-9]{16}-.*\.tmp$/.test(f);
+      if (half || (of && of !== jobId && !liveFiles.has(of))) fs.rmSync(path.join(outDir, f), { force: true });
+    }
+    return { rel, web: page, report };
+  } finally {
+    removeWork(work);
+    liveWork.delete(jobId);
+  }
+}
+
+/** The accessible PDF made last on this branch, and its web page, for those who may read it and not have one made (guests); null when there is none. */
+export async function latestAccessible(projectId: string, branch: string): Promise<{ rel: string; web: string | null; madeAt: number } | null> {
+  const meta = await readMeta(projectId);
+  const rootDir = meta.rootFile ? path.posix.dirname(meta.rootFile) : '.';
+  const outDir = path.join(branchDir(projectId, branch), rootDir, '.aldine-out');
+  let best: { name: string; madeAt: number } | null = null;
+  let names: string[] = [];
+  try { names = fs.readdirSync(outDir); } catch { /* nothing typeset yet */ }
+  for (const f of names) {
+    if (ACCESSIBLE_FILE_RE.exec(f)?.[3] !== 'pdf') continue;
+    const st = fs.lstatSync(path.join(outDir, f), { throwIfNoEntry: false });
+    if (st?.isFile() && (!best || st.mtimeMs > best.madeAt)) best = { name: f, madeAt: st.mtimeMs };
+  }
+  if (!best) return null;
+  const rel = (f: string) => path.posix.join(rootDir === '.' ? '' : rootDir, '.aldine-out', f);
+  const web = best.name.replace(/pdf$/, 'html');
+  return { rel: rel(best.name), web: names.includes(web) ? rel(web) : null, madeAt: best.madeAt };
+}
+
+export interface AccessibleJob {
+  id: string;
+  /** Who started it (user id or client key): only they see it. */
+  owner: string;
+  projectId: string;
+  branch: string;
+  state: 'running' | 'done' | 'failed';
+  step: string;
+  startedAt: number;
+  finishedAt?: number;
+  /** done: the PDF's output path, null when its pages did not look the same. */
+  rel?: string | null;
+  /** done: the web page's output path, null when there is none. */
+  web?: string | null;
+  report?: AccessibleReport;
+  error?: string;
+  status?: number;
+  /** Settles when the job ends, whichever way; never rejects. */
+  done: Promise<void>;
+}
+
+const jobs = new Map<string, AccessibleJob>();
+
+function prune(now = Date.now()): void {
+  for (const [id, j] of jobs) {
+    if (j.state !== 'running' && now - (j.finishedAt ?? now) > JOB_TTL_MS) { jobs.delete(id); liveFiles.delete(id); }
+  }
+}
+
+/** The one already running for the same person and branch, if any. */
+export function currentAccessible(owner: string, projectId: string, branch: string): AccessibleJob | null {
+  prune();
+  for (const j of jobs.values()) if (j.state === 'running' && j.owner === owner && j.projectId === projectId && j.branch === branch) return j;
+  return null;
+}
+
+/** Starts one; `onSettled` runs once when it ends, whichever way. Admission (quota, gates) is the caller's. */
+export function startAccessible(projectId: string, branch: string, owner: string, author?: gitops.CommitAuthor, onSettled?: () => void): AccessibleJob {
+  prune();
+  const id = crypto.randomBytes(8).toString('hex');
+  const job = { id, owner, projectId, branch, state: 'running', step: 'Starting', startedAt: Date.now() } as AccessibleJob;
+  liveFiles.add(id);
+  job.done = build(projectId, branch, id, author, (s) => { job.step = s; })
+    .then(({ rel, web, report }) => { job.state = 'done'; job.rel = rel; job.web = web; job.report = report; if (!rel) liveFiles.delete(id); })
+    .catch((cause: unknown) => {
+      job.state = 'failed';
+      liveFiles.delete(id);
+      const err = isVolumeFull(cause) ? shortOfDisk() : cause;
+      if (err instanceof AccessibleError) { job.error = err.message; job.status = err.status; }
+      else if (err instanceof CompilerUnavailableError) { job.error = err.message; job.status = 503; }
+      else if (/not found|bad branch/i.test(String((err as Error)?.message))) { job.error = 'Project or branch not found'; job.status = 404; }
+      else { console.warn(`[aldine] accessible PDF failed: ${(err as Error)?.message ?? err}`); job.error = 'The accessible PDF could not be made on the server'; job.status = 500; }
+    })
+    .finally(() => { job.finishedAt = Date.now(); job.step = ''; onSettled?.(); });
+  jobs.set(id, job);
+  return job;
+}
+
+/** The job, if it is this owner's, for this project, and still remembered. */
+export function accessibleJob(projectId: string, id: string, owner: string): AccessibleJob | null {
+  prune();
+  const j = jobs.get(id);
+  return j && j.projectId === projectId && j.owner === owner ? j : null;
+}
+
+/** What a client sees of a job; `url` and `web` are where PDF and page are once it is done. */
+export function accessibleView(j: AccessibleJob, url: (rel: string) => string): Record<string, unknown> {
+  return {
+    job: j.id,
+    state: j.state,
+    step: j.step,
+    elapsedMs: (j.finishedAt ?? Date.now()) - j.startedAt,
+    ...(j.state === 'done' ? { url: j.rel ? url(j.rel) : null, web: j.web ? url(j.web) : null, report: j.report } : {}),
+    ...(j.state === 'failed' ? { error: j.error } : {}),
+  };
+}
+
+/** How much is remembered (tests: nothing outlives its job). */
+export function accessibleMemory(): { jobs: number; liveFiles: number } {
+  prune();
+  return { jobs: jobs.size, liveFiles: liveFiles.size };
+}

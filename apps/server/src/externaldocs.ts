@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { documentFiles } from './wordcount.js';
+import { fromFolderOrTop } from './topfolder.js';
 
 /** Typeset before the document that names them, each a run of its own: more
  *  than this many would let one request hold a typeset slot for long. */
@@ -26,11 +27,12 @@ export function externalDocuments(rootFile: string, read: (path: string) => stri
     const active = (read(file) ?? '').replace(/(^|[^\\])%.*$/gm, '$1');
     for (const m of active.matchAll(EXTERNAL_RE)) {
       if (tried.size >= MAX_NAMES) return { here: [...here], elsewhere: [...elsewhere] };
-      const doc = path.posix.join(dir, `${m[1].trim()}.tex`);
+      const name = `${m[1].trim()}.tex`;
+      const doc = fromFolderOrTop(dir, name, (p) => read(p) !== null);
       if (tried.has(doc)) continue;
       tried.add(doc);
       if (doc === rootFile || doc.startsWith('../') || read(doc) === null) continue;
-      (path.posix.dirname(doc) === dir ? here : elsewhere).add(doc);
+      (path.posix.dirname(name) === '.' && path.posix.dirname(doc) === dir ? here : elsewhere).add(doc);
     }
   }
   return { here: [...here], elsewhere: [...elsewhere] };

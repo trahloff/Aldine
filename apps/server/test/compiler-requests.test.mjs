@@ -31,7 +31,7 @@ async function start(env = {}) {
   await new Promise((resolve, reject) => {
     child.stdout.on('data', (d) => { if (String(d).includes('listening')) resolve(); });
     child.on('exit', (code) => reject(new Error(`compiler exited early: ${code}`)));
-    setTimeout(() => reject(new Error('compiler did not start')), 20_000);
+    setTimeout(() => reject(new Error('compiler did not start')), 20_000).unref();
   });
   return port;
 }

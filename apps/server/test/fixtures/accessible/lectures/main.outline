@@ -1,0 +1,83 @@
+H1: Apuntes de molinos
+P: Ana Ejemplo
+P: Curso 2020
+H2: Resumen
+P: Resumen corto de los apuntes.
+H2: Índice general
+TOC
+  TOCI
+    P: Índice general 1
+      Link: Índice general
+  TOCI
+    P: Índice de cuadros 2
+      Link: Índice de cuadros
+  TOCI
+    P: 1. El viento 3
+      Link: 1. El viento
+  TOCI
+    P: 1.1. Primeras ideas 3
+      Link: 1.1. Primeras ideas
+  TOCI
+    P: Bibliografía 5
+      Link: Bibliografía
+H2: Índice de cuadros
+TOC
+  TOCI
+    P: 1.1. Datos 4
+      Link: 1.1. Datos
+H2: Tema 1 El viento
+H3: §1.1 Primeras ideas
+P: Definición 1 (Viento): El viento es aire que se mueve con velocidad v > 0. ¿Seguro? ¡Sí!
+  Formula lang=en-US alt=v is greater than 0
+P: Ejercicio 1.1: Halla la fuerza cuando
+L
+  LI
+    Lbl: (i)
+    LBody
+      P: v = 3 m/s,
+        Formula lang=en-US alt=v equals 3
+  LI
+    Lbl: (ii)
+    LBody
+      P: v = 5 m/s.
+        Formula lang=en-US alt=v equals 5
+P: Solución. Por la definición, F = v2 (1.1) = 9, G 1 si v > 0, 0 en otro caso. = {︄ (1.2) Listo. ■
+  Formula lang=en-US alt=capital F equals v squared, equation (1.1); equals 9; capital G equals open brace a table of 2 rows; row 1: 1, si v is greater than 0; row 2: 0, en otro caso.; end table, equation (1.2)
+  Formula lang=en-US alt=black square
+P: Nota: La fórmula vale siempre.
+P: Importante: no soplar.
+P: Demostración. Es claro que 1a = sen x.
+  Formula lang=en-US alt=1 to the power a underlined end power equals sine x
+  Span lang=en-US alt=end of proof
+Table
+  TR
+    TH: Molino
+    TH: Uso
+  TR
+    TH: A
+    TD: harina y pan
+      P: harina
+      P: y pan
+  TR
+    TH: B
+    TD: agua
+Sect
+  Caption: Cuadro 1.1: Datos
+  Table
+    TR
+      TH [2x1]: Peso
+      TH: Tipo
+    TR
+      TD: 3,
+      TD: 14
+      TD: a
+    TR
+      TD: 2,
+      TD: 71
+      TD: b
+P: x <- 3
+  Code: x <- 3
+P: y <- x^2
+  Code: y <- x^2
+H2: Bibliografía
+P: [1] A. Autor, Molinos, 1990. [2] B. Autor, Vientos, 1991.

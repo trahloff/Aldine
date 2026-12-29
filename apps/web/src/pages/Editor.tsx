@@ -120,6 +120,9 @@ import { mainDocuments, relativePath, setCompletionFiles } from '../editor/compl
 import { asPng, droppedImagePath, freePath, KEPT_TYPES, labelsIn, lacksGraphicx, pastedImagePath, placeSnippet, uniqueLabel, figureLabel } from '../editor/pasteImage';
 import PasteImageDialog from '../components/PasteImageDialog';
 import SubmissionDialog from '../components/SubmissionDialog';
+import AccessibleDialog, { LatestAccessibleDialog } from '../components/AccessibleDialog';
+import { ACCESSIBLE_FLAG, accessibleOn } from '../access/report';
+import { lineNow, type TextChange } from '../access/describe';
 import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
 import { BOTH_MIN_WIDTH, COMPACT_MAX_WIDTH, LAYOUTS, readLayout, readPhonePane, rememberLayout, rememberPhonePane, revealLayout, shownLayout, startPanes, type Layout, type PhonePane } from '../util/layout';
@@ -352,6 +355,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const openTabsRef = useRef<string[]>([]);
   const [tab, setTab] = useState<'files' | 'history' | string>('files');
   const [compile, setCompile] = useState<CompileState>({ status: 'idle', result: null });
+  /** The paper's paths count from the project's top folder, as its last typeset found. */
+  const pathsFromTop = !!compile.result?.fromTop;
   const outputs = useOutputFiles(compile.result?.pdfUrl || null);
   /** Whether there are pages to zoom and jump in (hasPdf below), for
    *  callbacks that outlive a render. */
@@ -483,6 +488,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   };
   const [pastedImage, setPastedImage] = useState<{ image: File; path: string } | null>(null);
   const [submissionOpen, setSubmissionOpen] = useState(false);
+  const [accessibleOpen, setAccessibleOpen] = useState(false);
   const [showLog, setShowLog] = useState(false);
   // Warnings alone fold to the panel's header line; errors open it (see errorsFoldAfter).
   const [problemsOpen, setProblemsOpen] = useState(() => safeStorage.get('aldine.problemsOpen') === '1');
@@ -2004,6 +2010,17 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     requestAnimationFrame(() => setTimeout(() => codeRef.current?.gotoLine(line), 60));
   };
 
+  /** Opens `file` and changes it as `edit` says; false when it was not ready in time (then nothing changes later either) or takes no change. */
+  const editInFile = (file: string, edit: (text: string) => TextChange[] | null): Promise<boolean> => new Promise((resolve) => {
+    let given = false;
+    const giveUp = setTimeout(() => { given = true; resolve(false); }, 15_000);
+    let asked = false;
+    const run = () => codeRef.current?.editDocument((text) => { const changes = given ? null : edit(text); asked = !!changes?.length; return changes; }, (changed) => { if (!given) { clearTimeout(giveUp); resolve(changed || !asked); } });
+    if (activeFile === file && !previewing) { run(); return; }
+    setActiveFile(file);
+    requestAnimationFrame(() => setTimeout(run, 60));
+  });
+
   const goToLeft = (p: LeftPlace) => {
     if (phone) setSidebarHidden(true);
     revealRef.current('editor');
@@ -2225,8 +2242,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   useEffect(() => { setVisualEngine(project?.engine ?? null); }, [project?.engine]);
   // \includegraphics{ and \input{ complete these paths, and the macros come from these files
   useEffect(() => {
-    if (filesFor === `${id}::${branch}`) setCompletionFiles(id, branch, project?.rootFile, files);
-  }, [id, branch, files, filesFor, project?.rootFile]);
+    if (filesFor === `${id}::${branch}`) setCompletionFiles(id, branch, project?.rootFile, files, pathsFromTop);
+  }, [id, branch, files, filesFor, project?.rootFile, pathsFromTop]);
   /** The .tex files that typeset on their own, for the main-document setting. */
   const [mainDocs, setMainDocs] = useState<{ key: string; paths: string[] } | null>(null);
   useEffect(() => {
@@ -3373,6 +3390,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         id: 'download-pdf', group: 'Project', title: 'Download PDF', keywords: 'save export', icon: <IconDownload />,
         run: () => { const url = compile.result?.pdfUrl; if (url) startDownload(url, pdfFileName(otherDoc ? docTitle(otherDoc) : project?.name ?? '')); else toast(NO_PDF, 'info', NO_PDF_TOAST); },
       },
+      ...(accessibleOn() ? [{ id: 'download-accessible', group: 'Project', title: 'Download accessible PDF or web page…', keywords: 'save export html screen reader tagged ua blind alt text description figure accessibility', icon: <IconDownload />, run: () => setAccessibleOpen(true) }] : []),
       { id: 'download-zip', group: 'Project', title: 'Download source', detail: `.zip, ${branch}`, keywords: 'save export archive overleaf zip', icon: <IconDownload />, run: () => startDownload(api.archiveUrl(id, branch)) },
       ...outputs.map((f) => ({
         id: `download-${f.name}`, group: 'Project', title: `Download ${f.name}`, icon: <IconDownload />,
@@ -3429,6 +3447,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       livePagesOn()
         ? { id: 'experimental-live-pages-off', group: 'View', title: 'Disable experimental live pages', setting: true, keywords: 'pdf preview typing instant fast', run: () => { safeStorage.set(LIVE_FLAG, '0'); location.reload(); } }
         : { id: 'experimental-live-pages', group: 'View', title: 'Enable experimental live pages: draw the page you edit as you type', setting: true, keywords: 'pdf preview typing instant fast', run: () => { safeStorage.set(LIVE_FLAG, '1'); location.reload(); } },
+      accessibleOn()
+        ? { id: 'experimental-accessible-pdf-off', group: 'View', title: 'Disable experimental accessible PDF', setting: true, keywords: 'screen reader tagged accessibility', run: () => { safeStorage.set(ACCESSIBLE_FLAG, '0'); location.reload(); } }
+        : { id: 'experimental-accessible-pdf', group: 'View', title: 'Enable experimental accessible PDF: a download for screen readers', setting: true, keywords: 'tagged ua alt text accessibility', run: () => { safeStorage.set(ACCESSIBLE_FLAG, '1'); location.reload(); } },
       { id: 'show-history', group: 'Git', title: 'Show history', keywords: 'versions checkpoints commits', icon: <IconHistory />, run: () => { setTab('history'); setSidebar(false); } },
       ...(authEnabled && user ? [{ id: 'since-visit', group: 'Git', title: 'Show what others changed since you last looked', keywords: 'new changes away visit seen unread co-authors diff', icon: <IconHistory />, run: () => { void showSince(); } }] : []),
       { id: 'review-claude', group: 'Git', title: 'Review the assistant’s recent edits', keywords: 'agent ai assistant claude chatgpt session revert undo', icon: <IconSpark />, run: () => { void reviewClaudeEdits(); } },
@@ -3849,7 +3870,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const canSync = !authEnabled || !!project.isMember;
   // Access exists only with sign-in, and only the owner may change it.
   const canManageSharing = authEnabled && !!project.isOwner;
-  const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(otherDoc ? docTitle(otherDoc) : project.name), outputs, ...(offersSubmission(project, asGuest) ? { onSubmission: () => setSubmissionOpen(true) } : {}) };
+  const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(otherDoc ? docTitle(otherDoc) : project.name), outputs, ...(offersSubmission(project, asGuest) ? { onSubmission: () => setSubmissionOpen(true) } : {}), ...(accessibleOn() ? { onAccessible: () => setAccessibleOpen(true) } : {}) };
 
   // The documents a typeset can start from: the ones with \documentclass, and the main one.
 
@@ -3886,7 +3907,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       return `Could not save the image: ${(err as Error).message}`;
     }
     const root = project.rootFile ?? '';
-    const graphicsPath = relativePath(root.includes('/') ? root.slice(0, root.lastIndexOf('/')) : '', path);
+    const graphicsPath = relativePath(!pathsFromTop && root.includes('/') ? root.slice(0, root.lastIndexOf('/')) : '', path);
     const projectLabels = figure ? await api.labels(id, branch).catch(() => []) : [];
     setPastedImage(null);
     const inserted = codeRef.current?.insertBesideCaret((before, after, doc) => {
@@ -5101,6 +5122,21 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
       {aboutOpen && <About onClose={() => setAboutOpen(false)} />}
       {submissionOpen && <SubmissionDialog projectId={id} branch={branch} onClose={() => setSubmissionOpen(false)} />}
+      {accessibleOpen && (asGuest || project.readOnly) && <LatestAccessibleDialog projectId={id} branch={branch} onClose={() => setAccessibleOpen(false)} />}
+      {accessibleOpen && !asGuest && !project.readOnly && (
+        <AccessibleDialog
+          projectId={id} branch={branch} rootFile={project.rootFile} files={files} canEdit={!locked}
+          onClose={() => setAccessibleOpen(false)}
+          onJump={(file, line, figure) => {
+            setAccessibleOpen(false);
+            if (phone) setSidebarHidden(true);
+            revealRef.current('editor');
+            jumpToLine(figure ? (text) => ({ line: lineNow(text, { ...figure, line }) }) : line, file);
+            toast('The list of what is open is kept until you are back.', 'info', { label: 'Back to the list', testId: 'accessible-back', key: 'accessible-back', onClick: () => setAccessibleOpen(true) });
+          }}
+          onEdit={editInFile}
+        />
+      )}
       {pastedImage && (
         <PasteImageDialog
           image={pastedImage.image}

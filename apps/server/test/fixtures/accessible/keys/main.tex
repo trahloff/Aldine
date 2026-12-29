@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{tikz,xcolor,booktabs,colortbl,graphicx}
+\newcommand{\dash}{\rule[2pt]{2pt}{2pt}\hspace{1pt}}
+\definecolor{barn}{RGB}{140,20,20}
+\DeclareRobustCommand{\key}[1]{\textcolor{#1}{\rule[2pt]{16pt}{2pt}}}
+\DeclareRobustCommand{\sq}[1]{\tikz[baseline=0]{\fill[#1] (0,0) rectangle (6pt,6pt);}}
+\begin{document}
+\section{Keys}
+In the picture the left mill is \textcolor{red}{\rule{5pt}{5pt}}, the right mill \textcolor{blue}{\rule{5pt}{5pt}} and the baker's \sq{green!60!black}. A dot \tikz\fill[orange] (0,0) circle (2pt); stands for a cart. A \textcolor{red}{red word} and a \colorbox{yellow}{ground} are words, and \textcolor{blue}{\underline{this}} has a line below. The call \textcolor{blue}{rye\_count} and \textcolor{blue}{\_first} hold underscores.
+\begin{figure}[h]\centering
+\includegraphics[width=3cm,alt={Two lines that rise}]{example-image-a}\\
+{\scriptsize \key{blue} Rye \quad \key{barn} Oats \quad \key{violet} Wheat \quad \textcolor{green!50!black}{\dash\dash\dash\dash\dash} Barley}
+\caption{Loads of the mills. Red \sq{red} is rye, blue \sq{blue} is oats.}
+\end{figure}
+\begin{table}[h]\centering\caption{Weights}\arrayrulecolor{red}\begin{tabular}{l|r}\hline Mill & Sacks\\\hline \rowcolor{green!20} Left \sq{red} & 3\\ Right & \cellcolor{blue!20} \\\hline\end{tabular}\end{table}
+\end{document}

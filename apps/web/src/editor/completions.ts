@@ -71,11 +71,12 @@ export const everydayCompletionSource: CompletionSource = (ctx) => {
 
 // ---- the project's files, for the commands that name one ----
 
-let projectFiles: { key: string; rootFile: string; files: TreeEntry[] } | null = null;
+let projectFiles: { key: string; rootFile: string; files: TreeEntry[]; fromTop: boolean } | null = null;
 
-/** The open branch's file listing and main document, as the editor page last loaded them. */
-export function setCompletionFiles(projectId: string, branch: string, rootFile: string | undefined, files: TreeEntry[]): void {
-  projectFiles = { key: `${projectId}::${branch}`, rootFile: rootFile ?? '', files };
+/** The open branch's file listing and main document, as the editor page last
+ *  loaded them. `fromTop`: the paper's paths count from the project's top folder. */
+export function setCompletionFiles(projectId: string, branch: string, rootFile: string | undefined, files: TreeEntry[], fromTop = false): void {
+  projectFiles = { key: `${projectId}::${branch}`, rootFile: rootFile ?? '', files, fromTop };
 }
 
 function filesOf(projectId: string, branch: string) {
@@ -120,12 +121,13 @@ const PATH_RE = new RegExp(`\\\\(${Object.keys(PATH_RULES).join('|')})\\*?(?:\\[
 
 /**
  * The paths a command's argument can take, as TeX finds them: relative to
- * the main document's directory, where typesetting runs.
+ * the main document's directory, where typesetting runs, or to the project's
+ * top folder in a paper written that way (`fromTop`).
  */
-export function pathCandidates(command: string, files: TreeEntry[], rootFile: string, currentFile: string): string[] {
+export function pathCandidates(command: string, files: TreeEntry[], rootFile: string, currentFile: string, fromTop = false): string[] {
   const rule = PATH_RULES[command];
   if (!rule) return [];
-  const rootDir = rootFile.includes('/') ? rootFile.slice(0, rootFile.lastIndexOf('/')) : '';
+  const rootDir = !fromTop && rootFile.includes('/') ? rootFile.slice(0, rootFile.lastIndexOf('/')) : '';
   const out: string[] = [];
   for (const f of files) {
     if (f.type !== 'file' || f.path.split('/').some((part) => part.startsWith('.'))) continue;
@@ -157,7 +159,7 @@ export function pathCompletionSource(projectId: string, branch: string, currentF
     const rule = PATH_RULES[m[1]];
     const typed = rule.list ? m[2].slice(m[2].lastIndexOf(',') + 1).replace(/^\s+/, '') : m[2];
     const apply = applyPath(!!rule.list);
-    const options = pathCandidates(m[1], project.files, project.rootFile, currentFile())
+    const options = pathCandidates(m[1], project.files, project.rootFile, currentFile(), project.fromTop)
       .map((label): Completion => ({ label, type: 'text', apply }));
     if (!options.length) return null;
     return { from: ctx.pos - typed.length, options, validFor: /^[^{},]*$/ };

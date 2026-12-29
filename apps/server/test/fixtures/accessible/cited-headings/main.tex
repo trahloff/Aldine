@@ -1,0 +1,23 @@
+\documentclass{article}
+\usepackage{natbib}
+\usepackage[colorlinks]{hyperref}
+\title{Headings with citations}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\section{Birds}
+Some words about birds in towns and in woods.
+
+\paragraph{A comparison with \citet{lark} and \citet{owl}:} We provide complete details.
+
+\paragraph{The open problem \citep{lark}.}As was said before, it goes on in the text.
+
+\paragraph{Results in towns ($\theta^*=7$, $\ell=1003$)} The birds are as loud as before.
+
+\paragraph{A lemma about $x^2$ and birds, \textbf{well known}.}\textbf{Lemma (loud birds).} It is true.
+
+\paragraph{A lemma of \citet{owl}.}\textbf{Lemma (quiet birds).} It is true too.
+
+\begin{thebibliography}{2}
+\bibitem[Lark(2019)]{lark} A. Lark. Songs. 2019.
+\bibitem[Owl(2025)]{owl} B. Owl. Nights. 2025.
+\end{thebibliography}
+\end{document}

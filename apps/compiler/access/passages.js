@@ -1,0 +1,203 @@
+/**
+ * The languages of passages: what \foreignlanguage, \selectlanguage and the
+ * environments of babel and polyglossia say in the source about the place a
+ * character comes from or TeX itself said of it, and for what is left the script
+ * it is written in.
+ */
+const { placeOf } = require('./record.js');
+const { withoutComment } = require('./source.js');
+const { tagOf, otherLanguage } = require('./languages.js');
+const { isText, element, leaf, isInline, textOf, wordsOf } = require('./elements.js');
+
+const CALL = /\\foreignlanguage\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}\s*\{|\\text([a-z]+)\s*(?:\[[^\]]*\])?\s*\{|\\selectlanguage\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}|\\begin\s*\{(otherlanguage|[a-z]+)(\*?)\}(?:\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\})?/g;
+
+/** Languages a document says it has: options of babel, commands of babel and polyglossia. */
+const DECLARED = /\\usepackage\s*\[([^\]]*)\]\s*\{babel\}|\\(?:setmainlanguage|setdefaultlanguage|setotherlanguages?|babelprovide)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g;
+
+/** Scripts one language has nearly alone, and the ones of many, whose language nobody can tell. */
+const SCRIPTS = [
+  ['he', /\p{Script=Hebrew}/u], ['th', /\p{Script=Thai}/u], ['ko', /\p{Script=Hangul}/u], ['ja', /[\p{Script=Hiragana}\p{Script=Katakana}]/u], ['el', /\p{Script=Greek}/u],
+  ['ta', /\p{Script=Tamil}/u], ['te', /\p{Script=Telugu}/u], ['kn', /\p{Script=Kannada}/u], ['ml', /\p{Script=Malayalam}/u], ['gu', /\p{Script=Gujarati}/u], ['si', /\p{Script=Sinhala}/u],
+  ['ka', /\p{Script=Georgian}/u], ['hy', /\p{Script=Armenian}/u], ['km', /\p{Script=Khmer}/u], ['lo', /\p{Script=Lao}/u], ['my', /\p{Script=Myanmar}/u],
+  ['und-Arab', /\p{Script=Arabic}/u], ['und-Cyrl', /\p{Script=Cyrillic}/u], ['und-Deva', /\p{Script=Devanagari}/u], ['und-Beng', /\p{Script=Bengali}/u], ['und-Hani', /\p{Script=Han}/u],
+];
+/** Languages by the script they are written in, where it is not the Latin one: for the document's own. */
+const WRITTEN_IN = { ar: 'Arab', fa: 'Arab', ur: 'Arab', ru: 'Cyrl', uk: 'Cyrl', be: 'Cyrl', bg: 'Cyrl', mk: 'Cyrl', sr: 'Cyrl', hi: 'Deva', bn: 'Beng', zh: 'Hani', ja: 'Hani' };
+const primary = (tag) => tag.split('-')[0];
+
+/** The language of a word by its script; null for Latin letters and for the document's own, undefined for digits, signs and one letter alone. */
+function byScript(word, document) {
+  const letters = word.match(/\p{L}/gu) || [];
+  // a Greek letter or two are signs
+  if (letters.length < 2 && !/[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(word)) return /[\p{Script=Latin}\p{Script=Greek}]/u.test(word) ? null : undefined;
+  for (const [tag, is] of SCRIPTS) {
+    if (letters.filter((c) => is.test(c)).length <= letters.length / 2) continue;
+    if (tag === 'el' && letters.length < 3) return null;
+    const own = primary(document);
+    return tag === own || tag.slice(4) === WRITTEN_IN[own] ? null : tag;
+  }
+  return null;
+}
+
+/** Behind the brace that closes the one opened before `at`. */
+function closing(text, at) {
+  for (let depth = 1; at < text.length; at++) {
+    if (text[at] === '\\') at++;
+    else if (text[at] === '{') depth++;
+    else if (text[at] === '}' && !--depth) return at;
+  }
+  return text.length;
+}
+
+/** Where the group or the environment around `at` ends. */
+function endOfGroup(text, at) {
+  let depth = 0;
+  const step = /\\(begin|end)\s*\{|\\[\s\S]|[{}]/g;
+  step.lastIndex = at;
+  for (let m; (m = step.exec(text));) {
+    if (m[1]) step.lastIndex = closing(text, m.index + m[0].length) + 1;
+    if (m[0] === '{' || m[1] === 'begin') depth++;
+    else if ((m[0] === '}' || m[1] === 'end') && --depth < 0) return m.index;
+  }
+  return text.length;
+}
+
+/** What is only shown, not done: listings and \verb. */
+const SHOWN = /\\begin\s*\{(verbatim\*?|[BL]?Verbatim\*?|lstlisting|minted|comment|filecontents\*?)\}[\s\S]*?\\end\s*\{\1\}|\\(?:verb|lstinline)\*?([^\sa-zA-Z{*])[^\n]*?\2/g;
+
+/** `languageOf(piece)`: the tag of the passage a character of the text belongs to, or null. */
+class Passages {
+  /** `source`: source.js; `document`: the document's language; `record`: record.js. */
+  constructor(source, document, record) {
+    this.source = source;
+    this.document = document;
+    this.files = new Map();
+    /** The languages TeX itself told of its characters: no place in the source is needed for these. */
+    this.told = new Set();
+    for (const { pieces } of record.streams) for (const p of pieces) if (p.language) this.told.add(tagOf(p.language));
+  }
+
+  /** The one language of a script ("Arab") the source names, or null. */
+  namedIn(script) {
+    if (!this.named) {
+      this.named = new Set();
+      for (const file of this.source.own()) {
+        for (const r of this.ranges(file)) this.named.add(r.tag);
+        for (const [, options, names] of this.source.lines(file).map(withoutComment).join('\n').matchAll(DECLARED)) for (const n of (options ?? names).split(',')) this.named.add(tagOf(n.trim()));
+      }
+    }
+    const of = [...this.named].filter((tag) => tag && WRITTEN_IN[primary(tag)] === script);
+    return of.length === 1 ? of[0] : null;
+  }
+
+  /** The language of a word that only its script tells, or null. */
+  byScript(word) {
+    const tag = byScript(word, this.document);
+    return tag?.startsWith('und-') ? this.namedIn(tag.slice(4)) : tag;
+  }
+
+  /** [{ from, to, tag }] of a file, the inner ones last. */
+  ranges(file) {
+    if (this.files.has(file)) return this.files.get(file);
+    const out = [];
+    this.files.set(file, out);
+    const lines = this.source.lines(file).map(withoutComment);
+    const text = lines.join('\n').replace(SHOWN, (s) => s.replace(/[^\n]/g, ' '));
+    if (!/\\(foreignlanguage|selectlanguage|text[a-z]|begin)/.test(text)) return out;
+    const starts = [0];
+    for (const l of lines) starts.push(starts[starts.length - 1] + l.length + 1);
+    const place = (at) => {
+      let [a, b] = [0, lines.length - 1];
+      while (a < b) { const m = (a + b + 1) >> 1; if (starts[m] <= at) a = m; else b = m - 1; }
+      return placeOf(a, at - starts[a]);
+    };
+    for (const m of text.matchAll(CALL)) {
+      const [all, foreign, named, selected, environment, , option] = m;
+      const behind = m.index + all.length;
+      if (selected !== undefined) {
+        out.push({ from: place(behind), to: place(endOfGroup(text, behind)), tag: tagOf(selected) });
+        continue;
+      }
+      const tag = tagOf(foreign ?? named ?? (environment === 'otherlanguage' ? option || '' : environment));
+      if (!tag) continue;
+      // TeX has read the closing brace before it sets a word of the argument
+      let to = foreign !== undefined || named !== undefined ? closing(text, behind) + 1 : text.indexOf(`\\end{${environment}`, behind);
+      if (to < 0) to = text.length;
+      out.push({ from: place(behind), to: place(to), tag });
+    }
+    return out;
+  }
+
+  languageOf(piece) {
+    let tag = tagOf(piece.language || '');
+    if (!tag) {
+      for (const r of this.ranges(piece.file)) if (piece.place > r.from && piece.place <= r.to) ({ tag } = r);
+      if (this.told.has(tag)) return null;
+    }
+    return tag && tag !== this.document ? tag : null;
+  }
+}
+
+const LETTER = /[\p{L}\p{M}]/u;
+/** The names of an abstract that one language has. */
+const HEADS = { en: /^(abstract|summary)\W*$/i, de: /^(zusammenfassung|kurzfassung)\W*$/i, fr: /^résumé\W*$/i, es: /^resumen\W*$/i };
+/** Elements whose words are no language: a formula's are said by its description. */
+const NO_WORDS = new Set(['Formula', 'Figure', 'Code', 'TOC']);
+
+/**
+ * Writes `language` on the elements in another language than the document's:
+ * on a block that is so as a whole, else on a Span around the words. A
+ * language only the script speaks for and that nobody can name is left out.
+ */
+function markLanguages(doc, passages) {
+  /** The pieces of a leaf in runs of one language: { language, pieces }. */
+  const runs = (pieces) => {
+    const words = [];
+    for (const p of pieces) {
+      if (p.space || !words.length) words.push({ pieces: [], language: null });
+      words[words.length - 1].pieces.push(p);
+    }
+    for (const w of words) {
+      const letters = w.pieces.filter((p) => isText(p) && LETTER.test(p.text));
+      w.language = letters.length ? passages.languageOf(letters[0]) || passages.byScript(letters.map((p) => p.text).join('')) : undefined;
+    }
+    for (let i = words.length - 1, next; i >= 0; i--) next = words[i].next = words[i].language === undefined ? next : words[i].language;
+    const out = [];
+    for (const w of words) {
+      const last = out[out.length - 1];
+      // a number or a sign between two words of a language belongs to it
+      const language = w.language ?? (w.language === undefined && last?.language && w.next === last.language ? w.next : null);
+      if (last?.language === language) for (const p of w.pieces) last.pieces.push(p);
+      else out.push({ language, pieces: w.pieces });
+    }
+    return out;
+  };
+  const visit = (x) => {
+    if (NO_WORDS.has(x.role)) return;
+    const kids = x.kids.map((k) => (k.pieces ? runs(k.pieces) : k));
+    const flat = kids.flat();
+    const said = flat.filter((r) => !NO_WORDS.has(r.role) && (r.role || r.pieces.some((p) => isText(p) && LETTER.test(p.text))));
+    if (said[0]?.language && said.every((r) => r.language === said[0].language)) { x.language = said[0].language; return; }
+    for (const k of x.kids) if (!k.pieces) visit(k);
+    if (!x.kids.every(isInline) || !flat.some((r) => r.language)) return;
+    x.kids = kids.flatMap((k) => (Array.isArray(k) ? k.map((r) => (r.language ? element('Span', [leaf(r.pieces)], { language: r.language }) : leaf(r.pieces))) : [k]));
+  };
+  doc.forEach(visit);
+  // an abstract in another language, of which the source says nothing
+  doc.forEach((x, i) => {
+    if (x.role !== 'P' || x.language || x.kids.some((k) => k.language)) return;
+    const tag = otherLanguage(x.kids.filter((k) => !NO_WORDS.has(k.role)).map((k) => (k.pieces ? wordsOf(k.pieces) : textOf(k))).join(' '), passages.document);
+    if (!tag) return;
+    x.language = tag;
+    const above = doc[i - 1];
+    if (/^H\d$/.test(above?.role || '') && !above.language && HEADS[tag.slice(0, 2)]?.test(textOf(above).normalize('NFC'))) above.language = tag;
+  });
+  // formulas, keys of colours and pictures without the author's words are described in English
+  const describe = (x, language) => {
+    if (x.alt && (x.role === 'Formula' || x.key || x.isUndescribed) && primary(language) !== 'en') x.language = 'en-US';
+    else for (const k of x.kids) if (!k.pieces) describe(k, x.language || language);
+  };
+  doc.forEach((x) => describe(x, passages.document));
+}
+
+module.exports = { Passages, byScript, markLanguages };

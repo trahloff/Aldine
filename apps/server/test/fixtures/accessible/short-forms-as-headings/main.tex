@@ -1,0 +1,24 @@
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage[acronym]{glossaries}
+\newacronym{grd}{GRD}{Grinding Rate per Day}
+\newacronym{fow}{FOW}{Flow over the Wheel}
+\newcommand{\product}[1]{Mill#1}
+\begin{document}
+\title{Short forms as headings}\author{Otto Oar}\affiliation{\institution{A Mill}\country{Norway}}
+\begin{abstract}Three ways to measure a mill.\end{abstract}
+\maketitle
+\section{Measures}
+What we measure is told in the parts below.
+\subsection{\gls{fow}}
+It tells how much water runs over the wheel.
+\subsubsection{Water}
+Water is measured in the brook.
+\subsubsection{\gls{grd}}
+\gls{grd} counts the sacks that leave the mill in a day, and it goes on for more than one line, so that the letters are stretched.
+\paragraph{\gls{fow}}
+\gls{fow} is measured once a year.
+\subsubsection{\product{stone}}
+Millstone tells how worn the stone is.
+\subsubsection{The \gls{grd} of a week}
+It is seven times as much.
+\end{document}

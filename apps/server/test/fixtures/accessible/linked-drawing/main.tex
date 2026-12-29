@@ -1,0 +1,29 @@
+\documentclass{article}
+\usepackage{tikz}
+\usepackage[hidelinks]{hyperref}
+\begin{document}
+\section{Sowing}\label{sowing}
+The year of the field begins with Figure~\ref{year}.
+\section{Mowing}\label{mowing}
+It goes on in Table~\ref{hay}.
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\node[draw] (a) {Sowing (Sec.~\ref{sowing})};
+\node[draw] (b) at (5,0) {Mowing (\S\ref{mowing})};
+\node[draw] (c) at (10,0) {Hay in the barn (Table~\ref{hay})};
+\draw[->] (a) -- (b);
+\draw[->] (b) -- (c);
+\end{tikzpicture}
+\caption{The year of the field.}\label{year}
+\end{figure}
+\begin{table}[h]
+\centering
+\caption{Hay by year.}\label{hay}
+\begin{tabular}{lr}
+Year & Loads\\\hline
+First & 12\\
+Second & 17
+\end{tabular}
+\end{table}
+\end{document}

@@ -319,6 +319,8 @@ services:
       RL_OAUTH_REGISTER_BURST: ${RL_OAUTH_REGISTER_BURST:-}
       RL_OAUTH_CLIENT_BURST: ${RL_OAUTH_CLIENT_BURST:-}
       ALDINE_SEARCH_MS: ${ALDINE_SEARCH_MS:-}
+      ALDINE_ACCESSIBLE_TIMEOUT_MS: ${ALDINE_ACCESSIBLE_TIMEOUT_MS:-}
+      ALDINE_ACCESSIBLE_KEEP_FREE_MB: ${ALDINE_ACCESSIBLE_KEEP_FREE_MB:-}
     volumes:
       - aldine-data:/data
       - aldine-secrets:/secrets
@@ -381,6 +383,11 @@ services:
       ALDINE_PREAMBLE_CACHE: ${ALDINE_PREAMBLE_CACHE:-}
       ALDINE_THUMBNAILS: ${ALDINE_THUMBNAILS:-}
       THUMBNAIL_TIMEOUT_MS: ${THUMBNAIL_TIMEOUT_MS:-}
+      THUMBNAIL_MEM_MB: ${THUMBNAIL_MEM_MB:-}
+      # Accessible PDFs (docs/ACCESSIBLE_PDF.md): the limits of one.
+      ACCESSIBLE_TIMEOUT_MS: ${ACCESSIBLE_TIMEOUT_MS:-}
+      ACCESSIBLE_MEM_MB: ${ACCESSIBLE_MEM_MB:-}
+      ACCESSIBLE_KEEP_FREE_MB: ${ACCESSIBLE_KEEP_FREE_MB:-}
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:4020/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 10s

@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{booktabs,threeparttable}
+\def\sym#1{\ifmmode^{#1}\else\(^{#1}\)\fi}
+\begin{document}
+\section{Flour}
+\begin{table}[htbp]\centering
+\begin{threeparttable}\caption{Effect of water on flour}
+\begin{tabular}{l*{2}{c}}\hline\hline
+&\multicolumn{1}{c}{(1)}&\multicolumn{1}{c}{(2)}\\
+&\multicolumn{1}{c}{Flour}&\multicolumn{1}{c}{Bread}\\\hline
+Water&0.12\sym{**}&0.01\\
+&(0.05)&(0.02)\\[1em]
+Wind&&0.02\\
+&&(0.04)\\\hline
+Observations&100&90\\\hline\hline
+\end{tabular}
+\begin{tablenotes}\footnotesize\item Notes: Standard errors in parentheses.\end{tablenotes}
+\end{threeparttable}\end{table}
+\end{document}

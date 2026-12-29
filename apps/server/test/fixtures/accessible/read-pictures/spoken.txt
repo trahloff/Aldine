@@ -1,0 +1,8 @@
+H1 Two Pictures
+P Ada Example
+P Look at Figure 1. They are small.
+Figure A robin on a branch
+Caption (a) Robin.
+Figure A wren in a hedge
+Caption (b) Wren.
+Caption Figure 1: Both birds.

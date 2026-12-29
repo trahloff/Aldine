@@ -1,0 +1,40 @@
+H1: 1 Times
+Sect
+  Caption: Table 1: Hours for a sack
+  Table
+    TR
+      TH: Mill
+      TH: Mean
+      TH: Spread
+    TR
+      TH: By hand
+      TD: 18.4
+      TD: 2.1
+    TR
+      TH: By wind
+      TD: 6.3
+      TD: 0.6
+    TR
+      TD [3x1]: Wind against hand: 66 per cent less
+    TR
+      TD [3x1]: Water was not tried
+Sect
+  Caption: Table 2: A mill in numbers
+  Table
+    TR
+      TH: V
+        Formula alt=capital V
+      TD: 9.5 m/s
+    TR
+      TH: D
+        Formula alt=capital D
+      TD: 41.3 m
+    TR
+      TH: K
+        Formula alt=capital K
+      TD: 20 sacks
+    TR
+      TH: c
+        Formula alt=c
+      TD: [−0.2, 1] m
+        Formula alt=open bracket minus 0.2 comma 1 close bracket

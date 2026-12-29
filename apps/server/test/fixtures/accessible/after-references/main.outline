@@ -1,0 +1,19 @@
+H1: 1 Wheels
+P: They turn.
+Sect
+  P: A wheel.
+  Caption: Figure 1: Of oak
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Stein. Mills. 1990.
+  LI
+    Lbl: [2]
+    LBody
+      P: B. Wehr. Weirs. 1991.
+H1: List of Figures
+TOC
+  TOCI
+    P: 1 Of oak 1

@@ -1,0 +1,18 @@
+H1: 1 The prompt
+P: The mill was asked this.
+P: You are a miller who knows his stones. Say how long the oats have to stay between them and why the wheel must 
+  Code: You are a miller who knows his stones. Say how long the oats have to stay between them and why the wheel must 
+P: Answer in one word.
+  Code: Answer in one word.
+P: Give your reason in a second line, which may be as long as you like, but do not speak of the weather, the pric
+  Code: Give your reason in a second line, which may be as long as you like, but do not speak of the weather, the pric
+P: Then it turned: X ↪→ Y.
+  Formula alt=capital X embeds into capital Y
+P: The same
+P: You are a miller who knows his stones. Say how long the oats have to stay between them and why the wheel must 
+  Code indent=3: You are a miller who knows his stones. Say how long the oats have to stay between them and why the wheel must 
+P: Answer in one word.
+  Code indent=3: Answer in one word.
+P: Give your reason in a second line, which may be as long as you like, but do not speak of the weather, the pric
+  Code indent=3: Give your reason in a second line, which may be as long as you like, but do not speak of the weather, the pric
+P: A box of words with one word of code.

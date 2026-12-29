@@ -1,0 +1,28 @@
+H1: Where the ferry leaves
+P: Otto Oar
+H2: 1 Times
+P: The ferry leaves when it is full. The times are kept by the ferryman [1], the prices by nobody [2].
+  Link: 1
+  Link: 2
+H2: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: O. Oar. Times of the ferry over the river. https://www.ferrytimes.example.org/tables-and-notes/summer-crossing
+        Link: https://www.ferrytimes.example.org/tables-and-notes/summer-crossings/and/winter/index.html
+  LI
+    Lbl: [2]
+    LBody
+      P: B. Hum. https://example.org/a_very_long_name/with_under_scores/in_it_and_more.html, 2025.
+        Link: https://example.org/a_very_long_name/with_under_scores/in_it_and_more.html
+  LI
+    Lbl: [3]
+    LBody
+      P: A. Rye, Sacks and their ropes, J. River Lett. 6, 5 (1968).
+        Link: J. River Lett. 6, 5 (1968)
+  LI
+    Lbl: [4]
+    LBody
+      P: I. Rye, More about the ropes, J. River. Lett. 7, 9 (1969).
+        Link: J. River. Lett. 7, 9 (1969)

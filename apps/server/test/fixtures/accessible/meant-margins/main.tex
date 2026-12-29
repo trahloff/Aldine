@@ -1,0 +1,41 @@
+\documentclass{article}
+\usepackage{wrapfig,listings,epigraph}
+\title{Things beside and between}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\epigraph{The lark is up before the sun.}{An old saying}
+\section{Margins}
+The miller listens in the morning,\marginpar{A note beside the text that says when he does so.} and he writes down what he hears. Then the day goes on as any other day, and nobody asks him what he has written\footnote{He keeps a book, and the book has many pages. It lies beside the wheel.} before the evening comes.
+
+\marginpar{Another note, set before its paragraph begins.}The second paragraph has a note beside its first line. It goes on for a while so that it has more than one line of text on the page.
+
+\begin{wrapfigure}{r}{4cm}\framebox[3.5cm]{\rule{0pt}{1.5cm}a barn}\caption{The barn}\end{wrapfigure}
+Beside this paragraph stands a picture of the barn with its caption. The words go around it, line after line, and they are short there. It needs some more words to get below the picture, and here they are, one after the other, until the barn has been passed and the lines are long again.
+
+\section{Lines that end early}
+\begin{verse}
+The wheel goes round,\\
+\hspace*{2em}the water sings,\\
+the lark has found\\
+\hspace*{2em}its pair of wings.
+
+The night is near,\\
+\hspace*{2em}the miller sleeps,\\
+and what we hear\\
+\hspace*{2em}the river keeps.
+\end{verse}
+\begin{lstlisting}
+def listen(bird):
+    if bird.loud:
+        return 1
+    return 0
+
+def listen_again(bird):
+    return listen(bird)
+\end{lstlisting}
+What is said twice is said twice. What is said twice is said twice.
+
+What is said twice is said twice. What is said twice is said twice.
+
+\begin{center}Row, row, row your boat,\\ gently down the stream.\end{center}
+\begin{flushright}From the book of the miller,\\ who signs it here.\end{flushright}
+\end{document}

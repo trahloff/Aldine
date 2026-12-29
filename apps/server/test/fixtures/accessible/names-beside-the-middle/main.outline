@@ -1,0 +1,43 @@
+H1: 1 Turned names
+Sect
+  Caption: Table 1: Mills and stones
+  Table
+    TR
+      TH: 
+      TH: stone
+      TH: speed
+      TH: flour
+    TR
+      TH [1x4]: Upper
+      TD: granite
+      TD: 1.5
+      TD: 44
+    TR
+      TD: basalt
+      TD: 2.5
+      TD: 47
+    TR
+      TD: slate
+      TD: 3.5
+      TD: 49
+    TR
+      TD: flint
+      TD: 4.5
+      TD: 50
+    TR
+      TH [1x4]: Lower
+      TD: granite
+      TD: 1.0
+      TD: 54
+    TR
+      TD: basalt
+      TD: 2.0
+      TD: 57
+    TR
+      TD: slate
+      TD: 3.0
+      TD: 59
+    TR
+      TD: flint
+      TD: 4.0
+      TD: 60

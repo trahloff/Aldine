@@ -1,0 +1,24 @@
+H1: 1 Signs in the line
+P: Every mark has a colour: Goal, Tool, and all of this is one paragraph that goes on after the little pictures a
+  Span alt=red circle
+  Span alt=blue circle
+P: The brightness MB and the electron temperature Te are typed with a formula that holds only the index.
+  Formula alt=sub capital B
+  Formula alt=sub e
+Sect
+  Caption: Table 1: What each plan has
+  Table
+    TR
+      TH: Plan
+      TH: Shade
+      TH: Water
+    TR
+      TH: North
+      TD: ✓
+        Formula alt=check mark
+      TD: –
+    TR
+      TH: South
+      TD: –
+      TD: ✓
+        Formula alt=check mark

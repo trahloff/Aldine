@@ -1,0 +1,47 @@
+H1: Flours of old mills
+P: Anna Miller
+P: May 2030
+H2: 1 Two tables
+P: Table 1 has the flours, Table 2 the winds.
+Sect
+  Caption: Table 1: Flours of three mills
+  Table
+    TR
+      TH [1x2]: Mill Name
+        P: Mill
+        P: Name
+      TH [2x1]: Share %
+      TH [1x2]: Phase
+    TR
+      TH: Rye
+      TH: Oat
+    TR
+      TH: Upper
+      TD: 0
+      TD: 16
+      TD: dry
+    TR
+      TH: Lower
+      TD: 20
+      TD: 80
+      TD: wet
+    TR
+      TH: Middle
+      TD: 7
+      TD: 5
+      TD: dry
+Sect
+  Caption: Table 2: Winds of the year
+  Table
+    TR
+      TH: Month
+      TH: Speed
+      TH: Days
+    TR
+      TH: May
+      TD: 3
+      TD: 11
+    TR
+      TH: June
+      TD: 5
+      TD: 12

@@ -1,0 +1,19 @@
+H1: The Mill
+P: Ada Leaf
+P: November 14, 2023
+H2: 1 Power
+P: The wind turns the wheel, and a2 is its power, with two stones. a = b (1) c = d (2)
+  Formula alt=a squared
+  Formula alt=a equals b, equation (1); c equals d, equation (2)
+L
+  LI
+    Lbl: •
+    LBody
+      P: One wheel.
+  LI
+    Lbl: •
+    LBody
+      P: Two.
+P: Proof. The wind blows, so a = b + c .
+  Formula alt=a equals b plus the fraction c over end fraction.
+P: It turns at night too.

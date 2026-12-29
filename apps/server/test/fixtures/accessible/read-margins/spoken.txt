@@ -1,0 +1,7 @@
+H1 Beside the Text
+P Ada Example
+P The sentence begins here and ends there. The word1 after the note goes on.
+Lbl 1
+P With a note.
+P Look here.
+P A second paragraph.

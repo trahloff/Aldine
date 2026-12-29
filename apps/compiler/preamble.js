@@ -38,15 +38,20 @@ const UNSAFE = new RegExp([
   String.raw`\\(usepackage|RequirePackage)(\[[^\]]*\])?\{[^}]*\b(imakeidx|makeidx|index|multind|splitidx|glossaries|glossaries-extra|nomencl|minted|pythontex|svg|filecontents|bibunits|multibib|chapterbib|xr|xr-hyper|zref-xr|bibentry|currfile|datetime2?|embedfile|attachfile2?|standalone|subfiles|docmute|fontspec|luacode|epstopdf|auto-pst-pdf|pstool)\b`,
 ].join('|'));
 
+// A preamble can print without end too, and no string holds more than half a gigabyte.
+const MOST_OUTPUT = 16_000_000;
+
 const sha1 = (s) => crypto.createHash('sha1').update(s).digest('hex');
 
 function run(cmd, args, opts, timeoutMs) {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, { ...opts });
     let out = '';
-    const timer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} } }, timeoutMs);
-    child.stdout.on('data', (d) => { out += d; });
-    child.stderr.on('data', (d) => { out += d; });
+    const kill = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} } };
+    const timer = setTimeout(kill, timeoutMs);
+    const take = (d) => { if (out.length < MOST_OUTPUT) out += d; else kill(); };
+    child.stdout.on('data', take);
+    child.stderr.on('data', take);
     child.on('close', (code) => { clearTimeout(timer); resolve({ code, out }); });
     child.on('error', (err) => { clearTimeout(timer); resolve({ code: -2, out: String(err) }); });
   });
@@ -101,14 +106,15 @@ function hashInputs(cwd, inputs, projectRoot) {
 }
 
 /**
- * Whether this compile can load the precompiled preamble. `cwd` is the root
- * file's directory (latexmk -cd), `outAbs` its output dir, `projectRoot` the
- * boundary of the files whose changes invalidate the format. Returns the
+ * Whether this compile can load the precompiled preamble. `cwd` is where TeX
+ * runs, mostly the root file's directory (latexmk -cd), `env` the search paths
+ * it runs with, `outAbs` the output dir, `projectRoot` the boundary of the
+ * files whose changes invalidate the format. Returns the
  * latexmk arguments and environment for a hit, and what `settle`/`build` need
  * afterwards.
  */
-async function prepare({ projectRoot, cwd, outAbs, base, rootPath, engine }) {
-  const state = { use: false, status: 'off', reason: null, fmtDir: path.join(outAbs, 'fmt', base), base, cwd, projectRoot, rootPath };
+async function prepare({ projectRoot, cwd, outAbs, base, rootPath, engine, env = {} }) {
+  const state = { use: false, status: 'off', reason: null, fmtDir: path.join(outAbs, 'fmt', base), base, cwd, projectRoot, rootPath, env };
   if (!ENABLED) return { ...state, reason: 'disabled' };
   if (engine !== 'pdf') return { ...state, reason: `engine ${engine}` };
   // The name lands in latexmk's $pdflatex, which latexmk runs through a shell.
@@ -120,7 +126,8 @@ async function prepare({ projectRoot, cwd, outAbs, base, rootPath, engine }) {
   const { preamble, reason } = preambleOf(text);
   if (preamble === null) return { ...state, reason };
   // "2": formats built before xr in a file the preamble reads was refused are built anew
-  const hash = sha1(`2\n${key}\n${preamble}`);
+  const ranIn = path.relative(path.dirname(rootPath), cwd); // '' for all but a document that runs in the top folder
+  const hash = sha1(`2\n${ranIn && `${ranIn}\n`}${key}\n${preamble}`);
   const manifest = readJson(path.join(state.fmtDir, 'manifest.json'));
   const ready = manifest && manifest.hash === hash && !manifest.bad
     && fs.existsSync(path.join(state.fmtDir, `${base}.fmt`))
@@ -181,7 +188,7 @@ const idle = () => Promise.all([...pending.keys()]);
 const idleIn = (outAbs) => Promise.all([...pending].filter(([, dir]) => dir.startsWith(outAbs + path.sep)).map(([p]) => p));
 
 async function build(state) {
-  const { fmtDir, base, cwd, projectRoot, rootPath, hash } = state;
+  const { fmtDir, base, cwd, projectRoot, rootPath, hash, env } = state;
   const work = `${fmtDir}.build-${process.pid}`;
   fs.rmSync(work, { recursive: true, force: true });
   fs.mkdirSync(work, { recursive: true });
@@ -193,7 +200,7 @@ async function build(state) {
     const { code } = await run(...sandbox.command('nice', ['-n', '10', 'pdflatex', '-ini', '-interaction=nonstopmode', '-halt-on-error', '-recorder',
       `-jobname=${base}`, `-output-directory=${work}`, '&pdflatex', 'mylatexformat.ltx', rootArg],
     { write: [projectRoot, ...(runDir ? [runDir] : [])] }),
-    { cwd, detached: true, env: { ...process.env, ...sandbox.runEnv(runDir) } }, BUILD_TIMEOUT_MS);
+    { cwd, detached: true, env: { ...process.env, ...sandbox.runEnv(runDir), ...env } }, BUILD_TIMEOUT_MS);
     const fmt = path.join(work, `${base}.fmt`);
     // The root changed while the format was dumped: it belongs to neither version.
     if (code !== 0 || !fs.existsSync(fmt) || fs.readFileSync(rootPath, 'utf8') !== before) return;

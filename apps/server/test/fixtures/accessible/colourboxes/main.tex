@@ -1,0 +1,40 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[most]{tcolorbox}
+\newtcolorbox{promptbox}[2][]{enhanced,breakable,colback=blue!5,colframe=blue!50!black,title={#2},fonttitle=\bfseries,#1}
+\begin{document}
+\title{Sorting Wool by Colour}\author{Ada Miller}\date{}\maketitle
+\section{Instructions}
+The shepherd brings the wool in the morning, and the sorter begins at once.
+\begin{promptbox}{Instruction for the sorter}
+You are a careful sorter. Put the wool into one of these baskets:
+\begin{itemize}
+\item \textbf{White}: wool without any stain.
+\item \textbf{Grey}: wool with a few dark hairs.
+\end{itemize}
+
+Answer with the name of the basket only.
+\tcblower
+Example: the wool of an old ram goes into \texttt{Grey}.
+\end{promptbox}
+\begin{tcolorbox}[title=Two answers]
+The first sorter says that the wool is grey.
+\tcbline
+The second sorter says that the wool is white.
+\end{tcolorbox}
+After the box the text goes on with another sentence about sheep.
+\begin{figure}[h]
+\begin{tcolorbox}[title=Prompt for the judge]
+\small\ttfamily Look at both baskets and say which one is \{better\}.
+
+Reason: <reason>
+\end{tcolorbox}
+\caption{The prompt we give to the judge.}
+\end{figure}
+\begin{table}[h]\centering\caption{What two sorters said.}
+\begin{tabular}{p{2.5cm}p{8cm}}\hline
+\multicolumn{2}{l}{\textbf{Question:} Which basket is it?}\\\hline
+\textbf{Old sorter} & The wool has a few dark hairs near the end, so it goes into the grey basket.\\\hline
+\textbf{Young sorter} & I see no hairs at all.\\\hline
+\end{tabular}\end{table}
+\end{document}

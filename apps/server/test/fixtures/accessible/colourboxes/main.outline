@@ -1,0 +1,37 @@
+H1: Sorting Wool by Colour
+P: Ada Miller
+H2: 1 Instructions
+P: The shepherd brings the wool in the morning, and the sorter begins at once.
+P: Instruction for the sorter
+P: You are a careful sorter. Put the wool into one of these baskets:
+L
+  LI
+    Lbl: •
+    LBody
+      P: White: wool without any stain.
+  LI
+    Lbl: •
+    LBody
+      P: Grey: wool with a few dark hairs.
+P: Answer with the name of the basket only.
+P: Example: the wool of an old ram goes into Grey.
+P: Two answers
+P: The first sorter says that the wool is grey.
+P: The second sorter says that the wool is white.
+P: After the box the text goes on with another sentence about sheep.
+Sect
+  P: Prompt for the judge
+  P: Look at both baskets and say which one is {better}.
+  P: Reason: <reason>
+  Caption: Figure 1: The prompt we give to the judge.
+Sect
+  Caption: Table 1: What two sorters said.
+  Table
+    TR
+      TH [2x1]: Question: Which basket is it?
+    TR
+      TH: Old sorter
+      TD: The wool has a few dark hairs near the end, so it goes into the grey basket.
+    TR
+      TH: Young sorter
+      TD: I see no hairs at all.

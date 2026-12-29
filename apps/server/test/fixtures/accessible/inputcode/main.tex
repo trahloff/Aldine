@@ -1,0 +1,23 @@
+\documentclass{article}
+\usepackage{listings,filecontents}
+\usepackage[most]{tcolorbox}
+\newtcblisting{promptbox}[2][]{breakable,colback=white,title=#2,listing only,listing options={basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible},#1}
+\begin{filecontents*}{wheel.py}
+def turn(wheel):
+    return wheel + 1
+\end{filecontents*}
+\title{Code from files}\author{Ada Example}\date{}
+\begin{document}
+\maketitle
+\section{Boxes}
+The prompt follows.
+\begin{promptbox}{Rules of the mill}
+Rules:
+- grind the oats: n = 10
+
+- grind the rye:  k = 16
+\end{promptbox}
+Then a file.
+\lstinputlisting[language=Python,basicstyle=\ttfamily,caption={The wheel}]{wheel.py}
+The text goes on.
+\end{document}

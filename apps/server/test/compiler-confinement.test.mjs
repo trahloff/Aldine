@@ -25,6 +25,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const compiler = path.resolve(here, '../../compiler');
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aldine-confinement-')));
 const dataDir = path.join(tmp, 'data');
+// the compiler's own: another one on this machine has run directories too
+const runs = path.join(tmp, 'runs');
+fs.mkdirSync(runs);
 const children = [];
 delete process.env.COMPILE_SANDBOX;
 const { without, status } = createRequire(import.meta.url)(path.join(compiler, 'sandbox.js'));
@@ -32,7 +35,7 @@ const { without, status } = createRequire(import.meta.url)(path.join(compiler, '
 const freePort = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
 async function start(env) {
   const port = await freePort();
-  const child = spawn(process.execPath, [path.join(compiler, 'server.js')], { env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ALDINE_PREAMBLE_CACHE: '0', ALDINE_THUMBNAILS: '0', ...env }, stdio: ['ignore', 'pipe', 'ignore'] });
+  const child = spawn(process.execPath, [path.join(compiler, 'server.js')], { env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, TMPDIR: runs, ALDINE_PREAMBLE_CACHE: '0', ALDINE_THUMBNAILS: '0', ...env }, stdio: ['ignore', 'pipe', 'ignore'] });
   children.push(child);
   await new Promise((resolve, reject) => {
     child.stdout.on('data', (d) => { if (String(d).includes('listening')) resolve(); });
@@ -121,7 +124,7 @@ exit 1
     }
     eq(fs.readdirSync(victim), ['main.tex'], 'nothing was planted in the other project');
     eq(fs.readFileSync(path.join(victim, 'main.tex'), 'utf8'), 'VICTIM-SECRET\n', 'and its file is unchanged');
-    eq(fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('aldine-run-')), [], 'the run directories are gone');
+    eq(fs.readdirSync(runs).filter((n) => n.startsWith('aldine-run-')), [], 'the run directories are gone');
     console.log('compiler-confinement: PASSED');
   }
 } finally {

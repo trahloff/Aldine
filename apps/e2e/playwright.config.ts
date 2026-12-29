@@ -37,10 +37,10 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     viewport: { width: 1440, height: 900 },
   },
-  // Firefox only for the typing whose input events differ between engines.
+  // Firefox only for typing and pasting, whose events differ between engines.
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' } },
-    { name: 'firefox', use: { browserName: 'firefox' }, testMatch: /95-begin-enter\.spec\.ts$/ },
+    { name: 'firefox', use: { browserName: 'firefox' }, testMatch: /(95-begin-enter|136-real-paste)\.spec\.ts$/ },
   ],
   webServer: process.env.ALDINE_URL ? undefined : [
     {

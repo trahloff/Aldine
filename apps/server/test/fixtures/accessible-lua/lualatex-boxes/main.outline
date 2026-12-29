@@ -1,0 +1,42 @@
+P: First there is a word about the mill at a + b, which is old.
+  Formula alt=a plus b
+P: Then the list is shown:
+Table
+  TR
+    TH: Mill
+    TD: Sacks
+  TR
+    TH: Upper
+    TD: x2
+      Formula alt=x squared
+P: and it goes on.
+Table
+  TR
+    TH: Place
+    TD: the mill at a + b
+      Formula alt=a plus b
+  TR
+    TH: Table
+    TD: Mill Sacks Upper x2
+      Table
+        TR
+          TH: Mill
+          TD: Sacks
+        TR
+          TH: Upper
+          TD: x2
+            Formula alt=x squared
+P: It was built in spring.
+P: It rests in winter.
+P: At last the mill at a + b again, with y = the mill at a + b.
+  Formula alt=a plus b
+  Formula alt=y equals the mill at a plus b
+P: A word in the margin is no word of the text, and the number of a long formula stands below it: a1 +a2 +a3 +a4 
+  Formula alt=a sub 1 plus a sub 2 plus a sub 3 plus a sub 4 plus a sub 5 plus a sub 6 plus a sub 7 plus a sub 8 plus a sub 9 plus a sub 10 equals b, equation (1)
+  Formula alt=a sub 1 plus a sub 2 plus a sub 3 plus a sub 4 plus a sub 5 plus a sub 6 plus a sub 7 plus a sub 8 plus a sub 9 plus a sub 10 equals c, equation (7)
+  Formula alt=a sub 1 plus a sub 2 plus a sub 3 plus a sub 4 plus a sub 5 plus a sub 6 plus a sub 7 plus a sub 8 plus a sub 9 plus a sub 10 equals d, equation (2); a sub 1 equals e, equation (3)
+  Formula alt=a sub 1 plus a sub 2 plus a sub 3 plus a sub 4 plus a sub 5 plus a sub 6 plus a sub 7 plus a sub 8 plus a sub 9; plus a sub 1 plus a sub 2 plus a sub 3 plus a sub 4 plus a sub 5 plus a sub 6 plus a sub 7 plus a sub 8 plus a sub 9 plus a sub 10 equals f, equation (4)
+Note: Seen in 1712.
+  P: Seen in 1712.
+P: Mill M0 keeps its hours in mill/open_hours.txt.
+  Formula alt=capital M sub 0

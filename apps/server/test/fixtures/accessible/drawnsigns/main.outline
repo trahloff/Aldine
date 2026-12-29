@@ -1,0 +1,41 @@
+H1: Mills and their parts
+P: Ada Example
+H2: 1 Signs drawn by hand
+P: A sign in the text.
+  Figure alt=Figure: no description by the author yet
+Sect
+  Caption: Table 1: Which mill has what
+  Table
+    TR
+      TH: Mill
+      TH: Wheel
+      TH: Stone
+      TH: Roof
+      TH: Door
+    TR
+      TH: North
+      TD: 
+        Figure alt=yes (its name in the source, no description by the author yet)
+      TD: 
+        Figure alt=no (its name in the source, no description by the author yet)
+      TD: 
+        Figure alt=Table 1, part 3 of 9: no description by the author yet
+      TD: 
+    TR
+      TH: South
+      TD: 
+        Figure alt=no (its name in the source, no description by the author yet)
+      TD: 
+        Figure alt=yes (its name in the source, no description by the author yet)
+      TD: 
+        Figure alt=Table 1, part 6 of 9: no description by the author yet
+      TD: 3
+    TR
+      TH: East
+      TD: 
+        Figure alt=yes (its name in the source, no description by the author yet)
+      TD: 
+        Figure alt=no (its name in the source, no description by the author yet)
+      TD: 2
+      TD: 
+        Figure alt=yes (its name in the source, no description by the author yet)

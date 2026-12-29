@@ -1,0 +1,53 @@
+H1: Code of mills
+P: Ada Example
+H2: 1 Steps
+P: def grind(x):
+  Code: def grind(x):
+P: for i in x:
+  Code indent=4: for i in x:
+P: if i:
+  Code indent=8: if i:
+P: turn(i)
+  Code indent=12: turn(i)
+P: return x
+  Code indent=4: return x
+P: 1 def saw(x):
+  Code: 1 def saw(x):
+P: 2 for i in x:
+  Code indent=4: 2 for i in x:
+P: 3 turn(i)
+  Code indent=8: 3 turn(i)
+P: def rest(x):
+  Code: def rest(x):
+P: if x:
+  Code indent=4: if x:
+P: sleep(x)
+  Code indent=8: sleep(x)
+P: 1 wheel:
+  Code: 1 wheel:
+P: 2 speed: 3
+  Code indent=2: 2 speed: 3
+P: 3 stone: 4
+  Code indent=4: 3 stone: 4
+P: while (oats) {
+  Code: while (oats) {
+P: grind();
+  Code indent=6: grind();
+P: }
+  Code: }
+P: if stone and wheel and water and wind and oats and rye and barley and a miller who is awake:
+  Code: if stone and wheel and water and wind and oats and rye and barley and a miller who is awake:
+P: grind()
+  Code indent=4: grind()
+P: 9 for w in wheels:
+  Code: 9 for w in wheels:
+P: 10 turn(w)
+  Code indent=4: 10 turn(w)
+P: 1 def stop(mill):
+  Code: 1 def stop(mill):
+P: 2 if mill:
+  Code indent=2: 2 if mill:
+P: 3 mill.speed = 0
+  Code indent=4: 3 mill.speed = 0
+P: 4 return mill
+  Code indent=2: 4 return mill

@@ -1,0 +1,37 @@
+\documentclass{article}
+\usepackage{multicol,parcolumns}
+\title{Beside each other}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\section{Two boxes}
+\noindent\begin{minipage}[t]{0.45\textwidth}
+\textbf{The lark.} It sings in the morning. It is small, and it stands in the grass. When somebody comes, it flies up and sings there.
+
+It eats what it finds in the grass.
+\end{minipage}\hfill\begin{minipage}[t]{0.45\textwidth}
+\textbf{The owl.} It calls in the night. It is larger, and it sits in a tree. When somebody comes, it looks and says nothing.
+
+It eats what it hears in the grass.
+\end{minipage}
+
+\section{Balanced columns}
+\begin{multicols}{2}
+The first of these paragraphs begins in the left column. It is long enough to need several lines, so that the columns have something to share.
+
+The second paragraph follows it, and it may stand in the left column or in the right one. Nobody knows before the page is made.
+
+The third paragraph is short.
+
+The fourth one ends the columns, with a few words more than the third had.
+\end{multicols}
+\section{A raised word}
+A line with a \raisebox{2ex}{raised} word and a \raisebox{-2ex}{lowered} one goes on to its end. \hspace*{1em}Then a sentence with a wide gap before it follows, and a last one.
+
+\noindent\hbox to \textwidth{\vtop{\hsize=5cm\noindent Low box one with words\par}\hss\raise2cm\vtop{\hsize=5cm\noindent High box two with words\par}}
+\section{Parallel texts}
+\begin{parcolumns}{2}
+\colchunk[1]{Der M\"uller h\"ort am Morgen die Lerche. Er schreibt es auf.}
+\colchunk[2]{The miller hears the lark in the morning. He writes it down.}
+\colplacechunks
+\end{parcolumns}
+The end of it all stands here.
+\end{document}

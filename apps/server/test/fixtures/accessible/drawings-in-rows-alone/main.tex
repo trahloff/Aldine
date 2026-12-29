@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage{amsmath,tikz}
+\title{Drawings in rows}\author{Ada Example}\date{}
+\begin{document}\maketitle
+A display
+\[ A = \begin{matrix} \begin{tikzpicture}\draw (0,0) -- (1,1); \draw (0,1) -- (1,0);\end{tikzpicture} & b \\ c & d \end{matrix} \]
+and another
+\[ \begin{aligned} a &= \begin{tikzpicture}[baseline]\draw (0,0) circle (1); \draw (0,1) -- (1,0);\end{tikzpicture} \\ &= c \end{aligned} \]
+and a third
+\[ B = \vcenter{\halign{\hfil#\hfil\cr \noalign{\hbox{\begin{tikzpicture}\draw (0,0) -- (1,1); \draw (0,1) -- (1,0);\end{tikzpicture}}} $x$\cr $y$\cr}} \]
+end.
+\end{document}

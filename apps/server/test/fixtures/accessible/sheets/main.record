@@ -1,0 +1,159 @@
+aldine-tags 1 pdftex
+N 1 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftex/glyphtounicode.tex
+N 2 ./main.tex
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/report.cls
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+E 1 O 0 3 740 12
+E 2 o 0 3 740 12
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/pdfpages/pdfpages.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/base/ifthen.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/calc.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/eso-pic/eso-pic.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/xcolor.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/pdftex.def
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/pdfpages/pppdftex.def
+E 3 V 0 2 3 16 document
+E 4 v 0 2 3 16
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
+N 21 ./main.aux
+N 22 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 23 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/pdflscape/pdflscape.sty
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/pdflscape/pdflscape-nometadata.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/iftex.sty
+N 28 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/lscape.sty
+E 5 X 0 2 4 22 G {\AM@currentdocname }
+E 6 X 0 2 4 22 G [width=!,height=!,,width=!,height=!,, page=1, angle=0]{\AM@docname }
+E 7 X 0 2 4 22 G [width=!,height=!,,width=!,height=!,, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 8 O 0 2 4 22
+E 9 o 0 2 4 22
+E 10 X 0 2 4 22 G [width=!,height=!,,width=!,height=!,, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 11 X 0 2 4 22 G [width=!,height=!,,width=!,height=!,, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 12 P 0 2 4 22
+E 13 p 0 2 4 22
+E 14 P 0 2 4 22
+E 15 p 0 2 4 22
+E 16 O 0 2 4 22
+E 17 X 0 2 4 22 G [ width=!,height=!,,width=!,height=!,, page=1, scale=0.94078, scale=1, alt={File cover.pdf}
+B 1 6
+W 0 17 42
+W 27 17 41
+W 52 17 14
+W 79 17 43
+W 81 16 40
+W 89 16 40
+W 97 0 1
+W 97 2 40
+W 105 7 1
+W 105 16 40
+W 113 16 40
+E 18 o 0 2 4 22
+E 19 X 0 2 5 8 H1
+E 20 O 0 2 5 8
+E 21 o 0 2 5 8
+E 22 P 0 2 5 15
+E 23 p 0 2 5 15
+E 24 P 0 2 5 15
+E 25 p 0 2 5 15
+E 26 P 0 2 5 15
+E 27 p 0 2 5 15
+E 28 P 0 2 5 15
+E 29 p 0 2 5 15
+E 30 P 0 2 6 1
+E 31 p 0 2 6 1
+E 32 P 0 2 6 1
+E 33 p 0 2 7 14
+E 34 O 0 2 7 14
+B 1 24
+W 0 34 40
+W 8 34 40
+W 16 19 1
+W 16 21 1
+W 16 21 1
+W 16 21 1
+R 16 21
+G 16 24 2 5 15 42 67 0
+G 57 24 2 5 15 42 104 0
+G 58 24 2 5 15 42 97 0
+G 59 24 2 5 15 42 112 0
+G 60 24 2 5 15 42 116 0
+G 61 24 2 5 15 42 101 0
+G 62 24 2 5 15 42 114 0
+S 63 24
+G 63 24 2 5 15 42 49 0
+G 70 28 2 5 15 43 77 0
+G 106 28 2 5 15 43 105 0
+G 107 28 2 5 15 43 108 0
+G 108 28 2 5 15 43 108 0
+G 109 28 2 5 15 43 115 0
+G 110 32 2 6 1 32 84 0
+G 145 32 2 6 2 32 104 0
+G 146 32 2 6 3 32 101 0
+G 147 32 2 6 4 32 121 0
+S 148 32
+G 148 32 2 6 6 32 116 0
+G 155 32 2 6 7 32 117 0
+G 156 32 2 6 8 32 114 0
+G 157 32 2 6 9 32 110 0
+G 158 32 2 6 10 32 46 0
+W 159 34 40
+G 172 34 2 7 14 32 50 0
+W 196 34 40
+E 35 o 0 2 7 14
+E 36 O 0 2 7 14
+E 37 o 0 2 7 14
+E 38 O 0 2 7 14
+E 39 o 0 2 7 14
+F 1 cmr10
+F 2 cmr10
+F 3 cmr10
+F 4 cmr10
+F 5 cmr10
+F 6 cmr10
+F 7 cmr10
+F 8 cmr10
+F 9 cmr10
+F 10 cmr10
+F 11 cmr10
+F 12 cmr10
+F 13 cmr10
+F 14 cmr10
+F 15 cmr10
+F 16 cmr10
+F 17 cmr10
+F 18 cmr10
+F 19 cmr10
+F 20 cmr10
+F 21 cmr10
+F 22 cmr10
+F 23 cmr10
+F 24 cmr10
+F 25 cmex10
+F 26 line10
+F 27 linew10
+F 28 lcircle10
+F 29 lcirclew10
+F 30 cmr5
+F 31 cmr7
+F 32 cmr10
+F 33 cmmi5
+F 34 cmmi7
+F 35 cmmi10
+F 36 cmsy5
+F 37 cmsy7
+F 38 cmsy10
+F 39 cmr10
+F 40 cmr10
+F 41 cmr17
+F 42 cmbx12
+F 43 cmbx12
+Z

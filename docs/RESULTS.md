@@ -41,8 +41,11 @@ Your script writes `results/values.tex`, one line per value:
 ```
 
 The path is relative to the folder LaTeX runs in. With Aldine, `latexmk
--cd`, Overleaf and arXiv that is the main file's folder; if you run
-`pdflatex paper/main.tex` from somewhere else, it is where you run it.
+-cd` and Overleaf that is the main file's folder; if you run
+`pdflatex paper/main.tex` from somewhere else, it is where you run it. arXiv
+always runs LaTeX in the top folder. Aldine does so too for a paper in a folder
+whose paths count from the top (`\input{paper/sections/intro}` in
+`paper/main.tex`), and there still looks in the main file's folder first.
 
 ### Writing the file from a script
 

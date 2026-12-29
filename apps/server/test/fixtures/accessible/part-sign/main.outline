@@ -1,0 +1,10 @@
+H1: A sign called part
+P: Ada Example
+H2: 1 Birds
+P: All songs of n birds are in P(n). The songs of a lark are high.
+  Formula alt=n
+  Formula alt=capital P open paren n close paren
+P: The songs of an owl are low. For a wood with many birds they are not heard.
+H2: 2 Woods
+P: P(X) = {x} Woods have trees.
+  Formula alt=capital P open paren capital X close paren equals open brace x close brace

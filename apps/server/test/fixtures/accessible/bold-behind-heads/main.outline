@@ -1,0 +1,9 @@
+H1: Bold words behind headings
+P: Ada Example
+H2: 1 Readings
+P: We read the wheel each hour.
+H3: Sampling rate
+P: Never below four readings an hour. Slower ones miss the turn of the wheel.
+H4: Drift
+P: and bias are treated together, because one lamp makes both.
+P: The end.

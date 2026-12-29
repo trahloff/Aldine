@@ -1,0 +1,138 @@
+/** Heads, feet and line numbers of pages: what is running though a class made it in a box, and what is not though the output routine made it. */
+const { inOutput } = require('./record.js');
+const { letters } = require('./source.js');
+const { isText, wordsOf } = require('./elements.js');
+const { FLOAT } = require('./build.js');
+const { append } = require('./lists.js');
+
+/** What may stand on another page than the text around its call: a float, a note. */
+const mayMove = (node) => {
+  for (let n = node; n; n = n.up) if (n.kind === 'I' || (n.kind === 'V' && FLOAT.test(n.text))) return true;
+  return false;
+};
+
+/**
+ * Marks as `running` such line numbers, and the single lines above or below everything else on a
+ * page that were made before half of the page before it: a page's own first
+ * line is younger. So are those in a box that other pages show again, which
+ * the title page may have made at its foot.
+ */
+function findRunningHeads(streams, at) {
+  // the package lineno sets the numbers of these lines behind their paragraph, the others in the output routine
+  const isLineNumber = (p) => isText(p) && /^\d$/.test(p.text) && /^internallinenumbers/.test((at[p.moment]?.kind === 'V' && at[p.moment].text) || '');
+  for (const s of streams) for (const p of s.pieces) if (isLineNumber(p)) p.running = true;
+  const pages = streams.filter((s) => s.page && s.pieces.length)
+    .map((s) => s.pieces.filter((p) => isText(p) && p.y !== undefined && !inOutput(at[p.moment])));
+  const middle = pages.map((text) => {
+    // a float may stand on a page before the text it was made after, a note on the one after
+    const moments = text.filter((p) => !mayMove(at[p.moment])).map((p) => p.moment).sort((a, b) => a - b);
+    return moments[moments.length >> 1] || 0;
+  });
+  const copies = new Map();
+  for (const s of streams) for (const p of s.page ? s.pieces : []) if (p.kind === 'G' && p.repeated) copies.set(p.moment, (copies.get(p.moment) || new Set()).add(s.page));
+  pages.forEach((text, i) => {
+    if (!i) return;
+    const old = new Set(text.filter((p) => (p.moment < middle[i - 1] || copies.get(p.moment)?.size > 1) && !mayMove(at[p.moment])));
+    const rest = text.filter((p) => !old.has(p));
+    if (!old.size || !rest.length) return;
+    let top = -Infinity;
+    let bottom = Infinity;
+    for (const p of rest) { top = Math.max(top, p.py); bottom = Math.min(bottom, p.py); }
+    const above = [...old].filter((p) => p.py > top + p.size);
+    const below = [...old].filter((p) => p.py < bottom - p.size);
+    for (const line of [above, below]) {
+      if (line.length && line.length < 150 && line.every((p) => Math.abs(p.py - line[0].py) < 3)) for (const p of line) p.running = true;
+    }
+  });
+}
+
+/**
+ * Takes the number of the page off a line it stands close to, as at the foot
+ * of a first page behind the authors' addresses. The pages where a number
+ * stands alone tell which one a page has.
+ */
+function dropPageNumbers(lines) {
+  const alone = new Set(lines.filter(({ pieces }) => /^\d{1,4}$/.test(wordsOf(pieces).trim())).map(({ page, pieces }) => Number(wordsOf(pieces)) - page));
+  for (const x of lines) {
+    let from = x.pieces.length;
+    while (from > 0 && /^\d$/.test(x.pieces[from - 1].text)) from--;
+    const [before, first] = [x.pieces[from - 1], x.pieces[from]];
+    const gap = before && first ? (first.px - before.px2) / first.size : 0;
+    if ((gap > 0.6 || (gap > 0.15 && before.font !== first.font)) && alone.has(Number(wordsOf(x.pieces.slice(from))) - x.page)) x.pieces.splice(from);
+  }
+}
+
+/** May 2030; 4 May 2030; May 4th, 2030. */
+const A_DATE = /^(\d{1,2}(st|nd|rd|th|\.)? )?\p{L}{3,}\.?( \d{1,2}(st|nd|rd|th)?)?,? (19|20)\d\d$/u;
+
+/** The number of a report: ABC-TH-26-012, XY/26/41. Its letters may be those of the authors' institute. */
+const A_REPORT = /^\p{Lu}[\p{Lu}\d]+(?:[-–/:. ]{1,2}[\p{Lu}\d]+)*[-–/]\d{2,}(?:[-–/][\p{Lu}\d]+)*$/u;
+
+/**
+ * The lines of heads and feet that only one page has: a notice, a remark on
+ * the first page. Nothing repeats them, so a reader has to be told.
+ * `headings`: the words of the headings, `front` of what stands before the
+ * first section: a head that names a heading or the authors is no news. A
+ * short line counts where it is the date or a report's number on the first page.
+ * Returns [{ page, pieces }], `page` counted from 0.
+ */
+function findNotices({ streams, pages }, at, headings, front) {
+  const plain = (s) => letters(s.trim().replace(/^[\dA-Z]{1,3}(\.[\dA-Z]{1,3})*\.?\s/, '')).replace(/\p{N}/gu, '');
+  const known = headings.map(plain).filter((h) => h.length > 3);
+  const wordsIn = (s) => s.split(/[^\p{L}\p{M}]+/u).map(plain).filter((w) => w.length > 2 && w !== 'and');
+  const names = wordsIn(front);
+  // the mark of an affiliation may stand right behind a name
+  const isName = (w) => names.some((n) => n === w || (n.startsWith(w) && n.length < w.length + 3));
+  const lines = [];
+  for (const s of streams) {
+    const last = new Map();
+    for (const p of s.page ? s.pieces : []) {
+      if (!isText(p) || p.y === undefined || !inOutput(at[p.moment])) continue;
+      const y = [...last.keys()].find((v) => Math.abs(v - p.py) < 0.6 * p.size) ?? p.py;
+      // what stands left and right in a head are two things
+      const before = last.get(y)?.pieces.at(-1);
+      if (!before || Math.abs(p.px - before.px2) > 3 * p.size) { last.set(y, { page: pages.indexOf(s.page), pieces: [], beside: last.get(y) }); lines.push(last.get(y)); }
+      last.get(y).pieces.push(p);
+    }
+  }
+  dropPageNumbers(lines);
+  // the lines of one paragraph are one notice; the head and the foot of a page may come from one as well
+  const paragraphOf = ({ pieces: [p] }) => { let n = at[p.moment]; while (n && n.kind !== 'P') n = n.up; return n || null; };
+  for (let i = lines.length - 1; i > 0; i--) {
+    const [a, b] = [lines[i - 1], lines[i]];
+    const step = Math.abs(a.pieces[0].py - b.pieces[0].py) / b.pieces[0].size;
+    if (a.page !== b.page || step < 0.6 || step > 3 || !paragraphOf(b) || paragraphOf(a) !== paragraphOf(b)) continue;
+    append(a.pieces, b.pieces);
+    lines.splice(i, 1);
+  }
+  const same = new Map();
+  for (const x of lines) {
+    x.words = plain(wordsOf(x.pieces));
+    same.set(x.words, (same.get(x.words) || 0) + 1);
+  }
+  const notices = new Set(lines.filter(({ page, words, pieces }) => (words.length > 5 || (page === 0 && A_DATE.test(wordsOf(pieces).trim())) || /©|\d{3}-\d-\d{3,}/.test(wordsOf(pieces))) && same.get(words) === 1 && !/^(pages?|seiten?|sheet)(of|von)?$/.test(words)
+    && !known.some((h) => h.includes(words) || (words.includes(h) && h.length > 0.6 * words.length) || ((words.startsWith(h) || words.endsWith(h)) && h.length > 0.3 * words.length)) && !wordsIn(wordsOf(pieces)).every(isName) && !/^\W*[ivxlc\d]+\W*$/i.test(wordsOf(pieces))));
+  const told = lines.map((x) => wordsOf(x.pieces).trim());
+  lines.forEach((x, i) => { if (x.page === 0 && A_REPORT.test(told[i]) && told.indexOf(told[i]) === told.lastIndexOf(told[i])) notices.add(x); });
+  // the short half of a line that is news is news too: the name of the meeting beside that of the proceedings
+  const isShort = ({ words, pieces }) => words.length > 1 && words.length < 6 && same.get(words) === 1 && !/^(pages?|seiten?|sheet)(of|von)?$/.test(words) && !/^\W*[ivxlc\d]+\W*$/i.test(wordsOf(pieces));
+  for (const x of lines) {
+    // one that belongs to a paragraph above has no words of its own
+    if (notices.has(x.beside) && isShort(x)) notices.add(x);
+    else if (x.beside?.words && notices.has(x) && isShort(x.beside)) notices.add(x.beside);
+  }
+  // a short line above or below one of them, a report's number say, belongs to it
+  const isNext = (a, b) => a.page === b.page && Math.abs(a.pieces[0].size - b.pieces[0].size) < 0.1 && Math.abs(a.pieces[0].py - b.pieces[0].py) < 1.7 * a.pieces[0].size && a.pieces[0].px < b.pieces.at(-1).px2 && b.pieces[0].px < a.pieces.at(-1).px2;
+  const said = [...notices];
+  for (const x of lines) if (x.words.length > 2 && same.get(x.words) === 1 && said.some((y) => isNext(x, y))) notices.add(x);
+  // the lines of one notice
+  return lines.filter((x) => notices.has(x)).reduce((out, x) => {
+    const above = out.at(-1);
+    const [a, b] = [above?.pieces.at(-1), x.pieces[0]];
+    const goesOn = above?.page === x.page && Math.abs(a.size - b.size) < 0.1 && a.py > b.py && a.py - b.py < 1.7 * b.size && b.px < a.px2;
+    if (goesOn) append(above.pieces, x.pieces); else out.push(x);
+    return out;
+  }, []);
+}
+
+module.exports = { findRunningHeads, findNotices };

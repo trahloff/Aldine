@@ -1,0 +1,7 @@
+H1 Words Around
+P Ada Example
+P A box
+Caption Figure 1: Beside.
+P The words go around the picture, line by line, and they go on for as long as it takes to have some lines beside it, and then a few more of them until the picture is over.
+P First column words that are long enough to fill a line or two of it. Second column words that are long enough to fill a line or two of it.
+P The end.

@@ -1,0 +1,25 @@
+H1: PATHS BETWEEN BARNS
+P: ADA EXAMPLE
+H2: 1. Commands
+P: A command makes X Y ZW in the text, and X1 Y1 Z1W1 P Q R S f and P Q i Two in one formula: A t B CD (1)
+  Formula alt=a diagram of 2 rows; row 1: capital X, capital Y; row 2: capital Z, capital W; arrow from capital X to capital Y; arrow from capital X to capital Z; arrow from capital Y to capital W; arrow from capital Z to capital W; end diagram
+  Formula alt=a diagram of 2 rows; row 1: capital X sub 1, capital Y sub 1; row 2: capital Z sub 1, capital W sub 1; arrow from capital X sub 1 to capital Y sub 1; arrow from capital X sub 1 to capital Z sub 1; arrow from capital Y sub 1 to capital W sub 1; arrow from capital Z sub 1 to capital W sub 1; end diagram
+  Formula alt=a diagram of 2 rows; row 1: capital P, capital Q; row 2: capital R, capital S; arrow from capital P to capital Q, labelled f; arrow from capital P to capital R; arrow from capital Q to capital S; arrow from capital R to capital S; end diagram, and, a diagram of 1 row; row 1: capital P, capital Q; hooked arrow from capital P to capital Q, labelled i; end diagram
+  Formula alt=a diagram of 1 row; row 1: capital A, capital B; equal sign from capital A to capital B; arrow from capital A to capital B, labelled t; end diagram a diagram of 1 row; row 1: capital C, capital D; hooked arrow from capital C to capital D; end diagram (1)
+H3: 1.1.
+P: This passage has a number and no name, and it ends before the next one.
+H4: 1.1.1.
+P: So has this one, whose number is set in the type of the text.
+H2: 2. Arrows between arrows
+P: An option with a sign for cells: A B a b E F G H f g α ⌟
+  Formula alt=a diagram of 1 row; row 1: capital A, capital B; arrow from capital A to capital B, labelled a; arrow from capital A to capital B, labelled b; arrow from capital B to itself; end diagram
+  Formula alt=a diagram of 2 rows; row 1: capital E, capital F; row 2: capital G, capital H; arrow from capital E to capital F, labelled f; arrow from capital G to capital H, labelled g; double arrow from capital E to the arrow labelled g, labelled alpha; lower right corner between capital E and capital H; end diagram
+P: P a b QR
+  Formula alt=a diagram of 1 row; row 1: capital P, capital Q, capital R; arrow from capital P to capital Q, labelled a; arrow from capital P to capital Q, labelled b; dashed arrow from capital Q to capital R; end diagram
+P: A drawing nobody can read from its source:
+Figure alt=Figure: drawing with the labels f, capital A, capital B; no description by the author yet
+H2: 3. Squares of amscd
+P: 0 −−−−→ K −−−−→ M N ↑ ⏐ ⏐ ⃦ ⃦ ⃦ ⏐ ⏐ ↓h L−−−− ← P−−−−→ α Q Beside each other, and with a hook: a = b c = d e = 
+  Formula alt=a diagram of 2 rows; row 1: 0, capital K, capital M, capital N; row 2: empty, capital L, capital P, capital Q; arrow from 0 to capital K; arrow from capital K to capital M; equal sign from capital M to capital N; arrow from capital L to capital K; equal sign from capital M to capital P; arrow from capital N to capital Q, labelled h; arrow from capital P to capital L; arrow from capital P to capital Q, labelled alpha; end diagram
+  Formula alt=a equals b, c equals d; e equals f, g equals h
+  Formula alt=capital X hooked arrow with i above capital Y

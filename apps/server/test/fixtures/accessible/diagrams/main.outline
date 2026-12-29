@@ -1,0 +1,17 @@
+H1: Maps between birds
+P: Ada Example
+H2: 1 Diagrams
+P: The square A B C D f g h,k α1 commutes, and so does X Y Z × W p q (1). Old ones: A B C D f g h k In a centre:
+  Formula alt=a diagram of 2 rows; row 1: capital A, capital B; row 2: capital C, capital D; arrow from capital A to capital B, labelled f; arrow from capital A to capital C, labelled g; arrow from capital B to capital D, labelled h comma k; dashed arrow from capital C to capital D, labelled alpha sub 1; end diagram
+  Formula alt=a diagram of 2 rows; row 1: capital X, capital Y; row 2: empty, capital Z times capital W; hooked arrow from capital X to capital Y, labelled p; two-headed arrow from capital X to capital Z times capital W, labelled q; equal sign from capital Y to capital Z times capital W; end diagram. equation (1)
+  Formula alt=a diagram of 2 rows; row 1: capital A, capital B; row 2: capital C, capital D; arrow from capital A to capital B, labelled f; arrow from capital A to capital C, labelled g; arrow from capital B to capital D, labelled h; arrow from capital C to capital D, labelled k; end diagram
+P: 0 A B 0 i
+  Formula alt=a diagram of 1 row; row 1: 0, capital A, capital B, 0; arrow from 0 in row 1 column 1 to capital A; arrow from capital A to capital B, labelled i; arrow from capital B to 0 in row 1 column 4; end diagram
+P: And in the text A B it stands. With Xy-pic: A f g B h Ck D A Feynman-like drawing in a formula: p (2) I = + 1 
+  Formula alt=a diagram of 1 row; row 1: capital A, capital B; arrow from capital A to capital B; end diagram
+  Formula alt=a diagram of 2 rows; row 1: capital A, capital B; row 2: capital C, capital D; arrow from capital A to capital B, labelled f; arrow from capital A to capital C, labelled g; arrow from capital B to capital D, labelled h; dashed arrow from capital C to capital D, labelled k; end diagram
+  Formula alt=capital I equals drawing without a description plus 1, equation (2)
+  Formula alt=2 times drawing without a description equals minus i lambda, equation (3); capital K equals drawing without a description. equation (4)
+P: P u v Qw R
+  Formula alt=a diagram of 2 rows; row 1: empty, capital P; row 2: capital Q, capital R; arrow from capital P to capital R, labelled u; arrow from capital P to capital Q, labelled v; arrow from capital Q to capital R, labelled w; end diagram
+P: The end.

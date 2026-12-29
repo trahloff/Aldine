@@ -1,0 +1,61 @@
+H1: 1 Mills
+Sect
+  Caption: Table 1: Two winds.
+  Table
+    TR
+      TH: Wind
+      TH: Sail
+      TH: Flour
+    TR
+      TH [1x3]: North wind
+      TH: small
+      TD: 12
+    TR
+      TH: wide
+      TD: 15
+    TR
+      TH: long
+      TD: 17
+    TR
+      TH [1x3]: South wind
+      TH: small
+      TD: 22
+    TR
+      TH: wide
+      TD: 25
+    TR
+      TH: long
+      TD: 27
+Sect
+  Caption: Table 2: Two tides.
+  Table
+    TR
+      TH: Tide
+      TH: Boat
+      TH: Hours
+    TR
+      TH [1x4]: Low tide
+      TD: small
+      TD: 2
+    TR
+      TD: wide
+      TD: 5
+    TR
+      TD: long
+      TD: 7
+    TR
+      TD: old
+      TD: 8
+    TR
+      TH [1x4]: High tide (at most 5 m)
+      TD: small
+      TD: 3
+    TR
+      TD: wide
+      TD: 4
+    TR
+      TD: long
+      TD: 6
+    TR
+      TD: old
+      TD: 9

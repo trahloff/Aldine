@@ -1,0 +1,25 @@
+H1: Boxes made in one place and shown in another
+P: Ada Example
+P: warning
+P: First warning here.
+P: Second warning there. Third warning too.
+P: begins this one, bold warning here.
+P: First a sentence late words here, and a formula: x2 now, behind y, is shown.
+  Formula alt=x squared
+  Formula alt=y
+P: Middle
+P: Box text
+L
+  LI
+    Lbl: •
+    LBody
+      P: inner one
+  LI
+    Lbl: •
+    LBody
+      P: inner two
+P: end.
+P: A sum Box text • inner one • inner two a + of a box.
+  Formula alt=a plus Box text, • inner one, • inner two
+H2: 1 Accumulated
+P: The box: first second. After the box.

@@ -1,0 +1,25 @@
+\documentclass{article}
+\usepackage{amsmath,xcolor,graphicx}
+\definecolor{signal}{rgb}{0.99,0.78,0.07}
+\makeatletter
+\long\def\@makecaption#1#2{%
+  \vskip\abovecaptionskip
+  \setbox\@tempboxa\hbox{\kern0.05em{\color{signal}\rule{0.73em}{0.73em}}\hspace*{0.67em}\small #1\quad#2}%
+  \ifdim\wd\@tempboxa>\hsize {\kern0.05em{\color{signal}\rule{0.73em}{0.73em}}\hspace*{0.67em}\small\bfseries #1\normalfont\quad#2\par}%
+  \else \hb@xt@\hsize{\box\@tempboxa\hfil}\fi}
+\makeatother
+\begin{document}
+The class sets a square before every caption.
+\begin{figure}[ht]\centering
+\includegraphics[width=2cm]{example-image-a}
+\caption{A wheel.}
+\end{figure}
+\begin{table}[ht]\centering
+\caption{The wheels of the mill in the valley, with the number of teeth that each of them has and the wood that it was made of.}
+\begin{tabular}{lr} Wheel & Teeth \\\hline large & 40 \\ small & 12 \\ \end{tabular}
+\end{table}
+\begin{figure}[ht]\centering
+\fbox{$a = b$}
+\caption{An equation.}
+\end{figure}
+\end{document}

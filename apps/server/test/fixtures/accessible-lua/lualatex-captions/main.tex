@@ -1,0 +1,19 @@
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{tikz,listings}
+% else the size of the file made before
+\hypersetup{pdfbytes=1}
+\begin{document}
+\title{Ovens that Listen}
+\author{Ann Miller}\affiliation{\institution{Mill School}\city{Oat}\country{Nowhere}}
+\begin{abstract}An oven hears a baker.\end{abstract}
+\begin{teaserfigure}\centering\begin{tikzpicture}\draw (0,0) rectangle (4,1); \node at (2,.5) {oven};\end{tikzpicture}
+\caption{An oven that listens.}\Description{A box with the word oven.}\end{teaserfigure}
+\maketitle
+\section{Program}
+The oven runs this.
+\begin{lstlisting}[caption={A program for a loaf}]
+bake dough
+cool dough
+\end{lstlisting}
+It ends when the loaf is brown.
+\end{document}

@@ -1,0 +1,1041 @@
+/** TeX's alignments: which are tables, their header cells and the cells that span. */
+const { STROKES } = require('./mathchars.js');
+const { argumentsFrom, letters, plain, withoutComment, CAPTION_WORDS } = require('./source.js');
+const { utf8 } = require('./record.js');
+const { mathml } = require('./mathml.js');
+const { isText, isImage, isInline, firstText, block, leaf, piecesOf, wordsOf, textOf } = require('./elements.js');
+const { append, maxOf, minOf, replace } = require('./lists.js');
+
+const isRule = (p) => p.kind === 'R';
+const shows = (p) => isText(p) || isImage(p) || !!p.isSketch;
+/** A value with its error: 0.70 ± 0.06. */
+const MEASURED = /^[−-]?\d[\d.,]*\s*±\s*\d[\d.,]*$/;
+/** More rows above the first rule than this are no header. */
+const MAX_HEAD = 4;
+
+/** The rows of an alignment as they are typed between two lines of the source, each a list of its cells: LuaTeX tells no more of a place. */
+function typedRows({ source }, node, end) {
+  const lines = source.lines(node.event.file);
+  // TeX has read a line or two when the alignment begins
+  let from = node.event.line;
+  while (from > node.event.line - 4 && !/\\begin\s*\{Nice/.test(lines[from] || '')) from--;
+  const typed = lines.slice(Math.max(1, from), (end?.line ?? node.event.line) + 3).map(withoutComment).join('\n');
+  const [, body] = /\\begin\s*\{Nice[A-Za-z]*\*?\}([\s\S]*?)\\end\s*\{Nice/.exec(typed) || [];
+  if (body === undefined) return [];
+  const rows = [['']];
+  let depth = 0;
+  // the columns and the options stand before the first cell
+  for (const part of body.replace(/^(?:\s*(?:\[[^\]]*\]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}))+/, '').match(/\\\\|\\[A-Za-z]+|\\.|[{}&]|[^\\{}&]+/gs) || []) {
+    if (part === '{') depth++;
+    else if (part === '}') depth--;
+    if (!depth && part === '\\\\') rows.push(['']);
+    else if (!depth && part === '&') rows.at(-1).push('');
+    else rows.at(-1)[rows.at(-1).length - 1] += part;
+  }
+  return rows.filter((r, i) => i < rows.length - 1 || r.join('').trim());
+}
+
+/** What stands before a row's first cell. */
+const LINES = /^(?:\s*\\(?:CodeBefore[\s\S]*?\\Body|[A-Za-z]*rule|[hH]line)(?![A-Za-z]))+/;
+/** What is typed in a cell of nicematrix, by its row and column, when the source has as many rows. */
+function typedByCount(builder, cell) {
+  const row = cell.up;
+  const table = row?.up;
+  if (table?.kind !== 'A') return '';
+  // the package has rows of its own at the ends, and a line alone is typed as one
+  table.filled ??= table.seq.filter((x) => x.kind === 'R' && builder.under(x).some(shows));
+  table.typed ??= typedRows(builder, table, builder.event(table.to)).map((r) => r.map((c) => c.replace(LINES, '').trim())).filter((r) => r.some(Boolean));
+  if (table.typed.length !== table.filled.length) return '';
+  return table.typed[table.filled.indexOf(row)]?.[row.seq.filter((x) => x.kind === 'C').indexOf(cell)] || '';
+}
+
+/** The source of a cell. TeX has read the first command in it when it begins the cell. */
+const sourceOf = (builder, node) => (!node.event.column ? '' : builder.source.before(node.event, 14) + builder.source.between(node.event, builder.event(node.to) || node.event).slice(1));
+
+/** The rows of the first argument of a \multirow in a cell, below zero when it reaches up; 1 without one. */
+function rowsSpanned(builder, cell) {
+  let rows = 1;
+  const visit = (node, depth) => {
+    for (const x of node.seq) {
+      if (typeof x !== 'object') continue;
+      if (x.kind === 'X') {
+        if (/^MR\b/.test(x.event.text)) rows = parseInt(builder.source.argumentsOf(x.event)?.braces[0], 10) || 1;
+      } else if (depth < 4 && x.kind !== 'A') visit(x, depth + 1);
+    }
+  };
+  visit(cell, 0);
+  // makecell calls it by a name of its own
+  if (rows === 1) rows = parseInt(/\\multirow(?:cell|thead)\s*\{\s*(-?\d+)/.exec(sourceOf(builder, cell))?.[1], 10) || 1;
+  return rows;
+}
+
+/** Whether a row is a name and what it is for all columns: Machine | <- Mill A -> */
+const isTitle = (r) => { const filled = r.cells.filter((c) => c.pieces.some(shows)); return filled.length === 2 && filled[0].column === 0 && filled[1].columns > 1; };
+
+/** The source of a cell from its begin. TeX has read the first command when it begins the cell, and one of the author's own with all its arguments. */
+function typedIn(builder, node) {
+  if (!node.event.column) return typedByCount(builder, node);
+  let around = node.up;
+  while (around && around.kind !== 'C') around = around.up;
+  // what a command in a cell sets as a table has the place of that command
+  const before = around ? builder.source.before(node.event, 8) : builder.source.before(node.event, 200).split(/&|\\\\|\\(?:[a-z]*rule|hline)(?![A-Za-z])/).at(-1);
+  return before + builder.source.between(node.event, builder.event(node.to) || node.event).slice(1);
+}
+
+/** A typing error is no table of thousands of columns. */
+const MAX_BLOCK = 100;
+/** The rows and columns a \Block of nicematrix in a cell takes, which TeX sees as so many cells of their own; null without one. */
+function blockSpans(builder, node) {
+  const { source } = builder;
+  const text = typedIn(builder, node);
+  const [, name, given] = /^[^\\]{0,20}\\([A-Za-z]+)\s*((?:\{[^{}]*\}\s*)*)/.exec(text) || [];
+  // a command of the author's own may stand for it, its sizes in the first arguments
+  const own = name && name !== 'Block' && /\\Block/.test(source.bodyOf(name)) ? source.bodyOf(name).replace(/#(\d)/g, (_, n) => given.match(/\{[^{}]*\}/g)?.[n - 1]?.slice(1, -1) ?? '') : text;
+  const [, rows, columns] = /^[^\\]{0,20}\\Block\s*(?:\[[^\]]*\]\s*)*\{\s*(\d+)\s*-\s*(\d+)\s*\}/.exec(own) || [];
+  return rows ? { rows: Math.max(1, Number(rows)), columns: Math.max(1, Number(columns)) } : null;
+}
+
+/** Joins the cells of a row that a \Block covers, when nothing stands in them. */
+function joinBlocks(builder, cells) {
+  for (let i = 0; i < cells.length; i++) {
+    const spans = blockSpans(builder, cells[i].node);
+    if (!spans) continue;
+    cells[i].rows = spans.rows;
+    const covered = cells.slice(i + 1, i + spans.columns);
+    // a row may end before the last of them
+    if (covered.some((c) => c.columns > 1 || c.pieces.some(shows))) continue;
+    cells[i].columns = Math.min(spans.columns, MAX_BLOCK);
+    cells.splice(i + 1, covered.length);
+  }
+}
+
+/** nicematrix sets the two names in a cell cut by \diagbox when the table is done, each in a box of its own: they go into their cell. */
+function fillCutCell(builder, node, cell) {
+  if (builder.under(cell).some(shows)) return;
+  const text = typedIn(builder, cell);
+  const at = /\\diagbox\s*(?=\{)/.exec(text);
+  if (!at) return;
+  const names = argumentsFrom(text, at.index + at[0].length, 2).braces.map((x) => letters(plain(utf8(x || '')))).filter(Boolean);
+  const boxes = [];
+  const visit = (n) => {
+    for (const x of [...n.seq]) {
+      if (!x.seq || x.to < node.to || x === node) continue;
+      if (x.kind === 'V' && x.text === 'minipage') boxes.push({ up: n, x, name: letters(wordsOf(builder.under(x))) });
+      else visit(x);
+    }
+  };
+  let around = node.up;
+  while (around?.up && around.kind !== 'P' && around.kind !== 'V') around = around.up;
+  if (around) visit(around);
+  const found = names.map((name) => { const n = boxes.findIndex((b) => b.name === name); return n < 0 ? null : boxes.splice(n, 1)[0]; });
+  if (!found.length || !found.every(Boolean)) return;
+  for (const { up, x } of found) {
+    up.seq.splice(up.seq.indexOf(x), 1);
+    cell.seq.push(x);
+    x.up = cell;
+  }
+}
+
+/** The elements of a cell, made once. */
+function contents(builder, cell) {
+  cell.kids ??= builder.blocks(builder.parts(cell.node)).filter((x) => !x.item);
+  return cell.kids;
+}
+
+/** How many lines nicematrix draws across a table when it is done, for hlines and hvlines. */
+function linesAcross(builder, node) {
+  // the environment may end before the paragraph that begins in it
+  let around = node.up;
+  while (around?.up && !(around.kind === 'P' || (around.kind === 'V' && /^Nice/.test(around.text)))) around = around.up;
+  const words = builder.under(node).filter((p) => isText(p) && p.px !== undefined);
+  if (!around || !words.length) return 0;
+  const [left, right, bottom, top] = [minOf(words.map((p) => p.px)), maxOf(words.map((p) => p.px2 ?? p.px)), minOf(words.map((p) => p.py)), maxOf(words.map((p) => p.py))];
+  return builder.under(around).filter(({ box: [x0, y0, x1, y1] = [] }) => y1 - y0 < 2 && x0 < left && x1 > right && y0 > bottom && y1 < top).length;
+}
+
+/** Whether the lines of a row without words, by \cline or \cmidrule, go below all of `above`: from the first column over all that has something in it. */
+function isBelowAll(row, above) {
+  let from = 0;
+  let to = -1;
+  // LuaTeX does not tell of the empty cells the lines leave out: they have to begin where the words do
+  const words = (above?.cells || []).flatMap((c) => c.pieces).filter((p) => isText(p) && p.px !== undefined);
+  const left = minOf(words.map((p) => p.px)) + 1;
+  for (const c of row) {
+    const line = c.pieces.some((p) => isRule(p) && p.box && p.box[3] - p.box[1] < 2 && (to >= 0 || p.box[0] <= left || p.stream !== words[0]?.stream));
+    if (line && to < 0) { from = c.column; to = c.column; }
+    if (line && to === c.column) to += c.columns;
+  }
+  return to > 1 && from === 0 && (above?.cells || []).every((c) => c.column < to || !c.pieces.some(shows));
+}
+
+/** Whether the only words of a row are its table's caption; xltabular reads all of the table at one place, so that only the words tell. */
+function isCaptionRow(builder, x, cell, columns) {
+  if (x.role === 'Caption') return true;
+  const words = letters(textOf(x));
+  const call = x.role === 'P' && cell.columns === columns && CAPTION_WORDS.test(textOf(x))
+    && builder.captions.find(({ args }) => { const said = builder.source.lettersOf(args?.braces.at(-1) || ''); return said.length > 3 && words.endsWith(said); });
+  if (call) Object.assign(x, { role: 'Caption', caption: call.moment });
+  return !!call;
+}
+
+/**
+ * What an alignment holds, in order: { cells: [{ node, column, columns, rows, pieces }] }
+ * for a row, { parts } for what stands between rows. `head`: the rows above
+ * the first rule after a row, 0 without rules.
+ */
+function readRows(builder, node) {
+  const out = [];
+  let rules = 0;
+  let head = -1;
+  let ruled = false;
+  // a line over the whole width, which a line under some columns is not
+  let closed = false;
+  let count = 0;
+  // its tables are made in a box, outside their environment
+  const isNice = builder.source.uses('nicematrix');
+  for (const x of node.seq) {
+    if (typeof x === 'number') {
+      const pieces = builder.made(x);
+      if (pieces.some(isRule)) { ruled = true; closed = true; rules++; if (count && head < 0) head = count; }
+      if (pieces.some(isText)) out.push({ parts: [leaf(pieces.filter(isText))], loose: true });
+    } else if (x.kind !== 'R') {
+      if ('PVMY'.includes(x.kind)) for (const part of builder.parts({ seq: [x] })) if (!part.item) out.push({ parts: [part] });
+    } else {
+      if (x.seq.some((y) => typeof y === 'number' && builder.made(y).some(isRule)) && !builder.under(x).some(isText)) { ruled = true; rules++; continue; }
+      const cells = [];
+      let column = 0;
+      for (const y of x.seq) {
+        if (y.kind !== 'C') continue;
+        if (isNice) fillCutCell(builder, node, y);
+        const columns = y.columns || 1;
+        cells.push({ node: y, column, columns, rows: rowsSpanned(builder, y), pieces: builder.under(y) });
+        column += columns;
+      }
+      if (isNice) joinBlocks(builder, cells);
+      const filled = cells.filter((c) => c.pieces.some(shows));
+      if (!filled.length) {
+        if (isBelowAll(cells, out[out.length - 1])) { ruled = true; rules++; if (count && head < 0) head = count; }
+        continue;
+      }
+      const alone = filled.length === 1 ? contents(builder, filled[0]) : [];
+      if (alone.length === 1 && alone[0].role === 'P' && builder.isCaptionOf(node, alone[0])) Object.assign(alone[0], { role: 'Caption', caption: x.from });
+      // \caption is a row of a longtable
+      if (alone.length === 1 && isCaptionRow(builder, alone[0], filled[0], column)) { out.push({ parts: alone }); continue; }
+      out.push({ cells, ruled, closed });
+      ruled = false;
+      closed = false;
+      count++;
+    }
+  }
+  if (isNice && !rules) rules = linesAcross(builder, node);
+  const guessed = head < 0 || head >= count;
+  if (guessed) head = rules && count ? Math.min(1, count - 1) : 0;
+  return { rows: out, head: head > MAX_HEAD && !out.filter((r) => r.cells).slice(0, head).every(isTitle) ? 1 : head, guessed };
+}
+
+/**
+ * Whether the rows above the first rule are the first of several blocks alike,
+ * each a title over the whole width and rows with the same names: then only
+ * the title is a head, for its rows name nothing in the blocks below.
+ */
+function isFirstOfBlocks(grid, head, columns) {
+  const isTitle = (r) => r.cells[0]?.columns >= columns && r.cells[0].pieces.some(shows);
+  const starts = grid.flatMap((r, i) => (isTitle(r) ? [i] : []));
+  if (columns < 2 || starts[0] !== 0 || starts[1] !== head) return false;
+  const blocks = starts.map((from, k) => grid.slice(from + 1, starts[k + 1]).map((r) => wordsOf(r.cells[0]?.pieces || []).trim()));
+  return blocks[0].every(Boolean) && blocks.every((names) => names.length === blocks[0].length && names.every((name, i) => name === blocks[0][i]));
+}
+
+/**
+ * Whether a table is narrow rows of names, each with its values below it and a
+ * line before the next ones: BCC | DMP over 4/4 | 34/72, then OBF | HCC. The
+ * values above the first line are no names for what stands below it.
+ */
+function isNamesOverValues(grid, head) {
+  const isAll = (r, test) => r.cells.length > 1 && r.cells.every((c) => c.columns === 1 && c.rows === 1 && test(wordsOf(c.pieces).trim()));
+  const isName = (w) => /\p{L}/u.test(w) && !/^\d/.test(w);
+  const isValue = (w) => /^[\u2212+-]?\d[\d.,/%()±\s]*$/.test(w);
+  return head === 2 && grid.length > 3 && grid.length % 2 === 0 && grid.every((r, i) => isAll(r, i % 2 ? isValue : isName) && (i === 0 || !!r.ruled === !(i % 2)));
+}
+
+/** How many columns a table has that is cut in halves set beside each other, Boat | Speed || Boat | Speed, or 0: each half has names of its own. */
+function partsBeside(heads, columns) {
+  if (heads.length !== columns || !heads.every((c) => c.columns === 1)) return 0;
+  const texts = heads.map((c) => wordsOf(c.pieces).trim());
+  for (let n = 2; n <= columns / 2; n++) if (columns % n === 0 && texts[0] && new Set(texts.slice(0, n)).size === n && texts.every((t, i) => t === texts[i % n])) return n;
+  return 0;
+}
+
+/** Whether the first two columns are of one kind, as School A | School B, s₁ | s₂ and L1: Seeing | L2: Knowing tell: then the first holds what the others hold, and no names of the rows. */
+function areOfAKind(heads) {
+  const [one, other] = [0, 1].map((n) => /^(\p{L}.*?)\s?(\d+|(?<=[\s\d])\p{Lu})(?:\.|:\s.*)?$/u.exec(wordsOf(heads.find((c) => c.column === n && c.columns === 1)?.pieces || []).trim()) || []);
+  return !!one[1] && one[1] === other[1] && one[2] !== other[2];
+}
+
+/** Puts a cell that reaches up (a \multirow of a negative number, for coloured rows) into the row where it begins. */
+function raiseCells(grid) {
+  grid.forEach((r, i) => {
+    for (const c of r.cells.filter((x) => x.rows < 0)) {
+      const above = grid.slice(Math.max(0, i + c.rows + 1), i).map((x) => x.cells.find((y) => y.column === c.column));
+      const rows = above.length + 1;
+      c.rows = 1;
+      if (rows < 2 || !above.every((x) => x && x.columns === c.columns && !x.pieces.some(shows))) continue;
+      const [first] = above;
+      [first.node, first.pieces, first.kids, c.node, c.pieces, c.kids] = [c.node, c.pieces, c.kids, first.node, first.pieces, first.kids];
+      first.rows = rows;
+    }
+  });
+}
+
+/**
+ * Puts the name of a block of rows that stands beside its middle, turned or
+ * not, into the row where the block begins: told in its own row, it leaves the
+ * rows above it to the block before. Only where a line parts the blocks and
+ * each has one name, none of them in a first row but one that spans its block.
+ */
+function raiseNames(grid, head) {
+  const starts = grid.flatMap((r, i) => (i === head || (i > head && r.ruled) ? [i] : []));
+  const blocks = starts.map((from, k) => grid.slice(from, starts[k + 1]));
+  const nameOf = (r) => r.cells.find((c) => c.column === 0 && c.columns === 1 && c.rows === 1);
+  const isNamed = (block) => {
+    const at = block.flatMap((r, i) => (nameOf(r)?.pieces.some(shows) ? [i] : []));
+    return at.length === 1 && at[0] > 0 && /\p{L}/u.test(wordsOf(nameOf(block[at[0]]).pieces)) && block.every((r) => nameOf(r) && r.cells.find((c) => c.column === 1)?.pieces.some(shows));
+  };
+  const isWhole = (block) => { const [name] = block[0].cells; return name?.column === 0 && name.columns === 1 && name.rows > 1 && name.rows >= block.length && name.pieces.some(shows) && !block.slice(1).some((r) => r.cells[0]?.column === 0 && r.cells[0].pieces.some(shows)); };
+  const typed = blocks.filter((block) => !isWhole(block));
+  if (blocks.length < 2 || !typed.length || !typed.every(isNamed)) return;
+  for (const block of typed) {
+    const [first, name] = [nameOf(block[0]), block.map(nameOf).find((c) => c.pieces.some(shows))];
+    [first.node, first.pieces, first.kids, name.node, name.pieces, name.kids] = [name.node, name.pieces, name.kids, first.node, first.pieces, first.kids];
+    first.rows = block.length;
+  }
+}
+
+/** What an author calls a sign drawn by a macro of the document: \YesMark is "yes". */
+const SIGNS = { c: 'check mark', check: 'check mark', tick: 'check mark', x: 'cross', cross: 'cross' };
+function nameOfSign(source) {
+  const macro = /^\s*&?\s*\\([A-Za-z]{2,})\s*(?:\{\})?\s*(?:(?:&|\\\\|\\(?:bottomrule|hline)\b)[^]*)?$/.exec(source)?.[1];
+  const name = macro?.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/ ?(mark|sign|symbol|icon)$/, '');
+  return SIGNS[name] || (name?.length > 1 ? name : null);
+}
+
+/** A cell with nothing but a drawing: the drawing says something. */
+function drawnCell(builder, cell) {
+  const drawing = cell.pieces.filter((p) => p.kind === 'W' && p.box && p.stream?.page);
+  if (!drawing.length || cell.pieces.some(shows) || drawing.every((p) => p.running)) return [];
+  return builder.picture(drawing, null, 'drawing', cell.node.event);
+}
+
+/** Whether a row has numbers, but no years, in all cells behind the first: what a table holds, no names of columns. */
+function holdsNumbers(row) {
+  const words = row.cells.filter((c) => c.column && c.pieces.some(shows)).map((c) => wordsOf(c.pieces).trim());
+  return words.length > 0 && words.every((w) => /^[\u2212+-]?[\d.,\s]*\d%?$/.test(w) && !/^(19|20)\d\d$/.test(w)) && /\p{L}/u.test(wordsOf(row.cells[0].pieces));
+}
+
+/** Whether a row of two cells reads as a phrase: Opened | at five. */
+const goesOnInLine = ({ cells }) => { const filled = cells.filter((c) => c.pieces.some(shows)); return filled.length === 2 && /^\p{Ll}+ \S/u.test(wordsOf(filled[1].pieces)); };
+
+/** A value for each name: two columns whose second has a number in all rows, the first one too, so that no row names the columns. */
+/** Whether a table says one thing to each name: two columns, without a head there is nothing to ask for. */
+const isListOfNames = (grid) => grid.length > 2 && grid.every((r) => r.cells.filter((c) => c.pieces.some(shows)).length === 2);
+function isListOfValues(grid) {
+  const rows = grid.map((r) => r.cells.filter((c) => c.pieces.some(shows)));
+  return rows.length > 2 && rows.every((r) => r.length === 2 && r[1].column === 1) && rows.filter(([, c]) => /^[\[(]?[\u2212+-]?\d/.test(wordsOf(c.pieces).trim())).length > 0.8 * rows.length
+    && /^[\u2212+-]?(?!(19|20)\d\d\b)\d+(\.\d+)?\s*\S*[^\W\d_]/u.test(wordsOf(rows[0][1].pieces).trim());
+}
+
+/** Where a head that no rule ends goes to: over the rows a cell of the first one spans; a name beside a group of rows makes the first row no head. */
+function spannedHead(grid, head) {
+  const reach = head ? maxOf(grid[0].cells.map((c) => c.rows)) : 1;
+  if (reach < 2) return head && (holdsNumbers(grid[0]) || goesOnInLine(grid[0])) ? 0 : head;
+  const hasWords = (c) => /\p{L}/u.test(wordsOf(c.pieces));
+  return reach < grid.length && reach <= MAX_HEAD && (reach === 2 || grid[0].cells.every(hasWords)) ? reach : 0;
+}
+
+const hasFormula = (node) => node.seq.some((x) => typeof x === 'object' && x.kind !== 'X' && ((x.kind === 'M' && !!x.list?.length) || hasFormula(x)));
+
+/** Characters: longer than a name of a column. */
+const SENTENCE = 60;
+
+/** How many of a row's cells behind the first are words, 0 to 1; -1 when there are too few to tell. "127 sacks each" is a value. */
+const isWord = (c) => /\p{L}{4}/u.test(wordsOf(c.pieces)) && !/^\W*\d/.test(wordsOf(c.pieces));
+const wordShare = (cells) => (cells.length > 1 ? cells.filter(isWord).length / cells.length : -1);
+const behindFirst = (row) => row.cells.filter((c) => c.column && c.pieces.some(shows));
+const isDecimal = (c) => !!c && /^[\u2212+-]?\d+[.,]\d+$/.test(wordsOf(c.pieces).trim());
+/** Whether a cell is a whole sentence, "This mill has 4 sails.": it says something of its column and does not name it. */
+const isSentence = (c) => { const w = wordsOf(c.pieces).trim(); return /[\p{L}\p{N}][.!?]$/u.test(w) && w.split(/\s+/).length > 3; };
+/** Whether row `i` has words and the one below it none, as the names of columns over numbers. */
+function namesColumns(grid, i, least = 0.5) {
+  if (behindFirst(grid[i]).every(isSentence)) return false;
+  // a value above a value is none: | in a row | 0.16 | over | Ref. [2] | 1.00 |
+  if (grid[i].cells.some((c) => isDecimal(c) && isDecimal(grid[i + 1]?.cells.find((d) => d.column === c.column)))) return false;
+  const below = i + 1 < grid.length ? wordShare(behindFirst(grid[i + 1])) : -1;
+  return wordShare(behindFirst(grid[i])) >= least && below >= 0 && below <= 0.3;
+}
+
+/** Titles over the halves of a table, typed as Spring & & Autumn & \\\\, above a row of names for all columns: each title reaches over the empty cells behind it. */
+function spreadTitles(grid, head) {
+  if (head !== 1 || grid.length < 4 || !grid[2].ruled || grid.slice(3).every((r) => r.ruled)) return;
+  const [titles, names] = grid;
+  const cells = titles.cells.filter((c) => c.pieces.some(shows));
+  const columns = maxOf(grid.map((r) => r.cells.reduce((n, c) => n + c.columns, 0)));
+  if (cells.length < 2 || cells[0].column !== 0 || titles.cells.some((c) => c.columns > 1 || c.rows > 1)) return;
+  const ends = cells.map((c, i) => cells[i + 1]?.column ?? columns);
+  if (cells.some((c, i) => ends[i] - c.column < 2) || names.cells.length !== columns || !names.cells.every((c) => c.columns === 1 && /\p{L}/u.test(wordsOf(c.pieces)) && wordsOf(c.pieces).length <= SENTENCE)) return;
+  cells.forEach((c, i) => { c.columns = ends[i] - c.column; });
+  titles.cells = cells;
+}
+
+/** Where the head ends when the rows above the first rule hold only titles over several columns: behind the names of the columns, at the next rule or where the numbers begin. */
+function wholeHead(grid, head) {
+  const filled = (r) => r.cells.filter((c) => c.pieces.some(shows));
+  // the rule below the first row is only that of its groups: a name beside them reaches on below it
+  const below = maxOf(grid[0].cells.map((c) => c.rows));
+  if (head === 1 && below > 1 && below <= MAX_HEAD && grid[below]?.ruled && !holdsNumbers(grid[0]) && grid[0].cells.some((c) => c.columns > 1)) return below;
+  const over = head && filled(grid[head - 1]).filter((c) => c.column || c.columns > 1);
+  if (!over?.length || !over.every((c) => c.columns > 1)) return head;
+  const next = grid.findIndex((r, i) => i > head && r.ruled);
+  if ((next < 0 || next - head > 2) && namesColumns(grid, head)) return head + 1;
+  if (next < 0 || next - head > 2 || (next > MAX_HEAD && !grid.slice(0, head).every(isTitle))) return head;
+  const names = grid.slice(head, next).flatMap(filled);
+  // the values of what the first cell names, one for each column: Width | 4 | 8 | 16
+  const [first, ...values] = filled(grid[head]).map((c) => wordsOf(c.pieces).trim());
+  const isSeries = next === head + 1 && values.length > 1 && /\p{L}/u.test(first) && values.every((w, i) => /^\d[\d.,]*$/.test(w) && (!i || parseFloat(w) > parseFloat(values[i - 1])));
+  if (isSeries) return next;
+  // sentences are no names of columns; one below the names, over several of them, says what those hold
+  const isNamed = filled(grid[head]).length > 2;
+  if (names.some((c) => !(isNamed && c.columns > 1) && wordsOf(c.pieces).length > SENTENCE)) return head;
+  // ∆ = 2, whose ∆ is no letter, names a column too
+  return names.filter((c) => /\p{L}|\S\s*=\s*\S/u.test(wordsOf(c.pieces))).length > 0.7 * names.length ? next : head;
+}
+
+const BOLD_FONT = /b[xh]\d|bold|-bd|dem[iy]|b\d[a-z]$|bxti|^ecbi|^t1xb|(^|-)q(tm|pl|hv|cr|bk|cs)b|^Lin(?:Libertine|Biolinum)M?T[BZ]/i;
+
+/** Whether the first row names the columns in bold letters, which those below do not have; for tables without lines. */
+function isBoldHead(grid, fonts) {
+  const names = (r) => r.cells.filter((c) => c.column).map((c) => c.pieces.filter((p) => isText(p) && /\p{L}/u.test(p.text || ''))).filter((l) => l.length);
+  const isBold = (l) => l.every((p) => BOLD_FONT.test(fonts[p.font] || ''));
+  if (grid.length < 3) return false;
+  const [first, ...others] = grid.map(names);
+  const isFilled = grid.slice(1).some((r) => r.cells.some((c) => c.column && c.pieces.some((p) => isText(p) && /\p{N}/u.test(p.text || ''))));
+  return first.length > 1 && first.every(isBold) && (others.flat().length > 0 || isFilled) && !others.flat().some(isBold);
+}
+
+/** Whether a row is the first of a group, its name before the values of its first line: New | by boat | 0.2 above a row that leaves the first column blank. */
+function beginsGroup(grid, i) {
+  const [name, below] = [grid[i], grid[i + 1]].map((r) => r?.cells[0]);
+  if (!below || grid[i + 1].ruled || name?.columns !== 1 || !name.pieces.some(shows) || below.pieces.some(shows)) return false;
+  return behindFirst(grid[i]).some((c) => { const w = wordsOf(c.pieces).trim(); return /^[\u2212+-]?\d[\d.,±×()\s\u2212+-]*%?$/.test(w) && !/^(19|20)\d\d$/.test(w); });
+}
+
+/** Which rows below the head are heads again: a row of the head repeated word by word; words below a rule and over numbers, in a table of numbers. */
+function laterHeads(grid, head) {
+  if (head === 1 && isNamesOverValues(grid, 2)) return new Set(grid.keys().filter((i) => i && i % 2 === 0));
+  const words = (r) => r.cells.map((c) => wordsOf(c.pieces).trim());
+  const names = new Set(grid.slice(0, head).map(words).filter((w) => w.filter((x) => /\p{L}/u.test(x)).length > 1).map(String));
+  const again = grid.map((r, i) => (i >= head && names.has(String(words(r))) ? i : -1)).filter((i) => i >= 0);
+  // between two lines and with one name of the head in its place: blank | Inst | Telescope | N below System | Inst | Sector | Cadence
+  const isNamed = (r) => r.cells.some((c) => { const w = wordsOf(c.pieces).trim(); return w && grid.slice(0, head).some((h) => h.cells.some((d) => d.column === c.column && wordsOf(d.pieces).trim() === w)); });
+  if (head) grid.forEach((r, i) => {
+    const filled = words(r).filter(Boolean);
+    // below (b) Lamp-post, as the names below (a) Power law at the top
+    const isBelowTitle = head === 2 && [grid[0], grid[i - 1]].every((y) => y?.cells.length === 1 && y.cells[0].columns > 2 && y.cells[0].pieces.some(shows));
+    if (i > head && isBelowTitle && r.ruled && grid[i + 1]?.ruled && filled.length > 2 && !filled.some((w) => /^[\u2212+-]?[\d.,]+(?!\p{L})/u.test(w))) again.push(i);
+    else if (i > head && r.ruled && grid[i + 1]?.ruled && filled.length > 2 && filled.every((w) => /\p{L}/u.test(w) && !/\d/.test(w)) && new Set(filled).size === filled.length && isNamed(r)) again.push(i);
+  });
+  // where a line follows each row, lines tell nothing: only a row of nothing but words is a head
+  const least = grid.length > head + 2 && grid.slice(head + 1).every((r) => r.ruled) ? 1 : 0.5;
+  const found = new Set(again);
+  // where every row has a line above it, a line sets off nothing
+  const body = grid.slice(head + 1);
+  if (body.length > 3 && body.filter((r) => r.ruled).length > 0.7 * body.length) return found;
+  for (let i = head + 1; head && i < grid.length; i++) if (grid[i].ruled && namesColumns(grid, i, least) && !beginsGroup(grid, i)) found.add(i);
+  return wordShare(grid.filter((_, i) => i >= head && !found.has(i)).flatMap(behindFirst)) < 0.35 ? found : new Set(again);
+}
+
+/** Whether an alignment only puts characters over each other, as \ooalign and \d do. */
+function isOneCharacter(pieces) {
+  const text = pieces.filter((p) => isText(p) && p.x !== undefined);
+  if (!text.length || text.length > 4 || text.length < pieces.filter(shows).length) return false;
+  const size = maxOf(text.map((p) => p.size));
+  const reach = (a, b) => maxOf(text.map(a)) - minOf(text.map(b));
+  return reach((p) => p.x2, (p) => p.x) < 1.3 * size && reach((p) => p.y, (p) => p.y) < 0.9 * size;
+}
+
+/** Whether words stand beside an alignment in the same paragraph, as beside a \shortstack in a sentence. */
+function standsInLine(builder, node, own) {
+  let n = node.up;
+  while (n && !'PCOI'.includes(n.kind)) n = n.up;
+  if (n?.kind !== 'P') return false;
+  const mine = new Set(own);
+  const boxes = own.filter((p) => isText(p) && p.y !== undefined);
+  const [top, bottom] = [maxOf(boxes.map((p) => p.y + p.size)), minOf(boxes.map((p) => p.y - p.size))];
+  // authors beside each other have an alignment each
+  const isFree = (p) => { for (let m = builder.tree.at[p.moment]; m && m !== n; m = m.up) if (m.kind === 'A') return false; return true; };
+  return builder.under(n).some((p) => isText(p) && !mine.has(p) && isFree(p) && p.stream === boxes[0]?.stream && p.y < top && p.y > bottom && /\p{L}/u.test(p.text));
+}
+
+/** Whether a line of a cell goes on what the one above began: a sentence broken by hand. */
+function goesOn(above, line) {
+  const [a, b] = [textOf(above).trim(), textOf(line).trim()];
+  const LINK = 'and|or|of|the|for|to|in|with|by';
+  if (new RegExp(`(^|\\s)(${LINK})$`).test(a)) return true;
+  return /^\p{Ll}/u.test(b) && !/[.:;?!]$/.test(a) && (a.split(/\s+/).length > 2 || a.endsWith(',') || new RegExp(`^(${LINK})\\s`).test(`${b} `));
+}
+/** The lines of a cell, each made as a paragraph, with those that go on joined. */
+function joinLines(kids) {
+  const out = [];
+  for (const x of kids) {
+    const above = out.at(-1);
+    const first = x.role === 'P' && above?.role === 'P' && goesOn(above, x) && firstText(x);
+    if (!first) { out.push(x); continue; }
+    first.space = true;
+    out[out.length - 1] = { ...above, kids: [...above.kids, ...x.kids] };
+  }
+  return out;
+}
+
+/**
+ * Extends a name in the first column over the `rows` (TR) below it that leave
+ * the column blank, as a group's name stands beside its first row only, or an
+ * estimate's beside it and not beside its error. Not in a table where any other
+ * blank is met there: such a name may stand in the middle of its group, and at
+ * the end alone a column may just be shorter.
+ */
+function spreadNames(rows) {
+  const names = [];
+  let covered = 0;
+  for (const { kids: cells, closed } of rows) {
+    if (covered-- > 0) continue;
+    const [first, ...others] = cells;
+    const isHead = cells.some((c) => c.scope === 'Column');
+    if (isHead || first?.kids.length) {
+      const isName = !isHead && first.columns === 1 && first.rows === 1 && !/^[\u2212-]?\d*\.\d/.test(textOf(first).trim()) && others.some((c) => c.kids.length);
+      names.push({ cell: first, isName, below: [] });
+      covered = first.rows - 1;
+      continue;
+    }
+    if (closed || !names.at(-1)?.isName) return;
+    names.at(-1).below.push(cells);
+  }
+  if (!names.slice(0, -1).some((n) => n.below.length)) return;
+  for (const { cell, isName, below } of names) {
+    if (isName) Object.assign(cell, { role: 'TH', scope: 'Row', rows: 1 + below.length });
+    for (const cells of below) cells.shift();
+  }
+}
+
+/**
+ * Makes one name of the two lines an author gave it, in a group between two
+ * lines: AGB and below it (v = 30), beside the values of the first two rows.
+ */
+function joinBracketed(rows) {
+  const groups = [];
+  rows.forEach((r, i) => { if (!i || r.closed) groups.push([]); groups.at(-1).push(r); });
+  const isTwo = (group) => {
+    const cells = group.map((r) => r.kids[0]);
+    if (group.length < 2 || !cells.every((c) => c?.columns === 1 && c.rows === 1 && c.scope !== 'Column')) return false;
+    const [first, second, ...others] = cells.map((c) => textOf(c).trim());
+    return /^\p{L}[^()]*$/u.test(first) && /^\(.*\)$/.test(second) && others.every((w) => !w);
+  };
+  // two rows alone may each have a name of their own
+  if (!groups.some((g) => g.length > 2 && isTwo(g))) return;
+  for (const group of groups.filter(isTwo)) {
+    const [name, below] = group.map((r) => r.kids[0]);
+    const start = firstText(below);
+    if (start) start.space = true;
+    Object.assign(name, { role: 'TH', scope: 'Row', rows: group.length, kids: [...name.kids, ...below.kids] });
+    for (const r of group.slice(1)) r.kids.shift();
+  }
+}
+
+/** What stands alone in a row between the two parts of a name: Gold, + and Silver below each other are one. */
+const JOINS_NAMES = /^(?:[+&/]|and|or|und|oder|et|ou)$/;
+/**
+ * Makes one name of what an author typed over the rows (TR) of a group between
+ * two lines, to have it in the middle: its parts with a sign or an "and"
+ * between them, or what brackets say of it, and rows of the group with nothing
+ * in the first column.
+ */
+function joinNames(rows) {
+  joinBracketed(rows);
+  for (let i = 0; i < rows.length;) {
+    const next = rows.findIndex((r, k) => k > i && r.closed);
+    const group = rows.slice(i, next < 0 ? rows.length : next);
+    i += group.length;
+    const cells = group.map((r) => r.kids[0]);
+    if (!cells.every((c) => c?.columns === 1 && c.rows === 1 && c.scope !== 'Column')) continue;
+    const names = cells.filter((c) => c.kids.length);
+    const from = cells.indexOf(names[0]);
+    const isOne = names.length > 2 && names.length < cells.length && names.every((c, n) => cells[from + n] === c && (n % 2 ? JOINS_NAMES.test(textOf(c).trim()) : /\p{L}{2}/u.test(textOf(c)) && firstText(c)));
+    // South wind over (strong at night), with free rows above and below
+    const isExplained = names.length === 2 && from > 0 && cells[from + 1] === names[1] && from + 2 < cells.length && /\p{L}{2}/u.test(textOf(names[0])) && /^\([^()]*(\([^()]*\)[^()]*)*\)$/.test(textOf(names[1]).trim()) && firstText(names[1]);
+    if (!isExplained && (!isOne || names.length % 2 === 0)) continue;
+    for (const c of names.slice(1)) firstText(c).space = true;
+    Object.assign(cells[0], { role: 'TH', scope: 'Row', rows: group.length, kids: names.flatMap((c) => c.kids) });
+    for (const r of group.slice(1)) r.kids.shift();
+  }
+}
+
+/**
+ * The second line of a name over several rows, typed as (32B) in a row further
+ * down: it goes to the name. `asked`: the rows each cell was to span.
+ */
+function joinRests(rows, asked) {
+  rows.forEach((r, i) => {
+    const name = r.kids[0];
+    const end = i + (asked.get(name) || 1);
+    const at = i + (name?.rows || 1);
+    const rest = rows[at]?.kids[0];
+    if (at >= end || at === i + 1 || end > rows.length || name.scope !== 'Row' || rest?.columns !== 1 || rest.rows !== 1 || !/^\([^()]+\)$/.test(textOf(rest).trim()) || !firstText(rest)) return;
+    const below = rows.slice(at + 1, end).map((x) => x.kids[0]);
+    if (rows.slice(i + 1, end).some((x) => x.closed) || !below.every((c) => c?.columns === 1 && c.rows === 1 && !c.kids.length)) return;
+    firstText(rest).space = true;
+    Object.assign(name, { rows: end - i, kids: [...name.kids, ...rest.kids] });
+    for (const x of rows.slice(at, end)) x.kids.shift();
+  });
+}
+
+/** Whether a table may go over several pages, by the name of its environment. */
+const isLong = (name) => name === 'longtable' || name === 'xltabular';
+
+/** Whether the first row is one like all others and names nothing: numbers of the same form in every cell, and no line below it that the others lack. */
+function isAllData(grid, said) {
+  if (said || grid.length < 3 || new Set(grid.slice(1).map((r) => !!r.ruled)).size > 1) return false;
+  const forms = new Set(grid.flatMap((r) => r.cells.map((c) => wordsOf(c.pieces).replace(/\s+/g, '').replace(/\d+/g, '0'))));
+  return forms.size === 1 && /0/.test([...forms][0]) && !/\p{L}/u.test([...forms][0]);
+}
+
+/** The column behind names of groups that says the same words for the rows of each, such as cutoff, energy and force: it names the rows too. -1: none. */
+function quantityColumn(grid, head, columns) {
+  const rows = grid.slice(head);
+  const isMerged = (column) => rows.some((r) => r.cells.some((c) => c.column === column && c.rows > 1));
+  let at = 0;
+  while (at < columns - 1 && isMerged(at)) at++;
+  const starts = rows.flatMap((r, i) => (r.cells.some((c) => c.column === 0 && c.rows > 1) ? [i] : []));
+  if (!at || at >= columns - 1 || starts.length < 2) return -1;
+  const [first, ...others] = starts.map((from, n) => rows.slice(from, starts[n + 1]).flatMap((r) => r.cells.filter((c) => c.column === at && c.columns === 1 && c.pieces.some(shows)).map((c) => wordsOf(c.pieces).trim())));
+  const areNames = first.length > 1 && new Set(first).size === first.length && first.every((w) => /\p{L}/u.test(w));
+  return areNames && others.every((group) => group.join('\n') === first.join('\n')) ? at : -1;
+}
+
+/** The elements an alignment becomes: a Table, or its contents when it only places things. */
+function table(builder, node) {
+  const all = builder.under(node);
+  builder.findSketches(node);
+  if (!all.some(shows)) return [];
+  // \cancel in the text lays its lines over the word with one
+  if (all.every((p) => !isText(p) || STROKES.test(builder.record.fonts[p.font])) && all.some(isText)) return [leaf(all)];
+  const filled = node.seq.filter((x) => x.kind === 'R').flatMap((r) => r.seq.filter((c) => c.kind === 'C' && builder.under(c).some(shows)));
+  // a formula in a cell of its own is no sign made of several, however small
+  if (isOneCharacter(all) && !(filled.length === 1 && hasFormula(filled[0]))) return [leaf(all)];
+  const { rows, head: above, guessed } = readRows(builder, node);
+  const grid = rows.filter((r) => r.cells);
+  raiseCells(grid);
+  const said = builder.source.headerOf(node.event, builder.event(node.to));
+  if (!said && !guessed) spreadTitles(grid, above);
+  const lined = isListOfValues(grid) ? 0 : guessed ? spannedHead(grid, above) : wholeHead(grid, above);
+  // a table goes on from the page before without its head: values with their errors name no column
+  const isMeasured = (r) => { const own = (r?.cells || []).slice(1).filter((c) => c.pieces.some(shows)); return own.length > 0 && own.every((c) => MEASURED.test(wordsOf(c.pieces).trim())); };
+  const found = said ? Math.min(said.rows, grid.length) : lined === 1 && isMeasured(grid[0]) && isMeasured(grid[1]) ? 0 : lined;
+  // the name of a group of rows is no part of the head
+  const group = said ? -1 : grid.findIndex((r, i) => i && i < found && r.cells.some((c) => i + c.rows > found));
+  const columns = Math.max(0, maxOf(grid.map((r) => r.cells.reduce((n, c) => n + c.columns, 0))));
+  const head = !said && found > 1 && (isFirstOfBlocks(grid, found, columns) || isNamesOverValues(grid, found)) ? 1 : (isAllData(grid, said) ? 0 : group < 0 ? found : group) || (!said && isBoldHead(grid, builder.record.fonts) ? 1 : 0);
+  raiseNames(grid, head);
+  const inTable = (cell) => {
+    const made = contents(builder, cell);
+    const kids = made.length ? joinLines(made) : drawnCell(builder, cell);
+    const figures = cell.pieces.some(shows) ? [] : kids.flatMap((x) => [x, ...(x.kids || [])]).filter((x) => x.role === 'Figure' && x.picture.kind === 'drawing');
+    // a × that has the cell to itself multiplies nothing: it stands beside check marks and says no
+    const only = kids.length === 1 && kids[0].role === 'P' ? kids[0].kids : kids;
+    if (only.length === 1 && only[0].role === 'Formula' && only[0].tree && only[0].alt === 'times') Object.assign(only[0], { alt: 'cross', mathml: mathml({ type: 'mo', text: '×', said: 'cross' }, false) });
+    if (only.length === 1 && only[0].role === 'Formula' && only[0].alt === 'root') only[0].isCheck = true;
+    if (figures.length === 1) figures[0].named = nameOfSign(builder.source.between(cell.node.event, builder.event(cell.node.to) || cell.node.event));
+    return kids;
+  };
+  const between = (r) => (r.loose ? builder.blocks(r.parts) : r.parts);
+
+  // a list set as a table: a bullet or the next number in front of each row
+  const labels = grid.map((r) => wordsOf(r.cells[0]?.pieces || []).trim());
+  const isList = columns === 2 && grid.length > 1 && rows.length === grid.length && grid.every((r) => r.cells.length === 2 && r.cells[1].pieces.some(shows))
+    && (labels.every((w) => /^[•◦▪‣▶►●■]$/.test(w)) || (!all.some(isRule) && labels.every((w, i) => w === `${i + 1}.`)));
+  if (isList) {
+    return [block('L', grid.map(({ cells: [label, words] }) => {
+      const body = inTable(words);
+      return block('LI', [block('Lbl', inTable(label).flatMap((x) => (x.role === 'P' ? x.kids : [x]))), block('LBody', body.every(isInline) ? [block('P', body)] : body)]);
+    }))];
+  }
+
+  const image = all.some(isImage);
+  // a paper without headings, a letter, may have a table anywhere: then only what \maketitle typesets is front matter
+  const byMaketitle = () => { const p = all.find(isText); return p.file === builder.maketitle.file && p.line >= builder.maketitle.line && p.line < builder.maketitle.line + 4; };
+  const inFrontMatter = !builder.float && builder.maketitle && all.some(isText) && (builder.firstHeading === Infinity ? byMaketitle() : node.from < builder.firstHeading);
+  // front matter is laid out with tabulars (authors, affiliations), so it is read as text;
+  // a label/value table there (MSC, Keywords) is a real table, not a layout, and keeps its rows.
+  // Its first column is a label set apart from the value: bold, ended with a colon, or a
+  // metadata key. An author block (name / affiliation, two people side by side) is none of these,
+  // and telling it as a table is the worse fault, so it stays text.
+  const METADATA_KEY = /^(keywords?|key words|phrases|msc|a?ms(\s|-)?(subject|class)|subject class|classification|pacs|jel|acm|ccs|received|revised|accepted|published|communicated|funding|grant|doi|orcid)\b/i;
+  const isLabel = (c) => {
+    const w = wordsOf(c.pieces).trim();
+    const text = c.pieces.filter((p) => isText(p) && p.text);
+    return text.length > 0 && (text.every((p) => BOLD_FONT.test(builder.record.fonts[p.font] || '')) || /:\s*$/.test(w) || METADATA_KEY.test(w));
+  };
+  const keyValueTable = columns === 2 && grid.length >= 2 && rows.length === grid.length
+    && grid.every((r) => r.cells.length === 2 && r.cells[0].column === 0 && r.cells[0].columns === 1 && r.cells[0].pieces.some(shows) && r.cells[1].pieces.some(shows))
+    && grid.every((r) => { const w = wordsOf(r.cells[0].pieces).trim(); return w.length <= 24 && w.split(/\s+/).length <= 4 && !/[.!?;]$/.test(w) && isLabel(r.cells[0]); });
+  const placesOnly = columns < 2 || (inFrontMatter && !said && !keyValueTable) || (grid.length === 1 && !builder.float)
+    || (image && (!all.some(isText) || (builder.float && /fig/.test(builder.float.name))));
+  if (columns < 2 && standsInLine(builder, node, all)) {
+    const inside = rows.flatMap((r) => (r.cells ? r.cells.flatMap((c) => {
+      const flat = contents(builder, c).flatMap((x) => (x.role === 'P' ? x.kids : [x]));
+      const first = flat.flatMap(piecesOf).find(isText);
+      if (first) first.space = true;
+      return flat;
+    }) : r.parts.flatMap((x) => (x.role === 'P' ? x.kids : [x]))));
+    if (inside.every(isInline)) return inside;
+  }
+  if (placesOnly) return rows.flatMap((r) => (r.cells ? r.cells.flatMap((c) => contents(builder, c)) : between(r)));
+
+  const words = (cell) => wordsOf(cell.pieces);
+  // a row may go on what the one above names, or be a note over the whole width
+  // a title over a group of rows is no sentence
+  const isNote = (c) => c.columns >= columns && words(c).length > (/[.;]$/.test(words(c).trim()) ? 45 : 90);
+  const firsts = grid.slice(head).map((r) => r.cells[0]).filter((c) => c && c.pieces.some(shows) && !isNote(c));
+  // Row \ Column in the corner says that the rows have names, even numbers
+  const corner = head > 0 && grid[0].cells[0]?.column === 0 && /\S\s*\\\s*\S/.test(words(grid[0].cells[0]));
+  const isOfAKind = !said && head > 0 && areOfAKind(grid[head - 1].cells);
+  // two boxes beside each other in one row
+  const isAlone = !head && grid.length === 1 && grid[0].cells.filter((c) => c.pieces.some(shows)).every((c) => /\p{L}{2}.*\s\S*\p{L}{2}/u.test(words(c)));
+  const namesRows = said ? said.column : corner || (!isOfAKind && !isAlone && firsts.length > 0.3 * (grid.length - head) && firsts.filter((c) => /\p{L}/u.test(words(c))).length > 0.6 * firsts.length);
+
+  const later = said ? new Set() : laterHeads(grid, head);
+  const halves = said || !head ? 0 : partsBeside(grid[head - 1].cells, columns);
+
+  // a table whose head begins with a title over the whole width has its later titles as heads too
+  const isTitle = (c) => c?.columns >= columns && c.pieces.some(shows);
+  const isTitled = !said && head > 0 && isTitle(grid[0].cells[0]);
+
+  const quantities = quantityColumn(grid, head, columns);
+
+  /** For each column the row up to which a cell from above reaches. */
+  const covered = [];
+  const asked = new Map();
+  const body = grid.map((r, i) => {
+    const cells = [];
+    let used = 0;
+    for (const c of r.cells) {
+      const kids = inTable(c);
+      if (covered[c.column] > i && !kids.length) { used += c.columns; continue; }
+      const isHead = i < head || later.has(i);
+      // an author may ask for more rows than the group has: the next cell with something in it ends the span
+      const next = grid.findIndex((y, k) => k > i && y.cells.some((z) => z.column < c.column + c.columns && z.column + z.columns > c.column && z.pieces.some(shows)));
+      const spans = Math.min(c.rows, (i < head ? head : grid.length) - i, next < 0 ? Infinity : next - i);
+      if (spans > 1) for (let k = 0; k < c.columns; k++) covered[c.column + k] = i + spans;
+      // last rows over the whole width name nothing: notes, the translation under a gloss
+      const ends = c.columns > 1 && grid.slice(i).every((x) => x.cells[0]?.columns >= columns);
+      const scope = isHead || (isTitled && !namesRows && isTitle(c) && !isNote(c) && !ends) ? 'Column' : (c.column === 0 || (halves && c.column % halves === 0) || c.column === quantities) && (namesRows || spans > 1) && kids.length && !isNote(c) && !ends ? 'Row' : undefined;
+      cells.push(block(scope ? 'TH' : 'TD', kids.length === 1 && kids[0].role === 'P' ? kids[0].kids : kids, { columns: c.columns, rows: spans, scope }));
+      asked.set(cells.at(-1), c.rows);
+      used += c.columns;
+    }
+    for (; used < columns; used++) if (!(covered[used] > i)) cells.push(block('TD', [], { columns: 1, rows: 1 }));
+    return block('TR', cells, { closed: r.closed });
+  });
+  if (builder.source.uses('pgfplotstable')) joinDecimals(body, head);
+  const others = rows.filter((r) => !r.cells).flatMap(between);
+  const isCaption = (x) => x.role === 'Caption';
+  const namesNone = (!!said && !said.column) || isOfAKind;
+  const made = block('Table', body, { head, said: !!said, event: node.event, namesNone, alternates: head === 1 && isNamesOverValues(grid, 2), hasFrames: /\\(fbox|framebox|boxed)(?![A-Za-z])/.test(builder.source.between(node.event, builder.event(node.to) || node.event)) });
+  // the parts of a table over several pages are not together yet
+  if (!namesNone && !isLong(builder.float?.name)) { joinRests(body.slice(head), asked); joinNames(body.slice(head)); spreadNames(body.slice(head)); }
+  if (!head && !said && !isListOfValues(grid) && !isListOfNames(grid)) builder.notes.push({ kind: 'table', text: 'No header row was recognised in this table. If it has none, write the comment line % !header = none above it', element: made, event: node.event });
+  return [...others.filter(isCaption), made, ...others.filter((x) => !isCaption(x))];
+}
+
+/** pgfplotstable sets the digits behind the point in a column of their own (dec sep align): one column to a reader. */
+function joinDecimals(rows, head) {
+  const cellAt = (row, column) => { let at = 0; for (const c of row.kids) { if (at === column) return c; at += c.columns || 1; } return null; };
+  const width = maxOf(rows.map((r) => r.kids.reduce((n, c) => n + (c.columns || 1), 0)));
+  for (let k = 0; k + 1 < width; k++) {
+    const pairs = rows.slice(head).map((r) => [cellAt(r, k), cellAt(r, k + 1)]);
+    if (!pairs.length || !pairs.every(([a, b]) => a && b && a.columns < 2 && b.columns < 2 && /^[\u2212+-]?\d*$/.test(textOf(a)) && /^([.,]\d*)?$/.test(textOf(b))) || !pairs.some(([, b]) => textOf(b))) continue;
+    for (const r of rows) {
+      const cell = cellAt(r, k);
+      if (!cell) continue;
+      if (cell.columns > 1) { cell.columns--; continue; }
+      const next = cellAt(r, k + 1);
+      if (!next) continue;
+      const first = piecesOf(next).find(isText);
+      if (first) first.space = false;
+      append(cell.kids, next.kids);
+      r.kids.splice(r.kids.indexOf(next), 1);
+    }
+  }
+}
+
+/** What lays a cell of tabularray out and is no content of it. */
+const LAYOUT = /\\(?:Set(?:Cell|Row|Column|Hline|Vline)s?|cline|cmidrule|midrule|toprule|bottomrule|hline|specialrule|addlinespace|pagebreak|nopagebreak)\*?\s*(?:\[[^\]]*\]|\([^)]*\)|\{[^{}]*\})*/g;
+const GROUP = '\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\}';
+/** The options and the columns behind \begin{tblr}. */
+const SPECIFICATION = new RegExp(`^[^[{]*(?:\\[(?:[^[\\]{}]|${GROUP})*\\]\\s*)?${GROUP}`);
+const MOST_SPANNED = 100;
+
+/** The source of a tabularray as rows of cells: { empty, columns, rows }. */
+function typedCells(text) {
+  const rows = [[]];
+  let cell = '';
+  let depth = 0;
+  const end = () => {
+    const span = /\\SetCell\s*\[([^\]]*)\]/.exec(cell)?.[1] || '';
+    const spanned = (is) => Math.max(1, Math.min(MOST_SPANNED, Number(is.exec(span)?.[1] || 1)));
+    rows[rows.length - 1].push({ words: cell.replace(LAYOUT, '').trim(), empty: !cell.replace(LAYOUT, '').trim(), columns: spanned(/(?:^|[,\s])c\s*=\s*(\d+)/), rows: spanned(/(?:^|[,\s])r\s*=\s*(\d+)/) });
+    cell = '';
+  };
+  for (const [token, inner] of text.matchAll(/\\(begin|end)\s*\{[^{}]*\}|\\[\s\S]|[\s\S]/g)) {
+    if (token === '{' || inner === 'begin') depth++;
+    else if (token === '}' || inner === 'end') depth--;
+    if (depth < 0) break;
+    if (!depth && token === '&') end();
+    else if (!depth && token === '\\\\') { end(); rows.push([]); } else cell += token;
+  }
+  if (cell.replace(LAYOUT, '').trim() || rows[rows.length - 1].length) end();
+  return rows.filter((r) => r.length && !(r.length === 1 && r[0].empty));
+}
+
+/** Whether an environment is one of tabularray, by any name: each cell is set in one of the same inner kind. */
+const isTabularray = (node) => /^(long|tall)?tblr\*?$/.test(node.text) || node.seq.some((x) => x.kind === 'V' && x.text === 'tblrNoHyper');
+
+/** Spans said once for the table: cell{1}{2}={c=2}{…} in the options of \begin{tblr}. */
+function spanTyped(grid, options) {
+  for (const [, row, column, how] of options.matchAll(/\bcell\s*\{(\d+)\}\s*\{(\d+)\}\s*=\s*\{([^{}]*)\}/g)) {
+    const cell = grid[row - 1]?.[column - 1];
+    if (!cell) continue;
+    const spanned = (is, limit) => Math.max(1, Math.min(limit, Number(is.exec(how)?.[1] || 1)));
+    cell.columns = Math.max(cell.columns, spanned(/(?:^|[,\s])c\s*=\s*(\d+)/, MOST_SPANNED));
+    cell.rows = Math.max(cell.rows, spanned(/(?:^|[,\s])r\s*=\s*(\d+)/, MOST_SPANNED));
+  }
+}
+
+/** How many of the first rows are heads, by what is typed; 0 when nothing sets them apart. */
+function typedHead(grid, options, text) {
+  const said = /\browhead\s*=\s*(\d+)/.exec(options);
+  if (said) return Number(said[1]);
+  const rule = /\\midrule/.exec(text);
+  if (rule) return Math.min(MAX_HEAD, typedCells(text.slice(0, rule.index)).length);
+  if (!/[hv]lines?|[hv]border|\brow\s*\{1/.test(options) && !/\\(hline|cline|toprule|Set(Row|Hline))/.test(text)) return 0;
+  const [first] = grid;
+  return first.some((c) => c.rows > 1) ? maxOf(first.map((c) => c.rows)) : 1;
+}
+
+/**
+ * The cells as they lie on the page: each as { element, columns, rows }, null
+ * for an empty one. For tables whose source is made by a command. They are set
+ * row by row from left to right.
+ */
+function laidOut(cells) {
+  const box = (x) => {
+    const own = piecesOf(x).filter((p) => shows(p) && p.x !== undefined);
+    if (!own.length) return null;
+    return { element: x, x0: minOf(own.map((p) => p.x)), x1: maxOf(own.map((p) => p.x2)), y: own[0].y, size: own[0].size, stream: own[0].stream };
+  };
+  const boxes = cells.map(box);
+  if (boxes.length < 4 || boxes.includes(null)) return null;
+  const rows = [];
+  boxes.forEach((b, i) => { if (!i || b.x0 <= boxes[i - 1].x1 || b.stream !== boxes[i - 1].stream) rows.push([]); rows.at(-1).push(b); });
+  if (rows.length < 2) return null;
+  const columns = rows.reduce((a, b) => (b.length > a.length ? b : a)).map((b) => [b.x0, b.x1]);
+  const meets = (b) => columns.flatMap(([x0, x1], k) => (b.x0 < x1 && b.x1 > x0 ? [k] : []));
+  for (const b of rows.flat()) { const own = meets(b); if (own.length === 1) { const c = columns[own[0]]; c[0] = Math.min(c[0], b.x0); c[1] = Math.max(c[1], b.x1); } }
+  return rows.map((r) => {
+    const out = columns.map(() => null);
+    for (const b of r) {
+      const own = meets(b);
+      if (own.length) out[own[0]] = { elements: [b.element], columns: own.length, rows: 1, empty: false };
+    }
+    return out.map((c) => c || { empty: true, columns: 1, rows: 1 });
+  });
+}
+
+/** What stands before and behind the cells: the caption, once, and the notes; the words for pages on which the table goes on say nothing. */
+function besideCells(extra, options) {
+  const caption = letters(plain(utf8(/\bcaption\s*=\s*\{((?:[^{}]|\{[^{}]*\})*)\}/.exec(options)?.[1] || '')));
+  const marks = new Set([...options.matchAll(/\bnote\s*\{([^{}]*)\}/g)].map((m) => m[1].trim()));
+  const drop = (pieces) => { for (const p of pieces) p.repeated = true; };
+  const captions = [];
+  const notes = [];
+  for (const x of extra) {
+    if (x.role === 'Caption') { captions.push(x); continue; }
+    const pieces = piecesOf(x);
+    if (caption && letters(textOf(x)).includes(caption)) {
+      const { stream } = pieces.find(isText);
+      const own = pieces.filter((p) => p.stream === stream);
+      drop(captions.length ? pieces : pieces.filter((p) => p.stream !== stream));
+      if (!captions.length) captions.push(own.length === pieces.length ? Object.assign(x, { role: 'Caption', caption: own[0].moment }) : block('Caption', [leaf(own)], { caption: own[0].moment }));
+      continue;
+    }
+    if (CONTINUED.test(textOf(x)) && textOf(x).length < 60) { drop(pieces); continue; }
+    const [first, ...rest] = pieces.filter(isText);
+    if (first && marks.has(first.text) && rest.length && x.role === 'P' && x.kids[0].pieces) {
+      x.kids[0] = leaf(x.kids[0].pieces.filter((p) => p !== first));
+      const item = block('LI', [block('Lbl', [leaf([first])]), block('LBody', [x])]);
+      if (notes.at(-1)?.role === 'L') notes.at(-1).kids.push(item); else notes.push(block('L', [item]));
+      continue;
+    }
+    notes.push(x);
+  }
+  return { captions, notes };
+}
+
+/** The cells that `source` types with what was made for each (`elements`), and what was made beside them (`extra`); null when they do not fit. */
+function fitTyped(contents, source, name) {
+  const options = SPECIFICATION.exec(source)?.[0] || '';
+  const text = source.slice(options.length);
+  const grid = typedCells(text);
+  if (grid.length < 2) return null;
+  spanTyped(grid, options);
+  // an environment of the author's own hides its options
+  const isTold = /tblr|^(booktabs|(long|tall)tabs)$/.test(name);
+  // titles of groups in the first row: the columns' own are below, beside what spans both rows
+  const grouped = () => (grid[0].some((c) => !c.empty && c.columns > 1) ? Math.min(grid.length - 1, maxOf(grid[0].map((c) => c.rows))) : 1);
+  const head = isTold ? typedHead(grid, options, text) : grouped();
+  const hidden = new Set();
+  grid.forEach((cells, i) => cells.forEach((c, j) => { for (let y = 0; y < c.rows; y++) for (let x = 0; x < c.columns; x++) if (x || y) hidden.add(`${i + y} ${j + x}`); }));
+  grid.forEach((cells, i) => cells.forEach((c, j) => { c.hidden = hidden.has(`${i} ${j}`); }));
+  const filled = grid.flat().filter((c) => !c.empty && !c.hidden);
+  let free = contents.length - filled.length;
+  if (free < 0 || !filled.length) return null;
+  const wordsAt = (i) => (contents[i] ? letters(textOf(contents[i])) : '');
+  // captions, notes and the heads of later pages are set among the cells
+  const extra = [];
+  let at = 0;
+  for (const c of filled) {
+    const words = letters(c.words);
+    const isMade = /\\/.test(c.words);
+    const isIt = (i) => !words || wordsAt(i).slice(0, 3) === words.slice(0, 3) || (isMade && wordsAt(i) && words.includes(wordsAt(i)));
+    let skip = 0;
+    while (skip <= free && !isIt(at + skip)) skip++;
+    if (skip > free) { if (!isMade) return null; skip = 0; }
+    append(extra, contents.slice(at, at + skip));
+    at += skip;
+    free -= skip;
+    c.elements = [contents[at++]];
+    // \makecell sets one cell in several pieces: they are the words that stand in it
+    while (free > 0 && wordsAt(at) && words.includes(wordsAt(at - 1)) && words.includes(wordsAt(at))) { c.elements.push(contents[at++]); free--; }
+  }
+  append(extra, contents.slice(at));
+  // rows may come out of a command
+  return extra.length && filled.some((c) => /^\\[A-Za-z@]+$/.test(c.words)) ? null : { grid, head, options, extra };
+}
+
+/** A table of tabularray, which sets its cells one by one: the source says how they lie, or their places on the page. Null when neither does. */
+function typedTable(builder, node) {
+  const contents = builder.blocks(builder.parts(node)).filter((x) => !x.item && (firstText(x) || x.role !== 'P'));
+  const here = () => builder.source.between(node.event, builder.event(node.to) || node.event).split('\n').map(withoutComment).join('\n');
+  // several in one argument begin at the same place
+  const inArgument = () => {
+    const alike = builder.record.events.filter((e) => e?.code === 'V' && e.text === node.event.text && e.place === node.event.place && e.file === node.event.file);
+    return builder.source.environmentBefore(node.event, node.event.text, alike.length - 1 - alike.indexOf(node.event));
+  };
+  const typed = fitTyped(contents, here(), node.text) || fitTyped(contents, inArgument(), node.text);
+  const isOther = (x) => x.role === 'Caption' || CONTINUED.test(textOf(x));
+  const { grid, head, options, extra } = typed || { grid: laidOut(contents.filter((x) => !isOther(x))), head: 1, options: SPECIFICATION.exec(here())?.[0] || '', extra: contents.filter(isOther) };
+  if (!grid) return null;
+  const names = [];
+  const rows = grid.map((cells, i) => block('TR', cells.flatMap((c, j) => {
+    if (c.hidden || cells.slice(0, j).some((b, k) => k + b.columns > j)) return [];
+    const own = c.empty ? [] : c.elements;
+    const [x] = own;
+    const cell = block(i < head ? 'TH' : 'TD', own.length === 1 && x.role === 'P' ? x.kids : own, { columns: c.columns, rows: c.rows, scope: i < head ? 'Column' : undefined });
+    if (i >= head && !j && x) names.push(cell);
+    return [cell];
+  })));
+  if (names.filter((x) => /\p{L}/u.test(textOf(x))).length > 0.6 * names.length) for (const x of names) Object.assign(x, { role: 'TH', scope: 'Row' });
+  const { captions, notes } = besideCells(extra, options);
+  spreadNames(rows.slice(head));
+  return [...captions, block('Table', rows, { head, event: node.event }), ...notes];
+}
+
+/** What the foot of a page says when the table goes on. */
+const CONTINUED = /contin|next page|fortsetz|nächste|suite|página|pagina|продолж/i;
+
+/**
+ * Puts a table over several pages together again, in `kids` in place. It is
+ * made in parts: caption and first head, the head of the other pages, the
+ * feet, the body.
+ */
+function joinLongTable(kids) {
+  const drop = (x) => { for (const p of piecesOf(x)) p.repeated = true; };
+  for (const x of kids.filter((y) => y.role === 'Caption').slice(1)) { drop(x); kids.splice(kids.indexOf(x), 1); }
+  const parts = kids.filter((x) => x.role === 'Table');
+  if (parts.length < 2) { for (const t of parts) if (!t.namesNone) spreadNames(t.kids.slice(t.head)); return; }
+  const width = (r) => r.kids.reduce((n, c) => n + (c.columns || 1), 0);
+  const columns = maxOf(parts.flatMap((t) => t.kids.map(width)));
+  const longer = parts.findIndex((t, i) => i && t.kids.length > 2);
+  const body = longer < 0 ? parts.length - 1 : longer;
+  const rows = [];
+  const seen = new Set();
+  let head = 0;
+  const end = parts[parts.length - 1].kids.flatMap(piecesOf).filter((p) => isText(p) && p.stream?.page).at(-1);
+  // the foot of the last page may hold the notes of the table
+  const isLastFoot = (r) => !!end && !CONTINUED.test(textOf(r)) && piecesOf(r).flatMap((p) => [p, ...(p.again || [])]).some((p) => p.kind === 'G' && p.stream === end.stream && p.y < end.y - 0.3 * end.size);
+  const notes = [];
+  parts.forEach((part, i) => {
+    for (const r of part.kids) {
+      const text = letters(textOf(r));
+      const wholeWidth = r.kids.length === 1 && r.kids[0].columns >= columns; // "continued on the next page"
+      if (i && i < body && wholeWidth && !seen.has(text) && isLastFoot(r)) {
+        seen.add(text);
+        const { kids: inside } = r.kids[0];
+        append(notes, inside.every((x) => x.pieces || !x.block) ? [block('P', inside)] : inside);
+        continue;
+      }
+      if (i < body && (seen.has(text) || (i && (wholeWidth || rows.length)))) { drop(r); continue; }
+      seen.add(text);
+      if (i < body) {
+        head++;
+        for (const c of r.kids) if (c.kids.length) Object.assign(c, { role: 'TH', scope: 'Column' });
+      } else {
+        // no head of its own: its first cell is what the ones below are
+        const named = part.kids.some((x) => x.kids[0]?.scope === 'Row');
+        for (const c of r.kids) if (c.scope === 'Column') Object.assign(c, named && c === r.kids[0] && c.kids.length ? { scope: 'Row' } : { role: 'TD', scope: undefined });
+      }
+      rows.push(r);
+    }
+  });
+  const [first] = parts;
+  Object.assign(first, { kids: rows, head });
+  if (!parts.some((t) => t.namesNone)) spreadNames(rows.slice(head));
+  for (const t of parts.slice(1)) kids.splice(kids.indexOf(t), 1);
+  replace(kids, kids.indexOf(first) + 1, 0, notes);
+}
+
+/**
+ * The same for supertabular and xtab, which begin a new alignment on each page:
+ * head, rows, tail. The heads of later pages and the tails of earlier ones say
+ * nothing new.
+ */
+function joinPages(kids) {
+  const parts = kids.filter((x) => x.role === 'Table');
+  if (parts.length < 2) return;
+  const width = (r) => r.kids.reduce((n, c) => n + (c.columns || 1), 0);
+  const columns = maxOf(parts.flatMap((t) => t.kids.map(width)));
+  const isWhole = (r) => r.kids.length === 1 && r.kids[0].columns >= columns;
+  const text = (r) => letters(textOf(r));
+  const drop = (r) => { for (const p of piecesOf(r)) p.repeated = true; };
+  const [first] = parts;
+  const head = new Set(first.kids.filter((r) => r.kids.some((c) => c.scope === 'Column')).map(text));
+  const rows = [];
+  parts.forEach((t, i) => {
+    let own = [...t.kids];
+    if (i) while (own.length && (head.has(text(own[0])) || (isWhole(own[0]) && own[0].kids[0].role === 'TH') || (isWhole(own[0]) && own[1] && head.has(text(own[1]))))) drop(own.shift());
+    if (i < parts.length - 1) while (own.length && isWhole(own.at(-1))) drop(own.pop());
+    if (i) for (const r of own) for (const c of r.kids) if (c.scope === 'Column') Object.assign(c, { role: 'TD', scope: undefined });
+    append(rows, own);
+  });
+  first.kids = rows;
+  for (const t of parts.slice(1)) kids.splice(kids.indexOf(t), 1);
+}
+
+module.exports = { BOLD_FONT, isTabularray, typedCells, typedTable, table, isLong, joinLongTable, joinPages };

@@ -8,6 +8,27 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- Accessible PDF (experimental, off): **Download accessible PDF…** in the
+  Download menu makes a copy of your PDF for people who use a screen reader.
+  The pages look the same. A dialog says in a sentence whether it is ready
+  and lists what is open, first the figures without a description: each with
+  its picture, a link to its line and a field. What you write goes into the
+  source, as `alt={…}` for a picture, in the options of a TikZ drawing, or in
+  a comment above a command of your own. A command that makes the same drawing
+  in many places is asked about once. You can undo it, and your paper
+  still typesets without Aldine. The same run makes the paper as a web page,
+  one file that also suits a phone or large print. Guests on a share link can
+  download what was made last. Some formulas and tables are still read with a
+  wrong word, so listen before you share it. Switch it on in the command palette with
+  **Enable experimental accessible PDF**
+  ([docs/ACCESSIBLE_PDF.md](docs/ACCESSIBLE_PDF.md)).
+- **More TeX packages in the default compiler image**, for 8 MB more to download:
+  linguistics (`gb4e`, `qtree`, `linguex`, `expex`), critical editions, verse and
+  drama (`reledmac`, `verse`), law, PSTricks with its common packages, chess
+  (`xskak`, `chessboard`) and game theory (`sgame`), and the small packages that
+  papers in English load for Japanese or Korean (`ascmac`, `kotex`,
+  `babel-japanese`). The `-full` image had them.
+  PSTricks draws with PostScript, so choose XeLaTeX or LuaLaTeX for it.
 - The dry run and the report of the move from Overleaf name each project with a
   `latexmkrc`, which Aldine does not run, and the guide says what to write
   instead ([docs/OVERLEAF_MOVE.md](docs/OVERLEAF_MOVE.md)). The guide also has a
@@ -15,6 +36,41 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   compared of the PDFs before and after a move.
 
 ### Fixed
+- A document that repeats an error without end (such as `lua-ul` under pdfLaTeX)
+  no longer stops the compile service for everyone. Its typeset ends after some
+  seconds, **Problems** shows the first error, and no log of a gigabyte stays in
+  the project.
+- The small image of page 1 in the project list is drawn under a memory limit
+  (`THUMBNAIL_MEM_MB`, 1024 by default), as the PDF check already was. A PDF made
+  for it could take the compiler's memory for up to ten seconds.
+- A paper whose main file is in a folder and whose paths count from the
+  project's top folder (`\input{paper/sections/intro}` in `paper/main.tex`)
+  typesets, as it does on arXiv: text, pictures, styles and bibliographies,
+  with every engine. A file beside the main file still comes before one of the
+  same name on top, and a paper that typeset before is read as before. The path
+  list, the word count, comparisons and exports find the same files.
+- A jump from the text to the PDF works in a file named with `../`.
+- A paper that brings its references as `main.bbl`, reads them with
+  `\input{main.bbl}` and names no `.bib` keeps its citations and its list of
+  references. BibTeX ran for it, failed, and left an empty file that was read
+  instead. A `.bib` the paper names still comes first, and when that is deleted,
+  the paper's own `.bbl` counts again.
+- Importing a paper with a `.bbl` and no `.bib` keeps the `.bbl` in the history,
+  so that new branches and exports have the references too.
+- When BibTeX makes no list of references because the paper names no style,
+  **Problems** says so and what to add, instead of naming a log file.
+- **`minted` and `memoize` work:** code listings typeset in colour, and pictures
+  are kept between typesets, with every engine. The compiler image had both
+  packages without the programs they start. A paper that failed on one typesets
+  the next time you press **Typeset**.
+- What minted reports (an unknown language, a file that is not there) shows in
+  **Problems** with its reason; the row ended after "Package minted Error:".
+- A `minted` listing has its colours on live pages while you type in it, also in
+  a paper that was never typeset. It turned black, with an error, until the
+  next full typeset.
+- Live pages start for LuaLaTeX documents also where typesets run unconfined
+  (`COMPILE_SANDBOX=off`, or a kernel without Landlock). They ended with "This
+  document opens too many files for live pages."
 - The dry run of the move from Overleaf promised too little time and disk space,
   and after a restart the move said that far too little time was left.
 - In a project with manual commits, the ZIP download, the download for
@@ -36,6 +92,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - The PDF viewer in an assistant's chat no longer makes the browser report a
   blocked `eval`: a library tried whether it is allowed. The viewer worked all
   the same.
+- On live pages with LuaLaTeX, what you type on the first page shows about
+  0.06 seconds sooner.
 - A server killed in the middle of a revert, a branch merge or a reset to the
   git host no longer leaves conflict markers or half-changed files in a paper
   for the next save to commit. The next start puts the files back as they were,

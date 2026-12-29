@@ -80,7 +80,7 @@ Issuer = `publicBase(req)` (the existing helper; honours ALDINE_PUBLIC_URL).
    require `client_id` in the document to equal the URL and `redirect_uris` to
    contain the presented `redirect_uri` exactly. SSRF rules: https only, the
    hostname must not resolve to loopback, link-local, private, or metadata
-   ranges, no userinfo, no non-default port games. The implementer verifies
+   ranges, no userinfo, no non-default port games. The implementation verifies
    the exact CIMD field names and Claude's callback URL against the live
    docs before coding — do not guess:
    https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
@@ -132,7 +132,7 @@ Issuer = `publicBase(req)` (the existing helper; honours ALDINE_PUBLIC_URL).
   Settings → Connectors → Add custom connector → Connect." and keep the token
   section for scripts.
 
-## Security review focus (Stage C2, two lenses)
+## Security review focus
 
 Protocol lens: PKCE mandatory and verified (S256 only), code single use and
 bound to every request parameter, exact redirect_uri match, `state` echoed
@@ -179,7 +179,7 @@ threat rows (CIMD SSRF, DCR flooding, refresh reuse, consent CSRF).
 ## Acceptance
 
 - Unit + conformance + e2e above green; existing suites green.
-- Reviews per WORKFLOW.md (C1, C2 ×2 lenses, C3) with fixes reviewed (D').
+- Reviewed for correctness, security and conventions, the fixes too.
 - Live: from claude.ai with the default connector settings ("Always
   required", "Use Anthropic's hosted client metadata") against staging, the
   Connect button completes and `list_projects` works. From Claude Code,

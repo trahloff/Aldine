@@ -1,0 +1,42 @@
+\documentclass{article}
+\usepackage{enumitem,listings,amsthm}
+\newtheorem{theorem}{Theorem}
+\begin{document}
+What a mill needs:
+\begin{itemize}
+\item a river
+\item stones:
+  \begin{enumerate}
+  \item the runner,
+  \item the bed
+  \end{enumerate}
+\item[+] a miller
+\end{itemize}
+and this goes on after the list.
+
+\begin{description}
+\item[Runner] The stone that turns.
+
+It has furrows.
+\item[Bed] The stone that lies.
+\end{description}
+\begin{theorem}[Miller]
+Every stone wears out.
+\end{theorem}
+\begin{proof}
+Turn it.
+\end{proof}
+\begin{quote}
+Said by a miller.
+\end{quote}
+\begin{figure}[h]
+\begin{lstlisting}
+turn(stone)
+  return flour
+\end{lstlisting}
+\caption{How flour is made}
+\end{figure}
+\begin{verbatim}
+a  b
+\end{verbatim}
+\end{document}

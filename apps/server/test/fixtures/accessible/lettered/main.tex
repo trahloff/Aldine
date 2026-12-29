@@ -1,0 +1,26 @@
+\documentclass{article}
+\usepackage{graphicx}
+\begin{document}
+Letters are put over the pictures of Figure~\ref{mills}.
+\begin{figure}[h]
+\centering
+\begin{tabular}{cc}
+\shortstack{\fbox{\includegraphics[width=3cm]{example-image-a}}
+\begin{picture}(0,0)
+\put(-68,53){$v$}
+\put(-29,54){$x$}
+\end{picture}
+\\\texttt{(a) Wind}} &
+\shortstack{\fbox{\includegraphics[width=3cm]{example-image-b}}\\\texttt{(b) Water}}
+\begin{picture}(0,0)
+\put(-60,39){$u$}
+\end{picture}\\
+\shortstack{\fbox{\includegraphics[width=3cm]{example-image-c}}\\\texttt{(c) Steam}}
+\begin{picture}(0,0)
+\put(-40,60){$r$}
+\end{picture} &
+\shortstack{\fbox{\includegraphics[width=3cm]{example-image}}\\\texttt{(d) Hand}}
+\end{tabular}
+\caption{Four mills.}\label{mills}
+\end{figure}
+\end{document}

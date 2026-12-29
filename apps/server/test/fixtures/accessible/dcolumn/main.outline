@@ -1,0 +1,66 @@
+H1: Mills with R
+P: Anna Example
+P: We fit a model:
+P: fit <- lm(flour ~ wind, data = mills)
+  Code: fit <- lm(flour ~ wind, data = mills)
+P: summary(fit)$r.squared
+  Code: summary(fit)$r.squared
+P: ## [1] 0.8123
+  Code: ## [1] 0.8123
+P: and see that it fits.
+Sect
+  Caption: Table 1: Regression
+  Table
+    TR
+      TH: 
+      TH [2x1]: Dependent variable:
+    TR
+      TH: 
+      TH [2x1]: flour
+    TR
+      TH: 
+      TH: (1)
+      TH: (2)
+    TR
+      TH [1x2]: wind
+      TD: 0.101∗∗∗
+        Formula alt=0.101 star star star
+      TD: 0.120∗∗∗
+        Formula alt=0.120 star star star
+    TR
+      TD: (0.010)
+      TD: (0.015)
+    TR
+      TH [1x2]: water
+      TD: 
+      TD: −0.030∗
+        Formula alt=minus 0.030 star
+    TR
+      TD: 
+      TD: (0.017)
+    TR
+      TH [1x2]: Constant
+      TD: 4.100∗∗∗
+        Formula alt=4.100 star star star
+      TD: 4.000∗∗∗
+        Formula alt=4.000 star star star
+    TR
+      TD: (0.500)
+      TD: (0.600)
+    TR
+      TH: Observations
+      TD: 32
+      TD: 32
+    TR
+      TH: R2
+        Formula alt=superscript 2
+      TD: 0.812
+      TD: 0.830
+    TR
+      TH: Note:
+      TD [2x1]: ∗p<0.1; ∗∗p<0.05; ∗∗∗p<0.01
+        Formula alt=less than
+        Formula alt=star star
+        Formula alt=less than
+        Formula alt=star star star
+        Formula alt=less than

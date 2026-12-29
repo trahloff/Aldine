@@ -1,0 +1,61 @@
+% a second row of heads in the lower half, and names in two lines over the rows of a group
+\documentclass{article}\usepackage{amsmath}
+\begin{document}
+\section{Stars}
+\begin{table}\caption{Stars}
+\begin{tabular}{llcc}
+\hline
+Source & [Fe/H] & Ba & Eu\\
+\hline
+AGB & 0 & 0.03 & 1.1\\
+($v=30$) & $-1$ & 0.06 & 1.2\\
+ & $-2$ & 0.07 & 1.3\\
+\hline
+Massive & 0 & 0.04 & 2.1\\
+($v=150$) & $-1$ & 0.05 & 2.2\\
+ & $-2$ & 0.08 & 2.3\\
+ & $-3$ & 0.09 & 2.4\\
+\hline
+Massive & 0 & 0.05 & 3.1\\
+($v=300$) & $-1$ & 0.06 & 3.2\\
+\hline
+\end{tabular}
+\end{table}
+\begin{table}\caption{Stars and lines}
+\begin{tabular}{llllll}
+\hline
+System & Inst & Sector & Cadence & Source & Type\\
+\hline
+HD 1 & TESS & 14 & 120 s & Oar 1990 & Photometry\\
+ & TESS & 15 & 120 s & Oar 1990 & Photometry\\
+HD 2 & TESS & 40 & 20 s & Stein 1991 & Photometry\\
+\hline
+ & Inst & Telescope & N & References & Type\\
+\hline
+HD 1 & Coralie & Euler & 141 & Mill 1992 & RV\\
+HD 2 & Hires & Keck & 12 & Mill 1993 & RV\\
+\hline
+\end{tabular}
+\end{table}
+\begin{table}\caption{Fits}
+\begin{tabular}{ccccc}
+\hline
+\multicolumn{5}{c}{(a) Power law}\\
+\hline
+$\beta$ & $\tau_0/$day & $y_0$ & $\chi^2/N$ & $\chi_\nu^2$\\
+\hline
+4/3 & 0.88 & 0.92 & 30.54/5 & 6.11\\
+3.48 & 0.22 & 0.90 & 9.53/4 & 2.38\\
+\hline
+\\
+\hline
+\multicolumn{5}{c}{(b) Lamp post}\\
+\hline
+$f_c$ & $m_E$ & $h/r$ & $\chi^2/N$ & $\chi_\nu^2$\\
+\hline
+1.7 & 0.92 & 17 & 38.99/4 & 9.75\\
+2.4 & 0.81 & 16 & 38.95/5 & 7.79\\
+\hline
+\end{tabular}
+\end{table}
+\end{document}
