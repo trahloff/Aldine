@@ -182,7 +182,10 @@ class Engine {
     const first = `${MINTED_FIRST}${engine.first}\\input ${JSON.stringify(path.relative(s.runIn, s.rootFile))}`;
     const args = [`LD_PRELOAD=${LIB}`, s.engineName, '-interaction=nonstopmode', '-file-line-error', '-synctex=0', ...(engine.args ?? []), `-output-directory=${this.out}`, `-jobname=${s.base}`, first];
     const env = {
-      ...process.env, ...sandbox.runEnv(this.dir), ...engine.env, ...this.texmfVar(), ...(s.runIn === s.rootDir ? {} : topfolder.env(s.rootDir)), max_print_line: '10000',
+      ...process.env, ...sandbox.runEnv(this.dir),
+      // Unconfined typesets keep LuaLaTeX's font list in the service's own HOME. Without it the engine opens every font of the system.
+      ...(sandbox.status().available ? {} : sandbox.runEnv(null)),
+      ...engine.env, ...this.texmfVar(), ...(s.runIn === s.rootDir ? {} : topfolder.env(s.rootDir)), max_print_line: '10000',
       ALDINE_LIVE_DIR: this.dir, ALDINE_LIVE_OUT: this.out, ALDINE_LIVE_SRC: path.join(s.absDir, s.runIn), ALDINE_LIVE_PROJECT: s.absDir, ALDINE_LIVE_MINTED: MINTED, ALDINE_PROJECT_DIR: s.absDir, ALDINE_LIVE_RUN: id, ALDINE_LIVE_EVERY: String(EVERY_MS),
     };
     delete env.SOURCE_DATE_EPOCH;

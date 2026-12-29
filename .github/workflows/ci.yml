@@ -199,6 +199,15 @@ jobs:
         run: scripts/check-unprivileged.sh -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml
         env:
           CHECK_SERVICES: compiler
+      # A kernel without Landlock, as on some NAS systems, takes the same path.
+      - name: The same documents where typesets are not confined
+        env:
+          COMPILE_SANDBOX: 'off'
+        run: |
+          docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml up -d compiler
+          docker run --rm --network "${COMPOSE_PROJECT_NAME}_backend" --user 10001:0 -e SMOKE_CONFINEMENT=0 \
+            -v "${COMPOSE_PROJECT_NAME}_aldine-data:/data" -v "$PWD/scripts:/scripts:ro" \
+            node:22-trixie-slim@sha256:68c76cfad89921b927eae28ba21407475e29d0ce450afcdbe70c1532db042b64 node /scripts/smoke-compiler.mjs
       - name: Compiler logs
         if: failure()
         run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.smoke.yml logs --no-color compiler | tail -200
