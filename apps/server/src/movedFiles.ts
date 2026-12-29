@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { PROJECT_ID_RE } from './util.js';
+import { PROJECT_ID_RE, below, nameKey } from './util.js';
 
 /**
  * Which files and folders were renamed, moved or deleted here, and by whom,
@@ -74,7 +74,7 @@ export function forgetUndoneDeletions(projectId: string, branch: string, exists:
   } catch (err) { console.error('[aldine] could not forget an undone deletion', (err as Error).message); }
 }
 
-const inside = (p: string, e: Moved): string | null => (p === e.from ? '' : e.dir && p.startsWith(`${e.from}/`) ? p.slice(e.from.length) : null);
+const inside = (p: string, e: Moved): string | null => (nameKey(p) === nameKey(e.from) ? '' : e.dir ? below(p, e.from) : null);
 
 /**
  * What became of `filePath`, latest first. A path can have been several files
@@ -97,7 +97,7 @@ export function trailsOf(projectId: string, branch: string, filePath: string, no
       at = e.to === null ? null : e.to + rest;
       if (at === null) break;
     }
-    out.push({ path: at, itself: log[i].from === filePath, ...(by ? { by } : {}) });
+    out.push({ path: at, itself: nameKey(log[i].from) === nameKey(filePath), ...(by ? { by } : {}) });
   }
   return out;
 }

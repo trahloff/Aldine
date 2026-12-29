@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { PROJECT_ID_RE } from './util.js';
+import { PROJECT_ID_RE, formsOf, nameKey } from './util.js';
 
 /**
  * What a deleted or renamed file's Yjs doc held, kept on disk for a while so
@@ -50,8 +50,10 @@ function branchDirOf(projectId: string, branch: string): string | null {
 }
 function fileOf(projectId: string, branch: string, filePath: string): string | null {
   const b = branchDirOf(projectId, branch);
-  return b && path.join(b, `${sha1(filePath)}.ybin`);
+  return b && path.join(b, `${sha1(nameKey(filePath))}.ybin`);
 }
+/** Up to 1.29.0 a state was kept under the form its name had. */
+const filesOf = (dir: string, filePath: string): string[] => formsOf(filePath).map((p) => path.join(dir, `${sha1(p)}.ybin`));
 
 function parseHeader(json: Buffer): Header | null {
   try {
@@ -123,6 +125,7 @@ export function keepDocState(projectId: string, branch: string, filePath: string
   const header = Buffer.from(JSON.stringify({ branch, path: filePath, at: now, n: state.length } satisfies Header), 'utf8');
   const size = 8 + header.length + state.length;
   listCache.delete(path.dirname(file));
+  for (const f of filesOf(path.dirname(file), filePath)) if (f !== file) remove(f);
   if (header.length > HEADER_MAX || burstBytes + size > maxBytes) { remove(file); return; }
   const len = Buffer.alloc(4);
   len.writeUInt32BE(header.length);
@@ -159,7 +162,7 @@ export function keptPaths(projectId: string, branch: string, now = Date.now()): 
     for (const n of names) {
       if (!n.endsWith('.ybin')) continue;
       const h = readHeader(path.join(dir, n));
-      if (h && h.branch === branch && `${sha1(h.path)}.ybin` === n) entries.push({ path: h.path, at: h.at });
+      if (h && h.branch === branch && formsOf(h.path).some((p) => `${sha1(p)}.ybin` === n)) entries.push({ path: h.path, at: h.at });
     }
     cached = { mtimeMs, entries };
     listCache.set(dir, cached);
@@ -169,20 +172,24 @@ export function keptPaths(projectId: string, branch: string, now = Date.now()): 
 
 /** The kept state of a path, removed as it is read; null when none is in date. */
 export function takeDocState(projectId: string, branch: string, filePath: string, now = Date.now()): Uint8Array | null {
-  const file = fileOf(projectId, branch, filePath);
-  if (!file) return null;
-  listCache.delete(path.dirname(file));
-  let bytes: Buffer;
-  try { bytes = fs.readFileSync(file); } catch { return null; }
-  remove(file);
-  removeDirIfEmpty(path.dirname(file));
-  if (bytes.length < 8 || !bytes.subarray(0, 4).equals(MAGIC)) return null;
-  const len = bytes.readUInt32BE(4);
-  if (len > HEADER_MAX || 8 + len > bytes.length) return null;
-  const h = parseHeader(bytes.subarray(8, 8 + len));
-  if (!h || bytes.length !== 8 + len + h.n) return null;
-  if (h.branch !== branch || h.path !== filePath || !(now - h.at <= KEPT_TTL_MS)) return null;
-  return new Uint8Array(bytes.subarray(8 + len));
+  const dir = branchDirOf(projectId, branch);
+  if (!dir) return null;
+  listCache.delete(dir);
+  let kept: { at: number; state: Uint8Array } | null = null;
+  for (const file of filesOf(dir, filePath)) {
+    let bytes: Buffer;
+    try { bytes = fs.readFileSync(file); } catch { continue; }
+    remove(file);
+    if (bytes.length < 8 || !bytes.subarray(0, 4).equals(MAGIC)) continue;
+    const len = bytes.readUInt32BE(4);
+    if (len > HEADER_MAX || 8 + len > bytes.length) continue;
+    const h = parseHeader(bytes.subarray(8, 8 + len));
+    if (!h || bytes.length !== 8 + len + h.n) continue;
+    if (h.branch !== branch || nameKey(h.path) !== nameKey(filePath) || !(now - h.at <= KEPT_TTL_MS)) continue;
+    if (!kept || h.at > kept.at) kept = { at: h.at, state: new Uint8Array(bytes.subarray(8 + len)) };
+  }
+  removeDirIfEmpty(dir);
+  return kept && kept.state;
 }
 
 /**

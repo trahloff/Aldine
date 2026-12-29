@@ -6,7 +6,7 @@ import { branchDir, readMeta, type ProjectMeta } from '../store.js';
 import { canAccess, canEdit } from '../authz.js';
 import { protectedProjects } from '../collab.js';
 import { settledOrShut } from '../rewriting.js';
-import { importPath, isHiddenPath, optionLikePath } from '../util.js';
+import { importPath, isHiddenPath, nameKey, optionLikePath } from '../util.js';
 import { addressKey } from '../ratelimit.js';
 import { isVerifiedPath, VERIFIED_FILE } from '../refcheck.js';
 import { isMarksPath, MARKS_FILE } from '../presubmission-marks.js';
@@ -194,10 +194,10 @@ export function diskSpelling(projectId: string, branch: string, rel: string, opt
     let dirents: fs.Dirent[];
     try { dirents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return [...out, ...segments.slice(i)].join('/'); }
     const entries = dirents.map((e) => e.name);
-    let hit = seg;
-    if (!entries.includes(seg)) {
-      const lower = seg.toLowerCase();
-      const variants = entries.filter((e) => e.toLowerCase() === lower);
+    let hit = entries.includes(seg) ? seg : entries.find((e) => nameKey(e) === nameKey(seg)) ?? seg;
+    if (!entries.includes(hit)) {
+      const lower = nameKey(seg).toLowerCase();
+      const variants = entries.filter((e) => nameKey(e).toLowerCase() === lower);
       if (variants.length > 1) {
         throw new McpDenied(`Ambiguous file path: more than one entry is spelled like "${seg}" (differing only by case) — pass the exact spelling project_structure lists`);
       }

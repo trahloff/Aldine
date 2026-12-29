@@ -102,6 +102,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   second kill while that start puts the files back does no harm either.
 - Reverting a change follows the paper's `.gitattributes`: a figure marked
   `binary` is no longer merged line by line.
+- With the server on a Mac, files whose names have an accent, such as
+  "Einführung.tex", are saved to the history before they are deleted, so the
+  deletion can be undone with their latest text. New commits also reach such a
+  file while it is open, instead of being overwritten by its next save.
+- Also on a Mac: a paper pushed from Linux with such a name can be pulled,
+  merged, reverted and reset again when nothing in it was edited. Aldine took
+  the file for one that is in no commit, and advised deleting it. A push that
+  only spells the accent another way comes in too, and two people in such a
+  file always write in the same text. Edits made offline, comments and the
+  choice of the main document stay with the file.
+- Names with invisible characters are checked like the names they look like.
 
 ## [1.29.0] — 2026-12-28
 

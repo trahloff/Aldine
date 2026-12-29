@@ -5,7 +5,7 @@ import { simpleGit, SimpleGit, type SimpleGitOptions } from 'simple-git';
 import { projectsDir, worktreesDir } from './config.js';
 import { assertGitSafe, GIT_HARDENING, GIT_HARDENING_KEYS } from './gitguard.js';
 import { gitErrors } from './gitownership.js';
-import { newId, safeJoin, BRANCH_RE, PROJECT_ID_RE, BINARY_EXT_RE, isTextFile, NotUtf8Error, importPath, isHiddenPath, isHiddenName, latexEscape, invalidRootFile } from './util.js';
+import { newId, nameKey, hasOtherForms, safeJoin, BRANCH_RE, PROJECT_ID_RE, BINARY_EXT_RE, isTextFile, NotUtf8Error, importPath, isHiddenPath, isHiddenName, latexEscape, invalidRootFile } from './util.js';
 import { db } from './db/index.js';
 import type { ProjectMeta, ProjectVisit, ProjectOpen, RemoteLink, Invitation } from './db/types.js';
 import { normalizeMeta } from './sharelinks.js';
@@ -60,7 +60,9 @@ export function git(dir: string, extra: string[] = [], opts: Pick<Partial<Simple
 export async function readMeta(id: string): Promise<ProjectMeta> {
   const m = await db().readMeta(id);
   if (!m) throw new Error('project not found');
-  return normalizeMeta(m);
+  const meta = normalizeMeta(m);
+  // As the file list has it, which this is compared with.
+  return meta.rootFile && hasOtherForms(meta.rootFile) ? { ...meta, rootFile: listedName(id, 'main', meta.rootFile) } : meta;
 }
 
 /** Read, change and write one project's metadata with no write in between
@@ -492,6 +494,28 @@ export function listFiles(id: string, branch: string): TreeEntry[] {
 
 export function readFile(id: string, branch: string, rel: string): Buffer {
   return fs.readFileSync(safeJoin(branchDir(id, branch), rel));
+}
+
+/** `rel` as the disk spells it, which listFiles shows and documents are named
+ *  after; what is not there keeps its spelling. `folders`, for many names at
+ *  once: what was read of each folder, by nameKey. */
+export function listedName(id: string, branch: string, rel: string, folders = new Map<string, Map<string, string[]>>()): string {
+  const norm = hasOtherForms(rel) ? importPath(rel) : null;
+  if (!norm) return rel;
+  const out: string[] = [];
+  for (const seg of norm.split('/')) {
+    const key = [branch, ...out].join('\0');
+    let there = folders.get(key);
+    if (!there) {
+      folders.set(key, there = new Map());
+      try {
+        for (const e of fs.readdirSync(path.join(branchDir(id, branch), ...out))) there.set(nameKey(e), [...there.get(nameKey(e)) ?? [], e]);
+      } catch { /* new from here on */ }
+    }
+    const same = there.get(nameKey(seg)) ?? [];
+    out.push(same.includes(seg) ? seg : same[0] ?? seg);
+  }
+  return out.join('/');
 }
 
 export function fileExists(id: string, branch: string, rel: string): boolean {

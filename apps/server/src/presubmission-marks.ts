@@ -4,6 +4,8 @@
  * free of server imports: the MCP guards and the route guard read it.
  */
 
+import { withoutUnseen } from './unseen.js';
+
 export const MARKS_FILE = 'submission.checked';
 export const MARKS_HEADER = [
   '# Pre-submission check items a person checked by hand or dismissed (Aldine).',
@@ -44,10 +46,11 @@ export function parseMarks(text: string): MarkLine[] {
  * protected name: separators unified, `.` and `..` segments and repeated or
  * leading and trailing slashes resolved (as path.resolve in store.safeJoin
  * does), compatibility forms folded (ſ is s) and lower-cased (case-insensitive
- * disks), trailing dots and spaces dropped (Windows ignores them).
+ * disks), trailing dots and spaces dropped (Windows ignores them), and so are
+ * characters nobody sees (HFS+ ignores them).
  */
 export function canonicalPath(rel: string): string {
-  const posix = rel.replace(/\\/g, '/');
+  const posix = withoutUnseen(rel).replace(/\\/g, '/');
   const segs: string[] = [];
   for (const seg of posix.split('/')) {
     if (seg === '' || seg === '.') continue;

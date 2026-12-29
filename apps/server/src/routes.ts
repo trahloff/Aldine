@@ -83,7 +83,7 @@ import { commentNews, fileDiff, forgetBranchMarks, keepMark, markLooked, markRev
 import { loginLimiter, registerLimiter, signInBackoff, ldapBackoff, ldapStrangerBackoff, samlLimiter, samlTotalLimiter, samlCost, confirmResendLimiter, addressLimiter, aiLimiter, refLimiter, visitLimiter, guestJoinLimiter, guestLinkLimiter, compileGate, compileLimiter, formatLimiter, runnerLimiter, templateRepoLimiter, searchLimiter, replaceLimiter, copyLimiter, inviteLimiter, shareLimiter, shareBurst, clientKey } from './ratelimit.js';
 import { invitationMail, newInvitationId, inviteExpiry, stateOf, recipientKeys, isOrcidId, isEmailAddress, normalizeEntry, INVITE_ID_RE, type InviteReport } from './invites.js';
 import { searchProject, replaceInProject, SearchError, type ReplaceBody } from './search.js';
-import { safeJoin, isTextFile, rawFileType, RAW_FILE_CSP, importPath, wrapperFolder, isHiddenPath, optionLikePath, cleanCommitMessage, overlongPath, pathConflict, seedError, newId, rootSiblingPath, BRANCH_RE, PROJECT_ID_RE, invalidRootFile, invalidBranchName, publicBase } from './util.js';
+import { below, nameKey, safeJoin, isTextFile, rawFileType, RAW_FILE_CSP, importPath, wrapperFolder, isHiddenPath, optionLikePath, cleanCommitMessage, overlongPath, pathConflict, seedError, newId, rootSiblingPath, BRANCH_RE, PROJECT_ID_RE, invalidRootFile, invalidBranchName, publicBase } from './util.js';
 import { registerOAuth } from './oauth/routes.js';
 import { registerRequestGuards } from './requestguard.js';
 import { verifyOutputSignature, isOutputPath } from './output-signing.js';
@@ -2726,13 +2726,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // Without a document, as from a link, only the last file of that name can be meant.
     const last = clients.length ? -1 : all.findIndex((t) => t.itself);
     const trails = last < 0 ? all : all.slice(0, last + 1);
-    if (isThere(norm)) return { known: true, now: norm };
+    const listed = store.listedName(req.params.id, branch, norm);
+    if (isThere(listed)) return { known: true, now: listed };
     const found = trails.find((t) => t.path !== null && isThere(t.path)) ?? trails.find((t) => t.path === null);
     if (!found) return { known: false, now: null };
     const { by } = found;
     const account = by?.id && !by.name ? await db().getUser(by.id).catch(() => null) : null;
     const name = by?.name ?? account?.name;
-    return { known: true, now: found.path, ...(name ? { by: name } : {}), ...(by?.id && by.id === reqUser(req)?.id ? { mine: true } : {}), ...(by?.token ? { token: true } : {}) };
+    return { known: true, now: found.path && store.listedName(req.params.id, branch, found.path), ...(name ? { by: name } : {}), ...(by?.id && by.id === reqUser(req)?.id ? { mine: true } : {}), ...(by?.token ? { token: true } : {}) };
   });
 
   // The project's source as a ZIP a person can keep, send to a journal or
@@ -2754,12 +2755,13 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
 
   app.put<{ Params: { id: string }; Body: { branch?: string; path: string; content?: string; encoding?: 'utf8' | 'base64'; createOnly?: boolean; baseVersion?: number } }>(
     '/api/projects/:id/file', async (req, reply) => {
-      const { branch = 'main', path: rel, content = '', encoding = 'utf8', createOnly = false, baseVersion } = req.body || {};
-      if (!rel) return reply.code(400).send({ error: 'path required' });
-      if (!namesEntry(rel)) return reply.code(400).send({ error: NOT_AN_ENTRY });
-      if (isHiddenPath(rel) || rel.includes('..')) return reply.code(403).send({ error: 'Invalid file path' });
-      if (optionLikePath(rel)) return reply.code(400).send({ error: 'File name cannot start with "-"' });
+      const { branch = 'main', path: asked, content = '', encoding = 'utf8', createOnly = false, baseVersion } = req.body || {};
+      if (!asked) return reply.code(400).send({ error: 'path required' });
+      if (!namesEntry(asked)) return reply.code(400).send({ error: NOT_AN_ENTRY });
+      if (isHiddenPath(asked) || asked.includes('..')) return reply.code(403).send({ error: 'Invalid file path' });
+      if (optionLikePath(asked)) return reply.code(400).send({ error: 'File name cannot start with "-"' });
       await gitops.ensureWorktree(req.params.id, branch);
+      const rel = store.listedName(req.params.id, branch, asked);
       const ignored = await gitops.isIgnored(req.params.id, branch, importPath(rel) ?? rel).catch(() => null);
       // Flush open docs BEFORE writing: the store debounce means up to ~8 s of
       // a live collaborator's typing exists only in memory, and writing over
@@ -2822,13 +2824,14 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
 
   app.post<{ Params: { id: string }; Body: { branch?: string; from: string; to: string; author?: string } }>(
     '/api/projects/:id/file/rename', async (req, reply) => {
-      const { branch = 'main', from, to, author } = req.body || {};
-      if (!from || !to) return reply.code(400).send({ error: 'from/to required' });
-      if (!namesEntry(from) || !namesEntry(to)) return reply.code(400).send({ error: NOT_AN_ENTRY });
-      if (isHiddenPath(from) || isHiddenPath(to)) return reply.code(403).send({ error: 'forbidden path' });
+      const { branch = 'main', from: asked, to, author } = req.body || {};
+      if (!asked || !to) return reply.code(400).send({ error: 'from/to required' });
+      if (!namesEntry(asked) || !namesEntry(to)) return reply.code(400).send({ error: NOT_AN_ENTRY });
+      if (isHiddenPath(asked) || isHiddenPath(to)) return reply.code(403).send({ error: 'forbidden path' });
       if (optionLikePath(to)) return reply.code(400).send({ error: 'File name cannot start with "-"' });
-      if (from === to) return { ok: true };
+      if (asked === to) return { ok: true };
       await gitops.ensureWorktree(req.params.id, branch);
+      const from = store.listedName(req.params.id, branch, asked);
       // never overwrite an existing file — that would destroy both it and the source
       if (store.fileExists(req.params.id, branch, to)) {
         return reply.code(409).send({ error: `A file named "${to}" already exists` });
@@ -2849,7 +2852,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       // it, not at all.
       const moved = await gitops.withRepoLock(req.params.id, async () => {
         const src = normFrom ?? from, dst = normTo ?? to;
-        const under = (list: Promise<string[]>) => list.then((ps) => new Set(ps.map((p) => dst + p.slice(src.length))), () => new Set<string>());
+        const under = (list: Promise<string[]>) => list.then((ps) => new Set(ps.map((p) => nameKey(dst) + nameKey(p).slice(nameKey(src).length))), () => new Set<string>());
         const tracked = await under(gitops.trackedPaths(req.params.id, branch, src));
         const already = await under(gitops.ignoredPaths(req.params.id, branch, src));
         const threads = await comments.listComments(req.params.id, branch);
@@ -2885,9 +2888,9 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
           return anchorsAt(req.params.id, branch, next, here).map((anchor, i) => [here[i].id, anchor] as const);
         }));
         const ignored = await gitops.ignoredPaths(req.params.id, branch, dst).catch(() => []);
-        const keep = ignored.filter((p) => tracked.has(p));
+        const keep = ignored.filter((p) => tracked.has(nameKey(p)));
         const kept = await gitops.keepTrackedHeld(req.params.id, branch, keep).then(() => true, (err) => { req.log.error({ err }, 'keeping renamed files in git failed'); return false; });
-        return { anchors, ignored: ignored.filter((p) => !already.has(p) && !(kept && tracked.has(p))) };
+        return { anchors, ignored: ignored.filter((p) => !already.has(nameKey(p)) && !(kept && tracked.has(nameKey(p)))) };
       });
       if (!moved) return reply.code(409).send({ error: 'The files changed meanwhile. Try again.' });
       if ('refused' in moved) return reply.code(400).send({ error: moved.refused });
@@ -2905,10 +2908,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       try {
         let movedRoot: string | null = null;
         const meta = await store.updateMeta(req.params.id, (m) => {
-          movedRoot = m.rootFile && normFrom && normTo
-            ? m.rootFile === normFrom ? normTo
-              : wasDir && m.rootFile.startsWith(`${normFrom}/`) ? normTo + m.rootFile.slice(normFrom.length) : null
-            : null;
+          const rest = !m.rootFile || !normFrom ? null : nameKey(m.rootFile) === nameKey(normFrom) ? '' : wasDir ? below(m.rootFile, normFrom) : null;
+          movedRoot = normTo && rest !== null ? normTo + rest : null;
           return movedRoot ? { ...m, rootFile: movedRoot } : null;
         });
         if (movedRoot) {
@@ -2938,11 +2939,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // deletion goes on, and the answer has `reason` and `warning` for text the
   // history lacks.
   app.delete<{ Params: { id: string }; Querystring: Q & { author?: string; undoable?: string } }>('/api/projects/:id/file', async (req, reply) => {
-    const { branch = 'main', path: rel } = req.query;
-    if (!rel) return reply.code(400).send({ error: 'path required' });
-    if (!namesEntry(rel)) return reply.code(400).send({ error: NOT_AN_ENTRY });
-    if (isHiddenPath(rel)) return reply.code(403).send({ error: 'forbidden path' });
+    const { branch = 'main', path: asked } = req.query;
+    if (!asked) return reply.code(400).send({ error: 'path required' });
+    if (!namesEntry(asked)) return reply.code(400).send({ error: NOT_AN_ENTRY });
+    if (isHiddenPath(asked)) return reply.code(403).send({ error: 'forbidden path' });
     await gitops.ensureWorktree(req.params.id, branch);
+    const rel = store.listedName(req.params.id, branch, asked);
     const wasDir = store.isDirectory(req.params.id, branch, rel);
     const existed = store.fileExists(req.params.id, branch, rel);
     const norm = importPath(rel);
@@ -2968,7 +2970,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const flush = (): 'unsaved' | 'disk' | null => {
       try { flushBranchDocs(req.params.id, branch, inside); return null; } catch (err) {
         if (!(err instanceof NotStoredError)) throw err;
-        return err.files.some((f) => f === norm || (wasDir && f.startsWith(`${norm}/`))) ? 'unsaved' : 'disk';
+        return err.files.some((f) => nameKey(f) === nameKey(norm!) || (wasDir && nameKey(f).startsWith(`${nameKey(norm!)}/`))) ? 'unsaved' : 'disk';
       }
     };
     const noUndo = (reason?: string | null) => reply.code(409).send({ error: `Deleting ${norm} cannot be undone`, code: 'no-undo', ...(reason ? { reason } : {}) });
@@ -3061,7 +3063,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     // .tex left the root is unset, so the next .tex created becomes it.
     let newRoot: string | undefined;
     try {
-      const gone = (m: store.ProjectMeta) => !!m.rootFile && !!norm && (m.rootFile === norm || (wasDir && m.rootFile.startsWith(`${norm}/`)));
+      const gone = (m: store.ProjectMeta) => !!m.rootFile && !!norm && (nameKey(m.rootFile) === nameKey(norm) || (wasDir && below(m.rootFile, norm) !== null));
       if (gone(await store.readMeta(req.params.id))) {
         const root = detectRoot(req.params.id, branch);
         await store.updateMeta(req.params.id, (m) => {

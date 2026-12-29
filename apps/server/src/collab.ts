@@ -5,12 +5,12 @@ import { isUtf8 } from 'node:buffer';
 import { IncomingMessage, MessageType, Server as HocuspocusServer } from '@hocuspocus/server';
 import type { Hocuspocus } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { BranchGoneError, assertUtf8, beingPurged, branchDir, fileExists, projectDeleted, readMeta } from './store.js';
+import { BranchGoneError, assertUtf8, beingPurged, branchDir, fileExists, listedName, projectDeleted, readMeta } from './store.js';
 import { config } from './config.js';
 import { autosave, ensureWorktree, registerAttributedPaths, pendingAttributionKeys, commitAgentWriteHeld, AGENT_COMMIT_AUTHOR, onBranchReplaced, noteWriters, type Writer } from './gitops.js';
-import { NotUtf8Error, safeJoin, debouncePerKey, importPath, isHiddenPath, overlongName } from './util.js';
+import { NotUtf8Error, hasOtherForms, nameKey, safeJoin, debouncePerKey, importPath, isHiddenPath, overlongName } from './util.js';
 import { replaceFileDurable } from './durable.js';
-import { TEXT_KEY, YJS_DIR, docName, savePath, snapPath, typedPath } from './docFiles.js';
+import { TEXT_KEY, YJS_DIR, docName, inPlace, savePath, snapPath, typedPath, withoutSnapshot } from './docFiles.js';
 import { writeProjectFile } from './projectwrite.js';
 import { mergeBoth, mergeCutOffSave, readSaveRecord, writeSaveRecord } from './unfinishedSaves.js';
 import { beginRewrite, branchesSettled, outlivedRewrite, rewriting } from './rewriting.js';
@@ -219,7 +219,8 @@ const deleting = new Set<{ projectId: string; branch: string; path: string }>();
 function beingDeleted(name: string): boolean {
   if (!deleting.size) return false;
   const at = parseDocName(name);
-  return !!at && [...deleting].some((d) => d.projectId === at.projectId && d.branch === at.branch && (at.filePath === d.path || at.filePath.startsWith(`${d.path}/`)));
+  const key = at && nameKey(at.filePath);
+  return !!at && [...deleting].some((d) => d.projectId === at.projectId && d.branch === at.branch && (key === nameKey(d.path) || key!.startsWith(`${nameKey(d.path)}/`)));
 }
 /** No document under this name may load, be written or take an edit. */
 const isGone = (name: string): boolean => tombstoned.has(name) || beingDeleted(name);
@@ -486,7 +487,7 @@ function textChanged(projectId: string, branch: string, paths: string[] | null):
 export function markPathsChanged(projectId: string, branch: string, paths: string[]): number {
   const c = changesOf(projectId, branch);
   c.version += 1;
-  for (const p of paths) c.paths.set(pathKey(p), c.version);
+  for (const p of paths) c.paths.set(nameKey(pathKey(p)), c.version);
   // An open document's own changes were counted as they were typed.
   const closed = paths.map(pathKey).filter((p) => !loadedDoc(docName(projectId, branch, p)));
   if (closed.length) textChanged(projectId, branch, closed);
@@ -505,7 +506,7 @@ export function markTreeChanged(projectId: string, branch: string): number {
 export function fileVersion(projectId: string, branch: string, filePath: string): number {
   const c = branchChanges.get(changesKey(projectId, branch));
   if (!c) return 0;
-  return c.paths.get(pathKey(filePath)) ?? c.tree;
+  return c.paths.get(nameKey(pathKey(filePath))) ?? c.tree;
 }
 export interface VersionConflict { error: 'version_conflict'; currentVersion: number; fileVersion: number; reason: string }
 /** null when a write of `filePath` at `baseVersion` is safe; else the conflict
@@ -634,7 +635,9 @@ function textIn(state: Uint8Array): string {
 export function recoverTyped(project?: string): void {
   let files: string[] = [];
   try { files = fs.readdirSync(YJS_DIR).filter((f) => f.endsWith('.typed')); } catch { return; }
-  for (const f of files) {
+  const later = new Set<string>();
+  for (let f of files) {
+    if (!fs.existsSync(path.join(YJS_DIR, f))) continue; // moved to the name of another one here
     const doc = new Y.Doc();
     try {
       const bytes = fs.readFileSync(path.join(YJS_DIR, f));
@@ -642,6 +645,29 @@ export function recoverTyped(project?: string): void {
       const name = bytes.subarray(0, end).toString();
       const at = parseDocName(name);
       if (at && passOver(at, project)) continue;
+      if (at && withoutSnapshot(name, f)) {
+        Y.applyUpdate(doc, bytes.subarray(end + 1));
+        const text = doc.getText(TEXT_KEY).toString();
+        const dir = branchDir(at.projectId, at.branch);
+        if (fs.existsSync(dir)) {
+          const file = readFileText(safeJoin(dir, at.filePath));
+          if (!file?.utf8 || docView(file.raw).text !== text) keepBeside(at, text, 'it was typed under another form of the name, whose snapshot is gone');
+        }
+        fs.rmSync(path.join(YJS_DIR, f), { force: true });
+        inPlace(name, f); // it may have kept the other form's files from being taken over
+        if (fs.existsSync(path.join(YJS_DIR, f))) files.push(f);
+        continue;
+      }
+      if (at && !inPlace(name, f)) {
+        // Another form of the name has something pending too, which comes first.
+        if (!fs.existsSync(typedPath(name))) finishSave(name);
+        if (!inPlace(name, f)) {
+          if (!later.has(f)) files.push(f);
+          later.add(f);
+          continue;
+        }
+      }
+      f = path.basename(typedPath(name)); // an older one may just have been moved there
       const dir = at && branchDir(at.projectId, at.branch);
       if (at && dir && fs.existsSync(dir)) {
         const abs = safeJoin(dir, at.filePath);
@@ -814,14 +840,20 @@ export function finishSaves(project?: string): void {
   try { files = fs.readdirSync(YJS_DIR); } catch { return; }
   for (const f of files) if (f.endsWith('.saving.tmp') && !project) fs.rmSync(path.join(YJS_DIR, f), { force: true });
   files = files.filter((f) => f.endsWith('.saving'));
+  const later = new Set<string>();
   for (const f of files) {
     const file = path.join(YJS_DIR, f);
     try {
       const rec = readSaveRecord(file);
-      if (!rec || path.basename(savePath(rec.name)) !== f) { fs.rmSync(file, { force: true }); continue; }
-      const at = parseDocName(rec.name);
-      if (at && passOver(at, project)) continue;
-      if (process.env.REDIS_URL && Date.now() - fs.statSync(file).mtimeMs < SAVE_UNDER_WAY_MS) { unfinished.set(rec.name, rec.states); continue; }
+      const at = rec && parseDocName(rec.name);
+      if (!at) { fs.rmSync(file, { force: true }); continue; }
+      if (passOver(at, project)) continue;
+      if (!inPlace(rec.name, f)) { // as in recoverTyped
+        if (!later.has(f)) files.push(f);
+        later.add(f);
+        continue;
+      }
+      if (process.env.REDIS_URL && Date.now() - fs.statSync(savePath(rec.name)).mtimeMs < SAVE_UNDER_WAY_MS) { unfinished.set(rec.name, rec.states); continue; }
       finishSave(rec.name);
     } catch (err) { console.error(`[collab] could not finish the save in ${f}: ${(err as Error).message}`); }
   }
@@ -862,7 +894,7 @@ export async function rewriteUnderDocs(projectId: string, branch: string, rewrit
   } finally {
     if (holds.get(key) === hold) holds.delete(key);
     finish(!done || changed.length > 0); // whoever waits goes on after this tick
-    mergeRewritten(projectId, branch, new Set(changed), hold);
+    mergeRewritten(projectId, branch, new Set(changed.map(nameKey)), hold);
     for (const name of hold.aside.keys()) forgetTyped(name);
   }
 }
@@ -888,7 +920,7 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
   for (const [name, { doc, state, text: flushed }] of hold.docs) {
     const filePath = parseDocName(name)!.filePath;
     const registered = hocuspocus.documents.get(name) === doc;
-    if (!changed.has(filePath) || (!registered && !unsaved.has(name))) continue;
+    if (!changed.has(nameKey(filePath)) || (!registered && !unsaved.has(name))) continue;
     let file: ReturnType<typeof readFileText>;
     try {
       const abs = safeJoin(branchDir(projectId, branch), filePath);
@@ -927,9 +959,28 @@ function mergeRewritten(projectId: string, branch: string, changed: Set<string>,
     if (!hocuspocus.documents.has(name)) { lastWritten.delete(name); lastSnapshot.delete(name); crlfDocs.delete(name); docWriters.delete(name); }
   }
   if (!changed.size) return;
+  // Git wrote the file under another form of its name: the document goes on there, as after a rename.
+  for (const p of openPaths(projectId, branch)) followForm(docName(projectId, branch, p));
+  if ([...changed].some(hasOtherForms)) bumpCommentsSignal(projectId, branch);
   reviveDocs(projectId, branch);
   bumpFilesSignal(projectId, branch);
   markPathsChanged(projectId, branch, [...changed]);
+}
+
+/** A document whose file the disk has under another form of its name goes on
+ *  under that one. Not while it cannot be stored: saveDone does it then. */
+function followForm(name: string): void {
+  const at = parseDocName(name)!;
+  if (!hasOtherForms(at.filePath) || isSignalDoc(at.filePath)) return;
+  const { projectId, branch, filePath } = at;
+  const doc = loadedDoc(name);
+  const listed = listedName(projectId, branch, filePath);
+  if (!doc || listed === filePath || failing.has(name) || holds.has(changesKey(projectId, branch))) return;
+  storeOrRetry(name, doc); // the file is what the next one opens with
+  if (failing.has(name) || hocuspocus.documents.get(name) !== doc) return;
+  const state = dropDoc(name);
+  placeDocs(projectId, branch, new Map(state ? [[listed, state]] : []), [listed]);
+  bumpFilesSignal(projectId, branch);
 }
 
 /** Stores one of several documents. One that fails is kept and tried again;
@@ -1254,6 +1305,7 @@ function saveDone(name: string): void {
   textSafe(f);
   letGo(f);
   console.log(`[collab] ${name} is stored again`);
+  setImmediate(() => { if (loadedDoc(name)) followForm(name); });
 }
 
 /** The document is gone, or stored: nothing is left to try. */
@@ -1582,6 +1634,17 @@ export const hocuspocus: Hocuspocus = HocuspocusServer.configure({
     while (rewriting(projectId)) await branchesSettled(projectId);
     if (!fs.existsSync(branchDir(projectId, branch))) throw new DocEnded('branch-gone'); // removed while this waited
     if (isGone(documentName)) throw new Error('file was deleted'); // renamed or deleted while this waited
+    // One file, one document: under two, each save would overwrite the other's
+    // words. The client asks what became of the name (routes: file/moved).
+    if (listedName(projectId, branch, filePath) !== filePath) throw new DocEnded('doc-replaced');
+    if (hasOtherForms(filePath)) {
+      const others = (p: string) => p !== filePath && nameKey(p) === nameKey(filePath);
+      for (const p of openPaths(projectId, branch).filter(others)) {
+        followForm(docName(projectId, branch, p));
+        if (hocuspocus.documents.has(docName(projectId, branch, p))) throw new Error('the file is open under another form of its name and cannot be stored now');
+      }
+      for (const name of unfinished.keys()) if (name !== documentName && nameKey(name) === nameKey(documentName)) unfinished.delete(name);
+    }
     const abs = safeJoin(branchDir(projectId, branch), filePath); // no document for a path safeJoin refuses
     if (!mayOpen(parsed) || noPlaceFor(branchDir(projectId, branch), filePath)) throw new Error(`invalid document name: ${documentName}`);
     // Absent is a new file (or one git deleted while the doc was unloaded):
@@ -1762,12 +1825,21 @@ export function shutdownFlushSet(): { projectId: string; branch: string }[] {
   return [...set.values()];
 }
 
+/** The files of a branch that have an open document. */
+function openPaths(projectId: string, branch: string): string[] {
+  return [...hocuspocus.documents.keys()].flatMap((name) => {
+    const at = parseDocName(name);
+    return at && at.projectId === projectId && at.branch === branch ? [at.filePath] : [];
+  });
+}
+
 /**
  * Evict a doc so its pending final store won't resurrect a deleted/renamed file.
  * Removes it from Hocuspocus's registry after tombstoning.
  */
 export function evictDoc(projectId: string, branch: string, filePath: string): DocStates {
-  const state = dropDoc(docName(projectId, branch, filePath));
+  let state = dropDoc(docName(projectId, branch, filePath));
+  for (const p of openPaths(projectId, branch)) if (nameKey(p) === nameKey(filePath)) state = dropDoc(docName(projectId, branch, p)) ?? state;
   bumpFilesSignal(projectId, branch);
   return new Map(state ? [[filePath, state]] : []);
 }
@@ -1779,19 +1851,17 @@ export type DocStates = Map<string, Uint8Array>;
  * evictDoc for a directory: every doc under `dir`, open or not. `files` is
  * the branch listing from before the change, for the closed docs whose
  * snapshots would otherwise seed a file re-created at the same path; a child
- * doc left open would write its file back under the old path.
+ * doc left open would write its file back under the old path. The states are
+ * by the names in `files`, also of a document open under another form of one.
  */
 export function evictTree(projectId: string, branch: string, dir: string, files: string[]): DocStates {
-  const inside = (p: string) => p.startsWith(`${dir}/`);
-  const paths = new Set(files.filter(inside));
-  hocuspocus.documents.forEach((_doc: Y.Doc, name: string) => {
-    const parsed = parseDocName(name);
-    if (parsed && parsed.projectId === projectId && parsed.branch === branch && inside(parsed.filePath)) paths.add(parsed.filePath);
-  });
+  const at = `${nameKey(dir)}/`;
+  const inside = (p: string) => nameKey(p).startsWith(at);
+  const listed = new Map(files.filter(inside).map((p) => [nameKey(p), p]));
   const states: DocStates = new Map();
-  for (const p of paths) {
+  for (const p of new Set([...listed.values(), ...openPaths(projectId, branch).filter(inside)])) {
     const state = dropDoc(docName(projectId, branch, p));
-    if (state) states.set(p, state);
+    if (state) states.set(listed.get(nameKey(p)) ?? `${dir}/${nameKey(p).slice(at.length)}`, state);
   }
   bumpFilesSignal(projectId, branch);
   return states;
