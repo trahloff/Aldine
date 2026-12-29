@@ -8,6 +8,7 @@
  * The full disk is a `git` in the PATH that fails to write while a file says so.
  */
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -38,6 +39,7 @@ if (fs.existsSync(${JSON.stringify(full)})) {
     none();
   }
   if (has('merge', '--ff-only') || has('reset', '--hard')) {
+    if (kills.includes('slow')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
     const target = args[args.length - 1];
     const gone = spawnSync(${JSON.stringify(real)}, ['diff', '--name-only', '--diff-filter=D', 'HEAD', target]).stdout.toString().split('\\n').filter(Boolean);
     for (const p of gone) fs.rmSync(p, { force: true });
@@ -302,6 +304,31 @@ try {
     await start();
     eq([mine, alive, other].map((d) => fs.existsSync(d)), [false, true, true], 'go with the project’s own take-back, never those of a process that runs');
     check(p.whole(), 'and it is taken back');
+  }
+  // ---- a server that is stopped while requests wait for such a project ----
+  {
+    const p = await project();
+    git(p.dir, 'branch', 'draft', without(p));
+    const port = await new Promise((r) => { const s = net.createServer().listen(0, () => { const { port } = s.address(); s.close(() => r(port)); }); });
+    const server = spawn(process.execPath, ['--import', 'tsx', path.join(import.meta.dirname, '..', 'src', 'index.ts')], { cwd: path.join(import.meta.dirname, '..'), env: { ...process.env, PORT: String(port), HOST: '127.0.0.1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const ended = new Promise((r) => server.on('exit', r));
+    try {
+      let said = '';
+      for (const s of [server.stdout, server.stderr]) s.on('data', (d) => { said += d; });
+      const base = `http://127.0.0.1:${port}/api`;
+      check(await until(() => fetch(`${base}/projects`).then((r) => r.ok, () => false)), `the server starts: ${said.slice(-500)}`);
+      fs.writeFileSync(kill, 'slow');
+      fill(true);
+      const post = (what, body) => fetch(`${base}/projects/${p.id}/${what}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.status, () => 'cut');
+      const merging = post('merge', { from: 'draft', into: 'main' });
+      await until(() => fs.existsSync(p.note));
+      const waiting = [post('commit', { branch: 'main', message: 'Mine' }), fetch(`${base}/projects/${p.id}/files?branch=main`).then((r) => r.status, () => 'cut')];
+      await merging;
+      server.kill('SIGTERM');
+      eq(await Promise.race([ended, sleep(15_000)]), 0, `it ends: ${said.slice(-500)}`);
+      eq(await Promise.all(waiting), [503, 503], 'and those who waited had an answer');
+      eq([fs.existsSync(p.note), p.head() === p.from], [true, true], 'the next start takes it back');
+    } finally { server.kill('SIGKILL'); fs.rmSync(kill, { force: true }); fill(false); }
   }
   await branchesSettled();
   console.log('recovery-shut: all assertions passed');
