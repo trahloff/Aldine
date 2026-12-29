@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage{longtable}
+\pagestyle{headings}
+\textheight=5cm
+\title{Over Two Pages}
+\author{Ada Example}
+\date{}
+\begin{document}
+\maketitle
+\section{Table}
+\begin{longtable}{ll}
+\caption{Counts.}\\ \hline Bird & Count\\ \hline \endfirsthead
+\hline Bird & Count\\ \hline \endhead
+\hline \endfoot
+Robin & 1\\ Wren & 2\\ Owl & 3\\ Crow & 4\\ Rook & 5\\ Swift & 6\\ Tern & 7\\ Gull & 8
+\end{longtable}
+A sentence that begins on one page and has to go on for a while, so that it
+ends on the next one, whatever number that page has, because there are not many
+lines on a page of this paper, which is a small one, made for this test only,
+and the last words are here.
+\end{document}

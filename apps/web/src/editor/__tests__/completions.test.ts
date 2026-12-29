@@ -62,6 +62,15 @@ describe('paths', () => {
     expect(pathCandidates('includegraphics', files, 'paper/main.tex', 'paper/main.tex')).toEqual(['../figures/plot.png']);
   });
 
+  it('writes them from the project\'s top folder in a paper that counts from there', async () => {
+    const paper = [file('paper/main.tex'), file('paper/sections/intro.tex'), file('figures/plot.png')];
+    expect(pathCandidates('input', paper, 'paper/main.tex', 'paper/main.tex')).toEqual(['sections/intro.tex']);
+    expect(pathCandidates('input', paper, 'paper/main.tex', 'paper/main.tex', true)).toEqual(['paper/sections/intro.tex']);
+    setCompletionFiles('p', 'main', 'paper/main.tex', paper, true);
+    const figure = await complete(pathCompletionSource('p', 'main', () => 'paper/main.tex'), '\\includegraphics{fig');
+    expect(figure?.options.map((o) => o.label)).toEqual(['figures/plot.png']);
+  });
+
   it('completes inside the braces, after options, and the last name of a list', async () => {
     setCompletionFiles('p', 'main', 'main.tex', files);
     const source = pathCompletionSource('p', 'main', () => 'main.tex');

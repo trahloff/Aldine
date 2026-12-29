@@ -1,0 +1,6 @@
+P: For each mill ∃! x ∈ X with f(x) = 0, and ∀y ∃!z : y = z!, but n! ̸= ∃n. A B ∃!h̄
+  Formula alt=there exists a unique x in capital X
+  Formula alt=f open paren x close paren equals 0
+  Formula alt=for all y there exists a unique z colon y equals z factorial
+  Formula alt=n factorial is not equal to there exists n
+  Formula alt=a diagram of 1 row; row 1: capital A, capital B; arrow from capital A to capital B, labelled there exists a unique h bar; end diagram

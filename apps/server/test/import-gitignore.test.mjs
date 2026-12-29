@@ -111,6 +111,11 @@ try {
   const plain = await importZip({ 'main.tex': doc, 'main.aux': 'x' });
   check(store.readFile(plain, 'main', '.gitignore').toString().startsWith('.aldine-out/\n*.aux\n'), 'a ZIP without one gets Aldine\'s');
   eq(tracked(plain), ['.gitignore', 'main.tex'], 'which keeps old build files out of history');
+  const refs = await importZip({ 'main.tex': doc.replace('\\end{document}', '\\input{main.bbl}\\end{document}'), 'main.bbl': 'bbl\n', 'main.aux': 'x' });
+  eq(tracked(refs), ['.gitignore', 'main.bbl', 'main.tex'], 'but not a .bbl without a .bib: it is the paper\'s references');
+  await gitops.createBranch(refs, 'draft', 'main');
+  eq(store.readFile(refs, 'draft', 'main.bbl').toString(), 'bbl\n', 'which another branch has too');
+  eq(tracked(await importZip({ 'main.tex': doc, 'main.bbl': 'bbl\n', 'refs.bib': 'x' })), ['.gitignore', 'main.tex', 'refs.bib'], 'beside its .bib it is a build file');
   const nested = await importZip({ '.gitignore': '*.bbl\n', 'main.tex': doc, 'main.bbl': 'bbl\n', 'figs/.gitignore': '*.pdf\n', 'figs/plot.pdf': figure });
   eq(tracked(nested), ['.gitignore', 'figs/.gitignore', 'figs/plot.pdf', 'main.bbl', 'main.tex'], 'also those a nested .gitignore names');
 

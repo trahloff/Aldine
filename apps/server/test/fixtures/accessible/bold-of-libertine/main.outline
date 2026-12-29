@@ -1,0 +1,19 @@
+H1: Bold of Libertine
+P: Otto Oar
+H2: 1 Boats
+P: The barge is slow, the canoe is fast.
+Sect
+  Caption: Table 1: Speed. The best values are in bold.
+  Table
+    TR
+      TH: Boat
+      TH: Elm
+      TH: Ash
+    TR
+      TH: Barge
+      TD: 1.2
+      TD: 0.8
+    TR
+      TH: Canoe
+      TD: 3.4
+      TD: 1.1

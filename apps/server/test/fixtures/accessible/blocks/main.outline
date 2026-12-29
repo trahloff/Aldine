@@ -1,0 +1,37 @@
+H1: Seeds and Days
+P: Finn Gray
+H2: 1 Seeds
+P: The table tells how many days a seed needs in warm and in cold soil.
+Sect
+  Caption: Table 1: Days until the first leaf.
+  Table
+    TR
+      TH [1x2]: Kind
+      TH [1x2]: Seed
+      TH [2x1]: Warm soil
+      TH [2x1]: Cold soil
+    TR
+      TH: Least
+      TH: Most
+      TH: Least
+      TH: Most
+    TR
+      TH [1x2]: Large
+      TD: Bean
+      TD: 5
+      TD: 9
+      TD: 12
+      TD: 20
+    TR
+      TD: Pea
+      TD: 6
+      TD: 8
+      TD: 10
+      TD: 15
+    TR
+      TH: Small
+      TD: Poppy
+      TD: 7
+      TD: 11
+      TD: 14
+      TD: 30

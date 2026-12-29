@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{amsmath,tikz}
+\newcommand{\wire}{\tikz[baseline=-.6ex]{\draw (0,0)--(.6,0); \fill (.3,0) circle (1.5pt);}}
+\newcommand{\gate}{\begin{gathered}\begin{tikzpicture}\draw (0,-.2) rectangle (.4,.2);\end{tikzpicture}\end{gathered}}
+\title{Drawings in the cells of formulas}\author{Ada Example}
+\begin{document}\maketitle
+Two in a line: $\wire ; \wire$. In a set:
+\[ B=\{ \gate , \wire , 1 \}. \]
+In a matrix, $\begin{pmatrix}\wire&1\\0&\gate\end{pmatrix}$, and in cases,
+\[ f=\begin{cases}\wire&1\\2&\gate\end{cases}\]
+Under a sum, $\sum_{\substack{\wire\\i}}x$, beside a letter,
+$a+\begin{aligned}x\,\wire\end{aligned}=b$, and in rows:
+\begin{align} a&=\wire+1\\ b&=\gate+2\end{align}
+\end{document}

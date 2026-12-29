@@ -1,0 +1,19 @@
+\documentclass{amsart}
+\usepackage{tikz,ytableau,youngtab,amssymb,todonotes}
+\NewDocumentEnvironment{open}{O{} +b}{\todo[inline,#1]{#2}}{}
+\newcommand{\crossing}{\tikz[baseline=-.5ex]{\draw (0,0)--(.4,.4); \draw (.4,0)--(0,.4);}}
+\newcommand{\smooth}{\begin{tikzpicture}[scale=.3]\draw (0,0) .. controls (.5,.5) .. (0,1);\end{tikzpicture}}
+\title{Roads that cross}\author{Ada Example}
+\begin{document}\maketitle
+\section{Crossings}
+A crossing \tikz\draw (0,0) circle (3pt); is drawn in the line, and \tikz[remember picture,overlay]\node (here) {}; this one shows nothing.
+A formula has two, $\langle \crossing\rangle = A\langle\smooth\rangle$.
+% !alt = two roads that cross
+\[ \Bigl\langle\,\crossing\,\Bigr\rangle = 1\]
+\section{Boxes}
+The shape \ydiagram{3,2}, the shape $\lambda=\yng(2,1)$ and the skew one $\ydiagram{1+2,2}$; $s_{\ydiagram{1}}=x$.
+\[\ytableaushort{123,45}\qquad \begin{ytableau} *(gray) & \\ 1 & 2 \end{ytableau}\]
+\begin{open}[color=blue!20]
+  A longer note in an environment.
+\end{open}
+\end{document}

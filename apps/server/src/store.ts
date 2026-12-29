@@ -211,6 +211,12 @@ export async function createProject(name: string, files?: Record<string, string 
     // Under Aldine's rules alone, what they name is build output.
     const ownRules = written.some((f) => path.basename(f) === '.gitignore');
     await g.raw(['add', '-A', ...(ownRules ? ['-f'] : [])]);
+    // A .bbl is build output only beside the .bib it was made from: without
+    // one, or read by name, it holds the paper's references.
+    const bbls = ownRules ? [] : written.filter((f) => /\.bbl$/i.test(f));
+    if (bbls.length && (!written.some((f) => /\.bib$/i.test(f)) || Object.entries(seed).some(([f, c]) => /\.tex$/i.test(f) && /\.bbl\b/i.test(c.toString())))) {
+      await g.raw(['--literal-pathspecs', 'add', '-f', '--', ...bbls]);
+    }
     await g.commit('Initial commit');
   } catch (err) {
     fs.rmSync(dir, { recursive: true, force: true });

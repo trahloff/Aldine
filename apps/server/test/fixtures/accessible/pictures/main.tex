@@ -1,0 +1,55 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx,amsmath,booktabs,multirow,subcaption,titlesec}
+\titleformat{\subsection}[runin]{\bfseries}{\thesubsection}{1em}{}[.]
+\newcommand{\icon}{\includegraphics[height=2ex]{plot.pdf}}
+\begin{document}
+\section{Grain (rye) [and wheat] in Table~\ref{two}}
+The mass M$_{\rm B}$ and H$_2$O and 10$^{-3}$ kg stay in the text.
+A small picture \icon{} stands in the line, and \icon\ another one, before the paragraph ends.
+\subsection{Rye} is grey.
+\subsection{Wheat and \emph{barley}} are yellow, see \cite{x}.
+\begin{figure}[h]
+\begin{minipage}{.45\linewidth}\centering
+\includegraphics[width=2cm]{plot.pdf}
+\caption{Left wheel.}
+\end{minipage}\hfill
+\begin{minipage}{.45\linewidth}\centering
+\includegraphics[width=2cm]{plot.pdf}
+\caption{Right wheel.}
+\end{minipage}
+\end{figure}
+\begin{figure}[h]
+\centering
+\includegraphics[width=2cm]{plot.pdf}
+\caption{Above.}
+\vspace{1em}
+\begin{tabular}{lr}\toprule A & B\\\midrule 1 & 2\\\bottomrule\end{tabular}
+\captionof{table}{Below.}
+\end{figure}
+\begin{table}[h]
+\centering
+\caption{Two parts.}\label{two}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Mill} & \textbf{Sacks} & \textbf{Days}\\
+\midrule
+Upper & 12 & 3\\
+Lower & 9 & 4\\
+\midrule
+\textbf{Baker} & \textbf{Loaves} & \textbf{Hours}\\
+\midrule
+East & 80 & 5\\
+West & 70 & 6\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]\centering\includegraphics[width=1cm,alt={}]{plot.pdf}\caption{Only for show.}\end{figure}
+\providecommand{\Description}[1]{}
+\makeatletter
+\newcommand{\keep}[1]{\gdef\kept{\par\bigskip\begingroup\def\@captype{figure}#1\par\endgroup}}
+\keep{\includegraphics[width=1cm]{plot.pdf}\caption{A mill seen from far away.}\Description{A mill on a hill.}}
+\makeatother
+\kept
+\begin{thebibliography}{1}\bibitem{x} X. Y. \'{E}t\'e na\"{\i}ve \c{S} \v{c} \H{o} \k{a} \r{a} \~{n} \=o \u{g} \.z \b{b}.\end{thebibliography}
+\end{document}

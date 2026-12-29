@@ -6,12 +6,31 @@ packages listed here, each under its own license. Regenerate with
 
 230 packages: MIT (179), Apache-2.0 (25), ISC (11), BlueOak-1.0.0 (7), BSD-3-Clause (3), BSD-2-Clause (2), MIT-0 (1), FSL-1.1-Apache-2.0 (1), 0BSD (1).
 
-Two notes that metadata alone does not capture. The `@hocuspocus/*` packages
+Notes that metadata alone does not capture. The `@hocuspocus/*` packages
 declare MIT in package.json but ship no license file; the grant is at
 github.com/ueberdosis/hocuspocus/blob/main/LICENSE.md. The compiler image
 redistributes TeX Live, which is GPL and LPPL software invoked as an
 unmodified subprocess; its corresponding source is published by the TeX Live
 project at tug.org/texlive.
+
+Beside TeX Live, the compiler image holds one changed program:
+`aldine-pdftex`, pdfTeX (GPL-2.0-or-later, by Hàn Thế Thành and others) with
+the change file and the C code in `apps/compiler/access/pdftex/`, which are
+under GPL-2.0-or-later too. It makes accessible PDFs; every other PDF comes
+from TeX Live's own pdfTeX. Linked into it, from the same source archive:
+xpdf (GPL-2.0 or GPL-3.0), kpathsea (LGPL-2.1-or-later), libpng and zlib
+(their own permissive licenses). The complete source is that folder, with the
+script that builds it, and the part of the TeX Live 2026 source archive it is
+built from. The image holds both in `/srv/access/pdftex`, the second as
+`source.tar.xz`.
+
+Accessible PDFs may hold parts of the URW base 35 fonts, in place of standard
+fonts a figure names and does not bring along. They are AGPL-3.0 with an
+exception: a document that embeds them does not come under that license.
+
+Accessible web pages with formulas hold the characters they need of TeX Gyre
+Termes Math, by the GUST e-foundry, from TeX Live. It is under the GUST Font
+License, which is the LPPL 1.3c with a request about names.
 
 Not open source: `sentry` (FSL-1.1-Apache-2.0). The Functional Source License
 permits everything except offering a product that competes with its

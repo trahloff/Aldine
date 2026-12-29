@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{amsmath,array,empheq}
+\newcommand{\lines}[2][l]{\begin{tabular}[c]{@{}#1@{}}#2\end{tabular}}
+\makeatletter\renewcommand{\tagform@}[1]{\maketag@@@{[#1]}}\makeatother
+\begin{document}
+\section{Mills}
+The gain is $\frac{a/2+b/6}{c}$, not $a/2$, and $p_1^{\text{OAT}'}$ is no power, $p_1^{\text{OAT}}$ neither.
+\begin{equation}g=h+1\end{equation}
+\begin{empheq}[left=\empheqlbrace]{align}p&=q\\r&=s\end{empheq}
+\begin{align}a&=b\\c&=d\end{align}
+\begin{table}[h]\caption{What we asked}
+\begin{tabular}{lll}
+Topic & Question & Asked\\\hline
+\lines{Wind\\and\\Weather} & \lines{How do you usually find out about\\the wind of the next day,\\or of the week?\\What do you do then?} & 12\\
+Sails & \lines{Who mends them?} & 7\\
+Stones & \lines{Rye\\Oats} & 3
+\end{tabular}
+\end{table}
+\end{document}

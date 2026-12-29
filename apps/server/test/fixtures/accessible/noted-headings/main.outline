@@ -1,0 +1,20 @@
+H1: Notes at headings
+P: Ada Example
+H2: 1 Birds
+P: Some words about birds in towns and woods. They are 101 or more, and nobody has counted them.
+H3: Loud birds.
+P: 1 1 For loud birds we mainly refer to the list of the miller. They are found in towns as well. They sing in th
+  Reference
+    Link: 1
+  Note: 1 For loud birds we mainly refer to the list of the miller.
+    Lbl: 1
+    P: For loud birds we mainly refer to the list of the miller.
+P: The method finds quiet birds in the woods. They sing at noon, when nobody listens to them, and at night.
+H3: Quiet birds
+P: 2 2 They are in the other list. are found in woods.
+  Reference
+    Link: 2
+  Note: 2 They are in the other list.
+    Lbl: 2
+    P: They are in the other list.
+P: The end.

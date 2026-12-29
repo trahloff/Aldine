@@ -1,0 +1,66 @@
+H1: Die Mühlen am Fluss
+P: Universität am Fluss
+P: Masterarbeit
+P: Eine Zählung
+P: Anna Müller
+P: Mai 2020
+P: Betreuer: B. Bäcker
+P: Wir zählen die Mühlen.
+H2: Inhaltsverzeichnis
+TOC
+  TOCI
+    P: Vorwörter 4
+      Link: Vorwörter
+  TOCI
+    P: 1. Einleitung 5
+      Link: 1. Einleitung
+  TOCI
+    P: 1.1. Das Rad 5
+      Link: 1.1. Das Rad
+  TOCI
+    P: A. Listen 7
+      Link: A. Listen
+H2: Vorwörter
+P: Dank an alle.
+H2: 1. Einleitung
+P: Wasser läuft bergab.
+P: (Ein Müller)
+P: Die Mühle dreht sich1 1 Sofern Wasser da ist.. Siehe Abschnitt 1.1 und „alte“ Mühlen.
+  Reference
+    Link: 1
+  Note: 1 Sofern Wasser da ist.
+    Lbl: 1
+    P: Sofern Wasser da ist.
+  Link: Abschnitt 1.1
+P: Ein zweiter Absatz.
+H3: 1.1. Das Rad
+L
+  LI
+    Lbl: Höhe
+    LBody
+      P: zwei Meter
+  LI
+    Lbl: Breite
+    LBody
+      P: ein Meter
+H4: Holz
+P: Eiche hält lange.
+Sect
+  Caption: Tabelle 1.1.: Zählung
+  Table
+    TR
+      TH: Mühle
+      TH: Zahl
+    TR
+      TH: A
+      TD: 2
+    TR
+      TH: B
+      TD: 3
+Sect
+  Figure lang=en-US alt=Abbildung 1.1.: no description by the author yet
+  Caption: Abbildung 1.1.: Ein Rad
+H2: Danksagung
+P: Dank auch an die Bäcker.
+H2: A. Listen
+P: Mehr Eiche.

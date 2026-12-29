@@ -22,6 +22,9 @@
  *     { ok, sources: [{ file, line } | null] }: SyncTeX for each point, only while the PDF on
  *     disk is still the one with that SHA-256
  *
+ *   POST /accessible { projectDir, rootFile, engine?, sourceDateEpoch?, fixedClock?, web?, fontsOf? } -> a tagged copy
+ *     of the document's PDF and a report (access/README.md); on a throwaway copy, as `ephemeral` below
+ *
  * A /compile body may carry sourceDateEpoch (seconds): pdfTeX and XeTeX get it
  * as SOURCE_DATE_EPOCH, without FORCE_SOURCE_DATE, so an unchanged document
  * typesets to the same bytes while \today stays today. LuaTeX would date
@@ -58,6 +61,8 @@ const pdfcheck = require('./pdfcheck.js');
 const parcache = require('./parcache.js');
 const sandbox = require('./sandbox.js');
 const live = require('./live.js');
+const access = require('./access/index.js');
+const topfolder = require('./topfolder.js');
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 4020;
 const DATA_DIR = process.env.DATA_DIR || path.resolve(__dirname, '../../.data');
@@ -79,6 +84,36 @@ let biber = { available: true };
 const LOG_MAX = 200_000;
 const LOG_HEAD = 20_000;
 
+// A document can repeat a message without end, faster than the time limit ends it, and no
+// string holds more than half a gigabyte. A run ends once it printed MOST_OUTPUT characters
+// (large books print a few million); of a log over MOST_LOG bytes, its two ends are read.
+const MOST_OUTPUT = 64_000_000;
+const MOST_LOG = 16_000_000;
+const LOG_KEPT = 1_000_000;
+
+/** The text of a log; of one over MOST_LOG bytes the first three quarters of that and the last. */
+function readEnds(file) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const { size } = fs.fstatSync(fd);
+    if (size <= MOST_LOG) return fs.readFileSync(fd, 'utf8');
+    const read = (from, n) => { const b = Buffer.alloc(n); return b.toString('utf8', 0, fs.readSync(fd, b, 0, n, from)); };
+    return `${read(0, MOST_LOG * 0.75)}\n${read(size - MOST_LOG / 4, MOST_LOG / 4)}`;
+  } finally { fs.closeSync(fd); }
+}
+
+/** Cuts a log over MOST_LOG bytes on the disk, where only the project's owner would ever remove it. */
+function cutLog(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, fs.constants.O_RDWR | fs.constants.O_NOFOLLOW);
+    const { size, atime, mtime } = fs.fstatSync(fd);
+    if (size <= MOST_LOG) return;
+    fs.ftruncateSync(fd, LOG_KEPT);
+    fs.futimesSync(fd, atime, mtime); // whose run it is of is told by its date
+  } catch { /* no log, or none that may be cut */ } finally { if (fd !== undefined) fs.closeSync(fd); }
+}
+
 /**
  * The log as the app keeps it. The head names the engine, the format and the
  * packages loaded; the tail has the last error and the page count. A log
@@ -96,6 +131,7 @@ function clipLog(log) {
 
 function json(res, code, body) {
   const buf = Buffer.from(JSON.stringify(body));
+  if (res.headersSent) { res.end(buf); return; }
   res.writeHead(code, { 'content-type': 'application/json', 'content-length': buf.length });
   res.end(buf);
 }
@@ -106,6 +142,18 @@ function json(res, code, body) {
  * count, so thousands of bad boxes never push out the error after them.
  */
 const MAX_LOG_ROWS = 2000;
+
+/**
+ * What an error at line i says. minted starts its text on the line below, after
+ * the place in the source, once per fault: "Package minted Error: " /
+ * " => ./main:6: Pygments lexer "x" is unknown.".
+ */
+function belowError(lines, i, message) {
+  if (!/^(?:Package|Class) \S+ Error:\s*$/.test(message)) return message;
+  const said = [];
+  for (let j = i + 1; j <= i + 3 && (lines[j] || '').trim(); j++) said.push(lines[j].trim().replace(/^=> (?:[^:]*:\d+: )?/, ''));
+  return [message.trim(), ...said].join(' ');
+}
 
 /**
  * The "l.<n> <source>" line TeX prints after an error, split at the point it
@@ -223,7 +271,7 @@ function parseLog(log) {
     // -file-line-error format: ./main.tex:31: Undefined control sequence.
     const fle = fileLineError(line);
     if (fle) {
-      let message = fle[3] || 'LaTeX error';
+      let message = belowError(lines, i, fle[3]) || 'LaTeX error';
       // the offending token often follows on the next lines (e.g. "\thisisnotacommand")
       const next = (lines[i + 1] || '').trim();
       if (message && next.startsWith('\\') && !next.startsWith('\\l.')) message += ` — ${next}`;
@@ -236,7 +284,7 @@ function parseLog(log) {
     }
     // ! LaTeX Error / ! Undefined control sequence, followed by l.<n>
     if (line.startsWith('!')) {
-      let message = line.replace(/^!\s*/, '');
+      let message = belowError(lines, i, line.replace(/^!\s*/, ''));
       const ctx = errorContext(lines, i);
       if (ctx.token && /^Undefined control sequence/.test(message)) message += ` — ${ctx.token}`;
       add({ type: 'error', ...(file && ctx.line != null ? { file } : {}), line: ctx.line, message, ...(ctx.context ? { context: ctx.context } : {}), ...clues(message, i) });
@@ -304,6 +352,14 @@ function parseBibLog(log) {
       errors.push({ type: 'error', line: null, message: `BibTeX: ${line.trim()}` });
       continue;
     }
+    // the paper names no style or no database: BibTeX then writes an empty .bbl
+    const lacks = line.match(/^I found no \\(bibstyle|bibdata) command---while reading file/);
+    if (lacks) {
+      errors.push({ type: 'error', line: null, message: `BibTeX made no list of references, so the citations stay undefined: ${lacks[1] === 'bibstyle'
+        ? 'the paper names no style. Add \\bibliographystyle{plain}, or another style, before \\bibliography.'
+        : 'the paper names no .bib file. Add \\bibliography with its name.'}` });
+      continue;
+    }
     // biber: "[0] ... ERROR - Cannot find 'refs.bib'!"
     const biber = line.match(/\b(ERROR|WARN) - (.*\S)/);
     if (biber) {
@@ -349,8 +405,8 @@ function latexmkFailure(out) {
   return items.map((message) => ({ type: 'error', line: null, message: `Typesetting failed: ${message}` }));
 }
 
-// How the engines, LaTeX, fontspec, babel, TikZ and biblatex word a file, font or style they did not find.
-const NOT_FOUND = /\bnot found\b|\bnot loadable\b|\bdid not find\b|\b(?:cannot|can't|could not|couldn't|unable to) (?:be )?(?:find|found|open|load|loaded)\b/i;
+// How the engines, LaTeX, fontspec, babel, TikZ, biblatex, minted and memoize word a file, font, style or program they did not find.
+const NOT_FOUND = /\bnot found\b|\bnot loadable\b|\bdid not find\b|\bnot installed\b|\bExtraction of externs\b|\b(?:cannot|can't|could not|couldn't|unable to) (?:be )?(?:find|found|open|load|loaded|locate)\b/i;
 
 /** Whether an error in the engine's log is about something it could not find.
  *  Packages say so on the lines below the error, up to TeX's "l.<n>". */
@@ -380,6 +436,29 @@ function missingBibFiles(out, bibLog) {
   return [...new Set(names)].filter((n) => /\.(bib|bst)$/i.test(n) && !n.startsWith('-')).slice(0, 50);
 }
 
+/** Whether the paper has a .bbl of its own and no program would make the one in
+ *  the output folder again: the last run named no database, or one that is not
+ *  there. Not one the document wrote. `dir`: the main file's folder. */
+function bblIsStale(outAbs, base, dir) {
+  let fls = '';
+  try { fls = fs.readFileSync(path.join(outAbs, `${base}.fls`), 'utf8'); } catch { /* then its folder is the main file's */ }
+  const ranIn = /^PWD (.+)$/m.exec(fls)?.[1] ?? dir;
+  if (![dir, ranIn].some((d) => isFile(path.join(d, `${base}.bbl`)))) return false;
+  if (fls.split('\n').some((l) => l.startsWith('OUTPUT ') && l.endsWith(`/${base}.bbl`))) return false;
+  const seen = new Set();
+  let named = false;
+  const look = (file) => {
+    if (named || seen.has(file)) return;
+    seen.add(file);
+    let text;
+    try { text = fs.readFileSync(path.join(outAbs, file), 'utf8'); } catch { return; }
+    named = /^\\(?:bibdata\{|abx@aux@)/m.test(text);
+    for (const m of text.matchAll(/^\\@input\{([^}\n]+)\}/gm)) if (!m[1].split('/').includes('..') && !path.isAbsolute(m[1])) look(m[1]);
+  };
+  look(`${base}.aux`);
+  return seen.size > 0 && (!named || !record.bibsPresent(path.join(outAbs, `${base}.fdb_latexmk`), ranIn));
+}
+
 /** End a child and everything it started (it leads its own process group). */
 function killGroup(child) {
   try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} }
@@ -387,12 +466,14 @@ function killGroup(child) {
 
 /**
  * `job`: the typeset this command belongs to. A stopped job starts nothing,
- * and stopping it ends the command it is running.
+ * and stopping it ends the command it is running. `job.behind()`: what its
+ * commands are started with, to stand back behind every other typeset.
  */
 function run(cmd, args, opts, timeoutMs, job) {
   return new Promise((resolve) => {
     if (job && job.stopped) { resolve({ code: -1, out: '', timedOut: false }); return; }
-    const child = spawn(cmd, args, { ...opts });
+    const [program, ...rest] = [...(job && job.behind ? job.behind() : []), cmd, ...args];
+    const child = spawn(program, rest, { ...opts });
     if (job) job.child = child;
     // Decode via StringDecoder so a multibyte UTF-8 char split across two chunk
     // boundaries (accented names, UTF-8 paths in biber output) isn't mangled.
@@ -403,13 +484,24 @@ function run(cmd, args, opts, timeoutMs, job) {
       timedOut = true;
       killGroup(child);
     }, timeoutMs);
+    // killed for memory, it leaves programs of its own behind, which would hold on to theirs
+    if (job && job.behind) child.on('exit', () => killGroup(child));
     const done = () => { clearTimeout(timer); if (job && job.child === child) job.child = null; };
-    child.stdout.on('data', (d) => { out += decoder.write(d); });
-    child.stderr.on('data', (d) => { out += decoder.write(d); });
-    child.on('close', (code) => {
+    const take = (d) => {
+      if (out.length < MOST_OUTPUT) { out += decoder.write(d); return; }
+      if (timedOut) return;
+      timedOut = true;
+      if (job) job.isEndless = true;
+      killGroup(child);
+    };
+    child.stdout.on('data', take);
+    child.stderr.on('data', take);
+    child.on('close', (code, signal) => {
       done();
       out += decoder.end();
-      resolve({ code: timedOut || (job && job.stopped) ? -1 : code, out, timedOut });
+      const ours = timedOut || (job && job.stopped);
+      // killed, and not by this service: by the kernel, for memory
+      resolve({ code: ours ? -1 : code, out, timedOut, killed: signal === 'SIGKILL' && !ours });
     });
     child.on('error', (err) => {
       done();
@@ -445,7 +537,7 @@ function stopJobs(absDir) {
 }
 
 /** Folders of DATA_DIR that hold projects or copies of them, and how far below each one lies. */
-const PROJECT_DEPTH = { projects: [1], worktrees: [2], 'submission-work': [1], 'changes-work': [1, 2], 'template-previews': [1] };
+const PROJECT_DEPTH = { projects: [1], worktrees: [2], 'submission-work': [1], 'changes-work': [1, 2], 'template-previews': [1], 'accessible-work': [1] };
 
 /** DATA_DIR/<projectDir>, a directory strictly inside DATA_DIR; anything else is refused. */
 function projectRoot(projectDir) {
@@ -482,52 +574,145 @@ async function probeTexLive() {
   if (release) texlive.release = release;
 }
 
-// Bound concurrent latexmk runs so a burst can't OOM the container.
-let running = 0;
-const waiters = [];
-const MAX_CONCURRENT = Number(process.env.MAX_CONCURRENT_COMPILES || 2);
-/** Resolves true with a slot, or false when the job was stopped while it waited. */
-function acquire(job) {
-  if (running < MAX_CONCURRENT) { running++; return Promise.resolve(true); }
-  return new Promise((resolve) => {
-    const waiter = () => { job.leaveQueue = null; resolve(true); };
-    waiters.push(waiter);
-    job.leaveQueue = () => {
-      job.leaveQueue = null;
-      const i = waiters.indexOf(waiter);
-      if (i >= 0) { waiters.splice(i, 1); resolve(false); }
-    };
-  });
+/** Lets at most `limit` jobs in at a time, in the order they came. */
+class Queue {
+  constructor(limit) { Object.assign(this, { limit, running: 0, waiters: [] }); }
+
+  /** Resolves true when the job is in, or false when it was stopped, or `waitMs` were over, before that. */
+  enter(job, waitMs) {
+    if (this.running < this.limit) { this.running++; return Promise.resolve(true); }
+    return new Promise((resolve) => {
+      let late = null;
+      const done = (is) => { clearTimeout(late); job.leaveQueue = null; resolve(is); };
+      const waiter = () => done(true);
+      this.waiters.push(waiter);
+      job.leaveQueue = () => {
+        const i = this.waiters.indexOf(waiter);
+        if (i >= 0) this.waiters.splice(i, 1);
+        done(false);
+      };
+      if (waitMs) late = setTimeout(job.leaveQueue, waitMs);
+    });
+  }
+
+  /** A waiter takes the place over; only one nobody waits for is freed. */
+  leave() {
+    const next = this.waiters.shift();
+    if (next) next();
+    else this.running--;
+  }
 }
-/** A waiter takes the slot over; only a slot nobody waits for is freed. */
-function release() {
-  const next = waiters.shift();
-  if (next) next();
-  else running--;
+/** Bounds concurrent latexmk runs so a burst can't OOM the container. */
+const typesets = new Queue(Number(process.env.MAX_CONCURRENT_COMPILES || 2));
+/**
+ * A place beside those of the typesets, so that none waits for an accessible
+ * PDF. One: its writer may take 1.5 GB, and two do not fit a container of 2 GB.
+ */
+const accessibleRuns = new Queue(1);
+/**
+ * Every program of an accessible run gives way to the typesets: for the
+ * processor (nice), and when memory runs out the kernel ends it first (choom).
+ * No file it writes may take the disk space that has to stay free.
+ */
+const standBack = () => ['nice', '-n', '10', 'choom', '-n', '1000', '--', 'prlimit', `--fsize=${Math.max(access.room(DATA_DIR), 1024 * 1024)}`, '--'];
+/** With the run itself (ACCESSIBLE_TIMEOUT_MS) this has to stay below the server's limit for an answer. */
+const ACCESSIBLE_WAIT_MS = Number(process.env.ACCESSIBLE_WAIT_MS || 110_000);
+
+/** Node's fetch gives an answer up when nothing of it came for 300 s, whatever limit its caller set. */
+const ACCESSIBLE_ALIVE_MS = Number(process.env.ACCESSIBLE_ALIVE_MS || 60_000);
+/** Sends status 200 and a blank, which JSON may begin with, now and then until the answer is there. */
+async function keptAlive(res, answer) {
+  const timer = setInterval(() => {
+    if (!res.headersSent) res.writeHead(200, { 'content-type': 'application/json' });
+    res.write(' ');
+  }, ACCESSIBLE_ALIVE_MS);
+  try { return await answer; } finally { clearInterval(timer); }
+}
+
+/** Ends an accessible run nobody waits for any more: an app that was restarted, or gave up. */
+async function whileAsked(res, body, answer) {
+  const absDir = projectRoot(body.projectDir);
+  const gone = () => { if (!res.writableEnded) stopJobs(absDir); };
+  res.once('close', gone);
+  try { return await answer(); } finally { res.off('close', gone); }
 }
 
 /** What a typeset stopped before it ran reports. */
 const stoppedBeforeStart = () => ({ ok: false, stopped: true, timedOut: false, exitCode: -1, pdf: null, pdfFresh: false, synctex: null, synctexFresh: false, log: '', errors: [], durationMs: 0 });
 
-async function compile(body) {
-  const job = startJob(projectRoot(body.projectDir));
+/** Runs `work(job)` as a job of the project's. */
+async function asJob(projectDir, work) {
+  const job = startJob(projectRoot(projectDir));
+  try { return await work(job); } finally { endJob(job); }
+}
+
+/** Runs `work()` in a typeset slot; null when the job was stopped before it had one. */
+async function inSlot(job, work) {
+  if (!(await typesets.enter(job))) return null;
+  try { return await withRunDir(job, work); } finally { typesets.leave(); }
+}
+
+/** Runs `work()` with folders for its programs that go afterwards; null when the job is stopped. */
+async function withRunDir(job, work) {
   try {
-    if (!(await acquire(job))) return stoppedBeforeStart();
-    try {
-      if (job.stopped) return stoppedBeforeStart();
-      job.runDir = sandbox.openRun();
-      if (PAR_SHARED) {
-        try { job.parDir = parcache.open(PAR_SHARED, job.runDir || undefined); } catch (e) { job.parError = String(e && e.message || e); }
-      }
-      return await compileInner(body, job);
-    } finally {
-      parcache.close(job.parDir);
-      sandbox.closeRun(job.runDir);
-      release();
+    if (job.stopped) return null;
+    job.runDir = sandbox.openRun();
+    if (PAR_SHARED) {
+      try { job.parDir = parcache.open(PAR_SHARED, job.runDir || undefined); } catch (e) { job.parError = String(e && e.message || e); }
     }
+    return await work();
   } finally {
-    endJob(job);
+    parcache.close(job.parDir);
+    sandbox.closeRun(job.runDir);
   }
+}
+
+async function compile(body) {
+  return (await asJob(body.projectDir, (job) => inSlot(job, () => compileInner(body, job)))) || stoppedBeforeStart();
+}
+
+/** The accessible copy of a document's PDF (access/index.js), one at a time, beside the typesets. */
+async function accessible(request) {
+  const { projectDir, rootFile = 'main.tex', engine = 'pdf' } = request;
+  if (!['pdf', 'lualatex', 'xelatex'].includes(engine)) throw new Error('invalid engine');
+  const body = { projectDir, rootFile, engine, sourceDateEpoch: request.sourceDateEpoch, fixedClock: request.fixedClock === true, ephemeral: true, accessible: true };
+  // LuaLaTeX marks XeLaTeX documents too, and wants its font cache
+  const runs = engine === 'pdf' ? body : { ...body, engine: 'lualatex' };
+  const absDir = projectRoot(projectDir);
+  const badRoot = rootFileProblem(rootFile);
+  if (badRoot) throw new Error(badRoot);
+  const outOf = (dir) => path.join(dir, path.dirname(rootFile), OUT_SUBDIR);
+  const home = request.fontsOf === undefined ? null : projectRoot(request.fontsOf);
+  /** Carries the font cache to this copy and back; not through a link. */
+  const carry = (from, to) => { if (home && fs.existsSync(home) && !linkOutOfProject(home) && !linkOutOfProject(absDir)) sandbox.carryFonts(outOf(from), outOf(to)); };
+  const stopped = { ok: false, reason: 'stopped', error: null, pdf: null, web: null };
+  const make = (job) => withRunDir(job, () => access.accessible({
+    absDir,
+    rootFile,
+    engine,
+    web: request.web === true,
+    typeset: (timeoutMs) => compileInner(body, job, Date.now() + timeoutMs),
+    run: async (cmd, args, { cwd, env, read = [], write, timeoutMs }) => {
+      const outAbs = path.join(absDir, path.dirname(rootFile), OUT_SUBDIR);
+      const opts = { cwd, detached: true, env: { ...typesetEnv(runs, job, absDir, outAbs, topfolder.runDir(outAbs, path.basename(rootFile).replace(/\.tex$/i, ''), path.dirname(rootFile)) !== path.dirname(rootFile)), ...env } };
+      const done = await run(...sandbox.command(cmd, args, { read, write: [...write, ...(job.runDir ? [job.runDir] : [])] }), opts, Math.max(timeoutMs, 1000), job);
+      // what it left is read by this service next, unconfined
+      const linked = linkOutOfProject(absDir);
+      if (linked) throw new Error(outsideLink(linked));
+      return done;
+    },
+    stopped: () => job.stopped,
+  }));
+  return asJob(projectDir, async (job) => {
+    if (!(await accessibleRuns.enter(job, ACCESSIBLE_WAIT_MS))) {
+      return job.stopped ? stopped : { ok: false, reason: 'busy', error: 'Other accessible PDFs are being made here. Try again in a few minutes.', pdf: null, web: null };
+    }
+    try {
+      if (['nice', 'choom', 'prlimit'].every(access.find)) job.behind = standBack;
+      carry(home, absDir);
+      try { return (await make(job)) || stopped; } finally { carry(absDir, home); }
+    } finally { accessibleRuns.leave(); }
+  });
 }
 
 /**
@@ -576,6 +761,12 @@ function invalidRootFile(rootFile) {
  * have those read instead, and every citation could be undefined. So the
  * output folder goes first when it holds such a file and the project does too.
  *
+ * A paper may bring its references as main.bbl, read with \input{main.bbl}, and
+ * name no database. latexmk takes any .bbl that is read for BibTeX's, and
+ * BibTeX, with no \bibdata in the .aux file, fails and leaves an empty one in
+ * the output folder, which TeX then finds first. So a .bbl whose .aux file
+ * names no database is the paper's own: a source file like any other.
+ *
  * run_bibtex goes into the output folder, and a name that begins with ./ or
  * ../ is looked up from there and never along the search path. When such a
  * .bib or .bst is there as seen from the main document, BibTeX stays in that
@@ -583,16 +774,22 @@ function invalidRootFile(rootFile) {
  * output folder. openout_any=p refuses every name in a hidden folder; BibTeX
  * writes only the .bbl and .blg beside the .aux file latexmk names, so that one
  * run goes without it.
+ *
+ * path_fudge puts the folder TeX runs in first, and biber looks there before
+ * any search path. A document that runs in the project's top folder has its
+ * own folder before that (topfolder.js). A main.bbl there is still the one
+ * BibTeX makes anew: latexmk asks for it by its name alone.
  */
 const LATEXMK_ARGV = [
   'no warnings "redefine";',
   'for my $s (qw(Run kpsewhich parse_aux1 parse_quotes)) { die "Aldine: this latexmk has no $s routine\\n" unless defined &{"main::$s"}; }',
   'my $aldine_run = \\&Run;',
-  '*Run = sub { my $c = $_[0]; return $aldine_run->(@_) if $c =~ /^\\s*(?:internal|NONE)\\b/; return (0, 1) if $c =~ /^\\s*start\\b/; $c =~ s/^\\s*nostart\\s+//; my @a = parse_quotes($c); return (0, 1) unless @a; return (0, system { $a[0] } @a); };',
+  '*Run = sub { my $c = $_[0]; return $aldine_run->(@_) if $c =~ /^\\s*(?:internal|NONE)\\b/; return (0, 1) if $c =~ /^\\s*start\\b/; $c =~ s/^\\s*nostart\\s+//; my @a = parse_quotes($c); return (0, 1) unless @a; splice(@a, 1, 0, "--input-directory=$ENV{ALDINE_OWN_FOLDER}") if $a[0] eq "biber" && defined $ENV{ALDINE_OWN_FOLDER}; return (0, system { $a[0] } @a); };',
   '*kpsewhich = sub { my @a = grep { !/^-/ || /^-format=[\\w .-]+$/ } @_; return () unless grep { !/^-/ } @a; open(my $fh, "-|", "kpsewhich", @a) or return (); my @f; while (my $l = <$fh>) { $l =~ s/\\r?\\n$//; push @f, $l; } close $fh; return @f; };',
   'my $aldine_aux = \\&parse_aux1;',
   '*parse_aux1 = sub { if ($_[0] =~ /[|<>&]|^\\s|\\s$/) { warn "Aldine: not reading aux file \'$_[0]\'\\n"; return 0; } return $aldine_aux->(@_); };',
-  'if (defined &path_fudge) { my $aldine_fudge = \\&path_fudge; *path_fudge = sub { my @r = $aldine_fudge->(@_); if (opendir(my $d, $aux_dir)) { $ENV{BIBINPUTS} = ".:$ENV{BIBINPUTS}" if grep { /(?:-blx|Notes)\\.bib$|^acs-.*\\.bib$/ && -e "./$_" } readdir $d; closedir $d; } return @r; }; }',
+  'if (defined &path_fudge) { my $aldine_fudge = \\&path_fudge; *path_fudge = sub { my @r = $aldine_fudge->(@_); if (opendir(my $d, $aux_dir)) { $ENV{BIBINPUTS} = ".:$ENV{BIBINPUTS}" if grep { /(?:-blx|Notes)\\.bib$|^acs-.*\\.bib$/ && -e "./$_" } readdir $d; closedir $d; } if (defined $ENV{ALDINE_OWN_FOLDER}) { my $own = rel2abs($ENV{ALDINE_OWN_FOLDER}); $ENV{$_} = "$own:$ENV{$_}" for @_; } return @r; }; }',
+  'if (defined $ENV{ALDINE_OWN_FOLDER} && defined &uniqs) { my $aldine_uniqs = \\&uniqs; *uniqs = sub { my %seen; return grep { !$seen{$_}++ } map { m{^(?:\\./)?\\Q$ENV{ALDINE_OWN_FOLDER}\\E/([^/]+\\.bbl)$} ? $1 : $_ } $aldine_uniqs->(@_); }; }',
   'if (defined &run_bibtex && defined &path_fudge) { my $aldine_bibtex = \\&run_bibtex; *run_bibtex = sub {',
   'my ($dir) = $$Psource =~ m{^(.*/)}s; return $aldine_bibtex->(@_) unless $dir;',
   'my ($there, $made, %seen) = (0, 0); my @aux = ($$Psource);',
@@ -602,6 +799,11 @@ const LATEXMK_ARGV = [
   'return $aldine_bibtex->(@_) if $made || !$there;',
   'local $bibtex_fudge = 0; local %ENV = %ENV; my $abs = rel2abs($dir); path_fudge("BIBINPUTS", "BSTINPUTS");',
   '$ENV{BIBINPUTS} =~ s/^\\.:/$abs:/; $ENV{BSTINPUTS} =~ s/^([^:]*:)/$1$abs:/; $ENV{openout_any} = "a"; return $aldine_bibtex->(@_); }; }',
+  'if (defined &test_gen_file && defined &rdb_remove_rule) { my $aldine_gen = \\&test_gen_file; *test_gen_file = sub {',
+  'my $new = $aldine_gen->(@_); return $new unless $new && $_[0] =~ /^(.*)\\.aux$/s; my $base = $1; my ($dir) = $base =~ m{^(.*/)}s; $dir = "" unless defined $dir;',
+  'my @aux = ($_[0]); my %seen; while (@aux) { my $f = shift @aux; next if $seen{$f}++; open(my $fh, "<", $f) or next;',
+  'while (my $l = <$fh>) { return $new if $l =~ /^\\\\bibdata\\{/; push @aux, "$dir$1" if $l =~ /^\\\\\\@input\\{(.*)\\}/; } close $fh; }',
+  'rdb_remove_rule("bibtex $base"); return 0; }; }',
 ].join(' ');
 
 /**
@@ -674,7 +876,7 @@ async function cleanOutput(absDir, rootDir, only, keep = []) {
   const longer = names.filter((n) => n.endsWith('.log') && n.startsWith(`${only}.`) && n !== `${only}.log`).map((n) => n.slice(0, -'log'.length));
   for (const name of names) {
     const own = name.startsWith(`${only}.`) && !longer.some((l) => name.startsWith(l));
-    if (own || name === draftMarkOf(only)) fs.rmSync(path.join(outAbs, name), { recursive: true, force: true });
+    if (own || name === draftMarkOf(only) || name === topfolder.markOf(only)) fs.rmSync(path.join(outAbs, name), { recursive: true, force: true });
   }
   let fmt;
   try { fmt = fs.lstatSync(path.join(outAbs, 'fmt')); } catch { return; }
@@ -791,7 +993,27 @@ const draftMarkOf = (base) => `.${base}.draft`;
 
 const outsideLink = (link) => `Cannot typeset: ${link} is a symbolic link to a path outside the project. Delete it from the project's repository and pull, then typeset again.`;
 
-async function compileInner(body, job) {
+/** The environment of the programs that typeset `body`'s document. */
+function typesetEnv(body, job, absDir, outAbs, fromTop) {
+  const home = path.dirname(body.rootFile || 'main.tex');
+  let env = { ...process.env, ...sandbox.runEnv(job.runDir), ...sandbox.texmfVar(outAbs, body.engine === 'lualatex'), ...(fromTop ? topfolder.env(home) : {}), max_print_line: '10000' };
+  if (body.accessible === true) env = access.settingsFirst(env, fromTop ? '.' : home, home);
+  env.ALDINE_PROJECT_DIR = absDir; // latexminted.sh
+  if (job.parDir) env.PAR_GLOBAL_TEMP = job.parDir;
+  // whatever the service itself was started with: only the request decides the epoch
+  delete env.SOURCE_DATE_EPOCH;
+  delete env.FORCE_SOURCE_DATE;
+  // XeTeX writes the minute of the typeset into the PDF, unless told to take this clock too
+  if (body.fixedClock === true) env.FORCE_SOURCE_DATE = '1';
+  // the dates and /ID pdfTeX and XeTeX write: an unchanged project gives the same PDF (FORCE_SOURCE_DATE
+  // stays unset, so \today and \time are the typeset's own). LuaTeX takes \year, \today and \time
+  // from SOURCE_DATE_EPOCH whatever FORCE_SOURCE_DATE says, so it does not get it.
+  // fixedClock: a throwaway copy that is only compared with another one, whose dates nobody reads.
+  if ((body.engine !== 'lualatex' || body.fixedClock === true) && Number.isInteger(body.sourceDateEpoch) && body.sourceDateEpoch > 0 && body.sourceDateEpoch < 2 ** 33) env.SOURCE_DATE_EPOCH = String(body.sourceDateEpoch);
+  return env;
+}
+
+async function compileInner(body, job, until = Infinity) {
   const { projectDir, rootFile = 'main.tex', engine = 'pdf', haltOnError = false, draft = false } = body;
   const ephemeral = body.ephemeral === true;
   const absDir = projectRoot(projectDir);
@@ -805,7 +1027,8 @@ async function compileInner(body, job) {
   // Root file may live in a subdirectory (e.g. paper/main.tex). -cd makes latexmk
   // chdir into that dir first, so \input{chapters/…}, \includegraphics, and bib
   // resolve relative to the main file — exactly like a local/Overleaf build. The
-  // output dir is then relative to that subdir too.
+  // output dir is then relative to that subdir too. A document whose paths count
+  // from the project's top folder runs there instead (topfolder.js).
   const rootDir = path.dirname(rootFile); // '.' when the root is top-level
   // Case-insensitive: the root picker accepts MAIN.TEX, and latexmk writes
   // MAIN.pdf for it; stripping only ".tex" would look for MAIN.TEX.pdf.
@@ -848,8 +1071,8 @@ async function compileInner(body, job) {
     // no -no-shell-escape: the image sets texmf shell_escape=p (restricted),
     // so only whitelisted programs (epstopdf, kpsewhich, bibtex, …) run.
     '-synctex=1',
-    '-cd', // chdir to the root file's directory before compiling
-    `-outdir=${OUT_SUBDIR}`,
+    ...(fromTop ? [] : ['-cd']), // chdir to the root file's directory before compiling
+    `-outdir=${fromTop ? path.join(rootDir, OUT_SUBDIR) : OUT_SUBDIR}`,
     ...(withFormat ? pre.args : []),
     `./${rootFile}`, // never bare: a name starting with "-" must stay a file, not an option
   ];
@@ -857,31 +1080,32 @@ async function compileInner(body, job) {
   const pdfPath = path.join(outAbs, `${base}.pdf`);
   const logPath = path.join(outAbs, `${base}.log`);
   const fdbPath = path.join(outAbs, `${base}.fdb_latexmk`);
-  const readLog = (fallback) => { try { return fs.readFileSync(logPath, 'utf8'); } catch { return fallback; } };
+  const readLog = (fallback) => { try { return readEnds(logPath); } catch { return fallback; } };
 
   // First pass without -g: latexmk skips work that is already up to date, so an
   // unchanged document "recompiles" in ~a second instead of a full rebuild.
-  const pre = await preamble.prepare({ projectRoot: absDir, cwd: path.join(absDir, rootDir), outAbs, base, rootPath: path.join(absDir, rootFile), engine });
+  let fromTop = topfolder.runDir(outAbs, base, rootDir) !== rootDir;
+  if (topfolder.wasCut(outAbs, base) || (fromTop && !topfolder.holds(outAbs, base, absDir))) {
+    fromTop = false;
+    topfolder.turnOff(outAbs, base);
+    fs.rmSync(fdbPath, { force: true }); // its names count from the other folder
+  }
+  const cwd = () => path.join(absDir, fromTop ? '.' : rootDir);
+  const prepare = () => preamble.prepare({ projectRoot: absDir, cwd: cwd(), outAbs, base, rootPath: path.join(absDir, rootFile), engine, env: fromTop ? topfolder.env(rootDir) : {} });
+  let pre = await prepare();
   let usingFormat = pre.use;
-  // the dates and /ID pdfTeX and XeTeX write: an unchanged project gives the same PDF (FORCE_SOURCE_DATE
-  // stays unset, so \today and \time are the typeset's own). LuaTeX takes \year, \today and \time
-  // from SOURCE_DATE_EPOCH whatever FORCE_SOURCE_DATE says, so it does not get it.
-  // fixedClock: a throwaway copy that is only compared with another one, whose dates nobody reads.
-  const epoch = (engine !== 'lualatex' || body.fixedClock === true) && Number.isInteger(body.sourceDateEpoch) && body.sourceDateEpoch > 0 && body.sourceDateEpoch < 2 ** 33 ? { SOURCE_DATE_EPOCH: String(body.sourceDateEpoch) } : {};
-  const texmfVar = sandbox.texmfVar(outAbs, engine === 'lualatex');
   // The runs of one request share one time limit, or together they outlast the
   // proxy in front; what is left suffices for a document that did not change.
-  const timeoutMs = body.spentMs > 0 ? Math.min(TIMEOUT_MS, Math.max(TIMEOUT_MS - body.spentMs, 15_000)) : TIMEOUT_MS;
-  const latexmk = (force) => run(...sandbox.command('latexmk', mkArgs(force), { write: [absDir, ...(job.runDir ? [job.runDir] : [])] }), runOpts, timeoutMs, job);
+  // A run that gives way to the others has until its own end: with what they leave of the processor it is slow.
+  const timeoutMs = job.behind ? Infinity : body.spentMs > 0 ? Math.min(TIMEOUT_MS, Math.max(TIMEOUT_MS - body.spentMs, 15_000)) : TIMEOUT_MS;
+  // A run in the top folder and one after an outdated .bbl come on top of the
+  // ordinary one, so from there on each gets what is left of the one limit, or
+  // enough for a last look.
+  let sharedSince = null;
+  const limitMs = () => Math.max(1000, Math.min(until - Date.now(), sharedSince === null ? timeoutMs : Math.max(timeoutMs - (Date.now() - sharedSince), Math.min(15_000, timeoutMs / 8))));
+  const latexmk = (force) => run(...sandbox.command('latexmk', mkArgs(force), { read: body.accessible === true ? [access.SETTINGS] : [], write: [absDir, ...(job.runDir ? [job.runDir] : [])] }), runOpts, limitMs(), job);
   const optsFor = (withFormat) => {
-    const env = { ...process.env, ...sandbox.runEnv(job.runDir), ...texmfVar, max_print_line: '10000', ...(withFormat ? pre.env : {}) };
-    if (job.parDir) env.PAR_GLOBAL_TEMP = job.parDir;
-    // whatever the service itself was started with: only the request decides the epoch
-    delete env.SOURCE_DATE_EPOCH;
-    delete env.FORCE_SOURCE_DATE;
-    // XeTeX writes the minute of the typeset into the PDF, unless told to take this clock too
-    if (body.fixedClock === true) env.FORCE_SOURCE_DATE = '1';
-    Object.assign(env, epoch);
+    const env = { ...typesetEnv(body, job, absDir, outAbs, fromTop), ...(withFormat ? pre.env : {}) };
     return { cwd: absDir, detached: true, env };
   };
   let runOpts = optsFor(usingFormat);
@@ -899,8 +1123,30 @@ async function compileInner(body, job) {
   // The previous run's thumbnail render reads the PDF this run rewrites.
   await thumbnail.cancel(outAbs, base);
   const t0 = Date.now();
-  if (!usingFormat) record.forgetFormat(fdbPath, { cwd: path.join(absDir, rootDir), fmtDir: pre.fmtDir });
+  if (!usingFormat) record.forgetFormat(fdbPath, { cwd: cwd(), fmtDir: pre.fmtDir });
   let { code, out, timedOut } = await latexmk(afterDraft);
+  // latexmk repeats a known failure without running TeX, and leaves the PDF as it was; an accessible copy needs one of this run
+  if (body.accessible === true && code !== 0 && !timedOut && !job.stopped && fs.existsSync(pdfPath) && fs.statSync(pdfPath).mtimeMs < freshSince) ({ code, out, timedOut } = await latexmk(true));
+  if (rootDir !== '.' && !fromTop && !timedOut && !job.stopped) {
+    const { names, signs } = topfolder.wanted(absDir, topfolder.missing(outAbs, base, out));
+    const runIn = async (top) => {
+      fromTop = top;
+      pre = await prepare();
+      usingFormat = pre.use;
+      runOpts = optsFor(usingFormat);
+      fs.rmSync(fdbPath, { force: true });
+      ({ code, out, timedOut } = await latexmk(true));
+    };
+    if (names.length && !topfolder.tried(outAbs, base, names)) {
+      sharedSince = t0;
+      topfolder.noteTrying(outAbs, base);
+      await runIn(true);
+      if (timedOut || job.stopped) { /* cut short: whether it helps is not known, and the next typeset starts as an ordinary one */ } else if (topfolder.worse(absDir, rootDir, names, topfolder.missing(outAbs, base))) {
+        topfolder.noteTried(outAbs, base, names);
+        await runIn(false);
+      } else topfolder.turnOn(outAbs, base, signs);
+    }
+  }
   // \include{chapters/one} writes chapters/one.aux in the output folder, which
   // needs that folder there. latexmk before 4.88 makes it only when the log says
   // so with a leading `! `, which -file-line-error replaces with the place. A
@@ -912,7 +1158,7 @@ async function compileInner(body, job) {
     const lacks = [...`${out}\n${readLog('')}`.matchAll(/: I can't write on file `"?([^`'"\n]+)\/[^/`'"\n]*\.aux"?'/g)].map((m) => path.join(outAbs, m[1])).filter((d) => d.startsWith(outAbs + path.sep));
     if (lacks.length) {
       let others = [];
-      try { others = texFolders(path.join(absDir, rootDir)); } catch { /* the ones TeX named are enough to go on */ }
+      try { others = texFolders(cwd()); } catch { /* the ones TeX named are enough to go on */ }
       for (const d of new Set([...lacks, ...others.map((f) => path.join(outAbs, f))])) {
         try { fs.mkdirSync(d, { recursive: true }); } catch { /* TeX names what it cannot write */ }
       }
@@ -942,9 +1188,19 @@ async function compileInner(body, job) {
     try { bibLog = fs.readFileSync(path.join(outAbs, `${base}.blg`), 'utf8'); } catch { /* bibtex has not run */ }
     const names = missingBibFiles(out, bibLog);
     if (names.length) {
-      const found = await run(...sandbox.command('kpsewhich', names, { write: [absDir, ...(job.runDir ? [job.runDir] : [])] }), { ...runOpts, cwd: path.join(absDir, rootDir) }, 10_000, job);
+      const found = await run(...sandbox.command('kpsewhich', names, { write: [absDir, ...(job.runDir ? [job.runDir] : [])] }), { ...runOpts, cwd: cwd() }, 10_000, job);
       if (found.out.split('\n').some((l) => /\.(bib|bst)$/i.test(l.trim())) && !job.stopped) ({ code, out, timedOut } = await latexmk(true));
     }
+  }
+  // A main.bbl in the output folder is found before the paper's own. BibTeX made
+  // it from a .bib that is gone, or that the paper no longer names: then the
+  // paper's own counts, as in a folder where nothing was typeset yet.
+  const madeBbl = path.join(outAbs, `${base}.bbl`);
+  if (!timedOut && !job.stopped && fs.existsSync(madeBbl) && bblIsStale(outAbs, base, path.join(absDir, rootDir))) {
+    fs.rmSync(madeBbl, { force: true });
+    fs.rmSync(fdbPath, { force: true });
+    sharedSince = t0;
+    ({ code, out, timedOut } = await latexmk(true));
   }
   // Stale-aux recovery: if the package set changed (e.g. dropping biblatex, or
   // switching to a branch with another preamble), leftover .aux/.bcf artifacts
@@ -988,7 +1244,7 @@ async function compileInner(body, job) {
   // itself cannot make a link; a pull that landed meanwhile can.
   const linked = linkOutOfProject(absDir);
   if (linked) throw new Error(outsideLink(linked));
-  record.forgetChanged(fdbPath, { cwd: path.join(absDir, rootDir), projectRoot: absDir, outAbs, since: freshSince });
+  record.forgetChanged(fdbPath, { cwd: cwd(), projectRoot: absDir, outAbs, since: freshSince });
   let log = readLog(out);
   // A previous run's outputs stay on disk when this run fails, so existence
   // alone says nothing about which run wrote them. "Fresh" = written by this
@@ -997,6 +1253,7 @@ async function compileInner(body, job) {
   const isFresh = (f) => { try { return fs.statSync(f).mtimeMs >= freshSince; } catch { return false; } };
   // Stopped before TeX wrote a line: the log on disk is the previous run's.
   if (job.stopped && !isFresh(logPath)) log = out;
+  cutLog(logPath);
   const bibLogPath = path.join(outAbs, `${base}.blg`);
   const errors = parseLog(log);
   // This run's .blg, or an older one that latexmk still holds against the
@@ -1012,19 +1269,19 @@ async function compileInner(body, job) {
   if (documentBodyReached(log) && (isFresh(bibLogPath) || bibRuleFailed)) {
     try { errors.push(...parseBibLog(fs.readFileSync(bibLogPath, 'utf8'))); } catch { /* unreadable is not an error */ }
   }
-  // -file-line-error paths are relative to the compile dir (the root file's
-  // dir, thanks to -cd) — reduce in-project ones to project-relative paths so
+  // -file-line-error paths are relative to the compile dir (mostly the root
+  // file's dir, thanks to -cd) — reduce in-project ones to project-relative paths so
   // the editor's error links and the AI-fix prompt name files the way the rest
   // of the app does. Installed .sty/.cls files stay as reported.
   for (const e of errors) {
     for (const key of ['ended', 'read']) {
       if (e[key] === undefined) continue;
-      const abs = path.resolve(absDir, rootDir, e[key]);
+      const abs = path.resolve(cwd(), e[key]);
       if (abs.startsWith(absDir + path.sep) && !abs.split(path.sep).includes(OUT_SUBDIR)) e[key] = path.relative(absDir, abs);
       else delete e[key];
     }
     if (typeof e.file !== 'string' || !e.file) continue;
-    const abs = path.resolve(absDir, rootDir, e.file);
+    const abs = path.resolve(cwd(), e.file);
     if (abs === absDir || abs.startsWith(absDir + path.sep)) e.file = path.relative(absDir, abs);
     // An error inside a generated file (the .bbl bibtex just wrote, an .aux)
     // has a real line number in a file the user cannot open or fix. Say which
@@ -1046,7 +1303,8 @@ async function compileInner(body, job) {
     return true;
   });
   errors.length = 0;
-  errors.push(...deduped);
+  for (const e of deduped) errors.push(e);
+  if (job.isEndless) errors.push({ type: 'error', line: null, message: 'Typesetting was stopped: TeX repeated its messages without end. The first problem in this list is mostly the reason.' });
   // A draft that stopped at its one pass exits non-zero with "Maximum runs"
   // although TeX itself succeeded; that is the draft working, not an error.
   const draftCapped = draft && /Maximum runs of \S+ reached/i.test(out) && !errors.some((e) => e.type === 'error');
@@ -1054,7 +1312,7 @@ async function compileInner(body, job) {
   // A stop that came as the run finished cost nothing; the run stands.
   const stopped = job.stopped && !ok;
   // latexmk's word for a changed .bib or citation that the draft leaves alone
-  const bibVetoed = /^Latexmk: Veto of running of '(?:bibtex|biber)/m.test(out) && record.bibsPresent(fdbPath, path.join(absDir, rootDir));
+  const bibVetoed = /^Latexmk: Veto of running of '(?:bibtex|biber)/m.test(out) && record.bibsPresent(fdbPath, cwd());
   const needsFullRun = draft && ok && (draftCapped || bibVetoed || (isFresh(logPath) && DRAFT_RERUN_HINT.test(log)));
   if (needsFullRun) fs.writeFileSync(draftMark, '');
   else if (!draft && ok) fs.rmSync(draftMark, { force: true });
@@ -1091,6 +1349,8 @@ async function compileInner(body, job) {
   return {
     ok,
     timedOut,
+    // ended because it repeated its messages without end
+    ...(job.isEndless ? { isEndless: true } : {}),
     ...(stopped ? { stopped: true } : {}),
     exitCode: code,
     // paths relative to the project dir; the app server serves them
@@ -1109,6 +1369,7 @@ async function compileInner(body, job) {
     limitMs: TIMEOUT_MS,
     preambleCache,
     ...(draft ? { draft: true, needsFullRun } : {}),
+    ...(topfolder.runDir(outAbs, base, rootDir) !== rootDir ? { fromTop: true } : {}), // paths in the source count from the project's top folder
   };
 }
 
@@ -1154,17 +1415,23 @@ async function synctex(body) {
   const rootDir = path.dirname(rootFile);
   const base = path.basename(rootFile).replace(/\.tex$/i, '');
   const pdf = path.join(rootDir, OUT_SUBDIR, `${base}.pdf`);
-  let args;
+  const compileDir = path.join(absDir, topfolder.runDir(path.join(absDir, rootDir, OUT_SUBDIR), base, rootDir));
+  const lookups = [];
   if (direction === 'forward') {
     // synctex records inputs as TeX opened them — relative to the compile dir
-    // (the root file's dir, thanks to latexmk -cd) — while the client names
+    // (mostly the root file's dir, thanks to latexmk -cd) — while the client names
     // files project-relative. The inverse direction undoes this below; mirror it.
-    const input = path.relative(rootDir, body.file || rootFile) || path.basename(rootFile);
-    args = ['view', '-i', `${line}:${column}:${input}`, '-o', pdf];
+    const input = path.relative(compileDir, path.join(absDir, body.file || rootFile)) || path.basename(rootFile);
+    // one above that dir, or found along the search path, it knows by its whole path only
+    for (const i of [...(input.startsWith('../') ? [] : [input]), `${compileDir}/${input}`]) lookups.push(['view', '-i', `${line}:${column}:${i}`, '-o', pdf]);
   } else {
-    args = ['edit', '-o', `${page}:${x}:${y}:${pdf}`];
+    lookups.push(['edit', '-o', `${page}:${x}:${y}:${pdf}`]);
   }
-  const { out } = await run(...sandbox.command('synctex', args, { read: [absDir] }), { cwd: absDir, detached: true }, 10_000);
+  let out = '';
+  for (const args of lookups) {
+    ({ out } = await run(...sandbox.command('synctex', args, { read: [absDir] }), { cwd: absDir, detached: true }, 10_000));
+    if (/^Page:/m.test(out)) break;
+  }
   // parse "Page:1" / "x:..." / "Input:..." / "Line:..." records
   const records = [];
   let cur = null;
@@ -1180,7 +1447,6 @@ async function synctex(body) {
   // file's dir). The un-normalized "/./" defeats suffix matching against
   // project paths, so reduce every in-project input to a clean project-relative
   // path; files outside the project (installed .sty/.cls) stay absolute.
-  const compileDir = path.join(absDir, rootDir);
   for (const r of records) {
     if (typeof r.input !== 'string' || !r.input) continue;
     const abs = path.resolve(compileDir, r.input);
@@ -1258,7 +1524,7 @@ function liveRequest(url, body, res) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/health') return json(res, 200, { ok: true, texlive, thumbnails: thumbnail.rendererName(), latexindent: formatter.info(), pdfCheck: await pdfcheck.info(), biber, sandbox: sandbox.status(), live: live.status() });
+  if (req.method === 'GET' && req.url === '/health') return json(res, 200, { ok: true, texlive, thumbnails: thumbnail.rendererName(), latexindent: formatter.info(), pdfCheck: await pdfcheck.info(), biber, sandbox: sandbox.status(), live: live.status(), accessible: access.info() });
   if (req.method === 'GET' && (req.url === '/catalog' || req.url.startsWith('/catalog?'))) {
     return getCatalog().then((c) => json(res, 200, c), (err) => json(res, 500, { ok: false, error: String(err && err.message || err) }));
   }
@@ -1334,7 +1600,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (req.method === 'POST' && (req.url === '/compile' || req.url === '/synctex' || req.url === '/stop')) {
+  if (req.method === 'POST' && ['/compile', '/synctex', '/stop', '/accessible'].includes(req.url)) {
     // The app sends a handful of short fields; a body past this is no request of its.
     let raw = '';
     let over = false;
@@ -1344,6 +1610,7 @@ const server = http.createServer(async (req, res) => {
       try {
         const body = JSON.parse(raw || '{}');
         const result = req.url === '/compile' ? await compile(body).then((r) => { if (body.ephemeral !== true) live.find(projectRoot(body.projectDir), body.rootFile ?? 'main.tex')?.compiled(); return r; })
+          : req.url === '/accessible' ? await whileAsked(res, body, () => keptAlive(res, accessible(body)))
           : req.url === '/stop' ? { ok: true, stopped: stopJobs(projectRoot(body.projectDir)) }
           : await synctex(body);
         json(res, 200, result);

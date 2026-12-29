@@ -1,0 +1,15 @@
+Sect
+  Caption: Table 1: Times.
+  Table
+    TR
+      TH: Stage
+      TH: Time (min)
+      TH: Count
+    TR
+      TH: Grinding by stones
+      TD: 0.29
+      TD: 1.00
+    TR
+      TH: Sifting
+      TD: 10.96
+      TD: 10.24

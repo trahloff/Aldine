@@ -197,6 +197,43 @@ test.describe('live pages', () => {
     await expect(page.getByTestId('pdf-text').filter({ hasText: 'typed far down in the text' })).toHaveCount(1);
   });
 
+  test('a minted listing has its colours while it is typed in, also before any typeset had it', async ({ page, request }) => {
+    const listing = '\\begin{minted}{python}\ndef double(x):  # twice\n    return 2 * x\n\\end{minted}\n';
+    const source = (code: string) => `\\documentclass{article}\n\\usepackage{minted}\n\\begin{document}\nHere it is. ${mark(1)}\n\n${code}\nThe end.\n\\end{document}\n`;
+    const write = (content: string) => request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path: 'main.tex', content } });
+    await write(source(listing));
+    const { errors = [] } = await (await request.post(`/api/projects/${id}/compile`, { data: { branch: 'main' } })).json() as { errors?: { message: string }[] };
+    test.skip(errors.some((e) => /not installed|minted\.sty/.test(e.message)), 'this compiler has no minted');
+    await write(source(''));
+    await openLive(page);
+
+    /** Pixels of a colour of their own on the first page; its text is black on white. */
+    const coloured = () => page.locator('canvas.pdf-page[data-page="1"]').evaluate((el) => {
+      const c = el as HTMLCanvasElement;
+      const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) if (Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) > 60) n++;
+      return n;
+    });
+    const text = page.locator('.pdf-page-wrap', { has: page.locator('canvas[data-page="1"]') }).getByTestId('pdf-text');
+    expect(await coloured()).toBe(0);
+    const run = await page.getByTestId('preview').getAttribute('data-pdf');
+    await caretAfter(page, mark(1));
+    await page.locator('.cm-content').evaluate((el, t) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', t);
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, `\n\n${listing}`);
+    await expect(text).toContainText('def double', { timeout: 30_000 });
+    await expect.poll(coloured).toBeGreaterThan(50);
+    await caretAfter(page, '# twice');
+    await page.keyboard.type('andagain', { delay: 120 });
+    await expect(text).toContainText('twiceandagain');
+    expect(await coloured()).toBeGreaterThan(50);
+    expect(await page.getByTestId('preview').getAttribute('data-pdf')).toBe(run);
+    report('a listing', await samples(page));
+  });
+
   test('it is off until the command palette turns it on', async ({ page }) => {
     const sockets: string[] = [];
     page.on('websocket', (ws) => { sockets.push(ws.url()); });

@@ -1,0 +1,16 @@
+H1: Ferries by hand
+P: Otto Oar
+H2: 1 How to row
+H3: Before.
+P: Have a boat.
+H3: Untie.
+P: cd <boat>
+  Code: cd <boat>
+P: ./untie # finds the knot
+  Code: ./untie # finds the knot
+P: The boat floats, and so do 1, 2, ..., n. The mark is SHA256(n) ∥ diffn.
+  Formula alt=1 comma 2 comma dot dot dot comma n
+  Formula alt=SHA 256 open paren n close paren double vertical bar diff sub n
+H3: Row.
+P: row --slowly
+  Code: row --slowly

@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{xcolor,soul}
+\usepackage[normalem]{ulem}
+\setulcolor{red}
+\newcommand{\warm}[1]{\textcolor{black}{\sethlcolor{orange}\hl{#1}}}
+\newcommand{\dotline}{\bgroup\markoverwith{\textcolor{blue}{\rule[-0.5ex]{2pt}{0.4pt}}}\ULon}
+\begin{document}
+\section{Words on a coloured ground}
+The miller marks \hl{all that is new in the yard} with yellow, \warm{all that is hot} with orange, and \ul{what is late} with a red line below.
+
+A line of his own is \dotline{blue under every word} of a name.
+
+The day is \textcolor{red}{\rule{6pt}{6pt}} red and the night \textcolor{blue}{\rule{6pt}{6pt}} blue.
+\end{document}

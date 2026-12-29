@@ -1,0 +1,13 @@
+H1: Names in formulas
+P: Otto Oar
+P: K = {full_name, date_of_birth} and f(minimum_keys) and top_p.
+  Formula alt=capital K equals open brace full_name comma date_of_birth close brace
+  Formula alt=f open paren minimum_keys close paren
+  Formula alt=top_p
+P: posr = posp and abcr.
+  Formula alt=pos sub r equals pos sub p
+  Formula alt=a b c sub r
+P: k = 1/2/3 and δ = +2/ − 2 and a/b.
+  Formula alt=k equals 1 slash 2 slash 3
+  Formula alt=delta equals plus 2 slash minus 2
+  Formula alt=a over b

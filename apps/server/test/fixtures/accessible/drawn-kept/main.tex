@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage{amsmath,tikz}
+\newsavebox{\kept}\savebox{\kept}{\begin{tikzpicture}\draw (0,-.2) rectangle (.4,.2);\end{tikzpicture}}
+\newsavebox{\inner}\savebox{\inner}{$\vcenter{\hbox{\tikz{\draw (0,0)--(.6,0);}}}$}
+\title{Drawings kept in boxes}\author{Ada Example}
+\begin{document}\maketitle
+A kept one in a cell, $a+\begin{gathered}\usebox{\kept}\end{gathered}=b$, and by itself, \usebox{\kept}.
+\begin{align} a&=\usebox{\kept}\\ b&=\begin{gathered}\usebox{\kept}\end{gathered}\end{align}
+One kept in a formula, $a+\usebox{\inner}=c$.
+\end{document}

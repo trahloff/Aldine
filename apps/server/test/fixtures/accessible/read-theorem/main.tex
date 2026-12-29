@@ -1,0 +1,15 @@
+\documentclass{amsart}
+\newtheorem{theorem}{Theorem}
+\title{On Birds}
+\author{Ada Example}
+\address{House of Birds}
+\begin{document}
+\begin{abstract}A short proof.\end{abstract}
+\maketitle
+\section{Result}
+\begin{theorem}[Robin]\label{r} Every bird $b$ sings.\end{theorem}
+\begin{proof} See \cite{bird}. Then use \eqref{e}:
+\begin{equation}\label{e} b > 0. \end{equation}
+This ends it.\end{proof}
+\begin{thebibliography}{9}\bibitem{bird} A. Bird, \emph{Songs}, 2020.\end{thebibliography}
+\end{document}

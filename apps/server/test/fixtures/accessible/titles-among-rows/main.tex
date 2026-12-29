@@ -1,0 +1,23 @@
+% One table for several: the titles over its parts are heads, as the first one is.
+\documentclass{article}
+\usepackage{booktabs}
+\begin{document}
+\section{The mills}
+\begin{table}[h]
+\begin{tabular}{rrrr}\hline
+\multicolumn{4}{c}{Table A: Wheels of the upper river}\\\hline
+Year & Wheels & Sacks & Days\\\hline
+1801 & 3 & 45 & 210\\
+1802 & 4 & 64 & 215\\
+1803 & 4 & 61 & 190\\\hline
+\multicolumn{4}{c}{Table B: Wheels of the lower river}\\\hline
+Year & Wheels & Sacks & Days\\\hline
+1801 & 5 & 70 & 300\\
+1802 & 6 & 68 & 310\\\hline
+\multicolumn{4}{c}{Table C: Wheels at the sea}\\\hline
+Year & Wheels & Sacks & Days\\\hline
+1801 & 1 & 12 & 100\\
+1802 & 2 & 14 & 120\\\hline
+\end{tabular}
+\end{table}
+\end{document}

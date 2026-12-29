@@ -1,0 +1,12 @@
+H1: Headings with equations
+P: Otto Oar
+H2: 1 Tolls
+P: (1) a = b (2) c = d
+  Formula alt=a equals b, equation (1)
+  Formula alt=c equals d, equation (2)
+H3: Price of (1)–(2).
+P: For each boat the keeper counts the oars.
+H3: Proof of (2)
+P: (The boats are tied up.) Nobody pays twice.
+H3: Why (1) holds.
+P: It is written on the gate.

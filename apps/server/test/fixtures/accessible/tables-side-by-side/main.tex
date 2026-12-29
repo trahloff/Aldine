@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage{booktabs,array,multirow}
+\begin{document}
+\section{Side by side}
+\begin{figure}[h]\centering
+\begin{tabular}{|p{5cm}|p{5cm}|}\hline Why there are so many blue dots on this map & I loved the pretty dots until I looked again \\\hline\end{tabular}
+\caption{Two headlines.}\end{figure}
+\begin{table}[h]\centering
+\begin{tabular}{lll}\toprule L1: Seeing & L2: Knowing & L3: Telling \\\midrule Object names & Scene order & Cause and end \\ Object places & Scene change & Count of steps \\ Fine letters & & Path \\\bottomrule\end{tabular}
+\caption{The questions of three levels.}\end{table}
+\begin{table}[h]\centering
+\begin{tabular}{lll}\toprule Model & 1 & 2 \\\midrule Small mill & 3 & 4 \\ Large mill & 5 & 6 \\\bottomrule\end{tabular}
+\caption{A table with names.}\end{table}
+\begin{table}[h]\centering
+\begin{tabular}{lcc} Accuracy of all & 3.1 & 4.2 \end{tabular}
+\caption{One row with a name.}\end{table}
+\begin{table}[h]\centering
+\begin{tabular}{llc}\toprule Mill & Way & Sacks \\\midrule \multirow{4}{*}{Stone} & slow & 3 \\ & fast & 4 \\ \cmidrule{2-3} & wet & 5 \\ & dry & 6 \\\midrule
+\multirow{4}{*}{Steel} & slow & 7 \\ & fast & 8 \\ \cmidrule{2-3} (large) & wet & 9 \\ & dry & 10 \\\bottomrule\end{tabular}
+\caption{A name in two lines.}\end{table}
+\end{document}

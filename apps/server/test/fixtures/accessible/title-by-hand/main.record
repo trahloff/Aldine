@@ -1,0 +1,264 @@
+aldine-tags 1 pdftex
+N 1 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftex/glyphtounicode.tex
+N 2 ./main.tex
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+E 1 O 0 3 640 12
+E 2 o 0 3 640 12
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/pdftex.def
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/pdfpages/pdfpages.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/base/ifthen.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/calc.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/eso-pic/eso-pic.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/xcolor.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/pdfpages/pppdftex.def
+E 3 V 0 2 4 16 document
+E 4 v 0 2 4 16
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
+N 21 ./main.aux
+N 22 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 23 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/pdflscape/pdflscape.sty
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/pdflscape/pdflscape-nometadata.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/iftex.sty
+N 28 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/lscape.sty
+E 5 V 0 2 5 14 center
+E 6 X 0 2 5 14 I
+E 7 P 0 2 5 32
+E 8 p 0 2 5 32
+E 9 P 0 2 5 32
+E 10 p 0 2 5 41
+E 11 P 0 2 5 48
+E 12 p 0 2 5 48
+E 13 P 0 2 5 48
+E 14 p 0 2 5 65
+E 15 P 0 2 5 87
+E 16 p 0 2 5 87
+E 17 P 0 2 5 87
+E 18 p 0 2 5 107
+E 19 v 0 2 5 107
+E 20 X 0 2 6 8 H2
+E 21 P 0 2 6 15
+E 22 p 0 2 6 15
+E 23 P 0 2 6 15
+E 24 p 0 2 6 15
+E 25 P 0 2 7 1
+E 26 p 0 2 7 1
+E 27 P 0 2 7 1
+E 28 V 0 2 8 14 figure
+E 29 X 0 2 8 43 G
+E 30 P 0 2 8 43
+E 31 p 0 2 8 43
+E 32 P 0 2 8 43
+E 33 X 0 2 8 133 K
+E 34 p 0 2 8 144
+E 35 I 255 2 8 156
+E 36 i 0 2 8 156
+E 37 v 0 2 8 156
+E 38 p 0 2 9 22
+E 39 O 0 2 9 22
+E 40 o 0 2 9 22
+E 41 O 0 2 9 22
+E 42 o 0 2 9 22
+E 43 X 0 2 9 22 G {\AM@currentdocname }
+E 44 X 0 2 9 22 G [width=!,height=!,,width=!,height=!,, page=1, angle=0]{\AM@docname }
+E 45 X 0 2 9 22 G [width=!,height=!,,width=!,height=!,, page=1, scale=1.00047, angle=0]{\AM@docname }
+E 46 O 0 2 9 22
+B 1 7
+W 0 46 40
+W 8 46 40
+W 16 0 1
+W 16 2 40
+W 24 6 40
+W 32 6 40
+S 40 6
+G 40 9 2 5 32 42 84 0
+G 81 9 2 5 33 42 104 0
+G 82 9 2 5 34 42 101 0
+S 83 9
+G 83 9 2 5 36 42 77 0
+G 90 9 2 5 37 42 105 0
+G 91 9 2 5 38 42 108 0
+G 92 9 2 5 39 42 108 0
+G 93 13 2 5 48 42 97 0
+G 120 13 2 5 49 42 116 0
+S 121 13
+G 121 13 2 5 51 42 116 0
+G 128 13 2 5 52 42 104 0
+G 129 13 2 5 53 42 101 0
+S 130 13
+G 130 13 2 5 55 42 72 0
+G 137 13 2 5 56 42 97 0
+G 138 13 2 5 57 42 114 0
+G 139 13 2 5 58 42 98 0
+G 140 13 2 5 59 42 111 0
+G 146 13 2 5 60 42 117 0
+G 147 13 2 5 61 42 114 0
+G 148 17 2 5 87 43 79 0
+G 189 17 2 5 88 43 116 0
+G 190 17 2 5 89 43 116 0
+G 191 17 2 5 90 43 111 0
+S 192 17
+G 192 17 2 5 92 43 79 0
+G 199 17 2 5 93 43 97 0
+G 200 17 2 5 94 43 114 0
+G 201 20 2 6 15 45 49 0
+S 244 20
+G 244 23 2 6 15 45 78 0
+G 252 23 2 6 15 45 111 0
+G 253 23 2 6 15 45 116 0
+G 254 23 2 6 15 45 101 0
+G 255 23 2 6 15 45 115 0
+W 256 24 1
+G 256 27 2 7 1 32 84 0
+G 291 27 2 7 2 32 104 0
+G 292 27 2 7 3 32 101 0
+S 293 27
+G 293 27 2 7 9 32 83 0
+G 300 27 2 7 9 32 101 0
+G 301 27 2 7 9 32 97 0
+G 302 27 2 7 9 32 103 0
+G 303 27 2 7 9 32 117 0
+G 304 27 2 7 9 32 108 0
+G 305 27 2 7 9 32 108 0
+S 306 27
+G 306 27 2 7 13 32 99 0
+G 313 27 2 7 14 32 97 0
+G 314 27 2 7 15 32 109 0
+G 315 27 2 7 16 32 101 0
+S 316 27
+G 316 27 2 7 18 32 105 0
+G 323 27 2 7 19 32 110 0
+S 324 27
+G 324 27 2 7 21 32 98 0
+G 331 27 2 7 22 32 101 0
+G 337 27 2 7 23 32 102 0
+G 338 27 2 7 24 32 111 0
+G 339 27 2 7 25 32 114 0
+G 340 27 2 7 26 32 101 0
+S 341 27
+G 341 27 2 7 28 32 116 0
+G 348 27 2 7 29 32 104 0
+G 349 27 2 7 30 32 101 0
+S 350 27
+G 350 27 2 7 32 32 116 0
+G 357 27 2 7 33 32 105 0
+G 358 27 2 7 34 32 100 0
+G 359 27 2 7 35 32 101 0
+G 360 27 2 7 36 32 46 0
+S 361 27
+S 361 37
+S 361 37
+S 361 37
+W 361 28 40
+W 374 32 42
+W 406 32 41
+W 431 32 14
+W 458 32 43
+W 460 34 1
+W 460 34 40
+G 468 34 2 8 144 32 70 0
+G 537 34 2 8 144 32 105 0
+G 538 34 2 8 144 32 103 0
+G 539 34 2 8 144 32 117 0
+G 540 34 2 8 144 32 114 0
+G 541 34 2 8 144 32 101 0
+S 542 34
+G 542 34 2 8 144 32 49 0
+G 549 34 2 8 144 32 58 0
+S 550 34
+G 550 34 2 8 144 32 84 0
+G 557 34 2 8 144 32 104 0
+G 558 34 2 8 144 32 101 0
+S 559 34
+G 559 34 2 8 144 32 98 0
+G 566 34 2 8 144 32 111 0
+G 572 34 2 8 144 32 97 0
+G 573 34 2 8 144 32 116 0
+G 574 34 2 8 144 32 46 0
+W 575 34 40
+W 588 34 40
+W 596 46 40
+G 604 46 2 9 22 32 49 0
+W 627 46 40
+E 47 o 0 2 9 22
+E 48 O 0 2 9 22
+E 49 o 0 2 9 22
+E 50 X 0 2 9 22 G [width=!,height=!,,width=!,height=!,, page=1, scale=1.00047, angle=0]{\AM@docname }
+E 51 X 0 2 9 22 G [width=!,height=!,,width=!,height=!,, page=1, scale=1.00047, angle=0]{\AM@docname }
+E 52 P 0 2 9 22
+E 53 p 0 2 9 22
+E 54 P 0 2 9 22
+E 55 p 0 2 9 22
+E 56 O 0 2 9 22
+E 57 X 0 2 9 22 G [ width=!,height=!,,width=!,height=!,, page=1, scale=1.00047, scale=1, alt={File sheet.pdf}
+B 1 21
+W 0 57 42
+W 27 57 41
+W 54 57 14
+W 81 57 43
+W 83 56 40
+W 91 56 40
+W 99 47 1
+W 99 56 40
+W 107 56 40
+E 58 o 0 2 9 22
+E 59 O 0 2 10 14
+E 60 o 0 2 10 14
+E 61 O 0 2 10 14
+E 62 o 0 2 10 14
+F 1 cmr10
+F 2 cmr10
+F 3 cmr10
+F 4 cmr10
+F 5 cmr10
+F 6 cmr10
+F 7 cmr10
+F 8 cmr10
+F 9 cmr10
+F 10 cmr10
+F 11 cmr10
+F 12 cmr10
+F 13 cmr10
+F 14 cmr10
+F 15 cmr10
+F 16 cmr10
+F 17 cmr10
+F 18 cmr10
+F 19 cmr10
+F 20 cmr10
+F 21 cmr10
+F 22 cmr10
+F 23 cmr10
+F 24 cmr10
+F 25 cmex10
+F 26 line10
+F 27 linew10
+F 28 lcircle10
+F 29 lcirclew10
+F 30 cmr5
+F 31 cmr7
+F 32 cmr10
+F 33 cmmi5
+F 34 cmmi7
+F 35 cmmi10
+F 36 cmsy5
+F 37 cmsy7
+F 38 cmsy10
+F 39 cmr10
+F 40 cmr10
+F 41 cmr17
+F 42 cmbx12
+F 43 cmr12
+F 44 cmr12
+F 45 cmbx12
+Z

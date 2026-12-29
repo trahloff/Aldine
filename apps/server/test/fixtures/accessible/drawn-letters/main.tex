@@ -1,0 +1,27 @@
+\documentclass{article}
+\usepackage{tikz,graphicx,amsmath}
+\newcommand{\knot}{\begin{tikzpicture}[baseline={(0,-0.08)}]
+\node[] at (0.25, 0.15){\scriptsize $\times$};
+\node[] at (0.25,-0.15) {\footnotesize $\alpha$};
+\end{tikzpicture}}
+\newcommand{\pull}{\text{\begin{tikzpicture}[baseline={(0,-0.08)}]
+\draw[<-] (0,0.1) -- (0.5,0.1);
+\node at (0.25,-0.05) {\footnotesize $\alpha$};
+\end{tikzpicture}}}
+\newcommand{\haul}{\begin{tikzpicture}[baseline=-3pt]
+\draw[->] (0.6,0.15) -- (-0.4,0.15);\draw[dashed] (0,0.15) -- (0.8,0.15);
+\node at (0.2,-0.15) {\footnotesize $\alpha, (\beta, \gamma)$};
+\end{tikzpicture}}
+\newcommand{\cross}{\begin{tikzpicture}[baseline=-3pt]\draw (0,0) -- (0.12,0.12);\draw (0,0.12) -- (0.12,0);\end{tikzpicture}}
+\newcommand{\ground}{\begin{tikzpicture}[baseline=(w.base)]\node (w) {rope};\draw (w.south west) -- (w.south east);\end{tikzpicture}}
+\title{Signs drawn by hand}\author{Otto Oar}\date{}
+\begin{document}\maketitle
+At the times of a knot $\knot$, every rope performs $$x = y,$$ and the crew looks at it.
+\begin{enumerate}
+\item At the times of a knot $\knot$, every rope performs $$x = y,$$ and the crew looks at it.
+\item At the times of a pull $\pull$, every rope performs $$x = y,$$ and the crew looks at it.
+\end{enumerate}
+At a haul \haul\ in the text, at \knot\ and at \cross, all is well, and a \ground\ has a line below it.
+
+The set $M = \{\knot, \pull, \haul : \alpha > 0\}$ of signs, and $f(\pull)$.
+\end{document}

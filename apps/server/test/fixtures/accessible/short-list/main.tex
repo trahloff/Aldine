@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{amsmath,nccmath,supertabular}
+\begin{document}
+\section{Ropes}
+The ropes are in Table~\ref{ropes}, and $A \underrel{x}{h} B$ says how they hang.
+
+\topcaption{Ropes on the wall}\label{ropes}
+\tablefirsthead{\hline Rope & Length\\\hline}
+\tablehead{\hline Rope & Length\\\hline}
+\tabletail{\hline}
+\tablelasttail{\hline}
+\begin{supertabular}{lr}
+Red & 3\\ Blue & 4\\ Green & 5\\
+\end{supertabular}
+
+Nobody has counted the knots.
+\end{document}

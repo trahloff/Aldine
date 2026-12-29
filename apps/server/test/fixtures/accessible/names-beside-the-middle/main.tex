@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{booktabs,graphicx}
+\newcommand*\rot{\rotatebox{90}}
+\begin{document}
+\section{Turned names}
+\begin{table}\caption{Mills and stones}\begin{tabular}{llcc}\toprule
+ & stone & speed & flour \\ \midrule
+ & granite & 1.5 & 44 \\
+ & basalt & 2.5 & 47 \\
+\rot{\rlap{~Upper}} & slate & 3.5 & 49 \\
+ & flint & 4.5 & 50 \\ \midrule
+ & granite & 1.0 & 54 \\
+ & basalt & 2.0 & 57 \\
+\rot{\rlap{~Lower}} & slate & 3.0 & 59 \\
+ & flint & 4.0 & 60 \\ \bottomrule
+\end{tabular}\end{table}
+\end{document}

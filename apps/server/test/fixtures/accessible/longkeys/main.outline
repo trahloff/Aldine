@@ -1,0 +1,34 @@
+H1: 1 Mills
+P: The negation (!) is rare, see Rye (2005), Ware (2021) and Ely (2024), and n! grows.
+  Formula alt=exclamation mark
+  Link: Rye (2005)
+  Link: Ware (2021)
+  Link: Ely (2024)
+  Formula alt=n factorial
+H1: References
+L
+  LI
+    LBody
+      P: (2025) glob - a package. https://pkg.example.org/v23/glob
+        Link: https://pkg.example.org/v23/glob
+          Formula alt=h t t p s colon slash slash p k g period e x a m p l e period o r g slash v 23 slash g l o b
+  LI
+    LBody
+      P: (2025a) Python documentation: file name pattern matching for all of us. https: //docs.example.org/3/library/fn
+        Link: https: //docs.example.org/3/library/fnmatch.html
+          Formula alt=h t t p s colon slash slash d o c s period e x a m p l e period o r g slash 3 slash l i b r a r y slash f n m a t c h period h t m l
+  LI
+    LBody
+      P: Rye T, Fielding R, Masinter L (2005) Uniform resource identifier: Generic syntax. https://datatracker.example.
+        Link: https://datatracker.example.org/doc/html/rfc3986
+          Formula alt=h t t p s colon slash slash d a t a t r a c k e r period e x a m p l e period o r g slash d o c slash h t m l slash r f c 3986
+  LI
+    LBody
+      P: Ware (2021) CVE-2021-42135. https://www.example.org/CVERecord?id= CVE-2021-42135-and-something-long
+        Link: https://www.example.org/CVERecord?id= CVE-2021-42135-and-something-long
+          Formula alt=h t t p s colon slash slash w w w period e x a m p l e period o r g slash capital C capital V capital E capital R e c o r d ? i d equals capital C capital V capital E minus 2021 minus 42135 minus a n d minus s o m e t h i n g minus l o n g
+  LI
+    LBody
+      P: Ely (2024) Top 25 most dangerous software weaknesses. URL https://cwe. example.org/top25/archive/2024/2024_cwe
+        Link: https://cwe. example.org/top25/archive/2024/2024_cwe_top25.html
+          Formula alt=h t t p s colon slash slash c w e period e x a m p l e period o r g slash t o p 25 slash a r c h i v e slash 2024 slash 2024 _ c w e _ t o p 25 period h t m l

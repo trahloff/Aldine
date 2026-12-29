@@ -1,0 +1,10 @@
+% Marks of other notes inside a note: one piece of text is cut at each of them.
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\begin{document}
+The mill\footnote{The first stone\footnotemark\ and the second stone\footnotemark\ came by river.} stands.
+\addtocounter{footnote}{-1}\footnotetext{Old.}\addtocounter{footnote}{1}\footnotetext{New.}
+
+The bridge\footnote{One\footnotemark\ two\footnotemark\ three\footnotemark\ four.} holds.
+\addtocounter{footnote}{-2}\footnotetext{A.}\stepcounter{footnote}\footnotetext{B.}\stepcounter{footnote}\footnotetext{C.}
+\end{document}

@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,tikz}
+\usepackage{dutchcal}
+\newcommand{\gate}[1]{\begin{tikzpicture}[baseline=-0.5ex,scale=0.5]\draw (0,-0.4) rectangle (1,0.4); \draw (1,0)--(1.6,0); \node at (0.5,0) {\scriptsize $#1$};\end{tikzpicture}}
+\newcommand{\framed}[1]{\begin{tikzpicture}[baseline=-0.5ex,scale=0.5]\draw (0,-0.4) rectangle (1,0.4); \node at (0.5,0) {\scriptsize $#1$};\end{tikzpicture}}
+\newcommand{\mill}{\begin{tikzpicture}[scale=0.3]\draw (0,0)--(1,0)--(0.5,1)--cycle;\end{tikzpicture}}
+\newcommand{\tikzmath}[2][]{\vcenter{\hbox{\begin{tikzpicture}[#1]#2\end{tikzpicture}}}}
+\newcommand{\sketch}[1]{\vcenter{\hbox{\begin{tikzpicture}[scale=0.3]#1\end{tikzpicture}}}}
+\newcommand{\wheelTikz}[1]{\begin{tikzpicture}[scale=#1]\draw (0,0) circle (1);\end{tikzpicture}}
+\begin{document}
+The remainder is $\mathcal{Rem}_k + \mathcal{Res}^+(t) = \mathcal{R}e + \mathcal{AB}h$, and $a\lneq b$, $a\lneqq b$.
+
+The gate \gate{p} outputs a value, and the number \framed{3} is framed.
+
+The mills are $\mill + \tikzmath[scale=0.3]{\draw (0,0)--(1,1);} - \sketch{\draw (0,0) circle (0.5);} + \wheelTikz{.2} = \gate{m}$.
+\end{document}

@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage[ocgcolorlinks,linkcolor=blue]{hyperref}
+\title{Links in layers}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\section{Birds}\label{birds}
+\begin{equation}\label{loud} a = b \end{equation}
+Birds are loud (see \eqref{loud} and Section~\ref{birds}), as \cite{lark} says.
+\[ \text{LHS of \eqref{loud}} \ge c \]
+\begin{thebibliography}{1}
+\bibitem{lark} A. Lark. Songs. 2019.
+\end{thebibliography}
+\end{document}

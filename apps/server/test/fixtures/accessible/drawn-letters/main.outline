@@ -1,0 +1,29 @@
+H1: Signs drawn by hand
+P: Otto Oar
+P: At the times of a knot × α, every rope performs x = y, and the crew looks at it.
+  Formula alt=times
+  Formula alt=alpha
+  Formula alt=x equals y
+L
+  LI
+    Lbl: 1.
+    LBody
+      P: At the times of a knot × α, every rope performs x = y, and the crew looks at it.
+        Formula alt=times
+        Formula alt=alpha
+        Formula alt=x equals y
+  LI
+    Lbl: 2.
+    LBody
+      P: At the times of a pull α , every rope performs x = y, and the crew looks at it.
+        Formula alt=drawing with alpha
+        Formula alt=x equals y
+P: At a haul α, (β, γ) in the text, at × α and at , all is well, and a rope has a line below it.
+  Span alt=drawing with
+  Formula alt=alpha comma open paren beta comma gamma close paren
+  Formula alt=times
+  Formula alt=alpha
+  Figure alt=Figure: no description by the author yet
+P: The set × α α α, (β, γ) M = {, , : α > 0} of signs, and α f( ).
+  Formula alt=capital M equals open brace times alpha comma drawing with alpha comma drawing with alpha comma open paren beta comma gamma close paren such that alpha is greater than 0 close brace
+  Formula alt=f open paren drawing with alpha close paren

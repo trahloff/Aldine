@@ -1,0 +1,294 @@
+/**
+ * The writer: a PDF and the record of how it was made (README.md) to a
+ * tagged PDF and a report. Reads files, starts nothing.
+ */
+const path = require('path');
+const { Pdf, Str, textOfString } = require('./pdf.js');
+const { Fonts, baseName } = require('./fonts.js');
+const { readRecord, buildTree, inOutput } = require('./record.js');
+const { Source } = require('./source.js');
+const { place } = require('./place.js');
+const { Builder } = require('./build.js');
+const { findRunningHeads } = require('./running.js');
+const { finish, shortened } = require('./finish.js');
+const { audit, ON_TRIAL } = require('./audit.js');
+const { advice } = require('./advice.js');
+const { Refused } = require('./lua/refused.js');
+const { outOfOrder, turnedRound } = require('./order.js');
+const { Marker } = require('./marks.js');
+const { clean, whereShown } = require('./hygiene.js');
+const { StructureWriter } = require('./structure.js');
+const { describe } = require('./metadata.js');
+const { languageOf, languageByWords, isEnglish } = require('./languages.js');
+const { Passages, markLanguages } = require('./passages.js');
+const { wordsOfForm } = require('./included.js');
+const { mathChar } = require('./mathchars.js');
+const { isText, isImage, piecesOf, firstText, wordsOf, textOf, each, isInline } = require('./elements.js');
+
+/** Signs that fonts lack, [{ name, what, times }], as one sentence: { text, isOne, times }, `times` as words for its end. */
+function lackedBy(list) {
+  const join = (all) => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`);
+  const fonts = [...Map.groupBy(list, (e) => e.name || 'here')].map(([name, own]) => [name, [...new Set(own.map((e) => e.what))]]);
+  const says = ([name, whats], i) => `${i ? 'the' : 'The'} font ${name} does not have ${join(whats.length > 6 ? [...whats.slice(0, 5), `${whats.length - 5} more`] : whats)}`;
+  const times = list.reduce((n, e) => n + e.times, 0);
+  return { text: fonts.slice(0, 3).map(says).join(', ') + (fonts.length > 3 ? `, and ${fonts.length - 3} more ${fonts.length > 4 ? 'fonts lack' : 'font lacks'} signs` : ''), isOne: new Set(list.map((e) => e.what)).size < 2, times: times > 1 ? ` (${times} times)` : '' };
+}
+
+/** Words outside every tag are listed up to this many places. */
+const MAX_UNTAGGED = 50;
+/** And as much of the words of each. */
+const MAX_TEXT = 200;
+const MAX_NAMED = 50;
+/** With more characters than this read backwards the PDF would be no use. */
+const MAX_BACKWARD = 100;
+
+/** The leaf each piece belongs to: a Map from pieces, by their number. */
+class Owners {
+  constructor() { this.leaves = []; }
+
+  has({ i }) { return this.leaves[i] !== undefined; }
+
+  get({ i }) { return this.leaves[i]; }
+
+  set({ i }, leaf) { this.leaves[i] = leaf; }
+}
+
+/** The runs of text on the pages that no element holds, and that are no running head; U+FFFD for a lost sign the PDF calls a blank. */
+function untagged(placed, owner, at) {
+  const out = [];
+  let last = null;
+  for (const p of placed.pieces) {
+    const lost = isText(p) && p.stream.page && !owner.has(p) && (p.isLost || !inOutput(at[p.moment]));
+    if (!lost) { if (isText(p)) last = null; continue; }
+    if (last && last.stream === p.stream) last.pieces.push(p);
+    else out.push(last = { stream: p.stream, pieces: [p] });
+  }
+  const all = out.map((x) => ({ page: placed.pages.indexOf(x.stream.page) + 1, text: wordsOf(x.pieces) || (x.pieces.some((p) => p.isLost) ? '\ufffd' : '') })).filter((x) => x.text);
+  const rows = all.slice(0, MAX_UNTAGGED).map(({ page, text }) => ({ page, text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)} … (${text.length - MAX_TEXT} characters more)` : text }));
+  return { rows, more: all.slice(MAX_UNTAGGED) };
+}
+
+/**
+ * The words the engine side did not find in its run and that are read with
+ * those beside them: [{ text, piece }]. Not those that are read where the page
+ * has them, between the words before and after in the same paragraph: nobody
+ * has to look there.
+ */
+function givenAway(pieces, owner, doc) {
+  /** Of each text: the paragraph or cell it is told in, and its place among all that is told. */
+  const told = new Map();
+  const visit = (x, block) => {
+    if (x.pieces) { for (const p of x.pieces) if (isText(p) && !told.has(p)) told.set(p, { block, at: told.size }); return; }
+    for (const k of x.kids || []) visit(k, isInline(x) ? block : x);
+  };
+  for (const x of doc) visit(x, x);
+  const follows = (p, q) => { const [a, b] = [told.get(p), told.get(q)]; return !!a && !!b && a.block === b.block && b.at === a.at + 1; };
+  const runs = [];
+  let last = null;
+  let before = null;
+  for (const p of pieces) {
+    if (!isText(p)) continue;
+    if (!p.isLost || !p.stream.page || !owner.has(p)) {
+      if (last) last.after = p;
+      last = null;
+    } else if (last && last.run[0].stream === p.stream) last.run.push(p);
+    else runs.push(last = { run: [p], before });
+    before = p;
+  }
+  const isInPlace = ({ run, before: first, after }) => [first, ...run, after].every((p, i, all) => !i || (p && all[i - 1] && follows(all[i - 1], p)));
+  return runs.filter((x) => !isInPlace(x)).map(({ run }) => ({ text: (wordsOf(run).trim() || run.map((p) => p.text || '').join('').trim()).replace(/\ufffd/g, ''), piece: run[0] })).filter((x) => x.text);
+}
+
+/** The tree as text, a line an element: for tests and for people. */
+function outline(doc, depth = 0) {
+  return doc.map((x) => {
+    if (x.pieces) return '';
+    const says = /^(P|H\d|Caption|T[DH]|Lbl|Note|Link|Code|Span)$/.test(x.role) && !x.alt ? `: ${textOf(x).slice(0, 110)}` : '';
+    const indent = x.role === 'Code' && x.kids.flatMap(piecesOf).find((p) => p.indent)?.indent;
+    const spans = x.columns > 1 || x.rows > 1 ? ` [${x.columns}x${x.rows}]` : '';
+    return `${'  '.repeat(depth)}${x.role}${x.language ? ` lang=${x.language}` : ''}${x.alt ? ` alt=${x.alt}` : ''}${spans}${indent ? ` indent=${indent}` : ''}${says}\n${outline(x.kids, depth + 1)}`;
+  }).join('');
+}
+
+/**
+ * `pdf`, `record`: the files' bytes; `dir`: the project; `rootFile`: its main
+ * file; `runIn`: the folder in it that TeX ran in, when that is not the main file's; `fonts`: the folder of the free fonts; `glyphs`: TeX Live's
+ * glyphtounicode.tex. Returns { pdf, report, outline, standIns, web }: the report is
+ * README.md's without what the comparison adds, `standIns` where on each page
+ * stand-in fonts are ({ box, crop }), for the comparison; `web` is what web.js
+ * makes the page from.
+ */
+function tag(given) {
+  const { pdf: bytes, dir, rootFile, runIn, fonts: fontsDir, glyphs } = given;
+  const record = readRecord(given.record);
+  given.record = null; // read, and as large as the rest of a book
+  const pdf = new Pdf(bytes);
+  const fonts = new Fonts(pdf, fontsDir, glyphs);
+  const tree = buildTree(record.events, record.formulas);
+  const source = new Source(dir, rootFile, record.files, runIn);
+  const placed = place(pdf, fonts, record, tree.at);
+  const notes = [];
+  findRunningHeads(placed.streams, tree.at);
+  const builder = new Builder({ record, tree, placed, source, notes, wordsOfForm: (form) => wordsOfForm(pdf, fonts, form, 6000) });
+  const { doc, title, figures, links } = finish(builder, placed, pdf);
+  const saidByFile = pdf.get(pdf.root().get('Lang'));
+  const language = languageOf(builder.language, saidByFile instanceof Str ? textOfString(saidByFile) : '');
+  const byWords = language.from === 'default' && !builder.language ? languageByWords(prose(doc)) : null;
+  if (byWords?.name) {
+    Object.assign(language, { tag: byWords.tag, from: 'words' });
+    notes.push({ kind: 'language', text: `The document does not say its language. Its words are ${byWords.name}, so the PDF says that. Name the language with babel, polyglossia or hyperref's pdflang` });
+  }
+  markLanguages(doc, new Passages(source, language.tag, record));
+  notes.push(...advice(doc, record.fonts, ['xcolor', 'color', 'colortbl'].some((name) => source.uses(name))));
+  // a fault in the check must not cost the PDF, but nobody may take it for checked
+  const doubts = [];
+  try {
+    const aux = path.join(dir, path.dirname(rootFile), '.aldine-out', `${path.basename(rootFile).replace(/\.tex$/i, '')}.aux`);
+    const found = audit({ doc, title, links, placed, record, at: tree.at, dir, aux, lines: (file) => source.lines(file), wordsOfForm: builder.wordsOfForm });
+    for (const note of found) (ON_TRIAL.has(note.check) ? doubts : notes).push(note);
+  } catch {
+    notes.push({ kind: 'unsure', text: 'This PDF could not be compared with its pages a second time. Look through it before you give it to others' });
+  }
+
+  const owner = new Owners();
+  each(doc, (x) => { for (const k of x.kids) if (k.pieces) { k.tag = x.role; for (const p of k.pieces) if (p.kind !== 'G' || !p.running) owner.set(p, k); } });
+  const marker = new Marker(pdf, fonts);
+  for (const s of placed.streams) if (s.page) marker.mark(s, (p) => owner.get(p) || null);
+
+  const { missing: missingFonts, empty: emptyGlyphs } = clean(pdf, fonts, placed.pages, guessByFont);
+
+  const graphics = new Map();
+  each(doc, (x) => { if (x.picture) for (const p of piecesOf(x)) graphics.set(p, x.picture); });
+  const fontList = [];
+  const standIns = placed.pages.map(() => []);
+  for (const { font, page, piece, box } of whereShown(pdf, placed.streams, placed.pages, missingFonts)) {
+    const { name, standIn } = missingFonts.get(font);
+    let entry = fontList.find((x) => x.name === name);
+    if (!entry) fontList.push(entry = { name, standIn, pages: [], graphic: graphics.get(piece)?.graphic ?? null });
+    if (!entry.pages.includes(page + 1)) entry.pages.push(page + 1);
+    const { dict } = placed.pages[page];
+    const crop = pdf.get(dict.get('CropBox') || dict.get('MediaBox')).map((v) => pdf.get(v));
+    if (standIn) standIns[page].push({ box, crop });
+  }
+
+  const structure = new StructureWriter(pdf, placed.pages);
+  structure.document(doc, links);
+  if (language.from === 'default' && builder.language) notes.push({ kind: 'language', text: `The language "${builder.language.slice(0, 40)}" is not known here, so the PDF says English` });
+  else if (language.from === 'default' && !isEnglish(prose(doc))) notes.push({ kind: 'language', text: 'The PDF says it is in American English, because the source does not name a language. If that is wrong, load babel with the language of the paper' });
+  if (source.isSlides()) notes.push({ kind: 'slides', text: 'These are slides. This is made for papers: titles are read behind what they stand over, and more may be in a wrong order' });
+  describe(pdf, title.text || 'Untitled', language.tag);
+
+  const told = new Set();
+  for (const { font, page, piece } of whereShown(pdf, placed.streams, placed.pages, emptyGlyphs)) {
+    const picture = graphics.get(piece);
+    if (!piece || told.has(picture || piece)) continue;
+    told.add(picture || piece);
+    notes.push({ kind: 'glyph', text: `A figure${picture?.graphic ? ` (${picture.graphic})` : ''} shows a character its font ${baseName(font)} does not have, so an empty box or nothing stands there`, event: picture?.event || piece, page: page + 1 });
+  }
+  const backward = record.engine === 'pdftex' ? turnedRound(placed.pieces) : [];
+  if (backward.length > MAX_BACKWARD) throw new Refused('The document sets text from right to left, which would be read backwards. Typeset it with LuaLaTeX or XeLaTeX for an accessible PDF.', 'direction');
+  const [backwards] = backward;
+  if (backwards) notes.push({ kind: 'order', text: 'Text set from right to left is read backwards here. LuaLaTeX and XeLaTeX tell its order', event: backwards, page: placed.pages.indexOf(backwards.stream.page) + 1 });
+  for (const { text, piece } of outOfOrder(doc, title.element)) {
+    notes.push({ kind: 'order', text: `"${shortened(text)}" is read in another place than the page has it`, event: piece, page: placed.pages.indexOf(piece.stream.page) + 1 });
+  }
+  // glyph 0 of a font is what it shows for a character it does not have
+  const empty = new Map();
+  for (const p of placed.pieces) {
+    if (!p.empty || !p.stream.page) continue;
+    const key = `${p.font} ${p.text}`;
+    if (empty.has(key)) empty.get(key).times++;
+    else empty.set(key, { times: 1, p, page: placed.pages.indexOf(p.stream.page) + 1 });
+  }
+  const [shown] = empty.values();
+  if (shown) {
+    const { text, times } = lackedBy([...empty.values()].map((e) => ({ ...e, name: baseName(e.p.pdfFont.dict), what: e.p.text && e.p.text !== '\ufffd' ? `"${e.p.text.slice(0, 20)}"` : 'one of the characters' })));
+    notes.push({ kind: 'glyph', text: `${text}, so the page shows an empty box or nothing${times}`, event: shown.p, page: shown.page });
+  }
+
+  const left = new Map();
+  for (const { moment, font, code } of record.lacking) {
+    const sign = code <= 0x10ffff ? String.fromCodePoint(code) : '';
+    if (!/[\p{L}\p{M}\p{N}\p{P}\p{S}]/u.test(sign)) continue;
+    const key = `${font} ${sign}`;
+    if (left.has(key)) left.get(key).times++;
+    else left.set(key, { times: 1, font, sign: /\p{M}/u.test(sign) ? `\u25cc${sign}` : sign, event: record.events[moment] });
+  }
+  const [gone] = left.values();
+  if (gone) {
+    const { text, isOne, times } = lackedBy([...left.values()].map((e) => ({ ...e, name: record.fonts[e.font], what: `"${e.sign}"` })));
+    notes.push({ kind: 'glyph', text: `${text}, so ${isOne ? 'it is' : 'they are'} missing from the page${times}`, event: gone.event });
+  }
+
+  const pageOfPiece = (p) => placed.pages.indexOf(p.stream.page) + 1;
+  const away = givenAway(placed.pieces, owner, doc);
+  for (const { text, piece } of away.slice(0, MAX_NAMED)) {
+    notes.push({ kind: 'unsure', text: `"${shortened(text)}" was not found in the second typeset and is read with the words beside it`, event: piece, page: pageOfPiece(piece) });
+  }
+  if (away.length > MAX_NAMED) notes.push({ kind: 'unsure', text: `Words at ${away.length - MAX_NAMED} more places were not found in the second typeset, the first on page ${pageOfPiece(away[MAX_NAMED].piece)}`, page: pageOfPiece(away[MAX_NAMED].piece) });
+  for (const p of placed.pieces) {
+    if (isImage(p) && p.moment < 0 && p.stream.page && !owner.has(p)) notes.push({ kind: 'unsure', text: 'A picture was not found in the second typeset, so no tag tells of it', page: pageOfPiece(p) });
+  }
+  const outside = untagged(placed, owner, tree.at);
+  if (outside.more.length) notes.push({ kind: 'unsure', text: `Words at ${outside.more.length} more places are outside every tag, the first on page ${outside.more[0].page}`, page: outside.more[0].page });
+
+  const pageOf = (x) => { const p = x && piecesOf(x).find((q) => q.stream?.page); return p ? placed.pages.indexOf(p.stream.page) + 1 : null; };
+  const where = (event) => ({ file: (event && source.nameOf(event.file)) || null, line: (event && source.nameOf(event.file) && event.line) || null });
+  // parts of a long table are joined later, and one of them has the header row
+  const written = new Set();
+  each(doc, (x) => written.add(x));
+  const count = (...roles) => roles.reduce((n, r) => n + (structure.counts[r] || 0), 0);
+  /** Characters a reader would have to say and nobody can name. In figures and formulas their description is read instead. */
+  const symbols = () => {
+    const out = new Map();
+    const add = (font, code, piece, event) => {
+      const key = `${font} ${code}`;
+      if (!out.has(key)) out.set(key, { font: record.fonts[font] || '', code, page: piece?.stream.page ? placed.pages.indexOf(piece.stream.page) + 1 : null, ...where(event) });
+    };
+    each(doc, (x) => {
+      for (const k of x.role === 'Formula' ? [] : x.kids) {
+        for (const p of k.pieces || []) if (isText(p) && p.unknown !== undefined && !p.text && !guessByFont(p.pdfFont.dict, p.unknown)) add(p.font, p.code, p, p);
+      }
+    });
+    for (const [key, { event, piece }] of builder.unknown) add(...key.split(' ').map(Number), piece, event);
+    return [...out.values()];
+  };
+  const report = {
+    version: 1,
+    engine: record.engine,
+    standard: 'PDF/UA-1',
+    title: { text: title.text || 'Untitled', from: title.from },
+    language,
+    figures: figures.missing.map(({ element: x, label, part, parts, caption, command, times, inFormula }) => ({
+      ...where(command || x.picture.event), nth: command ? 1 : x.picture.nth, page: pageOf(x), kind: x.picture.kind, graphic: x.picture.graphic, label, part, parts, caption, ...(command && { command: command.typed, times, inFormula }),
+    })),
+    described: figures.described,
+    named: [...figures.named].slice(0, MAX_NAMED).map(([text, times]) => ({ text, times })),
+    decorative: builder.decorative || 0,
+    fonts: fontList,
+    symbols: symbols(),
+    untagged: outside.rows,
+    notes: notes.filter(({ element: x }) => !x || (written.has(x) && !x.head)).map(({ kind, text, element: x, event, page }) => ({ kind, text, ...where(event), page: x ? pageOf(x) : page ?? null })),
+    doubts: doubts.map(({ check, text, event, page }) => ({ check, text, ...where(event), page })),
+    counts: {
+      headings: count('H1', 'H2', 'H3', 'H4', 'H5', 'H6'), paragraphs: count('P'), lists: count('L'), tables: count('Table'),
+      figures: count('Figure'), formulas: count('Formula'), links: count('Link'), notes: count('Note'),
+    },
+  };
+  const web = { doc, title, language: language.tag, pdf, placed, pages: placed.pages, fonts };
+  return { pdf: pdf.save('1.7'), report, outline: outline(doc), standIns, web };
+}
+
+/** The words of the document without those of formulas, figures and listings. */
+const prose = (list) => list.map((x) => (x.pieces ? wordsOf(x.pieces) : ['Formula', 'Figure', 'Code'].includes(x.role) ? '' : prose(x.kids))).join(' ');
+
+/** The meaning of a code by TeX's own encodings, for its fonts inside figures. */
+function guessByFont(font, code) {
+  const known = baseName(font).toLowerCase();
+  const plainCode = code > 32 && code < 127 && font.get('Subtype')?.name !== 'Type3' && !font.has('Encoding');
+  if (!/^(cm|lm)/.test(known) && !plainCode) return '';
+  const family = /mi/.test(known) ? 1 : /sy/.test(known) ? 2 : /ex/.test(known) ? 3 : 0;
+  return mathChar({ font: '', code: code & 127, family }).text;
+}
+
+module.exports = { tag, firstText, givenAway };

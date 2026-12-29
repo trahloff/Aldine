@@ -1,0 +1,38 @@
+\documentclass{article}\usepackage[]{graphicx}\usepackage[]{xcolor}
+\makeatletter
+\newcommand{\hlnum}[1]{\textcolor[rgb]{0.686,0.059,0.569}{#1}}\newcommand{\hlstr}[1]{\textcolor[rgb]{0.192,0.494,0.8}{#1}}\newcommand{\hlstd}[1]{\textcolor[rgb]{0.345,0.345,0.345}{#1}}\newcommand{\hlkwd}[1]{\textcolor[rgb]{0.737,0.353,0.396}{\textbf{#1}}}
+\newcommand{\hlkwb}[1]{\textcolor{red}{#1}}\newcommand{\hlkwc}[1]{#1}\newcommand{\hlopt}[1]{#1}
+\usepackage{framed}
+\newenvironment{kframe}{\def\at@end@of@kframe{}\ifinner\ifhmode\def\at@end@of@kframe{\end{minipage}}\begin{minipage}{\columnwidth}\fi\fi\def\FrameCommand##1{\hskip\@totalleftmargin \hskip-\fboxsep\colorbox{shadecolor}{##1}\hskip-\fboxsep\hskip-\linewidth \hskip-\@totalleftmargin \hskip\columnwidth}\MakeFramed {\advance\hsize-\width\@totalleftmargin\z@ \linewidth\hsize\@setminipage}}{\par\unskip\endMakeFramed\at@end@of@kframe}
+\makeatother
+\definecolor{shadecolor}{rgb}{.97, .97, .97}
+\newenvironment{knitrout}{}{}
+\usepackage{alltt,fancyvrb,upquote,dcolumn}
+\title{Mills with R}\author{Anna Example}\date{}
+\begin{document}\maketitle
+We fit a model:
+\begin{knitrout}\begin{kframe}\begin{alltt}
+\hlstd{fit} \hlkwb{<-} \hlkwd{lm}\hlstd{(flour ~ wind,} \hlkwc{data} \hlstd{= mills)}
+\hlkwd{summary}\hlstd{(fit)}\hlopt{$}\hlstd{r.squared}
+\end{alltt}
+\begin{verbatim}
+## [1] 0.8123
+\end{verbatim}
+\end{kframe}\end{knitrout}
+and see that it fits. % stargazer
+\begin{table}[!htbp] \centering \caption{Regression} \label{r}
+\begin{tabular}{@{\extracolsep{5pt}}lD{.}{.}{-3} D{.}{.}{-3} }
+\\[-1.8ex]\hline \hline \\[-1.8ex]
+ & \multicolumn{2}{c}{\textit{Dependent variable:}} \\ \cline{2-3}
+\\[-1.8ex] & \multicolumn{2}{c}{flour} \\
+\\[-1.8ex] & \multicolumn{1}{c}{(1)} & \multicolumn{1}{c}{(2)}\\ \hline \\[-1.8ex]
+ wind & 0.101^{***} & 0.120^{***} \\ & (0.010) & (0.015) \\ & & \\
+ water & & -0.030^{*} \\ & & (0.017) \\ & & \\
+ Constant & 4.100^{***} & 4.000^{***} \\ & (0.500) & (0.600) \\ & & \\
+\hline \\[-1.8ex]
+Observations & \multicolumn{1}{c}{32} & \multicolumn{1}{c}{32} \\
+R$^{2}$ & \multicolumn{1}{c}{0.812} & \multicolumn{1}{c}{0.830} \\
+\hline \hline \\[-1.8ex]
+\textit{Note:}  & \multicolumn{2}{r}{$^{*}$p$<$0.1; $^{**}$p$<$0.05; $^{***}$p$<$0.01} \\
+\end{tabular}\end{table}
+\end{document}

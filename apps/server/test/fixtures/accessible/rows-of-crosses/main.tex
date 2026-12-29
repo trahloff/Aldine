@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{graphicx,pifont}
+\newcommand{\no}{\ding{55}}\newcommand{\yes}{\ding{51}}
+\title{Rows of crosses}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\begin{table}[h]
+\caption{What the books say}
+\resizebox{\textwidth}{!}{\begin{tabular}{lccccc}
+\hline
+Book & Songs & Nests & Eggs & Food & Woods \\ \hline
+Lark & \no & \no & \no & \no & \no \\
+Owl & \yes & \no & \no & \no & \no \\
+Wren & \yes & \yes & \yes & \yes & \no \\ \hline
+\end{tabular}}
+\end{table}
+A line of signs \dingfill{55} goes to its end.
+\end{document}

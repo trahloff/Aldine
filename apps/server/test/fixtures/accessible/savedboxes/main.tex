@@ -1,0 +1,24 @@
+\documentclass{article}
+\usepackage{listings,graphicx,adjustbox,booktabs,multirow}
+\newsavebox{\never}\sbox{\never}{\textbf{never}}
+\newsavebox{\formulabox}\sbox{\formulabox}{$a^2+b_i$}
+\newsavebox{\codebox}
+\title{Saved boxes}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\section{Words}
+You must \usebox{\never} stop this drug. You \usebox{\never} see it, and \usebox{\formulabox} is a formula.
+
+\begin{lrbox}{\codebox}\begin{lstlisting}
+x = 1
+y = 2
+\end{lstlisting}\end{lrbox}
+A paragraph between the box and its figure.
+\begin{figure}[ht]\centering\usebox{\codebox}\caption{A piece of code.}\end{figure}
+
+\savebox{\codebox}{\begin{tabular}{ll}\toprule Bird & Song\\\midrule Robin & loud\\\bottomrule\end{tabular}}
+Another paragraph between.
+\begin{table}[ht]\centering\caption{A saved table.}\usebox{\codebox}\end{table}
+\begin{table}[ht]\caption{A fitted table.}\begin{adjustbox}{width=.5\linewidth,center}\begin{tabular}{ll}\toprule Bird & Weight\\\midrule Wren & light\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+\begin{table}[ht]\caption{A fitted table with a strut.}\begin{adjustbox}{width=.5\linewidth}\begin{tabular}{ll}\toprule \multirow{2}{*}{Gull} & grey\\ & white\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+The last words.
+\end{document}

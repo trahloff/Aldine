@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{todonotes}
+\let\besides\marginpar
+\newcommand{\aside}[1]{\besides[\small #1]{\small #1}}
+\begin{document}
+\section{Blades}
+Blades are many\marginpar{A side word} and of oak\marginpar[left]{Oak is hard.
+
+It lasts.}. They turn.
+\marginpar{Between.}
+
+Water runs. \todo{Count them} It always does.\footnote{A note.}\marginpar{At the end}
+
+\marginpar{At the start}The end.
+
+The wind\aside{It always does.} blows over the land.
+\end{document}

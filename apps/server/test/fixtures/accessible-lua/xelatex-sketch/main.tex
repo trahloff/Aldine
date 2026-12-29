@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage[all,poly,cmtip,2cell]{xy}
+\newenvironment{sketch}[1][1mm]
+  {\begin{center}\begin{xy}<#1,0mm>:}
+  {\end{xy}\end{center}}
+\begin{document}
+\section{A drawing}
+An environment sets the scale.
+\begin{sketch}[2mm]
+  (0,0); (10,0) **\dir{-}; (10,5) **\dir{-}; (0,0) **\dir{-}
+\end{sketch}
+
+Then the pencil is put away. The small sign \xy (0,0)*{\circ}; (5,0) **\dir{~} \endxy{} on the map.
+\end{document}

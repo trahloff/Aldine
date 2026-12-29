@@ -1,0 +1,28 @@
+\documentclass[twocolumn]{article}
+\usepackage[colorlinks]{hyperref}
+\title{A link that goes on over the page}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\section{Mills by the road}
+The old road leads past four mills, and each of them has a name.
+\begin{figure*}[t]
+\centering
+\fbox{\begin{minipage}{0.7\linewidth}Rye goes in above, and flour comes out below.\par The stone turns to the left.\end{minipage}}
+\caption{How a mill works, in two lines of words.}
+\end{figure*}
+
+\newcount\lines \lines=62 \loop\mbox{}\par\advance\lines-1 \ifnum\lines>0 \repeat
+\noindent The miller has written down what every traveller should know before the stones begin to turn, and it is kept at
+\href{https://example.org/mills/by/the/road}{the long and careful list of all mills by the old road that were still at work
+in the year of the great flood, with the names of their owners, the breadth of their stones, the number of their sails and
+the weight of the flour they ground between the first snow and the last}, which anybody may read. After that the
+road turns south.
+
+It is said that the number is doi:10.1000/mill.\allowbreak 1242856, and that nobody has ever looked it up since the day on which it was given.
+
+\noindent\parbox{48mm}{\raggedright The oats have doi:10.1000/oats. 17 sacks of them were sold.}
+
+\noindent\parbox{48mm}{\raggedright The barley has \nolinkurl{10.1000/journal.of.barley.1999.06.041}, as we know.}
+\end{document}

@@ -1,0 +1,34 @@
+H1: Rows of crosses
+P: Ada Example
+Sect
+  Caption: Table 1: What the books say
+  Table
+    TR
+      TH: Book
+      TH: Songs
+      TH: Nests
+      TH: Eggs
+      TH: Food
+      TH: Woods
+    TR
+      TH: Lark
+      TD: ✗
+      TD: ✗
+      TD: ✗
+      TD: ✗
+      TD: ✗
+    TR
+      TH: Owl
+      TD: ✓
+      TD: ✗
+      TD: ✗
+      TD: ✗
+      TD: ✗
+    TR
+      TH: Wren
+      TD: ✓
+      TD: ✓
+      TD: ✓
+      TD: ✓
+      TD: ✗
+P: A line of signs goes to its end.

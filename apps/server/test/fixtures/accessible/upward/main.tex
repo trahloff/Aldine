@@ -1,0 +1,27 @@
+\documentclass{article}
+\usepackage{multirow,colortbl,booktabs,xcolor}
+\title{Grain by mill}
+\author{Ada Example}
+\date{}
+\begin{document}
+\maketitle
+\section{Tables with coloured rows}
+A cell over two coloured rows is written in the lower one and reaches up.
+\begin{table}[h]
+\centering
+\caption{Grain by mill}
+\begin{tabular}{lccc}
+\toprule
+\rowcolor{yellow} & & \multicolumn{2}{c}{Grain}\\
+\rowcolor{yellow} \multirow{-2}{*}{Mill} & \multirow{-2}{*}{Wheels} & Oats & Rye\\
+\midrule
+North & 1 & 2 & 3\\
+\rowcolor{lightgray} & 4 & 5 & 6\\
+\rowcolor{lightgray} & 7 & 8 & 9\\
+\rowcolor{lightgray} \multirow{-3}{*}{East} & 1 & 1 & 1\\
+\multirow{2}{*}{West} & 2 & 3 & 5\\
+& 3 & 5 & 8\\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

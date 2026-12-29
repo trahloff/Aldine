@@ -1,0 +1,33 @@
+\documentclass{article}
+\usepackage{paralist,graphicx,tcolorbox}
+\newcommand{\n}{\textbf{[MILL\_START]}}
+\title{Steps of the mill}\author{Ada Example}\date{}
+\begin{document}
+\maketitle
+\section{Lists in the text}
+The miller goes through these steps:
+\begin{inparaenum}[(1)]
+  \item Oats and rye are weighed.
+  \item Wheels turn between \n{} and \textbf{[MILL\_END]}.
+  \item If a stone breaks, the mill stands.
+  \item Internally, the water goes on, and this sentence is long enough for another line.
+  \item Last.
+\end{inparaenum}
+\begin{figure}[h]
+\begin{scriptsize}\begin{tabular}[t]{c c}
+\resizebox{.48\textwidth}{!}{
+\input{steps.tex}
+}
+&
+\resizebox{.48\textwidth}{!}{
+\input{steps.tex}
+}
+\end{tabular}\end{scriptsize}
+\caption{Rules of the mill}
+\end{figure}
+
+Then all is done. A b\_c and d\_ e.
+\begin{inparaenum}[(i)]
+\item \textbf{First.} One. \item Second one. 
+\end{inparaenum}
+\end{document}

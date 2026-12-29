@@ -1,0 +1,7 @@
+P: The sample is random. Its likelihood is f(x|θ) and e(P|Q) the mean. The entropy H(X|Y) is conditional, HN(ρN|ρ
+  Formula alt=f open paren x given theta close paren
+  Formula alt=e open paren capital P given capital Q close paren
+  Formula alt=capital H open paren capital X given capital Y close paren
+  Formula alt=capital H sub capital N open paren rho sub capital N vertical bar rho bar sub capital N close paren
+  Formula alt=capital H open paren mu vertical bar nu close paren
+  Formula alt=p open paren x given y close paren

@@ -1,0 +1,340 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import Modal from './Modal';
+import { startDownload } from './DownloadMenu';
+import { api, ApiError, type AccessiblePdfJob, type AccessiblePlace, type OpenFigure, type TreeEntry } from '../api';
+import { changePlan, describePlan, type DescribePlan, type PicturePlace, type TextChange } from '../access/describe';
+import { figureName, knownLines, openLines, verdict } from '../access/report';
+import { keepSession, sessionOf, type AccessibleSession } from '../access/session';
+import { graphicFile } from '../access/files';
+import { pdfThumbnail } from '../editor/visual/widgets/pdfThumb';
+
+interface Props {
+  projectId: string;
+  branch: string;
+  rootFile: string;
+  files: TreeEntry[];
+  /** May change the source, so may write descriptions. */
+  canEdit: boolean;
+  onClose(): void;
+  /** Closes the dialog and goes to the place; `figure` finds its command where it is now. */
+  onJump(file: string, line: number, figure?: OpenFigure): void;
+  /** Changes the file through its open editor, as an edit people see and can undo; false when it did not open in time. */
+  onEdit(file: string, edit: (text: string) => TextChange[] | null): Promise<boolean>;
+}
+
+const POLL_MS = 1500;
+/** How long it waits for its turn while the server says that other typesets of this person still run. */
+const TURN_MS = 120_000;
+const TURN_POLL_MS = 3000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** One name per figure that the next report gives it too: its picture, and which use of it. */
+function figureKeys(figures: OpenFigure[]): string[] {
+  const seen = new Map<string, number>();
+  return figures.map((f) => {
+    const name = JSON.stringify([f.file, f.graphic, f.graphic ? null : f.caption ?? f.source ?? f.line]);
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    return `${name}#${n}`;
+  });
+}
+
+/** Tall enough to read the axes of a plot at the dialog's full width. */
+const LARGE_PX = 900;
+
+/** The figure's picture, drawn once it is near the visible part of the list; a press shows it in the dialog's full width. */
+function Thumb({ url, pdf, name, large, onToggle }: { url: string; pdf: boolean; name: string; large: boolean; onToggle(): void }) {
+  const [near, setNear] = useState(false);
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const box = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const seen = new IntersectionObserver((all) => { if (all.some((e) => e.isIntersecting)) { setNear(true); seen.disconnect(); } }, { root: box.current?.closest('.modal'), rootMargin: '600px' });
+    if (box.current) seen.observe(box.current);
+    return () => seen.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!near) return;
+    if (!pdf) { setSrc(url); return; }
+    let live = true;
+    void pdfThumbnail(url, large ? LARGE_PX : undefined).then((s) => { if (live) { if (s) setSrc(s); else setFailed(true); } });
+    return () => { live = false; };
+  }, [url, pdf, near, large]);
+  // its missing description is what this dialog is about: the name beside it says which one it is
+  return failed ? null : (
+    <button ref={box} type="button" className="access__thumb" onClick={onToggle} aria-expanded={large} aria-label={`Larger picture of ${name}`} data-tip={large ? 'Smaller' : 'Larger'} data-testid="accessible-enlarge">
+      {src && <img src={src} alt="" onError={() => setFailed(true)} data-testid="accessible-thumb" />}
+    </button>
+  );
+}
+
+/** "Download accessible PDF": makes one, and a web page of the same paper, says in sentences whether it is ready, and takes the descriptions its figures lack. */
+export default function AccessibleDialog({ projectId, branch, rootFile, files, canEdit, onClose, onJump, onEdit }: Props) {
+  const [session, setSession] = useState<AccessibleSession>(() => sessionOf(projectId, branch));
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<AccessiblePdfJob | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [writing, setWriting] = useState<string | null>(null);
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const [said, setSaid] = useState('');
+  const [large, setLarge] = useState<string | null>(null);
+  const open = useRef(true);
+  const leaving = useRef(false);
+  const latest = useRef(session);
+  latest.current = session;
+  const heads = useRef(new Map<string, HTMLHeadingElement | null>());
+  const ids = useId();
+
+  const change = (next: (s: AccessibleSession) => AccessibleSession) => setSession((s) => { const n = next(s); keepSession(projectId, branch, n); return n; });
+
+  const make = async () => {
+    setBusy(true); setError(null); setProblems({}); setSaid('');
+    try {
+      let job: AccessiblePdfJob | null = null;
+      for (const since = Date.now(); !job;) {
+        try { job = await api.startAccessiblePdf(projectId, branch); } catch (err) {
+          if (!(err instanceof ApiError) || err.status !== 429 || Date.now() - since > TURN_MS) throw err;
+          setProgress({ job: '', state: 'running', step: 'Waiting for your other typesets', elapsedMs: 0 });
+          await sleep(TURN_POLL_MS);
+          if (!open.current) return;
+        }
+      }
+      while (job.state === 'running' && open.current) {
+        setProgress(job);
+        await sleep(POLL_MS);
+        job = await api.accessiblePdfStatus(projectId, job.job);
+      }
+      if (!open.current) return;
+      if (job.state === 'done') change((s) => ({ ...s, job, done: {}, changing: {} }));
+      else setError(job.error ?? 'The accessible PDF could not be made');
+    } catch (err) {
+      if (open.current) setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (open.current) { setBusy(false); setProgress(null); }
+    }
+  };
+
+  useEffect(() => {
+    open.current = true;
+    if (!session.job) void make();
+    // back from a line of the source, which may have changed since
+    else void api.accessiblePdfStatus(projectId, session.job.job).then((j) => { if (open.current && j.state === 'done') change((s) => (s.job?.job === j.job ? { ...s, job: { ...s.job, older: j.older } } : s)); }, () => {});
+    return () => {
+      // closing stops following; the server finishes it anyway. Only a jump to a line keeps the list for later.
+      open.current = false;
+      if (!leaving.current) keepSession(projectId, branch, { job: null, drafts: latest.current.drafts, done: {} });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // the field below the picture has to be in sight with it
+  useEffect(() => { if (large) heads.current.get(large)?.closest('li')?.scrollIntoView({ block: 'start' }); }, [large]);
+
+  const { job, drafts, done } = session;
+  const report = job?.report ?? null;
+  const figures = report?.figures ?? [];
+  const keys = figureKeys(figures);
+  const left = keys.filter((k) => !done[k]).length;
+  const added = keys.length - left;
+  const result = report && job ? verdict(report, !!job.url, left, added) : null;
+  const others = report && job?.url ? openLines(report) : [];
+  const known = report && job?.url ? knownLines(report) : [];
+
+  const download = async (url: string) => {
+    // kept as long as the server remembers the job, or until someone typesets from scratch
+    const there = await fetch(url.replace('/output?', '/output/exists?')).then((r) => r.json(), () => null).catch(() => null) as { exists?: boolean } | null;
+    if (!open.current) return;
+    if (there?.exists) { startDownload(url); return; }
+    change((s) => ({ ...s, job: null, done: {}, changing: {} }));
+    setError('It is no longer on the server. Make it again.');
+  };
+
+  const jump = (place: AccessiblePlace, figure?: OpenFigure) => {
+    leaving.current = true;
+    onJump(place.file!, place.line!, figure);
+  };
+
+  const write = async (f: OpenFigure, key: string, words: string | null) => {
+    if (writing !== null) return;
+    const again = !!session.changing?.[key];
+    if (words !== null && !words.trim() && !again) {
+      setProblems((p) => ({ ...p, [key]: 'Write a description first.' }));
+      document.getElementById(`${ids}-${key}-words`)?.focus();
+      return;
+    }
+    setWriting(key);
+    setProblems(({ [key]: _, ...rest }) => rest);
+    let plan: DescribePlan | null = null;
+    const opened = await onEdit(f.file!, (text) => {
+      plan = again ? changePlan(text, f as PicturePlace, words?.trim() ?? null, report?.avoid) : describePlan(text, f as PicturePlace, words, report?.avoid);
+      return 'changes' in plan ? plan.changes : null;
+    });
+    if (!open.current) return;
+    setWriting(null);
+    const p = plan as DescribePlan | null;
+    if (!opened || !p) { setProblems((x) => ({ ...x, [key]: `${f.file} did not open for editing, so nothing was changed. Try again.` })); return; }
+    if ('refused' in p && p.refused === 'gone') { setProblems((x) => ({ ...x, [key]: `This picture is no longer in ${f.file}. Make the PDF again to renew the list.` })); return; }
+    const how = 'refused' in p ? 'already' : words === null ? 'decorative' : 'described';
+    const isTaken = again && words !== null && !words.trim();
+    change((s) => {
+      const { [key]: _, ...rest } = s.drafts;
+      const { [key]: __, ...changing } = s.changing ?? {};
+      return { ...s, drafts: rest, changing, done: isTaken ? s.done : { ...s.done, [key]: { how, line: 'line' in p ? p.line : f.line, words: words?.trim() ?? '' } } };
+    });
+    if (isTaken) { setSaid('Description taken out of the source.'); document.getElementById(`${ids}-${key}-words`)?.focus(); return; }
+    setSaid(how === 'already' ? 'This figure has a description already.' : how === 'decorative' ? 'Marked as decoration.' : 'Description added to the source.');
+    // on to the next one to write; past the last, to what was just done
+    const next = keys.slice(keys.indexOf(key) + 1).map((k) => (latest.current.done[k] ? null : document.getElementById(`${ids}-${k}-words`))).find(Boolean);
+    (next ?? heads.current.get(key))?.focus();
+  };
+
+  const where = (p: AccessiblePlace) => [p.file && p.line ? `${p.file}, line ${p.line}` : null, p.page ? `page ${p.page}` : null].filter(Boolean).join(', ');
+
+  /** Shows the field again with what was written; saved empty, it takes that out of the source. */
+  const changeAgain = (key: string) => {
+    change((s) => { const { [key]: was, ...done } = s.done; return { ...s, done, drafts: { ...s.drafts, [key]: was?.words ?? '' }, changing: { ...s.changing, [key]: true } }; });
+    requestAnimationFrame(() => document.getElementById(`${ids}-${key}-words`)?.focus());
+  };
+
+  const figure = (f: OpenFigure, key: string) => {
+    const name = figureName(f);
+    const at = where(f);
+    const is = done[key];
+    const canWrite = canEdit && !!f.file && !!f.line && (!!f.source || !!f.graphic) && /\.(tex|ltx|sty|cls)$/i.test(f.file);
+    const file = f.graphic ? graphicFile(files, rootFile, f.graphic) : null;
+    const preview = file && /\.(png|jpe?g|gif|webp|svg|pdf)$/i.test(file.path) ? file : null;
+    const field = `${ids}-${key}-words`;
+    const problem = problems[key];
+    return (
+      <li key={key} className={`access__figure${is ? ' access__figure--done' : ''}${large === key ? ' access__figure--large' : ''}`} data-testid="accessible-figure" data-state={is?.how ?? 'open'}>
+        {preview && <Thumb url={api.fileUrl(projectId, branch, preview.path, preview.mtime)} pdf={/\.pdf$/i.test(preview.path)} name={name} large={large === key} onToggle={() => setLarge(large === key ? null : key)} />}
+        <div className="access__body">
+          <h4 ref={(el) => { heads.current.set(key, el); }} tabIndex={-1} id={`${ids}-${key}-name`}>{name}</h4>
+          {f.caption && <p className="access__caption">{f.caption}</p>}
+          <p className="access__where">
+            {f.file && f.line
+              ? <button type="button" className="text-link" onClick={() => jump(f, f)} aria-label={`Go to ${name} in the source: ${at}`} data-testid="accessible-jump">{at}</button>
+              : at || 'Place unknown'}
+          </p>
+          {is ? (
+            <>
+              <p className="access__done" data-testid="accessible-done">
+                {is.how === 'already' ? 'It has a description already.' : is.how === 'decorative' ? 'Marked as decoration in the source.' : 'Description added to the source.'}
+              </p>
+              {is.how !== 'already' && canWrite && (
+                <div className="access__acts">
+                  <button type="button" className="btn btn--small btn--ghost" onClick={() => changeAgain(key)} aria-label={`Change what is written for ${name}`} data-testid="accessible-change">Change</button>
+                </div>
+              )}
+            </>
+          ) : canWrite ? (
+            <>
+              <label className="field__label" htmlFor={field}>Description<span className="visually-hidden"> of {name}</span></label>
+              <textarea
+                id={field} className="input access__words" rows={2} value={drafts[key] ?? ''}
+                aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${field}-problem` : undefined}
+                onChange={(e) => { const v = e.target.value; change((s) => ({ ...s, drafts: { ...s.drafts, [key]: v } })); }}
+                readOnly={writing === key} data-testid="accessible-words"
+              />
+              {problem && <p className="field__error access__problem" id={`${field}-problem`} role="alert" data-testid="accessible-problem">{problem}</p>}
+              <div className="access__acts">
+                <button type="button" className="btn btn--small" onClick={() => void write(f, key, drafts[key] ?? '')} aria-disabled={writing !== null || undefined} aria-label={`${session.changing?.[key] ? 'Save' : 'Add'} description of ${name}`} data-testid="accessible-add">{session.changing?.[key] ? (writing === key ? 'Saving…' : 'Save description') : writing === key ? 'Adding…' : 'Add description'}</button>
+                {!f.inFormula && <button type="button" className="btn btn--small btn--ghost" onClick={() => void write(f, key, null)} aria-disabled={writing !== null || undefined} aria-label={`Only decoration: ${name}`} data-testid="accessible-decorative">Only decoration</button>}
+              </div>
+            </>
+          ) : canEdit && (
+            <p className="access__note" data-testid="accessible-by-hand">Aldine does not know which line of the source makes this one. Write its description above that line: <code>% !alt = Your description</code></p>
+          )}
+        </div>
+      </li>
+    );
+  };
+
+  const again = job ? 'Make it again' : 'Try again';
+  const stale = added > 0 || !!job?.older;
+  return (
+    <Modal onClose={onClose} label="Download accessible PDF" className="modal--access" initialFocus="panel" testId="accessible-dialog">
+      <h2>Download accessible PDF</h2>
+      <p className="modal__sub">A copy of your PDF that a screen reader can read: with headings, tables, formulas and figure descriptions. Your source and the look of the pages stay as they are. The web page has the same text as one file, for a phone or for large print.</p>
+      <div role="status" className="access__verdict" data-state={busy ? 'busy' : result?.state ?? 'idle'} data-testid="accessible-status">
+        {busy ? <p>{progress?.step || 'Starting'}.{progress?.job !== '' && ' This can take a few times as long as a typeset.'}<span aria-hidden="true">{progress && progress.elapsedMs >= 1000 ? ` ${Math.round(progress.elapsedMs / 1000)} s` : ''}</span></p> : result && <p><span className="visually-hidden">{said} </span>{result.text}</p>}
+      </div>
+      {error && <p className="field__error" role="alert" data-testid="accessible-error">{error}</p>}
+      {report && job?.url && !busy && (
+        <>
+          {job.older && !added && <p className="access__older" data-testid="accessible-older">The project has changed since this PDF was made. Make it again to bring it up to date.</p>}
+          <p className="access__note" data-testid="accessible-people">This automatic check does not replace a test by someone who uses a screen reader.</p>
+          {figures.length > 0 && (
+            <section aria-labelledby={`${ids}-figures`} data-testid="accessible-figures">
+              <h3 id={`${ids}-figures`}>Figures without a description</h3>
+              <p className="access__note">
+                {canEdit
+                  ? <>Say in plain words what a reader should learn from the picture; the caption is read aloud anyway. The description goes into the source and does not show on the page. “Only decoration” is for a picture that says nothing, such as a logo.</>
+                  : 'You can view this project but not change it, so its authors have to add the descriptions.'}
+              </p>
+              <ul className="access__list">{figures.map((f, i) => figure(f, keys[i]))}</ul>
+            </section>
+          )}
+          {others.length > 0 && (
+            <section aria-labelledby={`${ids}-others`} data-testid="accessible-others">
+              <h3 id={`${ids}-others`}>Also open</h3>
+              <ul className="access__plain">
+                {others.map((o, i) => (
+                  <li key={i}>
+                    {o.text}{' '}
+                    {o.file && o.line
+                      ? <button type="button" className="text-link" onClick={() => jump(o)} aria-label={`Go to ${where(o)}`} data-testid="accessible-other-jump">{where(o)}</button>
+                      : o.page ? <span className="access__where">{`Page ${o.page}`}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {known.length > 0 && (
+            <section aria-labelledby={`${ids}-known`} data-testid="accessible-known">
+              <h3 id={`${ids}-known`}>Good to know</h3>
+              <ul className="access__plain">{known.map((k) => <li key={k}>{k}</li>)}</ul>
+            </section>
+          )}
+        </>
+      )}
+      <div className="modal__row">
+        {!busy && job?.url && added > 0 && <span className="access__count" aria-hidden="true" data-testid="accessible-count">{added} of {figures.length} done</span>}
+        <button type="button" className="btn" onClick={onClose} data-testid="accessible-close">{busy ? 'Cancel' : 'Close'}</button>
+        {!busy && (job || error) && <button type="button" className={`btn${stale || !job?.url ? ' btn--primary' : ''}`} onClick={() => void make()} disabled={writing !== null} data-testid="accessible-again">{again}</button>}
+        {!busy && job?.web && <button type="button" className="btn" onClick={() => void download(job.web!)} data-testid="accessible-download-web">Download web page</button>}
+        {!busy && job?.url && <button type="button" className={`btn${stale ? '' : ' btn--primary'}`} onClick={() => void download(job.url!)} data-testid="accessible-download">Download PDF</button>}
+      </div>
+    </Modal>
+  );
+}
+
+/** For who may read the project and not typeset it (guests, a showcase): the accessible PDF made last, and its web page. */
+export function LatestAccessibleDialog({ projectId, branch, onClose }: { projectId: string; branch: string; onClose(): void }) {
+  const [made, setMade] = useState<Awaited<ReturnType<typeof api.latestAccessiblePdf>> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.latestAccessiblePdf(projectId, branch).then((m) => { if (live) setMade(m); }, (err) => { if (live) setError(`Could not get the accessible PDF: ${err instanceof Error ? err.message : String(err)}`); });
+    return () => { live = false; };
+  }, [projectId, branch]);
+  const url = made?.url;
+  const when = made?.madeAt ? new Date(made.madeAt).toLocaleString('en', { dateStyle: 'long', timeStyle: 'short' }) : null;
+  return (
+    <Modal onClose={onClose} label="Download accessible PDF" className="modal--access" initialFocus="panel" testId="accessible-dialog">
+      <h2>Download accessible PDF</h2>
+      <p className="modal__sub">A copy of the PDF that a screen reader can read: with headings, tables, formulas and figure descriptions.</p>
+      <div role="status" className="access__verdict" data-state={made ? 'idle' : 'busy'} data-testid="accessible-status">
+        {!made ? !error && <p>Looking for it.</p> : url
+          ? <p>This one was made on {when}.{made.older ? ' The project has changed since, so it may differ from the text as it is now.' : ' The project has not changed since.'}</p>
+          : <p>There is no accessible PDF of this paper yet. Someone who can typeset it has to make one first.</p>}
+      </div>
+      {error && <p className="field__error" role="alert" data-testid="accessible-error">{error}</p>}
+      <div className="modal__row">
+        <button type="button" className="btn" onClick={onClose} data-testid="accessible-close">Close</button>
+        {url && made.web && <button type="button" className="btn" onClick={() => startDownload(made.web!)} data-testid="accessible-download-web">Download web page</button>}
+        {url && <button type="button" className="btn btn--primary" onClick={() => startDownload(url)} data-testid="accessible-download">Download PDF</button>}
+      </div>
+    </Modal>
+  );
+}

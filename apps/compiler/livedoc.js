@@ -19,10 +19,12 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const sandbox = require('./sandbox');
+const topfolder = require('./topfolder');
 const { TooLarge, Part, Fonts, single } = require('./livepdf');
 const { Xdv, Maker, cut } = require('./livexdv');
 
 const LIB = process.env.LIVE_PAGES_LIB;
+const MINTED = path.join(__dirname, 'liveminted.py');
 /** Sleeping copies per document. Each is a process: the container has 256 for everything (docker-compose.yml). */
 const MAX_COPIES = Math.max(8, Number(process.env.LIVE_COPIES) || 40);
 /** Milliseconds of typesetting between two copies in a first pass. */
@@ -62,7 +64,8 @@ const ENGINES = {
     out: 'pdf',
     // Two copies share the memory neither has touched, and collecting garbage touches all of Lua's: it is
     // done once here and then when there is six times as much. The fonts tell live.c what they are (FONT there).
-    first: String.raw`\pdfvariable compresslevel=1 \pdfvariable objcompresslevel=0 \directlua{
+    // The font map is read before the first copy, as for pdfTeX: at the first page it takes 60 ms, for every key there.
+    first: String.raw`\pdfvariable compresslevel=1 \pdfvariable objcompresslevel=0 \begingroup\font\a=cmr10 \edef\a{\pdffeedback fontobjnum\a}\endgroup \directlua{
       collectgarbage("collect") collectgarbage("setpause", 600)
       local name = luatexbase.callback_descriptions("define_font")[1]
       if name then
@@ -79,6 +82,12 @@ const ENGINES = {
   },
   xelatex: { out: 'xdv', args: ['-no-pdf'], first: '' },
 };
+/**
+ * Without a cache minted leaves a mark where a listing belongs and colours them all at the end, for the next
+ * typeset. Here the first pass is what the reader sees. And it sets itself up at the end of the first listing,
+ * where no copy can sleep: every key in that listing would do it again.
+ */
+const MINTED_FIRST = String.raw`\PassOptionsToPackage{highlightmode=immediate}{minted}\AddToHook{begindocument/end}{\csname minted@detectconfig\endcsname}`;
 const OUT_SUBDIR = '.aldine-out';
 /** What the engine reads back from its last run; anything larger is no reference file. */
 const AUX_MAX = 32 * 1024 * 1024;
@@ -170,15 +179,18 @@ class Engine {
     fs.mkdirSync(path.join(this.dir, `r.${id}`), { recursive: true });
     this.newRun(id, 0, null);
     const engine = ENGINES[s.engineName];
-    const first = `${engine.first}\\input ${JSON.stringify(path.basename(s.rootFile))}`;
+    const first = `${MINTED_FIRST}${engine.first}\\input ${JSON.stringify(path.relative(s.runIn, s.rootFile))}`;
     const args = [`LD_PRELOAD=${LIB}`, s.engineName, '-interaction=nonstopmode', '-file-line-error', '-synctex=0', ...(engine.args ?? []), `-output-directory=${this.out}`, `-jobname=${s.base}`, first];
     const env = {
-      ...process.env, ...sandbox.runEnv(this.dir), ...engine.env, ...this.texmfVar(), max_print_line: '10000',
-      ALDINE_LIVE_DIR: this.dir, ALDINE_LIVE_OUT: this.out, ALDINE_LIVE_SRC: path.join(s.absDir, s.rootDir), ALDINE_LIVE_PROJECT: s.absDir, ALDINE_LIVE_RUN: id, ALDINE_LIVE_EVERY: String(EVERY_MS),
+      ...process.env, ...sandbox.runEnv(this.dir),
+      // Unconfined typesets keep LuaLaTeX's font list in the service's own HOME. Without it the engine opens every font of the system.
+      ...(sandbox.status().available ? {} : sandbox.runEnv(null)),
+      ...engine.env, ...this.texmfVar(), ...(s.runIn === s.rootDir ? {} : topfolder.env(s.rootDir)), max_print_line: '10000',
+      ALDINE_LIVE_DIR: this.dir, ALDINE_LIVE_OUT: this.out, ALDINE_LIVE_SRC: path.join(s.absDir, s.runIn), ALDINE_LIVE_PROJECT: s.absDir, ALDINE_LIVE_MINTED: MINTED, ALDINE_PROJECT_DIR: s.absDir, ALDINE_LIVE_RUN: id, ALDINE_LIVE_EVERY: String(EVERY_MS),
     };
     delete env.SOURCE_DATE_EPOCH;
     delete env.FORCE_SOURCE_DATE;
-    const child = spawn(...sandbox.command('env', args, { read: [s.absDir, LIB], write: [this.dir] }), { cwd: path.join(s.absDir, s.rootDir), detached: true, stdio: ['ignore', 'ignore', 'pipe', 'pipe'], env });
+    const child = spawn(...sandbox.command('env', args, { read: [s.absDir, LIB, MINTED], write: [this.dir] }), { cwd: path.join(s.absDir, s.runIn), detached: true, stdio: ['ignore', 'ignore', 'pipe', 'pipe'], env });
     this.child = child;
     this.group = child.pid;
     this.s.tell({ group: child.pid });
@@ -715,8 +727,8 @@ class XeEngine extends Engine {
     this.redraw ??= () => { if (this.s.engine === this) this.s.refresh(); };
     if (!this.maker) {
       const args = [`LD_PRELOAD=${LIB}`, 'xdvipdfmx', '-q', '-z', '1', '-I', '24', '-o', path.join(this.dir, 'page.pdf'), path.join(this.dir, 'page.xdv')];
-      const env = { ...process.env, ...sandbox.runEnv(this.dir), ALDINE_LIVE_DIR: this.dir, ALDINE_LIVE_SERVE: 'page.xdv' };
-      const child = spawn(...sandbox.command('env', args, { read: [this.s.absDir, LIB], write: [this.dir] }), { cwd: path.join(this.s.absDir, this.s.rootDir), detached: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe'], env });
+      const env = { ...process.env, ...sandbox.runEnv(this.dir), ...(this.s.runIn === this.s.rootDir ? {} : topfolder.env(this.s.rootDir)), ALDINE_LIVE_DIR: this.dir, ALDINE_LIVE_SERVE: 'page.xdv' };
+      const child = spawn(...sandbox.command('env', args, { read: [this.s.absDir, LIB], write: [this.dir] }), { cwd: path.join(this.s.absDir, this.s.runIn), detached: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe'], env });
       this.s.tell({ group: child.pid });
       child.on('close', () => this.fail('The pages could not be turned into PDF.'));
       this.maker = new Maker(this.dir, child);
@@ -797,6 +809,7 @@ class Session {
     this.rootDir = path.dirname(rootFile);
     this.base = path.basename(rootFile).replace(/\.tex$/i, '');
     this.outAbs = path.join(absDir, this.rootDir, OUT_SUBDIR);
+    this.runIn = topfolder.runDir(this.outAbs, this.base, this.rootDir);
     this.res = res;
     this.rev = rev;
     this.look = look;
@@ -896,7 +909,10 @@ class Session {
 
   /** A full typeset has finished: start over in the background when it changed what this session builds on. */
   compiled() {
-    if (this.ended || !this.engine.files || !this.engine.stale()) return;
+    if (this.ended || !this.engine.files) return;
+    const was = this.runIn;
+    this.runIn = topfolder.runDir(this.outAbs, this.base, this.rootDir);
+    if (this.runIn === was && !this.engine.stale()) return;
     this.coming?.stop();
     this.engine.shrink();
     this.coming = new (ENGINES[this.engineName].out === 'xdv' ? XeEngine : Engine)(this);

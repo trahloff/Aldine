@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{amsmath,tikz}
+\pgfdeclarelayer{lines}\pgfsetlayers{lines,main}
+\newcommand{\layered}[1]{\begin{tikzpicture}[baseline=-0.5ex,scale=0.5]\begin{pgfonlayer}{main}\node at (0.5,0) {\scriptsize $#1$};\end{pgfonlayer}\begin{pgfonlayer}{lines}\draw (0,-0.4) rectangle (1,0.4); \draw (1,0)--(1.6,0);\end{pgfonlayer}\end{tikzpicture}}
+\newcommand{\framed}[1]{\begin{tikzpicture}[baseline=-0.5ex,scale=0.5]\begin{pgfonlayer}{main}\node at (0.5,0) {\scriptsize $#1$};\end{pgfonlayer}\begin{pgfonlayer}{lines}\draw (0,-0.4) rectangle (1,0.4);\end{pgfonlayer}\end{tikzpicture}}
+\newcommand{\gate}[1]{\begin{tikzpicture}[baseline=-0.5ex,scale=0.5]\draw (0,-0.4) rectangle (1,0.4); \draw (1,0)--(1.6,0); \node at (0.5,0) {\scriptsize $#1$};\end{tikzpicture}}
+\begin{document}
+We now recall the mills of the brook. The gate $\gate{p}$ outputs a value, which is $1$ with probability $p$ and $0$ with probability $1-p$.
+
+We now recall the mills once more. The set is $A \cup \{\gate{p} \mid p\in(0,1)\}$. The gate $\gate{p}$ outputs a value, which is $1$ with probability $p$.
+
+We now recall the mills at last. The gate $\layered{p}$ outputs a value, which is $1$ with probability $q$. The gate \layered{r} does, too.
+
+The last mill $\framed{s}$ has a frame, and \framed{t} has one, too.
+\end{document}

@@ -1,0 +1,39 @@
+\documentclass[a4paper,11pt]{report}
+\usepackage[T1]{fontenc}\usepackage[spanish]{babel}
+\usepackage{amsmath,amsthm,fancyhdr,titlesec,enumitem,mdframed,framed,hyperref,nomencl,tocbibind,verbatim}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\leftmark}\fancyhead[R]{Molinos}\fancyfoot[C]{\thepage}
+\titleformat{\chapter}[display]{\Huge\bfseries}{Tema \thechapter}{1ex}{}
+\titleformat{\section}[hang]{\Large\sffamily}{\S\,\thesection}{1em}{}[\titlerule]
+\newtheoremstyle{caja}{3pt}{3pt}{}{}{\bfseries}{:}{ }{}
+\theoremstyle{caja}\newtheorem{ejer}{Ejercicio}[chapter]\newtheorem*{nota}{Nota}
+\newmdtheoremenv{defi}{Definici\'on}
+\newenvironment{sol}{\par\noindent\textit{Soluci\'on.}\ }{\hfill$\blacksquare$\par}
+\usepackage{amssymb}
+\title{Apuntes de molinos}\author{Ana Ejemplo}\date{Curso 2020}
+\begin{document}
+\maketitle
+\begin{abstract}Resumen corto de los apuntes.\end{abstract}
+\tableofcontents\listoftables
+\chapter{El viento}
+\section{Primeras ideas}
+\begin{defi}[Viento] El \emph{viento} es aire que se mueve con velocidad $v>0$. ¿Seguro? ¡Sí! \end{defi}
+\begin{ejer} Halla la fuerza cuando
+\begin{enumerate}[label=(\roman*)]
+\item $v=3$ m/s,
+\item $v=5$ m/s.
+\end{enumerate}\end{ejer}
+\begin{sol} Por la definici\'on,
+\begin{align} F &= v^2 \\ &= 9, \nonumber\\ G &= \begin{cases} 1 & \text{si } v>0,\\ 0 & \text{en otro caso.}\end{cases}\end{align}
+Listo.\end{sol}
+\begin{nota} La f\'ormula vale siempre.\end{nota}
+\begin{framed}\textbf{Importante:} no soplar.\end{framed}
+\begin{proof} Es claro que $1^{\underline{a}} = \sen x$. \end{proof}
+\begin{center}\begin{tabular}{|c|p{4cm}|}\hline \textbf{Molino} & \textbf{Uso} \\\hline A & harina \par y pan \\\hline B & agua \\\hline\end{tabular}\end{center}
+\begin{table}[h]\caption{Datos}\begin{tabular}{r@{,}lc}\multicolumn{2}{c}{Peso} & Tipo\\\hline 3&14 & a \\ 2&71 & b\end{tabular}\end{table}
+\begin{verbatim}
+x <- 3
+y <- x^2
+\end{verbatim}
+\chapter*{Bibliograf\'ia}\addcontentsline{toc}{chapter}{Bibliograf\'ia}
+\noindent [1] A. Autor, \emph{Molinos}, 1990.\\ {[2]} B. Autor, \emph{Vientos}, 1991.
+\end{document}

@@ -1,0 +1,31 @@
+H1: 1 The lock
+P: The barge carries grain up the river in spring. A keeper who opens both gates ϕ A ψ B = finds the same water o
+  Formula alt=drawing with phi capital A equals drawing with psi capital B
+Sect
+  P: open the gate
+    Code: open the gate
+  P: wait for the water
+    Code: wait for the water
+  P: read the gauge
+    Code: read the gauge
+  P: if it is low
+    Code: if it is low
+  P: close the gate
+    Code indent=2: close the gate
+  P: call the keeper
+    Code indent=2: call the keeper
+  P: if it is high
+    Code: if it is high
+  P: open the weir
+    Code indent=2: open the weir
+  P: wait again
+    Code indent=2: wait again
+  P: let the barge in
+    Code: let the barge in
+  P: close the gate
+    Code: close the gate
+  Caption: Figure 1: What the keeper does.
+H2: The gate that stuck
+P: The hinge was full of sand, and the keeper had to dig it out by hand.
+H2: Acknowledgments.
+P: We thank the keeper of the lock for the long evenings by the river.

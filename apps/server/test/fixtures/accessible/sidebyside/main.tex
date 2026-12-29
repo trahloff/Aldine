@@ -1,0 +1,33 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx,caption,booktabs}
+\begin{document}
+\title{Two Ovens}\author{A. Miller}\date{}\maketitle
+\section{Ovens}
+We look at two ovens side by side, one in the hall and one in the yard.
+
+\begin{minipage}{0.48\linewidth}
+\centering
+\includegraphics[width=.5\linewidth]{example-image-a}
+\captionof{figure}{The oven in the hall.}
+\end{minipage}
+\begin{minipage}{0.48\linewidth}
+\centering
+\includegraphics[width=.5\linewidth]{example-image-b}
+\captionof{figure}{The oven in the yard.}
+\end{minipage}
+
+\begin{minipage}{0.48\linewidth}
+\centering
+\captionof{table}{Loaves in the hall.}
+\begin{tabular}{lc}\toprule Day & Loaves\\\midrule Monday & 12\\ Friday & 20\\\bottomrule\end{tabular}
+\end{minipage}
+\hfill
+\begin{minipage}{0.48\linewidth}
+The hall is warm, and more loaves are made there on a Friday than on any other day of the week.
+
+In the yard the oven is cold until noon.
+\end{minipage}
+
+The ovens rest on Sundays.
+\end{document}

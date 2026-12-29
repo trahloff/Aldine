@@ -1,0 +1,10 @@
+H1: Words of a Miller
+P: A. Miller
+P: The mill sends rye_out and oat_in → bag, then x ← REFINE(x,2). The sum a˜=7 is taken of v⊤w. At most xmax sack
+  Formula alt=rye_out
+  Formula alt=oat_in to bag
+  Formula alt=x left arrow Refine open paren x comma 2 close paren
+  Formula alt=a is approximately equal to 7
+  Formula alt=v transpose w
+  Formula alt=x sub max
+  Formula alt=capital T sub eff

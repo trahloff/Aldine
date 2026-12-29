@@ -1,0 +1,24 @@
+\documentclass[11pt,a4paper]{amsart}
+\usepackage{amsmath,amssymb,amsthm,mathrsfs,enumitem,tikz-cd,hyperref,cleveref,stmaryrd,bbm}
+\newtheorem{thm}{Theorem}[section]\newtheorem{prop}[thm]{Proposition}\theoremstyle{definition}\newtheorem{defn}[thm]{Definition}
+\numberwithin{equation}{section}
+\begin{document}
+\title[Loud birds]{Loud birds and their maps}
+\author{Ada Example}\address{House of Birds, Kiel}\email{ada@example.org}\thanks{Funded by nobody.}
+\author{Bob Sample}\address{Wood of Birds}\curraddr{At sea}
+\subjclass[2020]{Primary 00A00; Secondary 00B00}\keywords{birds, songs}\dedicatory{To all birds}
+\date{\today}
+\begin{abstract}We listen to $\mathbb{Z}$-graded birds.\end{abstract}
+\maketitle\tableofcontents
+\section{Introduction}
+\begin{thm}[Song theorem]\label{t} Let $X$ be a bird. The following are equivalent:
+\begin{enumerate}[label=\textup{(\roman*)}]\item\label{t1} $X$ sings; \item $H^i(X,\mathcal{O}_X) = 0$ for all $i > 0$.\end{enumerate}
+In particular, $\varinjlim_n X_n \cong \operatorname{Hom}_{\mathscr{C}}(X, Y)^{\vee}$.\end{thm}
+\begin{proof}[Proof of \cref{t}] \ref{t1}$\Rightarrow$(ii). We have \[ 0 \longrightarrow A \xrightarrow{\ f\ } B \twoheadrightarrow C \to 0 \] and thus
+\begin{equation}\label{e} \sum_{\substack{i=0\\ i \text{ even}}}^{\infty} \binom{n}{i} = \begin{pmatrix} a & b\\ c & d\end{pmatrix}^{-1} \prod_{p \mid n} \left(1 - \tfrac1p\right). \qedhere\end{equation}\end{proof}
+\begin{defn} A map $\phi\colon A \hookrightarrow B$ with $\ker\phi = \{0\}$ and $\overline{A} \subsetneq B \setminus \bigcup_{i} A_i$ is \emph{loud}.\end{defn}
+\subsection*{Outlook} By \eqref{e} and \cite[Theorem 2]{a}, \[ f(x) = \begin{cases} x^2 & \text{if } x \geq 0,\\ 0 & \text{otherwise.}\end{cases} \]
+\bibliographystyle{amsalpha}\begin{thebibliography}{ABC}\bibitem[Exa20]{a} A. Example, \emph{On songs}, Bird J. \textbf{3} (2020), 1.\end{thebibliography}
+The name beside a formula may be words:
+\begin{equation*} m \leq 1+n.\tag*{[proof below]}\end{equation*}
+\end{document}

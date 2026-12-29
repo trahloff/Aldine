@@ -1,0 +1,24 @@
+\documentclass[preprint,12pt,3p]{elsarticle}
+\usepackage{amsmath,amssymb,lineno,booktabs,tabularx,multirow,graphicx,subfig,algorithm,algpseudocode,hyperref}
+\linenumbers\journal{Journal of Birds}
+\begin{document}
+\begin{frontmatter}
+\title{Loud Birds in Towns\tnoteref{t1}}\tnotetext[t1]{Funded by nobody.}
+\author[1]{Ada Example\corref{cor1}\fnref{fn1}}\ead{ada@example.org}
+\author[2]{Bob Sample}
+\cortext[cor1]{Corresponding author}\fntext[fn1]{Now at sea.}
+\affiliation[1]{organization={House of Birds},city={Kiel},country={Germany}}
+\affiliation[2]{organization={Wood of Birds},city={Bonn},country={Germany}}
+\begin{abstract}We listen to birds in towns. This takes two lines of text, so that there is a break somewhere in it, and then it ends.\end{abstract}
+\begin{graphicalabstract}\includegraphics[width=4cm]{example-image-a}\end{graphicalabstract}
+\begin{highlights}\item Birds are loud.\item Towns are louder.\end{highlights}
+\begin{keyword}birds \sep songs \MSC[2020] 00A00\end{keyword}
+\end{frontmatter}
+\section{Introduction}
+With line numbers in the margin, this paragraph runs over some lines, as papers in review do, and every line has its number, which is no part of the words that one reads.
+\begin{table}\centering\caption{Tabularx.}\begin{tabularx}{\textwidth}{lXr}\toprule Bird & What it does & $n$\\\midrule \multicolumn{3}{l}{\textit{Small birds}}\\ Robin & sings in the morning and in the evening, and when it is warm at night & 3\\ Wren & sings & $-4.5 \pm 0.1$\\\midrule\multicolumn{3}{l}{\textit{Large birds}}\\ Crow & caws & --\\\bottomrule\end{tabularx}\end{table}
+\begin{figure}\centering\subfloat[Morning]{\includegraphics[width=.4\textwidth]{example-image-a}}\quad\subfloat[Evening]{\includegraphics[width=.4\textwidth]{example-image-b}}\caption{Two times.}\end{figure}
+\begin{algorithm}\caption{Count the songs}\begin{algorithmic}[1]\Require $n > 0$\Function{Count}{$n$}\State $k \gets 0$\While{$n > 0$}\State $k \gets k+1$ \Comment{one more}\EndWhile\State\Return $k$\EndFunction\end{algorithmic}\end{algorithm}
+\begin{table}\centering\caption{Regression.}\begin{tabular}{lcc}\toprule & (1) & (2)\\ & Loud & Quiet\\\midrule Town & 0.52*** & 0.31**\\ & (0.10) & (0.12)\\ Wood & 0.20 & \\ & (0.15) &\\\midrule $N$ & 100 & 100\\ $R^2$ & 0.4 & 0.3\\\bottomrule\multicolumn{3}{l}{\footnotesize Standard errors in parentheses. *** $p<0.01$, ** $p<0.05$}\end{tabular}\end{table}
+\begin{thebibliography}{9}\bibitem{a} A. Example, On songs, Bird Journal 3 (2020) 1.\end{thebibliography}
+\end{document}

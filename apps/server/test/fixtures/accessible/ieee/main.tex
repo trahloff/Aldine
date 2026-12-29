@@ -1,0 +1,43 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite,graphicx,amsmath,algorithm,algorithmic}
+\begin{document}
+\title{Loud Birds in Towns\\{\footnotesize A note under the title}\thanks{Funded by nobody.}}
+\author{\IEEEauthorblockN{Ada Example}\IEEEauthorblockA{\textit{House of Birds}\\Kiel, Germany\\ada@example.org}\and\IEEEauthorblockN{Bob Sample}\IEEEauthorblockA{\textit{Wood of Birds}\\Bonn, Germany}}
+\maketitle
+\begin{abstract}We listen to birds in towns.\end{abstract}
+\begin{IEEEkeywords}birds, songs\end{IEEEkeywords}
+\begin{algorithm}\caption{Count}\begin{algorithmic}[1]\REQUIRE $n > 0$\STATE $k \leftarrow 0$\FOR{$i=1$ to $n$}\IF{bird $i$ sings}\STATE $k \leftarrow k+1$\ENDIF\ENDFOR\RETURN $k$\end{algorithmic}\end{algorithm}
+\section{Introduction}\label{s:i}
+Birds sing in the morning \cite{a}, and they sing louder in towns \cite{a,b}. See Section~\ref{s:i} and Eq.~(\ref{e}).
+
+A second paragraph with $x_i$ in it. It has a list:
+\begin{itemize}
+\item The first item is about loud birds.
+\item The second item is about quiet birds.
+\end{itemize}
+\subsection{Loud birds}
+The energy is
+\begin{equation}\label{e} E = \frac{1}{2} m v^2, \end{equation}
+where $m$ is the mass. We compare two kinds.
+\begin{align} a &= b + c, \label{f}\\ d &= e - f. \end{align}
+\begin{figure}\centering\includegraphics[width=.6\linewidth]{example-image-a}\caption{A bird in the morning.}\label{p}\end{figure}
+\newcommand{\changed}[1]{#1}
+\changed{A passage that was changed later has a table of its own.
+\begin{table}\caption{\textbf{Nests in the old barn.}}\centering\begin{tabular}{lc}\hline Bird & Nests\\\hline Robin & 2\\ Wren & 4\\\hline\end{tabular}\end{table}
+It goes on behind it.}
+\begin{table}\caption{Birds and songs.}\centering\begin{tabular}{lcc}\hline Bird & Songs & Share\\\hline Robin & 3 & 0.2\\ Wren & 5 & 0.8\\\hline\end{tabular}\end{table}
+Figure~\ref{p} shows a bird\footnote{A small one.}. The rest is text, which goes on for a while so that there is a line to break in a narrow column of a paper with two columns.
+\section*{Acknowledgements}
+We thank all birds.
+\appendices
+\section{More songs}
+Text of the appendix.
+\section{Even more}
+Text.
+\appendix[Proof of songs]
+Text of one.
+\section*{Acknowledgment}We thank all trees.
+\begin{thebibliography}{9}
+\bibitem{a} A. Example, On songs, Bird Journal 3 (2020) 1.
+\bibitem{b} B. Sample, On birds, Nest Press, 2019.
+\end{thebibliography}\end{document}

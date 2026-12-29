@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{amsmath,bm,tikz}
+\newsavebox{\kept}\savebox{\kept}{\begin{tikzpicture}\draw (0,-.2) rectangle (.4,.2);\end{tikzpicture}}
+\newsavebox{\inner}\savebox{\inner}{$\vcenter{\hbox{\tikz{\draw (0,0)--(.6,0);}}}$}
+\newbox\copied\setbox\copied=\hbox{\tikz{\draw (0,0)--(0,.3);}}
+\newcommand{\twice}[1]{\setbox0=\hbox{#1}\copy0\kern-\wd0\kern.03em\box0 }
+\title{Drawings kept in boxes}\author{Ada Example}
+\begin{document}\maketitle
+A kept one in a cell, $a+\begin{gathered}\usebox{\kept}\end{gathered}=b$, and by itself, \usebox{\kept}.
+\[ B=\{\usebox{\kept},\usebox{\kept}\} \]
+One kept in a formula, $a+\usebox{\inner}=c$.
+One copied, $a+\copy\copied=d$, in a cell, $\begin{array}{c}\copy\copied\\1\end{array}$, moved, \raise1pt\copy\copied, and
+kept again, \setbox3=\copy\copied\box3. Letters set twice are \twice{bold}.
+A package that has \verb|\copy| in names of its own, $\bm{h}''=\bm{g'}$.
+\end{document}

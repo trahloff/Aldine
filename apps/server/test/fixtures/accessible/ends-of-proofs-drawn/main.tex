@@ -1,0 +1,18 @@
+\documentclass{article}
+\usepackage{amsmath,amsthm}
+\newtheorem{theorem}{Theorem}
+\newcommand{\cvd}{~\vbox{\hrule\hbox{\vrule height1.3ex\hskip0.8ex\vrule}\hrule}}
+\begin{document}
+\begin{theorem} Every wheel turns.\end{theorem}
+\begin{proof} The wind blows, and the wheel turns.\end{proof}
+\begin{proof}[Second proof] It holds that
+\[ a = b. \qedhere \]
+\end{proof}
+\begin{proof} There are two cases.
+\begin{itemize}\item One. \item Two. \qedhere\end{itemize}
+\end{proof}
+\begin{theorem} No wheel stands.\qed\end{theorem}
+\begin{proof} By $a=b$ and a longer sentence that goes on to the end of the line, so that the mark has to stand in a line of its own x x x.\end{proof}
+{\renewcommand{\qedsymbol}{\cvd}\begin{proof} The square is drawn in another order.\end{proof}}
+A framed letter \fbox{A} and an empty frame \framebox{\rule{0pt}{1ex}\hspace{1ex}} end no proof.
+\end{document}

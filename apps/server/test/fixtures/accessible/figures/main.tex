@@ -1,0 +1,53 @@
+\documentclass{article}
+\usepackage{graphicx,subcaption,tikz}
+\newcommand{\plot}[1]{\includegraphics[width=1cm]{#1.pdf}}
+\begin{document}
+Before the pictures.
+\begin{figure}[h]
+\centering
+\begin{subfigure}{.45\linewidth}\centering
+% !alt = A key wins over this.
+\includegraphics[width=3cm,alt={Bars: 50\,\% in May \& June}]{plot.pdf}
+\caption{May}
+\end{subfigure}\hfill
+\begin{subfigure}{.45\linewidth}\centering
+\includegraphics[width=3cm]{plot.pdf}
+\caption{July}
+\end{subfigure}
+\caption{Sacks by month}
+\end{figure}
+\begin{figure}[h]
+\centering
+\includegraphics[width=2cm,alt={}]{plot.pdf}
+\includegraphics[width=1cm,artifact]{plot.pdf}
+\caption{Two that only decorate}
+\end{figure}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\draw (0,0) rectangle (2,1);
+\node at (1,.5) {sluice};
+\end{tikzpicture}
+\caption{A drawing}
+\end{figure}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[alt/.try={A line that rises, 5\,\% a day.}, scale=.5]
+\draw (0,0) -- (2,1);
+\end{tikzpicture}
+\begin{tikzpicture}[scale=.5,artifact/.try]
+\draw (0,0) -- (2,1);
+\node at (1,0) {weed};
+\end{tikzpicture}
+% !alt 2 = Größe of the \emph{wheel}, 50 % & more.
+% a note of the author
+% !alt 3 =
+\plot{plot} \plot{plot} \plot{plot}
+\caption{Drawings and own commands}
+\end{figure}
+% !alt = An empty line ends the search.
+
+\plot{plot}
+
+After the pictures.
+\end{document}

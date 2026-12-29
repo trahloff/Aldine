@@ -1,0 +1,22 @@
+H1: 1 Sowing
+P: The year of the field begins with Figure 1.
+  Link: 1
+H1: 2 Mowing
+P: It goes on in Table 1.
+  Link: 1
+Sect
+  Link: Sowing (Sec. 1) Mowing (§2) Hay in the barn (Table 1)
+    Figure alt=Figure 1: drawing with the labels Sowing (Sec. 1), Mowing (§2), Hay in the barn (Table 1); no description by the author yet
+  Caption: Figure 1: The year of the field.
+Sect
+  Caption: Table 1: Hay by year.
+  Table
+    TR
+      TH: Year
+      TH: Loads
+    TR
+      TH: First
+      TD: 12
+    TR
+      TH: Second
+      TD: 17

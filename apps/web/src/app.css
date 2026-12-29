@@ -4139,6 +4139,48 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
 }
 .paste-image__check { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: var(--text-s); line-height: var(--lh-s); }
 
+/* Download accessible PDF (AccessibleDialog.tsx) */
+.modal.modal--access { width: min(640px, 92vw); }
+.modal--access h3 { margin: var(--space-4) 0 var(--space-1); font-size: var(--text-m); line-height: var(--lh-m); font-weight: 600; }
+.access__verdict p { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); background: var(--bg-hover); font-size: var(--text-m); line-height: var(--lh-m); }
+.access__verdict[data-state="ready"] p { background: var(--ok-soft); color: var(--ok-text); }
+.access__verdict[data-state="open"] p { background: var(--warn-soft); color: var(--text); }
+.access__verdict[data-state="none"] p { background: var(--error-soft); color: var(--text); }
+.modal .access__older { margin: 0 0 var(--space-2); font-size: var(--text-m); line-height: var(--lh-m); }
+.modal .access__note { margin: 0 0 var(--space-2); color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
+.access__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.access__figure { display: flex; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-m); }
+.access__thumb { flex: none; display: flex; align-items: center; justify-content: center; width: 112px; height: 84px; padding: 0; border: 1px solid var(--hairline); border-radius: var(--radius-s); background: #fff; overflow: hidden; cursor: zoom-in; }
+.access__figure--large { flex-direction: column; }
+.access__figure--large .access__thumb { width: 100%; height: min(340px, 40vh); cursor: zoom-out; }
+.access__figure:not(.access__figure--large) .access__caption { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.access__count { margin-right: auto; align-self: center; color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
+.access__thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.access__body { flex: 1; min-width: 0; }
+.access__body h4 { margin: 0; font-size: var(--text-m); line-height: var(--lh-m); font-weight: 600; overflow-wrap: anywhere; }
+.access__body h4:focus { outline: none; }
+.access__body h4:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+.modal .access__caption { margin: 0; color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
+.modal .access__where { margin: 0 0 var(--space-2); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
+.access__where .text-link { text-align: left; }
+.modal .access__words { display: block; height: auto; min-height: 52px; padding: var(--space-1h) var(--space-2); resize: vertical; line-height: var(--lh-m); }
+.modal .access__problem { margin: var(--space-1) 0 0; }
+.access__acts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.access__acts .btn[aria-disabled] { opacity: 0.45; }
+.modal .access__done { margin: 0; color: var(--ok-text); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 500; }
+.access__figure .access__note { margin-bottom: 0; }
+.access__plain { margin: 0; padding-left: var(--space-4); color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
+.access__plain li + li { margin-top: var(--space-1); }
+@media (max-width: 640px) {
+  .access__figure { flex-direction: column; gap: var(--space-2); }
+  /* four buttons: two rows of two, and what gets the focus stays above them */
+  .modal.modal--access { scroll-padding-bottom: 168px; }
+  .modal--access .modal__row { flex-wrap: wrap; }
+  .modal--access .modal__row .btn { flex: 1 1 40%; justify-content: center; }
+  .access__count { flex-basis: 100%; }
+  .access__acts .btn { min-height: 44px; }
+}
+
 /* Check before submission (PresubmissionPanel.tsx) */
 .presub__section { margin-top: 16px; }
 .presub__section h3 { margin: 0 0 6px; font-size: var(--text-m); font-weight: 600; }

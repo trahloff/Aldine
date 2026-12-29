@@ -1,0 +1,67 @@
+H1: 1 Grain (rye) [and wheat] in Table 2
+P: The mass MB and H2O and 10−3 kg stay in the text. A small picture stands in the line, and another one, before 
+  Formula alt=sub capital B
+  Formula alt=sub 2
+  Formula alt=superscript minus 3
+  Figure alt=Figure: no description by the author yet
+  Figure alt=Figure: no description by the author yet
+H2: 1.1 Rye.
+P: is grey.
+H2: 1.2 Wheat and barley.
+P: are yellow, see [1].
+Sect
+  Figure alt=Figure 1: no description by the author yet
+  Caption: Figure 1: Left wheel.
+Sect
+  Figure alt=Figure 2: no description by the author yet
+  Caption: Figure 2: Right wheel.
+Sect
+  Figure alt=Figure 3: no description by the author yet
+  Caption: Figure 3: Above.
+Sect
+  Table
+    TR
+      TH: A
+      TH: B
+    TR
+      TD: 1
+      TD: 2
+  Caption: Table 1: Below.
+Sect
+  Caption: Table 2: Two parts.
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+      TH: Days
+    TR
+      TH: Upper
+      TD: 12
+      TD: 3
+    TR
+      TH: Lower
+      TD: 9
+      TD: 4
+    TR
+      TH: Baker
+      TH: Loaves
+      TH: Hours
+    TR
+      TH: East
+      TD: 80
+      TD: 5
+    TR
+      TH: West
+      TD: 70
+      TD: 6
+Sect
+  Caption: Figure 4: Only for show.
+Sect
+  Figure alt=A mill on a hill.
+  Caption: Figure 5: A mill seen from far away.
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: X. Y. Été naïve Ş č ő ą å ñ ō ğ ż ḇ.

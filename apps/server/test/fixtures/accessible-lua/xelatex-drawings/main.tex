@@ -1,0 +1,27 @@
+\documentclass{article}
+\usepackage{pstricks,pst-node}
+\begin{document}
+\section{The river}
+The river turns the wheel, as Figure~\ref{wheel} shows, and Figure~\ref{gates} has no words.
+
+\begin{figure}[h]\centering
+\begin{pspicture}(0,0)(5,3)
+\psline[linewidth=2pt]{->}(0.5,0.5)(4.5,2.5)
+\pscircle[fillstyle=solid,fillcolor=gray](2.5,1.5){0.6}
+\rput(1,2.5){Wheel}\rput(4,0.7){\rnode{A}{Mill}}\rput(1,1.2){\rnode{B}{River}}\ncline{->}{B}{A}
+\end{pspicture}
+\caption{A wheel in the river.}\label{wheel}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{pspicture}(0,0)(3,1)\psframe(0,0)(3,1)\psline(0,0)(3,1)\end{pspicture}\quad
+\begin{pspicture}(0,0)(3,1)\psframe[fillstyle=hlines](0,0)(3,1)\end{pspicture}
+\caption{Two gates.}\label{gates}
+\end{figure}
+
+A gate by itself:
+\begin{center}\begin{pspicture}(0,0)(1,1)\pspolygon(0,0)(1,0)(1,1)\end{pspicture}\end{center}
+The wheel turns the mill, whose sign \psdots[dotstyle=triangle*](.1,.1)\quad stands in the line. The \psframebox{baker} waits at the \pscirclebox{A} gate.
+
+\begin{center}\psframebox{The mill is closed on Sundays, and the baker sleeps until noon.}\end{center}
+\end{document}

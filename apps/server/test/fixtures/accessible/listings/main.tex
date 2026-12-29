@@ -1,0 +1,35 @@
+\documentclass{article}
+\usepackage{booktabs,siunitx,listings,xcolor,fancyvrb}
+\lstset{basicstyle=\ttfamily\small,numbers=left,frame=single,keywordstyle=\color{blue}\bfseries}
+\title{Sorting birds by song}
+\author{Ada Example}
+\date{}
+\begin{document}
+\maketitle
+\section{Method}
+The method is short. It runs once per bird and stops when no song is left.
+\begin{lstlisting}[language=Python,caption={Reading the songs},label=lst:a]
+def read(path):
+    for line in open(path):
+        yield line.strip()  # one song
+\end{lstlisting}
+As Listing~\ref{lst:a} shows, the code uses \lstinline|yield| and \verb|open|.
+\begin{Verbatim}[numbers=left]
+$ birds --sort song
+  done
+\end{Verbatim}
+Then the text goes on after the output.
+\begin{lstlisting}[captionpos=b,caption={One \texttt{line}, with its caption below.}]
+plain = True
+\end{lstlisting}
+The columns of Table~\ref{t} hold numbers only.
+\begin{table}[h]
+\centering
+\caption{Songs by bird}\label{t}
+\begin{tabular}{l S[table-format=2.1] S[table-format=1.2]}
+\toprule {Bird} & {Songs} & {Share}\\
+\midrule Robin & 12.5 & 0.25\\ Wren & 3.1 & 0.75\\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

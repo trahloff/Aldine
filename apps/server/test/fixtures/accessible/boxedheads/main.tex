@@ -1,0 +1,43 @@
+\documentclass{article}
+\usepackage[a5paper]{geometry}
+\usepackage{fancyhdr,multirow}
+\newbox\authorbox
+\fancyhf{}\fancyhead[L]{\copy\authorbox}\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\title{Mills in the wind}
+\author{Anna Miller, Ben Stone and Cora Reed}
+\date{May 2030}
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\pagestyle{fancy}
+\begin{abstract}
+Three mills stand in the wind of the sea, and we have looked at them for ten years.
+\end{abstract}
+\setbox\authorbox\hbox{\small A. Miller et al.}
+The mills are old. \newpage
+\section{Wind}
+The wind comes from the sea and turns the sails of the mill. Table~\ref{t:wind} has its hours.
+\begin{table}[h]
+\caption{Hours of wind in fields of several sizes.}\label{t:wind}
+\begin{tabular}{lcccc}
+\hline
+\multirow{2}{*}{Way} & Time & \multicolumn{3}{c}{Field (m$\times$m)} \\
+\cline{3-5}
+ & (h) & $5\times5$ & $6\times6$ & $7\times7$ \\
+\hline
+\multirow{2}{*}{Low} & $t_{\rm rise}$ & 4 & 8 & 12 \\
+ & $t_{\rm peak}$ & 5 & 9 & 12 \\
+\multirow{2}{*}{High} & $t_{\rm rise}$ & 13 & 20 & 28 \\
+ & $t_{\rm peak}$ & 16 & 24 & 34 \\
+\hline
+\end{tabular}
+\end{table}
+\newpage
+\section{Rain}
+Rain comes from the hills and turns the wheel. \newpage
+\section{Snow}
+Snow stays on the sails until spring. \newpage
+\section{Fog}
+In fog nobody sees the mill.
+\end{document}

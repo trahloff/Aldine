@@ -1,0 +1,20 @@
+P: The class sets a square before every caption.
+Sect
+  Figure alt=Figure 1: no description by the author yet
+  Caption: Figure 1 A wheel.
+Sect
+  Caption: Table 1 The wheels of the mill in the valley, with the number of teeth that each of them has and the wood that
+  Table
+    TR
+      TH: Wheel
+      TH: Teeth
+    TR
+      TH: large
+      TD: 40
+    TR
+      TH: small
+      TD: 12
+Sect
+  P: a = b
+    Formula alt=a equals b
+  Caption: Figure 2 An equation.

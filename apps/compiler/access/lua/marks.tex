@@ -1,0 +1,172 @@
+% Read before the document by LuaLaTeX: notes what each piece of a page is.
+% Nothing here may add a node or change a dimension: every note is a \directlua
+% that expands to nothing, also where TeX looks ahead for \noalign or \omit.
+% \aldinedir: this folder, with a slash at the end.
+% The label [aldine]: babel's French takes back what stands in para/begin without one.
+\makeatletter
+\directlua{aldine_dir="\aldinedir" aldine=dofile(aldine_dir.."marks.lua")}
+\protected\def\a@e#1{\directlua{aldine.event("#1")}}
+\protected\def\a@et#1#2{\directlua{aldine.event("#1","\luaescapestring{#2}")}}
+\protected\def\a@open#1{\directlua{aldine.region("#1")}}
+\protected\def\a@close{\directlua{aldine.close()}}
+\AddToHook{file/before}[aldine]{\directlua{aldine.file("\luaescapestring{\CurrentFilePath}","\luaescapestring{\CurrentFile}")}}
+% Whether a command has its arguments itself. One that only leads to another, as
+% KOMA-Script's and hyperref's do, finds them behind it, and takes a hook there for one.
+\ExplSyntaxOn
+\cs_new_protected:Npn\a@owns#1#2#3{\bool_lazy_any:nTF{{!\tl_if_empty_p:e{\exp_args:Nc\cs_parameter_spec:N{#1}}}{\cs_if_exist_p:c{#1~}}{\cs_if_exist_p:c{#1~code}}}{#2}{#3}}
+\ExplSyntaxOff
+\def\a@around#1#2{\@ifundefined{#1}{}{\a@owns{#1}{\AddToHook{cmd/#1/before}[aldine]{\a@open{#2}}\AddToHook{cmd/#1/after}[aldine]{\a@close}}{}}}
+% the first command, or the second when that is where the first leads
+\def\a@aroundone#1#2#3{\@ifundefined{#1}{}{\a@owns{#1}{\a@around{#1}{#3}}{\a@around{#2}{#3}}}}
+
+% LaTeX reads a command anew to put a hook into it, and gives up without a word
+% where babel has made " or : active by then
+\def\a@again{}
+\AddToHook{begindocument/end}{%
+  \@tfor\a@x:={33}{34}{39}{42}{43}{45}{46}{47}{58}{59}{60}{61}{62}{63}{96}{124}\do{%
+    \edef\a@again{\a@again\catcode\a@x=\the\catcode\a@x\relax}\catcode\a@x=12\relax}}
+
+\AddToHook{para/begin}[aldine]{\a@e{P}}
+\AddToHook{para/end}[aldine]{\a@e{p}}
+\protected\def\a@endenv{\a@e{v}}
+\protected\def\a@endmath{\a@e{m}}
+\protected\def\a@enddisplay{\a@e{d}}
+\AddToHook{begindocument/end}{%
+  \a@et{V}{document}%
+  \let\a@begin@hook\@execute@begin@hook
+  \def\@execute@begin@hook#1{\a@begin@hook{#1}\a@et{V}{\detokenize\expandafter{#1}}\aftergroup\a@endenv}%
+  \everymath\expandafter{\the\everymath\directlua{aldine.math("M")}\aftergroup\a@endmath}%
+  \everydisplay\expandafter{\the\everydisplay\directlua{aldine.display()}}%
+  \a@et{X}{lang \languagename}\directlua{aldine.home()}}
+
+% headings. Every variant of \@sect typesets number and words in the group its
+% style argument opens
+\directlua{aldine.levels={part=0,chapter=1,section=2,subsection=3,subsubsection=4,paragraph=5,subparagraph=6}}
+\protected\def\a@heading#1{\directlua{aldine.heading("\luaescapestring{#1}")}}
+\protected\def\a@headingregion#1{\a@heading{#1}\aftergroup\a@close}
+\AddToHook{begindocument/end}{%
+  \@ifundefined{@startsection}{}{\let\a@startsection\@startsection
+    \def\@startsection#1#2#3#4#5#6{\a@startsection{#1}{#2}{#3}{#4}{#5}{\a@headingregion{#1}#6}}}%
+  \a@aroundone{@makechapterhead}{scr@makechapterhead}{H1}\a@aroundone{@makeschapterhead}{scr@makeschapterhead}{H1}%
+  \@ifundefined{scr@@startpart}{\a@aroundone{@part}{H@old@part}{H0}\a@aroundone{@spart}{H@old@spart}{H0}}{\a@aroundone{@part}{scr@@startpart}{H0}\a@aroundone{@spart}{scr@@startspart}{H0}}%
+  \@ifundefined{sectionlinesformat}{}{%
+    \AddToHookWithArguments{cmd/sectionlinesformat/before}[aldine]{\a@heading{#1}}\AddToHook{cmd/sectionlinesformat/after}[aldine]{\a@close}}%
+  \@ifundefined{sectioncatchphraseformat}{}{%
+    \AddToHookWithArguments{cmd/sectioncatchphraseformat/before}[aldine]{\a@heading{#1}}\AddToHook{cmd/sectioncatchphraseformat/after}[aldine]{\a@close}}%
+  \@ifundefined{ttl@select}{}{\let\a@ttl@select\ttl@select
+    \long\def\ttl@select#1#2#3#4{\a@heading{#1}\a@ttl@select{#1}{#2}{#3}{#4}\a@close
+      \if@noskipsec\global\let\a@svsechd\@svsechd% called with two arguments, which the shapes beside the text read
+        \gdef\@svsechd##1##2{\a@heading{#1}\a@svsechd{##1}{##2}\a@close}\fi}}}
+
+% a heading the author has made anew of plain commands, bold words mostly: its call is noted, as
+% there is no more to it. Those of LaTeX and the packages have a command with @ in them
+\def\a@plainheading#1#2{\@ifundefined{#1}{}{%
+  \edef\a@y{\expandafter\meaning\csname#1\endcsname}%
+  \edef\a@x{\noexpand\in@{\detokenize{@}}{\a@y}}\a@x
+  \ifin@\else
+    \edef\a@x{\noexpand\in@{\detokenize{macro:}\string##1\detokenize{->}}{\a@y}}\a@x
+    \ifin@\AddToHook{cmd/#1/before}[aldine]{\a@et{X}{H#2}}\fi
+  \fi}}
+\AddToHook{begindocument/end}{\a@plainheading{section}2\a@plainheading{subsection}3\a@plainheading{subsubsection}4\a@plainheading{paragraph}5\a@plainheading{subparagraph}6}
+
+% IEEEtran's biography is one paragraph for TeX: \par is \edef'd to break the line there. The line of the source is told behind it
+\AddToHook{env/IEEEbiography/begin}[aldine]{\let\a@break\break\def\break{\a@break\a@e{.}}}
+
+% captions, notes, notes in the margin, running heads, numbers of formulas, lists
+\def\a@note#1{\@ifundefined{#1}{}{\a@owns{#1}{\AddToHook{cmd/#1/before}[aldine]{\directlua{aldine.note(\number\footins)}}\AddToHook{cmd/#1/after}[aldine]{\directlua{aldine.endnote()}}}{}}}
+\def\a@captionof#1#2{\a@et{X}{KO {\detokenize{#2}}}\a@@captionof#1{#2}}
+\AddToHook{begindocument/end}{%
+  \a@around{@makecaption}{K}\a@around{@makesubfigurecaption}{K}\a@around{@makesubtablecaption}{K}\a@around{caption@@make}{K}\a@around{floatc@plain}{K}\a@around{floatc@ruled}{K}%
+  % floats of Elsevier's and IFAC's classes choose one of these for \@makecaption when they begin
+  \a@around{@makefigurecaption}{K}\a@around{@maketablecaption}{K}%
+  \a@around{algocf@makecaption}{K}\a@around{algocf@makecaption@ruled}{K}%
+  \@ifundefined{LT@makecaption}{}{\@ifpackageloaded{caption}{}{% in a cell: nothing may stand before it
+    \let\a@LT@makecaption\LT@makecaption
+    \def\LT@makecaption#1#2#3{\a@LT@makecaption{\a@open{K}#1}{#2}{#3\a@close}}}}%
+  % tufte sets a caption without \@makecaption, and begins it with a \par
+  \@ifundefined{@tufte@margin@float}{}{\let\a@@caption\@caption \long\def\@caption#1[#2]#3{\par\a@open{K}\a@@caption{#1}[{#2}]{#3}\a@close}}%
+  \@ifundefined{captionof}{}{\let\a@@captionof\captionof \protected\def\captionof{\@ifstar{\a@captionof*}{\a@captionof{}}}}%
+  \@for\a@x:=marginpar,marginnote\do{\@ifundefined{\a@x}{}{\AddToHook{cmd/\a@x/before}[aldine]{\a@et{X}{MP}}}}%
+  % REVTeX has a command of its own behind them, which takes the words
+  \@ifundefined{make@footnotetext}{\a@note{@footnotetext}\a@note{H@@footnotetext}\a@note{@mpfootnotetext}\a@note{fn@fntext}\a@note{FNH@hyper@fntext@i}\a@note{FNH@nohyp@fntext@i}%
+    % acmart keeps the command from before this file; manyfoot, which it uses too, has its own
+    \a@note{@footnotetext@nolink}\a@note{MFL@fnoteplain}\a@note{MFL@fnotepara}}{\a@note{make@footnotetext}}%
+  \AddToHook{cmd/@outputpage/before}[aldine]{\a@e{O}}\AddToHook{cmd/@outputpage/after}[aldine]{\a@e{o}}%
+  \AddToHook{cmd/list/before}[aldine]{\a@et{X}{L}}\AddToHook{cmd/underline/before}[aldine]{\a@et{X}{UL}}%
+  \AddToHook{cmd/item/before}[aldine]{\a@et{X}{I}}\AddToHook{cmd/bibitem/before}[aldine]{\a@et{X}{B}}}
+
+% lineno sets the numbers of the lines in an output routine of its own
+\AddToHook{begindocument/end}{\@ifundefined{MakeLineNo}{}{\let\a@MakeLineNo\MakeLineNo \def\MakeLineNo{\a@e{O}\a@MakeLineNo\a@e{o}}}}
+
+% \url and its like set their words as a formula
+\AddToHook{begindocument/end}{\@ifundefined{Url@MathSetup}{}{\let\a@Url@MathSetup\Url@MathSetup \def\Url@MathSetup{\a@et{X}{URL}\a@Url@MathSetup}}}
+
+% saved boxes. \sbox tells from inside when its box is done, by the first token
+% that comes after it: enumitem has a token of its own there, which reads what
+% stands behind \sbox, and no hook may stand between
+\def\a@boxed#1#2{% the box, and the level of groups around it
+  \expandafter\gdef\csname a@box@#1@#2\endcsname{\ifnum\currentgrouplevel>#2 \expandafter\aftergroup\csname a@box@#1@#2\endcsname\else\directlua{aldine.boxed(#1)}\fi}%
+  \expandafter\aftergroup\csname a@box@#1@#2\endcsname}
+\long\def\a@fillbox#1#2#3{\a@sbox{#2}{\expandafter\a@boxed\expandafter{\number#2}{#1}#3}}
+\AddToHook{begindocument/end}{%
+  \expandafter\let\expandafter\a@sbox\csname sbox \endcsname
+  \long\expandafter\def\csname sbox \endcsname#1#2{\expandafter\a@fillbox\expandafter{\number\currentgrouplevel}{#1}{#2}}%
+  \AddToHookWithArguments{cmd/lrbox/before}[aldine]{\directlua{aldine.fill(\number#1)}}\AddToHook{cmd/endlrbox/after}[aldine]{\directlua{aldine.full()}}%
+  \AddToHookWithArguments{cmd/usebox/before}[aldine]{\leavevmode\directlua{aldine.asked(\number#1)}}%
+  \let\aldinecopy\copy\protected\def\copy{\directlua{aldine.copy()}}\let\a@copy\copy
+  % bm lets its commands be \copy to have them kept as they are, and expands a macro
+  \@ifundefined{bm@general}{}{\let\a@bm\bm@general
+    \def\bm@general#1#2#3#4#5{\let\copy\aldinecopy\a@bm{#1}{#2}{#3}{\let\copy\a@copy#4}{#5}}}}
+
+% pictures; the driver call has the file, the keys have been read by then
+\AddToHook{begindocument/end}{%
+  \@ifundefined{Ginclude@graphics}{}{\let\a@Ginclude\Ginclude@graphics % no hook fits it
+    \def\Ginclude@graphics#1{\directlua{aldine.named("\luaescapestring{\detokenize{#1}}")}\a@Ginclude{#1}}}%
+  \@ifundefined{Gin@setfile}{}{%
+    \AddToHookWithArguments{cmd/Gin@setfile/before}[aldine]{\directlua{aldine.picture("\luaescapestring{\detokenize\expandafter{\expanded{#3}}}")}}}%
+  \@ifpackageloaded{graphicx}{%
+    \@ifundefined{KV@Gin@alt}{\define@key{Gin}{alt}{}}{}%
+    \@ifundefined{KV@Gin@artifact}{\define@key{Gin}{artifact}[]{}}{}%
+    \@ifundefined{KV@Gin@page}{}{\let\a@key@page\KV@Gin@page
+      \def\KV@Gin@page#1{\directlua{aldine.sheet("\luaescapestring{\detokenize\expandafter{\expanded{#1}}}")}\a@key@page{#1}}}%
+    \let\a@key@alt\KV@Gin@alt\let\a@key@artifact\KV@Gin@artifact
+    \def\KV@Gin@alt#1{\directlua{aldine.describe("alt={\luaescapestring{\detokenize{#1}}}")}\a@key@alt{#1}}%
+    \def\KV@Gin@artifact#1{\directlua{aldine.describe("\luaescapestring{\detokenize{#1}}" \string~= "false" and "artifact" or nil)}\a@key@artifact{#1}}}{}}
+
+% \tikz and its like draw without an environment, also in a box kept before the document begins
+\def\a@drawn{\@ifundefined{pgfpicture}{}{\let\a@pgfpicture\pgfpicture\let\a@endpgfpicture\endpgfpicture
+  \def\pgfpicture{\a@et{V}{pgfpicture}\a@pgfpicture}\def\endpgfpicture{\a@endpgfpicture\a@e{v}}}}
+\AddToHook{package/pgfcore/after}[aldine]{\a@drawn}
+
+% tables: the engine tells where cells and rows end (marks.lua); what it cannot
+% tell is which rules and which columns belong together
+\AddToHook{begindocument/end}{%
+  \let\a@ialign\ialign\def\ialign{\directlua{aldine.event("-")}\a@ialign}%
+  \def\sp@n{\span\omit\a@e{s}\advance\@multicnt\m@ne}%
+  \let\a@multispan\@multispan\def\@multispan{\directlua{aldine.span()}\a@multispan}%
+  % \cline asks twice, the second time in the same cell when it begins in the first column
+  \let\a@cline\@cline\def\@cline#1-#2\@nil{\directlua{aldine.cline(\number#1)}\a@cline#1-#2\@nil}%
+  \@for\a@x:=hline,midrule,toprule,bottomrule,cmidrule,Xhline,specialrule\do{\@ifundefined{\a@x}{}{%
+    \expandafter\let\csname a@r@\a@x\expandafter\endcsname\csname\a@x\endcsname
+    \expandafter\edef\csname\a@x\endcsname{\noexpand\directlua{aldine.event("-")}\expandafter\noexpand\csname a@r@\a@x\endcsname}}}%
+  \let\a@xhline\@xhline\def\@xhline{\directlua{aldine.event("-")}\a@xhline}%
+  \@ifundefined{adl@xhline}{}{\let\a@adl@xhline\adl@xhline\def\adl@xhline{\directlua{aldine.event("-")}\a@adl@xhline}% arydshln's
+    \let\a@adl@hcline\adl@hcline\def\adl@hcline#1[#2/#3]{\a@adl@hcline{#1}[#2/#3]\noalign{\directlua{aldine.event("-")}}}}%
+  \@ifundefined{@BTendrule}{}{\let\a@BTendrule\@BTendrule\def\@BTendrule{\directlua{aldine.event("-")}\a@BTendrule}}%
+  \@ifundefined{@xmultirow}{}{\let\a@xmultirow\@xmultirow
+    \long\def\@xmultirow[#1]#2[#3]#4[#5]#6{\a@et{X}{MR {\detokenize\expandafter{\expanded{#2}}}}\a@xmultirow[#1]{#2}[#3]{#4}[#5]{#6}}}}
+
+% the title: without arguments, amsart sets it in capitals. Behind an empty group:
+% a class that asks \if!\@title! whether there is one would set off the mark there
+\protected\def\a@title@begin{\a@open{title}}
+\def\a@title{\ifx\@title\@undefined\else\ifx\@title\a@title@done\else
+  \a@et{X}{title \unexpanded\expandafter\expandafter\expandafter{\expandafter\detokenize\expandafter{\@title}}}%
+  \xdef\@title{{}\unexpanded{\a@title@begin}\unexpanded\expandafter{\@title}\unexpanded{\a@close}}\global\let\a@title@done\@title\fi\fi}
+\let\a@title@done\relax
+\AddToHook{begindocument/end}{%
+  \@ifundefined{maketitle}{}{\AddToHook{cmd/maketitle/before}[aldine]{\a@et{X}{T}\a@title}}% letters have none
+  \@ifclassloaded{elsarticle}{\AddToHook{cmd/title/after}[aldine]{\a@title}}{}%
+  \@ifundefined{icmltitle}{}{\let\a@icmltitle\icmltitle
+    \long\def\icmltitle#1{\a@et{X}{title \detokenize{#1}}\a@icmltitle{\a@title@begin#1\a@close}}}}
+\AddToHook{begindocument/end}{\a@again}
+\makeatother

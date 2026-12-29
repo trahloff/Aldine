@@ -1,0 +1,71 @@
+H1: Steps of the mill
+P: Ada Example
+H2: 1 Lists in the text
+P: The miller goes through these steps:
+L
+  LI
+    Lbl: (1)
+    LBody
+      P: Oats and rye are weighed.
+  LI
+    Lbl: (2)
+    LBody
+      P: Wheels turn between [MILL_START] and [MILL_END].
+  LI
+    Lbl: (3)
+    LBody
+      P: If a stone breaks, the mill stands.
+  LI
+    Lbl: (4)
+    LBody
+      P: Internally, the water goes on, and this sentence is long enough for another line.
+  LI
+    Lbl: (5)
+    LBody
+      P: Last.
+Sect
+  Table
+    TR
+      TD: The rules are: (1) Enclose the oats with care. (2) Do not stop the wheel. (3) Verify the stones. Use them.
+        P: The rules are:
+        L
+          LI
+            Lbl: (1)
+            LBody
+              P: Enclose the oats with care.
+          LI
+            Lbl: (2)
+            LBody
+              P: Do not stop the wheel.
+          LI
+            Lbl: (3)
+            LBody
+              P: Verify the stones.
+        P: Use them.
+      TD: The rules are: (1) Enclose the oats with care. (2) Do not stop the wheel. (3) Verify the stones. Use them.
+        P: The rules are:
+        L
+          LI
+            Lbl: (1)
+            LBody
+              P: Enclose the oats with care.
+          LI
+            Lbl: (2)
+            LBody
+              P: Do not stop the wheel.
+          LI
+            Lbl: (3)
+            LBody
+              P: Verify the stones.
+        P: Use them.
+  Caption: Figure 1: Rules of the mill
+P: Then all is done. A b_c and d_ e.
+L
+  LI
+    Lbl: (i)
+    LBody
+      P: First. One.
+  LI
+    Lbl: (ii)
+    LBody
+      P: Second one.

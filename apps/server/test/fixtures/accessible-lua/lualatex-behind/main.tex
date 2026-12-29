@@ -1,0 +1,11 @@
+% Commands that read what stands behind them: enumitem's labels behind \sbox, bigfoot's notes.
+\documentclass{article}
+\usepackage{xcolor,enumitem,bigfoot}
+\newsavebox\mill
+\begin{document}
+\begin{description}[style=nextline]
+\item[Weir] holds the water.
+\item[\textcolor{red}{The wheel}] turns.\footnote{Slowly.}
+\end{description}
+\sbox\mill{the \textcolor{blue}{old} mill}Here is \usebox\mill, and there is \usebox\mill.
+\end{document}

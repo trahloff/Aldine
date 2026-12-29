@@ -1,0 +1,107 @@
+% Read before a document made for XeLaTeX when LuaLaTeX typesets it a second
+% time. Only the text and its glyphs have to come out the same, not the lines.
+\RequirePackage{iftex}
+\makeatletter
+% The document and its own files see XeTeX, the packages of the distribution
+% the engine that runs, which alone writes PDF itself (\ifpdf). The command is a token: a listing reads its file with
+% other category codes.
+\directlua{
+  local real, depth = {}, 0
+  function aldine_file(before, name)
+    if before then
+      local path = kpse.find_file(name) or ""
+      depth = depth + 1
+      real[depth] = path:find("^/usr/") and true or false
+    else depth = math.max(depth - 1, 0) end
+    token.put_next(token.create(real[depth] and "aldineluatex" or "aldinexetex"))
+  end}
+% bytes that are no UTF-8, as in a file or a comment in Latin 1, stop LuaTeX; XeTeX
+% reads one replacement character for each broken sequence and goes on
+\directlua{
+  local more = function(lead) return lead >= 0xF0 and 3 or lead >= 0xE0 and 2 or lead >= 0xC2 and 1 or 0 end
+  luatexbase.add_to_callback("process_input_buffer", function(line)
+    local ok, at = utf8.len(line)
+    while not ok do
+      local last, most = at, at + more(line:byte(at))
+      while last < most and (line:byte(last + 1) or 0) >= 0x80 and line:byte(last + 1) < 0xC0 do last = last + 1 end
+      line = line:sub(1, at - 1) .. utf8.char(0xFFFD) .. line:sub(last + 1)
+      ok, at = utf8.len(line)
+    end
+    return line
+  end, "aldine_utf8")}
+\def\aldinexetex{\let\ifpdf\iffalse\let\ifxetex\iftrue\let\ifXeTeX\iftrue\let\ifluatex\iffalse\let\ifLuaTeX\iffalse\chardef\XeTeXversion=0 \def\XeTeXrevision{.999997}\a@names}
+\def\aldineluatex{\let\ifpdf\iftrue\let\ifxetex\iffalse\let\ifXeTeX\iffalse\let\ifluatex\iftrue\let\ifLuaTeX\iftrue\let\XeTeXversion\@undefined\let\XeTeXrevision\@undefined\a@nonames}
+% primitives this engine has under another name; the packages of the distribution take
+% them for a sign of pdfTeX
+\def\a@pairs#1{#1\pdfpagewidth\pagewidth#1\pdfpageheight\pageheight#1\pdfsavepos\savepos#1\pdflastxpos\lastxpos#1\pdflastypos\lastypos#1\strcmp\a@strcmp#1\shellescape\tw@#1\creationdate\a@creationdate
+  #1\XeTeXmathcode\Umathcode#1\XeTeXmathchardef\Umathchardef#1\XeTeXmathchar\Umathchar#1\XeTeXmathaccent\Umathaccent#1\XeTeXdelcode\Udelcode#1\XeTeXdelimiter\Udelimiter#1\XeTeXradical\Uradical}
+\edef\a@creationdate{\pdffeedback creationdate}
+\def\a@strcmp#1#2{\directlua{local a, b = "\luaescapestring{#1}", "\luaescapestring{#2}" tex.write(a == b and 0 or a < b and -1 or 1)}}
+\def\a@names{\a@pairs\let}
+\def\a@nonames{\a@pairs\a@undefine}
+\def\a@undefine#1#2{\let#1\@undefined}
+% XeTeX sums the bytes of UTF-8; pdftexcmds takes those of Latin 1 where they are enough, and minted finds no file of its cache by that
+\AddToHook{package/pdftexcmds/after}{\def\pdf@mdfivesum#1{\directlua{tex.write(string.upper(md5.sumhexa("\luaescapestring{#1}")))}}}
+\AddToHook{file/before}{\directlua{aldine_file(true,"\CurrentFile")}}
+\AddToHook{file/after}{\directlua{aldine_file(false)}}
+\def\RequireXeTeX{}
+
+% primitives that only concern spacing and breaking
+\@for\a@x:=linebreakpenalty,protrudechars,upwardsmode,interchartokenstate,generateactualtext,useglyphmetrics,dashbreakstate,inputnormalization,tracingfonts,interwordspaceshaping,hyphenatablelength\do{%
+  \expandafter\newcount\csname XeTeX\a@x\endcsname}
+\newskip\XeTeXlinebreakskip
+\protected\def\XeTeXlinebreaklocale{\directlua{token.scan_keyword("=") token.scan_word()}}
+\protected\def\XeTeXinputencoding{\directlua{token.scan_word()}}
+\let\XeTeXdefaultencoding\XeTeXinputencoding
+\newcount\a@number\newtoks\a@tokens
+\protected\def\XeTeXcharclass{\afterassignment\a@class\a@number=}
+\def\a@class{\a@number=}
+\protected\def\XeTeXinterchartoks{\afterassignment\a@between\a@number=}
+\def\a@between{\afterassignment\a@betweentokens\a@number=}
+\def\a@betweentokens{\a@tokens}
+\newcount\a@classes\a@classes=4
+\def\newXeTeXintercharclass#1{\global\advance\a@classes\@ne\global\chardef#1=\a@classes}
+
+% right to left
+\newcount\TeXXeTstate
+\protected\def\beginR{\textdirection\@ne}\protected\def\endR{\textdirection\z@}
+\protected\def\beginL{\textdirection\z@}\protected\def\endL{\textdirection\@ne}
+\AddToHook{package/luabidi/after}{\providecommand\RL{\RLE}\providecommand\LR{\LRE}}
+
+% pictures only the driver of XeTeX's PDF reads: an empty form of their size
+\newcount\a@picture
+\def\a@pictures{\ifdefined\Gin@setfile
+  \ifnum\a@picture=\z@
+    \begingroup\setbox\z@\hbox to1bp{\vbox to1bp{}\hss}\saveboxresource\z@\endgroup\global\a@picture\lastsavedboxresourceindex
+    \edef\Gin@extensions{\Gin@extensions,.jp2,.JP2,.jpf,.JPF,.bmp,.BMP,.ps,.PS,.eps,.EPS}%
+  \fi
+  \def\Ginclude@eps##1{\hbox{\useboxresource\a@picture}}\let\Ginclude@bmp\Ginclude@eps
+  \def\Gread@bmp##1{\def\Gin@llx{0}\let\Gin@lly\Gin@llx\def\Gin@urx{72}\let\Gin@ury\Gin@urx}%
+  \@for\a@x:=ps,PS,eps,EPS\do{\expandafter\edef\csname Gin@rule@.\a@x\endcsname##1{{eps}{.\a@x}{##1}}}%
+  \@for\a@x:=jp2,JP2,jpf,JPF,bmp,BMP\do{\expandafter\edef\csname Gin@rule@.\a@x\endcsname##1{{bmp}{.\a@x}{##1}}}%
+\fi}
+\AddToHook{package/graphics/after}{\a@pictures}
+\AddToHook{begindocument/end}{\a@pictures}
+
+% Xy-pic draws with the commands of pdfTeX where a PDF is made, which this engine
+% has under other names; without them it would print what it draws as text
+\def\a@xy{\protected\def\pdfliteral{\pdfextension literal}\protected\def\pdfcolorstack{\pdfextension colorstack}%
+  \protected\def\pdfsetmatrix{\pdfextension setmatrix}\protected\def\pdfsave{\pdfextension save\relax}\protected\def\pdfrestore{\pdfextension restore\relax}}
+\AddToHook{package/xy/before}{\a@xy}\AddToHook{file/xy.tex/before}{\a@xy}
+% as a package it chooses them behind its end, where the document's \ifpdf counts again
+\def\a@xydraws{\ifdefined\xP@literal
+  \def\xP@literal##1{\pdfsave\pdfliteral{##1}\pdfrestore}%
+  \def\xP@cm##1##2##3##4##5{\pdfsave\pdfsetmatrix{##1 ##2 ##3 ##4}##5\pdfrestore}%
+  \ifdefined\@pdfcolorstack\else\def\@pdfcolorstack{\z@}\fi\def\xP@setcolor##1##2##3{\pdfcolorstack\@pdfcolorstack push{##1 ##2 ##1 ##3}}%
+  \def\xP@resetcolor{\pdfcolorstack\@pdfcolorstack pop\relax}\fi}
+\AddToHook{package/xy/after}{\a@xydraws}
+
+% PSTricks: its commands as XeTeX's driver gets them, which marks.lua tells as
+% pictures; LuaTeX itself would draw them
+\AddToHook{file/pstricks.tex/after}{\long\def\pstverb#1{\special{pst: #1}}\long\def\pstVerb#1{\special{PST: #1}}}
+
+\declare@file@substitution{bidi.sty}{luabidi.sty}
+\declare@file@substitution{xeCJK.sty}{\aldinedir xetex/cjk.sty}
+\makeatother
+
+\directlua{dofile("\aldinedir xetex/shaping.lua")}

@@ -1,0 +1,59 @@
+H1: Notes and boats
+P: Otto Oar
+H2: 1 Notes
+P: Aa boats.
+Note: plain note
+  P: plain note
+P: Bb boats. Two on a line. And more.
+Note: Otto: own note
+  P: Otto: own note
+Note: first of two
+  P: first of two
+Note: second of two
+  P: second of two
+P: Cc boats.
+P: asked in the line
+P: Dd boats.
+Note: by another name
+  P: by another name
+P: Ee boats.
+Note: Otto: over two commands
+  P: Otto: over two commands
+P: Ff boats.
+P: Anna:said by someone
+P: Gg boats.1 1 A foot inside a foot note.
+  Reference
+  Note: 1 A foot inside a foot note.
+    Lbl: 1
+    P: A foot
+    P: inside a foot
+    P: note.
+P: Hh boats.
+Note: a note of several lines with x + y in it
+  P: a note of several lines with x + y in it
+    Formula alt=x plus y
+L
+  LI
+    Lbl: •
+    LBody
+      P: Ii boats.
+      Note: in an item
+        P: in an item
+P: A longer note in an environment.
+Figure alt=Figure: drawing with the labels Missing, figure, A picture of a boat; no description by the author yet
+H2: 2 Drawings
+P: Jj boats elm oak in the line, then elm oak in a box.
+  Figure alt=Figure: drawing with the labels elm, oak; no description by the author yet
+  Figure alt=Figure: drawing with the labels elm, oak; no description by the author yet
+P: Kk boats ash fir with words.
+  Figure alt=Figure: drawing with the labels ash, fir; no description by the author yet
+Note: beside a drawing
+  P: beside a drawing
+P: Ll boats yew box by the short command.
+  Figure alt=Figure: drawing with the labels yew, box; no description by the author yet
+Sect
+  Figure alt=Figure 1: drawing with the labels lime, pine; no description by the author yet
+  Caption: Figure 1: Two trees
+Sect
+  Figure alt=Figure 2: drawing with the labels palm, plum; no description by the author yet
+  Caption: Figure 2: In a frame

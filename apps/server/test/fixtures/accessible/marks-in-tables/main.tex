@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,xcolor,colortbl}
+\title{Marks in tables}\author{Otto Oar}\date{}
+\begin{document}\maketitle
+\section{Boats}
+\begin{table}[h]\centering\caption{Speed. The best values are in bold, the second best are underlined.}
+\begin{tabular}{lcc}\toprule Boat & Elm & Ash \\ \midrule Barge & 1.2 & \underline{0.8} \\ Canoe & \textbf{3.4} & \textbf{1.1} \\ \bottomrule\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Gains on the Red River. Green cells indicate a gain.}
+\begin{tabular}{lcc}\toprule Boat & Elm & Ash \\ \midrule Barge & \cellcolor{green!30}1.2 & 0.8 \\ Canoe & 3.4 & \cellcolor{green!30}1.1 \\ \bottomrule\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Die besten Werte sind fett gedruckt.}
+\begin{tabular}{lcc}\toprule Boot & Ulme & Esche \\ \midrule Kahn & 1,2 & 0,8 \\ Kanu & \textbf{3,4} & \textbf{1,1} \\ \bottomrule\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Load of the bold boats on the Red River, highest first, with those that sank in red boxes.}
+\begin{tabular}{lcc}\toprule Boat & Elm & Ash \\ \midrule Barge & 30 & 28 \\ Canoe & 5 & 4 \\ \bottomrule\end{tabular}\end{table}
+\end{document}

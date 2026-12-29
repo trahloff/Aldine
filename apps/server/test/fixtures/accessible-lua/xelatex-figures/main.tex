@@ -1,0 +1,36 @@
+\documentclass{article}
+\usepackage{graphicx}
+\makeatletter
+% as ifacconf: the float chooses the command that sets its caption
+\long\def\@makefigurecaption#1#2{\par\hangindent2em #1. #2\par}
+\long\def\@maketablecaption#1#2{\par\centering #1. #2\par}
+\def\figure{\let\@makecaption\@makefigurecaption\@float{figure}}
+\def\table{\let\@makecaption\@maketablecaption\@float{table}}
+\makeatother
+\usepackage{caption}
+\usepackage{subcaption}
+\begin{document}
+\section{Rain}
+Figure~\ref{rain} shows the rain, Table~\ref{days} the days.
+\begin{figure}[h]
+\centering
+\begin{subfigure}{.4\linewidth}
+\includegraphics[width=3cm]{example-image-a}
+\caption{In May.}
+\end{subfigure}
+\begin{subfigure}{.4\linewidth}
+\includegraphics[width=3cm]{example-image-b}
+\caption{In June.}
+\end{subfigure}
+\caption{Rain in the valley.}\label{rain}
+\end{figure}
+\begin{table}[h]
+\centering
+\caption{Days with rain.}\label{days}
+\begin{tabular}{lr}
+Month & Days\\\hline
+May & 12\\
+June & 17
+\end{tabular}
+\end{table}
+\end{document}

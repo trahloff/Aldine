@@ -1,0 +1,27 @@
+H1: Three Steps to a Scarf
+P: Dora Hill
+H2: 1 Steps
+P: A scarf needs three steps: 1 wash the wool, 2 spin it, and 3 knit until the wool is used up. A step marked wit
+  Formula alt=n
+  Formula alt=n
+  Formula alt=x sub circled 3 end sub is greater than 2
+P: 4 At the end the scarf is washed again, and hung in the sun for a day.
+Sect
+  Figure alt=Figure 1: drawing with the label Wool; no description by the author yet
+  Caption: Figure 1: Where a scarf begins. After 2 there is yarn, and shows its way.
+    Figure alt=Figure: no description by the author yet
+Sect
+  Caption: Table 1: Days for each step.
+  Table
+    TR
+      TH: Step
+      TH: Child
+      TH: Woman
+    TR
+      TH: 1 Washing
+      TD: 1
+      TD: 2
+    TR
+      TH: 2 Spinning
+      TD: 5
+      TD: 3

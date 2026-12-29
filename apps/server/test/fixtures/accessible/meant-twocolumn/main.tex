@@ -1,0 +1,16 @@
+\documentclass[twocolumn]{article}
+\usepackage{lipsum}
+\title{Floats at the head}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\section{One}
+\lipsum[1]
+\begin{table}[t]\caption{A table at the head of a column}\begin{tabular}{ll}Bird & Sound\\ \hline Lark & high\\ Owl & low\end{tabular}\end{table}
+\begin{figure*}[t]\framebox[\textwidth]{\rule{0pt}{2cm}a wide picture}\caption{A picture over both columns}\end{figure*}
+\lipsum[2]\footnote{A note at the foot of the first or the second column.}
+\subsection{A heading near an end}
+\lipsum[3-4]
+\begin{table}[b]\caption{A table at the foot}\begin{tabular}{ll}Wood & Birds\\ \hline Oak & 3\\ Elm & 4\end{tabular}\end{table}
+\lipsum[5-8]
+\section{Two}
+\lipsum[9-10]
+\end{document}

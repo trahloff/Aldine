@@ -1,0 +1,26 @@
+H1: LINES WITH WORDS BETWEEN
+P: ADA EXAMPLE
+H2: 1. Lines
+P: The rye is weighed twice:
+P: a ≤ b,
+  Formula alt=a is less than or equal to b
+P: which holds since b is large, and in the same way
+  Formula alt=b
+P: c ≤ d + e = f.
+  Formula alt=c is less than or equal to d plus e; equals f.
+P: as claimed; finally,
+P: g = h.
+  Formula alt=g equals h.
+P: And with numbers
+P: x = y (1)
+  Formula alt=x equals y, equation (1)
+P: and
+P: z = w. (2)
+  Formula alt=z equals w. equation (2)
+P: Also f! and f!, a map X ╌╌⇢ Y, one −→ ∼= X gX, and means ⨏ B f = ∫ −B f, but − ∫1 0 f.
+  Formula alt=f lower shriek
+  Formula alt=f upper shriek
+  Formula alt=capital X dashed right arrow capital Y
+  Formula alt=capital X arrow with isomorphism sign above superscript g capital X
+  Formula alt=the mean integral over capital B of f equals the mean integral over capital B of f
+  Formula alt=minus the integral from 0 to 1 of f

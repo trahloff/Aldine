@@ -1,0 +1,14 @@
+P: Mills turn [KLM+20], and others stand still [NO19].
+  Formula alt=superscript plus
+H1: References
+L
+  LI
+    Lbl: [KLM+20]
+      Span: [KLM+20]
+        Formula alt=superscript plus
+    LBody
+      P: Ada Klein, Ben Lang, Cora Mill, et al. Mills by the river. 2020.
+  LI
+    Lbl: [NO19]
+    LBody
+      P: Dora North and Emil Oak. Mills without wind. 2019.

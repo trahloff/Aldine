@@ -1,0 +1,29 @@
+H1: 1 Keys
+P: In the picture the left mill is, the right mill and the baker’s. A dot stands for a cart. A red word and a gro
+  Span alt=red square
+  Span alt=blue square
+  Span alt=dark green square
+  Span alt=orange circle
+Sect
+  Figure alt=Two lines that rise
+  P: Rye Oats Wheat Barley
+    Span alt=blue line
+    Span alt=dark red line
+    Span alt=dark purple line
+    Span alt=dark green dashed line
+  Caption: Figure 1: Loads of the mills. Red is rye, blue is oats.
+    Span alt=red square
+    Span alt=blue square
+Sect
+  Caption: Table 1: Weights
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+    TR
+      TH: Left
+        Span alt=red square
+      TD: 3
+    TR
+      TH: Right
+      TD: 

@@ -1,0 +1,7 @@
+P: The fields are {h : [0, T] × R → R : h(0) = 0}, the maps {f : X → Y} and {fk : X → Y | fk(0) = 0}. The others 
+  Formula alt=open brace h colon open bracket 0 comma capital T close bracket times blackboard capital R to blackboard capital R such that h open paren 0 close paren equals 0 close brace
+  Formula alt=open brace f colon capital X to capital Y close brace
+  Formula alt=open brace f sub k colon capital X to capital Y such that f sub k open paren 0 close paren equals 0 close brace
+  Formula alt=open brace n colon a sub n to 0 close brace
+  Formula alt=open brace x in capital X such that f open paren x close paren equals 0 close brace
+  Formula alt=open brace x such that x is greater than 0 close brace

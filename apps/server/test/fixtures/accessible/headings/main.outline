@@ -1,0 +1,51 @@
+H1: Mills of the lower river ∗
+  Reference
+P: A. Writer
+P: May 2020
+Note: ∗ Written for a test.
+  Lbl: ∗
+  P: Written for a test.
+H2: Abstract
+P: What this text says in short.
+H2: Contents
+TOC
+  TOCI
+    P: 1 Mills that grind rye in autumn and in winter, and why they stand still for most of the other months 1
+      Link: 1 Mills that grind rye in autumn and in winter, and why they stand still for most of the other months
+  TOCI
+    P: 1.1 Short 1
+      Link: 1.1 Short
+  TOCI
+    P: A Tools 2
+      Link: A Tools
+H2: 1 Mills that grind rye in autumn and in winter, and why they stand still for most of the other months
+P: The mill stands on the river. See Section 1.1 and https://example.org/mill.
+  Link: 1.1
+  Link: https://example.org/mill
+H3: Water.
+P: It drives the wheel.
+H3: Wind
+P: It drives the sails.
+H3: November 14, 2023
+P: is a day like any other, and the wheel turns.
+H3: 1.1 Stones
+P: Two stones lie on each other.1 1 The lower one does not turn.
+  Reference
+    Link: 1
+  Note: 1 The lower one does not turn.
+    Lbl: 1
+    P: The lower one does not turn.
+H4: Dressing
+P: Every stone is dressed twice a year.
+H2: A Tools
+P: A hammer and a pick.
+H2: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Miller. On stones. 1901.
+  LI
+    Lbl: [2]
+    LBody
+      P: B. Baker. On bread. 1902.

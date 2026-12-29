@@ -1,0 +1,12 @@
+H1: A Long Name of the Mill: Its River and Its Wheel
+P: Ada Example
+H2: 1 Mills
+P: See Figure 1 for the mill. More words about the mill and its wheel.
+Sect
+  Figure alt=Figure 1: no description by the author yet
+  Caption: Figure 1: The mill by the river.
+Sect
+  Figure alt=Figure: no description by the author yet
+Sect
+  Figure alt=Figure 2: no description by the author yet
+  Caption: Figure 2: The wheel.

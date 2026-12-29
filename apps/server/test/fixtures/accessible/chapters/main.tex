@@ -1,0 +1,28 @@
+\documentclass{report}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{minitoc,xspace,graphicx}
+\setlength\textheight{24\baselineskip}
+\newcommand\moulins{moulins \`a eau dor\-m\'ee\xspace}
+\newcommand\Subsection[1]{\addcontentsline{toc}{subsection}{#1} \subsection*{#1}}
+\begin{document}
+\dominitoc
+\tableofcontents
+\chapter{Les moulins}
+\minitoc
+\section{Le vent}
+Le vent tourne les ailes.
+\Subsection{Histoire fondamentale et tr\`es longue des vieux grands et petits \moulins}
+\`A une histoire correspond une autre. Les moulins sont donc math\'e\-ma\-ti\-quement d\'ecrits.
+\chapter{Les champs}
+\minitoc
+\section{Le bl\'e}
+\newcommand\ligne{Il pousse.\par}
+\ligne\ligne\ligne\ligne\ligne\ligne\ligne\ligne\ligne\ligne\ligne\ligne\ligne
+\subsection{L'orge du village}
+\begin{figure}[t!]
+\centering\rule{2cm}{3\baselineskip}
+\caption{Une meule vue de la cour, avec ses deux pierres, et le grain qui tombe entre elles, jour et nuit, quand le vent souffle du large et que les ailes tournent sans que personne ne les pousse ni ne les arr\^ete.}
+\end{figure}
+\ligne\ligne\ligne\ligne\ligne
+\end{document}

@@ -1,0 +1,58 @@
+Sect
+  Caption: Table 1: Mills.
+  Table
+    TR
+      TH: Mill
+      TH: Wind
+      TH: Water
+    TR
+      TH: Upper
+      TD: N/A
+      TD: 25.7
+    TR
+      TH: Lower
+      TD: 12.5
+      TD: 16.4
+P: A line under some of the columns only:
+Sect
+  Caption: Table 2: Loads.
+  Table
+    TR
+      TH: Day
+      TH: Wind
+      TH: Water
+    TR
+      TH: Monday
+      TD: 12
+      TD: 13
+    TR
+      TH: Tuesday
+      TD: 14
+      TD: 15
+    TR
+      TH: Friday
+      TD: 16
+      TD: 17
+Sect
+  Caption: Table 3: Times.
+  Table
+    TR
+      TH: Stage
+      TH: Time (min)
+      TH: Count
+      TH: Success (%)
+    TR
+      TH: Grinding by stones
+      TD: 0.29
+      TD: 1.00
+      TD: 100.00
+    TR
+      TH: Sifting
+      TD: 10.96
+      TD: 10.24
+      TD: 92.58
+    TR
+      TH: All of it
+      TD: 15.70
+      TD: –
+      TD: –

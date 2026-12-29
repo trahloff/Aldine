@@ -1,0 +1,21 @@
+H1: Names Used Twice
+P: Ada Example
+H2: 1 The edge of a field
+P: The edge ∂(n) is what the mower meets first. It is as long as ∂xf + ∂g(x) says, ∂Ω = ∂1Ω ∪ ∂2Ω, and nobody cut
+  Formula alt=partial open paren n close paren
+  Formula alt=partial sub x f plus partial g open paren x close paren
+  Formula alt=partial capital omega equals partial sub 1 capital omega union partial sub 2 capital omega
+H3: 1.1 Left bank
+P: Reeds grow on this side of the brook.
+H3: 1.2 Right bank
+P: Nettles grow on the other side.
+Sect
+  Figure alt=Figure 1: no description by the author yet
+  Caption: Figure 1: The brook from above
+Sect
+  Figure alt=Table 1: no description by the author yet
+  Caption: Table 1: The brook in numbers
+H2: 2 What is left
+P: Hay is left, says §4 of the book, and ∂ stands for the edge again.
+  Formula alt=section sign
+  Formula alt=partial

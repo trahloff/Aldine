@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{amsmath,tikz}
+\newbox\copied\setbox\copied=\hbox{\tikz{\draw (0,0)--(0,.3);}}
+\newbox\later
+\title{A drawing shown by copy}\author{Ada Example}
+\begin{document}\maketitle
+One in a formula, $a+\copy\copied=d$, and one in the text, \copy\copied.
+
+A box is filled here,\setbox\later=\hbox{\tikz{\draw (0,0)--(.6,0); \draw (0,0)--(.3,.3);}} and
+one more \sbox0{\tikz{\draw (0,0)--(.6,.2);}}now.
+
+Shown later, \copy\later, and rightly, \usebox0.
+\end{document}

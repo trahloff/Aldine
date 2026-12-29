@@ -14,6 +14,17 @@ inputs:
 runs:
   using: composite
   steps:
+    # The pdfTeX that records what it typesets (apps/compiler/access/pdftex) is
+    # built from source, some minutes; its result is kept until its source changes.
+    - name: The recording pdfTeX's version
+      id: recorder
+      shell: bash
+      run: echo "hash=$(cat apps/compiler/access/pdftex/* <(sed -n '/AS recorder$/,/^FROM .* AS base$/p' apps/compiler/Dockerfile) | sha256sum | cut -c1-24)" >> "$GITHUB_OUTPUT"
+    - name: Restore the recording pdfTeX
+      uses: actions/cache@v4
+      with:
+        path: apps/compiler/aldine-pdftex
+        key: aldine-pdftex-${{ runner.os }}-${{ runner.arch }}-${{ steps.recorder.outputs.hash }}
     - name: Start the compiler
       shell: bash
       env:
@@ -40,6 +51,15 @@ runs:
         docker build --quiet --target live --tag aldine-live apps/compiler >/dev/null
         docker run --rm aldine-live cat /src/live.so > apps/compiler/live.so
         mounts+=(-v "$PWD/apps/compiler/live.so:/srv/live.so:ro")
+        # Accessible PDFs: the writer, and the recording pdfTeX beside TeX Live's own.
+        if [ ! -s apps/compiler/aldine-pdftex ]; then
+          cache="type=registry,ref=$repo:buildcache-compiler-linux-$(dpkg --print-architecture)"
+          docker build --quiet --target recorder --cache-from "$cache" --tag aldine-recorder apps/compiler >/dev/null
+          docker run --rm aldine-recorder cat /src/aldine-pdftex > apps/compiler/aldine-pdftex
+          chmod 755 apps/compiler/aldine-pdftex
+        fi
+        bin="$(docker run --rm --entrypoint sh "$image" -c 'dirname "$(readlink -f "$(command -v pdftex)")"')"
+        mounts+=(-v "$PWD/apps/compiler/access:/srv/access:ro" -v "$PWD/apps/compiler/aldine-pdftex:$bin/aldine-pdftex:ro")
         # pdf.js for the typeset-PDF check, from the workspace (npm ci runs first):
         # an image older than the check has none of its own.
         if [ -d node_modules/pdfjs-dist ]; then mounts+=(-v "$PWD/node_modules/pdfjs-dist:/srv/vendor/pdfjs:ro"); fi

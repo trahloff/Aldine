@@ -1,0 +1,23 @@
+\documentclass{article}
+\usepackage[left=6cm,right=2cm,marginparwidth=4cm,marginparsep=0.5cm]{geometry}
+\usepackage{marginnote}
+\reversemarginpar
+\makeatletter
+% a journal's class: all of the first page comes from \maketitle
+\renewcommand{\maketitle}{%
+  \marginnote[\footnotesize\raggedright Editor: Ada Miller\par\vspace{6pt} Received: 3 March\par\vspace{6pt} This is an open article about mills.\par]{}%
+  \begin{flushleft}
+  \textit{Article}\par
+  {\LARGE\bfseries \@title\par}
+  {\bfseries \@author\par}
+  \end{flushleft}
+  \begin{flushleft}The School of Rivers and Mills, Station Road, Ash\par\end{flushleft}
+  \noindent\textbf{Abstract:} The wheel turns the stone, and the stone grinds the grain that the barge has brought from the farms up the river.\par}
+\makeatother
+\title{How a Water Wheel Turns the Stone of a Mill in Spring}
+\author{Ben Cooper and Carla Fisher}
+\begin{document}
+\maketitle
+\section{The wheel}
+The keeper opens the gate in the morning, and the water falls on the wheel.
+\end{document}

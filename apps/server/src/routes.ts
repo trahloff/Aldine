@@ -8,6 +8,7 @@ import { NotStoredError } from './diskerror.js';
 import { cloneWithinLimits, ImportTooLargeError, ImportTimeoutError } from './repoimport.js';
 import * as zotero from './zotero.js';
 import * as zoteroOAuth from './zotero-oauth.js';
+import { countsFromTop, pathInSource } from './topfolder.js';
 import { bibLoadState, addBibLoad, referenceTarget, paperBibFormat } from './bibload.js';
 import { runnerConfigured, runnerAllowed, mayRunIn, commandProblem, enqueue, queueProblem, jobView, lastJob, stopJob } from './runner.js';
 import { compileProject, compileStatus, lastPdfOnDisk, documentPathProblem, synctexLookup, formatText, type FormatRefusal, forgetPdfUrls, compilerInfo, typesetsSettled, withBranchTypesetsClosed, isBranchClosed, stopTypeset, CompilerUnavailableError } from './compile.js';
@@ -48,6 +49,7 @@ import { unzip, zipEntryCount, ZipError } from './unzip.js';
 import { IMPORT_LIMIT } from './importlimit.js';
 import { archiveFolderName, branchArchive } from './archive.js';
 import { currentSubmission, jobView as submissionView, startSubmission, submissionJob, SUBMISSION_FILE_RE } from './submission.js';
+import { ACCESSIBLE_FILE_RE, accessibleJob, accessibleView, currentAccessible, latestAccessible, olderThanSource, startAccessible } from './accessible.js';
 import { ADDED_STYLES, CHANGES_FILE_RE, changesJob, changesView, currentChanges, DELETED_STYLES, startChanges, type AddedStyle, type DeletedStyle } from './changes.js';
 import { guessRoot, detectRoot, adoptRootIfUnset, detectBranchEngine } from './root.js';
 import { config } from './config.js';
@@ -320,7 +322,7 @@ async function requireMember(req: any, reply: any, action: string): Promise<stor
  *  and, with "review", review comments. Every other write answers
  *  VIEW_ONLY, so a route added later is closed to them until it is listed here. */
 const VIEWER_WRITES = new Set([
-  '/api/projects/:id/compile', '/api/projects/:id/synctex', '/api/projects/:id/submission', '/api/projects/:id/changes-pdf',
+  '/api/projects/:id/compile', '/api/projects/:id/synctex', '/api/projects/:id/submission', '/api/projects/:id/changes-pdf', '/api/projects/:id/accessible',
   '/api/projects/:id/opened', '/api/projects/:id/listing', '/api/projects/:id/copy', '/api/projects/:id/tags',
   '/api/projects/:id/agent-activity/seen', '/api/projects/:id/since-visit/seen',
 ]);
@@ -340,12 +342,12 @@ const roleMay = (role: ShareRole, method: string, route: string | undefined) => 
   : (role === 'review' ? REVIEWER_WRITES : VIEWER_WRITES).has(route ?? ''));
 /** What a guest (guest.ts) may reach at all, before their link's role
  *  narrows it further (roleMay): their project's text, comments, history
- *  and latest PDF. Never a typeset or another use of the compiler, nor
+ *  and latest PDF, the accessible one too. Never a typeset or another use of the compiler, nor
  *  anything an account has (lists, copies, settings, branches, remotes,
  *  linked accounts, sharing), so a route added later is closed to guests
  *  until it is listed here. */
 const GUEST_ROUTES = new Set([
-  ...['', '/files', '/file', '/file/moved', '/comments', '/output', '/output/exists', '/compile-status', '/labels', '/bib', '/search', '/wordcount',
+  ...['', '/files', '/file', '/file/moved', '/comments', '/output', '/output/exists', '/accessible', '/compile-status', '/labels', '/bib', '/search', '/wordcount',
     '/branches', '/branches/unmerged', '/log', '/git-tags', '/changes', '/commit/:hash/diff', '/diff-baseline', '/baseline-changes', '/memory/warnings', '/thumbnail', '/archive',
   ].map((r) => `GET /api/projects/:id${r}`),
   ...['/synctex', '/comments', '/comments/:cid/reply', '/comments/:cid/resolve', '/comments/:cid/accept', '/comments/:cid/accept/undo', '/comments/:cid/attach', '/file/rename', '/replace', '/commit'].map((r) => `POST /api/projects/:id${r}`),
@@ -3153,7 +3155,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     try {
       const abs = safeJoin(store.branchDir(req.params.id, branch), rel);
       fs.accessSync(abs); // throws → 404 below if the artifact is missing
-      const type = rel.endsWith('.pdf') ? 'application/pdf' : rel.endsWith('.zip') ? 'application/zip' : 'application/octet-stream';
+      const accessible = ACCESSIBLE_FILE_RE.exec(rel.slice(rel.lastIndexOf('/') + 1))?.[3];
+      const type = accessible === 'html' ? 'text/html; charset=utf-8' : rel.endsWith('.pdf') ? 'application/pdf' : rel.endsWith('.zip') ? 'application/zip' : 'application/octet-stream';
       // The export for submission saves under the project's name.
       if (SUBMISSION_FILE_RE.test(rel.slice(rel.lastIndexOf('/') + 1))) {
         const name = (await store.readMeta(req.params.id).then((m) => m.name, () => '')).trim() || 'project';
@@ -3163,6 +3166,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
       if (CHANGES_FILE_RE.test(rel.slice(rel.lastIndexOf('/') + 1))) {
         const name = (await store.readMeta(req.params.id).then((m) => m.name, () => '')).trim() || 'project';
         reply.header('content-disposition', `inline; filename="${archiveFolderName(name)}-changes.pdf"; filename*=UTF-8''${encodeURIComponent(`${name} (changes).pdf`)}`);
+      }
+      if (accessible) {
+        const name = (await store.readMeta(req.params.id).then((m) => m.name, () => '')).trim() || 'project';
+        reply.header('content-disposition', `attachment; filename="${archiveFolderName(name)}-accessible.${accessible}"; filename*=UTF-8''${encodeURIComponent(`${name} (accessible).${accessible}`)}`);
+        // made from a document nobody vouches for: a browser that shows it all the same gives it no origin
+        if (accessible === 'html') reply.header('content-security-policy', 'sandbox');
       }
       // Stream from disk (constant memory) instead of buffering the whole PDF per
       // fetch. No Content-Length: a concurrent recompile can change the file size
@@ -3335,6 +3344,50 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     if (!job) return reply.code(404).send({ error: 'This PDF is no longer known — typeset it again' });
     const view = changesView(job, submissionUrl(req.params.id, job.branch));
     return job.state === 'failed' ? reply.code(job.status ?? 500).send(view) : view;
+  });
+
+  // Accessible PDF (accessible.ts): up to several typesets' worth of work on a
+  // copy, under the same budget and gates as a typeset, held until it ends;
+  // whoever may typeset may ask for it. POST starts it (or answers with the
+  // one already running for the same person and branch), GET /:job follows
+  // it. GET without a job is the PDF made last on the branch and its web page, for
+  // whoever may read the project's PDF, guests among them.
+  app.post<{ Params: { id: string }; Body: { branch?: string } }>('/api/projects/:id/accessible', async (req, reply) => {
+    const branch = req.body?.branch || 'main';
+    if (!BRANCH_RE.test(branch)) return reply.code(400).send({ error: 'invalid branch name' });
+    const user = reqUser(req);
+    const key = clientKey(req, user?.id);
+    const url = submissionUrl(req.params.id, branch);
+    const running = currentAccessible(key, req.params.id, branch);
+    if (running) return reply.code(202).send(accessibleView(running, url));
+    if (user && await usage.overQuota(user.id)) return reply.code(402).send({ error: 'Monthly typeset limit reached — upgrade your plan for more compile time.' });
+    if (isBranchClosed(req.params.id, branch)) return reply.code(400).send({ error: 'This branch is being deleted' });
+    if (compileLimiter && !(await compileLimiter.take(key))) return reply.code(429).send({ error: 'Typeset budget reached for this minute — try again shortly' });
+    if (!compileGate.tryAcquire(key)) return reply.code(429).send({ error: 'Too many typesets in flight — let the current ones finish' });
+    const started = Date.now();
+    const job = startAccessible(req.params.id, branch, key, reqAuthor(req), () => {
+      compileGate.release(key);
+      if (user) usage.recordCompile(user.id, Date.now() - started).catch(() => {});
+    });
+    return reply.code(202).send(accessibleView(job, url));
+  });
+
+  app.get<{ Params: { id: string; job: string } }>('/api/projects/:id/accessible/:job', async (req, reply) => {
+    const job = accessibleJob(req.params.id, req.params.job, clientKey(req, reqUser(req)?.id));
+    if (!job) return reply.code(404).send({ error: 'This PDF is no longer known — make it again' });
+    const view = accessibleView(job, submissionUrl(req.params.id, job.branch));
+    if (job.state === 'failed') return reply.code(job.status ?? 500).send(view);
+    return job.rel ? { ...view, older: await olderThanSource(job.projectId, job.branch, job.rel).catch(() => false) } : view;
+  });
+
+  app.get<{ Params: { id: string }; Querystring: Q }>('/api/projects/:id/accessible', async (req, reply) => {
+    const branch = req.query.branch || 'main';
+    if (!BRANCH_RE.test(branch)) return reply.code(400).send({ error: 'invalid branch name' });
+    try {
+      const made = await latestAccessible(req.params.id, branch);
+      const url = submissionUrl(req.params.id, branch);
+      return made ? { url: url(made.rel), web: made.web && url(made.web), madeAt: made.madeAt, older: await olderThanSource(req.params.id, branch, made.rel).catch(() => false) } : { url: null };
+    } catch { return reply.code(404).send({ error: 'Project or branch not found' }); }
   });
 
   // Ends the branch's typeset, running or queued, and nothing else. Whoever
@@ -4122,7 +4175,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
         if (!added.duplicate) noteEdit(req.params.id, branch, editorOf(reqUser(req)));
         if (!chosen) return { ok: true, ...added };
         const loaded = chosen.loaded || added.bibFile !== bibFile;
-        const entry = path.posix.relative(path.posix.dirname(meta.rootFile || 'main.tex'), added.bibFile);
+        const entry = pathInSource(meta.rootFile, added.bibFile, countsFromTop(store.branchDir(req.params.id, branch), meta.rootFile));
         const loadLine = chosen.format === 'bibtex' ? `\\bibliography{${entry.replace(/\.bib$/i, '')}}` : `\\addbibresource{${entry}}`;
         return { ok: true, ...added, loaded, rootFile: meta.rootFile, ...(loaded ? {} : { loadLine }) };
       } catch (err: any) {

@@ -14,6 +14,7 @@ import { ZipStream } from './zipstream.js';
 import { cleanInWorker, shiftsWithout, withoutTexts, type LineShifts, type CleanedFiles, type HiddenText } from './hiddentext.js';
 import { flattenInWorker, pdfWithoutPaths, type FlatFiles, type FlatPlace } from './flatten.js';
 import { isPng, pngSize, shrinkPngInWorker, stripImageMetadata, SHRINK_MAX_PIXELS } from './imageclean.js';
+import { typesetFolder } from './topfolder.js';
 
 /**
  * "Download for submission": the branch's source as a journal or arXiv
@@ -97,7 +98,7 @@ export interface SubmissionSummary {
 /** Something about the document keeps it from being exported; the message is for the person. */
 export class SubmissionError extends Error {}
 
-interface Typeset { pages: number | null; outDir: string; base: string; ok: boolean; firstError: string | null; hasPdf: boolean; /** Stopped or out of time: it says nothing about the paper. */ cut: boolean }
+interface Typeset { pages: number | null; outDir: string; /** The folder TeX ran in, relative to the project. */ ranIn: string; base: string; ok: boolean; firstError: string | null; hasPdf: boolean; /** Stopped or out of time: it says nothing about the paper. */ cut: boolean }
 
 /** The date every copy is typeset at. */
 const FIXED_TIME = 1_700_000_000;
@@ -138,6 +139,7 @@ async function typesetCopy<T>(files: Record<string, Buffer>, root: string, engin
     return use({
       pages: pagesFromLog(body.log ?? ''),
       outDir: path.join(work, rootDir, '.aldine-out'),
+      ranIn: typesetFolder(work, root),
       base: path.posix.basename(root).replace(/\.tex$/i, ''),
       ok: body.ok === true && !firstError,
       firstError,
@@ -151,7 +153,7 @@ async function typesetCopy<T>(files: Record<string, Buffer>, root: string, engin
 
 /**
  * Project-relative paths in latexmk's records. Paths there are relative to
- * the main file's folder (latexmk -cd) or absolute in the compiler's view of
+ * the folder it ran in, mostly the main file's (latexmk -cd), or absolute in the compiler's view of
  * the volume, which the .fls names on its PWD line; TeX's own files are
  * absolute elsewhere and drop out, as does anything in the output folder.
  */
@@ -282,7 +284,7 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
   const first = await typesetCopy(files, root, meta.engine, (t) => {
     if (!t.ok || !t.hasPdf) return { error: t.firstError } as const;
     const read = (ext: string) => { try { return fs.readFileSync(path.join(t.outDir, t.base + ext)); } catch { return null; } };
-    return { pages: t.pages, fls: read('.fls')?.toString('utf8') ?? '', fdb: read('.fdb_latexmk')?.toString('utf8') ?? '', bbl: read('.bbl'), base: t.base } as const;
+    return { pages: t.pages, fls: read('.fls')?.toString('utf8') ?? '', fdb: read('.fdb_latexmk')?.toString('utf8') ?? '', bbl: read('.bbl'), base: t.base, ranIn: t.ranIn } as const;
   });
   if ('error' in first) {
     throw new SubmissionError(`The document does not typeset without errors${first.error ? ` (${first.error})` : ''}. Fix that first: a journal or arXiv would stop at the same error.`);
@@ -290,7 +292,7 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
   if (!first.fls) throw new SubmissionError('The typesetting service did not record which files the document reads, so the export cannot tell what to keep.');
 
   progress('Cleaning the copy');
-  const used = readRecords(first.fls, first.fdb, rootDir);
+  const used = readRecords(first.fls, first.fdb, first.ranIn);
   // epstopdf converts a picture before TeX opens it; TeX's record names the PDF it made.
   for (const u of [...used]) { const m = /^(.*)-eps-converted-to\.pdf$/.exec(u); if (m) used.add(`${m[1]}.eps`); }
   used.add(root);
@@ -324,7 +326,7 @@ async function buildSubmission(projectId: string, branch: string, opts: Submissi
     cleaned[f] = s.data;
   }
   if (first.bbl) {
-    const bblRel = path.posix.join(rootDir, `${first.base}.bbl`).replace(/^\.\//, '');
+    const bblRel = path.posix.join(first.ranIn, `${first.base}.bbl`).replace(/^\.\//, '');
     cleaned[bblRel] = first.bbl;
     summary.bbl = bblRel;
     summary.uncleaned = summary.uncleaned.filter((f) => f !== bblRel);

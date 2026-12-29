@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,multirow}
+\begin{document}
+\title{Which Flour for Which Bread}\author{A. Miller}\date{}\maketitle
+\section{Flour}
+The table has more rows for each kind of flour in its source than on the page.
+\begin{table}[h]\centering\caption{Bread from two kinds of flour.}
+\begin{tabular}{llc}\toprule Flour & Bread & Hours\\\midrule
+\multirow{5}{*}{Rye} & Dark loaf & 9\\ & Flat loaf & 4\\\midrule
+\multirow{4}{*}{Wheat} & White loaf & 3\\ & Roll & 1\\ & Cake & 2\\\bottomrule
+\end{tabular}\end{table}
+\end{document}

@@ -1,0 +1,40 @@
+\documentclass{article}
+\usepackage{booktabs,multirow,graphicx}
+\title{What the ferries carry}\author{Fen Rower}\date{}
+\begin{document}\maketitle
+\section{Loads}
+\begin{table}[h]
+\caption{Loads of two kinds of ferries.}
+\resizebox{0.92\textwidth}{!}{%
+\begin{tabular}{@{}clrrrr@{}}
+\toprule
+\multirow{2}{*}{\begin{tabular}[c]{@{}c@{}}Ferry Type\end{tabular}} &
+\multirow{2}{*}{Name} &
+\multicolumn{4}{c}{Loads} \\
+\cmidrule(l){3-6}
+& &
+\multicolumn{1}{c}{C-1} & \multicolumn{1}{c}{C-2} & \multicolumn{1}{c}{Sheep} & \multicolumn{1}{c}{Carts} \\
+\midrule
+Rope & Old Anna & 12 & 14 & 30 & 2 \\
+     & Tern     & 10 & 11 & 28 & 1 \\
+Steam & Heron   & 40 & 44 & 90 & 8 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\begin{table}[h]
+\caption{Loads and delays by river.}
+\begin{tabular}{llcccc}
+\toprule
+River & Season & \multicolumn{2}{c}{Old Anna} & \multicolumn{2}{c}{Heron} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+& & Loads & DelayMin & Loads & DelayMin \\
+\midrule
+\multirow{2}{*}{Upper} & Spring & 12 & 3 & 40 & 5 \\
+ & Autumn & 10 & 2 & 38 & 7 \\
+\midrule
+\multirow{2}{*}{Lower} & Spring & 9 & 1 & 31 & 2 \\
+ & Autumn & 8 & 4 & 30 & 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

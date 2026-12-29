@@ -1,0 +1,319 @@
+aldine-tags 1 pdftex
+N 1 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftex/glyphtounicode.tex
+N 2 ./main.tex
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+E 1 O 0 3 640 12
+E 2 o 0 3 640 12
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/pdfpages/pdfpages.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/base/ifthen.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/calc.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/eso-pic/eso-pic.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/xcolor.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/pdftex.def
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/pdfpages/pppdftex.def
+E 3 V 0 2 3 16 document
+E 4 v 0 2 3 16
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
+N 21 ./main.aux
+N 22 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 23 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/pdflscape/pdflscape.sty
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/pdflscape/pdflscape-nometadata.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/iftex.sty
+N 28 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/lscape.sty
+E 5 X 0 2 4 8 H2
+E 6 P 0 2 4 15
+E 7 p 0 2 4 15
+E 8 P 0 2 4 15
+E 9 p 0 2 4 15
+E 10 P 0 2 5 1
+E 11 p 0 2 5 1
+E 12 P 0 2 5 1
+E 13 p 0 2 7 34
+E 14 X 0 2 7 34 G {\AM@currentdocname }
+E 15 X 0 2 7 34 G [width=!,height=!,,width=!,height=!, page=1, angle=0]{\AM@docname }
+E 16 X 0 2 7 34 G [width=!,height=!,,width=!,height=!, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 17 O 0 2 7 34
+B 1 6
+W 0 17 40
+W 8 17 40
+W 16 0 1
+W 16 2 40
+G 24 5 2 4 15 42 49 0
+S 65 5
+G 65 8 2 4 15 42 77 0
+G 73 8 2 4 15 42 105 0
+G 74 8 2 4 15 42 108 0
+G 75 8 2 4 15 42 108 0
+G 76 8 2 4 15 42 115 0
+W 77 9 1
+G 77 12 2 5 1 32 84 0
+G 112 12 2 5 2 32 104 0
+G 113 12 2 5 3 32 101 0
+G 114 12 2 5 4 32 121 0
+S 115 12
+G 115 12 2 5 6 32 116 0
+G 122 12 2 5 7 32 117 0
+G 123 12 2 5 8 32 114 0
+G 124 12 2 5 9 32 110 0
+G 125 12 2 5 10 32 46 0
+S 126 12
+S 126 12
+S 126 12
+S 126 12
+W 126 17 40
+G 139 17 2 7 34 32 49 0
+W 163 17 40
+E 18 o 0 2 7 34
+E 19 O 0 2 7 34
+E 20 o 0 2 7 34
+E 21 X 0 2 7 34 G [width=!,height=!,,width=!,height=!, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 22 X 0 2 7 34 G [width=!,height=!,,width=!,height=!, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 23 P 0 2 7 34
+E 24 p 0 2 7 34
+E 25 P 0 2 7 34
+E 26 p 0 2 7 34
+E 27 O 0 2 7 34
+E 28 X 0 2 7 34 G [ width=!,height=!,,width=!,height=!, page=1, scale=0.94078, scale=1, alt={File appendix.pdf}
+B 1 13
+W 0 28 42
+W 27 28 41
+W 52 28 14
+W 79 28 43
+W 81 27 40
+W 89 27 40
+W 97 18 1
+W 97 27 40
+W 105 27 40
+E 29 o 0 2 7 34
+E 30 O 0 2 7 34
+E 31 o 0 2 7 34
+E 32 X 0 2 7 34 G [width=!,height=!,,width=!,height=!, page=2, scale=0.94078, angle=0]{\AM@docname }
+E 33 X 0 2 7 34 G [width=!,height=!,,width=!,height=!, page=2, scale=0.94078, angle=0]{\AM@docname }
+E 34 P 0 2 7 34
+E 35 p 0 2 7 34
+E 36 P 0 2 7 34
+E 37 p 0 2 7 34
+E 38 O 0 2 7 34
+E 39 X 0 2 7 34 G [ width=!,height=!,,width=!,height=!, page=2, scale=0.94078, scale=1, artifact, angle=0, angle=0]{appendix.pdf}
+B 1 24
+W 0 39 42
+W 27 39 41
+W 52 39 14
+W 79 39 43
+W 81 38 40
+W 89 38 40
+W 97 29 1
+W 97 38 40
+W 105 38 40
+E 40 o 0 2 7 34
+E 41 O 0 2 7 34
+E 42 o 0 2 7 34
+E 43 X 0 2 7 34 G [width=!,height=!,,width=!,height=!, page=3, scale=0.94078, angle=0]{\AM@docname }
+E 44 X 0 2 7 34 G [width=!,height=!,,width=!,height=!, page=3, scale=0.94078, angle=0]{\AM@docname }
+E 45 P 0 2 7 34
+E 46 p 0 2 7 34
+E 47 P 0 2 7 34
+E 48 p 0 2 7 34
+E 49 O 0 2 7 34
+E 50 X 0 2 7 34 G [ width=!,height=!,,width=!,height=!, page=3, scale=0.94078, scale=1, artifact, angle=0, angle=0]{appendix.pdf}
+B 1 28
+W 0 50 42
+W 27 50 41
+W 52 50 14
+W 79 50 43
+W 81 49 40
+W 89 49 40
+W 97 40 1
+W 97 49 40
+W 105 49 40
+E 51 o 0 2 7 34
+E 52 X 0 2 9 78 G {\AM@currentdocname }
+E 53 X 0 2 9 78 G [width=!,height=!,,width=!,height=!, page=1, angle=0]{\AM@docname }
+E 54 X 0 2 9 78 G [width=!,height=!,,width=!,height=!, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 55 O 0 2 9 78
+E 56 o 0 2 9 78
+E 57 X 0 2 9 78 G [width=!,height=!,,width=!,height=!, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 58 X 0 2 9 78 G [width=!,height=!,,width=!,height=!, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 59 P 0 2 9 78
+E 60 p 0 2 9 78
+E 61 P 0 2 9 78
+E 62 p 0 2 9 78
+E 63 O 0 2 9 78
+E 64 X 0 2 9 78 G [ width=!,height=!,,width=!,height=!, page=1, scale=0.94078, scale=1, alt={The appendix again}
+B 1 32
+W 0 64 42
+W 27 64 41
+W 52 64 14
+W 79 64 43
+W 81 63 40
+W 89 63 40
+W 97 54 1
+W 97 63 40
+W 105 63 40
+E 65 o 0 2 9 78
+E 66 O 0 2 9 78
+E 67 o 0 2 9 78
+E 68 X 0 2 9 78 G [width=!,height=!,,width=!,height=!, page=2, scale=0.94078, angle=0]{\AM@docname }
+E 69 X 0 2 9 78 G [width=!,height=!,,width=!,height=!, page=2, scale=0.94078, angle=0]{\AM@docname }
+E 70 P 0 2 9 78
+E 71 p 0 2 9 78
+E 72 P 0 2 9 78
+E 73 p 0 2 9 78
+E 74 O 0 2 9 78
+E 75 X 0 2 9 78 G [ width=!,height=!,,width=!,height=!, page=2, scale=0.94078, scale=1, artifact, angle=0, angle=0]{appendix.pdf}
+B 1 35
+W 0 75 42
+W 27 75 41
+W 52 75 14
+W 79 75 43
+W 81 74 40
+W 89 74 40
+W 97 65 1
+W 97 74 40
+W 105 74 40
+E 76 o 0 2 9 78
+E 77 O 0 2 9 78
+E 78 o 0 2 9 78
+E 79 X 0 2 9 78 G [width=!,height=!,,width=!,height=!, page=3, scale=0.94078, angle=0]{\AM@docname }
+E 80 X 0 2 9 78 G [width=!,height=!,,width=!,height=!, page=3, scale=0.94078, angle=0]{\AM@docname }
+E 81 P 0 2 9 78
+E 82 p 0 2 9 78
+E 83 P 0 2 9 78
+E 84 p 0 2 9 78
+E 85 O 0 2 9 78
+E 86 X 0 2 9 78 G [ width=!,height=!,,width=!,height=!, page=3, scale=0.94078, scale=1, artifact, angle=0, angle=0]{appendix.pdf}
+B 1 38
+W 0 86 42
+W 27 86 41
+W 52 86 14
+W 79 86 43
+W 81 85 40
+W 89 85 40
+W 97 76 1
+W 97 85 40
+W 105 85 40
+E 87 o 0 2 9 78
+E 88 X 0 2 11 43 G {\AM@currentdocname }
+E 89 X 0 2 11 43 G [width=!,height=!,,width=!,height=!, page=1, angle=0]{\AM@docname }
+E 90 X 0 2 11 43 G [width=!,height=!,,width=!,height=!, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 91 O 0 2 11 43
+E 92 o 0 2 11 43
+E 93 X 0 2 11 43 G [width=!,height=!,,width=!,height=!, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 94 X 0 2 11 43 G [width=!,height=!,,width=!,height=!, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 95 P 0 2 11 43
+E 96 p 0 2 11 43
+E 97 P 0 2 11 43
+E 98 p 0 2 11 43
+E 99 O 0 2 11 43
+E 100 X 0 2 11 43 G [ width=!,height=!,,width=!,height=!, page=1, scale=0.94078, scale=1, artifact, angle=0, angle=0]{appendix.pdf}
+B 1 43
+W 0 100 42
+W 27 100 41
+W 52 100 14
+W 79 100 43
+W 81 99 40
+W 89 99 40
+W 97 90 1
+W 97 99 40
+W 105 99 40
+E 101 o 0 2 11 43
+E 102 O 0 2 11 43
+E 103 o 0 2 11 43
+E 104 X 0 2 11 43 G [width=!,height=!,,width=!,height=!, page=2, scale=0.94078, angle=0]{\AM@docname }
+E 105 X 0 2 11 43 G [width=!,height=!,,width=!,height=!, page=2, scale=0.94078, angle=0]{\AM@docname }
+E 106 P 0 2 11 43
+E 107 p 0 2 11 43
+E 108 P 0 2 11 43
+E 109 p 0 2 11 43
+E 110 O 0 2 11 43
+E 111 X 0 2 11 43 G [ width=!,height=!,,width=!,height=!, page=2, scale=0.94078, scale=1, artifact, angle=0, angle=0]{appendix.pdf}
+B 1 46
+W 0 111 42
+W 27 111 41
+W 52 111 14
+W 79 111 43
+W 81 110 40
+W 89 110 40
+W 97 101 1
+W 97 110 40
+W 105 110 40
+E 112 o 0 2 11 43
+E 113 O 0 2 11 43
+E 114 o 0 2 11 43
+E 115 X 0 2 11 43 G [width=!,height=!,,width=!,height=!, page=3, scale=0.94078, angle=0]{\AM@docname }
+E 116 X 0 2 11 43 G [width=!,height=!,,width=!,height=!, page=3, scale=0.94078, angle=0]{\AM@docname }
+E 117 P 0 2 11 43
+E 118 p 0 2 11 43
+E 119 P 0 2 11 43
+E 120 p 0 2 11 43
+E 121 O 0 2 11 43
+E 122 X 0 2 11 43 G [ width=!,height=!,,width=!,height=!, page=3, scale=0.94078, scale=1, artifact, angle=0, angle=0]{appendix.pdf}
+B 1 49
+W 0 122 42
+W 27 122 41
+W 52 122 14
+W 79 122 43
+W 81 121 40
+W 89 121 40
+W 97 112 1
+W 97 121 40
+W 105 121 40
+E 123 o 0 2 11 43
+E 124 O 0 2 12 14
+E 125 o 0 2 12 14
+E 126 O 0 2 12 14
+E 127 o 0 2 12 14
+F 1 cmr10
+F 2 cmr10
+F 3 cmr10
+F 4 cmr10
+F 5 cmr10
+F 6 cmr10
+F 7 cmr10
+F 8 cmr10
+F 9 cmr10
+F 10 cmr10
+F 11 cmr10
+F 12 cmr10
+F 13 cmr10
+F 14 cmr10
+F 15 cmr10
+F 16 cmr10
+F 17 cmr10
+F 18 cmr10
+F 19 cmr10
+F 20 cmr10
+F 21 cmr10
+F 22 cmr10
+F 23 cmr10
+F 24 cmr10
+F 25 cmex10
+F 26 line10
+F 27 linew10
+F 28 lcircle10
+F 29 lcirclew10
+F 30 cmr5
+F 31 cmr7
+F 32 cmr10
+F 33 cmmi5
+F 34 cmmi7
+F 35 cmmi10
+F 36 cmsy5
+F 37 cmsy7
+F 38 cmsy10
+F 39 cmr10
+F 40 cmr10
+F 41 cmr12
+F 42 cmbx12
+Z

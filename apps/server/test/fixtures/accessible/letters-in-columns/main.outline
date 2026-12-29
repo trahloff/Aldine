@@ -1,0 +1,53 @@
+Sect
+  Caption: Table 1: Sails and arms of the mills
+  Table
+    TR
+      TH: 
+      TH: 
+      TH [2x1]: W=1
+        Formula alt=capital W equals 1
+      TH [2x1]: W=2
+        Formula alt=capital W equals 2
+      TH [2x1]: W=4
+        Formula alt=capital W equals 4
+      TH: 
+    TR
+      TH: 
+      TH: B
+        Formula alt=capital B
+      TH: S
+      TH: A
+      TH: S
+      TH: A
+      TH: S
+      TH: A
+      TH: τ
+        Formula alt=tau
+    TR
+      TH [1x3]: Red.
+      TD: 1k
+      TD: 7
+      TD: 7
+      TD: 6
+      TD: 6
+      TD: 5
+      TD: 5
+      TD: 0.81
+    TR
+      TD: 2k
+      TD: 7
+      TD: 7
+      TD: 6
+      TD: 6
+      TD: 5
+      TD: 5
+      TD: 0.62
+    TR
+      TD: 3k
+      TD: 7
+      TD: 7
+      TD: 6
+      TD: 6
+      TD: 5
+      TD: 5
+      TD: 0.71

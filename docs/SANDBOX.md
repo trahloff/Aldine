@@ -18,6 +18,15 @@ compiler's own port included; use such a kernel when people who do not trust
 each other share a server. LuaLaTeX's font cache is
 kept per project, in `.aldine-out`.
 
+Accessible PDFs are made the same way. The extra typeset is confined like any
+other, and the program that reads the PDF and writes the tags runs in a
+process of its own that sees only the project, under a limit of memory and
+time (`ACCESSIBLE_MEM_MB`, 1536, and `ACCESSIBLE_TIMEOUT_MS`, 300000). The
+accessible web page is written in that process too. It is made in a throwaway
+copy of the project; LuaLaTeX's font cache is copied from the project into
+that copy and new files in it back, never to another project. Links are not
+copied.
+
 ## Is it on?
 
 The compiler's first log line says `sandbox=landlock` or `sandbox=none`:
@@ -66,6 +75,19 @@ colons: fonts or a texmf tree mounted outside `/usr`, `/etc`, `/opt` and
 Running the compiler from a checkout, without the image: biber as TeX Live
 ships it unpacks itself into the temporary folder and runs from there, which
 is refused. Set `COMPILE_SANDBOX=off` if you work alone, or use the image.
+
+## Programs a document starts
+
+TeX runs only the programs its restricted shell names: `kpsewhich`, `bibtex`,
+`epstopdf` and a few more. Two of them are `latexminted`, which colours code
+for `minted`, and `memoize-extract.pl`. They are confined like TeX itself.
+
+`latexminted` can run Python files of a project (custom lexers) once a settings
+file allows it. The image reads that file only from
+`/etc/latexminted/.latexminted_config`, which no typeset can write. It is not
+there by default, so no project's Python runs. To allow a lexer for everyone,
+add the file in an image built on ours, with the lexer's name and SHA-256 as
+[minted describes](https://ctan.org/pkg/minted).
 
 ## What it does not cover
 

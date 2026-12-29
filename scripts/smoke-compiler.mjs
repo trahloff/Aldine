@@ -8,12 +8,15 @@
 // Checks: /health answers with a real TeX Live and a biber that can run; a
 // biblatex document typesets through biber to a two-page PDF with its
 // citation resolved; a plain pdfLaTeX document typesets to a PDF; theorems that
-// share a counter typeset without an error, and \cref names theorems, in every
-// engine; no document reads, lists or writes another project's files
+// share a counter typeset without an error, \cref names theorems and minted
+// colours code and memoize keeps a picture, in every engine; linguistics,
+// PSTricks, chess and English papers with a package for Japanese or Korean
+// typeset; live pages start in every engine; every engine makes an accessible PDF that looks like the ordinary
+// one; no document reads, lists or writes another project's files
 // (smoke-confinement.mjs), which needs a kernel with Landlock: SMOKE_CONFINEMENT=0 leaves that out.
 import fs from 'node:fs';
 import path from 'node:path';
-import { biblatexMain, biblatexRefs, plainMain, theoremsMain, THEOREM_NUMBERS, crefMain, CREF_BY_HAND, MISSING_CREF_NAME, UNRESOLVED_CITATION, pagesWritten, fetchWithTimeout } from './smoke-documents.mjs';
+import { accessibleMain, biblatexMain, biblatexRefs, plainMain, theoremsMain, THEOREM_NUMBERS, crefMain, CREF_BY_HAND, MISSING_CREF_NAME, mintedMain, MINTED_COLOURED, memoizeMain, linguisticsMain, pstricksMain, chessMain, eastAsianMains, UNRESOLVED_CITATION, pagesWritten, fetchWithTimeout } from './smoke-documents.mjs';
 import { attacks, ordinary, SECRETS, victimFiles } from './smoke-confinement.mjs';
 
 const COMPILER = (process.env.COMPILER_URL || 'http://compiler:4020').replace(/\/$/, '');
@@ -100,6 +103,64 @@ for (const engine of ['pdf', 'xelatex', 'lualatex']) {
   const names = await typeset(`cref-${engine}`, { 'main.tex': crefMain }, engine);
   if (MISSING_CREF_NAME.test(names.log) || !names.log.includes(CREF_BY_HAND)) fail(`cref (${engine}): a theorem has no name, or not the one set by hand`, names.trail);
   ok(`cleveref, theorem names (${engine}): ${names.pdf.length} bytes, ${names.result.durationMs} ms`);
+  const code = await typeset(`minted-${engine}`, { 'main.tex': mintedMain }, engine);
+  if (!MINTED_COLOURED.test(code.log)) fail(`minted (${engine}): TeX read no coloured listing`, code.trail);
+  ok(`minted (${engine}): ${code.pdf.length} bytes, ${code.result.durationMs} ms`);
+  const picture = await typeset(`memoize-${engine}`, { 'main.tex': memoizeMain }, engine);
+  ok(`memoize (${engine}): ${picture.pdf.length} bytes, ${picture.result.durationMs} ms`);
+}
+
+for (const [name, main, engine] of [['linguistics', linguisticsMain, 'pdf'], ['pstricks', pstricksMain, 'xelatex'], ['pstricks', pstricksMain, 'lualatex'], ['chess', chessMain, 'pdf'], ...Object.entries(eastAsianMains).map(([name, main]) => [name, main, 'pdf'])]) {
+  const r = await typeset(`${name}-${engine}`, { 'main.tex': main }, engine);
+  ok(`${name} (${engine}): ${r.pdf.length} bytes, ${r.result.durationMs} ms`);
+}
+
+// The first page of a live session (docs/LIVE_PAGES.md). An image from before them reports no such field.
+for (const engine of health.live ? ['pdf', 'xelatex', 'lualatex'] : []) {
+  const { result } = await typeset(`live-${engine}`, { 'main.tex': plainMain }, engine);
+  const stop = new AbortController();
+  const until = setTimeout(() => stop.abort(), 60_000);
+  let said = '';
+  try {
+    const res = await fetch(`${COMPILER}/live/open`, {
+      method: 'POST',
+      signal: stop.signal,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ projectDir: `compiler-smoke/live-${engine}`, rootFile: 'main.tex', engine, rev: 0, look: { pages: [1, 1] } }),
+    });
+    // with XeLaTeX the page may come after the pass has settled
+    for await (const b of res.body) {
+      said += Buffer.from(b).toString('latin1');
+      if (said.includes('"state":"off"') || (said.includes('"type":"settled"') && said.includes('"type":"page"'))) break;
+    }
+  } catch (e) { said ||= String(e); }
+  clearTimeout(until);
+  stop.abort();
+  if (!said.includes('"type":"settled"') || !said.includes('"type":"page"')) fail(`live pages (${engine}): ${/"reason":"[^"]*"/.exec(said)?.[0] ?? JSON.stringify(said.slice(0, 300))}`);
+  ok(`live pages (${engine}): the first page came, typeset ${result.durationMs} ms`);
+}
+
+// Accessible PDFs (apps/compiler/access/README.md): the recording pdfTeX is built with the image.
+// An image from before them reports no such field.
+if (health.accessible) {
+  if (Object.values(health.accessible).some((can) => can !== true)) fail(`/health: accessible PDFs are not available: ${JSON.stringify(health.accessible)}`);
+  for (const engine of Object.keys(health.accessible)) {
+    const projectDir = `compiler-smoke/accessible-${engine}`;
+    const abs = path.join(DATA_DIR, projectDir);
+    fs.rmSync(abs, { recursive: true, force: true });
+    fs.mkdirSync(abs, { recursive: true });
+    fs.writeFileSync(path.join(abs, 'main.tex'), accessibleMain);
+    const res = await fetchWithTimeout(`${COMPILER}/accessible`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ projectDir, rootFile: 'main.tex', engine }),
+    }, COMPILE_WAIT_MS);
+    const r = await res.json().catch(() => null);
+    if (!r?.ok || !r.report?.passed) fail(`accessible (${engine}): ${JSON.stringify({ status: res.status, ...r })}`);
+    const { headings, formulas, tables } = r.report.counts;
+    if (headings !== 2 || formulas !== 1 || tables !== 1) fail(`accessible (${engine}): tags missing: ${JSON.stringify(r.report.counts)}`);
+    ok(`accessible PDF (${engine}): ${r.report.pages.total} page(s) look like the original, nothing left to do`);
+  }
 }
 
 if (process.env.SMOKE_CONFINEMENT !== '0') {

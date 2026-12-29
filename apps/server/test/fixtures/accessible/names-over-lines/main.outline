@@ -1,0 +1,7 @@
+H1: 1 Names of the mill
+P: open_upper_gate_of_mill
+P: open_lower_gate_of_mill
+P: wheelsandstonesandsacks
+P: turn_the_wheel _of_the_mill
+P: grind the grain today
+P: mill.gates.upper.open()

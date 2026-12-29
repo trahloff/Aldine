@@ -1,0 +1,43 @@
+\documentclass{article}
+\usepackage{tabularray,graphicx,makecell,xcolor}
+\title{Flours of old mills}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\section{Two tables}
+Table~\ref{t:flour} has the flours, Table~\ref{t:wind} the winds.
+\begin{table}[t]
+\caption{Flours of three mills}\label{t:flour}
+\centering
+\resizebox{\textwidth}{!}{
+\begin{tblr}{
+    hlines,
+    hline{3,5} = {2pt},
+    rowsep=1pt,
+    colspec = {
+        |X[1.2, c]
+        |[2pt]X[0.7, c]|X[0.7, c]
+        |[2pt]X[2.0, c]|
+        },
+    colsep=0pt,
+    }
+    \SetCell[r=2,c=1]{c}\textbf{\makecell{Mill\\Name}}
+    & \SetCell[c=2]{c} \textbf{Share \%} & & \SetCell[r=2,c=1]{c}\textbf{Phase}\\
+    & \textbf{Rye} & \textbf{Oat} & \\
+    Upper & \SetCell{gray!20}0 & 16 & dry \\
+    Lower & 20 & \SetCell{gray!20}80 & wet \\
+    Middle & 7 & 5 & dry \\
+\end{tblr}
+}
+\end{table}
+\begin{table}[t]
+\centering
+\caption{Winds of the year}\label{t:wind}
+\begin{tblr}{colspec={lcc},row{1}={font=\bfseries}}
+Month & Speed & Days \\
+May & 3 & 11 \\
+June & 5 & 12 \\
+\end{tblr}
+\end{table}
+\end{document}

@@ -1,0 +1,38 @@
+H1: 1 Mills
+P: Use u = v′ − v in the following calculation:
+  Formula alt=u equals v prime minus v
+P: |a|2 = αᾱ = ∑︂ v∈V ζd·v = |V| + 0 = N.
+  Formula alt=vertical bar a vertical bar squared equals alpha alpha bar equals the sum over v in capital V of zeta to the power d dot v end power; equals vertical bar capital V vertical bar plus 0; equals capital N.
+P: A real table in a formula:
+Table
+  TR
+    TH: 
+    TH: a
+      Formula alt=a
+    TH: b
+      Formula alt=b
+  TR
+    TH: a
+      Formula alt=a
+    TD: b
+      Formula alt=b
+    TD: a
+      Formula alt=a
+  TR
+    TH: b
+      Formula alt=b
+    TD: a
+      Formula alt=a
+    TD: b
+      Formula alt=b
+P: shows it.
+Table
+  TR
+    TH: CEP
+    TD: Critical End Point
+  TR
+    TH: DSE
+    TD: Dyson-Schwinger Equations
+  TR
+    TH: QCD
+    TD: Quantum Chromo Dynamics

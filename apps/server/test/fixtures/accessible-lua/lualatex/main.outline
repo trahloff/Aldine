@@ -1,0 +1,64 @@
+H1: Wells of the upper valley
+P: A. Writer
+Note: * Both wrote the text.
+  Lbl: *
+  P: Both wrote the text.
+H2: Abstract
+P: Forty wells were measured, and the office of the valley has the list.
+H2: 1 Depth and water
+P: A well of depth d holds V = πr2d litres1 1 Measured in spring. when it is full, and the well in the village of
+  Formula alt=d
+  Formula alt=capital V equals pi r squared d
+  Reference
+    Link: 1
+  Note: 1 Measured in spring.
+    Lbl: 1
+    P: Measured in spring.
+  Formula alt=d sub max is less than or equal to 40
+  Formula alt=y sub s superscript i equals the fraction a plus b over 2 end fraction comma, the sum from k equals 1 to n of k equals u. equation (1)
+  Link: 1
+  Formula alt=a equals b plus 1, equation (2); c equals the cube root of d
+H3: 1.1 What the list has
+L
+  LI
+    Lbl: •
+    LBody
+      P: the name of the well,
+  LI
+    Lbl: •
+    LBody
+      P: its depth.
+H4: Names.
+P: The word for peace is “سلام” there.
+Sect
+  Caption: Table 1: Depth of the wells in metres.
+  Table
+    TR
+      TH [1x2]: Well
+      TH [2x1]: Measured
+    TR
+      TH: Month
+      TH: Depth
+    TR
+      TH: North
+      TD: May
+      TD: 12
+    TR
+      TH: South
+      TD: June
+      TD: 31
+Sect
+  Table
+    TR
+      TH: 1
+      TH: 2
+    TR
+      TD: 3
+      TD: 4
+  Caption: Table 2: Four numbers.
+Sect
+  Figure alt=A bucket on a rope.
+  Figure alt=Figure 1, part 2 of 4: no description by the author yet
+  Figure alt=The well, 5 % full.
+  Figure alt=Figure 1, part 4 of 4: no description by the author yet
+  Caption: Figure 1: Buckets
