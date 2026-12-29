@@ -1,0 +1,28 @@
+H1: Who mowed the meadow
+P: Bea Moor
+P: November 14, 2023
+H2: 1 Names
+P: The mowers were, in two columns:
+P: Ann Oar
+P: Ben Reed
+P: Linus
+P: Otto Mill
+P: Paul Heath
+P: Quinn Marsh
+P: They walked along the river and over the hill to the old mill, and then Otto Mill went home. It was a long way
+P: Path: the upper one
+P: Gate: shut – Left by Accident
+P: Meadow Signs: High grass by the gate.
+Table
+  TR
+    TH: Meadow
+    TH: After the walk
+  TR
+    TH: Upper
+    TD: G0: gate 0 G1: gate 1 width & height moved by 10
+      P: G0: gate 0
+      P: G1: gate 1
+      P: width & height moved by 10
+  TR
+    TH: Lower
+    TD: The gate is open and wide

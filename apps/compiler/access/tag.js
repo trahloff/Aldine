@@ -17,10 +17,11 @@ const { Refused } = require('./lua/refused.js');
 const { outOfOrder, turnedRound } = require('./order.js');
 const { Marker } = require('./marks.js');
 const { clean, whereShown } = require('./hygiene.js');
+const { Typed } = require('./titles.js');
 const { StructureWriter } = require('./structure.js');
 const { describe } = require('./metadata.js');
-const { languageOf, languageByWords, isEnglish } = require('./languages.js');
-const { Passages, markLanguages } = require('./passages.js');
+const { languageOf, tagOf, languageByWords, isEnglish } = require('./languages.js');
+const { Passages, markLanguages, markTitles } = require('./passages.js');
 const { wordsOfForm } = require('./included.js');
 const { mathChar } = require('./mathchars.js');
 const { isText, isImage, piecesOf, firstText, wordsOf, textOf, each, isInline } = require('./elements.js');
@@ -104,9 +105,13 @@ function outline(doc, depth = 0) {
   return doc.map((x) => {
     if (x.pieces) return '';
     const says = /^(P|H\d|Caption|T[DH]|Lbl|Note|Link|Code|Span)$/.test(x.role) && !x.alt ? `: ${textOf(x).slice(0, 110)}` : '';
-    const indent = x.role === 'Code' && x.kids.flatMap(piecesOf).find((p) => p.indent)?.indent;
+    // the blanks before a line of code, behind its number, and more than one inside it
+    const pieces = x.role === 'Code' ? x.kids.flatMap(piecesOf) : [];
+    const wide = pieces.filter((p) => p.indent);
+    const indent = wide[0] && /^\d*$/.test(pieces.slice(0, pieces.indexOf(wide[0])).map((p) => p.text || '').join('')) ? wide.shift().indent : 0;
+    const gaps = wide.length ? ` gaps=${wide.map((p) => p.indent + 1)}` : '';
     const spans = x.columns > 1 || x.rows > 1 ? ` [${x.columns}x${x.rows}]` : '';
-    return `${'  '.repeat(depth)}${x.role}${x.language ? ` lang=${x.language}` : ''}${x.alt ? ` alt=${x.alt}` : ''}${spans}${indent ? ` indent=${indent}` : ''}${says}\n${outline(x.kids, depth + 1)}`;
+    return `${'  '.repeat(depth)}${x.role}${x.language ? ` lang=${x.language}` : ''}${x.alt ? ` alt=${x.alt}` : ''}${spans}${indent ? ` indent=${indent}` : ''}${gaps}${says}\n${outline(x.kids, depth + 1)}`;
   }).join('');
 }
 
@@ -133,11 +138,18 @@ function tag(given) {
   const { doc, title, figures, links } = finish(builder, placed, pdf);
   const saidByFile = pdf.get(pdf.root().get('Lang'));
   const language = languageOf(builder.language, saidByFile instanceof Str ? textOfString(saidByFile) : '');
-  const byWords = language.from === 'default' && !builder.language ? languageByWords(prose(doc)) : null;
-  if (byWords?.name) {
+  // [spanish,english]{babel} and \selectlanguage{spanish} behind it: most of the paper is in Spanish
+  const spoken = builder.selected.length ? languageByWords(prose(doc))?.tag : null;
+  const selected = spoken && builder.selected.map(tagOf).find((tag) => tag?.slice(0, 2) === spoken.slice(0, 2));
+  if (selected && selected.slice(0, 2) !== language.tag.slice(0, 2).toLowerCase()) Object.assign(language, { tag: selected, from: 'document' });
+  // acmart writes that every paper is in English
+  const isOfClass = language.from === 'document' && !builder.language && !source.own().some((file) => !/\.(cls|clo)$/.test(source.files[file] || '') && source.lines(file).some((line) => /pdflang|\blang\s*=/.test(line)));
+  const byWords = (language.from === 'default' || isOfClass) && !builder.language ? languageByWords(prose(doc)) : null;
+  if (byWords?.name && (!isOfClass || byWords.tag.slice(0, 2) !== language.tag.slice(0, 2).toLowerCase())) {
     Object.assign(language, { tag: byWords.tag, from: 'words' });
     notes.push({ kind: 'language', text: `The document does not say its language. Its words are ${byWords.name}, so the PDF says that. Name the language with babel, polyglossia or hyperref's pdflang` });
   }
+  markTitles(doc, source);
   markLanguages(doc, new Passages(source, language.tag, record));
   notes.push(...advice(doc, record.fonts, ['xcolor', 'color', 'colortbl'].some((name) => source.uses(name))));
   // a fault in the check must not cost the PDF, but nobody may take it for checked
@@ -171,6 +183,9 @@ function tag(given) {
     if (standIn) standIns[page].push({ box, crop });
   }
 
+  const formulas = [];
+  each(doc, (x) => { if (x.role === 'Formula') formulas.push(x); });
+  new Typed(source).tell(formulas);
   const structure = new StructureWriter(pdf, placed.pages);
   structure.document(doc, links);
   if (language.from === 'default' && builder.language) notes.push({ kind: 'language', text: `The language "${builder.language.slice(0, 40)}" is not known here, so the PDF says English` });
@@ -185,9 +200,10 @@ function tag(given) {
     told.add(picture || piece);
     notes.push({ kind: 'glyph', text: `A figure${picture?.graphic ? ` (${picture.graphic})` : ''} shows a character its font ${baseName(font)} does not have, so an empty box or nothing stands there`, event: picture?.event || piece, page: page + 1 });
   }
+  if (record.engine === 'pdftex' && source.usesAxodraw()) notes.push({ kind: 'drawing', text: 'Package axodraw draws in PostScript, which pdfTeX leaves out: its drawings are missing from the page here, and nothing is said of them. Package axodraw2 or picture files can be used instead' });
   const backward = record.engine === 'pdftex' ? turnedRound(placed.pieces) : [];
   if (backward.length > MAX_BACKWARD) throw new Refused('The document sets text from right to left, which would be read backwards. Typeset it with LuaLaTeX or XeLaTeX for an accessible PDF.', 'direction');
-  const [backwards] = backward;
+  const backwards = backward.find((p) => !p.isTurned);
   if (backwards) notes.push({ kind: 'order', text: 'Text set from right to left is read backwards here. LuaLaTeX and XeLaTeX tell its order', event: backwards, page: placed.pages.indexOf(backwards.stream.page) + 1 });
   for (const { text, piece } of outOfOrder(doc, title.element)) {
     notes.push({ kind: 'order', text: `"${shortened(text)}" is read in another place than the page has it`, event: piece, page: placed.pages.indexOf(piece.stream.page) + 1 });

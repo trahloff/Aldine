@@ -1,0 +1,7 @@
+H1: 1 Loaves
+P: The oven is lit by a script:
+P: use Oven::Fire; my $oven = Oven::Fire->new( -wood => 16, -hours => 4);
+  Code: use Oven::Fire; my $oven = Oven::Fire->new( -wood => 16, -hours => 4);
+P: my $loaf = $oven->bake( -flour => 500); $loaf->cool(); $oven->close();
+  Code: my $loaf = $oven->bake( -flour => 500); $loaf->cool(); $oven->close();
+P: Then the loaves cool.

@@ -1,0 +1,36 @@
+H1: Gates of the meadow
+P: Bea Moor
+P: November 14, 2023
+H2: 1 Gates
+P: The meadow has gates. They are all shut.
+Sect
+  Caption: Table 1: Gates by the river.1 The higher the better.
+    Reference
+  Table
+    TR
+      TH: Gate
+      TH: Height
+    TR
+      TH: Upper
+      TD: 12
+    TR
+      TH: Lower
+      TD: 11
+  Note: 1 All of them were counted twice.
+    Lbl: 1
+    P: All of them were counted twice.
+H2: 2 Hedges
+P: There are none.2 2 But there was one.
+  Reference
+  Note: 2 But there was one.
+    Lbl: 2
+    P: But there was one.
+Sect
+  Caption: Table 2: Hedges by the road.
+  Table
+    TR
+      TH: Hedge
+      TH: Height
+    TR
+      TH: Upper
+      TD: 2

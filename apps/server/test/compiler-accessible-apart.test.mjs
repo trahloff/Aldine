@@ -21,6 +21,7 @@ const { tag } = require(path.join(access, 'tag.js'));
 const { each } = require(path.join(access, 'elements.js'));
 const { speech } = require(path.join(access, 'speech.js'));
 const { mathml } = require(path.join(access, 'mathml.js'));
+const { readPaper } = require(path.join(access, 'paper.js'));
 
 const isSign = (x) => !x || /^(mo|mspace|mtext)$/.test(x.type);
 const row = (kids) => (kids.length === 1 ? kids[0] : { type: 'mrow', kids });
@@ -63,6 +64,13 @@ function changed(tree) {
   return out;
 }
 
+/** Whether two trees sound alike in a paper that has both: b_{-t} is told with an end where b_- stands, too. */
+function areAlikeTogether(...trees) {
+  const doc = trees.map((x) => { const tree = structuredClone(x); return { role: 'Formula', kids: [], tree, alt: speech(tree), mathml: mathml(tree, false), display: false }; });
+  readPaper(doc);
+  return doc[0].alt === doc[1].alt;
+}
+
 const papers = path.join(here, 'fixtures/accessible');
 const counts = Object.fromEntries(Object.keys(CHANGES).map((what) => [what, 0]));
 const alike = [];
@@ -78,7 +86,7 @@ for (const name of fs.readdirSync(papers).filter((d) => fs.existsSync(path.join(
     const xml = mathml(structuredClone(x.tree), !!x.display);
     for (const [what, tree] of changed(x.tree)) {
       counts[what]++;
-      if (speech(structuredClone(tree)) === words) alike.push(`${name}: ${what}: ${words}`);
+      if (speech(structuredClone(tree)) === words && areAlikeTogether(x.tree, tree)) alike.push(`${name}: ${what}: ${words}`);
       if (mathml(structuredClone(tree), !!x.display) === xml) alike.push(`${name}, MathML: ${what}: ${words}`);
     }
   });

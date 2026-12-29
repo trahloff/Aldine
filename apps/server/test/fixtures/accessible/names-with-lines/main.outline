@@ -1,0 +1,23 @@
+H1: Names with a line in them
+P: Bea Moor
+L
+  LI
+    Lbl: •
+    LBody
+      P: upper_steps − lower_steps
+        Formula alt=upper_steps minus lower_steps
+  LI
+    Lbl: •
+    LBody
+      P: upper_steps − 1
+        Formula alt=upper_steps minus 1
+  LI
+    Lbl: •
+    LBody
+      P: upper_steps lower_steps+1
+        Formula alt=the fraction upper_steps over lower_steps plus 1 end fraction
+  LI
+    Lbl: •
+    LBody
+      P: upper_mill_steps width + 1
+        Formula alt=the fraction upper_mill_steps over width plus 1 end fraction

@@ -1,7 +1,7 @@
 P: The loaves converge weakly: νm ⇒ ν, sup m xm < ∞ (Am, Bm) ⇒ (A, B), Im → I µn ⇒ µ ⇐⇒ ∫︂ f dµn → ∫︂ f dµ, (1) √
   Formula alt=nu sub m converges weakly to nu comma, the sup over m of x sub m is less than infinity
   Formula alt=open paren capital A sub m comma capital B sub m close paren converges weakly to open paren capital A comma capital B close paren comma, capital I sub m goes to capital I
-  Formula alt=mu sub n converges weakly to mu, if and only if, integral f d mu sub n goes to integral f d mu
+  Formula alt=mu sub n converges weakly to mu, if and only if, integral f d mu sub n goes to integral f d mu,
   Formula alt=the square root of n end root open paren x bar sub n minus 1 close paren converges weakly to script capital N open paren 0 comma 1 close paren, equation (1)
   Formula alt=x sub n converges weakly to x as n goes to infinity
   Formula alt=a sub n goes to a implies b sub n to b

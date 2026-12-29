@@ -1,0 +1,21 @@
+\documentclass{article}\usepackage{multirow,booktabs,graphicx,amsmath}
+\begin{document}
+\section{Counted too short}
+\begin{tabular}{llcc}
+\toprule
+Mill & Grain & Loaves & Rolls\\
+\midrule
+& Rye & 1 & 2\\
+& Wheat & 3 & 4\\
+& Oats & 5 & 6\\
+\multirow{-2}{*}{\rotatebox[origin=c]{90}{Upper}} & Spelt & 7 & 8\\
+\midrule
+& Rye & 11 & 12\\
+& Wheat & 13 & 14\\
+& Oats & 15 & 16\\
+\multirow{-2}{*}{\rotatebox[origin=c]{90}{Lower}} & Spelt & 17 & 18\\
+\bottomrule
+\end{tabular}
+
+For numbers $x\oplus y:=2(x+y)-(x+y)^2$, and with $\oplus$ and $\otimes$ they are a field.
+\end{document}

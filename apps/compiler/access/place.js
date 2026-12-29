@@ -15,8 +15,8 @@ const isText = (p) => p.kind === 'G';
 const GOES_ON = /[-–—/]$/;
 /** Words after a hyphen that only stands for the rest of a word: "Vor- und Nachteile", "pre- and postwar". */
 const LINKS = /^(und|oder|bzw|sowie|and|or|et|ou)$/i;
-/** Whether the source has a blank between two characters that follow each other; undefined when their places do not tell. */
-const blankBetween = (a, b) => (a.file && a.file === b.file && b.place > a.place ? b.place - a.place > 1 : undefined);
+/** Whether the source has a blank between two characters that follow each other; undefined when their places do not tell. The place of fi is the letter behind it. */
+const blankBetween = (a, b) => (a.file && a.file === b.file && b.place > a.place ? b.place - a.place > (b.text.length > 1 ? b.text.length + 1 : 1) : undefined);
 
 /** Whether a word goes on behind a hyphen or dash at the end of a line; `next`: the characters of the next line. */
 function goesOn(last, next) {
@@ -231,6 +231,8 @@ function walk(pdf, stream, state, fonts, counter, keepsWords) {
         // the code in the PDF, another than TeX's where a virtual font draws the character; none of two
         if (glyph) glyph.pdfCode = glyph.pdfCode === undefined ? code : null;
         if (glyph && (glyph.x === undefined || letter)) { setStart(glyph, state.matrix(), state.size, font); glyph.frame = state.page; }
+        // the fill a sign is painted in: kept only when it is not plain black, so a coloured mark in a table can be told apart (keys.js, finish.js)
+        if (glyph && glyph.ink === undefined && state.fill && Math.max(state.fill[0], state.fill[1], state.fill[2]) > 0) glyph.ink = state.fill;
         if (glyph) {
           if (text === undefined) glyph.unknown = code;
           else glyph.text += text;
@@ -349,6 +351,8 @@ function findBlanks(pieces) {
       // the mark of an affiliation in the middle of its line, right before its name; 13 before C is none, nor 18 before FDG
       else if (lead && last.size < 0.85 * p.size && last.y > p.y + 0.2 * p.size && Math.abs(p.x - last.x2) < 0.1 * size && !p.cell
         && (/\d/.test(last.text) && /\d/.test(last.follows?.text ?? '') && last.follows.size === last.size && !last.space ? /^\p{Lu}\p{Ll}\p{L}/u : /^\p{Lu}\p{L}{2}/u).test(pieces.slice(i, i + 4).filter((q) => isText(q) && q.size === p.size && (q === p || !q.space)).map((q) => q.text).join(''))) p.space = true;
+      // ²6127 Hill Lab: nobody raises the first digit of a number
+      if (!p.newline && /^\d$/.test(p.text) && /^\d$/.test(last.text) && last.size < 0.85 * p.size && last.y > p.y + 0.2 * p.size && (last.newline || !last.follows)) p.space = true;
       // 3\nicefrac{3}{4}: the fraction begins with a small raised digit
       if (!p.newline && /^\d$/.test(p.text) && /^\d$/.test(last.text) && p.size < 0.85 * last.size && p.y > last.y + 0.2 * last.size && /^\d*[/⁄]/.test(pieces.slice(i, i + 8).filter(isText).map((q) => q.text).join(''))) p.space = true;
       // a number set at the far end of the line before its words, or much larger than they are
@@ -374,6 +378,11 @@ function joinSpaced(pieces) {
     const [a, b] = [text[i - 1], text[i]];
     return b.space && !b.newline && !b.cell && b.font === a.font && b.y === a.y && IN_WORD.test(b.text) && gap(i) < 1.5;
   };
+  // \ul in \textls: no blank is as narrow as the gap between two letters of the same word
+  for (let i = 1; i < text.length; i++) {
+    const isInLine = (n) => !!text[n] && n > 0 && !text[n].newline && text[n].y === text[i].y && text[n].font === text[i].font && text[n].font === text[n - 1].font && LETTER.test(text[n].text) && LETTER.test(text[n - 1].text);
+    if (text[i].space && !text[i].cell && !text[i].isTyped && isInLine(i) && [i - 1, i + 1].some((n) => isInLine(n) && !text[n].space && gap(n) > 0.15 && gap(i) < gap(n) + 0.02)) text[i].space = false;
+  }
   for (let from = 0; from < text.length; from++) {
     const begins = !from || text[from].space || text[from].newline || !IN_WORD.test(text[from - 1].text);
     if (!LETTER.test(text[from].text) || text[from].cell) continue;
@@ -483,6 +492,45 @@ function findFillings(streams, at) {
   for (const { run, over } of runs) if (drawing.has(key(run[0])) && (over || (drawn.has(run[0].moment) && run.length > 1))) for (const p of run) p.running = true;
 }
 
+/** A ligature in what \beginR has turned round bears the place of a later line: with a character of its word beside it, it goes where the text around it is. */
+function adoptTurned(pieces, isHebrew) {
+  const text = pieces.filter(isText);
+  text.forEach((p, i) => {
+    const before = text[i - 1];
+    if (!isHebrew(p) || !before || p.moment <= before.moment) return;
+    let j = i + 1;
+    while (text[j] && isHebrew(text[j]) && text[j].moment !== before.moment) j++;
+    if (text[j]?.moment === before.moment && (before.font === p.font || text[j].font === p.font)) Object.assign(p, { moment: before.moment, file: before.file, place: before.place, isAdopted: true });
+  });
+}
+
+/**
+ * Hebrew that pdfTeX has set from right to left stands in the page from left
+ * to right: the letters of a line change places, with the blanks between
+ * them. The font's character for the end of a word is none.
+ */
+function turnHebrew(pieces, isHebrew) {
+  const all = pieces.filter((p) => isText(p) && p.x !== undefined);
+  for (let i = 0; i < all.length; i++) {
+    let to = i;
+    while (isHebrew(all[to]) && !all[to].reads && (to === i || (all[to].moment === all[i].moment && Math.abs(all[to].y - all[i].y) < 0.1 && all[to].x >= all[to - 1].x - 0.1 * all[to].size))) to++;
+    if (to === i) continue;
+    const run = all.slice(i, to);
+    // the blank before a word may stand before its end, which is no character
+    let text = '';
+    let isApart = false;
+    run.forEach((p, k) => {
+      isApart ||= k > 0 && !!p.space;
+      if (p.code === END_OF_WORD) { delete p.unknown; return; }
+      text = p.text + (isApart && text ? ' ' : '') + text;
+      isApart = false;
+    });
+    const reads = { text: text.normalize('NFC') };
+    run.forEach((p, k) => { p.text = k ? '' : reads.text; p.space &&= !k; p.reads = reads; p.isTurned = true; });
+    i = to - 1;
+  }
+}
+
 /** Gives a character the engine side could not place (moment -1) to its neighbours when both are of one moment. */
 function adopt(pieces) {
   const text = pieces.filter(isText);
@@ -494,6 +542,9 @@ function adopt(pieces) {
     if (before && before.moment >= 0 && before.moment === text[j]?.moment) Object.assign(p, { moment: before.moment, file: before.file, place: before.place, isAdopted: true });
   });
 }
+
+/** The code of what package cjhebrew sets behind each word. */
+const END_OF_WORD = 33;
 
 /** The comma below a letter; Unicode's Latvian letters have it as a cedilla. */
 const comma = (letter) => (/[ST]/i.test(letter) ? '\u0326' : /[GKLNR]/i.test(letter) ? '\u0327' : undefined);
@@ -515,6 +566,10 @@ const ABOVE = /^[\u030f\u0311\u033d\u0361]$/;
 
 /** Gives the text the record has for some characters together to the first of them. */
 function readTogether(pieces) {
+  // small capitals draw the ﬁ of VERIFICATION as F and I, and so it is read
+  for (const group of Map.groupBy(pieces.filter((p) => p.reads && /^f[fil]{1,2}$/.test(p.reads.text)), (p) => p.reads).values()) {
+    if (group.map((p) => p.text).join('') === group[0].reads.text.toUpperCase()) for (const p of group) delete p.reads;
+  }
   let last = null;
   for (const p of pieces) {
     if (!p.reads) continue;
@@ -592,9 +647,13 @@ function joinAccents(pieces) {
     // what follows was measured from the accent, and so was the accent itself where it stands far from the line
     const at = text.indexOf(first);
     const last = text[at - 1];
-    if (first === p && p.newline && last && Math.abs(last.y - base.y) < 0.2 * base.size) {
-      p.newline = false;
-      p.space = Math.min(p.x, base.x) - last.x2 > 0.25 * base.size;
+    if (first === p && last && Math.abs(last.y - base.y) < 0.2 * base.size) {
+      // the letter of Ç ends behind its cedilla
+      const end = last.reads && text[at - 2]?.reads === last.reads ? Math.max(last.x2, text[at - 2].x2) : last.x2;
+      const gap = (Math.min(p.x, base.x) - end) / base.size;
+      if (p.newline) { p.newline = false; p.space = gap > 0.25; } else if (p.space && gap < 0.1) p.space = false;
+      // the accent of a capital begins far behind the letter before it
+      if (!p.space && gap < 0.1 && p.x - end > 0.1 * Math.min(p.size, base.size)) p.back = (p.x - base.x) / p.size;
     }
     if (second.newline) second.space = second.newline = false;
     const next = text[at + 2];
@@ -717,26 +776,32 @@ function joinUnderscores(pieces) {
     const isEnd = (q, x) => q && q.box[3] - q.box[1] > 1.5 * (q.box[2] - q.box[0]) && Math.abs((q.box[0] + q.box[2]) / 2 - x) < 1 && Math.abs(q.box[1] - p.box[1]) < 1;
     return isEnd(a, p.box[0]) && isEnd(b, p.box[2]) ? [p] : [];
   }));
-  /** Rules that go on without a gap, or lie close one above the other, are a line under words. */
-  const inLine = new Set(rules.flatMap((p, i) => { const q = rules[i + 1]; return q && ((Math.abs(p.box[2] - q.box[0]) < 0.1 && Math.abs(p.box[1] - q.box[1]) < 0.1) || (Math.abs(p.box[0] - q.box[0]) < 0.1 && Math.abs(p.box[2] - q.box[2]) < 0.1 && Math.abs(p.box[1] - q.box[1]) < 3)) ? [p, q] : []; }));
+  /** Rules that go on without a gap, or a little over each other as ulem has them, or lie close one above the other, are a line under words. */
+  const inLine = new Set(rules.flatMap((p, i) => { const q = rules[i + 1]; return q && ((q.box[0] - p.box[2] < 0.1 && q.box[0] - p.box[2] > -1 && q.box[0] > p.box[0] && Math.abs(p.box[1] - q.box[1]) < 0.1) || (Math.abs(p.box[0] - q.box[0]) < 0.1 && Math.abs(p.box[2] - q.box[2]) < 0.1 && Math.abs(p.box[1] - q.box[1]) < 3)) ? [p, q] : []; }));
   for (const p of pieces) {
     if (isText(p)) {
       if (after !== null && (p.newline || p.x - after < 0.15 * p.size)) p.space = false;
       if (isBlank) p.space = true;
       isBlank = false;
       // one that begins a word: _first
-      if (loose && !p.turned && p.x !== undefined && isAtFoot(loose.box, p) && Math.abs(p.x - loose.box[2]) < 0.15 * p.size) loose.isUnderscore = true;
+      if (loose && !p.turned && p.x !== undefined && isAtFoot(loose.box, p) && Math.abs(p.x - loose.box[2]) < 0.15 * p.size) {
+        loose.isUnderscore = true;
+        // the line of an angle lies under its stroke
+        const isApart = !last || Math.abs(last.y - p.y) > 0.6 * p.size || loose.box[0] > last.x2 + 0.15 * p.size;
+        if (isApart && !p.reads && /^[\p{L}\p{N}]$/u.test(p.text)) { p.text = `_${p.text}`; p.reads = { text: p.text }; }
+      }
       after = loose = null;
       if (p.x !== undefined) last = p;
       continue;
     }
     if (p.kind !== 'R' || !p.box || inLine.has(p)) continue;
     loose = p;
-    if (!last || last.turned || !/[\p{L}\p{N}_)\]]$/u.test(last.text)) continue;
+    if (!last || last.turned || !/[\p{L}\p{N}_)\]*∗.-]$/u.test(last.text)) continue;
     const [x0, , x1] = p.box;
     const em = last.size;
     if (!isAtFoot(p.box, last) || x0 < last.x2 - 0.05 * em || x0 > last.x2 + 0.25 * em) continue;
     if (upright.has(p)) { isBlank = true; continue; }
+    loose = null;
     p.isUnderscore = true;
     last.text += '_';
     last.underscores = [...(last.underscores || []), x1 - Math.max(last.x2, after ?? 0)];
@@ -827,6 +892,7 @@ function place(pdf, fonts, record, at) {
   const streams = openStreams(pdf, pages, record);
   const counter = { n: 0 };
   const states = new Map();
+  const isHebrew = (p) => !!p && isText(p) && /^r?cjhe?b/.test(record.fonts[p.font] || '');
   for (const s of streams) {
     const named = pdf.get(s.resources.get('Font')) || new Map();
     const fontOf = (n) => (named.has(n) ? fonts.info(named.get(n)) : null);
@@ -834,6 +900,7 @@ function place(pdf, fonts, record, at) {
     const state = (s.page && states.get(s.page)) || new TextState(fontOf);
     if (s.page) states.set(s.page, state);
     adopt(s.pieces);
+    if (record.engine === 'pdftex') adoptTurned(s.pieces, isHebrew);
     walk(pdf, s, state, fonts, counter, record.engine === 'pdftex');
     if (record.engine === 'pdftex') for (const p of s.pieces) if (isText(p) && (inCells(p, { at, events: record.events }) || !TEX_FILE.test(record.files[p.file] || ''))) p.cell = true;
   }
@@ -897,6 +964,7 @@ function place(pdf, fonts, record, at) {
     }
   }
   const isPhonetic = (font) => /^[tx]ipa/.test(record.fonts[font] || '');
+  if (record.engine === 'pdftex') for (const s of streams) turnHebrew(s.pieces, isHebrew);
   for (const s of streams) { readTogether(s.pieces); joinTones(s.pieces, isPhonetic); readRaised(s.pieces, isPhonetic); joinAccents(s.pieces); joinCircles(s.pieces); joinDashes(s.pieces); joinUnderscores(s.pieces); findOverprints(s.pieces); }
   findRepeats(byMoment);
   return { pages, streams, pieces, byMoment, meaning: (font, code) => meanings.get(`${font} ${code}`) || meanings.get(plainName(font, code)) };

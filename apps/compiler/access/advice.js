@@ -43,6 +43,9 @@ function isPartlyBold(table, fonts) {
   return bold.size > 1;
 }
 
+const tablesPartlyBold = (doc, fonts) => { let is = false; each(doc, (x) => { if (x.role === 'Table' && !is) is = isPartlyBold(x, fonts); }); return is; };
+const listed = (marks) => (marks.length > 1 ? `${marks.slice(0, -1).join(', ')} and ${marks.at(-1)} mark` : `${marks[0]} marks`);
+
 /** What the text says of its own frames: "every guest who stays appears in framed text", "the winners are boxed". */
 const FRAMES = /\b(?:framed|boxed)\s+(?:text|names?|entries|cells?|numbers?|values?|letters?)\b|\b(?:is|are|appears?|shown|marked|set|highlighted)\s+(?:\p{L}+\s+)?(?:framed|boxed|(?:in|by|with|using)\s+(?:a\s+)?(?:box(?:es)?|frames?))(?!\p{L})/iu;
 
@@ -66,11 +69,27 @@ function advice(doc, fonts, hasColours) {
       const marks = found.filter((name) => (name === 'bold' ? tables.some((t) => isPartlyBold(t, fonts)) : name !== 'a colour' || hasColours));
       if (!marks.length) continue;
       const name = /^\s*((?:Table|Tab\.|Tabelle)\s*[\p{L}\d]+(?:[.\d]*\d)?)/iu.exec(captions[0] || '')?.[1].replace(/\s+/g, ' ');
-      const list = marks.length > 1 ? `${marks.slice(0, -1).join(', ')} and ${marks.at(-1)} mark` : `${marks[0]} marks`;
-      notes.push({ kind: 'advice', element: x, event: piecesOf(x).find((p) => p.file), text: `${where === 'caption' ? 'The caption of' : 'A note below'} ${name || 'this table'} says that ${list} ${best ? 'the best values' : 'something'}. A listener does not hear that: say it in the text, or mark them with a sign` });
+      notes.push({ kind: 'advice', element: x, event: piecesOf(x).find((p) => p.file), text: `${where === 'caption' ? 'The caption of' : 'A note below'} ${name || 'this table'} says that ${listed(marks)} ${best ? 'the best values' : 'something'}. A listener does not hear that: say it in the text, or mark them with a sign` });
       return;
     }
   });
+  // "the best is underlined in Tables 1 and 3", said in the running text
+  const noted = notes.map((n) => n.text).join(' ');
+  const partly = tablesPartlyBold(doc, fonts);
+  const visit = (list) => {
+    for (const x of list) {
+      if (x.float || x.role === 'Note' || !x.kids) continue;
+      if (x.role !== 'P') { visit(x.kids); continue; }
+      for (const sentence of textOf(x).replace(/\s+/g, ' ').split(/(?<=[.;!?])\s+(?=\p{Lu})/u)) {
+        const [named, number] = /\b(?:Tables?|Tabs?\.|Tabellen?)\s*(\d+)(?:(?:,\s*(?:and\s+)?|\s+(?:and|und|to|bis)\s+|[–-])\d+)*/u.exec(sentence) || [];
+        if (!named || new RegExp(`(?:Table|Tab\\.|Tabelle) ${number} says`).test(noted)) continue;
+        const { found, best } = marksIn(sentence);
+        const marks = found.filter((name) => (name === 'bold' ? partly : name !== 'a colour' || hasColours));
+        if (marks.length) notes.push({ kind: 'advice', element: x, event: piecesOf(x).find((p) => p.file), text: `The text says of ${named} that ${listed(marks)} ${best ? 'the best values' : 'something'}. A listener does not hear that: say it in the text, or mark them with a sign` });
+      }
+    }
+  };
+  visit(doc);
   return notes;
 }
 

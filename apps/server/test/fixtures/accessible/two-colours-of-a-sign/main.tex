@@ -1,0 +1,28 @@
+\documentclass{article}
+\usepackage{pifont,xcolor,booktabs,tikz}
+\pagestyle{empty}
+\newcommand{\good}{\textcolor{green}{\ding{51}}}
+\newcommand{\somewhat}{\textcolor{orange}{\ding{51}}}
+\newcommand{\bad}{\textcolor{red}{\ding{55}}}
+\newcommand{\dottedcircle}{\tikz[baseline=-0.6ex]{\draw[densely dotted,line width=1pt] (0,0) circle (0.6ex);}}
+\newcommand{\missing}{\textcolor{red}{\dottedcircle}}
+\begin{document}
+A table whose support is shown by a green check mark for full and an orange one
+for only partial, a red cross for none, and a red dotted circle for not defined.
+
+\begin{table}
+\centering
+\begin{tabular}{lccc}
+\toprule
+System & Alpha & Beta & Gamma \\
+\midrule
+First  & \good     & \somewhat & \bad \\
+Second & \somewhat & \bad      & \missing \\
+Third  & \good     & \good     & \missing \\
+\bottomrule
+\end{tabular}
+
+\medskip
+Legend: \somewhat{}: only partly supported. \missing{}: not formally defined.
+\end{table}
+\end{document}

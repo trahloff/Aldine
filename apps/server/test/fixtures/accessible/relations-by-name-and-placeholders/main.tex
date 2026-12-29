@@ -1,0 +1,28 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb}
+\newcommand{\Grind}[2]{\mathsf{Grind}(#1,#2)}
+\newcommand{\Flour}[1]{\mathsf{Flour}(#1)}
+\newcommand{\Swaps}{\mathrel{\rightleftharpoons}}
+\newcommand{\OnlyOnce}{\mathrel{\mathsf{OnlyOnce}}}
+\begin{document}
+\section{Mills}
+We write $a \Swaps b$ when two sacks may be swapped, and then
+\[ \Grind{t}{d}-\Grind{t}{d} \Swaps \Flour{d}. \]
+For other sacks
+\[ \Grind{t}{d}-\Grind{s}{d} \OnlyOnce \Flour{d} \]
+and
+\[
+\begin{aligned}
+  &(\Grind{s}{d}+\Grind{t}{d})-\Grind{t}{d}\\
+  &\qquad\Swaps \Grind{s}{d}.
+\end{aligned}
+\]
+The value of a sum is
+\[
+\begin{aligned}
+v(e_1\circ e_2) &= v(e_1)\circ v(e_2),\\
+v(-e) &= -v(e),
+\end{aligned}
+\]
+where $\circ\in\{+,-,\cdot,/\}$.
+\end{document}

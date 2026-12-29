@@ -1,0 +1,69 @@
+H1: 1 Questions
+L
+  LI
+    Lbl: •
+    LBody
+      P: Q. 1: What does the mill grind?
+      P: Answers:
+      L
+        LI
+          Lbl: □
+          LBody
+            P: Rye and wheat,
+        LI
+          Lbl: □
+          LBody
+            P: Oats,
+        LI
+          Lbl: □
+          LBody
+            P: Other
+      P: If oats:
+      L
+        LI
+          Lbl: □
+          LBody
+            P: Rolled,
+        LI
+          Lbl: □
+          LBody
+            P: Cut,
+        LI
+          Lbl: □
+          LBody
+            P: None
+      P: See the figures.
+  LI
+    Lbl: •
+    LBody
+      P: Q. 2: When?
+      L
+        LI
+          Lbl: ◦
+          LBody
+            P: By day,
+        LI
+          Lbl: ◦
+          LBody
+            P: By night
+P: Sorts are
+L
+  LI
+    Lbl: □
+    LBody
+      P: red and
+  LI
+    Lbl: □
+    LBody
+      P: white
+P: here.
+L
+  LI
+    Lbl: a)
+    LBody
+      P: First,
+  LI
+    Lbl: b)
+    LBody
+      P: second
+P: and last.

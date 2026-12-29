@@ -1,0 +1,22 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb}
+\usepackage[all]{xy}
+\begin{document}
+\section{Mills}
+The ratios of the wheels are
+\[\begin{array}{c|ccccc}
+l\backslash k & 2 & 3 & 4 & 5 & 6\\ \hline
+&&&&&\\
+2 & \frac{3}{2}\\
+&&&&&\\
+8 & \frac{17}{11} & \frac{25}{19} & \frac{31}{23} & & \frac{47}{35}\\
+9 & & & \frac{51}{41}\\
+\end{array}\]
+and a wheel turns as
+\[ f(x)=\begin{cases} 1, & x>0\\ & \\ 0, & x<0 \end{cases}\qquad \begin{pmatrix} 1 & & \\ & 1 & \\ & & 1\end{pmatrix}. \]
+The parts are
+\[\xymatrix{1 \ar[r] & K \ar@{^(->}[]-<0pt,8pt>;[d] \ar[r] & G \ar[r]+<-5pt,0pt> \ar@{^(->}[]-<0pt,8pt>;[d]^{j} & 1 \\ 1 \ar[r] & R \ar[r] & H \ar[r] & 1 }\]
+and
+\[\{f\colon A\to B \mid f(1)=1\}, \qquad \{f: A\to B \mid f \text{ turns}\}.\]
+See mill.example.org/$\sim$ann/wheels, where they are drawn.
+\end{document}

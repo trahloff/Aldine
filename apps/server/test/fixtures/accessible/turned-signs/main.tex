@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,graphicx,rotating}
+\newcommand{\Up}{\text{\rotatebox[origin=c]{90}{$\rightarrow$}}}
+\newcommand{\Down}{\text{\rotatebox[origin=c]{-90}{$\rightarrow$}}}
+\newcommand{\para}{\rotatebox[origin=c]{45}{$=$}}
+\begin{document}
+The cones are $\Up x$ and $\Down x$, with $\Up x\cup\Down x=X$, while $a\rightarrow b$ is a map.
+The sign $L_{\para}$ is slanted, \rotatebox[origin=c]{180}{$\vdash$} is turned, and $x\mathbin{\rotatebox[origin=c]{90}{$\subseteq$}}y$ stands upright.
+The arrow $\Rightarrow$ and \rotatebox[origin=c]{90}{$\Rightarrow$}, \rotatebox{90}{$\alpha\to\beta$}.
+\begin{sidewaystable}\centering
+\begin{tabular}{lll} Map & Sign & Text\\ $f\colon A\to B$ & $\to$ & $x\le y$ and $a=b$\\ $\text{if }a\to b$ & $\Up$ & turned \end{tabular}
+\caption{A table that stands sideways, with $A\to B$.}
+\end{sidewaystable}
+\end{document}

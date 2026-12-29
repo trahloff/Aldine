@@ -23,7 +23,7 @@ function linkName(pdf, link, x) {
     if (own && holder.role === 'Figure') own = (/(?:\p{L}+\.?|§+)\s*$/u.exec(wordsOf(pieces.slice(Math.max(0, from - 40), from)).concat(pieces[from].space ? ' ' : ''))?.[0] || '') + own;
     if (!own && x.links.length > 1) return 'Link: target in this document';
   }
-  const said = own || textOf(x);
+  const said = own || textOf(x) || link.said || '';
   // a caption in a list of figures may be a page long
   return `Link: ${(said.length > LONGEST_NAME ? `${said.slice(0, LONGEST_NAME).replace(/\s+\S*$/, '')} …` : said) || 'target in this document'}`;
 }
@@ -119,7 +119,7 @@ class StructureWriter {
     d.set('AF', [this.pdf.add(dict({
       Type: name('Filespec'), F: called, UF: called, AFRelationship: name('Supplement'), Desc: textString('MathML'), EF: dict({ F: file, UF: file }),
     }))]);
-    if (x.tex) d.set('T', textString(x.tex.replace(/\s+/g, ' ').slice(0, MAX_SOURCE)));
+    if (x.source && x.source.length <= MAX_SOURCE) d.set('T', textString(x.source));
   }
 
   /** A comment has its words, a field of a form is named by its hint; a link gets its address or its words. */

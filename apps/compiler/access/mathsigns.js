@@ -157,11 +157,20 @@ const COMPANION = [
   [143, '₦₲₱₤℞‽⸘₫'], [152, '‱'], [154, '฿'], [156, '⁒'], [159, '℠⁅⁆'], [171, '🄯'], [173, '℗'],
 ];
 
+/** The final letters, points and vowels of package cjhebrew; the others have names a PDF knows. */
+const HEBREW = [
+  [58, '\u05b0'], [59, '\u05c3'], [65, '\u05b8'], [69, '\u05b6'], [75, 'ך'], [77, 'ם'], [78, 'ן'], [79, '\ufb4b'], [80, 'ף'],
+  [83, '\ufb2a'], [84, 'ט'], [85, '\ufb35'], [86, 'ץ'], [87, '\ufb2b'], [90, 'ץ'], [96, 'ע'], [97, '\u05b7'], [128, '\ufb30'],
+  [129, '\ufb31\ufb32\ufb33\ufb34'], [134, '\ufb36'], [135, '\ufb38'], [136, '\ufb39\ufb3a\ufb3b\ufb3c\ufb3e\ufb40\ufb41\ufb43\ufb44\ufb46\ufb47\ufb48\ufb49\ufb4a'], [152, 'ש'], [153, '\ufb2c'], [154, '\ufb2d'], [155, ['ך\u05b0', 'ך\u05b8', 'ן\u05b8']], [158, '\u05b0\u05b0\u05b0\u05b0\u05b4\u05b4\u05b4\u05b4\u05b5\u05b5\u05b5\u05b5\u05b6\u05b6\u05b6\u05b6\u05b7\u05b7\u05b7\u05b7'],
+  [178, '\u05b7'], [179, '\u05b8\u05b8\u05b8\u05b8'], [183, '\u05b9\u05b9'], [185, '\u05bb\u05bb\u05bb\u05bb\u05b1\u05b1\u05b1\u05b2\u05b2\u05b2\u05b3\u05b3\u05b3'], [198, '\u05bc'], [199, ['כ\u05b0', 'כ\u05b8', 'נ\u05b8']], [202, '\u05be'],
+];
+
 /** The characters of a run: a stroke through a sign belongs to it. */
 const signsIn = (text) => (Array.isArray(text) ? text : text.match(/[^\u0338]\u0338?|\u0338/gu));
 const mapOf = (runs) => new Map(runs.flatMap(([first, text]) => signsIn(text).map((c, i) => [first + i, c])));
 const phonetic = mapOf(PHONETIC);
 const companion = mapOf(COMPANION);
+const hebrew = mapOf(HEBREW);
 const byFont = new Map();
 for (const [fonts, runs, isAll] of SIGN_FONTS) {
   const signs = mapOf(runs);
@@ -177,6 +186,7 @@ for (const [font, names] of Object.entries(ICON_NAMES)) byFont.set(font, new Map
 function signsOf(font) {
   const name = font.replace(/\d+$/, '');
   if (/^[tx]ipa/.test(name)) return phonetic;
+  if (/^r?cjhe?b/.test(name)) return hebrew;
   if (/^(tc[a-z]{2}[a-z]*|ts1-.*|.*-ts1(-.*)?|\w+8c)$/.test(name)) return companion;
   // the other weights of a font have the same signs
   return byFont.get(name) || byFont.get(name.replace(/^([FM]dSymbol[A-F])-\w+$/, '$1').replace(/b(?=sy|ex|ma$|mb$|mia?$)|-bold$|-Bold$/i, ''));
