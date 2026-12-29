@@ -2,7 +2,7 @@ import { WebSocketServer } from 'ws';
 import { config } from './config.js';
 import { instance } from './instance.js';
 import { buildApp, isCollabUpgrade, isLiveUpgrade } from './app.js';
-import { finishDeletes } from './gitops.js';
+import { dropRevertFolders, finishDeletes } from './gitops.js';
 import { finishPulls } from './pull.js';
 import { hocuspocus, shutdownFlushSet, closeProjectConnections, closeUserConnections, onAutoCommit, recoverTyped, finishSaves, settleForShutdown, unstoredDocs, closeExpiredLinkSessions, closeSignedOutConnections, SIGNED_OUT_CHECK_MS } from './collab.js';
 import { watchLive } from './live.js';
@@ -52,6 +52,7 @@ ensureSigningSecret();
 // clients re-authenticate. No-op without Redis.
 initProjectEvents({ onAccessChanged: closeProjectConnections, onAccountEnded: closeUserConnections });
 
+dropRevertFolders();
 await finishDeletes(); // first: recoverTyped passes over a branch without a folder
 await finishPulls(async (id, run) => {
   if ((await db().claimProject?.(id)) === false) return;
