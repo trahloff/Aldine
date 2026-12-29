@@ -1,0 +1,438 @@
+aldine-tags 1 pdftex
+N 1 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftex/glyphtounicode.tex
+N 2 ./main.tex
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+E 1 O 0 3 640 12
+E 2 o 0 3 640 12
+N 5 /usr/local/texlive/2026/texmf-dist/tex/generic/babel/babel.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/generic/babel/txtbabel.def
+N 7 /usr/local/texlive/2026/texmf-dist/tex/generic/babel/locale/en/babel-english.tex
+N 8 /usr/local/texlive/2026/texmf-dist/tex/generic/babel/locale/it/babel-italian.tex
+N 9 /usr/local/texlive/2026/texmf-dist/tex/generic/babel-english/english.ldf
+N 10 /usr/local/texlive/2026/texmf-dist/tex/generic/babel-italian/italian.ldf
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/amsrefs/amsrefs.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/url/url.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/amsrefs/pcatcode.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/amsrefs/ifoption.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/amsrefs/rkeyval.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/amsrefs/textcmds.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/amsrefs/mathscinet.sty
+E 3 V 0 2 4 16 document
+E 4 v 0 2 4 16
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
+N 20 ./main.aux
+E 5 X 0 20 11 21 lang italian
+E 6 X 0 20 11 21 lang italian
+E 7 X 0 20 12 21 lang italian
+E 8 X 0 20 12 21 lang italian
+E 9 X 0 20 14 21 lang english
+E 10 X 0 20 14 21 lang english
+E 11 X 0 20 15 21 lang english
+E 12 X 0 20 15 21 lang english
+E 13 X 0 20 16 21 lang english
+E 14 X 0 20 16 21 lang english
+E 15 X 0 20 17 21 lang italian
+E 16 X 0 20 17 21 lang italian
+E 17 X 0 20 18 21 lang english
+E 18 X 0 20 18 21 lang english
+E 19 X 0 20 19 21 lang english
+E 20 X 0 20 19 21 lang english
+E 21 X 0 20 20 21 lang english
+E 22 X 0 20 20 21 lang english
+E 23 X 0 20 21 21 lang italian
+E 24 X 0 20 21 21 lang italian
+E 25 X 0 2 4 16 lang italian
+E 26 X 0 2 4 16 lang italian
+E 27 X 0 2 4 16 lang italian
+E 28 X 0 2 4 16 lang italian
+E 29 X 0 2 4 16 lang italian
+E 30 X 0 2 4 16 lang italian
+E 31 X 0 2 5 8 H2
+E 32 P 0 2 5 19
+E 33 p 0 2 5 19
+E 34 P 0 2 5 19
+E 35 p 0 2 5 19
+E 36 P 0 2 6 1
+E 37 p 0 2 6 1
+E 38 P 0 2 6 1
+E 39 V 0 2 7 14 bibdiv
+E 40 X 0 2 7 20 H2 *{Riferimenti bibliografici}
+E 41 p 0 2 7 20
+E 42 P 0 2 7 20
+E 43 p 0 2 7 20
+E 44 P 0 2 7 20
+E 45 p 0 2 7 20
+E 46 V 0 2 7 29 biblist
+E 47 X 0 2 8 4 L
+E 48 X 0 2 8 158 lang english
+E 49 X 0 2 8 158 lang english
+E 50 X 0 2 8 158 lang english
+E 51 X 0 2 8 158 I
+E 52 P 0 2 8 158
+E 53 p 0 2 8 158
+E 54 P 0 2 8 158
+E 55 X 0 2 8 158 lang english
+E 56 X 0 2 8 158 lang english
+E 57 X 0 2 8 158 lang english
+E 58 M 0 2 8 158
+T 58 [{"t":"ord","s":0,"n":{"c":112,"f":46,"k":1},"u":null,"b":null}]
+E 59 m 0 2 8 158
+E 60 X 0 2 8 158 lang english
+E 61 X 0 2 8 158 lang english
+E 62 X 0 2 8 158 lang english
+E 63 X 0 2 8 158 lang english
+E 64 p 0 2 8 158
+E 65 X 0 2 8 158 lang italian
+E 66 X 0 2 8 158 lang italian
+E 67 X 0 2 8 158 lang italian
+E 68 X 0 2 8 158 lang italian
+E 69 X 0 2 9 155 lang english
+E 70 X 0 2 9 155 lang english
+E 71 X 0 2 9 155 lang english
+E 72 X 0 2 9 155 I
+E 73 P 0 2 9 155
+E 74 p 0 2 9 155
+E 75 P 0 2 9 155
+E 76 X 0 2 9 155 lang english
+E 77 X 0 2 9 155 lang english
+E 78 X 0 2 9 155 lang english
+E 79 X 0 2 9 155 lang english
+E 80 X 0 2 9 155 lang english
+E 81 X 0 2 9 155 lang english
+E 82 X 0 2 9 155 lang english
+E 83 p 0 2 9 155
+E 84 X 0 2 9 155 lang italian
+E 85 X 0 2 9 155 lang italian
+E 86 X 0 2 9 155 lang italian
+E 87 X 0 2 9 155 lang italian
+E 88 v 0 2 10 13
+E 89 v 0 2 10 25
+E 90 O 0 2 11 14
+B 1 3
+W 0 0 1
+W 0 27 1
+W 0 30 1
+G 0 31 2 5 19 42 49 0
+S 41 31
+G 41 34 2 5 19 42 73 0
+G 49 34 2 5 19 42 108 0
+S 50 34
+G 50 34 2 5 19 42 109 0
+G 57 34 2 5 19 42 117 0
+G 62 34 2 5 19 42 108 0
+G 63 34 2 5 19 42 105 0
+G 64 34 2 5 19 42 110 0
+G 65 34 2 5 19 42 111 0
+W 66 35 1
+G 66 38 2 6 1 32 73 0
+G 101 38 2 6 2 32 108 0
+S 102 38
+G 102 38 2 6 4 32 109 0
+G 109 38 2 6 5 32 117 0
+G 114 38 2 6 6 32 103 0
+G 115 38 2 6 7 32 110 0
+G 116 38 2 6 8 32 97 0
+G 117 38 2 6 9 32 105 0
+G 118 38 2 6 10 32 111 0
+S 119 38
+G 119 38 2 6 12 32 108 0
+G 126 38 2 6 13 32 101 0
+G 127 38 2 6 14 32 103 0
+G 128 38 2 6 15 32 103 0
+G 129 38 2 6 16 32 101 0
+S 130 38
+G 130 38 2 6 26 32 91 0
+G 137 38 2 6 26 32 49 0
+G 138 38 2 6 26 32 93 0
+S 139 38
+G 139 38 2 6 27 32 101 0
+S 146 38
+G 146 38 2 6 37 32 91 0
+G 153 38 2 6 37 32 50 0
+G 154 38 2 6 37 32 93 0
+G 155 38 2 6 37 32 46 0
+G 156 44 2 7 20 42 82 0
+G 192 44 2 7 20 42 105 0
+G 193 44 2 7 20 42 102 0
+G 194 44 2 7 20 42 101 0
+G 195 44 2 7 20 42 114 0
+G 196 44 2 7 20 42 105 0
+G 197 44 2 7 20 42 109 0
+G 198 44 2 7 20 42 101 0
+G 199 44 2 7 20 42 110 0
+G 200 44 2 7 20 42 116 0
+G 205 44 2 7 20 42 105 0
+S 206 44
+G 206 44 2 7 20 42 98 0
+G 213 44 2 7 20 42 105 0
+G 214 44 2 7 20 42 98 0
+G 215 44 2 7 20 42 108 0
+G 216 44 2 7 20 42 105 0
+G 217 44 2 7 20 42 111 0
+G 218 44 2 7 20 42 103 0
+G 219 44 2 7 20 42 114 0
+G 220 44 2 7 20 42 97 0
+G 221 44 2 7 20 42 12 0
+G 225 44 2 7 20 42 99 0
+G 226 44 2 7 20 42 105 0
+W 227 50 1
+G 227 51 2 8 158 43 91 0
+G 261 51 2 8 158 43 49 0
+G 262 51 2 8 158 43 93 0
+S 263 51
+G 263 54 2 8 158 43 65 0
+G 270 54 2 8 158 43 110 0
+G 271 54 2 8 158 43 110 0
+G 272 54 2 8 158 43 97 0
+S 273 54
+G 273 54 2 8 158 43 82 0
+G 280 54 2 8 158 43 111 0
+G 281 54 2 8 158 43 115 0
+G 282 54 2 8 158 43 115 0
+G 283 54 2 8 158 43 105 0
+W 284 57 1
+G 284 57 2 8 158 43 44 0
+S 289 57
+G 289 57 2 8 158 44 84 0
+G 315 57 2 8 158 44 104 0
+G 316 57 2 8 158 44 101 0
+S 317 57
+G 317 57 2 8 158 44 116 0
+G 324 57 2 8 158 44 117 0
+G 325 57 2 8 158 44 114 0
+G 326 57 2 8 158 44 110 0
+G 327 57 2 8 158 44 105 0
+G 328 57 2 8 158 44 110 0
+G 329 57 2 8 158 44 103 0
+S 330 57
+G 330 57 2 8 158 44 111 0
+G 337 57 2 8 158 44 102 0
+S 338 57
+G 338 58 2 8 158 46 112 0
+G 364 59 2 8 158 44 45 0
+G 386 59 2 8 158 44 115 0
+G 387 59 2 8 158 44 104 0
+G 388 59 2 8 158 44 97 0
+G 389 59 2 8 158 44 112 0
+G 390 59 2 8 158 44 101 0
+G 395 59 2 8 158 44 100 0
+S 400 59
+G 400 59 2 8 158 44 109 0
+G 407 59 2 8 158 44 105 0
+G 408 59 2 8 158 44 108 0
+G 409 59 2 8 158 44 108 0
+S 415 59
+G 415 59 2 8 158 44 115 0
+G 422 59 2 8 158 44 116 0
+G 423 59 2 8 158 44 111 0
+G 424 59 2 8 158 44 110 0
+G 425 59 2 8 158 44 101 0
+G 426 59 2 8 158 44 115 0
+S 427 59
+G 427 59 2 8 158 44 105 0
+G 434 59 2 8 158 44 110 0
+S 435 59
+G 435 59 2 8 158 44 119 0
+G 442 59 2 8 158 44 105 0
+G 443 59 2 8 158 44 110 0
+G 444 59 2 8 158 44 116 0
+G 445 59 2 8 158 44 101 0
+G 446 59 2 8 158 44 114 0
+W 447 63 1
+G 447 63 2 8 158 43 44 0
+S 473 63
+G 473 63 2 8 158 43 65 0
+G 480 63 2 8 158 43 110 0
+G 481 63 2 8 158 43 110 0
+G 482 63 2 8 158 43 97 0
+G 483 63 2 8 158 43 108 0
+G 484 63 2 8 158 43 105 0
+S 485 63
+G 485 63 2 8 158 43 100 0
+G 492 63 2 8 158 43 101 0
+G 493 63 2 8 158 43 108 0
+S 494 63
+G 494 63 2 8 158 43 109 0
+G 501 63 2 8 158 43 117 0
+G 506 63 2 8 158 43 108 0
+G 507 63 2 8 158 43 105 0
+G 508 63 2 8 158 43 110 0
+G 509 63 2 8 158 43 111 0
+S 510 63
+G 510 63 2 8 158 43 40 0
+G 520 63 2 8 158 43 49 0
+G 521 63 2 8 158 43 57 0
+G 522 63 2 8 158 43 57 0
+G 523 63 2 8 158 43 57 0
+G 524 63 2 8 158 43 41 0
+G 528 63 2 8 158 43 46 0
+W 529 68 1
+W 529 71 1
+G 529 72 2 9 155 43 91 0
+G 549 72 2 9 155 43 50 0
+G 550 72 2 9 155 43 93 0
+S 551 72
+G 551 75 2 9 155 43 85 0
+G 558 75 2 9 155 43 103 0
+G 559 75 2 9 155 43 111 0
+S 560 75
+G 560 75 2 9 155 43 66 0
+G 567 75 2 9 155 43 105 0
+G 568 75 2 9 155 43 97 0
+G 573 75 2 9 155 43 110 0
+G 577 75 2 9 155 43 99 0
+G 578 75 2 9 155 43 104 0
+G 583 75 2 9 155 43 105 0
+G 584 75 2 9 155 43 44 0
+S 585 75
+G 585 75 2 9 155 44 76 0
+G 611 75 2 9 155 44 97 0
+S 616 75
+G 616 75 2 9 155 44 102 0
+G 623 75 2 9 155 44 97 0
+G 624 75 2 9 155 44 114 0
+G 625 75 2 9 155 44 105 0
+G 626 75 2 9 155 44 110 0
+G 627 75 2 9 155 44 97 0
+S 628 75
+G 628 75 2 9 155 44 101 0
+S 635 75
+G 635 75 2 9 155 44 105 0
+G 642 75 2 9 155 44 108 0
+S 643 75
+G 643 75 2 9 155 44 112 0
+G 650 75 2 9 155 44 97 0
+G 655 75 2 9 155 44 110 0
+G 656 75 2 9 155 44 101 0
+S 657 75
+G 657 75 2 9 155 44 100 0
+G 664 75 2 9 155 44 101 0
+G 665 75 2 9 155 44 105 0
+S 666 75
+G 666 75 2 9 155 44 112 0
+G 673 75 2 9 155 44 97 0
+G 678 75 2 9 155 44 101 0
+G 679 75 2 9 155 44 115 0
+G 680 75 2 9 155 44 105 0
+W 681 78 1
+G 681 78 2 9 155 43 44 0
+S 706 78
+G 706 78 2 9 155 43 66 0
+G 713 78 2 9 155 43 117 0
+G 714 78 2 9 155 43 108 0
+G 715 78 2 9 155 43 108 0
+G 716 78 2 9 155 43 101 0
+G 717 78 2 9 155 43 116 0
+G 718 78 2 9 155 43 105 0
+G 719 78 2 9 155 43 110 0
+S 720 78
+G 720 78 2 9 155 43 111 0
+G 727 78 2 9 155 43 102 0
+S 728 78
+G 728 78 2 9 155 43 116 0
+G 735 78 2 9 155 43 104 0
+G 736 78 2 9 155 43 101 0
+S 737 78
+G 737 78 2 9 155 43 77 0
+G 744 78 2 9 155 43 105 0
+G 745 78 2 9 155 43 108 0
+G 746 78 2 9 155 43 108 0
+G 751 78 2 9 155 43 105 0
+G 752 78 2 9 155 43 110 0
+G 753 78 2 9 155 43 103 0
+S 754 78
+G 754 78 2 9 155 43 83 0
+G 761 78 2 9 155 43 111 0
+G 762 78 2 9 155 43 99 0
+G 768 78 2 9 155 43 105 0
+G 769 78 2 9 155 43 101 0
+G 770 78 2 9 155 43 116 0
+G 771 78 2 9 155 43 121 0
+W 776 82 1
+S 776 82
+G 776 82 2 9 155 43 40 0
+G 786 82 2 9 155 43 50 0
+G 787 82 2 9 155 43 48 0
+G 788 82 2 9 155 43 48 0
+G 789 82 2 9 155 43 49 0
+G 790 82 2 9 155 43 41 0
+G 794 82 2 9 155 43 46 0
+W 795 87 1
+G 795 90 2 11 14 32 49 0
+E 91 o 0 2 11 14
+E 92 O 0 2 11 14
+E 93 o 0 2 11 14
+E 94 X 0 20 11 21 lang italian
+E 95 X 0 20 11 21 lang italian
+E 96 X 0 20 12 21 lang italian
+E 97 X 0 20 12 21 lang italian
+E 98 X 0 20 14 21 lang english
+E 99 X 0 20 14 21 lang english
+E 100 X 0 20 15 21 lang english
+E 101 X 0 20 15 21 lang english
+E 102 X 0 20 16 21 lang english
+E 103 X 0 20 16 21 lang english
+E 104 X 0 20 17 21 lang italian
+E 105 X 0 20 17 21 lang italian
+E 106 X 0 20 18 21 lang english
+E 107 X 0 20 18 21 lang english
+E 108 X 0 20 19 21 lang english
+E 109 X 0 20 19 21 lang english
+E 110 X 0 20 20 21 lang english
+E 111 X 0 20 20 21 lang english
+E 112 X 0 20 21 21 lang italian
+E 113 X 0 20 21 21 lang italian
+E 114 O 0 2 11 14
+E 115 o 0 2 11 14
+F 1 cmr10
+F 2 cmr10
+F 3 cmr10
+F 4 cmr10
+F 5 cmr10
+F 6 cmr10
+F 7 cmr10
+F 8 cmr10
+F 9 cmr10
+F 10 cmr10
+F 11 cmr10
+F 12 cmr10
+F 13 cmr10
+F 14 cmr10
+F 15 cmr10
+F 16 cmr10
+F 17 cmr10
+F 18 cmr10
+F 19 cmr10
+F 20 cmr10
+F 21 cmr10
+F 22 cmr10
+F 23 cmr10
+F 24 cmr10
+F 25 cmex10
+F 26 line10
+F 27 linew10
+F 28 lcircle10
+F 29 lcirclew10
+F 30 cmr5
+F 31 cmr7
+F 32 cmr10
+F 33 cmmi5
+F 34 cmmi7
+F 35 cmmi10
+F 36 cmsy5
+F 37 cmsy7
+F 38 cmsy10
+F 39 cmr10
+F 40 cmr10
+F 41 cmr12
+F 42 cmbx12
+F 43 cmr8
+F 44 cmti8
+F 45 cmr6
+F 46 cmmi8
+F 47 cmmi6
+F 48 cmsy8
+F 49 cmsy6
+Z

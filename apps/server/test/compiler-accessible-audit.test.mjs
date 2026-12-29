@@ -57,6 +57,7 @@ broken('meant-heads', ['lost'], without('meant-heads', (x) => x.notice && /^Sent
 broken('notice-lines', ['lost'], without('notice-lines', (x) => x.notice && /^This is what the millers/.test(textOf(x))), 'more words at the edge than a head has');
 
 // ---- formulas
+broken('script-of-pslatex', ['faces'], () => { const { x } = find('script-of-pslatex', (y) => y.role === 'Formula' && y.tree?.text === '𝒢'); return put(x.tree, { text: 'G', strangeFont: 'strangescript' }); }, 'a letter in two fonts, one of them with a name nobody knows');
 const formula = (name, pattern, by) => () => { const { x } = find(name, (y) => y.role === 'Formula' && pattern.test(y.mathml || '')); return put(x, { mathml: x.mathml.replace(pattern, by) }); };
 broken('formulas', ['letters'], () => { const { x } = find('formulas', (y) => y.role === 'Formula' && / over b /.test(y.alt)); return put(x, { mathml: x.mathml.replace('<mi>b</mi>', '<mi></mi>'), alt: x.alt.replace(' over b ', ' over ') }); }, 'a letter of a formula is told in no way');
 broken('formulas', ['spoken'], formula('formulas', /<mi>b<\/mi>/, ''), 'the words have a letter the MathML does not have');

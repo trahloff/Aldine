@@ -9,7 +9,7 @@ Sect
   P: 2 for line in open(path):
     Code indent=4: 2 for line in open(path):
   P: 3 yield line.strip() # one song
-    Code indent=8: 3 yield line.strip() # one song
+    Code indent=8 gaps=2: 3 yield line.strip() # one song
 P: As Listing 1 shows, the code uses yield and open.
 P: 1 $ birds --sort song
   Code: 1 $ birds --sort song

@@ -1,0 +1,249 @@
+aldine-tags 1 pdftex
+N 1 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftex/glyphtounicode.tex
+N 2 ./main.tex
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+E 1 O 0 3 640 12
+E 2 o 0 3 640 12
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/newpx/newpxtext.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fontenc.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/xcolor.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/pdftex.def
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/xpatch/xpatch.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/l3kernel/expl3.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/l3packages/xparse/xparse.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/iftex.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/xkeyval/xkeyval.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/generic/xkeyval/xkeyval.tex
+N 19 /usr/local/texlive/2026/texmf-dist/tex/generic/xkeyval/xkvutils.tex
+N 20 /usr/local/texlive/2026/texmf-dist/tex/generic/xkeyval/keyval.tex
+N 21 /usr/local/texlive/2026/texmf-dist/tex/latex/base/textcomp.sty
+N 22 /usr/local/texlive/2026/texmf-dist/tex/generic/xstring/xstring.sty
+N 23 /usr/local/texlive/2026/texmf-dist/tex/generic/xstring/xstring.tex
+N 24 /usr/local/texlive/2026/texmf-dist/tex/latex/base/ifthen.sty
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/carlisle/scalefnt.sty
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/fontaxes/fontaxes.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/latex/figureversions/figureversions.sty
+N 28 /usr/local/texlive/2026/texmf-dist/tex/latex/newpx/t1zpllf.fd
+N 29 /usr/local/texlive/2026/texmf-dist/tex/latex/newpx/t1zpltlf.fd
+N 30 /usr/local/texlive/2026/texmf-dist/tex/latex/newpx/t1zplosf.fd
+N 31 /usr/local/texlive/2026/texmf-dist/tex/latex/newpx/t1zpltosf.fd
+E 3 X 0 2 3 29 title A meadow by the river
+E 4 V 0 2 5 16 document
+E 5 v 0 2 5 16
+N 32 ./main.aux
+N 33 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+E 6 X 0 2 6 10 T
+E 7 V 0 2 6 10 center
+E 8 X 0 2 6 10 I
+E 9 P 0 2 6 10
+E 10 p 0 2 6 10
+E 11 P 0 2 6 10
+E 12 p 0 2 6 10
+E 13 V 0 2 6 10 tabular
+E 14 P 0 2 6 10
+E 15 p 0 2 6 10
+E 16 P 0 2 6 10
+E 17 A 0 2 6 10
+E 18 R 0 2 6 10
+E 19 C 0 2 6 10
+E 20 X 0 2 6 10 FN
+N 34 /usr/local/texlive/2026/texmf-dist/tex/latex/newpx/ts1zpltlf.fd
+E 21 c 0 2 6 10
+E 22 r 0 2 6 10
+E 23 a 0 2 6 10
+E 24 v 0 2 6 10
+E 25 p 0 2 6 10
+E 26 P 0 2 6 10
+E 27 p 0 2 6 10
+E 28 P 0 2 6 10
+E 29 p 0 2 6 10
+E 30 v 0 2 6 10
+E 31 I 253 2 6 10
+E 32 P 0 2 6 10
+E 33 p 0 2 6 10
+E 34 P 0 2 6 10
+E 35 p 0 2 6 10
+E 36 i 0 2 6 10
+E 37 P 0 2 7 1
+E 38 p 0 2 7 1
+E 39 P 0 2 7 1
+E 40 p 0 2 8 14
+E 41 O 0 2 8 14
+B 1 3
+W 0 41 40
+W 8 41 40
+W 16 0 1
+W 16 2 40
+W 24 8 40
+W 32 8 40
+S 40 8
+G 40 11 2 6 10 43 65 0
+S 81 11
+G 81 11 2 6 10 43 109 0
+G 88 11 2 6 10 43 101 0
+G 89 11 2 6 10 43 97 0
+G 90 11 2 6 10 43 100 0
+G 91 11 2 6 10 43 111 0
+G 92 11 2 6 10 43 119 0
+S 97 11
+G 97 11 2 6 10 43 98 0
+G 104 11 2 6 10 43 121 0
+S 109 11
+G 109 11 2 6 10 43 116 0
+G 116 11 2 6 10 43 104 0
+G 122 11 2 6 10 43 101 0
+S 123 11
+G 123 11 2 6 10 43 114 0
+G 130 11 2 6 10 43 105 0
+G 131 11 2 6 10 43 118 0
+G 132 11 2 6 10 43 101 0
+G 137 11 2 6 10 43 114 0
+R 138 16
+S 138 19
+S 138 19
+G 138 19 2 6 10 44 66 0
+G 179 19 2 6 10 44 101 0
+G 180 19 2 6 10 44 97 0
+S 181 19
+G 181 19 2 6 10 44 77 0
+G 188 19 2 6 10 44 111 0
+G 189 19 2 6 10 44 111 0
+G 190 19 2 6 10 44 114 0
+W 191 20 40
+G 204 20 2 6 10 55 42 0
+W 238 20 40
+S 251 20
+S 251 20
+G 251 28 2 6 10 44 78 0
+G 288 28 2 6 10 44 111 0
+G 293 28 2 6 10 44 118 0
+G 298 28 2 6 10 44 101 0
+G 303 28 2 6 10 44 109 0
+G 304 28 2 6 10 44 98 0
+G 305 28 2 6 10 44 101 0
+G 306 28 2 6 10 44 114 0
+S 307 28
+G 307 28 2 6 10 44 49 0
+G 314 28 2 6 10 44 52 0
+G 315 28 2 6 10 44 44 0
+S 316 28
+G 316 28 2 6 10 44 50 0
+G 323 28 2 6 10 44 48 0
+G 324 28 2 6 10 44 50 0
+G 325 28 2 6 10 44 51 0
+G 326 39 2 7 1 42 84 0
+G 368 39 2 7 2 42 104 0
+G 369 39 2 7 3 42 101 0
+S 370 39
+G 370 39 2 7 5 42 109 0
+G 377 39 2 7 6 42 101 0
+G 378 39 2 7 7 42 97 0
+G 379 39 2 7 8 42 100 0
+G 380 39 2 7 9 42 111 0
+G 381 39 2 7 10 42 119 0
+S 386 39
+G 386 39 2 7 12 42 105 0
+G 393 39 2 7 13 42 115 0
+S 394 39
+G 394 39 2 7 15 42 119 0
+G 401 39 2 7 16 42 105 0
+G 402 39 2 7 17 42 100 0
+G 403 39 2 7 18 42 101 0
+G 404 39 2 7 19 42 46 0
+W 405 41 40
+R 418 41
+W 490 34 40
+G 498 34 2 6 10 57 42 0
+W 538 34 40
+S 551 34
+R 551 34
+G 551 34 2 6 10 54 77 0
+G 584 34 2 6 10 54 105 0
+G 585 34 2 6 10 54 108 0
+G 586 34 2 6 10 54 108 0
+S 587 34
+G 587 34 2 6 10 54 76 0
+G 594 34 2 6 10 54 97 0
+G 595 34 2 6 10 54 110 0
+G 596 34 2 6 10 54 101 0
+G 597 34 2 6 10 54 44 0
+S 598 34
+G 598 34 2 6 10 54 79 0
+G 605 34 2 6 10 54 97 0
+G 606 34 2 6 10 54 107 0
+G 607 34 2 6 10 54 104 0
+G 608 34 2 6 10 54 97 0
+G 609 34 2 6 10 54 109 0
+R 610 34
+W 610 41 40
+W 623 41 40
+G 631 41 2 8 14 42 49 0
+W 668 41 40
+E 42 o 0 2 8 14
+E 43 O 0 2 8 14
+E 44 o 0 2 8 14
+E 45 O 0 2 8 14
+E 46 o 0 2 8 14
+F 1 cmr10
+F 2 cmr10
+F 3 cmr10
+F 4 cmr10
+F 5 cmr10
+F 6 cmr10
+F 7 cmr10
+F 8 cmr10
+F 9 cmr10
+F 10 cmr10
+F 11 cmr10
+F 12 cmr10
+F 13 cmr10
+F 14 cmr10
+F 15 cmr10
+F 16 cmr10
+F 17 cmr10
+F 18 cmr10
+F 19 cmr10
+F 20 cmr10
+F 21 cmr10
+F 22 cmr10
+F 23 cmr10
+F 24 cmr10
+F 25 cmex10
+F 26 line10
+F 27 linew10
+F 28 lcircle10
+F 29 lcirclew10
+F 30 cmr5
+F 31 cmr7
+F 32 cmr10
+F 33 cmmi5
+F 34 cmmi7
+F 35 cmmi10
+F 36 cmsy5
+F 37 cmsy7
+F 38 cmsy10
+F 39 cmr10
+F 40 cmr10
+F 41 ecrm1000
+F 42 zpl-Regular-tlf-t1
+F 43 zpl-Regular-tlf-t1
+F 44 zpl-Regular-tlf-t1
+F 45 cmr12
+F 46 cmr8
+F 47 cmr6
+F 48 cmmi12
+F 49 cmmi8
+F 50 cmmi6
+F 51 cmsy10
+F 52 cmsy8
+F 53 cmsy6
+F 54 zpl-Regular-tlf-t1
+F 55 zplTLF-Regular-ts1
+F 56 zpl-Regular-tlf-t1
+F 57 zplTLF-Regular-ts1
+Z

@@ -21,9 +21,9 @@ Sect
         Formula alt=6 squared
       TD: 7 1
         Reference
-Note: 1 Wet.
-  Lbl: 1
-  P: Wet.
+  Note: 1 Wet.
+    Lbl: 1
+    P: Wet.
 Table
   TR
     TH: no head here

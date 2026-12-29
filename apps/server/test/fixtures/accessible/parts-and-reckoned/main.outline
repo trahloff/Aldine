@@ -23,7 +23,7 @@ P: Reckoned: |V|−|W|, ρ|α|−|β|, f(−|x|), (−1), (x, −y). Places: K(�
   Formula alt=capital L open paren dash vertical bar dash close paren
   Formula alt=open bracket dash comma dash close bracket
   Formula alt=Hom open paren capital A comma dash close paren
-  Formula alt=u superscript open paren minus close paren plus u superscript open paren plus close paren
+  Formula alt=u superscript open paren dash close paren plus u superscript open paren plus close paren
 P: Powers: (︁ )︁e(r−1)ℓ tt , (︁ )︁k ℓ2 , (︁ )︁kr r!∆ , and indices (Φ−1)t, X∆, Ω(p,q)∆ . The space RΛ. Let E[X] =
   Formula alt=open paren the fraction e open paren r minus 1 close paren ell over t end fraction close paren superscript t
   Formula alt=open paren k over ell close paren squared
@@ -35,7 +35,7 @@ P: Powers: (︁ )︁e(r−1)ℓ tt , (︁ )︁k ℓ2 , (︁ )︁kr r!∆ , and i
   Formula alt=blackboard capital E open bracket capital X close bracket equals 0
   Formula alt=open paren capital S comma capital T close paren is distributed as alpha CUA open paren n close paren
   Formula alt=capital U is distributed as UA open paren n close paren
-  Formula alt=capital G is distributed as, or similar to, GL open paren n close paren
+  Formula alt=capital G tilde GL open paren n close paren
 H1: References
 L
   LI

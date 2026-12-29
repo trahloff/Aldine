@@ -1,0 +1,30 @@
+H1: 1 Mills
+P: The bits are vi = ui ⊕ g1ui−1 ⊕ · · · ⊕ gm−1ui−m+1 ⊕ ui−m and x ⊕ · · · ⊕ y, the vector spaces V1 ⊕ · · · ⊕ Vn
+  Formula alt=v sub i equals u sub i circled plus g sub 1 u sub i minus 1 end sub circled plus dot dot dot circled plus g sub m minus 1 end sub u sub i minus m plus 1 end sub circled plus u sub i minus m end sub
+  Formula alt=x circled plus dot dot dot circled plus y
+  Formula alt=capital V sub 1 direct sum dot dot dot direct sum capital V sub n
+  Formula alt=the direct sum over i of capital V sub i
+P: The wheel moves by a|1⟩⟨2| + b|2⟩⟨3| − c|3⟩⟨4|, with ⟨ψ|A + B|ϕ⟩, ⟨ψ| − ∆|ψ⟩ and |1⟩⟨1| − |2⟩⟨2|.
+  Formula alt=a ket 1 bra 2 plus b ket 2 bra 3 minus c ket 3 bra 4
+  Formula alt=open angle bracket psi vertical bar capital A plus capital B vertical bar phi close angle bracket
+  Formula alt=open angle bracket psi vertical bar minus capital delta vertical bar psi close angle bracket
+  Formula alt=ket 1 bra 1 minus ket 2 bra 2
+P: The delay is P = e−λQdef t , where Qdef t is a risk, and the rate DRall(t), which is DRall(t), beside DR, Tabc
+  Formula alt=capital P equals e to the power minus lambda capital Q sub t superscript def end power
+  Formula alt=capital Q sub t superscript def
+  Formula alt=DR sub all open paren t close paren
+  Formula alt=DR sub all open paren t close paren
+  Formula alt=capital D capital R
+  Formula alt=capital T sub a b c end sub
+  Formula alt=x superscript a b c end superscript
+  Formula alt=capital A capital B sub i
+P: Here ⊗ is the Kronecker product, as in A ⊗ B.
+  Formula alt=tensor
+  Formula alt=capital A tensor capital B
+P: When is it on?1 1 By day. And off? 1 Never! 1
+  Reference
+  Note: 1 By day.
+    Lbl: 1
+    P: By day.
+  Reference
+  Reference

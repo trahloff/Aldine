@@ -1,0 +1,23 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,booktabs}
+\title{Names typed beside the lines}
+\author{Bea Moor}
+\begin{document}
+\maketitle
+\section{Lines}
+\begin{enumerate}
+  \item[(M\refstepcounter{enumi}\label{first}\arabic{enumi})] A meadow is wide.
+\end{enumerate}
+We have
+\begin{align*}
+  g(m) &= h(m) + k &\text{(M\ref{first})}\\
+       &= h(m) &\text{(by the meadow)}
+\end{align*}
+and, with a number of its own,
+\begin{equation}
+  \begin{split}
+    g(m) &= h(m)\\
+         &= k .
+  \end{split}
+\end{equation}
+\end{document}

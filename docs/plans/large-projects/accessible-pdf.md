@@ -29,22 +29,24 @@ low-vision readers have to test the result; no checker replaces that.
 
 ## First result
 
-December 2026: 73 arXiv papers that had not been used to build it, each read
+December 2026: 85 arXiv papers that had not been used to build it, each read
 whole. One misleading place anywhere, in a formula, a table, a note
 or a label, counts against the whole paper.
 
 | | |
 |---|---|
-| Papers without a misleading place | 23 of 73 |
-| Formulas with a misleading word | about 2 in 100, in algebra 4 |
-| Papers that get an accessible PDF, in another 380 | 380 |
+| Papers without a misleading place | 30 of 85 |
+| Formulas with a misleading word | about 2 in 100, in pure mathematics 3 |
+| Papers that get an accessible PDF, in another 450 | 450 |
 | Letters lost in those | none |
 
 The automatic check passes more papers than a reader does, so its number alone
-says too little. Most faults were upper indices told as powers, signs that mean
-something else in one paper than in most, and tables whose form does not tell
-what is a header. These kinds have been mended since; new papers have to show
-how far that goes. The goal is 95 of 100.
+says too little. Most faults were upper indices told as powers and signs that
+mean something else in one paper than in most. Mending them one by one halved
+the misleading formulas, but hardly raised the number of whole papers: each new
+paper brings a kind nobody has seen. So a sign gets a meaning only where the
+paper gives a reason for it, and else its plain name. ∼ and some others work
+that way now, powers come next. The goal is 95 of 100.
 
 ## Known so far
 

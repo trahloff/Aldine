@@ -1,0 +1,58 @@
+H1: 1 Loaves
+Sect
+  Table
+    TR
+      TH: 
+      TH [2x1]: Rye
+      TH [2x1]: Oats
+      TH [2x1]: Spelt
+    TR
+      TH: 
+      TH: Raw
+      TH: Baked
+      TH: Raw
+      TH: Baked
+      TH: Raw
+      TH: Baked
+    TR
+      TH: Day 1
+      TD: 58.9
+      TD: 76.3
+      TD: 72.5
+      TD: 84.9
+      TD: 85.4
+      TD: 92.8
+    TR
+      TH: Day 2
+      TD: 79.6
+      TD: 91.0
+      TD: 88.7
+      TD: 97.0
+      TD: 94.3
+      TD: 97.5
+  Caption: Table 1: Loaves by day
+Sect
+  Table
+    TR
+      TH: 
+      TH [2x1]: Rye
+      TH [2x1]: Oats
+    TR
+      TH: Mill
+      TH: Raw
+      TH: Baked
+      TH: Raw
+      TH: Baked
+    TR
+      TH: Big
+      TD: 8.9
+      TD: 7.3
+      TD: 7.5
+      TD: 8.9
+    TR
+      TH: Small
+      TD: 7.6
+      TD: 9.0
+      TD: 8.7
+      TD: 9.7
+  Caption: Table 2: Loaves by mill

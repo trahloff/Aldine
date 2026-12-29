@@ -1,0 +1,145 @@
+aldine-tags 1 pdftex
+N 1 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftex/glyphtounicode.tex
+N 2 ./main.tex
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+E 1 O 0 3 640 12
+E 2 o 0 3 640 12
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/pdfpages/pdfpages.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/base/ifthen.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/calc.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/eso-pic/eso-pic.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/xcolor.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/pdftex.def
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/pdfpages/pppdftex.def
+E 3 V 0 2 2 16 document
+E 4 v 0 2 2 16
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
+N 21 ./main.aux
+N 22 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 23 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/pdflscape/pdflscape.sty
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/pdflscape/pdflscape-nometadata.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/iftex.sty
+N 28 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/lscape.sty
+E 5 X 0 2 3 8 H2
+E 6 P 0 2 3 15
+E 7 p 0 2 3 15
+E 8 P 0 2 3 15
+E 9 p 0 2 3 15
+E 10 P 0 2 4 1
+E 11 p 0 2 4 1
+E 12 P 0 2 4 1
+E 13 p 0 2 5 34
+E 14 X 0 2 5 34 G {\AM@currentdocname }
+E 15 X 0 2 5 34 G [width=!,height=!,,width=!,height=!, page=1, angle=0]{\AM@docname }
+E 16 X 0 2 5 34 G [width=!,height=!,,width=!,height=!, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 17 O 0 2 5 34
+B 1 6
+W 0 17 40
+W 8 17 40
+W 16 0 1
+W 16 2 40
+G 24 5 2 3 15 42 49 0
+S 65 5
+G 65 8 2 3 15 42 77 0
+G 73 8 2 3 15 42 105 0
+G 74 8 2 3 15 42 108 0
+G 75 8 2 3 15 42 108 0
+G 76 8 2 3 15 42 115 0
+W 77 9 1
+G 77 12 2 4 1 32 84 0
+G 112 12 2 4 2 32 104 0
+G 113 12 2 4 3 32 101 0
+G 114 12 2 4 4 32 121 0
+S 115 12
+G 115 12 2 4 6 32 116 0
+G 122 12 2 4 7 32 117 0
+G 123 12 2 4 8 32 114 0
+G 124 12 2 4 9 32 110 0
+G 125 12 2 4 10 32 46 0
+S 126 12
+S 126 12
+S 126 12
+S 126 12
+W 126 17 40
+G 139 17 2 5 34 32 49 0
+W 163 17 40
+E 18 o 0 2 5 34
+E 19 O 0 2 5 34
+E 20 o 0 2 5 34
+E 21 X 0 2 5 34 G [width=!,height=!,,width=!,height=!, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 22 X 0 2 5 34 G [width=!,height=!,,width=!,height=!, page=1, scale=0.94078, angle=0]{\AM@docname }
+E 23 P 0 2 5 34
+E 24 p 0 2 5 34
+E 25 P 0 2 5 34
+E 26 p 0 2 5 34
+E 27 O 0 2 5 34
+E 28 X 0 2 5 34 G [ width=!,height=!,,width=!,height=!, page=1, scale=0.94078, scale=1, alt={File appendix.pdf}
+B 1 13
+W 0 28 42
+W 27 28 41
+W 52 28 14
+W 79 28 43
+W 81 27 40
+W 89 27 40
+W 97 18 1
+W 97 27 40
+W 105 27 40
+E 29 o 0 2 5 34
+E 30 O 0 2 6 14
+E 31 o 0 2 6 14
+E 32 O 0 2 6 14
+E 33 o 0 2 6 14
+F 1 cmr10
+F 2 cmr10
+F 3 cmr10
+F 4 cmr10
+F 5 cmr10
+F 6 cmr10
+F 7 cmr10
+F 8 cmr10
+F 9 cmr10
+F 10 cmr10
+F 11 cmr10
+F 12 cmr10
+F 13 cmr10
+F 14 cmr10
+F 15 cmr10
+F 16 cmr10
+F 17 cmr10
+F 18 cmr10
+F 19 cmr10
+F 20 cmr10
+F 21 cmr10
+F 22 cmr10
+F 23 cmr10
+F 24 cmr10
+F 25 cmex10
+F 26 line10
+F 27 linew10
+F 28 lcircle10
+F 29 lcirclew10
+F 30 cmr5
+F 31 cmr7
+F 32 cmr10
+F 33 cmmi5
+F 34 cmmi7
+F 35 cmmi10
+F 36 cmsy5
+F 37 cmsy7
+F 38 cmsy10
+F 39 cmr10
+F 40 cmr10
+F 41 cmr12
+F 42 cmbx12
+Z

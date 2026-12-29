@@ -86,15 +86,17 @@ const FACES = [
   // the second and third font of signs has blackboard letters, the second one of letters fraktur, as those of the AMS
   ['bb', /^(boondox-\w-ds|msbm|xccbm|cmbrbs|bbm|bbold|dsrom|dsss|ds|bboldx|doublestroke|.*bb($|\d)|(ntx|zpl)sym|(tx|px|jkp)syb|md\w+ma|stix2?-mathbb.*)|msb/],
   ['frak', /^eu[fm](?!s)|frak|eufm|^(tx|px|jkp)mia/],
-  ['cal', /^z?eus|^(cmsy|cmbsy|oasy|rsfs|lmsy|zxxr|(ntx|zpl|tx|px|jkp)sy(?!c)|zplsc|futsy|boondox|r?dutchcal|esstixcal|mathpzc|pzc|urwchancal|xcal|mnsymbols|.*[ks]cr|.*-math(cal|scr)|\w+7y)/],
-  ['bi', /^(cmmib|lmmib|ntxbmi|zplmbi|txbmi|.*mib|.*bmi|.*-mathit-bold)/],
-  ['bf', /^(cmbx|cmb|ptmb|.*-bx|.*bx\d*|.*-b-|.*b8t|.*b7t|lmbx|eccbx|ecbx|.*-bold|([tp]|t1|p1)xb\d*$|jkpb|(\w+-)?q(tm|pl|hv|cr|bk|cs|ag)b)/],
-  ['sf', /^((?:rm-|ec-|ot1-)?(?:cm|lm)ss|(?:rm-|ec-|ot1-)?[pqu]hv|.*ss\d)/],
-  ['tt', /^(cmtt|lmtt|.*tt\d)/],
+  ['cal', /^z?eus|^(cmsy|cmbsy|cmbrsy|cmssb?sy|x?ccsy|oasy|rsfs|lmsy|zxxr|(ntx|zpl|tx|px|jkpl?(ss)?)b?sy(?!c)|fncsy|bsksy|npxsy|txuprcal|libertinust1mathsym|zplsc|zpzccmry|futsy|boondox|r?dutchcal|esstixcal|mathpzc|pzc|urwchancal|xcal|mnsymbols|.*[ks]cr|.*-math(cal|scr)|\w+7y)/],
+  ['bi', /^(cmmib|cmbrmb|lmmib|ntxbmi|zplmbi|txbmi|.*mib|.*bmi|.*-mathit-bold)/],
+  ['bf', /^(cmbx|cmb(?!r)|ptmb|.*-bx|.*bx\d*|.*-b-|.*b8t|.*b7t|lmbx|eccbx|ecbx|.*-bold|([tp]|t1|p1)xb\d*$|jkpb|(\w+-)?q(tm|pl|hv|cr|bk|cs|ag)b)/],
+  ['sf', /^((?:rm-|ec-|ot1-)?(?:cm|lm|llcm)ss|cmsmf|[tp]1?xb?ss|jkpl?ss|stix2?-?(?:math)?sf|libertinust1mathsf|(?:rm-|ec-|ot1-)?[pqu]hv|.*ss\d)/],
+  ['tt', /^(cmtt|cmtl|cmsltl|llcmtt|(?:rm-)?lmt[tkl]|[tp]1?xb?tt|jkpl?tt|.*tt\d)/],
   // a text italic font (\\mathit, \\textit in a formula) is a word font, not math italic (cmmi): its letters in a row read as the word, not a product
   ['ti', /^(cmti|lmri|ecti|.*-mathit|.*-textit|(rm-|ec-|ot1-)?(cm|lm)ti)/],
   ['it', /^(cmmi|lmmi|ntxmi|zplmi|txmi|.*mi\d*|\w+7m|.*m-ly1|pzdr)/],
 ];
+/** Whether the name of a font tells which letters are in it: a script nobody knows by name would be told as plain letters. */
+const hasKnownFace = (font) => { const own = font.toLowerCase().replace(CONCRETE, 'cm'); return FACES.some(([, is]) => is.test(own)) || [TEX_TEXT, ITALICS, LETTERS, SIGNS, EXTENSION, ASCII].some((is) => is.test(font)) || !!signsOf(font) || /\d[rtcyvm]\w?$|-(ot1|t1|ly1|ts1|oml|oms)|^(ec|tc|sf|la|[tp]xr|[tp]1xr|ntx|zptmcm|zpl|psy|stix|libertinus|mdput|fut|fnc|cc|tx|px|ppl|frc|didot|cmm|cmr)/i.test(font); };
 const faceOf = (font) => FACES.find(([, is]) => is.test(font.toLowerCase()))?.[0] || 'rm';
 
 const SMALL_CAPS = /csc|-sc-|sc\d*$|^p[a-z]{2}[a-z]*c[78][try]/;
@@ -116,14 +118,16 @@ const printable = (code) => (code > 32 && code < 127 ? String.fromCharCode(code)
 /** Look-alikes the same formula would otherwise mix. */
 const SAME = { '⎯': '−', '\u030a': '˚', '∕': '/', '∶': ':', '\u2329': '⟨', '\u232a': '⟩', '\u3008': '⟨', '\u3009': '⟩', '𝓁': 'ℓ', '/0': '∅', '\u2206': 'Δ', '◦': '∘', '\u2126': 'Ω', '\u00b5': 'μ', '\u20dd': '◯', '\u{2d7cb}': 'ϝ', '𝟋': 'ϝ' };
 
-/** The same for a character of a Unicode font, whose meaning the engine has told. */
-function unicodeChar(text) {
+/** The same for a character of a Unicode font, whose meaning the engine has told. unicode-math takes the letters of \mathbf from the bold font of the text, where they are the plain ones. */
+function unicodeChar(text, font = '') {
   const p = text.codePointAt(0);
   // the normal form of ϕ, ϵ, ϑ is φ, ε, θ
   const letter = GREEK_ORDER[p - 0x1d6e2]?.trim() || text.normalize('NFKC');
   // math italic is what a letter is in a formula by itself
   if (text === 'ℎ' || (p >= 0x1d434 && p < 0x1d468) || (p >= 0x1d6e2 && p < 0x1d71c)) return { text: letter, face: 'it' };
-  return { text: SAME[text] || text.replace(/[\ufe00-\ufe0f]/g, ''), face: 'rm' };
+  const face = /bold/i.test(font) && !/math/i.test(font) ? (/italic|oblique/i.test(font) ? 'bi' : 'bf') : 'rm';
+  const bold = face !== 'rm' && inAlphabet(text, face);
+  return bold && bold !== text ? { text: bold, face } : { text: SAME[text] || text.replace(/[\ufe00-\ufe0f]/g, ''), face: 'rm' };
 }
 
 /**
@@ -188,4 +192,4 @@ function circled(text) {
 }
 const CIRCLE = /^[○◯\u20dd]$/;
 
-module.exports = { GREEK_ORDER, circled, CIRCLE, inAlphabet, mathChar, accentOf, unicodeChar, faceOf, accentedLetter, OLDER, ON_LETTER, DOTLESS, STROKES, XY_FONT };
+module.exports = { GREEK_ORDER, circled, CIRCLE, inAlphabet, mathChar, accentOf, unicodeChar, faceOf, hasKnownFace, accentedLetter, OLDER, ON_LETTER, DOTLESS, STROKES, XY_FONT };

@@ -1,0 +1,68 @@
+H1: 1 Divisors
+P: Two divisors are linearly equivalent, D ∼ nL, and Q-linearly equivalent, D ∼Q L, with KY + ∆ ∼ 0 and KY + ∆ ∼Q
+  Formula alt=capital D is linearly equivalent to n capital L
+  Formula alt=blackboard capital Q
+  Formula alt=capital D is blackboard capital Q-linearly equivalent to capital L
+  Formula alt=capital K sub capital Y plus capital delta is linearly equivalent to 0
+  Formula alt=capital K sub capital Y plus capital delta is blackboard capital Q-linearly equivalent to 0
+  Formula alt=capital D is blackboard capital R-linearly equivalent to capital E
+  Formula alt=capital G is a subgroup of SL open paren 2 comma blackboard capital C close paren
+H1: 2 Judgements
+P: The set {x : X, u : Y[1] | (∃h : Y[2]) A(x, h)} and {x : X | A(x)} and {x : x > 0} and {x : X | f(x) = y} are 
+  Formula alt=open brace x colon capital X comma u colon capital Y superscript open bracket 1 close bracket such that open paren there exists h colon capital Y superscript open bracket 2 close bracket close paren capital A open paren x comma h close paren close brace
+  Formula alt=open brace x colon capital X such that capital A open paren x close paren close brace
+  Formula alt=open brace x such that x is greater than 0 close brace
+  Formula alt=open brace x colon capital X such that f open paren x close paren equals y close brace
+  Formula alt=capital X superscript open bracket 1 close bracket times open bracket 1 close bracket end superscript
+  Formula alt=capital K 3 superscript open bracket k close bracket
+  Formula alt=is-mono open paren f close paren
+  Formula alt=script capital J sub full-id
+  Formula alt=capital K open paren capital X comma dash close paren
+  Formula alt=open paren dash close paren superscript c colon capital K to capital K
+  Formula alt=open paren dash close paren composed with open paren dash close paren
+  Formula alt=open bracket open bracket dash close bracket close bracket
+  Formula alt=open bracket open bracket capital A close bracket close bracket sub open paren dash close paren end sub
+  Formula alt=capital pi capital omega is isomorphic to 1
+  Formula alt=x is approximately equal to 0.98
+H1: 3 Brackets
+P: The invariants ⟨α, β⟩Y γ ̸= 0 and ⟨α⟩W0 g,β are those of Y, while ⟨x, y⟩2 and ⟨x⟩n are powers. The forms ωp E 
+  Formula alt=open angle bracket alpha comma beta close angle bracket sub gamma superscript capital Y is not equal to 0
+  Formula alt=open angle bracket alpha close angle bracket sub g comma beta end sub superscript capital W sub 0 end superscript
+  Formula alt=capital Y
+  Formula alt=open angle bracket x comma y close angle bracket squared
+  Formula alt=open angle bracket x close angle bracket to the n
+  Formula alt=omega sub capital E superscript p
+  Formula alt=omega sub capital E superscript 2 open paren log capital D close paren
+  Formula alt=Gr sub capital F superscript p capital H superscript 3
+  Formula alt=Gr sub capital F superscript 2 capital H superscript 3
+  Formula alt=1 in capital H superscript 2 dim capital X end superscript open paren capital X comma blackboard capital Q close paren
+H1: 4 Typed signs
+P: The s′ js and G′ is are sections; X” ⊂ X × X′ and dim(S”) > dim(S) with σ”. The age(g) is a number, with age(g
+  Formula alt=s prime sub j s
+  Formula alt=capital G prime sub i s
+  Formula alt=capital X double prime is a subset of capital X times capital X prime
+  Formula alt=dim open paren capital S double prime close paren is greater than dim open paren capital S close paren
+  Formula alt=sigma double prime
+  Formula alt=age open paren g close paren
+  Formula alt=age open paren g close paren is greater than or equal to 1
+  Formula alt=epsilon is of the same order as the fraction d plus log open paren 1 slash beta close paren over capital T end fraction
+  Formula alt=psi is defined as quantity minus 2 a plus b choose a s end quantity in blackboard capital R squared
+  Formula alt=n choose k
+  Formula alt=ell superscript 2
+  Formula alt=double vertical bar capital F double vertical bar sub ell superscript infinity end sub is less than or equal to double vertical bar capital F double vertical bar sub ell superscript 2 end sub
+  Formula alt=capital E sub i is f -exceptional
+H1: 5 Rules
+P: A1, A2 ⊢ B A1 ∧ A2 ⊢ B A ⊢ B1 A ⊢ B2 A ⊢ B1 ∧ B2
+  Formula alt=capital A sub 1 comma capital A sub 2 proves capital B; capital A sub 1 and capital A sub 2 proves capital B; next, capital A proves capital B sub 1, capital A proves capital B sub 2; capital A proves capital B sub 1 and capital B sub 2
+Table
+  TR
+    TD: Sign
+    TD: Name
+  TR
+    TD: →
+      Formula alt=right arrow
+    TD: arrow
+  TR
+    TD: ⇒
+      Formula alt=right double arrow
+    TD: arrow

@@ -2,7 +2,7 @@ H1: 1 Indices behind brackets
 P: We write A[k] for the k-fold composition, [︁ ]︁ (W + K) ◦ F[q] (x), (W + K)[q] and Θ[k] u [v].
   Formula alt=capital A superscript open bracket k close bracket
   Formula alt=k
-  Formula alt=open bracket open paren capital W plus capital K close paren composed with capital F close bracket superscript open bracket q close bracket open paren x close paren
+  Formula alt=open bracket open paren capital W plus capital K close paren composed with capital F close bracket superscript open bracket q close bracket end superscript open paren x close paren
   Formula alt=open paren capital W plus capital K close paren superscript open bracket q close bracket
   Formula alt=capital theta sub u superscript open bracket k close bracket open bracket v close bracket
 P: The set Y = {ymj}M,J m=1,j=1 with {ym}M m=1, {ymj}M,J m,j=1, (ymj)M,J m,j and {0, 1}M.

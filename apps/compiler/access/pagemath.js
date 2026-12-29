@@ -102,7 +102,7 @@ function prepared(x, alone, space, gap = '') {
     msubsup: () => ({ base: inner(x.base), low: script(x.low), high: high(x.high) }),
     munderover: () => ({ base: inner(x.base), low: script(x.low), high: script(x.high) }),
   }[x.type]?.() || (x.base ? { base: inner(x.base), script: script(x.script) } : {});
-  const classes = [gap, x.type === 'mn' && BOLD_DIGIT.test(x.text) ? 'bold' : ''].filter(Boolean).join(' ');
+  const classes = [gap, x.type === 'mn' && (x.isBold || BOLD_DIGIT.test(x.text)) ? 'bold' : ''].filter(Boolean).join(' ');
   const shown = [x.type === 'mo' ? look(x, alone, space) : '', classes && `class="${classes}"`].filter(Boolean).join(' ');
   return { ...x, ...parts, shown };
 }

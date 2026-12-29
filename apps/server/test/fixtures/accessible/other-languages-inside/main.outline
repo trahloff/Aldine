@@ -1,0 +1,18 @@
+H1: 1 O moinho
+P: A moagem levou 11,439 segundos e a outra 2,101, com 0,5 de erro.
+H1: Resumo
+P lang=en-US: Millers often report difficulties in grinding when stones wear unevenly, because replacement granite remains s
+P: mill/
+  Code: mill/
+P: |-- stones/
+  Code: |-- stones/
+P: | |-- upper.txt # the runner
+  Code gaps=3,5: | |-- upper.txt # the runner
+P: | | |-- old/
+  Code gaps=3,3: | | |-- old/
+P: | | |-- first.txt
+  Code gaps=3,7: | | |-- first.txt
+H1 lang=en-US: 2 The wheel
+P lang=en-US: The wheel turns.
+H1: 3 Fim
+P: O moinho parou.

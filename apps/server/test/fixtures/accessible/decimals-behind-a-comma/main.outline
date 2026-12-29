@@ -1,0 +1,64 @@
+H1: 1 Perdas
+P: A perda é ∼ 0,2 dB/km, x = 3,14 + y, n = 16,384, n = 1,250,000, 2,5 · 103, {1, 2} e x = 0, 5.
+  Formula lang=en-US alt=about 0 comma 2
+  Formula lang=en-US alt=x equals 3 comma 14 plus y
+  Formula lang=en-US alt=n equals 16,384
+  Formula lang=en-US alt=n equals 1,250,000
+  Formula lang=en-US alt=2 comma 5 dot 10 cubed
+  Formula lang=en-US alt=open brace 1 comma 2 close brace
+  Formula lang=en-US alt=x equals 0 comma 5
+P: Funções: mdc(e, φ(N)) = 1, raiz(x), se (x), H(H(L1)||H(L2)|| . . . ||H(Ln)), a∥b∥c, ∥a∥, ||a||, a ∥ b.
+  Formula lang=en-US alt=mdc open paren e comma phi open paren capital N close paren close paren equals 1
+  Formula lang=en-US alt=raiz open paren x close paren
+  Formula lang=en-US alt=se open paren x close paren
+  Formula lang=en-US alt=capital H open paren capital H open paren capital L sub 1 close paren double vertical bar capital H open paren capital L sub 2 close paren double vertical bar dot dot dot double vertical bar capital H open paren capital L sub n close paren close paren
+  Formula lang=en-US alt=a double vertical bar b double vertical bar c
+  Formula lang=en-US alt=double vertical bar a double vertical bar
+  Formula lang=en-US alt=double vertical bar a double vertical bar
+  Formula lang=en-US alt=a is parallel to b
+P: Vetores: res_A[bases_A = 0], P[X = 1] e Yn e Eλ.
+  Formula lang=en-US alt=res underscore capital A open bracket bases underscore capital A equals 0 close bracket
+  Formula lang=en-US alt=capital P open bracket capital X equals 1 close bracket
+  Formula lang=en-US alt=capital Y sub n, e, capital E sub lambda
+Sect
+  Caption: Algorithm 1 Moer
+  L
+    LI
+      Lbl: 1:
+      LBody
+        P: interferencia ← Moer(x)
+          Formula lang=en-US alt=interferencia left arrow
+          Formula lang=en-US alt=x
+    LI
+      Lbl: 2:
+      LBody
+        P: ▷ Um comentario
+          Formula lang=en-US alt=comment:
+    LI
+      Lbl: 3:
+      LBody
+        P: if x > 0 then
+          Formula lang=en-US alt=x is greater than 0
+        L
+          LI
+            Lbl: 4:
+            LBody
+              P: Parar(interferencia)
+                Formula lang=en-US alt=interferencia
+    LI
+      Lbl: 5:
+      LBody
+        P: end if
+    LI
+      Lbl: 6:
+      LBody
+        P: (︂ )︂ R ← q x + y
+          Formula lang=en-US alt=capital R left arrow q open paren x plus y close paren
+    LI
+      Lbl: 7:
+      LBody
+        P: return R
+          Formula lang=en-US alt=capital R
+Sect
+  Figure lang=en-US alt=Figura 1: drawing with the label Taxa: capital R is greater than or equal to q plus a plus b plus c plus d plus e plus f plus g plus h plus i , fim; no description by the author yet
+  Caption: Figura 1: Uma taxa.

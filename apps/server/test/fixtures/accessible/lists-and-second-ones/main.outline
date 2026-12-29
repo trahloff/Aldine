@@ -1,0 +1,22 @@
+H1: 1 Mills
+P: A batch X ∈ Rb,d, a value xa,b, a matrix Xi,j and Rm×n, a space Wk,p(Ω) and R1,3, C0,α, Zn,m.
+  Formula alt=capital X in blackboard capital R superscript b comma d end superscript
+  Formula alt=x superscript a comma b end superscript
+  Formula alt=capital X superscript i comma j end superscript
+  Formula alt=blackboard capital R to the power m times n end power
+  Formula alt=capital W superscript k comma p end superscript open paren capital omega close paren
+  Formula alt=blackboard capital R superscript 1 comma 3 end superscript
+  Formula alt=capital C superscript 0 comma alpha end superscript
+  Formula alt=blackboard capital Z superscript n comma m end superscript
+P: We choose ϵ ∼ poly log(n)/n and ϵ ∼ n−2, though x ∼ P is drawn at random from a distribution.
+  Formula alt=epsilon tilde poly log open paren n close paren over n
+  Formula alt=epsilon tilde n to the minus 2
+  Formula alt=x is distributed as capital P
+P: (1) S1 i = PRF(Kt, R, h(prefixi)), Given the seed S1 i, the vocabulary is permuted: (2) π1 i = Permute(V; S1 i
+  Formula alt=capital S sub i superscript 1 equals PRF open paren capital K sub t comma capital R comma h open paren prefix sub i close paren close paren, equation (1)
+  Formula alt=capital S sub i superscript 1
+  Formula alt=pi sub i superscript 1 equals Permute open paren capital V semicolon capital S sub i superscript 1 close paren, equation (2)
+  Formula alt=capital G sub i superscript 1 equals open brace pi sub i superscript 1 open paren 1 close paren comma pi sub i superscript 1 open paren 2 close paren comma dot dot dot comma pi sub i superscript 1 open paren vertical bar capital V vertical bar slash 2 close paren close brace. equation (3)
+  Formula alt=capital G sub i superscript 1
+  Formula alt=capital S sub i superscript 2 equals PRF open paren capital K sub t comma h open paren prefix sub i close paren close paren, equation (4); pi sub i superscript 2 equals Permute open paren capital V semicolon capital S sub i superscript 2 close paren, equation (5); capital G sub i superscript 2 equals open brace pi sub i superscript 2 open paren 1 close paren comma pi sub i superscript 2 open paren 2 close paren comma dot dot dot comma pi sub i superscript 2 open paren vertical bar capital V vertical bar slash 2 close paren close brace. equation (6)
+  Formula alt=capital G sub i superscript 2 equals Greenlist open paren capital V comma capital S sub i superscript 2 close paren. equation (7)

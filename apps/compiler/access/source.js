@@ -261,9 +261,32 @@ class Source {
 
   /** What is typed in the formulas and definitions of the paper, one after the other. */
   * partsInFormulas() {
-    const MATH = /\\begin\s*\{(equation|align|gather|multline|eqnarray|displaymath|math|flalign|alignat)\*?\}.*?\\end\s*\{\1\*?\}|\$\$.*?\$\$|\\\[.*?\\\]|\\\(.*?\\\)|(?<!\\)\$[^$]*\$/gs;
+    const MATH = /\\begin\s*\{(equation|align|gather|multline|eqnarray|displaymath|math|flalign|alignat)\*?\}.*?\\end\s*\{\1\*?\}|\$\$.*?\$\$|\\\[.*?\\\]|\\\(.*?\\\)|(?<!\\)\$(?:[^$\n]|\n(?![ \t]*\n))*\$/gs;
+    // a formula ends with its paragraph: one $ too few, as behind a % the author forgot to escape, must not turn the rest of the paper inside out
     for (const file of this.own()) for (const [part] of this.lines(file).map(withoutComment).join('\n').matchAll(MATH)) yield part;
     for (const { body, end = '' } of this.definitions().values()) { yield body; yield end; }
+  }
+
+  /** Whether the paper draws with package axodraw, which writes PostScript. */
+  usesAxodraw() {
+    const DRAWS = /\\(?:Line|ArrowLine|DashLine|DashArrowLine|Vertex|Photon|Gluon|ArrowArc|CArc|BCirc|GCirc)\s*\(/;
+    return this.uses('axodraw') && this.own().some((file) => /\.(?:tex|ltx|latex)$/i.test(this.files[file] || '') && this.lines(file).some((line) => DRAWS.test(withoutComment(line))));
+  }
+
+  /** The names the paper sets both in bold and in an upright face, \\mathbf{GL} and \\operatorname{GL}: they are two things. */
+  namesInBold() {
+    if (this.inBold) return this.inBold;
+    const text = [...this.partsInFormulas(), ...this.own().map((file) => (this.lines(file).map(withoutComment).join('\n').match(/\\DeclareMathOperator\*?\s*\{?\s*\\[A-Za-z]+\s*\}?\s*\{[^{}]*\}/g) || []).join('\n'))].join('\n');
+    const named = (calls) => new Set([...text.matchAll(new RegExp(`\\\\(?:${calls})\\s*\\{\\s*([A-Za-z]{2,})\\s*\\}`, 'g'))].map((m) => m[1]));
+    const plain = named('operatorname\\*?|mathrm|text|textrm|textup|DeclareMathOperator\\*?\\s*\\{?\\s*\\\\[A-Za-z]+\\s*\\}?');
+    this.inBold = new Set([...named('mathbf|textbf|bm|boldsymbol|pmb')].filter((name) => plain.has(name)));
+    return this.inBold;
+  }
+
+  /** Whether the paper types a comma for the decimal point: 0{,}084 or 2{,}5 somewhere, and neither 0.5 nor 1{,}250{,}000. */
+  hasDecimalComma() {
+    const parts = [...this.partsInFormulas()].join('\n');
+    return /(?<![\d,.}])(?:0\{,\}\d|\d+\{,\}\d{1,2}(?!\d|\{,\}))/.test(parts) && !/(?<![\d.])0\.\d|\d\{,\}\d{3}\{,\}\d{3}/.test(parts);
   }
 
   /** The runs of letters typed in any formula or definition of the paper: all that is known of a formula in an argument, whose place TeX gives as the argument's end. */
@@ -377,10 +400,18 @@ class Source {
     return from;
   }
 
+  /** Two capitals with an index, DR_, wherever the paper types them in a formula. */
+  namesWithIndex() {
+    return (this.namesIndexed ??= [...new Set([...this.partsInFormulas()].join('\n').match(/(?<![A-Za-z\\])[A-Z]{2}\s*[_^]/g) || [])]);
+  }
+
   /** Whether letters typed in a formula are a word: they are the name of a function, the text knows it or a longer one that begins with it (const), or it is written LikeThis. */
   isWord(word) {
     if (word === 'th') return (this.indices ?? this.wordsInIndices()).has(word);
-    if (word.length < 3 || [...word].every((c, i) => !i || c.charCodeAt() === word.charCodeAt(i - 1) + 1)) return false;
+    // DR_{x} and Q^{def}, which the paper has as \\text{DR} and \\mathrm{def} too; by themselves they are D times R, and the places d, e and f
+    const isUpright = () => (this.upright ??= new Set([...[...this.partsInFormulas()].join('\n').matchAll(/\\(?:text|textrm|textnormal|mathrm|operatorname)\*?\s*\{\s*([A-Za-z]{2,})\s*\}/g)].map((m) => m[1]))).has(word);
+    if (/^[A-Z]{2}$/.test(word)) return isUpright();
+    if (word.length < 3 || ([...word].every((c, i) => !i || c.charCodeAt() === word.charCodeAt(i - 1) + 1) && !isUpright())) return false;
     if (/^(arg(max|min)|tfidf)$/.test(word) || isLikeAWord(word) || this.namesOfFunctions().has(word) || (this.indices ?? this.wordsInIndices()).has(word)) return true;
     const words = this.words();
     // 2iGM beside the IGM of the text is a product
@@ -435,6 +466,17 @@ class Source {
       this.texts[file] = text;
     }
     return this.texts[file];
+  }
+
+  /** Whether a picture is put in by a class or a package in the author's folder and by nothing the author wrote: the dots beside the headings of a journal. */
+  isOfClass(name) {
+    this.ofClass ??= new Map();
+    if (this.ofClass.has(name)) return this.ofClass.get(name);
+    const has = (file) => this.lines(file).some((line) => line.includes(`{${name}}`) && withoutComment(line).includes(`{${name}}`));
+    const files = this.files.map((_, i) => i).filter((i) => i && /\.(cls|sty)$/.test(this.files[i]));
+    const is = files.some(has) && !this.own().some(has);
+    this.ofClass.set(name, is);
+    return is;
   }
 
   /** The files the author wrote. */
@@ -876,6 +918,12 @@ class Source {
 
   /** What a command of the author's own stands for; '' for others. */
   bodyOf(name) { return this.definitions().get(name)?.body || ''; }
+
+  /** The words the author's commands without a parameter stand for, as the Norm of \newcommand{\Normi}{Norm_i}. */
+  wordsInDefinitions() {
+    this.inDefinitions ??= [...new Set([...this.definitions().values()].filter(({ body, count }) => body && !count).flatMap(({ body }) => body.replace(/\\[A-Za-z@]+\*?/g, ' ').match(/[A-Za-z]{4,}/g) || []))];
+    return this.inDefinitions;
+  }
 
   /** An \adjustimage as if it were an \includegraphics: its options stand in braces. */
   asPicture(event) {

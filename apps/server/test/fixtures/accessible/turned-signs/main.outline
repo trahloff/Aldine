@@ -1,0 +1,33 @@
+P: The cones are → x and → x, with → → x ∪ x = X, while a → b is a map. The sign = L is slanted, ⊢ is turned, and
+  Formula alt=up arrow x
+  Formula alt=down arrow x
+  Formula alt=up arrow x union down arrow x equals capital X
+  Formula alt=a to b
+  Formula alt=capital L sub slanted equals end sub
+  Formula alt=left tack
+  Formula alt=x turned subset of or equal to y
+  Formula alt=implies
+  Formula alt=double up arrow
+  Formula alt=alpha to beta
+Sect
+  Table
+    TR
+      TH: Map
+      TD: Sign
+      TD: Text
+    TR
+      TH: f : A → B
+        Formula alt=f colon capital A to capital B
+      TD: →
+        Formula alt=right arrow
+      TD: x ≤ y and a = b
+        Formula alt=x is less than or equal to y
+        Formula alt=a equals b
+    TR
+      TH: if a → b
+        Formula alt=if a to b
+      TD: →
+        Formula alt=up arrow
+      TD: turned
+  Caption: Table 1: A table that stands sideways, with A → B.
+    Formula alt=capital A to capital B

@@ -40,11 +40,11 @@ P: T < 2 × 102 K where K(r) = K0, 3 µm, 5 µG, K1(x), x1⊥, i π Sign(z), n d
 H2: 3 Chance
 P: E[X], X ∼ P, x ∼ p(x|y), x ∼ ∑︁ k wkN(µk, 1), but B ∼ r−3, t ∼ (1 + z)0.6, H ∼ T2/M, Q ∼ |k|, M ∼ s.
   Formula alt=blackboard capital E open bracket capital X close bracket
-  Formula alt=capital X is distributed as, or similar to, capital P
-  Formula alt=x is distributed as, or similar to, p open paren x given y close paren
-  Formula alt=x is distributed as, or similar to, the sum over k of w sub k script capital N open paren mu sub k comma 1 close paren
-  Formula alt=capital B is similar to r to the minus 3
-  Formula alt=t is similar to open paren 1 plus z close paren to the 0.6
-  Formula alt=capital H is similar to capital T squared slash capital M
-  Formula alt=capital Q is similar to vertical bar k vertical bar
-  Formula alt=capital M is similar to s
+  Formula alt=capital X is distributed as capital P
+  Formula alt=x is distributed as p open paren x given y close paren
+  Formula alt=x is distributed as the sum over k of w sub k script capital N open paren mu sub k comma 1 close paren
+  Formula alt=capital B tilde r to the minus 3
+  Formula alt=t tilde open paren 1 plus z close paren to the 0.6
+  Formula alt=capital H tilde capital T squared slash capital M
+  Formula alt=capital Q tilde vertical bar k vertical bar
+  Formula alt=capital M tilde s

@@ -51,7 +51,6 @@ P: The paper has a ∧ b, b ∧ c, c ∧ d, a ∧ d in a lattice, and it is absu
   Formula alt=blackboard capital E open bracket capital X to the 4 close bracket
   Formula alt=blackboard capital E open bracket capital X squared close bracket blackboard capital E open bracket capital Y squared close bracket
   Formula alt=capital X superscript 1
-    Reference
   Formula alt=capital X superscript 2
   Formula alt=a arrow with Paris fit slash record above b
 H1: 4 Chains
@@ -73,9 +72,9 @@ Sect
       TH: B
       TD: 3
   Caption: Table 1: Times.
-Note: 1 Out of memory.
-  Lbl: 1
-  P: Out of memory.
+  Note: 1 Out of memory.
+    Lbl: 1
+    P: Out of memory.
 H1: References
 L
   LI

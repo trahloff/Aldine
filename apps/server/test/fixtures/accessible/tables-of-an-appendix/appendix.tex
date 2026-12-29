@@ -1,0 +1,32 @@
+% makes appendix.pdf, which main.tex puts in: pdflatex appendix
+\documentclass{article}
+\usepackage{booktabs}
+\begin{document}
+\section*{Loaves by town}
+The next table counts the loaves of each mill, and the words around it stay as they are.
+
+\begin{center}
+\begin{tabular}{lrrl}
+\toprule
+Mill & Rye & Wheat & Remark \\
+\midrule
+Upper valley \\
+North gate & 12 & 7 & burnt, twice \\
+East gate & 3 & & \\
+Lower valley \\
+Old bridge & 15 & 22 & \\
+Long mill & 1,204 & 9 & sold \\
+\bottomrule
+\end{tabular}
+\end{center}
+All of them were sold before noon.
+
+\begin{center}
+\begin{tabular}{lcp{4cm}}
+Day & Loaves & What was said \\
+Monday & 4 & The oven was cold and nobody came before ten \\
+Tuesday & 9 & Nothing \\
+Friday & 2 & The miller went away and took the key with them \\
+\end{tabular}
+\end{center}
+\end{document}

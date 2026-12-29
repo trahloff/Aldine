@@ -1,0 +1,24 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{tikz}
+\title{Sentences in a drawing}
+\author{Bea Moor}
+\begin{document}
+\maketitle
+\section{Two who talk}
+\begin{figure}[h]
+\begin{tikzpicture}[font=\footnotesize, said/.style={text width=#1, align=left,
+  execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000\spaceskip=6pt}}]
+\draw[gray] (0,0) -- (10,0);
+\node[said=4cm, anchor=south west] at (0,0.2) {``The meadow is wide and I will mow it soon. Sixteen\ldots{} no, rather seventeen steps.''};
+\node[said=3cm, anchor=south east, align=right] at (9,0.2) {``Good. We agree on seventeen steps.''};
+\node[anchor=north] at (3,-0.1) {mowed};
+\node[anchor=north] at (6,-0.1) {rested};
+\draw (0,-1) -- (10,-1);
+\node[draw, said=3.4cm] at (2,-2.6) {Before the walk\par\medskip Ask for the way.\par\medskip Take the map.};
+\node[draw] at (7,-2.1) {The first step};
+\node[draw] at (7,-3.2) {The last step};
+\end{tikzpicture}
+\caption{What was said by the river.}
+\end{figure}
+\end{document}

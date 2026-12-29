@@ -1,0 +1,32 @@
+H1: 1 Bread
+P: The best value of each row is underlined in Tables 1 and 2, and Table 3 is long. Underlined words elsewhere me
+Sect
+  Caption: Table 1: Loaves
+  Table
+    TR
+      TH: Mill
+      TH: Rye
+      TH: Oats
+    TR
+      TH: Upper
+      TD: 4
+      TD: 2
+    TR
+      TH: Lower
+      TD: 1
+      TD: 3
+Sect
+  Caption: Table 2: Rolls
+  Table
+    TR
+      TH: Mill
+      TH: Rye
+      TH: Oats
+    TR
+      TH: Upper
+      TD: 5
+      TD: 2
+    TR
+      TH: Lower
+      TD: 1
+      TD: 6

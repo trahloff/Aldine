@@ -3,7 +3,7 @@ P: Otto Oar
 P: At the times of a knot × α, every rope performs x = y, and the crew looks at it.
   Formula alt=times
   Formula alt=alpha
-  Formula alt=x equals y
+  Formula alt=x equals y,
 L
   LI
     Lbl: 1.
@@ -11,13 +11,13 @@ L
       P: At the times of a knot × α, every rope performs x = y, and the crew looks at it.
         Formula alt=times
         Formula alt=alpha
-        Formula alt=x equals y
+        Formula alt=x equals y,
   LI
     Lbl: 2.
     LBody
       P: At the times of a pull α , every rope performs x = y, and the crew looks at it.
         Formula alt=drawing with alpha
-        Formula alt=x equals y
+        Formula alt=x equals y,
 P: At a haul α, (β, γ) in the text, at × α and at , all is well, and a rope has a line below it.
   Span alt=drawing with
   Formula alt=alpha comma open paren beta comma gamma close paren

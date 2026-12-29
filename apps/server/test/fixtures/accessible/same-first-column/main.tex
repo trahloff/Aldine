@@ -1,0 +1,45 @@
+\documentclass{article}
+\usepackage{booktabs}
+\title{Steps and gains}
+\author{Bea Moor}
+\begin{document}
+\maketitle
+\begin{table}[h]
+\begin{tabular}{l|c|cc}
+Steps & Way & Width & Height\\
+\toprule
+400k & - & 37.97 & 0.21\\
+\midrule
+400k & Hill & 35.57 & 0.23\\
+400k & River & 37.83 & 0.24\\
+400k & Hill and river & 31.15 & 0.25\\
+\bottomrule
+\end{tabular}
+\caption{Which way to take.}
+\end{table}
+\begin{table}[h]
+\begin{tabular}{lcc}
+\toprule
+Meadow & Length & Steps\\
+\midrule
+Upper & 682.61 & 800k\\
+Lower & 836.69\textsuperscript{+154.08} & 950k\textsuperscript{+150k}\\
+Outer & 820.10\textsuperscript{-16.59} & 900k\\
+\bottomrule
+\end{tabular}
+\caption{What each meadow adds to the one before, in superscript.}
+\end{table}
+\begin{table}[h]
+\begin{tabular}{lccc}
+\toprule
+Steps & Speed & Width & Height\\
+\midrule
+10k & 0.1 & 6.1 & 0.21\\
+10k & 0.2 & 6.4 & 0.23\\
+20k & 0.1 & 6.8 & 0.24\\
+20k & 0.2 & 6.9 & 0.25\\
+\bottomrule
+\end{tabular}
+\caption{Every step twice.}
+\end{table}
+\end{document}
