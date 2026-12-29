@@ -70,6 +70,9 @@ const COLOURS = {
 };
 COLOURS.sc = COLOURS.scn = (a) => (a.every((v) => typeof v === 'number') && { 1: COLOURS.g, 3: COLOURS.rg, 4: COLOURS.k }[a.length]?.(a)) || null;
 
+/** The spaces whose numbers are light or inks as `COLOURS` takes them. In a spot colour, a Separation, 1 is full ink and no white. */
+const isPlainSpace = (name) => /^Device(Gray|RGB|CMYK)$/.test(name || '');
+
 /** The text state of a stream, moved on operator by operator. */
 class TextState {
   /** `fontOf(name)`: the font info (fonts.js) of a resource name, or null. */
@@ -83,6 +86,7 @@ class TextState {
     this.spacing = 0;
     /** The colours of areas and of lines: [red, green, blue]; null when nobody can say. */
     this.fill = this.stroke = [0, 0, 0];
+    this.isPlainFill = this.isPlainStroke = true;
     /** How lines are drawn: their width, and the lengths of dashes and gaps. */
     this.width = 1;
     this.dashes = [];
@@ -92,8 +96,8 @@ class TextState {
 
   apply({ op, args: a }) {
     switch (op) {
-      case 'q': this.saved.push([this.page, this.font, this.size, this.spacing, this.fill, this.stroke, this.width, this.dashes, this.leading]); break;
-      case 'Q': if (this.saved.length) [this.page, this.font, this.size, this.spacing, this.fill, this.stroke, this.width, this.dashes, this.leading] = this.saved.pop(); break;
+      case 'q': this.saved.push([this.page, this.font, this.size, this.spacing, this.fill, this.stroke, this.isPlainFill, this.isPlainStroke, this.width, this.dashes, this.leading]); break;
+      case 'Q': if (this.saved.length) [this.page, this.font, this.size, this.spacing, this.fill, this.stroke, this.isPlainFill, this.isPlainStroke, this.width, this.dashes, this.leading] = this.saved.pop(); break;
       case 'cm': this.page = multiply(a, this.page); break;
       case 'w': [this.width] = a; break;
       case 'd': this.dashes = Array.isArray(a[0]) && a[0].some((v) => v > 0) ? a[0] : []; break;
@@ -104,8 +108,12 @@ class TextState {
       case 'Tm': this.text = this.line = a; break;
       case 'Tc': this.spacing = a[0]; break;
       case 'Tf': this.font = this.fontOf(a[0]?.name); this.size = a[1]; break;
-      case 'g': case 'rg': case 'k': case 'sc': case 'scn': this.fill = COLOURS[op](a); break;
-      case 'G': case 'RG': case 'K': case 'SC': case 'SCN': this.stroke = COLOURS[op.toLowerCase()](a); break;
+      case 'cs': this.isPlainFill = isPlainSpace(a[0]?.name); this.fill = this.isPlainFill ? [0, 0, 0] : null; break;
+      case 'CS': this.isPlainStroke = isPlainSpace(a[0]?.name); this.stroke = this.isPlainStroke ? [0, 0, 0] : null; break;
+      case 'g': case 'rg': case 'k': this.isPlainFill = true; this.fill = COLOURS[op](a); break;
+      case 'G': case 'RG': case 'K': this.isPlainStroke = true; this.stroke = COLOURS[op.toLowerCase()](a); break;
+      case 'sc': case 'scn': this.fill = this.isPlainFill ? COLOURS[op](a) : null; break;
+      case 'SC': case 'SCN': this.stroke = this.isPlainStroke ? COLOURS[op.toLowerCase()](a) : null; break;
       default:
     }
   }

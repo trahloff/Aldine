@@ -1,0 +1,20 @@
+H1: 1 Loads
+Sect
+  Caption: Table 1: Which barn has what
+  Table
+    TR
+      TH: Barn
+      TH: Hay
+      TH: Straw
+    TR
+      TH: North
+      TD: 
+        Figure alt=yes (its name in the source, no description by the author yet)
+      TD: 
+        Figure alt=no (its name in the source, no description by the author yet)
+    TR
+      TH: South
+      TD: 
+        Figure alt=no (its name in the source, no description by the author yet)
+      TD: 
+        Figure alt=yes (its name in the source, no description by the author yet)

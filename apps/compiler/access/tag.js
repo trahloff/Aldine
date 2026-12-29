@@ -7,9 +7,10 @@ const { Pdf, Str, textOfString } = require('./pdf.js');
 const { Fonts, baseName } = require('./fonts.js');
 const { readRecord, buildTree, inOutput } = require('./record.js');
 const { Source } = require('./source.js');
+const { tellColumns } = require('./lua/columns.js');
 const { place } = require('./place.js');
 const { Builder } = require('./build.js');
-const { findRunningHeads } = require('./running.js');
+const { findRunningHeads, readInked } = require('./running.js');
 const { finish, shortened } = require('./finish.js');
 const { audit, ON_TRIAL } = require('./audit.js');
 const { advice } = require('./advice.js');
@@ -22,7 +23,10 @@ const { Typed } = require('./titles.js');
 const { StructureWriter } = require('./structure.js');
 const { describe } = require('./metadata.js');
 const { nameCitations } = require('./citations.js');
-const { languageByLetters, languageOf, tagOf, languageByWords, isEnglish } = require('./languages.js');
+const { mathml } = require('./mathml.js');
+const { speech } = require('./speech.js');
+const { tellInTongues, pageWords } = require('./tongue.js');
+const { areNear, languageByLetters, languageOf, languageName, tagOf, languageByWords, isEnglish, outweighs } = require('./languages.js');
 const { Passages, markLanguages, markTitles } = require('./passages.js');
 const { wordsOfForm } = require('./included.js');
 const { mathChar } = require('./mathchars.js');
@@ -126,16 +130,26 @@ function tag(given) {
   const tree = buildTree(record.events, record.formulas);
   const source = new Source(dir, rootFile, record.files, runIn);
   const placed = place(pdf, fonts, record, tree.at);
+  if (record.engine !== 'pdftex') tellColumns(record, source, tree, placed.pieces);
   const notes = [];
   findRunningHeads(placed.streams, tree.at);
+  readInked(placed.streams);
   const builder = new Builder({ record, tree, placed, source, notes, wordsOfForm: (form) => wordsOfForm(pdf, fonts, form, 6000) });
   const { doc, title, figures, links } = finish(builder, placed, pdf);
   const saidByFile = pdf.get(pdf.root().get('Lang'));
   const language = languageOf(builder.language || (source.uses('polski') ? 'polish' : source.uses('vietnam') ? 'vietnamese' : ''), saidByFile instanceof Str ? textOfString(saidByFile) : '');
   // [spanish,english]{babel} and \selectlanguage{spanish} behind it: most of the paper is in Spanish
-  const spoken = builder.selected.length ? languageByWords(prose(doc))?.tag : null;
-  const selected = spoken && builder.selected.map(tagOf).find((tag) => tag?.slice(0, 2) === spoken.slice(0, 2));
+  const spoken = language.from === 'document' && builder.language ? languageByWords(prose(doc)) : null;
+  // half in French, half in English: the one that babel names stays
+  const weight = spoken?.tag ? outweighs(prose(doc), spoken.tag, language.tag) : 0;
+  const isSpoken = weight > 3;
+  const selected = isSpoken && builder.selected.map(tagOf).find((tag) => tag?.slice(0, 2) === spoken.tag.slice(0, 2));
   if (selected && selected.slice(0, 2) !== language.tag.slice(0, 2).toLowerCase()) Object.assign(language, { tag: selected, from: 'document' });
+  // [french,american]{babel} and a text in French from its first word to its last
+  else if (isSpoken && !selected && weight > 5 && prose(doc).split(/\s+/).length > 300 && !areNear(spoken.tag.slice(0, 2), language.tag.slice(0, 2).toLowerCase())) {
+    notes.push({ kind: 'language', text: `The document says it is in ${languageName(language.tag)}, but its words are ${spoken.name}, so the PDF says that. Name the language of the text last in the options of babel` });
+    Object.assign(language, { tag: spoken.tag, from: 'words' });
+  }
   // [english]{babel} in a paper whose text is Chinese
   const byLetters = language.from === 'document' && !/^(ru|uk|be|bg|sr|mk|kk|mn|ja|ko|zh|el)\b/i.test(language.tag) ? languageByLetters(prose(doc)) : null;
   if (byLetters) Object.assign(language, { tag: byLetters, from: 'words' });
@@ -185,7 +199,9 @@ function tag(given) {
   const formulas = [];
   each(doc, (x) => { if (x.role === 'Formula') formulas.push(x); });
   new Typed(source).tell(formulas);
-  const structure = new StructureWriter(pdf, placed.pages);
+  // all rules and checks have read what is told in English
+  if (given.told !== 'en') tellInTongues(doc, language.tag, { speech, mathml }, given.onMissing);
+  const structure = new StructureWriter(pdf, placed.pages, given.told === 'en' ? undefined : pageWords(language.tag));
   structure.document(doc, links);
   if (language.from === 'default' && builder.language) notes.push({ kind: 'language', text: `The language "${builder.language.slice(0, 40)}" is not known here, so the PDF says English` });
   else if (language.from === 'default' && !isEnglish(prose(doc))) notes.push({ kind: 'language', text: 'The PDF says it is in American English, because the source does not name a language. If that is wrong, load babel with the language of the paper' });
@@ -263,7 +279,7 @@ function tag(given) {
     };
     each(doc, (x) => {
       for (const k of x.role === 'Formula' ? [] : x.kids) {
-        for (const p of k.pieces || []) if (isText(p) && p.unknown !== undefined && !p.text && !guessByFont(p.pdfFont.dict, p.unknown)) add(p.font, p.code, p, p);
+        for (const p of k.pieces || []) if (isText(p) && p.unknown !== undefined && !p.text && !(p.pdfFont && guessByFont(p.pdfFont.dict, p.unknown))) add(p.font, p.code, p, p);
       }
     });
     for (const [key, { event, piece }] of builder.unknown) add(...key.split(' ').map(Number), piece, event);

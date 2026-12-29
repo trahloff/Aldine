@@ -1,0 +1,29 @@
+H1: O jardim em fórmulas
+P: Uma jardineira
+P: 14 de novembro de 2023
+H2 lang=en-US: Abstract
+P lang=en-US: In this paper we count the leaves of a hedge, and we show that the number of leaves n ≤ 40 does not depend on 
+  Formula alt=n is less than or equal to 40
+H2: 1 A sebe
+P: A sebe cresce junto ao muro, e a sua altura é x2 + y3 = zn com um número aij para cada canteiro. Para cada ram
+  Formula alt=x ao quadrado mais y ao cubo igual a z sobrescrito n
+  Formula alt=a subscrito i j fim subscrito
+  Formula alt=a soma de i igual a 1 até n de a subscrito i menor ou igual à integral de 0 até infinito de f abre parêntese t fecha parêntese d t igual a fração a mais b sobre c fim fração,
+  Formula alt=f abre parêntese x fecha parêntese igual a 2 casos; caso 1: 1, se x maior que 0; caso 2: menos 1 sobre 2, caso contrário; fim casos
+  Formula alt=quantidade n mais 1 binomial k fim quantidade
+  Formula alt=n subscrito par
+H2: 2 O poço
+P: A água do poço não sobe acima da borda, porque temos limn→∞ xn = max x∈Rn log∥x∥ − 1,5, e o poço está no muro 
+  Formula alt=o limite quando n tende a infinito de x subscrito n igual a max sobre x em R maiúsculo vazado elevado a n de log barra vertical dupla x barra vertical dupla menos 1 vírgula 5,
+  Formula alt=M maiúsculo igual a abre parêntese tabela de 2 linhas; linha 1: a, b; linha 2: c, d; fim tabela fecha parêntese
+  Formula alt=X maiúsculo distribuído como N maiúsculo caligráfico abre parêntese mi vírgula sigma ao quadrado fecha parêntese
+H2: 3 O caminho
+P: O caminho vai da sebe ao poço. O diagrama mostra o caminho com os lugares das árvores: A B C D f Temos ∀ε > 0 
+  Formula alt=diagrama de 2 linhas; linha 1: A maiúsculo, B maiúsculo; linha 2: C maiúsculo, D maiúsculo; seta de A maiúsculo para B maiúsculo, com o rótulo f; seta, tracejada e com gancho, de A maiúsculo para C maiúsculo; sinal de igual de D maiúsculo para C maiúsculo; fim diagrama
+  Formula alt=para todo épsilon maior que 0 existe delta maior que 0
+  Formula alt=raiz quadrada de x ao quadrado mais 1 fim raiz diferente de v transposta A maiúsculo negrito v
+H2: 4 O desenho
+P: O desenho mostra o que não há no jardim.
+Sect
+  Figure alt=Figura 1: desenho com os rótulos par no jardim, o resto: K maiúsculo, sem casa; ainda sem descrição
+  Caption: Figura 1: O que há no jardim e o que não há

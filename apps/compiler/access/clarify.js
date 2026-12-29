@@ -9,7 +9,7 @@
  */
 
 const { WIDEST, bracketsIn, endsOfPairs, kept } = require('./brackets.js');
-const { wordOf } = require('./speech.js');
+const { closeBinomials, wordOf } = require('./speech.js');
 
 const SCRIPTED = /^m(sub|sup|subsup)$/;
 const lowOf = (x) => (x.type === 'msub' ? x.script : x.type === 'msubsup' ? x.low : null);
@@ -55,7 +55,7 @@ function factsOf(tree) {
   let [isGeometry, isModular] = [false, false];
   each(tree, (x) => {
     // triangles, angles and segments
-    if (/^[△▵∠∡]$/.test(x.text) || (x.type === 'mover' && x.accent && x.base?.type === 'mrow' && x.base.kids.length === 2 && x.base.kids.every(isCapital))) isGeometry = true;
+    if (/^[△▵]$/.test(x.text) || (x.kids || []).some((k, i) => isSign(k, '∠∡') && isLetter(x.kids[i + 1])) || (x.type === 'mover' && x.accent && x.base?.type === 'mrow' && x.base.kids.length === 2 && x.base.kids.every(isCapital))) isGeometry = true;
     if (x.text === 'mod') isModular = true;
     const above = highOf(x)?.kids || [];
     if (above.some((y) => y.type === 'mn')) for (const y of above) if (isLetter(y)) counted.add(y.text);
@@ -189,12 +189,21 @@ function turnedWord({ text, turned }) {
 }
 
 /** Says of the signs in a formula's tree, where meaning.js has been, what they mean by all the rest of it. */
+/** Whether the rows are lines of one derivation, a = b + c set in columns: one of the columns holds nothing but the = of some of them. */
+const areLines = (rows) => {
+  const inCell = (c) => (c?.type === 'mrow' ? c.kids.flatMap(inCell) : c && c.type !== 'mspace' ? [c] : []);
+  const cells = rows.map((r) => r.map(inCell));
+  const isRelation = (all) => all.length === 1 && isSign(all[0], '=≤≥<>≡≔⩽⩾≈∼⇒⇔');
+  return rows.length > 1 && cells[0].some((_, n) => n < cells[0].length - 1 && cells.some((r) => isRelation(r[n] || [])) && cells.every((r) => !r[n]?.length || isRelation(r[n])));
+};
+
 function clarify(tree) {
   if (!tree) return tree;
   brackets = kept((kids) => bracketsIn(kids, signOf, signOf));
   ends = kept(endsOfPairs);
   const known = factsOf(tree);
   const visit = (x, isAbove) => {
+    if (x.type === 'mtable' && !x.lines && areLines(x.rows)) x.lines = true;
     const high = highOf(x);
     if (x.turned) x.said = turnedWord(x);
     if (SCRIPTED.test(x.type) && !isNothing(x.base)) nameRelation(x);
@@ -217,6 +226,7 @@ function clarify(tree) {
     for (const y of partsOf(x)) visit(y, x.type === 'mfrac' ? isPartial : inDerivative);
   };
   visit(tree, false);
+  closeBinomials(tree);
   return tree;
 }
 

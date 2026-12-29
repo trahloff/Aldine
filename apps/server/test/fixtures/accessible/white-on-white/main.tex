@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usepackage[most]{tcolorbox}
+\begin{document}
+The sacks: \textcolor{white}{hidden} all are counted.
+
+\begin{tabular}{lr}
+\rowcolor{blue}\color{white}Mill & \color{white}Sacks\\
+Oar & \textcolor{white}{0}5\\
+Rye & 12\\
+\end{tabular}
+
+\begin{tcolorbox}[title=The title is white,colback=black!70,coltext=white]So is this.\end{tcolorbox}
+
+\begin{tikzpicture}\draw[line width=14pt] (0,0)--(4,0);\node[white] at (2,0) {Belt};\end{tikzpicture}
+
+\rotatebox{90}{\colorbox{black}{\textcolor{white}{Turned}}}
+\end{document}

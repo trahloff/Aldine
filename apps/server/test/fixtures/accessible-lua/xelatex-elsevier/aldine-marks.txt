@@ -1,0 +1,612 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/els-cas-templates/cas-dc.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fleqn.clo
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/luatex.def
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/amsfonts.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/amssymb.sty
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/l3kernel/expl3.sty
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 21 /usr/local/texlive/2026/texmf-dist/tex/latex/l3packages/xparse/xparse.sty
+N 22 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 23 /usr/local/texlive/2026/texmf-dist/tex/latex/preprint/balance.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/latex/booktabs/booktabs.sty
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/makecell/makecell.sty
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/array.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/latex/multirow/multirow.sty
+N 28 /usr/local/texlive/2026/texmf-dist/tex/latex/colortbl/colortbl.sty
+N 29 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/color.sty
+N 30 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 31 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 32 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/dcolumn.sty
+N 33 /usr/local/texlive/2026/texmf-dist/tex/latex/sttools/stfloats.sty
+N 34 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/xspace.sty
+N 35 /usr/local/texlive/2026/texmf-dist/tex/generic/xstring/xstring.sty
+N 36 /usr/local/texlive/2026/texmf-dist/tex/latex/footmisc/footmisc.sty
+N 37 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/xcolor.sty
+N 38 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/svgnam.def
+N 39 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/dvipsnam.def
+N 40 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hyperref.sty
+N 41 /usr/local/texlive/2026/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+N 42 /usr/local/texlive/2026/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+N 43 /usr/local/texlive/2026/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+N 44 /usr/local/texlive/2026/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
+N 45 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+N 46 /usr/local/texlive/2026/texmf-dist/tex/generic/infwarerr/infwarerr.sty
+N 47 /usr/local/texlive/2026/texmf-dist/tex/latex/hycolor/hycolor.sty
+N 48 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/nameref.sty
+N 49 /usr/local/texlive/2026/texmf-dist/tex/latex/refcount/refcount.sty
+N 50 /usr/local/texlive/2026/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+N 51 /usr/local/texlive/2026/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+N 52 /usr/local/texlive/2026/texmf-dist/tex/generic/stringenc/stringenc.sty
+N 53 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/pd1enc.def
+N 54 /usr/local/texlive/2026/texmf-dist/tex/generic/intcalc/intcalc.sty
+N 55 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/puenc.def
+N 56 /usr/local/texlive/2026/texmf-dist/tex/latex/url/url.sty
+N 57 /usr/local/texlive/2026/texmf-dist/tex/generic/bitset/bitset.sty
+N 58 /usr/local/texlive/2026/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty
+N 59 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hluatex.def
+N 60 /usr/local/texlive/2026/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+N 61 /usr/local/texlive/2026/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
+N 62 /usr/local/texlive/2026/texmf-dist/tex/latex/els-cas-templates/cas-common.sty
+N 63 /usr/local/texlive/2026/texmf-dist/tex/latex/moreverb/moreverb.sty
+N 64 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/verbatim.sty
+N 65 /usr/local/texlive/2026/texmf-dist/tex/latex/wrapfig/wrapfig.sty
+N 66 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fontenc.sty
+N 67 /usr/local/texlive/2026/texmf-dist/tex/latex/lm/t1lmr.fd
+N 68 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/stix.sty
+N 69 /usr/local/texlive/2026/texmf-dist/tex/latex/base/textcomp.sty
+N 70 /usr/local/texlive/2026/texmf-dist/tex/latex/inconsolata/inconsolata.sty
+N 71 /usr/local/texlive/2026/texmf-dist/tex/latex/xkeyval/xkeyval.sty
+N 72 /usr/local/texlive/2026/texmf-dist/tex/latex/geometry/geometry.sty
+N 73 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/ifvtex.sty
+N 74 /usr/local/texlive/2026/texmf-dist/tex/latex/caption/subcaption.sty
+N 75 /usr/local/texlive/2026/texmf-dist/tex/latex/caption/caption.sty
+N 76 /usr/local/texlive/2026/texmf-dist/tex/latex/caption/caption3.sty
+N 77 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/t1stix.fd
+N 78 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls1stix.fd
+N 79 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls2stix.fd
+N 80 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 81 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 82 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+N 83 /tmp/tmp.vu2KvYziLx/out/main.out
+N 84 /usr/local/texlive/2026/texmf-dist/tex/latex/upquote/upquote.sty
+E 1 V 0 1 6 16 0 document
+E 2 X 0 1 6 0 0 lang english
+E 3 V 0 1 11 16 0 abstract
+E 4 v 0 1 11 0 0 
+E 5 X 0 1 12 0 0 T
+E 6 X 0 1 12 0 0 title \seq_use:Nn \g_stm_title_seq {}
+E 7 Y 0 1 12 0 2 title
+E 8 P 0 1 12 0 3 
+E 9 p 0 1 12 0 3 
+E 10 y 0 1 12 0 2 
+E 11 P 0 1 12 0 3 
+N 85 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls1stixscr.fd
+N 86 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls2stixex.fd
+N 87 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/umsa.fd
+N 88 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/umsb.fd
+N 89 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls1stixfrak.fd
+N 90 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls1stixbb.fd
+N 91 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls2stixcal.fd
+N 92 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls1stixsf.fd
+N 93 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls2stixtt.fd
+E 12 p 0 1 12 0 3 
+E 13 P 0 1 12 0 3 
+E 14 p 0 1 12 0 3 
+E 15 V 0 1 12 0 2 Abstract
+E 16 P 0 1 12 0 3 
+E 17 p 0 1 12 0 3 
+E 18 P 0 1 12 0 3 
+E 19 p 0 1 12 0 3 
+E 20 P 0 1 12 0 3 
+E 21 p 0 1 12 0 3 
+E 22 v 0 1 12 0 2 
+E 23 P 0 1 12 0 3 
+E 24 p 0 1 12 0 3 
+E 25 I 253 1 12 0 0 
+E 26 P 0 1 12 0 2 
+E 27 p 0 1 12 0 2 
+E 28 i 0 1 12 0 0 
+E 29 P 0 1 13 0 1 
+E 30 V 0 1 14 14 1 figure
+N 94 /usr/local/texlive/2026/texmf-dist/tex/latex/lm/t1lmss.fd
+E 31 V 0 1 16 17 3 subfigure
+E 32 P 0 1 16 0 4 
+E 33 P 0 1 16 0 6 
+E 34 p 0 1 16 0 6 
+E 35 Y 0 1 16 0 5 K
+E 36 P 0 1 16 0 6 
+E 37 P 0 1 16 0 8 
+E 38 p 0 1 16 0 8 
+E 39 y 0 1 16 0 6 
+E 40 p 0 1 16 0 6 
+E 41 v 0 1 16 0 4 
+E 42 V 0 1 17 17 4 subfigure
+E 43 P 0 1 17 0 6 
+E 44 p 0 1 17 0 6 
+E 45 Y 0 1 17 0 5 K
+E 46 P 0 1 17 0 6 
+E 47 P 0 1 17 0 8 
+E 48 p 0 1 17 0 8 
+E 49 y 0 1 17 0 6 
+E 50 p 0 1 17 0 6 
+E 51 v 0 1 17 0 4 
+E 52 p 0 1 18 0 4 
+E 53 Y 0 1 18 0 3 K
+E 54 P 0 1 18 0 4 
+E 55 P 0 1 18 0 6 
+E 56 p 0 1 18 0 6 
+E 57 p 0 1 18 0 4 
+E 58 y 0 1 18 0 3 
+E 59 v 0 1 19 0 1 
+E 60 V 0 1 20 13 1 table
+E 61 Y 0 1 21 0 3 K
+E 62 P 0 1 21 0 4 
+E 63 P 0 1 21 0 6 
+E 64 p 0 1 21 0 6 
+E 65 P 0 1 21 0 6 
+E 66 p 0 1 21 0 6 
+E 67 p 0 1 21 0 4 
+E 68 y 0 1 21 0 3 
+E 69 V 0 1 22 15 3 tabular
+E 70 P 0 1 22 0 4 
+E 71 - 0 1 22 0 7 
+E 72 - 0 1 22 0 7 
+E 73 c 0 1 22 0 9 
+E 74 c 0 1 22 0 9 
+E 75 r 0 1 22 0 8 
+E 76 - 0 1 22 0 7 
+E 77 - 0 1 22 0 7 
+E 78 c 0 1 22 0 9 
+E 79 c 0 1 22 0 9 
+E 80 r 0 1 22 0 8 
+E 81 c 0 1 22 0 9 
+E 82 c 0 1 22 0 9 
+E 83 r 0 1 22 0 8 
+E 84 - 0 1 22 0 7 
+E 85 - 0 1 22 0 7 
+E 86 - 0 1 22 0 6 
+E 87 v 0 1 22 0 4 
+E 88 p 0 1 23 0 4 
+E 89 v 0 1 23 0 1 
+E 90 p 0 1 24 0 1 
+E 91 O 0 1 24 0 1 
+E 92 P 0 1 24 0 8 
+E 93 p 0 1 24 0 8 
+E 94 P 0 1 24 0 7 
+E 95 . 0 1 24 0 7 
+E 96 p 0 1 24 0 7 
+B 1
+s 96 0
+F 17 t1-stixgeneral
+U 17 72 H
+l -1
+g 8 17 72 72 0
+U 17 97 a
+g 8 17 97 97 0
+U 17 121 y
+g 8 17 121 121 0
+s 9 0
+s 8
+F 18 t1-stixgeneral
+U 18 66 B
+g 11 18 66 66 0
+U 18 101 e
+g 11 18 101 101 0
+U 18 97 a
+g 11 18 97 97 0
+s 11 1
+U 18 77 M
+g 11 18 77 77 0
+U 18 111 o
+g 11 18 111 111 0
+g 11 18 111 111 0
+U 18 114 r
+g 11 18 114 114 0
+s 11 0
+s 12 0
+s 12 0
+r 13
+s 15 0
+U 17 65 A
+g 16 17 65 65 0
+U 17 66 B
+g 16 17 66 66 0
+U 17 83 S
+g 16 17 83 83 0
+U 17 84 T
+g 16 17 84 84 0
+U 17 82 R
+g 16 17 82 82 0
+g 16 17 65 65 0
+U 17 67 C
+g 16 17 67 67 0
+g 16 17 84 84 0
+s 17 0
+s 16
+s 17 0
+r 18
+s 19 0
+s 19 0
+F 61 t1-stixgeneral
+U 61 68 D
+g 20 61 68 68 0
+U 61 114 r
+g 20 61 114 114 0
+U 61 121 y
+g 20 61 121 121 0
+s 20 1
+U 61 104 h
+g 20 61 104 104 0
+U 61 97 a
+g 20 61 97 97 0
+g 20 61 121 121 0
+s 20 1
+U 61 108 l
+g 20 61 108 108 0
+g 20 61 97 97 0
+U 61 115 s
+g 20 61 115 115 0
+U 61 116 t
+g 20 61 116 116 0
+g 20 61 115 115 0
+U 61 46 .
+g 20 61 46 46 0
+s 21 0
+s 20
+r 23
+s 31 0
+s 32 0
+r 33
+s 34 0
+s 36 0
+F 83 t1-stixgeneral
+U 83 40 (
+g 37 83 40 40 0
+U 83 97 a
+g 37 83 97 97 0
+U 83 41 )
+g 37 83 41 41 0
+s 37 1
+U 83 68 D
+g 37 83 68 68 0
+U 83 114 r
+g 37 83 114 114 0
+U 83 121 y
+g 37 83 121 121 0
+s 37 1
+U 83 104 h
+g 37 83 104 104 0
+g 37 83 97 97 0
+g 37 83 121 121 0
+s 38 0
+s 37
+s 41 1
+s 42 0
+r 43
+s 44 0
+s 46 0
+g 47 83 40 40 0
+U 83 98 b
+g 47 83 98 98 0
+g 47 83 41 41 0
+s 47 1
+U 83 87 W
+g 47 83 87 87 0
+U 83 101 e
+g 47 83 101 101 0
+U 83 116 t
+g 47 83 116 116 0
+s 47 1
+g 47 83 104 104 0
+g 47 83 97 97 0
+g 47 83 121 121 0
+s 48 0
+s 47
+s 52 0
+s 55 0
+F 84 ec-lmssbx10
+U 84 70 F
+g 55 84 70 70 0
+U 84 105 i
+g 55 84 105 105 0
+U 84 103 g
+g 55 84 103 103 0
+U 84 117 u
+g 55 84 117 117 0
+U 84 114 r
+g 55 84 114 114 0
+U 84 101 e
+g 55 84 101 101 0
+s 55 1
+U 84 49 1
+g 55 84 49 49 0
+U 84 58 :
+g 55 84 58 58 0
+s 55 1
+F 82 ec-lmss9
+U 82 84 T
+g 55 82 84 84 0
+U 82 119 w
+g 55 82 119 119 0
+U 82 111 o
+g 55 82 111 111 0
+s 55 1
+U 82 107 k
+g 55 82 107 107 0
+U 82 105 i
+g 55 82 105 105 0
+U 82 110 n
+g 55 82 110 110 0
+U 82 100 d
+g 55 82 100 100 0
+U 82 115 s
+g 55 82 115 115 0
+s 55 1
+g 55 82 111 111 0
+U 82 102 f
+g 55 82 102 102 0
+s 55 1
+U 82 104 h
+g 55 82 104 104 0
+U 82 97 a
+g 55 82 97 97 0
+U 82 121 y
+g 55 82 121 121 0
+U 82 46 .
+g 55 82 46 46 0
+s 56 0
+s 55
+U 84 84 T
+g 63 84 84 84 0
+U 84 97 a
+g 63 84 97 97 0
+U 84 98 b
+g 63 84 98 98 0
+U 84 108 l
+g 63 84 108 108 0
+g 63 84 101 101 0
+s 63 1
+g 63 84 49 49 0
+s 64 0
+s 63
+U 82 80 P
+g 65 82 80 80 0
+U 82 114 r
+g 65 82 114 114 0
+g 65 82 105 105 0
+U 82 99 c
+g 65 82 99 99 0
+U 82 101 e
+g 65 82 101 101 0
+g 65 82 115 115 0
+s 65 1
+g 65 82 111 111 0
+g 65 82 102 102 0
+s 65 1
+g 65 82 104 104 0
+g 65 82 97 97 0
+g 65 82 121 121 0
+g 65 82 46 46 0
+s 66 0
+s 65
+s 69 0
+r 71
+s 72 0
+U 82 75 K
+g 72 82 75 75 0
+g 72 82 105 105 0
+g 72 82 110 110 0
+g 72 82 100 100 0
+s 72 0
+s 73 0
+g 73 82 80 80 0
+g 73 82 114 114 0
+g 73 82 105 105 0
+g 73 82 99 99 0
+g 73 82 101 101 0
+s 73 0
+r 76
+s 77 0
+U 82 68 D
+g 77 82 68 68 0
+g 77 82 114 114 0
+g 77 82 121 121 0
+s 77 0
+s 77 0
+s 78 0
+U 82 51 3
+g 78 82 51 51 0
+s 78 0
+s 78 0
+s 80 0
+U 82 87 W
+g 80 82 87 87 0
+g 80 82 101 101 0
+U 82 116 t
+g 80 82 116 116 0
+s 80 0
+s 80 0
+s 81 0
+U 82 50 2
+g 81 82 50 50 0
+s 81 0
+s 81 0
+r 84
+s 88 0
+g 29 17 84 84 0
+U 17 119 w
+g 29 17 119 119 0
+U 17 111 o
+g 29 17 111 111 0
+s 29 1
+U 17 108 l
+g 29 17 108 108 0
+g 29 17 111 111 0
+g 29 17 97 97 0
+U 17 100 d
+g 29 17 100 100 0
+U 17 115 s
+g 29 17 115 115 0
+s 29 1
+g 29 17 119 119 0
+U 17 101 e
+g 29 17 101 101 0
+U 17 114 r
+g 29 17 114 114 0
+g 29 17 101 101 0
+s 29 1
+g 29 17 119 119 0
+g 29 17 101 101 0
+U 17 105 i
+g 29 17 105 105 0
+U 17 103 g
+g 29 17 103 103 0
+U 17 104 h
+g 29 17 104 104 0
+g 29 17 101 101 0
+g 29 17 100 100 0
+U 17 44 ,
+g 29 17 44 44 0
+s 29 1
+g 29 17 97 97 0
+g 29 17 115 115 0
+s 29 1
+U 17 70 F
+g 29 17 70 70 0
+g 29 17 105 105 0
+g 29 17 103 103 0
+U 17 117 u
+g 29 17 117 117 0
+g 29 17 114 114 0
+g 29 17 101 101 0
+s 29 1
+a 29
+U 17 49 1
+g 29 17 49 49 0
+z 29
+s 29 1
+g 29 17 115 115 0
+g 29 17 104 104 0
+g 29 17 111 111 0
+g 29 17 119 119 0
+g 29 17 115 115 0
+U 17 46 .
+g 29 17 46 46 0
+s 29 1
+s 90 0
+s 29
+r 90
+s 26 0
+s 26 0
+F 79 t1-stixgeneralsc
+U 79 111 o
+F 80 t1-stixgeneral
+g 26 79 111 79 0
+U 79 114 r
+g 26 79 114 82 0
+U 79 99 c
+g 26 79 99 67 0
+U 79 105 i
+g 26 79 105 73 0
+U 79 100 d
+g 26 79 100 68 0
+U 61 40 (
+g 26 61 40 40 0
+g 26 61 115 115 0
+U 61 41 )
+g 26 61 41 41 0
+U 61 58 :
+g 26 61 58 58 0
+s 27 0
+s 27 0
+s 26
+s 90 0
+s 90 0
+s 90 0
+r 94
+U 82 77 M
+g 95 82 77 77 0
+g 95 82 111 111 0
+g 95 82 111 111 0
+g 95 82 114 114 0
+U 82 58 :
+g 95 82 58 58 0
+s 95 1
+F 127 t1-stixgeneral-italic
+U 127 80 P
+g 95 127 80 80 0
+U 127 114 r
+g 95 127 114 114 0
+U 127 101 e
+g 95 127 101 101 0
+U 127 112 p
+g 95 127 112 112 0
+g 95 127 114 114 0
+U 127 105 i
+g 95 127 105 105 0
+U 127 110 n
+g 95 127 110 110 0
+U 127 116 t
+g 95 127 116 116 0
+s 95 1
+U 127 115 s
+g 95 127 115 115 0
+U 127 117 u
+g 95 127 117 117 0
+U 127 98 b
+g 95 127 98 98 0
+U 127 109 m
+g 95 127 109 109 0
+g 95 127 105 105 0
+g 95 127 116 116 0
+g 95 127 116 116 0
+g 95 127 101 101 0
+U 127 100 d
+g 95 127 100 100 0
+s 95 1
+g 95 127 116 116 0
+U 127 111 o
+g 95 127 111 111 0
+s 95 1
+U 127 69 E
+g 95 127 69 69 0
+U 127 108 l
+g 95 127 108 108 0
+g 95 127 115 115 0
+g 95 127 101 101 0
+U 127 118 v
+g 95 127 118 118 0
+g 95 127 105 105 0
+g 95 127 101 101 0
+g 95 127 114 114 0
+s 95 0
+U 17 80 P
+g 95 17 80 80 0
+g 95 17 97 97 0
+g 95 17 103 103 0
+g 95 17 101 101 0
+s 95 1
+g 95 17 49 49 0
+s 95 1
+g 95 17 111 111 0
+U 17 102 f
+g 95 17 102 102 0
+s 95 1
+g 95 17 49 49 0
+s 95
+E 97 o 0 1 24 0 1 
+Z

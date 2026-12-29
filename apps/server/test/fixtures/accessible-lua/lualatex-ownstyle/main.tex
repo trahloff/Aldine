@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{amsmath,barn}
+% The author's own style loads algorithm2e, which sets each step as a paragraph:
+% the notes of the engine named no package, and the steps were no list
+\begin{document}
+\section{Loads}
+Dry hay lasts.
+\begin{algorithm}[ht]
+\caption{Weighing}
+\KwIn{Carts $C$.}
+\KwOut{Weight $W$.}
+\ForEach{cart $c \in C$}{
+    $W \gets W + w(c)$\;
+}
+\Return $W$\;
+\end{algorithm}
+\end{document}

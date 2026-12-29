@@ -1,0 +1,9 @@
+\documentclass{article}
+\pagestyle{empty}
+% a class that sets the mark of a note as a paragraph, and its words beside it
+\makeatletter
+\long\def\@makefntext#1{\noindent\@makefnmark\par\nobreak\vskip-\baselineskip\noindent\hspace*{1em}#1}
+\makeatother
+\begin{document}
+The dough rises\footnote{In a warm room.} and rests\footnote{For an hour.} on the table.
+\end{document}

@@ -1,0 +1,27 @@
+H1: Hay
+P: Bea Moor
+P: Moor: Preprint submitted to Elsevier
+H2: ABSTRACT
+P: Dry hay lasts.
+Note: ORCID(s):
+  P: ORCID(s):
+P: Two loads were weighed, as Figure 1 shows.
+  Link: 1
+Sect
+  Figure alt=Figure 1, part 1 of 2: no description by the author yet
+  Caption: (a) Dry hay
+  Figure alt=Figure 1, part 2 of 2: no description by the author yet
+  Caption: (b) Wet hay
+  Caption: Figure 1: Two kinds of hay.
+Sect
+  Caption: Table 1 Prices of hay.
+  Table
+    TR
+      TH: Kind
+      TH: Price
+    TR
+      TH: Dry
+      TD: 3
+    TR
+      TH: Wet
+      TD: 2

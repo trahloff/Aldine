@@ -1,0 +1,41 @@
+P: The rate U = P2−κ is tested at log12 of the wheel, and κ is small.
+  Formula alt=capital U equals capital P to the power 2 minus kappa end power
+  Formula alt=log sub 12
+  Formula alt=kappa
+H1: 1 How the mill depends on κ
+  Formula alt=kappa
+P: Here U, P and κ are numbers, and U = P2−κ. The vector v has the parts v1 and v2, and Av = 0.
+  Formula alt=capital U
+  Formula alt=capital P
+  Formula alt=kappa
+  Formula alt=capital U equals capital P to the power 2 minus kappa end power
+  Formula alt=bold v
+  Formula alt=v sub 1
+  Formula alt=v sub 2
+  Formula alt=capital A bold v equals 0
+H1: 2 Sacks in rows, with v
+  Formula alt=bold v
+P: A multiset of s sacks from m mills is one of (︁(︁m s )︁)︁ = (︁m+s−1 s )︁ , and (︂(︁(m s) t )︁)︂ is larger. All
+  Formula alt=s
+  Formula alt=m
+  Formula alt=m multichoose s equals quantity m plus s minus 1 choose s end quantity
+  Formula alt=quantity quantity m multichoose s end quantity multichoose t end quantity
+  Formula alt=quantity capital F superscript open paren a close paren choose capital F superscript open paren b close paren end quantity quantity quantity capital M choose s end quantity minus capital F superscript open paren a close paren choose capital F superscript open paren c close paren minus capital F superscript open paren b close paren end quantity, equation (1)
+  Formula alt=f open paren m choose s close paren
+P: The family {χm(z) : A/p → F | m ∈ N} and the set {m : am → 0} differ; the map A → A/p is onto. The graph H(5→4
+  Formula alt=open brace chi sub m open paren z close paren colon script capital A slash fraktur p to blackboard capital F such that m in blackboard capital N close brace
+  Formula alt=open brace m colon a sub m to 0 close brace
+  Formula alt=script capital A to script capital A slash fraktur p
+  Formula alt=capital H superscript open paren 5 to 4 close paren
+  Formula alt=capital H superscript open paren q open paren j close paren to j close paren end superscript
+  Formula alt=x goes to 0
+  Formula alt=x prime goes to x
+P: The real part Re(zw) and the imaginary part −3 Im(z) make (zw)2, and det(Φ)2 = Pf(N)4. The identity is τ = id,
+  Formula alt=Re open paren z w close paren
+  Formula alt=minus 3 Im open paren z close paren
+  Formula alt=open paren quantity z w end quantity bar close paren squared
+  Formula alt=determinant open paren capital phi close paren squared equals Pf open paren capital N close paren to the 4
+  Formula alt=tau equals id
+  Formula alt=integral i d x
+P: Nobody sees this line of the mill.
+P: Everybody sees this one. The endless of the row.

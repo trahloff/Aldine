@@ -1,0 +1,34 @@
+\documentclass{article}
+\usepackage{tikz,forest,tikz-qtree,amsmath}
+\usetikzlibrary{trees}
+\begin{document}
+\section{Trees}
+The trees of a miller have their branches typed, and one is drawn by hand.
+\begin{figure}\centering\begin{forest} for tree={draw,grow=south,edge={->}}
+[Grain [Rye [Bran] [{Flour, fine}]] [Oats [$x_1^2$] [\textbf{Meal}]] ]
+\end{forest}\caption{Forest.}\end{figure}
+\begin{figure}\centering\begin{forest}
+[Damp?, draw
+  [Dry it, edge label={node[midway,left]{yes}} [Mill it]]
+  [Hot?, edge label={node[midway,right]{no}} [Wait] [Mill it]]
+]
+\end{forest}\caption{Decide.}\end{figure}
+\begin{figure}\centering\begin{forest}
+[S [NP [Det [the]] [N [miller]]] [VP [V [eats]] [NP [N [bread]]]]]
+\end{forest}\caption{Sentence.}\end{figure}
+\begin{figure}\centering\begin{tikzpicture}[level distance=10mm]
+\node {root} child {node {left} child {node {$a$}} child {node {$b$}}} child {node {right} edge from parent node[right] {$p$}};
+\node at (3,0) {beside};
+\end{tikzpicture}\caption{Children.}\end{figure}
+\begin{figure}\centering\begin{tikzpicture}\Tree [.S [.NP Ann ] [.VP [.V bakes ] [.NP bread ] ] ]\end{tikzpicture}\caption{Qtree.}\end{figure}
+\begin{figure}\centering\begin{tikzpicture}
+\node (r) at (0,0) {top}; \node (a) at (-1,-1) {one}; \node (b) at (1,-1) {two}; \draw (r)--(a); \draw (r)--(b);
+\end{tikzpicture}\caption{By hand.}\end{figure}
+\begin{figure}\centering\begin{forest} for tree={draw}
+[ [3 [1] [2]] [4 [,phantom] [5]] ]
+\end{forest}\caption{Empty top.}\end{figure}
+\begin{figure}\centering\begin{forest}
+[a[b[c[d][e][f]][g[h][i][j]]][k[l[m][n][o]][p[q][r][s]]][t[u][v]]]
+\end{forest}\caption{Large.}\end{figure}
+Text with a tree \begin{forest} [A [B] [C]] \end{forest} in it.
+\end{document}

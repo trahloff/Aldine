@@ -1,0 +1,24 @@
+\documentclass[a4paper,fleqn]{cas-dc}
+\usepackage{graphicx,subcaption}
+% The class chooses its own command for a caption when a float begins, and its
+% name is one of LaTeX3's inner ones: under parts that have captions of their
+% own the caption of the whole was told as an ordinary paragraph
+\begin{document}
+\shorttitle{Hay}
+\shortauthors{Moor}
+\title{Hay}
+\author{Bea Moor}
+\begin{abstract}Dry hay lasts.\end{abstract}
+\maketitle
+Two loads were weighed, as Figure~\ref{kinds} shows.
+\begin{figure}
+\centering
+\begin{subfigure}{.4\linewidth}\centering\rule{2cm}{1cm}\caption{Dry hay}\end{subfigure}
+\begin{subfigure}{.4\linewidth}\centering\rule{1cm}{2cm}\caption{Wet hay}\end{subfigure}
+\caption{Two kinds of hay.}\label{kinds}
+\end{figure}
+\begin{table}
+\caption{Prices of hay.}
+\begin{tabular}{ll}\toprule Kind & Price\\ \midrule Dry & 3\\ Wet & 2\\ \bottomrule\end{tabular}
+\end{table}
+\end{document}

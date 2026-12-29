@@ -129,7 +129,8 @@ const LONGEST = 60;
 /** Whether the brackets around `i` hold signs with a + among them, (+, +, −) or (1, −, +): nothing keeps a place free there. */
 function isInSignature(kids, i, isOther = false) {
   let [from, to] = [i, i];
-  const isPart = (k) => /^[+−±∓,;]$/.test(k?.text || '') || k?.type === 'mn' || k?.type === 'mspace';
+  // (0, +, −, ◆) and (ℤ, +, −) as well
+  const isPart = (k) => /^[+−±∓,;]$/.test(k?.text || '') || /^m(n|i|space)$/.test(k?.type || '') || (k?.type === 'mo' && /^[^\p{L}()[\]{}⟨⟩|∣=<>]$/u.test(k.text || ''));
   while (to - from < LONGEST && isPart(kids[from - 1])) from--;
   while (to - from < LONGEST && isPart(kids[to + 1])) to++;
   if (to - from >= LONGEST) return false;
@@ -152,7 +153,7 @@ function isPlace(kids, i) {
   if (TIES.test(last) && (!next || /^[)\],;=:→⟶]$/.test(next))) return true;
   if (/^[|∣]$/.test(next)) return /^[(,]$/.test(last) && kids[i + 2]?.text === '−' && /^[),]$/.test(kids[i + 3]?.text || '');
   if (/^[|∣]$/.test(last)) return /^[),]$/.test(next) && kids[i - 2]?.text === '−' && /^[(,]$/.test(kids[i - 3]?.text || '');
-  return /^[([,;]$/.test(last) && /^[)\],;]$/.test(next) && (/^[,;]$/.test(last) || /^[,;]$/.test(next) || isOperand(kids[i - 2]) || kids[i + 2]?.text === '(' || kids[i + 1].type === 'msub' || /^[△▵▴▲▽▿▾▼↑↓⇑⇓]$/.test(stem(kids[i - 2])?.text || ''));
+  return /^[([{,;]$/.test(last) && /^[)\]},;]$/.test(next) && (/^[,;]$/.test(last) || /^[,;]$/.test(next) || isOperand(kids[i - 2]) || kids[i + 2]?.text === '(' || kids[i + 1].type === 'msub' || /^[△▵▴▲▽▿▾▼↑↓⇑⇓]$/.test(stem(kids[i - 2])?.text || ''));
 }
 
 const endOf = (x) => (x?.type === 'mrow' ? endOf(x.kids.at(-1)) : x);
@@ -509,7 +510,10 @@ function withKets(kids) {
     // ⟨v, |k|=1⟩: a bar behind a comma opens a value
     const end = named === 'bra' ? kids.slice(i + 1, Math.max(j, i + 1)).findLast((x) => x.type !== 'mspace') : null;
     // in T | (N, M)[t⟩ the bar opens nothing
-    const isPair = j > i + 1 && !(end?.type === 'mo' && /^[,;:=<>≤≥+−]$/.test(end.text)) && close.test(signOf(kids[j]).text) && isBalanced(kids.slice(i + 1, j)) && (named === 'bra'
+    // ⟨a, |b|c⟩ has two sides, and in ⟨4|x|², y⟩ the bars are those of a size
+    const isSize = named === 'bra' && j > i && nextEnd[j] > j && isBar(signOf(kids[nextEnd[j]]) || {}) && /^msu(p|bsup)$/.test(kids[nextEnd[j]].type);
+    const isProduct = named === 'bra' && kids.slice(i + 1, j).some((x, k, inner) => x.type === 'mo' && x.text === ',' && isBalanced(inner.slice(0, k)) && inner.slice(0, k).concat(inner.slice(k + 1)).some((y) => !/^m[in]$/.test(y.type) && y.type !== 'mspace'));
+    const isPair = j > i + 1 && !isProduct && !isSize && !(end?.type === 'mo' && /^[,;:=<>≤≥+−]$/.test(end.text)) && close.test(signOf(kids[j]).text) && isBalanced(kids.slice(i + 1, j)) && (named === 'bra'
       ? (kids[j + 1] && isBar(kids[j + 1])) || !goesOn(j + 1)
         // |1⟩⟨2| + a|2⟩⟨3|
         || (/^[+−-]$/.test(kids[j + 1]?.text || '') && out.at(-1)?.named === 'ket')
@@ -638,6 +642,17 @@ const RARE_UNIT = /^(?:[RQYZ][A-Z]|[EPTGM][ACFHKST])$/;
  * `hasChemistry`: those that can be spelled so may be formulas in this paper;
  * `hasUnits`: it loads a package for units, which may write any.
  */
+/** i.i.d. typed as letters: no product. */
+function joinIid(x) {
+  const kids = x.kids || [];
+  const text = (k) => (k?.type === 'mi' || k?.type === 'mo' ? k.text.normalize('NFKC') : '');
+  for (let i = 0; i + 4 < kids.length; i++) {
+    const n = kids[i + 5] && text(kids[i + 5]) === '.' ? 6 : 5;
+    if (kids.slice(i, i + 5).map(text).join('') === 'i.i.d' && kids.slice(i, i + 5).length === 5 && !/^m(i|n)$/.test(kids[i - 1]?.type || '')) kids.splice(i, n, { type: 'mtext', text: 'i.i.d.' });
+  }
+  for (const y of [...BASES.map((key) => x[key]), ...(x.rows || []).flat(), ...kids]) if (y) joinIid(y);
+}
+
 function keepNamesWhole(x, hasChemistry, hasUnits) {
   if (!x) return;
   if ((x.type === 'mtext' || (x.type === 'mi' && x.upright)) && /^(?=.*[A-Z].*[A-Z])[A-Za-z]{3,}$/.test(x.text) && !UNIT.test(x.text) && !(hasChemistry && ELEMENTS.test(x.text))) x.whole = true;
@@ -771,14 +786,34 @@ const isEntropyOf = (name, one, other) => /^(H|Ent)$/.test((name.text || '').nor
 /** A distance D(p | q) or ℬ(u | v), the maps Aut(M | K) that leave K alone, a degree tr.deg(M | K): nothing is known there. Beta(x | a, b) is a law. */
 const takesNothingAsGiven = (name) => /^[BD]$/.test((name.text || '').normalize('NFKC')) || ((name.upright || [...name.text].length > 1) && /^\p{L}{2,}$/u.test(name.text) && !TAKES_CONDITIONS.test(name.text) && !LAWS.test(name.text) && !/^(law|corr|exp|halfcauchy|prob|(log)?lik(elihood)?|post(erior)?|prior)$/i.test(name.text));
 
-/** Whether the colon at `i` in a set is that of a map, {f : X → Y : f(0) = 0}, and not the one of {n : a_n → 0}: what comes before the arrow knows nothing of the letter. */
+/**
+ * Whether the colon at `i` in a set is that of a map, {f : X → Y : f(0) = 0} and
+ * {ℒ, σ : A ≅ B}, and not the one of {n : a_n → 0} or {G : G ≅ H}: what comes
+ * before the arrow knows nothing of the letter.
+ */
 function isOfMap(list, i, from, to) {
   const isSign = (x, signs) => x?.type === 'mo' && signs.test(x.text);
-  const before = list.slice(from, i).filter((x) => x.type !== 'mspace');
-  const letter = before.length === 1 ? stem(before[0]) : null;
-  const end = list.slice(0, to).findIndex((x, k) => k > i && isSign(x, /^[:∶|∣=<>≤≥⩽⩾∈→⟶↦⟼]$/));
+  const all = list.slice(from, i).filter((x) => x.type !== 'mspace');
+  // of "isomorphisms σ" and of the pair ℒ, σ the last one is the map
+  const before = all.slice(all.findLastIndex((x, k) => k < all.length - 1 && (x.type === 'mtext' || isSign(x, /^,$/)) && isBalanced(all.slice(k + 1))) + 1);
+  // φ_n(t) : 𝒪 → F
+  const isApplied = before.length > 3 && before[1].text === '(' && before.at(-1).text === ')' && !before.slice(2, -1).some((x) => isSign(x, /^[()=<>≤≥]$/));
+  const letter = before.length === 1 || isApplied ? stem(before[0]) : null;
+  if (letter?.type !== 'mi') return false;
+  let depth = 0;
+  let end = -1;
+  for (let k = i + 1; k < to && end < 0; k++) {
+    const sign = signOf(list[k])?.text;
+    if (OPEN.test(sign)) depth++; else if (CLOSE.test(sign)) depth--;
+    else if (!depth && (isSign(list[k], /^[:∶|∣=<>≤≥⩽⩾∈→⟶↦⟼↠↪≅≃]$/) || (/^m(over|under|underover)$/.test(list[k].type) && isSign(list[k].base, /^[→⟶]$/)))) end = k;
+  }
   const holds = (x) => x.text === letter.text || partsOf(x).some(holds);
-  return letter?.type === 'mi' && end > 0 && isSign(list[end], /^[→⟶↦⟼]$/) && !list.slice(i + 1, end).some(holds);
+  const isOwn = (x) => (x.type === 'mi' && before.slice(2, -1).some((y) => stem(y)?.text === x.text)) || partsOf(x).some(isOwn);
+  if (end < 0 || !(isSign(list[end], /^[→⟶↦⟼↠↪≅≃]$/) || list[end].base)) return false;
+  // of two sides of ≅ neither has it
+  const last = isSign(list[end], /^[≅≃]$/) ? to : end;
+  const bar = list.findIndex((x, k) => k > end && k < to && isSign(x, /^[:∶|∣]$/));
+  return !list.slice(i + 1, last === to && bar > 0 ? bar : last).some((x) => holds(x) || (isApplied && isOwn(x)));
 }
 
 /** The words for the bars directly in one pair of brackets, `list[from]` to `list[to - 1]`. */
@@ -1115,7 +1150,7 @@ function tellIndices(root) {
       const isMarkedOne = high.type === 'msup' && (isLetter(high.base) || high.base?.type === 'mn') && /^([∗*⋆]|[′″]+)$/.test(textOf(high.script));
       // and L^{S_f}(s, π) has the factors at S_f left out
       const isAtOne = high.type === 'msub' && isLetter(high.base) && /^\p{Lu}$/u.test(high.base.text.normalize('NFKC'));
-      const isApplied = /^\p{Lu}$/u.test(name) && ((isArgument(rest) && (/^[01]$/.test(high.text) || isLetter(high) || isMarkedOne || isAtOne)) || (name === 'L' && isMarkedOne));
+      const isApplied = /^\p{Lu}$/u.test(name) && !(name === 'W' && x.low && textOf(x.low) === textOf(high)) && ((isArgument(rest) && (/^[01]$/.test(high.text) || isLetter(high) || isMarkedOne || isAtOne)) || (name === 'L' && isMarkedOne));
       const isTensor = isLetter(high) && /^[abci-lℓα-δκ-νρστ]$/.test(high.text) && (x.low ? product.below : product.inTensors).has(high.text) && !bound.has(high.text);
       // the polynomials C_ℓ^{(d−3)/2}(x)
       const isDegree = high.type === 'mfrac' && /^[CGLPJ]$/.test(name) && isLetter(x.low) && isArgument(rest);
@@ -1218,7 +1253,8 @@ function tellOrdinals(x) {
 /** The square of a† and the cube of t∗ typed with one script, a^{\dagger 2}: nothing has the power "dagger 2". The script stays one, as it is typed. */
 function partMark(x) {
   const key = { msup: 'script', msubsup: 'high' }[x.type];
-  // C^{⊥•}
+  // C^{⊥•}, and U^{⊥⊥}, where no two things are independent
+  if (key && x[key]?.type === 'mo' && x[key].text === '⫫') x[key] = { type: 'mrow', kids: [{ type: 'mo', text: '⊥' }, { type: 'mo', text: '⊥' }] };
   for (const k of x[key]?.kids || []) if (k.text === '⊥') k.called = 'perp';
   const [mark, number, ...more] = x[key]?.type === 'mrow' ? x[key].kids.filter((k) => k.type !== 'mspace') : [];
   if (more.length || mark?.type !== 'mo' || !/^[∗*⋆★†]$/.test(mark.text) || number?.type !== 'mn' || !/^[2-9]$/.test(number.text) || !['mi', 'mover'].includes(x.base?.type) || x.base.isWord) return;
@@ -1312,7 +1348,8 @@ function interpret(x, before, open = null) {
   const inner = (cell) => { const kids = cell?.type === 'mrow' && !cell.fenced ? cell.kids.filter((k) => k.type !== 'mtext' || k.text.trim()) : []; return kids.length === 1 ? inner(kids[0]) : kids; };
   const cellsOf = (r) => (r.length === 1 ? inner(r[0]).reduce((all, k, i, kids) => { if (i && kids[i - 1].partedBehind) all.push([]); all.at(-1).push(k); return all; }, [[]]) : []);
   if (x.rows?.length > 1 && x.rows.every((r) => cellsOf(r).length > 1 && cellsOf(r).length === cellsOf(x.rows[0]).length)) x.rows = x.rows.map((r) => cellsOf(r).map((kids) => (kids.length === 1 ? kids[0] : { type: 'mrow', kids })));
-  for (const row of x.rows || []) row.forEach((cell, n) => { const first = firstIn(cell); if (n && row[n - 1] && /^[∼≈]$/.test(first?.text || '')) first.isBehind = true; interpret(cell); });
+  // a line that begins with ≲ goes on from the one above, whatever cell is empty before it
+  (x.rows || []).forEach((row, line) => row.forEach((cell, n) => { const first = firstIn(cell); if ((n && row[n - 1] && /^[∼≈≲≳]$/.test(first?.text || '')) || ((n || line) && /^[≲≳]$/.test(first?.text || ''))) first.isBehind = true; interpret(cell); }));
   if (x.type === 'mo') x.said = x.called || ALONE[x.text] || PUNCTUATION[x.text] || (x.text === '∼' ? SIMILAR : undefined);
   if (x.type === 'mo' && x.text === '∘') x.said = 'circle';
   // ℓ^{sub}: "superscript sub" would open an index that never comes
@@ -1558,6 +1595,7 @@ function partPrimes(x) {
     Object.assign(x, { type: 'msup', script: rest.length > 1 ? { ...above, kids: rest } : rest[0], low: undefined, high: undefined });
   }
   partTranspose(x);
+  partInverse(x);
   partsOf(x).forEach(partPrimes);
 }
 
@@ -1571,6 +1609,17 @@ function partTranspose(x) {
   const parts = isTop(kids.at(-1)) ? [kids.slice(0, -1), kids.slice(-1)] : isTop(kids[0]) ? [kids.slice(0, 1), kids.slice(1)] : null;
   if (!parts) return;
   const [inner, outer] = parts.map((l) => (l.length > 1 ? { ...above, kids: l } : l[0]));
+  x.base = x.type === 'msup' ? { type: 'msup', base: x.base, script: inner } : { type: 'msubsup', base: x.base, low: x.low, high: inner };
+  Object.assign(x, { type: 'msup', script: outer, low: undefined, high: undefined });
+}
+
+/** Σ^{(s)-1}: the inverse of the s-th Σ, and no power s − 1. */
+function partInverse(x) {
+  const above = x.type === 'msup' ? x.script : x.type === 'msubsup' ? x.high : null;
+  if (above?.type !== 'mrow' || above.kids.length !== 5 || isNothing(x.base)) return;
+  const [open, name, close, minus, one] = above.kids;
+  if (open.text !== '(' || close.text !== ')' || !/^[−-]$/.test(minus.text || '') || one.text !== '1' || !(name.type === 'mi' && /^\p{L}$/u.test(name.text))) return;
+  const [inner, outer] = [[open, name, close], [minus, one]].map((kids) => ({ ...above, kids }));
   x.base = x.type === 'msup' ? { type: 'msup', base: x.base, script: inner } : { type: 'msubsup', base: x.base, low: x.low, high: inner };
   Object.assign(x, { type: 'msup', script: outer, low: undefined, high: undefined });
 }
@@ -1709,6 +1758,9 @@ function interpretWhole(x, before, open) {
   if (own.length > 2 && isSign(own[0], '<') && isSign(own.at(-1), '>') && own.slice(1, -1).every((k) => k.type === 'mtext')) { own[0].text = '⟨'; own.at(-1).text = '⟩'; }
   if (!x) return x;
   mendTyped(x);
+  // \shortmin, a short minus declared from the dashes of arrows: between two things it is one
+  const asMinus = (y) => { (y.kids || []).forEach((k, i) => { if (k?.type === 'mo' && k.text === '╌' && isOperand(y.kids[i - 1]) && startsOperand(y.kids[i + 1])) Object.assign(k, { text: '−', role: 'bin' }); }); partsOf(y).forEach(asMinus); };
+  asMinus(x);
   takeBoldAsLook(x);
   tellRepeating(x);
   partPrimes(x);
@@ -1721,4 +1773,4 @@ function interpretWhole(x, before, open) {
   return x;
 }
 
-module.exports = { COUNTED, holdsSubstance, ELEMENTS, takesPowers, isOfSpace, interpret: interpretWhole, integrates, readBounds, knowIndices: (set) => { known = set; }, knowNotedNumbers: (is) => { hasNotedNumbers = is; }, lookForLogic, asMark, joinTyped, joinThousands, keepNamesWhole, readRange, readScripts, readRootUnits, readSpans, unitOverPoint };
+module.exports = { joinIid, COUNTED, holdsSubstance, ELEMENTS, takesPowers, isOfSpace, interpret: interpretWhole, integrates, readBounds, knowIndices: (set) => { known = set; }, knowNotedNumbers: (is) => { hasNotedNumbers = is; }, lookForLogic, asMark, joinTyped, joinThousands, keepNamesWhole, readRange, readScripts, readRootUnits, readSpans, unitOverPoint };

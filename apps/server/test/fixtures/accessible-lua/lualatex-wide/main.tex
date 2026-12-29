@@ -1,0 +1,25 @@
+\documentclass[twocolumn,fleqn]{article}
+\usepackage{amsmath}
+% Set at the left, a formula too wide for its number is the first row of an
+% alignment that amsmath begins only then, and nothing announces it: it was told
+% as loose letters, or its number alone. Brackets, roots and accents, and what
+% stands before an accent, had the moment before the formula
+\begin{document}
+\section{Loads}
+Two loads are
+\begin{equation}
+\begin{aligned}
+U^{t}_{\mathrm{dry}}(i) &= n_{\mathrm{dry}} n_{\mathrm{wet}} + \frac{n_{\mathrm{dry}}\left(n_{\mathrm{dry}} + 1\right)}{2} - \operatorname{Rank}\!\left(\mathrm{dry}^{t}_{\mathrm{rainy}}(i)\right), \\
+\text{where } &n_{\mathrm{dry}} = n_{\mathrm{wet}} = W(i)
+\end{aligned}
+\end{equation}
+and then we have
+\begin{equation}
+S_t = \frac{1}{|P_t| \cdot |N_t|} \sum_{x \in P_t} \sum_{y \in N_t} \mathbf{1}\left(\sqrt{\hat f(x)} > f(y) + g(x) + g(y) + h\right)
+\end{equation}
+which is all, and
+\begin{equation}
+a = b
+\end{equation}
+is narrow.
+\end{document}

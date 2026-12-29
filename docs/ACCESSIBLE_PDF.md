@@ -32,17 +32,13 @@ More than half of all papers still have a place that misleads. In December 2026,
 arXiv papers that had not been used to build this were read from the first word
 to the last and held against their source:
 
-- Of 42 papers in English, drawn by lot, 20 had nothing that misleads. With older
-  versions it was 34 of 97.
+- Of the last 24 papers in English from all fields, drawn by lot, 16 had
+  nothing that misleads. With older versions it was 34 of 97, then 20 of 42.
+- Pure mathematics is the hardest: of 6 papers read last, with 8,000 formulas,
+  none was without one. There 6 in 1,000 formulas misled, before 31.
 - Of 11 more, picked because they have four tables or more, 9 had nothing.
-- In six of the papers, with 2,268 formulas, 11 in 1,000 formulas had a word
-  that misleads. Most faults are now in signs that mean something else in one
-  paper than in most, and in labels of figures.
-- In one paper dashes between words and numbers were lost: "40–50 minutes" was
-  read as "4050 minutes". This is not mended yet.
-- Papers in other languages do worse: 5 of 18 had nothing that misleads. Often
-  a part in English was not marked as English, or a mark of a note was not
-  told as one.
+- Papers in other languages do worse: 5 of 18 had nothing that misleads. Of 8
+  more, read since formulas are told in their language, none was without one.
 
 In another count of 450 papers each got its accessible PDF, and no letter was
 lost.
@@ -53,6 +49,14 @@ in papers nobody has read yet, so the count goes on.
 Nobody who uses a screen reader every day has tested it yet. So listen to your
 formulas and tables before you share the PDF, above all where a sign means
 something of your own.
+
+## Languages
+
+In a paper in German, French, Spanish, Portuguese or Italian, formulas,
+drawings and signs are read in that language. If a word of a formula has no
+translation, the whole formula is read in English and marked as English, so
+that the screen reader changes its voice. In all other languages formulas are
+read in English.
 
 ## The web page
 

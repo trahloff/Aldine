@@ -1,0 +1,45 @@
+H1: 1 The space x = 1 and R2
+  Formula alt=bold x equals bold 1
+  Formula alt=capital R squared
+P: Step •7 is next. Here x1 is a part of x and R2 > 0.5 is a rate.
+  Formula alt=x sub 1
+  Formula alt=bold x
+  Formula alt=capital R squared is greater than 0.5
+H1: 2 On θ
+  Formula alt=bold theta
+P: The angle θ is not θ ∈ R3.
+  Formula alt=theta
+  Formula alt=bold theta in blackboard capital R cubed
+P: Theorem 1 (about K3). K3 is small.
+  Formula alt=capital K sub 3
+  Formula alt=capital K sub 3
+Table
+  TR
+    TH: Mill
+    TH: R2
+      Formula alt=capital R squared
+    TH: F1
+      Formula alt=bold capital F sub 1
+  TR
+    TH: Oar
+    TD: 0.91
+      Formula alt=bold 0.91
+    TD: 0.80
+  TR
+    TH: Rye
+    TD: 0.88
+    TD: 0.83
+      Formula alt=bold 0.83
+P: a + b beside a + b, and 2a + 3b.
+  Formula alt=a plus b
+  Formula alt=a plus b
+  Formula alt=2 a plus 3 b
+P: (︁n k )︁ pk(1 − p)n−k, 2 (︁n k )︁ , (︁n k )︁ + (︁n k−1 )︁ = (︁n+1 k )︁ , (︁n k )︁(︁k j )︁ = (︁n j )︁(︁n−j k−j 
+  Formula alt=quantity n choose k end quantity p to the k open paren 1 minus p close paren to the power n minus k end power
+  Formula alt=2 quantity n choose k end quantity
+  Formula alt=n choose k plus quantity n choose k minus 1 end quantity equals quantity n plus 1 choose k end quantity
+  Formula alt=quantity n choose k end quantity quantity k choose j end quantity equals quantity n choose j end quantity quantity n minus j choose k minus j end quantity
+  Formula alt=quantity n choose k end quantity squared
+  Formula alt=the sum over k of quantity n choose k end quantity squared equals quantity 2 n choose n end quantity
+  Formula alt=quantity quantity n choose 2 end quantity choose m end quantity
+  Formula alt=the fraction n choose k over m choose k end fraction

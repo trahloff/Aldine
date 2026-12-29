@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{tikz,amsmath,braket,chemfig,quantikz}
+\usepackage[compat=1.1.0]{tikz-feynman}
+\begin{document}
+\section{Drawings}
+The drawings of other sciences have labels, and nothing more is said of them.
+\begin{figure}\centering\begin{quantikz} \lstick{$\ket{0}$} & \gate{H} & \ctrl{1} & \meter{} \\ \lstick{$\ket{\psi}$} & \gate{R_x(\theta)} & \targ{} & \qw \rstick{$\ket{\phi}$} \end{quantikz}\caption{Circuit.}\end{figure}
+\begin{equation} \begin{quantikz} & \gate{X} & \swap{1} & \gate[2]{U} & \qw \\ & \octrl{0} & \targX{} & & \qw \end{quantikz} \end{equation}
+\begin{figure}\centering\feynmandiagram [horizontal=a to b] { i1 [particle=\(e^{-}\)] -- [fermion] a -- [fermion] i2 [particle=\(e^{+}\)], a -- [photon, edge label=\(\gamma\), momentum'=\(k\)] b, f1 [particle=\(\mu^{+}\)] -- [fermion] b -- [fermion] f2 [particle=\(\mu^{-}\)], };\caption{Feynman.}\end{figure}
+\begin{figure}\centering\chemfig{H_3C-[:30]C(=[:90]O)-[:-30]OH}\caption{Molecule.}\end{figure}
+\begin{figure}\centering\schemestart \chemfig{A-B} \arrow{->[heat][water]} \chemfig{*6(-=-=-=)} \schemestop\caption{Scheme.}\end{figure}
+In a line \chemfig{H-O-H} is water, and \chemfig{*6(=-=-=-)} a ring.
+\end{document}

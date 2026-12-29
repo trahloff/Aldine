@@ -1,0 +1,73 @@
+H1: Causes
+P: A. Miller
+H2: 1 Partitions
+P: A partition of a number is a sum of parts. We sum over the integer partitions π of m: Xm = ∑︂ π⊢m C(π)Kπ, Ym =
+  Formula alt=pi
+  Formula alt=m
+  Formula alt=capital X sub m equals the sum over pi is a partition of m of capital C open paren pi close paren capital K sub pi comma, capital Y sub m equals the sum over pi is a partition of m comma vertical bar pi vertical bar equals r of 1.
+  Formula alt=capital Z equals the sum from j equals 1 to r of open paren minus 1 close paren to the power r minus j end power quantity r choose j end quantity j superscript m comma, rho quantity x choose alpha end quantity equals x comma, quantity x sub 1 choose sigma sub 1 end quantity circled times dot dot dot circled times quantity x sub k choose sigma sub k end quantity.
+  Formula alt=n choose k
+  Formula alt=2 quantity n choose k end quantity equals n choose k plus 1
+H2: 2 Indices
+P: Let βi = (βi0, βi1, . . . , βid)T and δnm,i and K̂(m,m+1) αm,1.
+  Formula alt=beta sub i equals open paren beta sub i 0 end sub comma beta sub i 1 end sub comma dot dot dot comma beta sub i d end sub close paren superscript capital T
+  Formula alt=delta sub n sub m comma i end sub
+  Formula alt=capital K hat sub alpha sub m comma 1 end sub superscript open paren m comma m plus 1 close paren
+H2: 3 Arrows
+P: If g · f ⇒ g|f then r = 1 ⇒ x0 and r = 2 ⇒ x0x1, but a = b ⇒ c = d.
+  Formula alt=g dot f double arrow g vertical bar f
+  Formula alt=r equals 1 double arrow x sub 0
+  Formula alt=r equals 2 double arrow x sub 0 x sub 1
+  Formula alt=a equals b implies c equals d
+H2: 4 Faces
+P: Let P = Id and P2 = Id. Lost in the pipe (Loss − CL) and at the wall (Loss − SW). We scale: r = ηr, z = ηz and
+  Formula alt=bold capital P equals bold capital I bold d
+  Formula alt=bold capital P squared equals Id
+  Formula alt=Loss-CL
+  Formula alt=Loss-SW
+  Formula alt=upright r equals eta r
+  Formula alt=upright z equals eta z
+  Formula alt=upright h sub r equals eta h sub r
+  Formula alt=capital V open paren upright r close paren equals upright r squared plus c sub z squared
+  Formula alt=t
+  Formula alt=capital T
+  Formula alt=t in open bracket capital T comma 2 capital T close bracket
+  Formula alt=cosine open paren 2 t minus 3 capital T close paren
+  Formula alt=x plus z capital M capital Y sub capital J superscript capital M open paren theta close paren
+  Formula alt=z capital M
+H2: 5 Units
+P: A volume of 1.0 L, a field of 1.2 T, a length L and a period T of 3 s, and 863.9 G.
+  Formula alt=liters
+  Formula alt=teslas
+  Formula alt=capital L
+  Formula alt=capital T
+  Formula alt=s
+H2: 6 Slots
+P: We write x = (t, ) and ti, = f(x) and , H = g(x). Here indicates what is left out, and is empty. The contracti
+  Formula alt=x equals open paren t comma blank close paren
+  Formula alt=t sub i comma blank equals f open paren x close paren
+  Formula alt=blank comma capital H equals g open paren x close paren
+  Formula alt=blank
+  Formula alt=blank
+  Formula alt=iota sub minus end sub sigma colon capital T capital M to wedge superscript r capital T star capital M
+  Formula alt=open bracket dash comma dash close bracket
+  Formula alt=open brace iota comma iota sub minus end sub sigma close brace
+  Formula alt=script capital L plus iota sub minus end sub sigma
+  Formula alt=open brace dash comma dot dot dot comma dash close brace
+H2: 7 Wedges
+P: Forms with the wedge product ∧ and the differential d: P(x1 ∧ · · · ∧ xj+k) = xσ(1) ∧ · · · ∧ xσ(j+k).
+  Formula alt=wedge
+  Formula alt=d
+  Formula alt=capital P open paren x sub 1 wedge dot dot dot wedge x sub j plus k end sub close paren equals x sub sigma open paren 1 close paren end sub wedge dot dot dot wedge x sub sigma open paren j plus k close paren end sub
+H2: 8 Atoms
+P: The states f3Σ+ u4pσ and X1Σ+ g, the isotopes 3Li6, 3Li7 and 9F19, and Bjdk + 1 2.
+  Formula alt=f superscript 3 capital sigma sub u superscript plus 4 p sigma
+  Formula alt=capital X superscript 1 capital sigma sub g superscript plus
+  Formula alt=presubscript 3 Li superscript 6
+  Formula alt=presubscript 3 Li superscript 7
+  Formula alt=presubscript 9 capital F superscript 19
+  Formula alt=capital B superscript j end superscript d superscript k end superscript plus the fraction 1 over 2 end fraction
+H2: 9 Names in NM2I
+P: The NM2I of a paper is written NM2I, an area is 5 m2, and the 5th is a day. CO2 is a gas. Its R2 is 0.9.
+  Formula alt=superscript 2
+  Formula alt=superscript 2

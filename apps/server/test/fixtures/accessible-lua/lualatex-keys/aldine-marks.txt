@@ -1,5 +1,42 @@
 aldine-marks 1
 N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/frontendlayer/tikz.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/basiclayer/pgf.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgfrcs.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfrcs.code.tex
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/basiclayer/pgfcore.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/luatex.def
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/systemlayer/pgfsys.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsys.code.tex
+N 17 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsyssoftpath.code.tex
+N 18 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsysprotocol.code.tex
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/xcolor.sty
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 21 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 22 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcore.code.tex
+N 23 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/compatibility/pgfcomp-version-0-65.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/compatibility/pgfcomp-version-1-18.sty
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgffor.sty
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgfkeys.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfkeys.code.tex
+N 28 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/math/pgfmath.sty
+N 29 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmath.code.tex
+N 30 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgffor.code.tex
+N 31 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/frontendlayer/tikz/tikz.code.tex
+N 32 /usr/local/texlive/2026/texmf-dist/tex/latex/booktabs/booktabs.sty
+N 33 /usr/local/texlive/2026/texmf-dist/tex/latex/colortbl/colortbl.sty
+N 34 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/array.sty
+N 35 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 36 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 37 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 38 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
 E 1 V 0 1 7 16 0 document
 E 2 X 0 1 7 0 0 lang english
 E 3 Y 0 1 8 0 0 H2

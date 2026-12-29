@@ -25,7 +25,7 @@ const { each, block, leaf, piecesOf, textOf, wordsOf } = require(path.join(acces
 
 const papers = path.join(here, 'fixtures/accessible');
 const made = {};
-const write = (name) => tag({ pdf: fs.readFileSync(path.join(papers, name, 'main.pdf')), record: fs.readFileSync(path.join(papers, name, 'main.record')), dir: path.join(papers, name), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null });
+const write = (name) => tag({ pdf: fs.readFileSync(path.join(papers, name, 'main.pdf')), record: fs.readFileSync(path.join(papers, name, 'main.record')), dir: path.join(papers, name), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null, told: 'en' });
 for (const name of fs.readdirSync(papers).filter((d) => fs.existsSync(path.join(papers, d, 'main.record')))) {
   // the meant-… papers have on purpose what looks like a fault: notes beside the text, columns side by side, verse, code, words said twice
   write(name);

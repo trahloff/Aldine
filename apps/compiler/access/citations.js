@@ -14,13 +14,20 @@ const isQuantity = (words) => QUANTITY.test(words.trimEnd().replace(/[.,;:)\]]+$
 const CITED = /\\(?:text|online|super|full|auto|paren|foot)?cite[a-zA-Z]*\*?\s*(?:\[[^\]]*\]\s*)*\{[^{}]*\}?$/;
 
 const isOfSource = (x) => x.role === 'Link' && x.links?.some((l) => /^\(?cite\./.test(l.target || ''));
-/** Whether `p` stands higher than `before`, and is smaller. */
-const isRaised = (p, before) => !!before && p.stream === before.stream && p.size < 0.88 * before.size && p.y > before.y + 0.15 * before.size;
+/** Whether `p` stands higher than `before`, and is smaller; $^{#1}$ of a style raises its number as large as the words. */
+const isRaised = (p, before) => !!before && p.stream === before.stream && ((p.size < 0.88 * before.size && p.y > before.y + 0.15 * before.size) || (p.size < 1.01 * before.size && p.y > before.y + 0.25 * before.size && p.y < before.y + before.size));
 
 /** Whether the source has a \cite right before the place of `p`; TeX may have read on to the next line for it. */
 function isTyped(p, source) {
   const lines = source.lines(p.file) || [];
   let { line } = p;
+  // LuaTeX tells the line alone, where the paragraph began or its last formula: a \cite there or further on, and nothing raised by hand
+  if (!(p.place % 1048576)) {
+    const end = lines.findIndex((text, i) => i > line && !(text || '').trim());
+    // in a row of a table it is typed there, and the marks of a table's notes are raised too
+    const rest = /(?<!\\)&/.test(lines[line] || '') ? lines[line] : lines.slice(line, end < 0 ? undefined : end).join('\n');
+    return /\\[a-z]*cite[a-zA-Z]*\*?\s*[[{]/.test(rest) && !/\\(?:textsuperscript|tnote|tablefootnotemark|footnotemark)(?![A-Za-z])/.test(rest);
+  }
   // a place is the line and the column in one number (record.js)
   let typed = (lines[line] || '').slice(0, p.place % 1048576);
   if (/^\s*(?:\\(?:par|end|begin|bibliography)\b.*)?$/.test(typed)) typed = lines[--line] || '';
@@ -87,4 +94,4 @@ function nameCitations(doc, source) {
   visit(doc);
 }
 
-module.exports = { nameCitations };
+module.exports = { isCite: isTyped, nameCitations };

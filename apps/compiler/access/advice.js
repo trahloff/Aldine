@@ -21,7 +21,7 @@ const MARKS = [
 /** Without one of these a sentence only names the look of something. */
 const MEANING = /\bin (?:bold|italics|kursiv|fett)|\b(?:best|better|worse|worst|second|top|high(?:est|er)|low(?:est|er)|larg(?:est|er)|small(?:est|er)|winn(?:er|ing)|runner-up|significan\p{L}*|improve\p{L}*|indicat\p{L}*|denot\p{L}*|mark(?:s|ed)?|highlight\p{L}*|represent\p{L}*|means?|ours?|bester?|beste[ns]?|zweit\p{L}*|höchst\p{L}*|niedrigst\p{L}*|besser\p{L}*|schlechter\p{L}*|signifikan\p{L}*|kennzeichne\p{L}*|markier\p{L}*|hervorgehoben\p{L}*|bedeute[nt])\b/iu;
 /** "Bold entries pass the test": what is said of the numbers in a look is the meaning of the look. */
-const OF_NUMBERS = /\b(?:bold(?:face|faced|ed)?|italic(?:i[sz]ed)?|underlined|shaded|colou?red)\s+(?:cells?|entries|numbers?|values?|figures?|rows?|columns?|results?|scores?)\b/iu;
+const OF_NUMBERS = new RegExp(`\\b(?:bold(?:face|faced|ed)?|italic(?:i[sz]ed)?|underlined|shaded|colou?red|${COLOURS})\\s+(?:cells?|entries|numbers?|values?|figures?|rows?|columns?|results?|scores?)\\b`, 'iu');
 const BEST = /\b(?:best|top|winn(?:er|ing)|beste[nrs]?)\b/iu;
 
 /** The marks that sentences of a caption give a meaning to. */

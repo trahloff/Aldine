@@ -83,7 +83,11 @@ check(/<h2[^>]*>Part I Water/.test(pageOf(madeOf('book'))), 'the parts of a book
   const formulas = pageOf(madeOf('formulas'));
   check(/<math display="block" alttext="/.test(formulas) && /<span class="no">\(\d/.test(formulas), 'formulas with their words, the number beside them');
   const german = pageOf(madeOf('german'));
-  check(/<html lang="de-DE">/.test(german) && /<summary id="contents" lang="en">|class="skip" href="#text" lang="en"/.test(german), 'the language of the paper, and of our own words');
+  check(/<html lang="de-DE">/.test(german) && /class="skip" href="#text">Zum Text springen</.test(german) && !/ lang="en"/.test(german), 'the language of the paper, and of our own words');
+  const told = pageOf(madeOf('told-in-german'));
+  check(/<p lang="en-US">In this paper[^]*?alttext="n is less than or equal to 40"/.test(told) && told.includes('alttext="a Index i j Ende Index"') && !/<math[^>]* lang="en/.test(told), 'formulas are told in the language of their passage');
+  const russian = pageOf(madeOf('signs-in-russian'));
+  check(/class="skip" href="#text" lang="en">Skip to the text</.test(russian) && /<math[^>]* lang="en-US"[^>]* alttext="alpha composed with beta/.test(russian), 'a language without a table: our words are English, and say so');
   const figures = madeOf('figures');
   const list = [];
   const walk = (x) => { if (x.role === 'Figure') list.push(x); for (const k of x.kids || []) walk(k); };

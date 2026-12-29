@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{amsmath}
+\pagestyle{empty}
+\begin{document}
+Given the samples $\tilde\Lambda^{(s)}$ and $\tilde\Sigma^{(s)}$ of the loaves, the mean is
+\[ E[\eta] = \frac{1}{N}\sum_{s=1}^{N}\big(\tilde\Lambda^{(s)\top}\tilde\Sigma^{(s)-1}\tilde\Lambda^{(s)}+I\big)^{-1}\tilde\Sigma^{(s)-1}y. \]
+Each layer has two mills,
+\begin{align*}
+ c^l_W &= \text{Conv}^{1}_{H}(\text{Conv}^{1}_{W}(c^{l-1})),\\
+ c^l_H &= \text{Conv}^{2}_{W}(\text{Conv}^{2}_{H}(c^{l-1})).
+\end{align*}
+The angle of the wheel is the inverse of the sine, $\omega=\sin^{-1}(x/2)$.
+\end{document}

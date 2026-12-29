@@ -1,0 +1,17 @@
+\documentclass{article}
+% A style with a \@sect of its own that sets each level as it knows and leaves
+% the style argument alone: its headings were ordinary paragraphs
+\makeatletter
+\def\@sect#1#2#3#4#5#6[#7]#8{\refstepcounter{#1}\edef\@svsec{\csname the#1\endcsname.\hskip 0.6em}%
+  \begingroup \ifnum #2=1\bf\centering{\interlinepenalty\@M\@svsec\uppercase{#8}\par}\else\it\noindent{\interlinepenalty\@M\@svsec #8\par}\fi\endgroup
+  \csname #1mark\endcsname{#7}\@tempskipa #5\relax\@xsect{\@tempskipa}}
+\makeatother
+\begin{document}
+\title{Hay}\author{Bea Moor}\maketitle
+\section{Loads}\label{l}
+Dry hay lasts.
+\subsection{Dry loads}
+Straw does too.
+\section*{Thanks}
+To Ada.
+\end{document}

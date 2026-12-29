@@ -1,10 +1,110 @@
 aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/acmart/acmart.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/xkeyval/xkeyval.sty
+N 4 /usr/local/texlive/2026/texmf-dist/tex/generic/xstring/xstring.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/amscls/amsart.cls
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/umsa.fd
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/amsfonts.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/microtype/microtype.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/microtype/microtype-luatex.def
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/microtype/microtype.cfg
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/booktabs/booktabs.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/refcount/refcount.sty
+N 19 /usr/local/texlive/2026/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
+N 20 /usr/local/texlive/2026/texmf-dist/tex/generic/infwarerr/infwarerr.sty
+N 21 /usr/local/texlive/2026/texmf-dist/tex/latex/totpages/totpages.sty
+N 22 /usr/local/texlive/2026/texmf-dist/tex/latex/everyshi/everyshi.sty
+N 23 /usr/local/texlive/2026/texmf-dist/tex/latex/environ/environ.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/latex/trimspaces/trimspaces.sty
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/natbib/natbib.sty
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hyperref.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+N 28 /usr/local/texlive/2026/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+N 29 /usr/local/texlive/2026/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+N 30 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+N 31 /usr/local/texlive/2026/texmf-dist/tex/latex/hycolor/hycolor.sty
+N 32 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/nameref.sty
+N 33 /usr/local/texlive/2026/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+N 34 /usr/local/texlive/2026/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+N 35 /usr/local/texlive/2026/texmf-dist/tex/generic/stringenc/stringenc.sty
+N 36 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/pd1enc.def
+N 37 /usr/local/texlive/2026/texmf-dist/tex/generic/intcalc/intcalc.sty
+N 38 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/puenc.def
+N 39 /usr/local/texlive/2026/texmf-dist/tex/latex/url/url.sty
+N 40 /usr/local/texlive/2026/texmf-dist/tex/generic/bitset/bitset.sty
+N 41 /usr/local/texlive/2026/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty
+N 42 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hluatex.def
+N 43 /usr/local/texlive/2026/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+N 44 /usr/local/texlive/2026/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
+N 45 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperxmp/hyperxmp.sty
+N 46 /usr/local/texlive/2026/texmf-dist/tex/latex/ifmtarg/ifmtarg.sty
+N 47 /usr/local/texlive/2026/texmf-dist/tex/latex/base/ifthen.sty
+N 48 /usr/local/texlive/2026/texmf-dist/tex/lualatex/luacode/luacode.sty
+N 49 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/ifluatex.sty
+N 50 /usr/local/texlive/2026/texmf-dist/tex/luatex/luatexbase/luatexbase.sty
+N 51 /usr/local/texlive/2026/texmf-dist/tex/luatex/ctablestack/ctablestack.sty
+N 52 /usr/local/texlive/2026/texmf-dist/tex/latex/oberdiek/ifdraft.sty
+N 53 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 54 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 55 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 56 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 57 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/luatex.def
+N 58 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/xcolor.sty
+N 59 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 60 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 61 /usr/local/texlive/2026/texmf-dist/tex/latex/geometry/geometry.sty
+N 62 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/ifvtex.sty
+N 63 /usr/local/texlive/2026/texmf-dist/tex/latex/ncctools/manyfoot.sty
+N 64 /usr/local/texlive/2026/texmf-dist/tex/latex/ncctools/nccfoots.sty
+N 65 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/amssymb.sty
+N 66 /usr/local/texlive/2026/texmf-dist/tex/latex/unicode-math/unicode-math.sty
+N 67 /usr/local/texlive/2026/texmf-dist/tex/latex/l3kernel/expl3.sty
+N 68 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 69 /usr/local/texlive/2026/texmf-dist/tex/latex/unicode-math/unicode-math-luatex.sty
+N 70 /usr/local/texlive/2026/texmf-dist/tex/latex/l3packages/xparse/xparse.sty
+N 71 /usr/local/texlive/2026/texmf-dist/tex/latex/l3packages/l3keys2e/l3keys2e.sty
+N 72 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.sty
+N 73 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec-luatex.sty
+N 74 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fontenc.sty
+N 75 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.cfg
+N 76 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fix-cm.sty
+N 77 /usr/local/texlive/2026/texmf-dist/tex/latex/base/ts1enc.def
+N 78 /usr/local/texlive/2026/texmf-dist/tex/lualatex/lualatex-math/lualatex-math.sty
+N 79 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/umsb.fd
+N 80 /usr/local/texlive/2026/texmf-dist/tex/latex/libertine/libertine.sty
+N 81 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/ifxetex.sty
+N 82 /usr/local/texlive/2026/texmf-dist/tex/latex/base/textcomp.sty
+N 83 /usr/local/texlive/2026/texmf-dist/tex/latex/libertine/LinLibertine_R.tex
+N 84 /usr/local/texlive/2026/texmf-dist/tex/latex/libertine/LinBiolinum_R.tex
+N 85 /usr/local/texlive/2026/texmf-dist/tex/latex/libertine/LinBiolinum_K.tex
+N 86 /usr/local/texlive/2026/texmf-dist/tex/latex/libertine/LinLibertine_I.tex
+N 87 /usr/local/texlive/2026/texmf-dist/tex/latex/libertine/LKey.tex
+N 88 /usr/local/texlive/2026/texmf-dist/tex/latex/psnfss/pifont.sty
+N 89 /usr/local/texlive/2026/texmf-dist/tex/latex/psnfss/upzd.fd
+N 90 /usr/local/texlive/2026/texmf-dist/tex/latex/psnfss/upsy.fd
+N 91 /usr/local/texlive/2026/texmf-dist/tex/latex/caption/caption.sty
+N 92 /usr/local/texlive/2026/texmf-dist/tex/latex/caption/caption3.sty
+N 93 /usr/local/texlive/2026/texmf-dist/tex/latex/caption/caption-ams-smf.sto
+N 94 /usr/local/texlive/2026/texmf-dist/tex/latex/float/float.sty
+N 95 /usr/local/texlive/2026/texmf-dist/tex/latex/comment/comment.sty
+N 96 /usr/local/texlive/2026/texmf-dist/tex/latex/fancyhdr/fancyhdr.sty
+N 97 /usr/local/texlive/2026/texmf-dist/tex/latex/preprint/balance.sty
 F 92 LibertinusMath-Regular
 U 92 49 1
-N 1 ./main.tex
 E 1 M 0 1 5 0 1 
 E 2 m 0 1 5 0 1 
 T 1 [{"t":"ord","s":0,"n":{"m":[]},"u":{"c":49,"f":92},"b":null}]
+N 98 /tmp/tmp.uXiccdO99B/out/main.out
+N 99 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 100 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 101 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
 E 3 V 0 1 5 16 0 document
 E 4 X 0 1 5 0 0 lang english
 E 5 X 0 1 9 0 0 T
@@ -33,6 +133,8 @@ E 27 p 0 1 10 0 1
 E 28 y 0 1 10 0 0 
 E 29 P 0 1 11 0 1 
 E 30 V 0 1 12 14 1 align*
+N 102 /usr/local/texlive/2026/texmf-dist/tex/latex/microtype/mt-msa.cfg
+N 103 /usr/local/texlive/2026/texmf-dist/tex/latex/microtype/mt-msb.cfg
 E 31 D 0 1 12 0 1 
 E 32 M 0 1 16 0 7 
 F 113 LinBiolinumO
@@ -161,6 +263,8 @@ E 103 m 0 1 23 0 1
 E 104 p 0 1 24 0 1 
 E 105 - 0 1 24 0 2 
 E 106 O 0 1 24 0 1 
+N 104 /usr/local/texlive/2026/texmf-dist/tex/generic/stringenc/se-pdfdoc.def
+N 105 /usr/local/texlive/2026/texmf-dist/tex/generic/stringenc/se-utf32be.def
 B 1
 s 106 0
 s 106 0

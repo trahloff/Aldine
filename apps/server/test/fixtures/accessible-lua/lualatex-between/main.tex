@@ -1,0 +1,23 @@
+\documentclass{article}
+\usepackage{amsmath,threeparttable,booktabs}
+% Words before the first line of an alignment stood in its first cell, and a word
+% typed behind \item in the notes of a table was taken for the label of the item
+\begin{document}
+\section{Loads}
+The two carts have
+\begin{align*}
+\intertext{Dry loads:}
+RSD&=0.183~({\rm mm})\\
+R&=0.913\\
+\intertext{Wet loads:}
+w(0)&=0.3
+\end{align*}
+\begin{table}[h]
+\begin{threeparttable}\caption{Loads}
+\begin{tabular}{ll}\toprule Dry & 3\\ Wet & 4\\ \bottomrule\end{tabular}
+\begin{tablenotes}
+\item Note: Loads of one day in parentheses.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+\end{document}

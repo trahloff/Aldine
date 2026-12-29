@@ -136,8 +136,11 @@ unknown. Pages count from 1.
   words are clearly of one language; `default` when neither tells: English,
   with a note unless the words are English.
   A paragraph of 25 words or more that are clearly of another language, such as
-  an abstract, says so itself, and so does a formula: the words of formulas are
-  English in every document (`counts.formulas` tells whether it has any).
+  an abstract, says so itself. The words of formulas and drawings are those of
+  the passage around them in German, French, Spanish, Portuguese and Italian
+  (`tongue.js`, with a table for each), and English in every other language. A
+  formula with one word that has no translation is English as a whole, and marked
+  so (`counts.formulas` tells whether there are any formulas).
 - `figures`: the figures **without** a description, one entry per picture. The
   author adds it to the source: `\includegraphics[alt={…}]{…}`, with LaTeX's
   escapes (`\%`, `\&`, `\textbackslash{}` …), which are turned back. One picture of several under one caption has `part` of
@@ -167,8 +170,11 @@ unknown. Pages count from 1.
   (`drawings.js`): up to 20 different labels, of more only how many. A node is
   one label, with all its lines. The axes of pgfplots have their names, title
   and legend as the author typed them, and from which number to which each
-  goes; other numbers in a row or below each other are counted. A sign alone in
-  a node is told by its look ("cross"). Nothing is said of what is shown.
+  goes (`plots.js`); other numbers in a row or below each other are counted. A
+  tree typed with forest, tikz-qtree or the `child` of TikZ says what is under
+  what (`trees.js`), one of single nodes and lines does not, nor a mindmap, one
+  that does not hang from the top down, or one with arrows of its own. A sign alone in a
+  node is told by its look ("cross"). Nothing is said of what is shown.
 - `tikzpicture` and `circuitikz` take the same among their options, as
   `alt={…}` or, for PGF without LaTeX's tagging, `alt/.try={…}`.
 - Any picture without such a key can have its description in a comment above
@@ -303,7 +309,10 @@ tag.js ──> elements ──> tags in the PDF
   the end with a link back from each; references with links to where they are
   cited; a contents list and a skip link; `lang` on the page and on passages
   in another language, from babel's and polyglossia's commands in the source,
-  else from the script. What Aldine adds itself is English and marked so.
+  else from the script. The page's own headings and labels, and the
+  names of links in the PDF, are in the paper's language where `tongue.js` has
+  it, else English and, on the page, marked so. So are formulas and drawings, in
+  the language of their passage.
 - Formulas are MathML with the words of the PDF's description beside it.
 - A figure drawn with lines and text is an SVG, made here from drawing
   operators alone: paths, plain colours, clips. Anything else (a photograph, a
@@ -458,6 +467,10 @@ the document believe it runs in XeTeX, and `align.js` finds each character of
 the PDF in the run; when fewer than 99.5 of 100 letters are found (97 where no more than 10 are missing) it refuses, for either
 engine.
 `record.js` then writes the record above.
+
+LuaTeX tells lines and no columns. `columns.js` finds those of formulas: where a
+line has as many typed as TeX has made of it, and their letters agree, each gets
+the column pdfTeX would tell.
 
 ## What the writer never does
 

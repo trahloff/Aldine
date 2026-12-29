@@ -1,0 +1,27 @@
+H1: Mills in Three Houses
+P: Ann Miller and Ben Stone
+P: Department of Mills, River School, Oldtown 1000, Nowhere
+P: Laboratory of Wheels & Stones (River School), Ministry of Wind, Oldtown 1000, Nowhere
+  Formula alt=&
+P: House for Sails, River School, Oldtown 1000, Nowhere
+P: Cora Wheel
+P: School of Fields Newtown, Elsewhere
+P: Three houses have a mill.
+H2: I. SQUARES
+P: The maps are isomorphisms: A B C D χ ≀ χ ≀
+  Formula alt=a diagram of 2 rows; row 1: capital A, capital B; row 2: capital C, capital D; hooked arrow from capital A to capital B; arrow from capital A to capital C, labelled chi and tilde; arrow from capital B to capital D, labelled chi and tilde; hooked arrow from capital C to capital D; end diagram
+Sect
+  Caption: TABLE I. The mills. Red rows are those by the river. All others stand on a hill.
+  Table
+    TR
+      TH: Mill
+      TH: Height
+    TR
+      TH: Old
+      TD: 5
+    TR
+      TH: New
+      TD: 10
+    TR
+      TH: Low
+      TD: 3

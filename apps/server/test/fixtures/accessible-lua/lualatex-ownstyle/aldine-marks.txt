@@ -1,0 +1,284 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 9 ./barn.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/algorithm2e/algorithm2e.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/base/ifthen.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/ifoddpage/ifoddpage.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/xspace.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/relsize/relsize.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+E 1 V 0 1 5 16 0 document
+E 2 X 0 1 5 0 0 lang english
+E 3 Y 0 1 6 0 0 H2
+E 4 P 0 1 6 0 1 
+E 5 p 0 1 6 0 1 
+E 6 y 0 1 6 0 0 
+E 7 P 0 1 7 0 1 
+E 8 V 0 1 8 17 1 algorithm
+E 9 V 0 1 8 0 1 algocf@algorithm
+E 10 V 0 1 8 0 1 algocf
+E 11 V 0 1 8 0 3 lrbox
+E 12 v 0 1 8 0 3 
+E 13 Y 0 1 9 0 7 K
+E 14 P 0 1 9 0 10 
+E 15 p 0 1 9 0 10 
+E 16 y 0 1 9 0 7 
+E 17 P 0 1 10 0 8 
+E 18 M 0 1 10 0 9 
+F 22 cmmi10
+U 22 67 C
+T 18 [{"t":"ord","s":0,"n":{"c":67,"f":22,"k":1},"u":null,"b":null}]
+E 19 m 0 1 10 0 8 
+E 20 p 0 1 10 0 8 
+E 21 P 0 1 11 0 8 
+E 22 M 0 1 11 0 9 
+U 22 87 W
+T 22 [{"t":"ord","s":0,"n":{"c":87,"f":22,"k":1},"u":null,"b":null}]
+E 23 m 0 1 11 0 8 
+E 24 p 0 1 11 0 8 
+E 25 P 0 1 15 0 8 
+E 26 M 0 1 15 0 9 
+U 22 99 c
+F 25 cmsy10
+U 25 50 ∈
+T 26 [{"t":"ord","s":0,"n":{"c":99,"f":22,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":50,"f":25,"k":2},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":67,"f":22,"k":1},"u":null,"b":null}]
+E 27 m 0 1 15 0 8 
+E 28 p 0 1 15 0 8 
+E 29 P 0 1 15 0 11 
+E 30 M 0 1 15 0 12 
+U 25 32 ←
+F 19 cmr10
+U 19 43 +
+U 22 119 w
+U 19 40 (
+U 19 41 )
+T 30 [{"t":"ord","s":0,"n":{"c":87,"f":22,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":32,"f":25,"k":2},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":87,"f":22,"k":1},"u":null,"b":null},{"t":"bin","s":0,"n":{"c":43,"f":19,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":119,"f":22,"k":1},"u":null,"b":null},{"t":"open","s":0,"n":{"c":40,"f":19,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":99,"f":22,"k":1},"u":null,"b":null},{"t":"close","s":0,"n":{"c":41,"f":19,"k":0},"u":null,"b":null}]
+E 31 m 0 1 15 0 11 
+E 32 p 0 1 15 0 11 
+E 33 P 0 1 15 0 8 
+E 34 M 0 1 15 0 9 
+T 34 [{"t":"ord","s":0,"n":{"c":87,"f":22,"k":1},"u":null,"b":null}]
+E 35 m 0 1 15 0 8 
+E 36 p 0 1 15 0 8 
+E 37 v 0 1 16 0 1 
+E 38 v 0 1 16 0 1 
+E 39 v 0 1 16 0 1 
+E 40 p 0 1 17 0 1 
+E 41 O 0 1 17 0 1 
+B 1
+F 17 LMRoman12-Bold
+U 17 49 1
+l -1
+g 3 17 49 82 0
+s 3 0
+U 17 76 L
+g 4 17 76 71 0
+U 17 111 o
+g 4 17 111 81 0
+U 17 97 a
+g 4 17 97 28 0
+U 17 100 d
+g 4 17 100 47 0
+U 17 115 s
+g 4 17 115 98 0
+s 5 0
+s 4
+F 15 LMRoman10-Regular
+U 15 68 D
+g 7 15 68 46 0
+U 15 114 r
+g 7 15 114 96 0
+U 15 121 y
+g 7 15 121 118 0
+s 7 1
+U 15 104 h
+g 7 15 104 63 0
+U 15 97 a
+g 7 15 97 28 0
+g 7 15 121 118 0
+s 7 1
+U 15 108 l
+g 7 15 108 72 0
+g 7 15 97 28 0
+U 15 115 s
+g 7 15 115 98 0
+U 15 116 t
+g 7 15 116 105 0
+g 7 15 115 98 0
+U 15 46 .
+g 7 15 46 88 0
+s 7 1
+s 40 0
+r 36
+s 13 0
+F 18 LMRoman10-Bold
+U 18 65 A
+g 14 18 65 27 0
+U 18 108 l
+g 14 18 108 72 0
+U 18 103 g
+g 14 18 103 59 0
+U 18 111 o
+g 14 18 111 81 0
+U 18 114 r
+g 14 18 114 96 0
+U 18 105 i
+g 14 18 105 66 0
+U 18 116 t
+g 14 18 116 105 0
+U 18 104 h
+g 14 18 104 63 0
+U 18 109 m
+g 14 18 109 75 0
+s 14 1
+U 18 49 1
+g 14 18 49 82 0
+U 18 58 :
+g 14 18 58 44 0
+s 14 0
+U 15 87 W
+g 14 15 87 113 0
+U 15 101 e
+g 14 15 101 50 0
+U 15 105 i
+g 14 15 105 66 0
+U 15 103 g
+g 14 15 103 59 0
+g 14 15 104 63 0
+g 14 15 105 66 0
+U 15 110 n
+g 14 15 110 77 0
+g 14 15 103 59 0
+s 15 0
+s 14
+r 36
+s 12 0
+U 18 73 I
+g 16 18 73 65 0
+U 18 110 n
+g 16 18 110 77 0
+U 18 112 p
+g 16 18 112 84 0
+U 18 117 u
+g 16 18 117 109 0
+g 16 18 116 105 0
+g 16 18 58 44 0
+s 16 1
+U 15 67 C
+g 17 15 67 42 0
+g 17 15 97 28 0
+g 17 15 114 96 0
+g 17 15 116 105 0
+g 17 15 115 98 0
+s 17 1
+g 18 22 67 67 0
+g 19 15 46 88 0
+s 20 0
+s 20 0
+s 19
+U 18 79 O
+g 20 18 79 80 0
+g 20 18 117 109 0
+g 20 18 116 105 0
+g 20 18 112 84 0
+g 20 18 117 109 0
+g 20 18 116 105 0
+g 20 18 58 44 0
+s 20 1
+g 21 15 87 113 0
+g 21 15 101 50 0
+g 21 15 105 66 0
+g 21 15 103 59 0
+g 21 15 104 63 0
+g 21 15 116 105 0
+s 21 1
+g 22 22 87 87 0
+g 23 15 46 88 0
+s 24 0
+s 24 0
+s 23
+F 31 LMRoman7-Bold
+U 31 49 1
+g 25 31 49 82 0
+U 18 102 f
+g 25 18 102 55 0
+g 25 18 111 81 0
+g 25 18 114 96 0
+U 18 101 e
+g 25 18 101 50 0
+U 18 97 a
+g 25 18 97 28 0
+U 18 99 c
+g 25 18 99 43 0
+g 25 18 104 63 0
+s 25 0
+F 32 LMRoman10-Italic
+U 32 99 c
+g 25 32 99 43 0
+U 32 97 a
+g 25 32 97 28 0
+U 32 114 r
+g 25 32 114 96 0
+U 32 116 t
+g 25 32 116 105 0
+s 25 1
+g 26 22 99 99 0
+s 26 0
+g 26 25 50 50 0
+s 26 0
+g 26 22 67 67 0
+s 27 0
+U 18 100 d
+g 27 18 100 47 0
+g 27 18 111 81 0
+s 28 0
+s 28 0
+s 27
+r 28
+U 31 50 2
+g 29 31 50 107 0
+g 30 22 87 87 0
+s 30 0
+g 30 25 32 32 0
+s 30 0
+g 30 22 87 87 0
+s 30 0
+g 30 19 43 43 0
+s 30 0
+g 30 22 119 119 0
+g 30 19 40 40 0
+g 30 22 99 99 0
+g 30 19 41 41 0
+U 15 59 ;
+g 31 15 59 99 0
+s 31 0
+s 31
+r 32
+U 31 51 3
+g 33 31 51 106 0
+g 33 18 114 96 0
+g 33 18 101 50 0
+g 33 18 116 105 0
+g 33 18 117 109 0
+g 33 18 114 96 0
+g 33 18 110 77 0
+s 33 1
+g 34 22 87 87 0
+g 35 15 59 99 0
+s 35 0
+s 35
+s 36 0
+r 36
+s 41 0
+U 15 49 1
+g 41 15 49 82 0
+s 41 0
+E 42 o 0 1 17 0 1 
+Z

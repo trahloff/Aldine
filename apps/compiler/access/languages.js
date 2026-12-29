@@ -125,6 +125,49 @@ function otherLanguage(text, own, of = '') {
   const isKnown = !!ownList || isInOtherLetters(own);
   return !ownShare && isKnown && (isTitle || (words.length > 19 && first.kinds > 3 && first.share > 0.14)) ? answer() : null;
 }
+/** More small words, for a title or a sentence that has few. */
+const MORE_WORDS = {
+  'en-US': 'a an on from at it its i my our their his was were has have had not but these those some all any between two three new using toward towards via into over under about without within which who what how when where why or can did does more most through during against both',
+  'de-DE': 'ein eines einer einem wie aus bei nach über unter zwischen oder durch gegen am zum zur als auch hat werden wurde sind für vom ihre seine neue zwei',
+  'fr-FR': 'de la à aux sous sans entre par avec son sa ses leur leurs ou où comme deux vers contre il ils elle nous sont ont été être plus même ces on or',
+  'es-ES': 'de la a al e o sobre entre su sus desde hasta sin más esta este estos son fue han ser también dos unos unas muy ya y',
+  'it-IT': 'la a da in al alla alle ai e i lo un su sul sulla dalla nella tra fra come più questo questa anche ha hanno due delle degli dello',
+  'pt-PT': 'de a e o se por mais sobre entre seu sua seus suas ao aos à às pelo pela num numa este esta são foi ser também dois duas sem até',
+  'nl-NL': 'in we of als bij door naar over uit tot om ook maar tussen zonder onder wordt werd hun haar deze dit er nog twee was had',
+  'pl-PL': 'w i z o po za przed między pod ich jego a u',
+  'cs-CZ': 'v k o od po za mezi pod jeho a i u s z do na',
+};
+const ALL_WORDS = LISTS.map(([tag, list]) => [tag, new Set([...list, ...(MORE_WORDS[tag] || '').split(' ')])]);
+const INITIAL = /(?<!\p{L})\p{Lu}\./gu;
+/** "Ann Oar y Ben Reed": the word between two names is of the paper, not of the title. */
+const BETWEEN_NAMES = /(?<=\p{Lu}[\p{L}.’'-]*[,.]?\s+)(?:y|e|et|und|and|en|i|a|och|og)(?=\s+\p{Lu})/gu;
+
+/**
+ * The language of a title or of a sentence of few words, else null: its small
+ * words that no other language has tell it, and none is of `own`. `needed`:
+ * how many kinds of them.
+ */
+function languageOfFew(text, own, needed = 3) {
+  const said = text.normalize('NFC');
+  const words = said.replace(BETWEEN_NAMES, ' ').replace(INITIAL, ' ').toLowerCase().match(/\p{L}+/gu) || [];
+  const isOwn = ([tag]) => tag.split('-')[0] === own.split('-')[0];
+  const ownList = ALL_WORDS.find(isOwn)?.[1];
+  if (words.length < 5 || (!ownList && !isInOtherLetters(own))) return null;
+  const found = ALL_WORDS.filter((x) => !isOwn(x)).map(([tag, list]) => { const hits = words.filter((w) => list.has(w) && !ALL_WORDS.some(([other, more]) => other !== tag && more.has(w))); return { tag, hits: hits.length, kinds: new Set(hits).size }; }).sort((a, b) => b.hits - a.hits);
+  const [first, second] = found;
+  const list = ALL_WORDS.find(([tag]) => tag === first.tag)[1];
+  if (first.kinds < needed || first.hits < words.length / 10 || first.hits <= 3 * second.hits || areNear(first.tag.split('-')[0], own.split('-')[0].toLowerCase())) return null;
+  return words.some((w) => ownList?.has(w) && !list.has(w)) || hasOthersLetters(said, first.tag) ? null : variantOf(first.tag, said);
+}
+/** Whether a text has small words of a language that `other` has not. */
+function hasWordsOf(text, tag, other) {
+  const [own, more] = [tag, other].map((t) => ALL_WORDS.find(([name]) => name.split('-')[0] === t.split('-')[0])?.[1]);
+  return !!own && (text.normalize('NFC').replace(INITIAL, ' ').toLowerCase().match(/\p{L}+/gu) || []).some((w) => own.has(w) && !more?.has(w));
+}
+
+/** What a language is called in English, by its tag. */
+const languageName = (tag) => (/^en\b/i.test(tag) ? 'English' : NAMES[tag] || Object.entries(NAMES).find(([name]) => name.slice(0, 2) === tag.slice(0, 2))?.[1] || `"${tag}"`);
+
 /** Whether the words of a language cannot be taken for those of one in Latin letters. */
 const isInOtherLetters = (tag) => /^(?:ru|uk|be|bg|mk|sr|el|zh|ja|ko|ar|fa|ur|he|hi|bn|ta|th|hy|ka)(?!\p{L})/iu.test(tag);
 
@@ -142,10 +185,17 @@ function languageByWords(text) {
   return standsOut ? { tag: variantOf(first.tag, text), name: NAMES[first.tag] } : { tag: null };
 }
 
+/** How many times as many small words a text has of one language as of another, both by their tags. */
+function outweighs(text, tag, other) {
+  const shares = sharesOf(text.toLowerCase().match(/\p{L}+/gu) || []);
+  const [one, two] = [tag, other].map((t) => shares.find((x) => x.tag.split('-')[0] === t.split('-')[0].toLowerCase())?.share || 0);
+  return one / Math.max(two, 1e-3);
+}
+
 /** Whether a text, also a short one, is English by its small words. */
 function isEnglish(text) {
   const [first, second] = sharesOf(text.toLowerCase().match(/\p{L}+/gu) || []);
   return first.tag === 'en-US' && first.share > 0.1 && first.share > 1.25 * second.share;
 }
 
-module.exports = { languageByLetters, languageOf, tagOf, languageByWords, otherLanguage, isEnglish };
+module.exports = { hasOthersLetters, areNear, outweighs, hasWordsOf, hasYear: (text) => YEAR.test(text), languageName, languageOfFew, languageByLetters, languageOf, tagOf, languageByWords, otherLanguage, isEnglish };

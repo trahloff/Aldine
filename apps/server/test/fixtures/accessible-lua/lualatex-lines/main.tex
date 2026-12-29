@@ -1,0 +1,30 @@
+\documentclass{article}
+\usepackage{multicol}
+% Lines the author ends by hand are paragraphs where each is for itself. LuaTeX
+% tells no column, and all of a paragraph had the line where it began
+\begin{document}
+\title{Hay}\author{Bea Moor}\maketitle
+\section{Loads}
+Dry hay lasts.
+
+Straw does too.
+\section{Helpers}
+\begin{multicols}{2}
+\raggedcolumns
+Ada Moor\\
+Bea Field\\
+Cid Barn\\
+Dan Hay\\
+Eve Rye\\
+\end{multicols}
+
+\noindent\fbox{\parbox{6cm}{%
+\textbf{Task:} Weigh the hay.\\[2pt]
+\textbf{Input:} 5 carts of hay, all of them full, and what stands behind them in the yard.\\[2pt]
+\textbf{Steps:} look,
+weigh, write.}}
+
+Dry carts are first.\\
+\\
+The wet ones come later.
+\end{document}

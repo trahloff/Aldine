@@ -1,0 +1,39 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[brazilian]{babel}
+\usepackage{amsmath,amssymb,tikz-cd}
+\usetikzlibrary{babel}
+\begin{document}
+\title{O jardim em fórmulas}
+\author{Uma jardineira}
+\maketitle
+\section*{Abstract}
+In this paper we count the leaves of a hedge, and we show that the number of leaves $n \leq 40$ does not depend on the wall.
+\section{A sebe}
+A sebe cresce junto ao muro, e a sua altura é $x^2 + y^3 = z^n$ com um número $a_{ij}$ para cada canteiro. Para cada ramo temos
+\[ \sum_{i=1}^{n} a_i \leq \int_0^\infty f(t) \, dt = \frac{a+b}{c}, \]
+e o número das folhas é menor que o dos ramos, se
+\[ f(x) = \begin{cases} 1 & \text{se } x > 0, \\ -\frac{1}{2} & \text{caso contrário} \end{cases} \]
+for verdade. Aqui $\binom{n+1}{k}$ é a escolha dos canteiros e $n_{\text{par}}$ é o que o jardim dá a cada par de dias.
+\section{O poço}
+A água do poço não sobe acima da borda, porque temos
+\[ \lim_{n \to \infty} x_n = \max_{x \in \mathbb{R}^n} \log \lVert x \rVert - 1{,}5, \]
+e o poço está no muro com a matriz
+\[ M = \begin{pmatrix} a & b \\ c & d \end{pmatrix} \]
+que já vimos. Escrevemos $X \sim \mathcal{N}(\mu, \sigma^2)$ para a chuva que cai sobre a sebe.
+\section{O caminho}
+O caminho vai da sebe ao poço. O diagrama mostra o caminho com os lugares das árvores:
+\[ \begin{tikzcd} A \arrow[r, "f"] \arrow[d, hook, dashed] & B \\ C & D \arrow[l, equal] \end{tikzcd} \]
+Temos $\forall \varepsilon > 0 \; \exists \delta > 0$, e $\sqrt{x^2+1} \neq \mathbf{v}^\top \mathbf{A} \mathbf{v}$ é verdade no caminho.
+\section{O desenho}
+O desenho mostra o que não há no jardim.
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\draw (0,0) rectangle (4,1); \node at (2,0.5) {par no jardim};
+\draw (5,0) rectangle (9,1); \node at (7,0.5) {o resto: $K$};
+\draw (0,-2) circle (0.4); \node at (3,-2) {sem casa};
+\end{tikzpicture}
+\caption{O que há no jardim e o que não há}
+\end{figure}
+\end{document}

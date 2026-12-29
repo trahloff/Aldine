@@ -70,8 +70,12 @@ const REASONS = {
   flips: /\bXOR\b|\bexclusive[- ]?or\b|\bbit-?wise\b|\bbits?\b|\bmodulo\s+(?:2|two)\b|\bmod[- ]2\b|\bparity\b|\bbinary\b|\bBoolean\b/i,
   multipliesTensors: /\btensors?\b|\bKronecker\b|\bmodules?\b|\bHilbert\s+spaces?\b|\b(?:vector|line)\s+bundles?\b|\bsheaf|\bsheaves\b|\brepresentations?\b|\bproduct\s+(?:measure|space|\u03c3-algebra|state|sigma)|\bouter\s+product|\bqubits?\b|\bquantum\b|\bmeasures?\b|\bHopf\b|\bmonoidal\b|\balgebras?\b|\bspins?\b|\bangular\s+moment(?:um|a)\b|\b(?:core|phonon)[- ](?:excit\w+|coupl\w+)/i,
   partitions: /\bpartitions?\s+(?:\S+\s+)?of\b|\bYoung\s+(?:diagrams?|tableaux?)\b/i,
+  partitionsOfNumbers: /\binteger\s+partitions?\b|\bpartitions?\s+of\s+(?:an?\s+|the\s+)?(?:positive\s+|natural\s+)?(?:integers?|numbers?)\b|\bYoung\s+(?:diagrams?|tableaux?)\b/i,
   derives: /\bsequents?\b|\b(?:un)?provab\w+|\bderivab\w+|\bentail\w*|\btyp(?:ing|eable)\b|\bjudge?ments?\b|\binference\s+rules?\b|\blogics?\b|\bproof\s+(?:systems?|theor\w+|calcul\w+)|\baxioms?\b|\bprovers?\b|[⊨⊬]/i,
   divides: /\b(?:divides|divisib\w+|divisors?|coprime)\b/i,
+  hasProductsOfGraphs: /\bCartesian\s+products?\b/i,
+  hasWaves: /d[’'´ʼ]\s?Alembert|\bwave\s+(?:operator|equation)|\bbox\s+operator/i,
+  isModal: /\bmodal\s+(?:logics?|operators?|formulas?|axioms?|depth|\S*\s?calculus)|\bmodalit(?:y|ies)\b|\bprovability\b|\bKripke\s+(?:frames?|models?)/i,
   hasVectors: /\bvector(?:s|ial|ed)?\b|\bvelocit|\bmomentum\b|\bmomenta\b|\bdisplacement|\bdirections?\b/i,
 };
 /** @param {string[]} texts what stands in the paper, block by block; `nears`: the words beside its ∼; `hasOwnTilde`: whether it writes X/∼ or [x]_∼; `joined`: see joinedWithOthers(); `isForeign`: whether it is in another language than English */
@@ -91,6 +95,8 @@ function reasonsIn(texts, nears = [], hasOwnTilde = false, isOfChance = false, j
 /** What stands on both sides of the sign at `i`, up to a comma, a relation or the bracket around it. */
 function sidesOf(kids, i) {
   const isEnd = (k) => k.type === 'mspace' || (k.type === 'mtext' && /\p{L}{2}|,/u.test(k.text)) || isSign(k, ',;:∶|∣=<>≤≥≠∼≃≈≅≡→⇒⇔∈');
+  // \texttt{AS} right beside the sign is a name
+  const isName = (k) => k.type === 'mtext' && /^\p{Lu}[\p{L}\p{N}-]*$/u.test(k.text);
   return [-1, 1].map((step) => {
     const part = [];
     let [depth, isInBars] = [0, false];
@@ -99,7 +105,7 @@ function sidesOf(kids, i) {
       if (/^[([{⟨]$/.test(sign)) depth += step; else if (/^[)\]}⟩]$/.test(sign)) depth -= step;
       // |T − T_c|^{−ν} right beside the sign is held by its bars
       const isBar = /^[|∣]$/.test(sign) && (isInBars || !part.length);
-      if (depth < 0 || (!depth && !isInBars && !isBar && isEnd(kids[k]))) break;
+      if (depth < 0 || (!depth && !isInBars && !isBar && isEnd(kids[k]) && !(!part.length && isName(kids[k])))) break;
       if (isBar) isInBars = !isInBars;
       if (step < 0) part.unshift(kids[k]); else part.push(kids[k]);
     }
@@ -111,6 +117,8 @@ const BESIDE = 16;
 const sidesBeside = (kids, i) => { const from = Math.max(0, i - BESIDE); return sidesOf(kids.slice(from, i + BESIDE), i - from); };
 /** 5, 10⁻³ eV and 0.3 G: an amount begins with its number. */
 const isAmount = (part) => { const [first] = part.filter((k) => !isSign(k, '−-+±(')); return stem(first)?.type === 'mn' && (part.length < 2 || /\.|^10$|\d\d/.test(stem(first).text) || !part.some((k) => stem(k)?.type === 'mi' && !stem(k).upright)); };
+/** ‖L‖ ≲ 1 and ≳ 1/2: up to a constant, and no amount of something. */
+const isBound = (part) => /^(?:1|\d\/\d)[.,]?$/.test(part.map((k) => (k.type === 'mfrac' ? `${wordsIn(k.top)}/${wordsIn(k.bottom)}` : wordsIn(k))).join(''));
 const isReckoned = (part) => part.some((k) => holds(k, (y) => /^(log|ln|exp)$/.test(y.text || '') || y.type === 'msqrt' || y.type === 'mfrac' || (!!highOf(y) && !highOf(y).mark && highOf(y).type !== 'mo')));
 /** 2^{−j}, and not 10^{−3}. */
 const isPowerOfLetters = (k) => k?.type === 'msup' && k.base?.type === 'mn' && holds(k.script, (y) => y.type === 'mi');
@@ -255,18 +263,42 @@ function relatesNothing(kids, i) {
   const before = kids.slice(Math.max(0, i - WIDEST), i);
   return before.filter((k) => isSign(k, '|∣')).length % 2 === 1 || before.some((k) => isSign(k, '≔⩴'));
 }
+/** Re, Pe and the other numbers of flows, which nothing is drawn from. */
+const isPureNumber = (x) => /^(?:Re|Pe|Pr|Ra|Nu|Ma|We|Sc|Gr|Ca|Bi|St|Fr|Ro|Ek|Da|Kn|De|Wi|Bo|Oh|Le|Sh)$/.test(plain(x));
+/** Re ∼ Pe ∼ 1: whether the ∼ at `i` is one of several up to a number. They say the same thing all along. */
+function isInChain(kids, i) {
+  const isEnd = (k) => k.type === 'mtext' || (k.type === 'mspace' && kids.length > WIDEST) || isSign(k, ',;=<>≤≥≪≫→⇒');
+  let [from, to] = [i, i];
+  while (to < kids.length - 1 && to - i < WIDEST && !isEnd(kids[to + 1])) to++;
+  // the end tells most rows apart, and a long one asks this for each of its signs
+  let end = to;
+  while (end > i && (kids[end].type === 'mspace' || isSign(kids[end], '.'))) end--;
+  if (stem(kids[end])?.type !== 'mn') return false;
+  while (from > 0 && i - from < WIDEST && !isEnd(kids[from - 1])) from--;
+  const row = kids.slice(from, to + 1);
+  const at = row.flatMap((k, n) => (unstruck(k) === '∼' ? [n] : []));
+  if (at.length < 2 || !at[0]) return false;
+  const last = row.slice(at.at(-1) + 1).filter((k) => k.type !== 'mspace' && !isSign(k, '.'));
+  return last.length === 1 && stem(last[0])?.type === 'mn' && row.slice(0, at[0]).some((k) => holds(k, (y) => y.type === 'mi'));
+}
 /** The words of ∼, which `said` is undecided about. */
 function wordOfTilde(kids, i, says, near) {
   const [before, after] = sidesOf(kids, i).map(withoutBrace);
+  // a law may end the sentence
+  const law = after.length > 1 && isSign(after.at(-1), '.') ? after.slice(0, -1) : after;
+  // Y, Ψ &∼ N(μ, σ²): what is before it stands in the cell before
+  if (!before.length && after.length && kids[i].isBehind && !says.hasOwnTilde && (isLaw(law) || isDensity(law) || (says.isOfChance && isNamedWithArguments(law)))) return 'is distributed as';
   if (!before.length || !after.length) return before.length || kids[i].isBehind ? 'tilde sign' : 'tilde';
-  if (isLaw(after) || isDensity(after)) return 'is distributed as';
+  if (isLaw(law) || isDensity(law)) return 'is distributed as';
   if ([...before, ...after].some((k) => isSign(k, '△▵▲∆'))) return 'is similar to';
   // meaning.js left it open: the paper speaks of chance, and what follows may be a law
   const mayBeLaw = /or similar/.test(kids[i].said || '');
-  if ((mayBeLaw || says.isOfChance) && !says.hasOwnTilde && isNamedWithArguments(after)) return 'is distributed as';
-  if (mayBeLaw && !says.hasOwnTilde && !areTwoPoints(before, after) && namesLaw(before, after)) return 'is distributed as';
+  if ((mayBeLaw || says.isOfChance) && !says.hasOwnTilde && isNamedWithArguments(law)) return 'is distributed as';
+  if (mayBeLaw && !says.hasOwnTilde && !areTwoPoints(before, after) && !(law.length === 1 && isPureNumber(law[0])) && namesLaw(before, after)) return 'is distributed as';
   /** Whether the two sides bear that word: nobody draws from n^{−2}, and nothing scales as a number. */
   const fits = (word) => (word === 'is distributed as' ? !isReckoned(after) && !areTwoPoints(before, after) : /^is (?:equivalent|conjugate) to$/.test(word) ? areOfOneKind(before, after) : word === 'scales as' ? !isOfObjects(before) && !isOfObjects(after) && !areTwoPoints(before, after) && !nameWithArguments(after) && kindOfValue(before, after) !== 'value' && after.some((k) => holds(k, (y) => y.type === 'mi')) : true);
+  // X ∼ ℙ_θ; ℙ¹ and ℙ^n are spaces
+  if (says.isOfChance && !says.hasOwnTilde && law.length === 1 && stem(law[0])?.text === 'ℙ' && (lowOf(law[0]) || !highOf(law[0]))) return 'is distributed as';
   const meant = meantBy(near, says.isForeign);
   if (meant && fits(meant)) return meant;
   // a relation of the paper's own, by which it makes X/∼
@@ -418,7 +450,9 @@ function weigh(tree, says, near = '') {
   const isMap = (k) => /^[fghFGHT\p{Script=Greek}]$/u.test(plain(k));
   // a rule of inference has a ⊢ above and below its line
   const isDerived = () => says('derives') || holds(tree, (y) => y.type === 'mfrac' && [y.top, y.bottom].every((z) => holds(z, (w) => isSign(w, '⊢'))));
+  const isBox = () => says('hasWaves') || says('isModal');
   const visit = (x, isScript = false) => {
+    if (/^m(sub|sup|subsup)$/.test(x.type)) for (const y of [x.base, lowOf(x), highOf(x)]) if (y && isSign(y, '□') && !y.said && isBox()) tell(y, 'box');
     // \dot w where w · x is told as well
     if (x.type === 'mover' && x.accent && /^[˙\u0307]$/.test(x.script?.text || '') && says.hasProducts) tell(x.script, 'with dot above');
     if (x.type === 'mover' && x.accent && /^[→⃗\u20d7⟶]$/.test(x.script?.text || '') && !says('hasVectors')) tell(x.script, 'with arrow above');
@@ -430,6 +464,8 @@ function weigh(tree, says, near = '') {
     if (/^m(sub|sup)$/.test(x.type) && unstruck(x.base) === '∼' && (isStruck(x.base) ? !x.base.said : /or similar|^is similar to$/.test(x.base.said || ''))) tell(x.base, says('isEquivalence') ? 'is equivalent to' : says('isSimilar') ? 'is similar to' : 'tilde sign');
     if (/^m(sub|sup|subsup)$/.test(x.type) && /^[≲≳]$/.test(unstruck(x.base)) && !x.base.said && says('boundsUpToConstant')) tell(x.base, unstruck(x.base) === '≲' ? 'is up to constants at most' : 'is up to constants at least');
     const kids = x.kids || [];
+    // the second cell of an alignment of one line is a group behind the first
+    kids.forEach((y, n) => { const [first] = n && y.type === 'mrow' && !y.fenced ? y.kids.filter((z) => z.type !== 'mspace' && !(z.type === 'mrow' && !z.kids.length)) : []; if (/^[≲≳]$/.test(first?.text || '')) first.isBehind = true; });
     // counted once for a row, however many signs ask
     let counted = null;
     const inRow = () => (counted ??= { bars: kids.filter((y) => /^[∥‖]$/.test(unstruck(stem(y)))).length, signs: kids.filter((y) => y.type !== 'mspace').length, hasLimit: kids.some((y) => /^lim(?:sup|inf)?$/.test(plain(y))), arrow: kids.findLastIndex((y) => isSign(y, '→⟶')) });
@@ -439,11 +475,16 @@ function weigh(tree, says, near = '') {
       if (sign === '!' && i && (!k.said || k.said === 'factorial') && wordOfBang(kids, i, says, () => (isCounted ??= hasFactorial(tree))) !== 'factorial') tell(k, 'exclamation mark');
       if (/^[≲≳]$/.test(sign) && !k.said && sidesBeside(kids, i)[1].some((y) => holds(y, isLetterLike)) && says('boundsUpToConstant')) tell(k, sign === '≲' ? 'is up to constants at most' : 'is up to constants at least');
       // T ≲ 5 K is about so much; of f ≲ g nobody knows
-      else if (/^[≲≳]$/.test(sign) && !k.said && i && kids[i + 1] && !sidesBeside(kids, i).some(isAmount)) tell(k, sign === '≲' ? 'is less than or similar to' : 'is greater than or similar to');
+      else if (/^[≲≳]$/.test(sign) && !k.said && (i || k.isBehind) && kids[i + 1] && !sidesBeside(kids, i).some((part) => isAmount(part) && !isBound(part))) tell(k, sign === '≲' ? 'is less than or similar to' : 'is greater than or similar to');
       // the advice of P/poly
       else if (sign === '/' && !k.said && /^q?poly$/.test(plain(kids[i + 1])) && kids[i + 2]?.text !== '(') tell(k, 'slash');
       if (RARE.test(sign)) { const word = !k.said && wordOfRare(sign, kids, i, says); if (word) tell(k, kids.length === 1 ? word.replace(/^is /, '') : word); return; }
       const [last, next] = [kids[i - 1], kids[i + 1]];
+      // \Box φ, the operator of waves or of what is necessary, and wherever it is named, "the operators ◇, □"; elsewhere a square is a square
+      if (sign === '□' && !k.said && (isBox() || (says('hasProductsOfGraphs') && next && isCapital(next) && isCapital(last || {})))) tell(k, 'box');
+      // the sign by itself, "where ⇒ denotes weak convergence"
+      if (/^[⇒⟹]$/.test(sign) && !k.said && kids.length === 1 && /\b(?:denotes?|means?|marks?|signifies|represents?|indicates?|stands?\s+for)\b/i.test(near) && !IMPLIES.test(near)) tell(k, 'double arrow');
+      if (sign === '∼' && !isStruck(k) && isInChain(kids, i)) { tell(k, says('isOrderOfMagnitude') ? 'is of the order of' : 'tilde sign'); return; }
       // a | ∼π: it relates nothing
       if (sign === '∼' && /^is (?:distributed as|similar to|equivalent to)/.test(k.said || '') && relatesNothing(kids, i)) { tell(k, 'tilde'); return; }
       // "is about 5" is said of numbers: not of 2^{−j}, nor where the paper defines a ∼ b
@@ -463,10 +504,10 @@ function weigh(tree, says, near = '') {
       else if (sign === '⊥' && (k.said === 'bottom' || (kids.length === 1 && !!k.said))) tell(k, says.hasTop || says('hasLeast') || (k.said === 'bottom' && kids.length > 1 && !isScript) || isSign(last, '⊢⊨⊃¬⇒←⟵') ? 'bottom' : isScript ? 'perp' : 'perpendicular sign');
       // tᶜ ∥ q − 1: tᶜ divides it and tᶜ⁺¹ does not
       else if (/^[∥‖]$/.test(sign) && (k.said === 'is parallel to' || (!k.said && (sign === '∥' || isStruck(k)))) && last && next && !isSign(last, '([{,=') && inRow().bars === 1) tell(k, says('divides') && stem(last)?.type === 'mi' && last.type === 'msup' && !says('isParallel') ? 'exactly divides' : says('isParallel') ? 'is parallel to' : says('runsInParallel') ? 'in parallel with' : 'parallel sign');
-      // λ ⊢ n
-      else if (sign === '⊢' && !k.said && last && /^(mi|mn|msub)$/.test(next?.type) && !isCapital(next) && says('partitions') && !isDerived()) tell(k, 'is a partition of');
+      // λ ⊢ n, also in a paper with an axiom where it speaks of integers
+      else if (sign === '⊢' && !k.said && last && /^(mi|mn|msub)$/.test(next?.type) && !isCapital(next) && says('partitions') && (!isDerived() || (says('partitionsOfNumbers') && /^[α-ω]$/u.test(plain(last))))) tell(k, 'is a partition of');
       // Γ ⊢ A is said of assumptions
-      else if (sign === '⊢' && !k.said && !/^[ΓΔ𝛤𝛥]$/u.test(plain(stem(last) || {})) && !isDerived()) tell(k, 'right tack');
+      else if (sign === '⊢' && !k.said && !/^[ΓΔ𝛤𝛥]$/u.test(plain(stem(last) || {})) && !isDerived()) tell(k, 'turnstile');
       else if (sign === '×' && !k.said && (last?.text === '∇' || (isVector(last) && isVector(next)))) tell(k, 'cross');
       // in the limit beside it, x → 0; elsewhere nobody knows whether two things are near or alike
       else if (sign === '≃' && (!k.said || k.said === 'is similar or equal to')) tell(k, APPROXIMATES.test(near) || sidesBeside(kids, i).every(isTensor) ? 'is approximately equal to' : LIMIT.test(near) || inRow().hasLimit || takesLimitBehind(kids, i, inRow().arrow) ? 'is asymptotically equal to' : sidesBeside(kids, i).some((part) => (part.some((k) => k.type === 'mn') || !!factorsOf(part)?.some(isConstant)) && !isOfSpaces(part)) || (says.nearsNumbers && !k.said) ? 'is approximately equal to' : 'tilde equals sign');
@@ -479,6 +520,6 @@ function weigh(tree, says, near = '') {
   return isTold;
 }
 /** The signs it looks at, as they stand in MathML. */
-const WEIGHED = /[∼≻≺⪰⪯≽≼⊢⊩⊕⊗×≃→⃗≁⊁⊀⋡⋠⊮≄≲≳≴≵∘⋆⊥∥‖∦!⇒⟹⋈⨝⊎⨄⨃⊍↠⇝≍⊸⨿∐⊴◁⊲◃˙\u0307]|poly/;
+const WEIGHED = /[□∼≻≺⪰⪯≽≼⊢⊩⊕⊗×≃→⃗≁⊁⊀⋡⋠⊮≄≲≳≴≵∘⋆⊥∥‖∦!⇒⟹⋈⨝⊎⨄⨃⊍↠⇝≍⊸⨿∐⊴◁⊲◃˙\u0307]|poly/;
 
 module.exports = { hasFactorial, IMPLIES, joinedWithOthers, reasonsIn, weigh, WEIGHED };

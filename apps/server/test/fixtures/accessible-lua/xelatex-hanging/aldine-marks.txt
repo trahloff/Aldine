@@ -1,5 +1,33 @@
 aldine-marks 1
 N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hyperref.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/generic/infwarerr/infwarerr.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/hycolor/hycolor.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/nameref.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/refcount/refcount.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/generic/stringenc/stringenc.sty
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/pd1enc.def
+N 20 /usr/local/texlive/2026/texmf-dist/tex/generic/intcalc/intcalc.sty
+N 21 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/puenc.def
+N 22 /usr/local/texlive/2026/texmf-dist/tex/latex/url/url.sty
+N 23 /usr/local/texlive/2026/texmf-dist/tex/generic/bitset/bitset.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hxetex.def
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
+N 28 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 29 /tmp/tmp.WY6x3o4far/out/main.out
 E 1 V 0 1 4 16 0 document
 E 2 X 0 1 4 0 0 lang english
 E 3 Y 0 1 5 0 0 H2
@@ -13,25 +41,25 @@ E 10 M 0 1 7 0 5
 T 10 [{"t":"style","s":0},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
 E 11 m 0 1 7 0 4 
 E 12 M 0 1 7 0 5 
-T 12 [{"t":"style","s":2},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+T 12 [{"t":"style","s":1},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
 E 13 m 0 1 7 0 4 
 E 14 M 0 1 7 0 5 
-T 14 [{"t":"style","s":4},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+T 14 [{"t":"style","s":2},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
 E 15 m 0 1 7 0 4 
 E 16 M 0 1 7 0 5 
-T 16 [{"t":"style","s":6},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+T 16 [{"t":"style","s":3},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
 E 17 m 0 1 7 0 4 
 E 18 M 0 1 9 0 5 
 T 18 [{"t":"style","s":0},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
 E 19 m 0 1 9 0 4 
 E 20 M 0 1 9 0 5 
-T 20 [{"t":"style","s":2},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+T 20 [{"t":"style","s":1},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
 E 21 m 0 1 9 0 4 
 E 22 M 0 1 9 0 5 
-T 22 [{"t":"style","s":4},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+T 22 [{"t":"style","s":2},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
 E 23 m 0 1 9 0 4 
 E 24 M 0 1 9 0 5 
-T 24 [{"t":"style","s":6},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+T 24 [{"t":"style","s":3},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
 E 25 m 0 1 9 0 4 
 E 26 Q 0 1 9 0 2 
 E 27 M 0 1 9 0 2 
@@ -57,12 +85,13 @@ U 21 66 B
 U 18 55 7
 T 31 [{"t":"ord","s":0,"n":{"c":120,"f":21,"k":1},"u":null,"b":{"m":[{"t":"ord","s":0,"n":{"c":66,"f":21,"k":1},"u":null,"b":{"c":55,"f":18,"k":0}}]}}]
 E 32 m 0 1 10 0 2 
-E 33 M 0 1 11 0 2 
+E 33 . 0 1 11 0 1 
+E 34 M 0 1 11 0 2 
 U 18 50 2
-T 33 [{"t":"ord","s":0,"n":{"c":120,"f":21,"k":1},"u":{"c":50,"f":18,"k":0},"b":null}]
-E 34 m 0 1 11 0 1 
-E 35 p 0 1 12 0 1 
-E 36 O 0 1 12 0 1 
+T 34 [{"t":"ord","s":0,"n":{"c":120,"f":21,"k":1},"u":{"c":50,"f":18,"k":0},"b":null}]
+E 35 m 0 1 11 0 1 
+E 36 p 0 1 12 0 1 
+E 37 O 0 1 12 0 1 
 B 1
 F 17 LMRoman12-Bold
 U 17 49 1
@@ -154,67 +183,67 @@ g 32 15 100 47 0
 g 32 15 46 88 0
 s 32 0
 s 32
-s 32 0
-g 32 15 49 82 0
-s 32 1
-g 32 15 105 66 0
-g 32 15 115 98 0
-s 32 1
-g 32 15 116 105 0
-g 32 15 104 63 0
-g 32 15 101 50 0
-s 32 1
-g 32 15 115 98 0
-g 32 15 101 50 0
+s 33 0
+g 33 15 49 82 0
+s 33 1
+g 33 15 105 66 0
+g 33 15 115 98 0
+s 33 1
+g 33 15 116 105 0
+g 33 15 104 63 0
+g 33 15 101 50 0
+s 33 1
+g 33 15 115 98 0
+g 33 15 101 50 0
 U 15 99 c
-g 32 15 99 43 0
-g 32 15 116 105 0
-g 32 15 105 66 0
-g 32 15 111 81 0
-g 32 15 110 77 0
+g 33 15 99 43 0
+g 33 15 116 105 0
+g 33 15 105 66 0
+g 33 15 111 81 0
+g 33 15 110 77 0
 U 15 44 ,
-g 32 15 44 45 0
-s 32 1
-g 32 15 97 28 0
-g 32 15 110 77 0
-g 32 15 100 47 0
-s 32 1
-g 32 15 105 66 0
-g 32 15 110 77 0
-s 32 1
-g 33 21 120 120 0
+g 33 15 44 45 0
+s 33 1
+g 33 15 97 28 0
+g 33 15 110 77 0
+g 33 15 100 47 0
+s 33 1
+g 33 15 105 66 0
+g 33 15 110 77 0
+s 33 1
+g 34 21 120 120 0
 F 19 cmr7
 U 19 50 2
-g 33 19 50 50 0
-s 34 1
-g 34 15 97 28 0
-g 34 15 110 77 0
-g 34 15 100 47 0
-s 34 1
+g 34 19 50 50 0
+s 35 1
+g 35 15 97 28 0
+g 35 15 110 77 0
+g 35 15 100 47 0
+s 35 1
 U 15 109 m
-g 34 15 109 75 0
-g 34 15 111 81 0
-g 34 15 114 96 0
-g 34 15 101 50 0
-s 34 1
-g 34 15 97 28 0
-g 34 15 114 96 0
-g 34 15 101 50 0
-s 34 1
-g 34 15 116 105 0
-g 34 15 104 63 0
-g 34 15 101 50 0
-s 34 1
-g 34 15 108 72 0
-g 34 15 111 81 0
-g 34 15 97 28 0
-g 34 15 100 47 0
-g 34 15 115 98 0
-g 34 15 46 88 0
-s 35 0
-s 34
+g 35 15 109 75 0
+g 35 15 111 81 0
+g 35 15 114 96 0
+g 35 15 101 50 0
+s 35 1
+g 35 15 97 28 0
+g 35 15 114 96 0
+g 35 15 101 50 0
+s 35 1
+g 35 15 116 105 0
+g 35 15 104 63 0
+g 35 15 101 50 0
+s 35 1
+g 35 15 108 72 0
+g 35 15 111 81 0
+g 35 15 97 28 0
+g 35 15 100 47 0
+g 35 15 115 98 0
+g 35 15 46 88 0
 s 36 0
-g 36 15 49 82 0
-s 36 0
-E 37 o 0 1 12 0 1 
+s 35
+s 37 0
+g 37 15 49 82 0
+s 37 0
+E 38 o 0 1 12 0 1 
 Z

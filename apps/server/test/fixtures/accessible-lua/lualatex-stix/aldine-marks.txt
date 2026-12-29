@@ -1,0 +1,200 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/stix.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/base/textcomp.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/t1stix.fd
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls1stix.fd
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls2stix.fd
+E 1 V 0 1 5 16 0 document
+E 2 X 0 1 5 0 0 lang english
+E 3 Y 0 1 6 0 0 H2
+E 4 P 0 1 6 0 1 
+E 5 p 0 1 6 0 1 
+E 6 y 0 1 6 0 0 
+E 7 P 0 1 7 0 1 
+E 8 V 0 1 8 13 1 table
+E 9 V 0 1 9 15 3 tabular
+E 10 P 0 1 9 0 4 
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls1stixscr.fd
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls2stixex.fd
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls1stixfrak.fd
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls1stixbb.fd
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls2stixcal.fd
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls1stixsf.fd
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/stix/ls2stixtt.fd
+E 11 - 0 1 9 0 6 
+E 12 s 0 1 10 0 9 
+E 13 c 0 1 11 0 9 
+E 14 r 0 1 11 0 8 
+E 15 M 0 1 11 0 10 
+F 43 stix-mathcal
+T 15 [{"t":"ord","s":0,"n":{"c":78,"f":43,"k":8},"u":null,"b":null}]
+E 16 m 0 1 11 0 9 
+E 17 c 0 1 11 0 9 
+E 18 c 0 1 12 0 9 
+E 19 r 0 1 12 0 8 
+E 20 M 0 1 12 0 10 
+T 20 [{"t":"ord","s":0,"n":{"c":76,"f":43,"k":8},"u":null,"b":null}]
+E 21 m 0 1 12 0 9 
+E 22 c 0 1 12 0 9 
+E 23 c 0 1 13 0 9 
+E 24 r 0 1 13 0 8 
+E 25 M 0 1 13 0 10 
+T 25 [{"t":"ord","s":0,"n":{"c":66,"f":43,"k":8},"u":null,"b":null}]
+E 26 m 0 1 13 0 9 
+E 27 c 0 1 13 0 9 
+E 28 c 0 1 14 0 9 
+E 29 r 0 1 14 0 8 
+E 30 - 0 1 14 0 6 
+E 31 v 0 1 14 0 4 
+E 32 p 0 1 15 0 4 
+E 33 v 0 1 15 0 1 
+E 34 p 0 1 16 0 1 
+E 35 O 0 1 16 0 1 
+B 1
+F 18 t1-stixgeneral-bold
+U 18 49 1
+l -1
+g 3 18 49 49 0
+s 3 0
+U 18 76 L
+g 4 18 76 76 0
+U 18 111 o
+g 4 18 111 111 0
+U 18 97 a
+g 4 18 97 97 0
+U 18 100 d
+g 4 18 100 100 0
+U 18 115 s
+g 4 18 115 115 0
+s 5 0
+s 4
+F 16 t1-stixgeneral
+U 16 68 D
+g 7 16 68 68 0
+U 16 114 r
+g 7 16 114 114 0
+U 16 121 y
+g 7 16 121 121 0
+s 7 1
+U 16 104 h
+g 7 16 104 104 0
+U 16 97 a
+g 7 16 97 97 0
+g 7 16 121 121 0
+s 7 1
+U 16 108 l
+g 7 16 108 108 0
+g 7 16 97 97 0
+U 16 115 s
+g 7 16 115 115 0
+U 16 116 t
+g 7 16 116 116 0
+g 7 16 115 115 0
+U 16 46 .
+g 7 16 46 46 0
+s 7 1
+s 34 0
+s 12 0
+s 12 0
+F 55 t1-stixgeneral-bold
+U 55 83 S
+g 12 55 83 83 0
+U 55 101 e
+g 12 55 101 101 0
+U 55 116 t
+g 12 55 116 116 0
+U 55 115 s
+g 12 55 115 115 0
+s 12 0
+s 12 0
+s 14 0
+s 14 0
+g 15 43 78 78 0
+s 16 0
+s 17 0
+s 17 0
+U 16 99 c
+g 17 16 99 99 0
+g 17 16 97 97 0
+g 17 16 114 114 0
+g 17 16 116 116 0
+g 17 16 115 115 0
+s 17 1
+U 16 105 i
+g 17 16 105 105 0
+U 16 110 n
+g 17 16 110 110 0
+s 17 1
+g 17 16 116 116 0
+g 17 16 104 104 0
+U 16 101 e
+g 17 16 101 101 0
+s 17 1
+g 17 16 28 28 0
+g 17 16 101 101 0
+g 17 16 108 108 0
+U 16 100 d
+g 17 16 100 100 0
+s 17 0
+s 17 0
+s 19 0
+s 19 0
+g 20 43 76 76 0
+s 21 0
+s 21 0
+s 22 0
+s 22 0
+g 22 16 108 108 0
+U 16 111 o
+g 22 16 111 111 0
+g 22 16 97 97 0
+g 22 16 100 100 0
+g 22 16 115 115 0
+s 22 1
+g 22 16 105 105 0
+g 22 16 110 110 0
+s 22 1
+g 22 16 116 116 0
+g 22 16 104 104 0
+g 22 16 101 101 0
+s 22 1
+g 22 16 28 28 0
+g 22 16 101 101 0
+g 22 16 108 108 0
+g 22 16 100 100 0
+s 22 0
+s 24 0
+s 24 0
+g 25 43 66 66 0
+s 26 0
+s 26 0
+s 27 0
+s 27 0
+g 27 16 99 99 0
+g 27 16 97 97 0
+g 27 16 114 114 0
+g 27 16 116 116 0
+g 27 16 115 115 0
+s 27 1
+U 16 119 w
+g 27 16 119 119 0
+g 27 16 105 105 0
+g 27 16 116 116 0
+g 27 16 104 104 0
+s 27 1
+g 27 16 104 104 0
+g 27 16 97 97 0
+g 27 16 121 121 0
+s 27 0
+s 27 0
+s 32 0
+s 35 0
+U 16 49 1
+g 35 16 49 49 0
+s 35 0
+E 36 o 0 1 16 0 1 
+Z

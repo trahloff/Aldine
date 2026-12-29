@@ -1,0 +1,30 @@
+\documentclass{article}
+\usepackage{amsmath,algorithm,algpseudocode}
+\newcommand{\rye}{1.77}
+% LuaTeX tells the line alone, and what is typed on it decides whether an item
+% begins with its label: a command with nothing in its braces was taken for the
+% bullet's words, \Require for "Require:" typed there, \texttt{dry hay} for the label
+\begin{document}
+\section{Loads}
+Loads give $m = 1+p$.
+\begin{itemize}
+    \item \textit{Rye:} $p = 0.77$ (dry) $\implies m = \rye{}$.
+    \item \textit{Barley:} $p = 0.60$ (wet) $\implies m = \rye{}$.
+\end{itemize}
+\begin{description}
+\item[Dry hay:] the barn \texttt{dry hay} with
+ every load.
+\item[Straw] is no hay.
+\end{description}
+\begin{algorithm}
+\caption{Weigh}
+\begin{algorithmic}[1]
+\Require
+
+$S$ carts of hay,
+
+$n$ sacks
+\State go
+\end{algorithmic}
+\end{algorithm}
+\end{document}

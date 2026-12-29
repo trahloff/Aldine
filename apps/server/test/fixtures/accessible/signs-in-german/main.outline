@@ -3,16 +3,16 @@ P: Eine Gärtnerin
 P: 14. November 2023
 H2: 1 Abbildungen
 P: Die Komposition zweier Abbildungen ist wieder eine Abbildung, und es gilt α◦β = γ. Der Raum ist die direkte Su
-  Formula lang=en-US alt=alpha composed with beta equals gamma
-  Formula lang=en-US alt=capital U direct sum capital W equals capital V
-  Formula lang=en-US alt=u tensor w
+  Formula alt=Alpha verknüpft mit Beta gleich Gamma
+  Formula alt=groß U direkte Summe groß W gleich groß V
+  Formula alt=u Tensor w
 H2: 2 Vektoren
 P: Der Vektor ⃗b ist orthogonal zum Vektor ⃗c, kurz b ⊥ c. Die Matrix A ist positiv definit, also A ≻ B.
-  Formula lang=en-US alt=b vector
-  Formula lang=en-US alt=c vector
-  Formula lang=en-US alt=b is perpendicular to c
-  Formula lang=en-US alt=capital A
-  Formula lang=en-US alt=capital A succeeds capital B
+  Formula alt=b Vektor
+  Formula alt=c Vektor
+  Formula alt=b senkrecht zu c
+  Formula alt=groß A
+  Formula alt=groß A liegt nach groß B
 H2: 3 Klassen
 P: Wir schreiben a ∼ b für die Äquivalenzrelation, die gleich hohe Bäume zusammenfasst.
-  Formula lang=en-US alt=a is equivalent to b
+  Formula alt=a äquivalent zu b

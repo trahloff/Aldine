@@ -1,0 +1,21 @@
+H1: A Paper with Badges
+Figure alt=badge: artifacts evaluated functional
+Link: 
+  Figure alt=badge: artifacts available
+Link: 
+  Figure alt=badge: mill.example
+P: Ann Miller
+P: Institute for Mills
+P: Nowhere
+Note: Conference’17, Washington, DC, USA 2023. ACM ISBN 978-x-xxxx-xxxx-x/YYYY/MM https://doi.org/10.1145/nnnnnnn.nn
+  P: Conference’17, Washington, DC, USA
+  P: 2023. ACM ISBN 978-x-xxxx-xxxx-x/YYYY/MM https://doi.org/10.1145/nnnnnnn.nnnnnnn
+    Link: https://doi.org/10.1145/nnnnnnn.nnnnnnn
+H2: Abstract
+P: Its mill runs.
+P: ACM Reference Format:
+P: Ann Miller. 2023. A Paper with Badges. In . ACM, New York, NY, USA, 1 page. https://doi.org/10.1145/nnnnnnn.nn
+  Link: 1
+  Link: https://doi.org/10.1145/nnnnnnn.nnnnnnn
+H2: 1 Introduction
+P: Mills turn.

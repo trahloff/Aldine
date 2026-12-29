@@ -1,0 +1,29 @@
+\documentclass{article}
+\usepackage{amsmath,graphicx,subcaption,booktabs}
+\title{Pictures in rows}\author{A. Miller}\date{}
+\begin{document}\maketitle
+\section{Rows}
+The mill has many pictures.
+\begin{figure}[h]
+\begin{minipage}[b]{.53\textwidth}\centering\includegraphics[width=3cm]{example-image-a}\end{minipage}\hfill
+\begin{minipage}[b]{.43\textwidth}\centering\includegraphics[width=3cm]{example-image-b}\end{minipage}
+
+\begin{minipage}[t]{.53\textwidth}\caption{The old mill by the river.}\end{minipage}\hfill
+\begin{minipage}[t]{.43\textwidth}\caption{The new mill on the hill.}\end{minipage}
+\end{figure}
+\begin{figure}[h]
+\begin{minipage}[t]{.5\textwidth}\vspace{0pt}\centering\includegraphics[width=4cm]{example-image-a}\end{minipage}\hfill
+\begin{minipage}[t]{.45\textwidth}\vspace{0pt}\centering
+\begin{minipage}[t]{\linewidth}\centering\includegraphics[width=2cm]{example-image-b}\caption{The wheel by itself.}\end{minipage}
+
+\begin{minipage}[b]{\linewidth}\centering\includegraphics[width=2cm]{example-image-c}\end{minipage}\end{minipage}
+
+\begin{minipage}[t]{.5\textwidth}\caption{The whole mill with its wheel.}\end{minipage}\hfill
+\begin{minipage}[t]{.45\textwidth}\caption{The stone by itself.}\end{minipage}
+\end{figure}
+\begin{figure}[h]
+\begin{subfigure}{.45\textwidth}\includegraphics[width=2cm]{example-image-a}\caption{Day}\end{subfigure}\hfill
+\begin{subfigure}{.45\textwidth}\includegraphics[width=2cm]{example-image-b}\caption{Night}\end{subfigure}
+\caption{Two parts of one.}
+\end{figure}
+\end{document}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage{amsmath,amscd,tikz-cd}
+\newcommand{\into}{\begin{tikzcd}[ampersand replacement=\&,cramped,sep=small]{}\arrow[r,tail]\&{}\end{tikzcd}}
+\newcommand{\onto}{\mathrel{\begin{tikzcd}[ampersand replacement=\&,cramped,column sep=1.2em]\phantom{}\ar[r,two heads] \& \phantom{}\end{tikzcd}}}
+\newcommand{\from}{\begin{tikzcd}[ampersand replacement=\&,cramped,sep=small]{}\&{}\arrow[l]\end{tikzcd}}
+% Several arrows of the author's own on one line, of which LuaTeX tells no more:
+% the first was told as the last one defined. And the last row of a CD was left out
+\begin{document}
+\section{Mills}
+A mill is a relation $R\into X\times X$, and $f\colon A\onto B$ and $C\from D$ turn.
+\[ \begin{CD} A @>f>> B \\ @VVgV @VVhV \\ C @>k>> D \end{CD} \]
+\end{document}

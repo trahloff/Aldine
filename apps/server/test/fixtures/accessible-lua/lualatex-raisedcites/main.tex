@@ -1,0 +1,22 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage[super]{natbib}
+% LuaTeX tells no column: that a raised number behind a unit or a letter is a
+% source is seen from the \cite further on in the paragraph
+\begin{document}
+\section{Loads}
+Dry carts weigh 5 kg\cite{moor}, and the wet ones
+are at $x$\cite{field} in the
+yard.
+
+A cart holds 30\,kg\cite{moor,field} of hay.
+
+It is 3 m\textsuperscript{2} large.
+\begin{table}[h]
+\begin{tabular}{lr}Dry & 45 kg\rlap{$^1$}\\ Wet & 50 kg\textsuperscript{1}\end{tabular}\cite{moor}
+\end{table}
+\begin{thebibliography}{2}
+\bibitem[Moor(2001)]{moor} B. Moor, Dry hay (2001).
+\bibitem[Field(2002)]{field} N. Field, Wet hay (2002).
+\end{thebibliography}
+\end{document}

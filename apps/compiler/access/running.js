@@ -137,4 +137,29 @@ function findNotices({ streams, pages }, at, headings, front) {
   }, []);
 }
 
-module.exports = { findRunningHeads, findNotices };
+/** Less than half of what an l takes: the two of "balls" are no copies of each other. */
+const NARROW = 0.13;
+/** Whether the letter is drawn in the colour of the paper. */
+const isPaper = (p) => p.ink?.length === 3 && p.ink.every((v) => v > 0.995);
+/**
+ * Package contour draws a word many times in white and then once in black over
+ * it, or the other way round, all from one box. The first copies were taken for
+ * words: here the last one is it, and the others are its halo, which the audit
+ * misses nowhere (`isUnseen`).
+ */
+function readInked(streams) {
+  for (const { pieces } of streams) {
+    const letters = pieces.filter((p) => p.kind === 'G' && p.text && p.x !== undefined && p.y !== undefined);
+    if (!letters.some(isPaper)) continue;
+    const copies = Map.groupBy(letters, (p) => `${p.moment} ${p.text}`);
+    for (const p of letters) {
+      const over = (copies.get(`${p.moment} ${p.text}`) || []).filter((q) => Math.abs(q.x - p.x) < NARROW * p.size && Math.abs(q.y - p.y) < 0.3 * p.size);
+      const last = over.at(-1);
+      if (over.length < 4 || last === p || !over.some(isPaper) || over.every(isPaper)) continue;
+      if (!p.repeated && !p.running) { last.repeated = false; last.space ||= p.space; }
+      p.running = p.isUnseen = true;
+    }
+  }
+}
+
+module.exports = { findRunningHeads, findNotices, readInked };

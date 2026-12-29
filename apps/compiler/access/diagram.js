@@ -8,9 +8,9 @@ const MOST_ARROWS = 500;
 const STEP = { r: [0, 1], l: [0, -1], u: [-1, 0], d: [1, 0] };
 /** How an arrow looks, by the option of tikz-cd or the tip of Xy-pic. */
 const LOOKS = [
-  [/^(equal|equals)$|^@\{=\}/, 'equal sign'], [/^phantom$|^draw *= *none$|^@\{\}/, 'phantom'], [/^(dashed|dotted|densely dashed|densely dotted)$|^@\{[^{}]*(--|\.)/, 'dashed'],
+  [/^(equal|equals)$|^@\{=\}/, 'equal sign'], [/^phantom$|^draw *= *none$|^@\{\}/, 'phantom'], [/^((densely |loosely )?dashed)$|^@\{[^{}]*--/, 'dashed'], [/^((densely |loosely )?dotted)$|^@\{[^{}]*\./, 'dotted'],
   [/^(hook'?|hookrightarrow|hookleftarrow)$|^@\{[^}]*\(/, 'hooked'], [/^(two heads|twoheadrightarrow|twoheadleftarrow)$|^@\{[^{}]*>>/, 'two-headed'],
-  [/^(tail|rightarrowtail|leftarrowtail|>->)$|^@\{ ?>/, 'tailed'], [/^(Rightarrow|Leftarrow|double|Leftrightarrow)$|^@\{=>\}/, 'double'], [/^(leftrightarrow|<->)$|^@\{<->\}/, 'two-way'],
+  [/^(tail|rightarrowtail|leftarrowtail|>->)$|^@\{ ?>/, 'tailed'], [/^(Rightarrow|Leftarrow|double|Leftrightarrow)$|^@\{=>\}/, 'double'], [/^(leftrightarrow|<->|tail reversed)$|^@\{<->\}/, 'two-way'],
   [/^(squiggly|squiggle|rightsquigarrow|leftsquigarrow)$|^@\{[^{}]*~/, 'wavy'], [/^(no head|dash|-)$|^@\{[-~]\}/, 'line'], [/^(maps to|mapsto)$|^@\{\|->\}/, 'maps-to'],
 ];
 const LETTER = /[A-Za-z]/;
@@ -84,16 +84,20 @@ function optionsIn(text) {
   return out.map((s) => s.trim()).filter(Boolean);
 }
 
+const isLoop = ({ from, to }) => to === from || (!to.arrow && !from.arrow && to.row === from.row && to.column === from.column);
 const isDirection = (s) => /^[rlud]+$/.test(s);
 const towards = ({ row, column }, direction) => ({ row: row + [...direction].reduce((n, c) => n + STEP[c][0], 0), column: column + [...direction].reduce((n, c) => n + STEP[c][1], 0) });
-/** The options at the begin of a diagram's body are no part of it. */
-const withoutOptions = (text) => {
+/** The options at the begin of a diagram's body are no part of it: { body, looks }, how they make all arrows look. */
+const partOptions = (text) => {
   const reader = new Reader(text);
   if (reader.next === '}') reader.at++;
   reader.blanks();
-  if (reader.next !== '[') return text;
-  reader.group(']');
-  return text.slice(reader.at);
+  if (reader.next !== '[') return { body: text, looks: [] };
+  const looks = optionsIn(reader.group(']')).flatMap((option) => {
+    const [, value] = /^(?:arrows|every arrow\/\.(?:append )?style)\s*=\s*([\s\S]*)$/.exec(option) || [];
+    return value ? optionsIn(value.replace(/^\{([\s\S]*)\}$/, '$1')) : [];
+  });
+  return { body: text.slice(reader.at), looks };
 };
 const place = (s) => { const m = /^\{?(\d+)-(\d+)\}?/.exec(s); return m && { row: m[1] - 1, column: m[2] - 1 }; };
 
@@ -173,7 +177,8 @@ function xyArrow(reader, here) {
 /** The arrows typed in the body of a diagram, in their order; null when one of them cannot be read. */
 function arrowsOf(text, isXy) {
   const reader = new Reader(text.split('\n').map(withoutComment).join('\n'));
-  if (!isXy) reader.text = withoutOptions(reader.text);
+  const all = isXy ? { looks: [] } : partOptions(reader.text);
+  if (!isXy) reader.text = all.body;
   const out = [];
   let here = { row: 0, column: 0 };
   while (reader.at < reader.text.length) {
@@ -195,6 +200,7 @@ function arrowsOf(text, isXy) {
     if (!(isXy ? name === 'ar' : /^(ar|arrow|[rlud]{1,2}ar)$/.test(name))) continue;
     const arrow = isXy ? xyArrow(reader, here) : cdArrow(reader, name, here);
     if (!arrow || out.length === MOST_ARROWS) return null;
+    arrow.looks.push(...all.looks);
     arrow.labels = arrow.labels.filter((l) => l.trim());
     out.push(arrow);
   }
@@ -262,7 +268,7 @@ function arrowsOfCd(text) {
 }
 
 /** The sign for an arrow that looks so: to the right, left, down, up. */
-const ARROW_SIGNS = { '': '→←↓↑', tailed: '↣↢', 'two-headed': '↠↞↡↟', hooked: '↪↩', dashed: '⇢⇠⇣⇡', double: '⇒⇐⇓⇑', 'two-way': '↔↔↕↕', 'maps-to': '↦↤↧↥', 'equal sign': '==' };
+const ARROW_SIGNS = { '': '→←↓↑', tailed: '↣↢', 'two-headed': '↠↞↡↟', hooked: '↪↩', dashed: '⇢⇠⇣⇡', dotted: '⇢⇠⇣⇡', double: '⇒⇐⇓⇑', 'two-way': '↔↔↕↕', 'maps-to': '↦↤↧↥', 'equal sign': '==' };
 const looksOf = (arrow) => LOOKS.filter(([is]) => arrow.looks.some((l) => is.test(l))).map(([, word]) => word);
 
 /**
@@ -298,7 +304,7 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
   const typed = arrows.reduce((n, a) => n + a.labels.length, 0);
   const set = labels.find((l) => l.length === typed);
   let nth = 0;
-  const names = arrows.map((a) => a.labels.map((l) => (set ? set[nth++] : words(l)).replace(/^[⌜⌝⌞⌟┌┐└┘]$/, 'corner sign')).filter(Boolean).join(' and '));
+  const names = arrows.map((a) => a.labels.map((l) => (set ? set[nth++] : words(l)).replace(/^[⌜⌝⌞⌟┌┐└┘]$/, 'corner sign').replace(/^wreath product$/, 'tilde')).filter(Boolean).join(' and '));
   const count = new Map();
   for (const c of cells.flat()) count.set(c, (count.get(c) || 0) + 1);
   const nameOf = ({ row, column, arrow }) => {
@@ -323,7 +329,7 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
     let kind = [...looks, 'arrow'].join(' ');
     if (looks.includes('line')) kind = [...looks.filter((l) => l !== 'line'), 'line'].join(' ');
     if (looks.includes('equal sign')) kind = 'equal sign';
-    return `${kind} from ${nameOf(arrow.from)} to ${arrow.to === arrow.from ? 'itself' : nameOf(arrow.to)}${name ? `, labelled ${/^1 minus 1$/.test(name) ? 'one-to-one' : name}` : ''}`;
+    return `${kind} from ${nameOf(arrow.from)} to ${isLoop(arrow) ? 'itself' : nameOf(arrow.to)}${name ? `, labelled ${/^1 minus 1$/.test(name) ? 'one-to-one' : name}` : ''}`;
   }).filter(Boolean);
   return `a diagram of ${cells.length} ${cells.length === 1 ? 'row' : 'rows'}; ${cells.map((r, i) => `row ${i + 1}: ${r.map((c) => c || 'empty').join(', ')}`).join('; ')}; ${said.join('; ')}; end diagram`;
 }

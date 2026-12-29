@@ -1,0 +1,31 @@
+H1: 1 Loads
+P: Dry hay lasts.
+Sect
+  Caption: Algorithm 1: Weighing
+  L
+    LI
+      Lbl: Input:
+      LBody
+        P: Carts C.
+          Formula alt=capital C
+    LI
+      Lbl: Output:
+      LBody
+        P: Weight W.
+          Formula alt=capital W
+    LI
+      Lbl: 1
+      LBody
+        P: foreach cart c ∈ C do
+          Formula alt=c in capital C
+        L
+          LI
+            Lbl: 2
+            LBody
+              P: W ← W + w(c);
+                Formula alt=capital W left arrow capital W plus w open paren c close paren
+    LI
+      Lbl: 3
+      LBody
+        P: return W;
+          Formula alt=capital W

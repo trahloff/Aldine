@@ -15,7 +15,7 @@ const MARKS = {
   otimes: '⊗', oplus: '⊕', boxtimes: '⊠', odot: '⊙', wedge: '∧', vee: '∨', cap: '∩', cup: '∪', sqcup: '⊔', setminus: '∖', pm: '±', ast: '∗', star: '⋆', dagger: '†', square: '□', Box: '□', partial: '∂', nabla: '∇', forall: '∀', exists: '∃', sharp: '♯', flat: '♭', natural: '♮',
   to: '→', rightarrow: '→', leftarrow: '←', gets: '←', leftrightarrow: '↔', Rightarrow: '⇒', Leftarrow: '⇐', Leftrightarrow: '⇔', Longrightarrow: '⟹', longrightarrow: '⟶', mapsto: '↦', hookrightarrow: '↪', rightarrowtail: '↣', twoheadrightarrow: '↠', uparrow: '↑', downarrow: '↓',
   sum: '∑', prod: '∏', coprod: '∐', int: '∫', langle: '⟨', rangle: '⟩', llbracket: '⟦', rrbracket: '⟧', lVert: '‖', rVert: '‖', Vert: '‖', lvert: '|', rvert: '|', lceil: '⌈', rceil: '⌉', lfloor: '⌊', rfloor: '⌋', ldots: '…', dots: '…', cdots: '⋯', prime: '′', colon: ':', lbrace: '{', rbrace: '}',
-  lrcorner: '⌟', ulcorner: '⌜', urcorner: '⌝', llcorner: '⌞',
+  wr: '≀', lrcorner: '⌟', ulcorner: '⌜', urcorner: '⌝', llcorner: '⌞',
 };
 const ACCENTS = { hat: '^', widehat: '^', tilde: '~', widetilde: '~', bar: '¯', overline: '¯', vec: '⃗', dot: '˙', ddot: '¨', check: 'ˇ', breve: '˘', mathring: '˚' };
 const FUNCTIONS = /^(id|dim|ker|deg|det|exp|log|lim|max|min|sup|inf|Hom|hom|gcd|arg|sin|cos|tan|Pr|ln)$/;
@@ -117,4 +117,4 @@ function typedFormula(tex) {
   return isKnown && kids.length ? row(kids) : null;
 }
 
-module.exports = { typedFormula };
+module.exports = { typedFormula, SIGNS, FUNCTIONS };

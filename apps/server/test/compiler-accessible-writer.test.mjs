@@ -197,8 +197,13 @@ eq(made.boxes.report.figures.map((f) => [f.label, f.caption]), [['Figure 1', 'Th
   eq(report.notes.filter((n) => n.kind === 'glyph').map((n) => [n.text, n.line, n.page]), [['The font Rye does not have "−", so the page shows an empty box or nothing', 4, 1]], 'is reported with its place');
 }
 eq(['english-by-babel-only', 'polish-by-polski', 'written-in-koi8-r'].map((name) => made[name].report.language.tag), ['zh-CN', 'pl-PL', 'ru-RU'], 'the letters tell the language where babel names another, and package polski names one');
-eq(['signs-in-german', 'signs-in-russian'].map((name) => /composed with[\s\S]*direct sum[\s\S]*tensor/.test(made[name].outline)), [true, true], 'the words of other languages are reasons for the meaning of a sign');
+eq(['signs-in-german', 'signs-in-russian'].map((name) => /(?:composed with|verknüpft mit)[\s\S]*(?:direct|direkte) [sS]um[\s\S]*[tT]ensor/.test(made[name].outline)), [true, true], 'the words of other languages are reasons for the meaning of a sign');
 eq(['passages-by-their-words', 'summary-in-danish'].map((name) => [...made[name].outline.matchAll(/^\s*(\w+) lang=(\S+?):?(?= )/gm)].map((m) => `${m[1]} ${m[2]}`)), [['P fr-FR', 'P en-US', 'P en-US', 'P fr-FR'], ['H2 da-DK', 'P da-DK']], 'passages nobody marked have the language of their words');
+eq(made['french-by-its-words'].report.language.tag, 'fr-FR', 'a text in French throughout is French, whatever babel names last');
+eq([...made['english-half-of-a-french-paper'].outline.matchAll(/^\s*(H\d|Sect) lang=en-US/gm)].map((m) => m[1]), ['H2', 'H3', 'Sect'], 'the headings and tables of an English half have its language');
+eq(made['hundred-notes-and-more'].outline.match(/^ +Lbl: \d+/gm)?.map((l) => l.trim()), ['Lbl: 99', 'Lbl: 100', 'Lbl: 101'], 'marks of three digits lead to their notes');
+eq(['superscript perp perp', 's superscript 4 minus d', 'e superscript k', 'superscript capital C union'].map((words) => made['indices-and-complements'].outline.includes(words)), [true, true, true, true], 'what stands above is no power');
+eq(['1 virgule 482', 'n indice 1, virgule, 0 fin indice'].map((words) => made['comma-of-the-decimals'].outline.includes(words)), [true, true], 'the comma of decimals and the one of indices');
 eq(made['written-in-koi8-r'].report.title.text, 'Мельницы у реки', 'a title typed in an old encoding');
 eq(made['brazilian-by-words'].report.language.tag, 'pt-BR', 'Portuguese by its words is that of Brazil where they say so');
 eq(made['drawn-in-postscript'].report.notes.filter((n) => n.kind === 'drawing').length, 1, 'drawings pdfTeX leaves out are reported');

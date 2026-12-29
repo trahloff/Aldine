@@ -17,6 +17,8 @@ function weave(events) {
   const opened = [];          // event -> [{ code, level }] that begin after it
   const open = (after, code, level) => (opened[after] ??= []).push({ code, level });
   const alignments = [];
+  // the ends of rows whose cells were not told, as Xy-pic sets the places of a diagram: they would end a row around them
+  const strays = new Set();
 
   // \section* begins its paragraph before the heading's own group: a \\ of \centering ends the one and not the other
   for (let i = 2; i < events.length; i++) {
@@ -50,7 +52,7 @@ function weave(events) {
     } else if (top && level <= top.level + 1) {
       top.mark = i;
       if (code === 'r') top.row = false;
-    }
+    } else if (code === 'r') strays.add(i);
   }
 
   const lines = [];
@@ -61,7 +63,7 @@ function weave(events) {
   const order = { A: 0, R: 1, C: 2 };
   for (let i = 0; i < events.length; i++) {
     const e = events[i];
-    if (e && e.code !== '-' && e.code !== '.') write(e.code, e);
+    if (e && e.code !== '-' && e.code !== '.' && !strays.has(i)) write(e.code, e);
     own[i] = piece[i] = lines.length;
     for (const _ of closed[i] || []) write('a', e || nowhere);
     const begin = (opened[i] || []).sort((a, b) => a.level - b.level || order[a.code] - order[b.code]);

@@ -41,6 +41,8 @@ end
 local function byname(tfm, name)
   local base = name:match '^([^.]+)%.' or name
   local small = base:gsub('[bB]ig+[lr]?$', ''):gsub('[bB]ig[lr]?g?$', '')
+  -- a number of the font's own says nothing: the calligraphic letters of STIX
+  if base:match '^uniE' or base:match '^uniF[0-6]' then return nil end
   return unicode['tfm:' .. tfm .. '/' .. name] or unicode[name] or unicode[base] or unicode[small]
     or tonumber(name:match '^uni(%x%x%x%x)$' or base:match '^uni(%x%x%x%x)$' or base:match '^u(%x%x%x%x%x?)$' or 'z', 16)
 end

@@ -1,0 +1,39 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{amsmath,amssymb,tikz-cd}
+\usetikzlibrary{babel}
+\begin{document}
+\title{Le jardin en formules}
+\author{Une jardinière}
+\maketitle
+\section*{Abstract}
+In this paper we count the leaves of a hedge, and we show that the number of leaves $n \leq 40$ does not depend on the wall.
+\section{La haie}
+La haie pousse contre le mur, et sa hauteur est $x^2 + y^3 = z^n$ avec un nombre $a_{ij}$ pour chaque lit. Pour chaque branche on a
+\[ \sum_{i=1}^{n} a_i \leq \int_0^\infty f(t) \, dt = \frac{a+b}{c}, \]
+et le nombre des feuilles est plus petit que celui des branches, si
+\[ f(x) = \begin{cases} 1 & \text{si } x > 0, \\ -\frac{1}{2} & \text{sinon} \end{cases} \]
+est vrai. Ici $\binom{n+1}{k}$ est le choix des lits et $n_{\text{par}}$ est ce que donne le jardin par jour.
+\section{Le puits}
+L'eau du puits ne monte pas au-dessus du bord, car on a
+\[ \lim_{n \to \infty} x_n = \max_{x \in \mathbb{R}^n} \log \lVert x \rVert - 1{,}5, \]
+et le puits est dans le mur avec la matrice
+\[ M = \begin{pmatrix} a & b \\ c & d \end{pmatrix} \]
+que nous avons vue. Nous écrivons $X \sim \mathcal{N}(\mu, \sigma^2)$ pour la pluie qui tombe sur la haie.
+\section{Le chemin}
+Le chemin va de la haie au puits. Le diagramme le montre avec les lieux des arbres :
+\[ \begin{tikzcd} A \arrow[r, "f"] \arrow[d, hook, dashed] & B \\ C & D \arrow[l, equal] \end{tikzcd} \]
+On a $\forall \varepsilon > 0 \; \exists \delta > 0$, et $\sqrt{x^2+1} \neq \mathbf{v}^\top \mathbf{A} \mathbf{v}$ est vrai sur le chemin.
+\section{Le dessin}
+Le dessin montre ce que le jardin donne par jour.
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\draw (0,0) rectangle (4,1); \node at (2,0.5) {donne par jour};
+\draw (5,0) rectangle (9,1); \node at (7,0.5) {le reste : $K$};
+\draw (0,-2) circle (0.4); \node at (3,-2) {pas de maison};
+\end{tikzpicture}
+\caption{Ce que le jardin donne et ce qui manque}
+\end{figure}
+\end{document}

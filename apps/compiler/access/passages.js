@@ -6,7 +6,7 @@
  */
 const { placeOf } = require('./record.js');
 const { withoutComment, letters } = require('./source.js');
-const { tagOf, otherLanguage } = require('./languages.js');
+const { hasOthersLetters, hasWordsOf, hasYear, languageOfFew, otherLanguage, tagOf } = require('./languages.js');
 const { isText, element, leaf, isInline, piecesOf, textOf, wordsOf, each } = require('./elements.js');
 
 const CALL = /\\foreignlanguage\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}\s*\{|\\text([a-z]+)\s*(?:\[[^\]]*\])?\s*\{|\\selectlanguage\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}|\\begin\s*\{(otherlanguage|[a-z]+)(\*?)\}(?:\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\})?/g;
@@ -224,12 +224,65 @@ function markLanguages(doc, passages) {
   };
   doc.forEach((x, i) => paragraphs(x).forEach((p) => mark(p, i, x.role === 'L' ? 'list' : /^H/.test(x.role) ? 'heading' : '')));
   each(doc, (x) => { if (x.role === 'Note') x.kids.filter((k) => k.role === 'P').forEach((p) => mark(p)); });
+  markShort(doc, passages.document);
   // formulas, keys of colours and pictures without the author's words are described in English
   const describe = (x, language) => {
     if (x.alt && (x.role === 'Formula' || x.key || x.isUndescribed) && primary(language) !== 'en') x.language = 'en-US';
     else for (const k of x.kids) if (!k.pieces) describe(k, x.language || language);
   };
   doc.forEach((x) => describe(x, passages.document));
+}
+
+/** The words of an element, without its formulas and pictures. */
+const wordsAt = (x) => x.kids.filter((k) => !NO_WORDS.has(k.role) && k.role !== 'Note').map((k) => (k.pieces ? wordsOf(k.pieces) : k.kids ? wordsAt(k) : '')).join(' ').replace(/\s+/g, ' ').trim();
+/** From so many words on the language of a paragraph is known for its neighbours. */
+const TELLS = 15;
+
+/**
+ * The language of what has too few words for a sure guess: a title, a sentence
+ * set apart, and the headings, tables and captions between paragraphs of
+ * another language than the document's.
+ */
+function markShort(doc, document) {
+  const blocks = [];
+  const collect = (x, of) => {
+    if (/^(P|H\d|Caption)$/.test(x.role)) blocks.push({ x, of, words: wordsAt(x) });
+    else if (/^(L|LI|LBody)$/.test(x.role)) for (const k of x.kids) { if (k.role) collect(k, 'list'); }
+    // a table or a picture with its caption
+    else if (/^(Sect|Table)$/.test(x.role)) blocks.push({ x, of: 'float', words: wordsAt(x) });
+  };
+  for (const x of doc) collect(x, '');
+  const hasLanguage = (x) => !!x.language || x.kids.some((k) => k.language || (k.kids && !NO_WORDS.has(k.role) && hasLanguage(k)));
+  const isOpen = ({ x }) => !hasLanguage(x);
+  const tell = ({ x }, tag) => { x.language = tag; };
+  blocks.forEach((b, i) => {
+    // behind \\selectlanguage or in the group of another language: the words may know better
+    if (b.x.language && !b.x.isGuessed && b.of !== 'list' && b.of !== 'float') { const tag = b.words.split(' ').length > 7 && languageOfFew(b.words, b.x.language); if (tag) tell(b, tag); return; }
+    if (!isOpen(b)) return;
+    // a sentence broken by \\\\ into two paragraphs
+    const parts = [b];
+    const isPart = (y) => y?.of === '' && y.x.role === 'P' && isOpen(y);
+    while (parts.length < 6 && isPart(parts.at(-1)) && parts.at(-1).words && !/[.?!:;]$/.test(parts.at(-1).words) && isPart(blocks[i + parts.length]) && /^[\p{Ll}(]/u.test(blocks[i + parts.length].words)) parts.push(blocks[i + parts.length]);
+    if (parts.length > 1) {
+      const tag = languageOfFew(parts.map((y) => y.words).join(' '), document);
+      if (tag) { for (const y of parts) tell(y, tag); return; }
+    }
+    const tag = languageOfFew(b.words, document, b.of === 'list' && hasYear(b.words) ? 2 : 3);
+    if (tag) tell(b, tag);
+  });
+  // the nearest paragraph before and behind it that tells its language: null where that is the document's
+  const count = (b) => b.words.split(' ').length;
+  const tells = (b) => b.x.role === 'P' && count(b) >= TELLS && !(b.of === 'list' && hasYear(b.words));
+  const nearest = (list) => { let last = null; return list.map((b) => { const now = last; if (tells(b)) last = b.x.language || null; return now; }); };
+  const [above, below] = [nearest(blocks), nearest([...blocks].reverse()).reverse()];
+  blocks.forEach((b, i) => {
+    if (!isOpen(b) || !/\p{L}{3}/u.test(b.words) || (b.x.role === 'P' && count(b) >= TELLS) || (b.of === 'list' && hasYear(b.words))) return;
+    const [before, behind] = [above[i], below[i]];
+    // a name in a line of its own is of no language
+    const isOf = (tag) => !!tag && !hasWordsOf(b.words, document, tag) && !hasOthersLetters(b.words, tag) && (b.x.role !== 'P' || hasWordsOf(b.words, tag, document));
+    if (isOf(behind) && (before === behind || hasWordsOf(b.words, behind, document))) tell(b, behind);
+    else if (b.of === 'float' && isOf(before) && !hasWordsOf(b.words, document, before) && hasWordsOf(b.words, before, document)) tell(b, before);
+  });
 }
 
 /** title={…}*{language={english}}, as package amsrefs has it. */

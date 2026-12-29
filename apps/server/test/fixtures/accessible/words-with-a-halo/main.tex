@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{xcolor}
+\usepackage{contour,ulem}
+\newcommand\onthread[1]{\uline{\phantom{#1}}\llap{\contour{white}{#1}}}
+\immediate\pdfobj{<</FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [1 .5 0 .2] /N 1>>}\edef\tint{\the\pdflastobj\space 0 R}
+\immediate\pdfobj{[/Separation /MillBlue /DeviceCMYK \tint]}\edef\blue{\the\pdflastobj\space 0 R}
+\immediate\pdfobj{[/CalGray << /WhitePoint [0.95 1 1.09] >>]}\edef\grey{\the\pdflastobj\space 0 R}
+\edef\setspaces{\noexpand\pdfpageresources{/ColorSpace << /MillBlue \blue\space /MillGrey \grey\space >>}}\setspaces
+\newcommand\inspace[3]{\pdfliteral page{#1}#2\pdfliteral page{0 g}#3}
+\begin{document}
+\section{\inspace{/MillBlue cs 1 scn}{A heading in a spot colour}{}}
+The mill has \onthread{two words} in a sentence, and \contour{white}{a halo} too.
+\inspace{/MillBlue cs 1 scn}{All of the ink}{} is used here, \inspace{/MillGrey cs 1 scn}{none}{} is there, \inspace{/DeviceCMYK cs 0 0 0 1 scn}{black}{} is the last.
+\contour{black}{\textcolor{white}{White in black}} and \textcolor{white}{hidden}.
+\end{document}

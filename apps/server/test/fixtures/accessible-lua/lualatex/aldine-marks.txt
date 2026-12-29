@@ -1,5 +1,80 @@
 aldine-marks 1
 N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/l3packages/xparse/xparse.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/l3kernel/expl3.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec-luatex.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fontenc.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.cfg
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/booktabs/booktabs.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/multirow/multirow.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/caption/caption.sty
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/caption/caption3.sty
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 21 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/frontendlayer/tikz.sty
+N 22 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/basiclayer/pgf.sty
+N 23 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgfrcs.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfrcs.code.tex
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/basiclayer/pgfcore.sty
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 28 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 29 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 30 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/luatex.def
+N 31 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/systemlayer/pgfsys.sty
+N 32 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsys.code.tex
+N 33 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsyssoftpath.code.tex
+N 34 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsysprotocol.code.tex
+N 35 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/xcolor.sty
+N 36 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 37 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 38 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcore.code.tex
+N 39 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/compatibility/pgfcomp-version-0-65.sty
+N 40 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/compatibility/pgfcomp-version-1-18.sty
+N 41 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgffor.sty
+N 42 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgfkeys.sty
+N 43 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfkeys.code.tex
+N 44 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/math/pgfmath.sty
+N 45 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmath.code.tex
+N 46 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgffor.code.tex
+N 47 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/frontendlayer/tikz/tikz.code.tex
+N 48 /usr/local/texlive/2026/texmf-dist/tex/latex/titlesec/titlesec.sty
+N 49 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hyperref.sty
+N 50 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/iftex.sty
+N 51 /usr/local/texlive/2026/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+N 52 /usr/local/texlive/2026/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+N 53 /usr/local/texlive/2026/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+N 54 /usr/local/texlive/2026/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
+N 55 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+N 56 /usr/local/texlive/2026/texmf-dist/tex/generic/infwarerr/infwarerr.sty
+N 57 /usr/local/texlive/2026/texmf-dist/tex/latex/hycolor/hycolor.sty
+N 58 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/nameref.sty
+N 59 /usr/local/texlive/2026/texmf-dist/tex/latex/refcount/refcount.sty
+N 60 /usr/local/texlive/2026/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+N 61 /usr/local/texlive/2026/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+N 62 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 63 /usr/local/texlive/2026/texmf-dist/tex/generic/stringenc/stringenc.sty
+N 64 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/pd1enc.def
+N 65 /usr/local/texlive/2026/texmf-dist/tex/generic/intcalc/intcalc.sty
+N 66 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/puenc.def
+N 67 /usr/local/texlive/2026/texmf-dist/tex/latex/url/url.sty
+N 68 /usr/local/texlive/2026/texmf-dist/tex/generic/bitset/bitset.sty
+N 69 /usr/local/texlive/2026/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty
+N 70 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hluatex.def
+N 71 /usr/local/texlive/2026/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+N 72 /usr/local/texlive/2026/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
+N 73 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 74 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 75 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+N 76 /tmp/tmp.n05dirwn33/out/main.out
 E 1 V 0 1 12 16 0 document
 E 2 X 0 1 12 0 0 lang english
 E 3 X 0 1 13 0 0 T
@@ -83,13 +158,13 @@ E 61 M 0 1 23 0 4
 T 61 [{"t":"style","s":0},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
 E 62 m 0 1 23 0 3 
 E 63 M 0 1 23 0 4 
-T 63 [{"t":"style","s":2},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+T 63 [{"t":"style","s":1},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
 E 64 m 0 1 23 0 3 
 E 65 M 0 1 23 0 4 
-T 65 [{"t":"style","s":4},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+T 65 [{"t":"style","s":2},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
 E 66 m 0 1 23 0 3 
 E 67 M 0 1 23 0 4 
-T 67 [{"t":"style","s":6},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+T 67 [{"t":"style","s":3},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
 E 68 m 0 1 23 0 3 
 E 69 Q 0 1 26 0 2 
 E 70 M 0 1 26 0 2 
@@ -134,7 +209,7 @@ E 85 c 0 1 31 0 5
 E 86 M 0 1 31 0 7 
 E 87 M 0 1 31 0 11 
 U 49 51 3
-T 87 [{"t":"style","s":6},{"t":"ord","s":0,"n":{"c":51,"f":49,"k":4},"u":null,"b":null}]
+T 87 [{"t":"style","s":3},{"t":"ord","s":0,"n":{"c":51,"f":49,"k":4},"u":null,"b":null}]
 E 88 m 0 1 31 0 10 
 E 89 M 0 1 31 0 12 
 U 45 112 √
@@ -144,22 +219,22 @@ E 91 M 0 1 31 0 12
 T 91 [{"t":"style","s":0},{"t":"sp","s":99,"w":0}]
 E 92 m 0 1 31 0 11 
 E 93 M 0 1 31 0 12 
-T 93 [{"t":"style","s":2},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
+T 93 [{"t":"style","s":1},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
 E 94 m 0 1 31 0 11 
 E 95 M 0 1 31 0 12 
-T 95 [{"t":"style","s":2},{"t":"sp","s":99,"w":0}]
+T 95 [{"t":"style","s":1},{"t":"sp","s":99,"w":0}]
 E 96 m 0 1 31 0 11 
 E 97 M 0 1 31 0 12 
-T 97 [{"t":"style","s":4},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
+T 97 [{"t":"style","s":2},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
 E 98 m 0 1 31 0 11 
 E 99 M 0 1 31 0 12 
-T 99 [{"t":"style","s":4},{"t":"sp","s":99,"w":0}]
+T 99 [{"t":"style","s":2},{"t":"sp","s":99,"w":0}]
 E 100 m 0 1 31 0 11 
 E 101 M 0 1 31 0 12 
-T 101 [{"t":"style","s":6},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
+T 101 [{"t":"style","s":3},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
 E 102 m 0 1 31 0 11 
 E 103 M 0 1 31 0 12 
-T 103 [{"t":"style","s":6},{"t":"sp","s":99,"w":0}]
+T 103 [{"t":"style","s":3},{"t":"sp","s":99,"w":0}]
 E 104 m 0 1 31 0 11 
 F 39 cmr5
 U 39 51 3
@@ -197,7 +272,7 @@ E 128 m 0 1 31 0 5
 E 129 c 0 1 31 0 4 
 E 130 M 0 1 31 0 6 
 E 131 M 0 1 31 0 10 
-T 131 [{"t":"style","s":6},{"t":"ord","s":0,"n":{"c":51,"f":49,"k":4},"u":null,"b":null}]
+T 131 [{"t":"style","s":3},{"t":"ord","s":0,"n":{"c":51,"f":49,"k":4},"u":null,"b":null}]
 E 132 m 0 1 31 0 9 
 E 133 M 0 1 31 0 11 
 T 133 [{"t":"style","s":0},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
@@ -206,22 +281,22 @@ E 135 M 0 1 31 0 11
 T 135 [{"t":"style","s":0},{"t":"sp","s":99,"w":0}]
 E 136 m 0 1 31 0 10 
 E 137 M 0 1 31 0 11 
-T 137 [{"t":"style","s":2},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
+T 137 [{"t":"style","s":1},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
 E 138 m 0 1 31 0 10 
 E 139 M 0 1 31 0 11 
-T 139 [{"t":"style","s":2},{"t":"sp","s":99,"w":0}]
+T 139 [{"t":"style","s":1},{"t":"sp","s":99,"w":0}]
 E 140 m 0 1 31 0 10 
 E 141 M 0 1 31 0 11 
-T 141 [{"t":"style","s":4},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
+T 141 [{"t":"style","s":2},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
 E 142 m 0 1 31 0 10 
 E 143 M 0 1 31 0 11 
-T 143 [{"t":"style","s":4},{"t":"sp","s":99,"w":0}]
+T 143 [{"t":"style","s":2},{"t":"sp","s":99,"w":0}]
 E 144 m 0 1 31 0 10 
 E 145 M 0 1 31 0 11 
-T 145 [{"t":"style","s":6},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
+T 145 [{"t":"style","s":3},{"t":"rad","s":{"c":112,"f":45,"k":2},"n":{"c":100,"f":43,"k":1},"g":null,"u":null,"b":null}]
 E 146 m 0 1 31 0 10 
 E 147 M 0 1 31 0 11 
-T 147 [{"t":"style","s":6},{"t":"sp","s":99,"w":0}]
+T 147 [{"t":"style","s":3},{"t":"sp","s":99,"w":0}]
 E 148 m 0 1 31 0 10 
 T 130 [{"t":"style","s":0},{"t":"ord","s":0,"n":{"m":[{"t":"ord","s":0,"n":{"m":[]},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":49,"k":4},"u":null,"b":null},{"t":"ord","s":0,"n":{"m":[{"t":"ch","l":[{"t":"kern","w":0},{"t":"kern","w":327680},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"t":"$","n":131,"s":0},{"c":51,"f":39},{"t":"$","n":131,"s":1}]}]},"u":null,"b":null},{"t":"kern","w":-655360},{"t":"kern","w":0},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"t":"$","n":133,"s":0},{"t":"hb","l":[{"t":"hb","l":[{"c":112,"f":45}]},{"t":"vb","l":[{"t":"kern","w":26213},{"t":"rule"},{"t":"kern","w":135395},{"t":"hb","l":[{"c":100,"f":43}]}]}]},{"t":"$","n":133,"s":1}]}]},"u":null,"b":null}]}]},"u":null,"b":null}]},"u":null,"b":null}]
 E 149 m 0 1 31 0 5 

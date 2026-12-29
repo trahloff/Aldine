@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{amsmath,booktabs}
+% A note's mark in the argument of a command is heard as the sign, where pdfTeX
+% has read the argument as a whole; and \_ is a letter in newer fonts
+\begin{document}
+\section{Loads}
+Dry hay lasts, as $R\_172$ shows.
+\begin{table}
+\caption{Loads. $^\dagger$Six carts of hay were weighed. Those marked with $^\dagger$ hold hay.}
+\begin{tabular}{lll}\toprule
+Kind & Load & Price \\ \midrule
+Dry$^*$ & 3 & 4\\
+Wet & 2$^\dagger$ & 5\\ \bottomrule
+\multicolumn{3}{l}{$^*$ Mean of all loads.}
+\end{tabular}
+\end{table}
+\end{document}

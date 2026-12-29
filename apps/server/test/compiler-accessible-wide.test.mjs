@@ -26,6 +26,12 @@ const TIMES = 8;
 const MOST = 20;
 /** Below this, in milliseconds, the garbage collector decides how long a step takes. */
 const SMALL = 200;
+/**
+ * A row twice as long again takes a linear step twice as long and a quadratic
+ * one four times. The collector alone can make 8 ms into 212 over TIMES the
+ * length, where only the longer row outgrows the space for new objects.
+ */
+const GROWS = 3;
 /** No step may take this long on any machine. */
 const NET = 30_000;
 
@@ -47,6 +53,17 @@ function isLinear(name, make, steps) {
     slow = Object.entries(least).filter(([, ms]) => ms[SHORT * TIMES] > SMALL && ms[SHORT * TIMES] > MOST * ms[SHORT]);
     if (!slow.length) return;
   }
+  const twice = {};
+  for (let round = 0; round < 3; round++) {
+    const row = make(SHORT * TIMES * 2);
+    for (const [step, work] of Object.entries(steps)) {
+      const ms = cpu(() => work(row));
+      check(ms < NET, `${name}: ${step} took ${ms | 0} ms for ${SHORT * TIMES * 2}`);
+      twice[step] = Math.min(ms, twice[step] ?? Infinity);
+    }
+  }
+  slow = slow.filter(([step, ms]) => twice[step] > GROWS * ms[SHORT * TIMES]);
+  if (!slow.length) return;
   check(false, `${name}: not linear, ${slow.map(([step, ms]) => `${step} took ${ms[SHORT] | 0} ms for ${SHORT} and ${ms[SHORT * TIMES] | 0} ms for ${SHORT * TIMES}`).join(', ')}`);
 }
 

@@ -1,0 +1,936 @@
+/** What is told of formulas and pictures in French: tongue.js. The words are those MathCAT has where it says the same, and those of a lecture where it does not. */
+const FACES = { capital: 'majuscule', bold: 'gras', script: 'calligraphique', fraktur: 'gothique', blackboard: 'ajouré', variant: 'variante', 'sans-serif': 'sans empattement', typewriter: 'machine à écrire', upright: 'droit', calligraphic: 'calligraphique', italic: 'italique', final: 'final' };
+const GREEK = { alpha: 'alpha', beta: 'bêta', gamma: 'gamma', delta: 'delta', epsilon: 'epsilon', zeta: 'zêta', eta: 'êta', theta: 'thêta', iota: 'iota', kappa: 'kappa', lambda: 'lambda', mu: 'mu', nu: 'nu', xi: 'xi', omicron: 'omicron', pi: 'pi', rho: 'rhô', sigma: 'sigma', tau: 'tau', upsilon: 'upsilon', phi: 'phi', chi: 'chi', psi: 'psi', omega: 'oméga' };
+const LE = /^(?:produit|coproduit|et|ou|non|point|max|min|sup|inf)/;
+
+/** The marks of a legend; whether they are feminine. */
+const SHAPES = { line: ['ligne', true], square: ['carré'], rectangle: ['rectangle'], circle: ['cercle'], triangle: ['triangle'], diamond: ['losange'], 'check mark': ['coche', true], cross: ['croix', true] };
+const COLOURS = { red: ['rouge'], orange: ['orange'], yellow: ['jaune'], green: ['vert', 'verte'], turquoise: ['turquoise'], blue: ['bleu', 'bleue'], purple: ['violet', 'violette'], pink: ['rose'], brown: ['marron'] };
+const LOOKS = { dashed: ['à tirets'], dotted: ['pointillé', 'pointillée'], 'dash-dotted': ['à points et tirets'], open: ['vide'] };
+const agreed = ([one, other], isFeminine) => (isFeminine && other) || one;
+
+module.exports = {
+  /** "dark red dashed line with an open circle" by its parts: { shade, colour, looks, shape, mark }, the mark being such parts again. */
+  key: ({ shade, colour, looks, shape, mark }) => {
+    const [noun, isFeminine] = SHAPES[shape];
+    // a colour with a shade does not agree: une ligne bleu clair
+    const tint = colour && (shade ? `${COLOURS[colour][0]} ${{ light: 'clair', dark: 'foncé' }[shade]}` : agreed(COLOURS[colour], isFeminine));
+    const inner = mark && `avec ${SHAPES[mark.shape][1] ? 'une' : 'un'} ${[SHAPES[mark.shape][0], ...mark.looks.map((l) => agreed(LOOKS[l], SHAPES[mark.shape][1]))].join(' ')}`;
+    return [noun, tint, ...looks.map((l) => agreed(LOOKS[l], isFeminine)), inner].filter(Boolean).join(' ');
+  },
+  greek: (word) => (Object.hasOwn(GREEK, word) ? GREEK[word] : null),
+  letter: (name, faces) => [name, ...(faces.includes('capital') ? [FACES.capital] : []), ...faces.filter((f) => f !== 'capital').map((f) => FACES[f])].join(' '),
+  withArticle: (noun) => (/^(?:union|intersection|intégrale)/.test(noun) ? `l'${noun}` : LE.test(noun) || !/^(?:somme|limite|double|triple)/.test(noun) ? `le ${noun}` : `la ${noun}`),
+  /** The article behind a word: "du produit". */
+  joined: (word, noun) => { const [, article, rest] = /^(les?) (.*)$/s.exec(noun) || []; const other = { 'de le': 'du', 'de les': 'des', 'à le': 'au', 'à les': 'aux' }[`${word} ${article}`]; return other && `${other} ${rest}`; },
+  /** What the web page and the links of the PDF say by themselves. */
+  page: { contents: 'Table des matières', skip: 'Aller au texte', notes: 'Notes', note: 'Note', back: 'Retour au texte', cited: (i, n) => `Retour à la citation ${i} sur ${n}`, formula: 'Formule', code: 'Code', table: 'Tableau', description: 'Description de l’image', untitled: 'Sans titre', field: 'Champ', linkTo: 'Lien vers', link: 'Lien', here: 'destination dans ce document' },
+  /** An arrow of a diagram that looks two ways: dashed and hooked. */
+  drawn: { arrow: 'flèche', line: 'ligne', from: 'de', and: 'et', dashed: 'pointillée', dotted: 'en points', hooked: 'à crochet', 'two-headed': 'à deux pointes', tailed: 'à queue', double: 'double', 'two-way': 'à double sens', wavy: 'ondulée', 'maps-to': 'à talon' },
+  limits: { and: 'et', over: 'sur', from: 'de', to: 'à', as: 'quand', goesTo: 'tend vers', above: 'au-dessus de' },
+  alone: { equals: 'signe égal', 'composed with': 'composition' },
+  // C(n, k) is "k parmi n"
+  swapsChoice: true,
+  root: (degree) => `racine ${degree}-ième de`,
+  negated: (said) => (/^est /.test(said) ? said.replace(/^est /, "n'est pas ") : `non ${said}`),
+  withoutIs: (said) => said.replace(/^(?:est|suit) /, ''),
+  micro: (unit) => `micro${unit}`,
+  ordinal: (word) => `${word}-ième`,
+  words: `
+equals|égale
+is equal to|égale
+plus|plus
+minus|moins
+plus or minus|plus ou moins
+minus or plus|moins ou plus
+times|fois
+cross|croix
+dot|point
+star|étoile
+divided by|divisé par
+over|sur
+slash|barre oblique
+backslash|barre oblique inverse
+double slash|double barre oblique
+double backslash|double barre oblique inverse
+modulo|modulo
+equivalence|équivalence
+is less than|inférieur à
+is greater than|supérieur à
+less than|inférieur à
+greater than|supérieur à
+is less than or equal to|inférieur ou égal à
+is greater than or equal to|supérieur ou égal à
+less than or equal to|inférieur ou égal à
+greater than or equal to|supérieur ou égal à
+is not equal to|différent de
+is not less than|non inférieur à
+is not greater than|non supérieur à
+is approximately|environ
+is about|environ
+approximately|environ
+is approximately equal to|approximativement égal à
+is approximately or equal to|approximativement ou exactement égal à
+is identical to|identique à
+is equivalent to|équivalent à
+is equivalent or isomorphic to|équivalent ou isomorphe à
+is conjugate to|conjugué à
+is similar to|semblable à
+is similar or equal to|semblable ou égal à
+is congruent to|congru à
+is isomorphic to|isomorphe à
+is proportional to|proportionnel à
+is asymptotically equal to|asymptotiquement égal à
+is asymptotically equivalent to|asymptotiquement équivalent à
+is distributed as|suit la loi
+is distributed as, or similar to,|suit la loi, ou semblable à,
+scales as|varie comme
+is up to constants at most|à une constante près au plus
+is up to constants at least|à une constante près au moins
+is much less than|très petit devant
+is much greater than|très grand devant
+much less than|très petit devant
+much greater than|très grand devant
+is very much less than|extrêmement petit devant
+is very much greater than|extrêmement grand devant
+is absolutely continuous with respect to|absolument continu par rapport à
+is way below|loin sous
+is less than or about|inférieur ou environ égal à
+is greater than or about|supérieur ou environ égal à
+is less than or greater than|inférieur ou supérieur à
+is greater than or less than|supérieur ou inférieur à
+is less than equal to or greater than|inférieur, égal ou supérieur à
+is greater than equal to or less than|supérieur, égal ou inférieur à
+less than above double line equal above greater than|plus petit au-dessus de égal au-dessus de plus grand
+greater than above double line equal above less than|plus grand au-dessus de égal au-dessus de plus petit
+is less than with dot|inférieur à avec point
+is greater than with dot|supérieur à avec point
+is less than, not equal to|inférieur et non égal à
+is greater than, not equal to|supérieur et non égal à
+is less than but not equal to|inférieur mais non égal à
+is greater than but not equal to|supérieur mais non égal à
+is less than but not equivalent to|inférieur mais non équivalent à
+is greater than but not equivalent to|supérieur mais non équivalent à
+is less than and not approximate|inférieur et non environ égal à
+is greater than and not approximate|supérieur et non environ égal à
+slanted equal to or less than|égal incliné ou inférieur à
+slanted equal to or greater than|égal incliné ou supérieur à
+is less than or equal to, with a dot,|inférieur ou égal à, avec un point,
+is greater than or equal to, with a dot,|supérieur ou égal à, avec un point,
+curly greater than|plus grand courbe
+curly less than|plus petit courbe
+curly greater than or equal to|plus grand courbe ou égal
+curly less than or equal to|plus petit courbe ou égal
+is preferred to|est préféré à
+is less preferred than|est moins préféré que
+is at least as preferred as|est au moins aussi préféré que
+is at most as preferred as|est au plus aussi préféré que
+is better than|meilleur que
+is worse than|moins bon que
+is at least as good as|est au moins aussi bon que
+is at most as good as|est au plus aussi bon que
+dominates|domine
+is dominated by|est dominé par
+strictly dominates|domine strictement
+is strictly dominated by|est strictement dominé par
+majorizes|majorise
+is majorized by|est majorisé par
+is finer than|plus fin que
+is coarser than|plus grossier que
+is finer than or equal to|plus fin ou égal à
+is coarser than or equal to|plus grossier ou égal à
+precedes|précède
+succeeds|succède à
+precedes or equals|précède ou égale
+succeeds or equals|succède à ou égale
+does not precede|ne précède pas
+does not succeed|ne succède pas à
+precedes or is about|précède ou est environ
+succeeds or is about|succède à ou est environ
+precedes but is not equal to|précède mais n'est pas égal à
+succeeds but is not equal to|succède à mais n'est pas égal à
+precedes, not equal to,|précède, non égal à,
+succeeds, not equal to,|succède à, non égal à,
+precedes but is not equivalent to|précède mais n'est pas équivalent à
+succeeds but is not equivalent to|succède à mais n'est pas équivalent à
+precedes above not almost equal to|précède au-dessus de non environ égal à
+succeeds above not almost equal to|succède à au-dessus de non environ égal à
+equals or precedes|égale ou précède
+equals or succeeds|égale ou succède à
+is an elementary submodel of|est un sous-modèle élémentaire de
+is of the same order as|du même ordre que
+is defined as|défini comme
+defines|définit
+corresponds to|correspond à
+is geometrically equal to|géométriquement égal à
+is approximately equal to or the image of|approximativement égal à ou l'image de
+is the image of or approximately equal to|est l'image de ou approximativement égal à
+equals, with a dot above,|égal à, avec un point au-dessus,
+equals, with a dot below,|égal à, avec un point au-dessous,
+equals, with a ring above,|égal à, avec un rond au-dessus,
+equals, with a ring in it,|égal à, avec un rond dedans,
+equals, with a v above,|égal à, avec un v au-dessus,
+equals, with an arc above,|égal à, avec un arc au-dessus,
+equals, with a star above,|égal à, avec une étoile au-dessus,
+equals, with a tilde above,|égal à, avec un tilde au-dessus,
+equals, with a bump,|égal à, avec une bosse,
+equals, with two bumps,|égal à, avec deux bosses,
+equals sign with tilde|signe égal avec tilde
+tilde equals sign|signe tilde égal
+is congruent, not equal to,|congru, non égal à,
+reversed tilde|tilde renversé
+reversed tilde equals|tilde renversé égal
+reversed similar to|semblable renversé à
+reversed similar or equal to|semblable renversé ou égal à
+minus over tilde|moins au-dessus de tilde
+triple tilde|triple tilde
+is transverse to|transverse à
+is not perpendicular to|non perpendiculaire à
+is perpendicular to|perpendiculaire à
+perpendicular to|perpendiculaire à
+perpendicular|perpendiculaire
+perpendicular sign|signe perpendiculaire
+perp|orthogonal
+is singular to|singulier par rapport à
+is parallel to|parallèle à
+is not parallel to|non parallèle à
+parallel to|parallèle à
+parallel|parallèle
+equal and parallel to|égal et parallèle à
+exactly divides|divise exactement
+divides|divise
+does not divide|ne divise pas
+is independent of|indépendant de
+is not independent of|non indépendant de
+converges weakly to|converge faiblement vers
+converges in distribution to|converge en loi vers
+is a subgroup of|est un sous-groupe de
+is a normal subgroup of|est un sous-groupe distingué de
+is a partition of|est une partition de
+satisfies|satisfait
+supports|soutient
+does not satisfy|ne satisfait pas
+does not support|ne soutient pas
+forces|force
+does not force|ne force pas
+proves|prouve
+does not prove|ne prouve pas
+models|est un modèle de
+does not model|n'est pas un modèle de
+asserts|affirme
+between|entre
+in|dans
+not in|pas dans
+contains|contient
+does not contain|ne contient pas
+is a subset of|inclus dans
+is a subset of or equal to|inclus dans ou égal à
+is a superset of|est un sur-ensemble de
+is a superset of or equal to|est un sur-ensemble de ou égal à
+is a proper subset of|strictement inclus dans
+is a proper superset of|est un sur-ensemble strict de
+is not a subset of|non inclus dans
+is not a subset of or equal to|ni inclus dans ni égal à
+is not a superset of|n'est pas un sur-ensemble de
+is not a superset of or equal to|ni un sur-ensemble de ni égal à
+double subset|double inclusion
+double superset|double inclusion inverse
+square subset|sous-ensemble carré
+square superset|sur-ensemble carré
+square subset or equal|sous-ensemble carré ou égal
+square superset or equal|sur-ensemble carré ou égal
+square subset, not equal|sous-ensemble carré, non égal
+square superset, not equal|sur-ensemble carré, non égal
+union|union
+intersection|intersection
+double intersection|double intersection
+double union|double union
+intersection with dot|intersection avec point
+disjoint union|union disjointe
+square union|union carrée
+square intersection|intersection carrée
+double square union|double union carrée
+double square intersection|double intersection carrée
+set minus|privé de
+the empty set|l'ensemble vide
+and|et logique
+or|ou logique
+not|non
+double and|double et
+double or|double ou
+double barred and|et à double barre
+and with a dot|et avec point
+or with a dot|ou avec point
+curly and|et courbe
+curly or|ou courbe
+nand|non-et
+wedge|wedge
+vee|vee
+exclusive or|ou exclusif
+reversed not|non renversé
+for all|pour tout
+there exists|il existe
+there exists a unique|il existe un unique
+there is no|il n'existe pas de
+therefore|donc
+because|parce que
+such that|tel que
+given|sachant
+bottom|bottom
+top|top
+implies|implique
+does not imply|n'implique pas
+is implied by|est impliqué par
+if and only if|si et seulement si
+not if and only if|non équivalent à
+strictly implies|implique strictement
+is strictly implied by|est strictement impliqué par
+linear implication|implication linéaire
+complement|complément
+to|vers
+goes to|tend vers
+leads to|mène à
+maps to|a pour image
+maps from|est l'image de
+maps onto|se surjecte sur
+embeds into|s'injecte dans
+restricted to|restreint à
+in equilibrium with|en équilibre avec
+arrow|flèche
+right arrow|flèche vers la droite
+left arrow|flèche vers la gauche
+up arrow|flèche vers le haut
+down arrow|flèche vers le bas
+left right arrow|flèche vers la gauche et la droite
+up down arrow|flèche vers le haut et le bas
+up right arrow|flèche vers le haut à droite
+up left arrow|flèche vers le haut à gauche
+down right arrow|flèche vers le bas à droite
+down left arrow|flèche vers le bas à gauche
+double arrow|flèche double
+right double arrow|flèche double vers la droite
+double left arrow|flèche double vers la gauche
+double up arrow|flèche double vers le haut
+double down arrow|flèche double vers le bas
+double up down arrow|flèche double vers le haut et le bas
+double up right arrow|flèche double vers le haut à droite
+double down right arrow|flèche double vers le bas à droite
+double up left arrow|flèche double vers le haut à gauche
+double down left arrow|flèche double vers le bas à gauche
+triple right arrow|flèche triple vers la droite
+triple left arrow|flèche triple vers la gauche
+triple up arrow|flèche triple vers le haut
+triple down arrow|flèche triple vers le bas
+right arrow with stroke|flèche barrée vers la droite
+left arrow with stroke|flèche barrée vers la gauche
+left right arrow with stroke|flèche barrée vers la gauche et la droite
+dashed arrow|flèche pointillée
+dashed right arrow|flèche pointillée vers la droite
+dashed left arrow|flèche pointillée vers la gauche
+dashed up arrow|flèche pointillée vers le haut
+dashed down arrow|flèche pointillée vers le bas
+hooked arrow|flèche à crochet
+two-headed arrow|flèche à deux pointes
+two-headed left arrow|flèche à deux pointes vers la gauche
+two-headed up arrow|flèche à deux pointes vers le haut
+two-headed down arrow|flèche à deux pointes vers le bas
+maps-to arrow|flèche d'application
+equilibrium arrow|flèche d'équilibre
+right arrow with tail|flèche vers la droite avec queue
+left arrow with tail|flèche vers la gauche avec queue
+left arrow with hook|flèche vers la gauche avec crochet
+right arrow with hook|flèche vers la droite avec crochet
+left arrow with loop|flèche vers la gauche avec boucle
+right arrow with loop|flèche vers la droite avec boucle
+up right arrow with hook|flèche vers le haut à droite avec crochet
+up left arrow with hook|flèche vers le haut à gauche avec crochet
+down right arrow with hook|flèche vers le bas à droite avec crochet
+down left arrow with hook|flèche vers le bas à gauche avec crochet
+left right wave arrow|flèche ondulée vers la gauche et la droite
+wavy left arrow|flèche ondulée vers la gauche
+wavy right arrow|flèche ondulée vers la droite
+long wavy right arrow|longue flèche ondulée vers la droite
+arrow turning left|flèche tournant à gauche
+arrow turning right|flèche tournant à droite
+down arrow turning left|flèche vers le bas tournant à gauche
+down arrow turning right|flèche vers le bas tournant à droite
+up arrow with tip left|flèche vers le haut à pointe gauche
+up arrow with tip right|flèche vers le haut à pointe droite
+up arrow from a bar|flèche vers le haut depuis une barre
+down arrow from a bar|flèche vers le bas depuis une barre
+open right arrow|flèche ouverte vers la droite
+open left arrow|flèche ouverte vers la gauche
+open left right arrow|flèche ouverte vers la gauche et la droite
+arrow up right and down left|flèche vers le haut à droite et le bas à gauche
+arrow up left and down right|flèche vers le haut à gauche et le bas à droite
+clockwise circle arrow|flèche circulaire dans le sens horaire
+anticlockwise circle arrow|flèche circulaire dans le sens antihoraire
+two right arrows|deux flèches vers la droite
+two left arrows|deux flèches vers la gauche
+two up arrows|deux flèches vers le haut
+two down arrows|deux flèches vers le bas
+left and right arrows|flèches vers la gauche et vers la droite
+right and left arrows|flèches vers la droite et vers la gauche
+up and down arrows|flèches vers le haut et vers le bas
+down and up arrows|flèches vers le bas et vers le haut
+right harpoon|harpon vers la droite
+left harpoon|harpon vers la gauche
+right harpoon down|harpon inférieur vers la droite
+left harpoon down|harpon inférieur vers la gauche
+up harpoon|harpon vers le haut
+down harpoon|harpon vers le bas
+down harpoon left|harpon gauche vers le bas
+right and left harpoons|harpons vers la droite et la gauche
+left and right harpoons|harpons vers la gauche et la droite
+up and down harpoon|harpon vers le haut et le bas
+up and down harpoons|harpons vers le haut et le bas
+down and up harpoons|harpons vers le bas et le haut
+left up right down harpoon|harpon gauche haut, droite bas
+left down right up harpoon|harpon gauche bas, droite haut
+two left harpoons|deux harpons vers la gauche
+two right harpoons|deux harpons vers la droite
+two up harpoons|deux harpons vers le haut
+two down harpoons|deux harpons vers le bas
+lightning bolt|éclair
+infinity|infini
+partial|d rond
+nabla|nabla
+nabla squared|nabla au carré
+sum|somme
+product|produit
+coproduct|coproduit
+integral|intégrale
+contour integral|intégrale de contour
+double integral|intégrale double
+triple integral|intégrale triple
+quadruple integral|intégrale quadruple
+multiple integral|intégrale multiple
+surface integral|intégrale de surface
+volume integral|intégrale de volume
+mean integral|intégrale moyenne
+circulation integral|intégrale de circulation
+clockwise integral|intégrale dans le sens horaire
+anticlockwise integral|intégrale dans le sens antihoraire
+upper integral|intégrale supérieure
+lower integral|intégrale inférieure
+sum integral|somme-intégrale
+sum modulo two|somme modulo deux
+integral with intersection|intégrale avec intersection
+integral with union|intégrale avec union
+integral with a times sign|intégrale avec signe fois
+tensor product|produit tensoriel
+direct sum|somme directe
+tensor|tensoriel
+composed with|composé avec
+concatenated with|concaténé avec
+circle|cercle
+circle sign|signe cercle
+circled dot|point cerclé
+circled plus|plus cerclé
+circled minus|moins cerclé
+circled times|fois cerclé
+circled slash|barre oblique cerclée
+circled backslash|barre oblique inverse cerclée
+circled star|étoile cerclée
+circled ring|rond cerclé
+circled dash|tiret cerclé
+circled bar|barre cerclée
+circled equals|égal cerclé
+circled division|division cerclée
+circled less than|plus petit cerclé
+circled greater than|plus grand cerclé
+circled|cerclé
+boxed plus|plus encadré
+boxed minus|moins encadré
+boxed times|fois encadré
+boxed dot|point encadré
+boxed star|étoile encadrée
+boxed slash|barre oblique encadrée
+boxed backslash|barre oblique inverse encadrée
+boxed circle|cercle encadré
+boxed square|carré encadré
+box divided in two|cadre divisé en deux
+left semidirect product|produit semi-direct à gauche
+right semidirect product|produit semi-direct à droite
+wreath product|produit en couronne
+shuffle product|produit de mélange
+interior product|produit intérieur
+right interior product|produit intérieur à droite
+Hermitian conjugate|conjugué hermitien
+original of|original de
+image of|image de
+multimap|multi-application
+double multimap|double multi-application
+monus|monus
+dot plus|plus avec point
+minus with a dot below|moins avec point au-dessous
+times with a dot|fois avec point
+division times|fois de division
+join|jointure
+interleaved with|entrelacé avec
+interleaving|entrelacement
+par|par
+proportion|proportion
+dash colon|tiret deux-points
+restricted|restreint
+dual|dual
+transpose|transposée
+dagger|dague
+double dagger|double dague
+prime|prime
+double prime|seconde
+triple prime|tierce
+back prime|prime renversé
+reversed prime|prime renversé
+upper shriek|point d'exclamation supérieur
+lower shriek|point d'exclamation inférieur
+hash|dièse
+asterisk|astérisque
+bullet|puce
+root|racine
+bar|barre
+hat|chapeau
+check|caron
+breve|brève
+vector|vecteur
+tilde|tilde
+tilde sign|signe tilde
+acute|accent aigu
+grave|accent grave
+double dot|deux points au-dessus
+triple dot|trois points au-dessus
+four dots|quatre points au-dessus
+ring|rond en chef
+arc|arc
+underlined|souligné
+underscore|tiret bas
+with stroke|barré
+factorial|factorielle
+double factorial|double factorielle
+exclamation mark|point d'exclamation
+question mark|point d'interrogation
+percent|pour cent
+per mille|pour mille
+degrees|degrés
+degrees Celsius|degrés Celsius
+degrees Fahrenheit|degrés Fahrenheit
+angle|angle
+measured angle|angle mesuré
+spherical angle|angle sphérique
+right angle|angle droit
+diameter|diamètre
+diameter or average|diamètre ou moyenne
+ell|l
+h bar|h barre
+Weierstrass p|p de Weierstrass
+turned G|G retourné
+turned F|F retourné
+eth|eth
+digamma|digamma
+aleph|aleph
+beth|beth
+gimel|gimel
+daleth|daleth
+lambda bar|lambda barre
+mho|mho
+the sum|la somme
+the integers|les entiers
+imaginary unit|unité imaginaire
+imaginary i|i imaginaire
+the real part of|la partie réelle de
+the imaginary part of|la partie imaginaire de
+the sign of|le signe de
+the transpose of|la transposée de
+to the power|puissance
+end power|fin puissance
+end power,|fin puissance,
+to the|puissance
+squared|au carré
+cubed|au cube
+superscript|exposant
+end superscript|fin exposant
+left superscript|exposant gauche
+left sub|indice gauche
+sub|indice
+end sub|fin indice
+quantity|quantité
+end quantity|fin quantité
+choose|parmi
+multichoose|parmi avec répétition
+the fraction|fraction
+end fraction|fin fraction
+with nothing|sans rien
+the rule|règle
+end rule|fin règle
+without premise|sans prémisse
+gives|donne
+the square root of|racine carrée de
+the cube root of|racine cubique de
+end root|fin racine
+boxed|encadré
+end boxed|fin encadré
+crossed out|barré
+end crossed out|fin barré
+becomes|devient
+the part|partie
+end part|fin partie
+labelled|avec l'étiquette
+above|au-dessus
+below|au-dessous
+with|avec
+with dot above|avec point au-dessus
+with arrow above|avec flèche au-dessus
+with diaeresis|avec tréma
+with acute accent|avec accent aigu
+with grave accent|avec accent grave
+with circumflex|avec accent circonflexe
+with cedilla|avec cédille
+evaluated at|évalué en
+evaluated from|évalué de
+at|en
+of|de
+from|de
+for|pour
+end range|fin plage
+if|si
+otherwise|sinon
+direct limit|limite directe
+inverse limit|limite inverse
+limit|limite
+limit superior|limite supérieure
+limit inferior|limite inférieure
+a table of|tableau de
+rows|lignes
+row|ligne
+columns|colonnes
+column|colonne
+end table|fin tableau
+blank|vide
+cases|cas
+case|cas
+end cases|fin cas
+a diagram of boxes|diagramme de cases
+a diagram of|diagramme de
+end diagram|fin diagramme
+one row|une ligne
+after|après
+free|libres
+bra|bra
+end bra|fin bra
+ket|ket
+end ket|fin ket
+norm|norme
+equation|équation
+equations|équations
+comment:|commentaire :
+next|suivant
+open paren|parenthèse gauche
+close paren|parenthèse droite
+paren|parenthèse
+double paren|double parenthèse gauche
+close double paren|double parenthèse droite
+open double paren|double parenthèse gauche
+open bracket|crochet gauche
+close bracket|crochet droit
+open double bracket|double crochet gauche
+close double bracket|double crochet droit
+open brace|accolade gauche
+close brace|accolade droite
+open double brace|double accolade gauche
+close double brace|double accolade droite
+open angle bracket|chevron gauche
+close angle bracket|chevron droit
+open double angle bracket|double chevron gauche
+close double angle bracket|double chevron droit
+open floor|partie entière gauche
+close floor|partie entière droite
+open ceiling|plafond gauche
+close ceiling|plafond droit
+open bag|délimiteur de multiensemble gauche
+close bag|délimiteur de multiensemble droit
+open moustache|moustache gauche
+close moustache|moustache droite
+open tortoise shell bracket|crochet en écaille gauche
+close tortoise shell bracket|crochet en écaille droit
+upper left corner|coin supérieur gauche
+upper right corner|coin supérieur droit
+lower left corner|coin inférieur gauche
+lower right corner|coin inférieur droit
+open quote|guillemet ouvrant
+close quote|guillemet fermant
+vertical bar|barre verticale
+double vertical bar|double barre verticale
+triple vertical bar|triple barre verticale
+white bar|barre blanche
+right turnstile|taquet droit
+left tack|taquet gauche
+barred turnstile|taquet barré
+double down tack|double taquet vers le bas
+left double tack|double taquet gauche
+double vertical bar double right turnstile|double barre verticale à double taquet droit
+triple vertical bar right turnstile|triple barre verticale à taquet droit
+negated double vertical bar double right turnstile|double barre verticale à double taquet droit niée
+intercal|intercalaire
+dot dot dot|points de suspension
+vertical dots|points verticaux
+diagonal dots|points en diagonale
+rising diagonal dots|points en diagonale montante
+comma|virgule
+semicolon|point-virgule
+colon|deux-points
+period|point
+point|virgule
+dash|tiret
+section sign|signe paragraphe
+paragraph sign|pied-de-mouche
+visible space|espace visible
+at sign|arobase
+ampersand|esperluette
+copyright|copyright
+close up|rapprocher
+unknown symbol|symbole inconnu
+apostrophe|apostrophe
+pounds|livres
+dollar|dollar
+dollars|dollars
+euro|euro
+yen|yen
+triangle|triangle
+small triangle|petit triangle
+left triangle|triangle vers la gauche
+right triangle|triangle vers la droite
+down triangle|triangle vers le bas
+left triangle or equal|triangle vers la gauche ou égal
+right triangle or equal|triangle vers la droite ou égal
+black triangle|triangle noir
+black right triangle|triangle noir vers la droite
+black left triangle|triangle noir vers la gauche
+black down triangle|triangle noir vers le bas
+square|carré
+black square|carré noir
+black circle|cercle noir
+diamond|losange
+black diamond|losange noir
+diamond with a dot|losange avec point
+lozenge|rhombe
+black lozenge|rhombe noir
+rectangle|rectangle
+ellipse|ellipse
+black ellipse|ellipse noire
+check mark|coche
+smile|sourire
+frown|froncement
+sharp|dièse musical
+flat|bémol
+natural|bécarre
+Maltese cross|croix de Malte
+dangerous bend|virage dangereux
+clubs|trèfle
+hearts|cœur
+spades|pique
+black hearts|cœur noir
+white clubs|trèfle blanc
+white spades|pique blanc
+star of David|étoile de David
+moon|lune
+sun|soleil
+Mercury|Mercure
+Venus|Vénus
+Earth|Terre
+Mars|Mars
+Jupiter|Jupiter
+Saturn|Saturne
+Uranus|Uranus
+Neptune|Neptune
+Pluto|Pluton
+alternating current|courant alternatif
+single bond|liaison simple
+double bond|liaison double
+triple bond|liaison triple
+end of proof|fin de la démonstration
+tangential|tangentiel
+sine|sinus
+cosine|cosinus
+tangent|tangente
+cotangent|cotangente
+natural log|logarithme népérien
+determinant|déterminant
+exponential|exponentielle
+exponential of|exponentielle de
+meters|mètres
+seconds|secondes
+grams|grammes
+kelvins|kelvins
+watts|watts
+amperes|ampères
+volts|volts
+liters|litres
+joules|joules
+newtons|newtons
+teslas|teslas
+farads|farads
+henries|henrys
+hertz|hertz
+coulombs|coulombs
+pascals|pascals
+radians|radians
+arcseconds|secondes d'arc
+arcminutes|minutes d'arc
+moles|moles
+molar|molaire
+gauss|gauss
+janskys|janskys
+electronvolts|électronvolts
+ohms|ohms
+asymptotic sign|signe asymptotique
+equivalence sign|signe d'équivalence
+isomorphism sign|signe d'isomorphisme
+coproduct sign|signe de coproduit
+parallel sign|signe parallèle
+star sign|signe étoile
+bowtie|nœud papillon
+box|cadre
+hyphen|trait d'union
+multiset union|union de multiensembles
+two-headed right arrow|flèche à deux pointes vers la droite
+is right arrow with hook|flèche vers la droite avec crochet
+is less than or similar to|inférieur ou semblable à
+is greater than or similar to|supérieur ou semblable à
+is linearly equivalent to|linéairement équivalent à
+is majorised by|est majorisé par
+does not dominate|ne domine pas
+does not prove or equal|ne prouve pas ou égale
+does not precede or equal|ne précède pas et n'égale pas
+does not succeed or equal|ne succède pas à et n'égale pas
+does not scale as|ne varie pas comme
+does not majorize|ne majorise pas
+does not strictly dominate|ne domine pas strictement
+rewrites to|se réécrit en
+turned subset of or equal to|inclusion tournée ou égal
+slanted equals|égal incliné
+is exact|exact
+exact|exact
+big wedge|grand wedge
+big vee|grand vee
+inverse|inverse
+inverse transpose|transposée inverse
+five-pointed star|étoile à cinq branches
+superscript triangle down|triangle vers le bas en exposant
+hyperbolic sine|sinus hyperbolique
+hyperbolic cosine|cosinus hyperbolique
+hyperbolic tangent|tangente hyperbolique
+the absolute value of|valeur absolue de
+end absolute value|fin valeur absolue
+end norm|fin norme
+end drawing|fin dessin
+with repeating digit|avec chiffre périodique
+with repeating digits|avec chiffres périodiques
+the word sub|le mot sub
+the word end|le mot end
+the word over|le mot over
+essential supremum|supremum essentiel
+essential infimum|infimum essentiel
+about|environ
+slanted|oblique
+equals with|égal, avec
+probability|probabilité
+trace|trace
+inner|intérieur
+an arrow|une flèche
+another arrow|une autre flèche
+the arrow labelled|la flèche étiquetée
+the arrow from|la flèche de
+arrow from|flèche de
+dashed arrow from|flèche pointillée de
+double arrow from|flèche double de
+hooked arrow from|flèche à crochet de
+two-headed arrow from|flèche à deux pointes de
+tailed arrow from|flèche à queue de
+two-way arrow from|flèche à double sens de
+wavy arrow from|flèche ondulée de
+maps-to arrow from|flèche d'application de
+line from|ligne de
+dashed line from|ligne pointillée de
+double line from|ligne double de
+wavy line from|ligne ondulée de
+equal sign from|signe égal de
+corner sign|signe de coin
+itself|elle-même
+one-to-one|un à un
+empty|vide
+Figure|Figure
+Table|Tableau
+no description by the author yet|pas encore de description
+its name in the source, no description by the author yet|son nom dans la source, pas encore de description
+see the description of|voir la description de
+the figure before it|la figure précédente
+part|partie
+drawing with the labels|dessin avec les étiquettes
+drawing with the label|dessin avec l'étiquette
+drawing with title:|dessin avec titre :
+drawing with|dessin avec
+drawing without a description|dessin sans description
+picture with the labels|image avec les étiquettes
+picture with the label|image avec l'étiquette
+picture with|image avec
+the labels|les étiquettes
+the label|l'étiquette
+different labels|étiquettes différentes
+title:|titre :
+legend:|légende :
+x axis:|axe x :
+y axis:|axe y :
+z axis:|axe z :
+x axis|axe x
+y axis|axe y
+z axis|axe z
+numbers|nombres
+number|nombre
+dotted arrow|flèche en points
+dotted arrow from|flèche en points de
+dotted line from|ligne en points de
+colour bar:|échelle de couleurs :
+colour bar|échelle de couleurs
+names|noms
+name|nom
+drawing with tree:|dessin avec arbre :
+picture with tree:|image avec arbre :
+drawing with a tree of|dessin avec un arbre de
+tree:|arbre :
+a tree of|un arbre de
+nodes in|nœuds sur
+levels|niveaux
+under|sous
+edge|arête
+a node without words|un nœud sans mots
+the first|le premier
+the second|le deuxième
+the third|le troisième
+the fourth|le quatrième
+the fifth|le cinquième
+the sixth|le sixième
+the seventh|le septième
+the eighth|le huitième
+the ninth|le neuvième
+the tenth|le dixième
+is at most a constant times|au plus une constante fois
+is at least a constant times|au moins une constante fois
+is at most a constant depending on|au plus une constante dépendant de
+is at least a constant depending on|au moins une constante dépendant de
+a picture|une image
+the real part|partie réelle
+the imaginary part|partie imaginaire
+plus sign|signe plus
+minus sign|signe moins
+drawing:|dessin :
+turnstile|taquet
+presuperscript|exposant gauche
+presubscript|indice gauche
+the same author|même auteur
+reference|référence
+references|références
+badge:|badge :
+ORCID|ORCID
+Creative Commons|Creative Commons
+`,
+};
