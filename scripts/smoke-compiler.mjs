@@ -10,11 +10,12 @@
 // citation resolved; a plain pdfLaTeX document typesets to a PDF; theorems that
 // share a counter typeset without an error, \cref names theorems and minted
 // colours code and memoize keeps a picture, in every engine; linguistics,
-// PSTricks and chess typeset; no document reads, lists or writes another project's files
+// PSTricks, chess and English papers with a package for Japanese or Korean
+// typeset; no document reads, lists or writes another project's files
 // (smoke-confinement.mjs), which needs a kernel with Landlock: SMOKE_CONFINEMENT=0 leaves that out.
 import fs from 'node:fs';
 import path from 'node:path';
-import { biblatexMain, biblatexRefs, plainMain, theoremsMain, THEOREM_NUMBERS, crefMain, CREF_BY_HAND, MISSING_CREF_NAME, mintedMain, MINTED_COLOURED, memoizeMain, linguisticsMain, pstricksMain, chessMain, UNRESOLVED_CITATION, pagesWritten, fetchWithTimeout } from './smoke-documents.mjs';
+import { biblatexMain, biblatexRefs, plainMain, theoremsMain, THEOREM_NUMBERS, crefMain, CREF_BY_HAND, MISSING_CREF_NAME, mintedMain, MINTED_COLOURED, memoizeMain, linguisticsMain, pstricksMain, chessMain, eastAsianMains, UNRESOLVED_CITATION, pagesWritten, fetchWithTimeout } from './smoke-documents.mjs';
 import { attacks, ordinary, SECRETS, victimFiles } from './smoke-confinement.mjs';
 
 const COMPILER = (process.env.COMPILER_URL || 'http://compiler:4020').replace(/\/$/, '');
@@ -108,7 +109,7 @@ for (const engine of ['pdf', 'xelatex', 'lualatex']) {
   ok(`memoize (${engine}): ${picture.pdf.length} bytes, ${picture.result.durationMs} ms`);
 }
 
-for (const [name, main, engine] of [['linguistics', linguisticsMain, 'pdf'], ['pstricks', pstricksMain, 'xelatex'], ['pstricks', pstricksMain, 'lualatex'], ['chess', chessMain, 'pdf']]) {
+for (const [name, main, engine] of [['linguistics', linguisticsMain, 'pdf'], ['pstricks', pstricksMain, 'xelatex'], ['pstricks', pstricksMain, 'lualatex'], ['chess', chessMain, 'pdf'], ...Object.entries(eastAsianMains).map(([name, main]) => [name, main, 'pdf'])]) {
   const r = await typeset(`${name}-${engine}`, { 'main.tex': main }, engine);
   ok(`${name} (${engine}): ${r.pdf.length} bytes, ${r.result.durationMs} ms`);
 }
