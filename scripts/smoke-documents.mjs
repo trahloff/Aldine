@@ -136,6 +136,13 @@ export const chessMain = String.raw`\documentclass{article}
 \end{document}
 `;
 
+/** Papers in English that load a package for Japanese or Korean, by its name. */
+export const eastAsianMains = Object.fromEntries([
+  ['ascmac', String.raw`\usepackage{ascmac}`, String.raw`\begin{screen}A note in a box.\end{screen}`],
+  ['babel-japanese', String.raw`\usepackage[main=english,japanese]{babel}`, 'A paper in English.'],
+  ['kotex', String.raw`\usepackage{kotex}`, 'A paper in English.'],
+].map(([name, loads, text]) => [name, `\\documentclass{article}\n${loads}\n\\begin{document}\n${text}\n\\end{document}\n`]));
+
 /** A log that says a citation stayed unresolved, or that biber has yet to run through. */
 export const UNRESOLVED_CITATION = /undefined (references|citations)|Citation .* undefined|Please \(re\)run Biber/i;
 

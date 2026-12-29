@@ -445,7 +445,8 @@ pictures, latexextra and bibtexextra collections (pgfplots, tikz-cd,
 cleveref, todonotes, minted, biblatex, …), the publisher classes, the
 humanities (gb4e, qtree, reledmac, …), PSTricks, chess and game theory, and the
 Arabic, Persian, Cyrillic and Greek scripts; the one family it leaves out is
-CJK. The missing-package error in the editor names what is missing, and
+CJK, but for `ascmac`, `kotex` and `babel-japanese`, which papers in English
+load. The missing-package error in the editor names what is missing, and
 project settings show which image you are on. Two ways to get more:
 
 - Add just that package. Put a `docker-compose.override.yml` next to

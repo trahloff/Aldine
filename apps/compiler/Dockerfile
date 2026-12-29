@@ -52,6 +52,9 @@ RUN tlmgr option repository https://texlive.info/tlnet-archive/2026/07/18/tlnet/
 # its own, from the same snapshot: a word changed in the step above makes every
 # instance download its 1.4 GB again.
 #
+# A paper in English that only loads ascmac, kotex (cjk-ko) or babel's Japanese
+# needs these small packages, not the fonts of those languages.
+#
 # tlmgr reports success when downloads failed, and the cache would keep a layer
 # without them. So everything named here, and all that the collections of both
 # steps consist of, must be there.
@@ -61,6 +64,7 @@ RUN set -- collection-humanities \
        pst-3dplot pst-pdgr pst-eucl pst-slpe pst-blur pst-optic pst-circ \
        pstricks-add pst-calculate luapstricks \
        skak skaknew chessboard chessfss xskak sgame \
+       ascmac babel-japanese cjk-ko \
     && tlmgr install "$@" \
     && db="$(kpsewhich -var-value=TEXMFROOT)/tlpkg/texlive.tlpdb" \
     && for p in "$@" collection-pictures collection-latexextra collection-bibtexextra \
