@@ -1,0 +1,62 @@
+P: A column that numbers the rows is a row header.
+Sect
+  Table
+    TR
+      TH: No.
+      TH: Model
+      TH: Score
+    TR
+      TH: 1
+      TD: Alpha
+      TD: 0.5
+    TR
+      TH: 2
+      TD: Beta
+      TD: 0.7
+    TR
+      TH: 3
+      TD: Gamma
+      TD: 0.9
+  Caption: Table 1: The number names each row.
+P: A column of parameter values stays data.
+Sect
+  Table
+    TR
+      TH: λ
+        Formula alt=lambda
+      TH: Accuracy
+      TH: Loss
+    TR
+      TD: 0.1
+      TD: 88
+      TD: 0.30
+    TR
+      TD: 0.2
+      TD: 90
+      TD: 0.20
+    TR
+      TD: 0.5
+      TD: 91
+      TD: 0.10
+  Caption: Table 2: The parameter is a value, not a name.
+P: So does a parameter that counts.
+Sect
+  Table
+    TR
+      TH: ξ
+        Formula alt=xi
+      TH: Accuracy
+      TH: Loss
+    TR
+      TD: 1
+      TD: 88
+      TD: 0.30
+    TR
+      TD: 2
+      TD: 90
+      TD: 0.20
+    TR
+      TD: 3
+      TD: 91
+      TD: 0.10
+  Caption: Table 3: The parameter counts and is still a value.

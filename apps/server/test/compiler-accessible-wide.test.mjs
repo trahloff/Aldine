@@ -1,9 +1,9 @@
 /**
  * The writer's work on a WIDE formula — many things in one row, not deeply
  * nested — must stay linear: a long but honest formula is not refused, it is
- * written quickly. These rows made apart(), grouped() and the run-of-letters
- * test quadratic (minutes at 1e5); they are linear now. Time is CPU, not the
- * clock, so a busy machine does not make the test flaky.
+ * written quickly. Each step works on a row and on one TIMES as long, and what
+ * counts is how much longer it takes: that is the same on a slow machine. Time
+ * is CPU, not the clock, so a busy machine does not make the test flaky.
  */
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -17,47 +17,70 @@ const { mathml, apart } = require(path.join(access, 'mathml.js'));
 /** CPU milliseconds `fn` burns. */
 const cpu = (fn) => { const a = process.cpuUsage(); fn(); const d = process.cpuUsage(a); return (d.user + d.system) / 1000; };
 
-// Comfortably above the linear cost (~0.25s for 1e5 here) and far below the
-// quadratic one (minutes), so it catches a regression without flaking on CI.
-const BUDGET = 4000;
-const N = 100_000;
+const SHORT = 15_000;
+const TIMES = 4;
+/** Linear work takes TIMES as long, quadratic TIMES² = 16; a quick quadratic step beside linear ones lies between. */
+const MOST = 7;
+/** Below this, in milliseconds, the garbage collector decides how long a step takes. */
+const SMALL = 200;
+/** No step may take this long on any machine. */
+const NET = 30_000;
 
-const letters = { type: 'mrow', kids: Array.from({ length: N }, () => ({ type: 'mi', text: 'x' })) };
-check(cpu(() => mathml(letters)) < BUDGET, `a row of ${N} letters is written in linear time`);
+/** `steps`: name to function, one after the other over what `make(n)` gives. */
+function isLinear(name, make, steps) {
+  const least = {};
+  let slow = [];
+  // The long row first: then the short one finds compiled code. Only a step that is slow each time is slow.
+  for (let round = 0; round < 5; round++) {
+    for (const n of [SHORT * TIMES, SHORT]) {
+      const row = make(n);
+      for (const [step, work] of Object.entries(steps)) {
+        const ms = cpu(() => work(row));
+        check(ms < NET, `${name}: ${step} took ${ms | 0} ms for ${n}`);
+        (least[step] ??= {})[n] = Math.min(ms, least[step][n] ?? Infinity);
+      }
+    }
+    slow = Object.entries(least).filter(([, ms]) => ms[SHORT * TIMES] > SMALL && ms[SHORT * TIMES] > MOST * ms[SHORT]);
+    if (!slow.length) return;
+  }
+  check(false, `${name}: not linear, ${slow.map(([step, ms]) => `${step} took ${ms[SHORT] | 0} ms for ${SHORT} and ${ms[SHORT * TIMES] | 0} ms for ${SHORT * TIMES}`).join(', ')}`);
+}
 
-const gaps = [];
-for (let i = 0; i < N; i++) { gaps.push({ type: 'mi', text: 'x' }, { type: 'mspace' }); }
-check(cpu(() => apart(gaps)) < BUDGET, `a row of ${N} gaps is parted in linear time`);
+const rowOf = (unit) => (n) => ({ type: 'mrow', kids: Array.from({ length: n }, (_, i) => structuredClone(unit[i % unit.length])) });
 
-const pairs = [];
-const M = N >> 2;
-for (let i = 0; i < M; i++) pairs.push({ type: 'mo', text: '(', pair: i }, { type: 'mi', text: 'x' }, { type: 'mo', text: ')', pair: i });
-check(cpu(() => mathml({ type: 'mrow', kids: pairs })) < BUDGET, `${M} marked bracket pairs in a row are grouped in linear time`);
+isLinear('letters', rowOf([{ type: 'mi', text: 'x' }]), { mathml });
+isLinear('gaps', rowOf([{ type: 'mi', text: 'x' }, { type: 'mspace' }]), { apart: (row) => apart(row.kids) });
+isLinear('marked bracket pairs', (n) => ({ type: 'mrow', kids: Array.from({ length: n / 4 }, (_, pair) => [{ type: 'mo', text: '(', pair }, { type: 'mi', text: 'x' }, { type: 'mo', text: ')', pair }]).flat() }), { mathml });
 
 // every step a formula goes through, over rows in which some step once looked again and again at all the rest
 const { interpret, joinThousands } = require(path.join(access, 'meaning.js'));
 const { clarify } = require(path.join(access, 'clarify.js'));
 const { speech } = require(path.join(access, 'speech.js'));
 const { factsOf, tell } = require(path.join(access, 'paper.js'));
+const { reasonsIn, weigh } = require(path.join(access, 'evidence.js'));
 const mi = (text) => ({ type: 'mi', text });
 const mo = (text) => ({ type: 'mo', text });
 const mn = (text) => ({ type: 'mn', text });
 const above = (base, script) => ({ type: 'msup', base, script });
 const half = { type: 'mfrac', bar: true, top: mi('a'), bottom: mi('b') };
-const WIDE = 40_000;
 const wide = {
   'open brackets': [mo('(')], 'open brackets of all kinds': [mo('['), mo('('), mo('{')], bars: [mo('|')], 'bars of a relation': [mo('∣')], 'double bars': [mo('‖')], 'bars and letters': [mi('a'), mo('|')], 'fractions between bars': [half, mo('|')],
   'closing angles': [mo('|'), mo('⟩')], 'calls with a power': [above(mi('F'), mn('0')), mo('(')], colons: [mo('{'), mi('a'), mo(':')], thousands: [mn('1'), mo(','), mn('000'), mi('a')], definitions: [mi('a'), mo(':'), mo('=')], quantifiers: [mo('∃'), mo('!')],
   'first ones': [above(mi('x'), mn('1')), mo('+')], arrows: [mo(':'), mo('→')], 'pairs in brackets': [mo('('), mi('a'), mo(','), mi('a'), mo(')'), mo('⊆')],
-  'minus signs': [mi('a'), mo('−')], maps: [mi('f'), mo(':')], relations: [mo('∼'), mo('|')], ordinals: [mi('n'), above(mo(')'), { type: 'mtext', text: 'th' })],
+  'minus signs': [mi('a'), mo('−')], maps: [mi('f'), mo(':')], relations: [mo('∼'), mo('|')], lattices: [mi('a'), mo('∧')], signatures: [mo('+'), mo(','), mo('−'), mo(',')], 'signs of three bars': [mi('a'), mo('≡')], tildes: [mi('a'), mo('∼')], ordinals: [mi('n'), above(mo(')'), { type: 'mtext', text: 'th' })],
 };
-for (const [name, unit] of Object.entries(wide)) {
-  const formula = { type: 'mrow', kids: Array.from({ length: WIDE }, (_, i) => structuredClone(unit[i % unit.length])) };
-  const ms = cpu(() => { joinThousands(formula); const tree = clarify(interpret(formula)); speech(tree); mathml(tree, true); tell(tree, factsOf([tree])); });
-  check(ms < BUDGET, `a row of ${WIDE} ${name} took ${ms | 0} ms`);
-}
+const steps = {
+  joinThousands: (row) => { joinThousands(row); },
+  interpret: (row) => { row.tree = interpret(row); },
+  clarify: (row) => { row.tree = clarify(row.tree); },
+  speech: (row) => { speech(row.tree); },
+  mathml: (row) => { mathml(row.tree, true); },
+  factsOf: (row) => { row.facts = factsOf([row.tree]); },
+  tell: (row) => { tell(row.tree, row.facts); },
+  weigh: (row) => { weigh(row.tree, reasonsIn(['nothing'])); },
+};
+for (const [name, unit] of Object.entries(wide)) isLinear(name, rowOf(unit), steps);
 // a flat row may still nest as deep as it is wide
-const nested = { type: 'mrow', kids: Array.from({ length: WIDE }, (_, i) => mo(i < WIDE / 2 ? '(' : ')')) };
-check(cpu(() => mathml(clarify(interpret(nested)))) < BUDGET, 'brackets in brackets are written in linear time');
+isLinear('brackets in brackets', (n) => ({ type: 'mrow', kids: Array.from({ length: n }, (_, i) => mo(i < n / 2 ? '(' : ')')) }), { interpret: steps.interpret, clarify: steps.clarify, mathml: (row) => { mathml(row.tree); } });
 
 console.log('compiler-accessible-wide: ok');

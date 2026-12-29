@@ -1,0 +1,53 @@
+H1: How the meadow is mown
+P: Bea Moor
+P: November 14, 2023
+Sect
+  Table
+    TR
+      TH: N
+        Formula alt=capital N
+      TD: Number of mowers
+      TD: 20
+    TR
+      TH: D
+        Formula alt=capital D
+      TD: Width of a swath
+      TD: 10
+    TR
+      TH: H
+        Formula alt=capital H
+      TD: Height of the grass
+      TD: 10
+    TR
+      TH: m
+        Formula alt=m
+      TD: Length of a break
+      TD: 4
+    TR
+      TH: p
+        Formula alt=p
+      TD: Share of clover
+      TD: 0.52
+  Caption: Table 1: Settings for all walks.
+Sect
+  Table
+    TR
+      TH: Sign
+      TH: Meaning
+      TH: 2020
+    TR
+      TH: D
+        Formula alt=capital D
+      TD: Width of a swath
+      TD: 10
+    TR
+      TH: H
+        Formula alt=capital H
+      TD: Height of the grass
+      TD: 10
+    TR
+      TH: m
+        Formula alt=m
+      TD: Length of a break
+      TD: 4
+  Caption: Table 2: Settings of one year.

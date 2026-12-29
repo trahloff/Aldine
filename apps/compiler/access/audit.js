@@ -75,7 +75,7 @@ function leavesOf(xml) {
     const script = !up || up.script === 0 ? own : up.script;
     // a power in an index may stand above the line
     const deep = !!up && (up.deep || (!!up.script && !!own));
-    if (/^m(i|n|o|text)$/.test(tag)) out.push({ tag, script, deep: deep || tag === 'mtext', isTranspose: (!!up?.isTransposed && own === 1) || (!!up?.isInverse && /^[T⊤⊺]$/.test(text.normalize('NFKC'))), isDegree: !!up?.isDegree && own === 1, text: text.replace(/&(\w+);/g, (all, name) => entities[name] || all) });
+    if (/^m(i|n|o|text)$/.test(tag)) out.push({ tag, script, deep: deep || tag === 'mtext', isTranspose: attributes.includes('intent="_transpose"') || (!!up?.isTransposed && own === 1) || (!!up?.isInverse && /^[T⊤⊺]$/.test(text.normalize('NFKC'))), isDegree: !!up?.isDegree && own === 1, text: text.replace(/&(\w+);/g, (all, name) => entities[name] || all) });
     if (!alone) open.push({ tag, script, deep, accent: attributes.includes('accent="true"'), isTransposed: /[_-]transpose\)"/.test(attributes), isDegree: /[_-]degrees\)"/.test(attributes), isInverse: tag === 'mrow' && !!up?.isTransposed && own === 1, kids: 0 });
   }
   return out;
@@ -146,7 +146,7 @@ const writtenIn = (leaves) => leaves.flatMap((l) => {
 /** Whether the words and the MathML of a formula name other letters and numbers, or name them in another order. */
 function differs(said, xml, leaves) {
   // i^{th} is "i-th"; letters side by side with nothing between them are a word
-  const read = xml.replace(/<mrow(?: arg="\w+")? intent="_\w+">((?:<mi>\p{L}<\/mi>)+)<\/mrow>/gu, (all, letters) => `<mi>${letters.replace(/<[^>]*>/g, '')}</mi>`).replace(/(?:<mi>[A-Za-z]<\/mi>){4,}/g, (all) => `<mi>${all.replace(/<[^>]*>/g, '')}</mi>`).replace(/(<msup intent="_\(\$b,_(?:th|st|nd|rd)\)">.*?)<mrow>(?:<m[in][^>]*>\w<\/m[in]>){2}<\/mrow><\/msup>/g, '$1</msup>');
+  const read = xml.replace(/ℜ𝔢/g, 'ℜ').replace(/ℑ𝔪/g, 'ℑ').replace(/<mi [^>]*intent="_the-sum"[^>]*>Σ<\/mi>/g, '<mo>∑</mo>').replace(/<mrow(?: arg="\w+")? intent="_\w+">((?:<mi>\p{L}<\/mi>)+)<\/mrow>/gu, (all, letters) => `<mi>${letters.replace(/<[^>]*>/g, '')}</mi>`).replace(/(?:<mi>[A-Za-z]<\/mi>){4,}/g, (all) => `<mi>${all.replace(/<[^>]*>/g, '')}</mi>`).replace(/(<msup intent="_\(\$b,_(?:th|st|nd|rd)\)">.*?)<mrow>(?:<m[in][^>]*>\w<\/m[in]>){2}<\/mrow><\/msup>/g, '$1</msup>');
   const own = read === xml ? leaves : leavesOf(read);
   const [a, b] = [saidIn(said), writtenIn(own)];
   if (a.join() === b.join()) return null;
@@ -154,6 +154,25 @@ function differs(said, xml, leaves) {
   if (lost.length || added.length) return { lost, added };
   // the degree of a root is told before it, what is above a sign before what is below
   return /<m(root|underover|subsup|under|over|multiscripts)/.test(xml) ? null : { lost, added };
+}
+
+/** A letter that formulas have in a font known by its name, and in one that nobody knows: a script E told as the E beside it. */
+function checkFaces(doc, note) {
+  const known = new Set();
+  const strange = new Map();
+  const visit = (y, x) => {
+    if (!y || typeof y !== 'object') return;
+    if (Array.isArray(y)) { for (const z of y) visit(z, x); return; }
+    if (y.type === 'mi' && /^[A-Z]$/.test(y.text)) { if (!y.strangeFont) known.add(y.text); else if (!strange.has(`${y.strangeFont} ${y.text}`)) strange.set(`${y.strangeFont} ${y.text}`, { x, font: y.strangeFont, letter: y.text }); }
+    for (const key of ['kids', 'rows', 'base', 'script', 'low', 'high', 'top', 'bottom']) visit(y[key], x);
+  };
+  each(doc, (x) => { if (x.role === 'Formula') visit(x.tree, x); });
+  const told = new Set();
+  for (const { x, font, letter } of strange.values()) {
+    if (!known.has(letter) || told.has(font)) continue;
+    told.add(font);
+    note('faces', x, `Formulas have the letter ${letter} in two fonts, and nobody knows what kind of letters "${font}" has. Both are read as the same letter`);
+  }
 }
 
 /** Compares the letters and digits a formula shows with those it is told with. */
@@ -1087,6 +1106,7 @@ function audit({ doc, title, links = [], placed, record, at, aux, dir, lines = (
     if (x.role === 'Formula') { checkFormula(x, note, record.fonts, vocabulary); checkOddFormula(x, note, record.fonts); }
     else if (x.role === 'Table') checkTable(x, note, { fonts: record.fonts, byPage, owner, rules, hidden });
   });
+  checkFaces(doc, note);
   checkSeams(doc, placed, owner, note);
   checkBlanks(doc, note);
   checkFront(doc, titleElement, note, pageOf);
@@ -1108,6 +1128,6 @@ function audit({ doc, title, links = [], placed, record, at, aux, dir, lines = (
 
 /** Checks that have been wrong too often on papers nobody knew: what they find is told to those who mend the writer, not to the author. */
 const ON_TRIAL = new Set(['scripts', 'spoken', 'marks', 'heading', 'links', 'late', 'cells', 'split', 'pictured', 'filename', 'accent', 'signletter', 'echo', 'stray', 'listed',
-  'bare', 'uneven', 'nowidth']);
+  'bare', 'uneven', 'nowidth', 'faces']);
 
 module.exports = { audit, readAux, ON_TRIAL };

@@ -1,0 +1,33 @@
+\documentclass{article}
+\usepackage{tablefootnote,booktabs}
+\title{Gates of the meadow}
+\author{Bea Moor}
+\begin{document}
+\maketitle
+\section{Gates}
+The meadow has gates.
+\begin{table}[h]
+\caption{Gates by the river.\tablefootnote{All of them were counted twice.} The higher the better.}
+\begin{tabular}{lc}
+\toprule
+Gate & Height\\
+\midrule
+Upper & 12\\
+Lower & 11\\
+\bottomrule
+\end{tabular}
+\end{table}
+They are all shut.
+\section{Hedges}
+There are none.\footnote{But there was one.}
+\begin{table}[h]
+\caption{Hedges by the road.}
+\begin{tabular}{lc}
+\toprule
+Hedge & Height\\
+\midrule
+Upper & 2\\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

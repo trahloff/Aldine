@@ -1,0 +1,45 @@
+\documentclass{article}
+\usepackage{booktabs,amsmath}
+\begin{document}
+A column that numbers the rows is a row header.
+\begin{table}\centering
+\begin{tabular}{llc}
+\toprule
+No. & Model & Score \\
+\midrule
+1 & Alpha & 0.5 \\
+2 & Beta  & 0.7 \\
+3 & Gamma & 0.9 \\
+\bottomrule
+\end{tabular}
+\caption{The number names each row.}
+\end{table}
+
+A column of parameter values stays data.
+\begin{table}\centering
+\begin{tabular}{lcc}
+\toprule
+$\lambda$ & Accuracy & Loss \\
+\midrule
+0.1 & 88 & 0.30 \\
+0.2 & 90 & 0.20 \\
+0.5 & 91 & 0.10 \\
+\bottomrule
+\end{tabular}
+\caption{The parameter is a value, not a name.}
+\end{table}
+
+So does a parameter that counts.
+\begin{table}\centering
+\begin{tabular}{lcc}
+\toprule
+$\xi$ & Accuracy & Loss \\
+\midrule
+1 & 88 & 0.30 \\
+2 & 90 & 0.20 \\
+3 & 91 & 0.10 \\
+\bottomrule
+\end{tabular}
+\caption{The parameter counts and is still a value.}
+\end{table}
+\end{document}

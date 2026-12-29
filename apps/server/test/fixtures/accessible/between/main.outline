@@ -3,7 +3,7 @@ P: ADA EXAMPLE
 H2: 1. Lines
 P: The rye is weighed twice:
 P: a ≤ b,
-  Formula alt=a is less than or equal to b
+  Formula alt=a is less than or equal to b,
 P: which holds since b is large, and in the same way
   Formula alt=b
 P: c ≤ d + e = f.

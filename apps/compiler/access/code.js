@@ -60,6 +60,21 @@ function indent(lines, least) {
     const n = (l.typed !== null && Math.abs(l.typed - seen) < 2 ? l.typed : seen) + before;
     if (n > 0 && n <= DEEPEST) l.text[0].indent = n;
   }
+  for (const l of lines) keepGaps(l.text);
+}
+
+/** The other blanks of a gap in a line set in letters of one width, as |       |-- file: where a tree is drawn they tell what is in what. */
+function keepGaps(text) {
+  const widths = text.map((p) => p.x2 - p.x);
+  const width = median(widths);
+  if (text.length < 3 || !(width > 0) || !widths.every((w) => Math.abs(w - width) < 0.02 * width)) return;
+  // from letter to letter: listings gives each a cell that is wider than it
+  const steps = text.slice(1).flatMap((p, i) => (!p.space && p.x > text[i].x ? [p.x - text[i].x] : []));
+  const step = steps.length ? median(steps) : width;
+  text.slice(1).forEach((p, i) => {
+    const blanks = Math.round((p.x - text[i].x) / step) - 1;
+    if (p.space && !p.indent && Math.abs(p.y - text[i].y) < 0.1 * p.size && blanks > 1 && blanks <= DEEPEST) p.indent = blanks - 1;
+  });
 }
 
 /** What fonts of TeX show for signs of a program that are only on the keyboard: x ^ y is no accent. */

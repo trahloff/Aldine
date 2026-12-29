@@ -4,7 +4,7 @@ P: School of Fields
 P: Nowhere
 H2: 1 Wheels
 P: The following equality for two wheels: comb(comb(turn(turn(part(𝐴, 𝑟, 𝑥), 𝑦), part(part(𝐵, 𝑥), 𝑦)), par
-  Formula alt=comb open paren comb open paren turn open paren turn open paren part open paren capital A comma r comma x close paren comma y close paren; part open paren part open paren capital B comma x close paren comma y close paren close paren comma part open paren capital C comma c comma y close paren close paren comma r comma x close paren comma c comma y close paren; equals turn open paren turn open paren capital A comma capital B close paren comma capital C close paren
+  Formula alt=comb open paren comb open paren turn open paren turn open paren part open paren capital A comma r comma x close paren comma y close paren comma, part open paren part open paren capital B comma x close paren comma y close paren close paren comma part open paren capital C comma c comma y close paren close paren comma r comma x close paren comma c comma y close paren; equals turn open paren turn open paren capital A comma capital B close paren comma capital C close paren
 P: To mend this, for rules of the form op2(turn(op0(𝑡0), op1(𝑡1))) = turn(𝑡0, 𝑡1) (where op0, op1, op2 are wh
   Formula alt=op sub 2 open paren turn open paren op sub 0 open paren t sub 0 close paren comma op sub 1 open paren t sub 1 close paren close paren close paren equals turn open paren t sub 0 comma t sub 1 close paren
   Formula alt=op sub 0 comma op sub 1 comma op sub 2

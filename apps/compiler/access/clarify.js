@@ -122,7 +122,9 @@ function readBetween(k, last, next, known) {
   // a definition and f ≡ c have both sides the same; two structures, 𝒜 ≡ ℬ, are not
   if (k.text === '≡' && (known.isModular || [last, next].every((y) => isLetter(y) && /^[\p{Lu}]$/u.test(y.text.normalize('NFKC')) && !/^[\p{Script=Latin}\p{Script=Greek}]$/u.test(y.text)))) k.said = 'is equivalent to';
   // bits are added, spaces summed
-  if (k.text === '⊕' && [before, after].every((y) => y.type === 'mn' || (isLetter(y) && !isCapital(y) && !isStructure(y)))) k.said = 'circled plus';
+  const isBit = (y) => y.type === 'mn' || (isLetter(y) && !isCapital(y) && !isStructure(y));
+  const isDots = (y) => /^[…⋯]$/.test(y.text || '');
+  if (k.text === '⊕' && [before, after].some(isBit) && [before, after].every((y) => isBit(y) || isDots(y))) k.said = 'circled plus';
 }
 
 /** Whether [A] is an amount, as in k[A], and no argument. */
@@ -177,6 +179,15 @@ function readName(k, next) {
   if (/^[ℂℝℍℚ]$/.test(k.text) && bodyOf(next)?.text === 'ℙ') k.said = `blackboard capital ${plain(k)}`;
 }
 
+const TO = ['right', 'up', 'left', 'down'];
+/** What a turned sign is called: the open right arrow turned to the left by a quarter is an open up arrow, an = by an eighth is slanted. */
+function turnedWord({ text, turned }) {
+  const word = wordOf(text).replace(/^is (an? )?/, '');
+  if (turned % 90) return `slanted ${word}`;
+  const other = word.replace(/\b(right|up|left|down)\b/g, (side) => TO[(TO.indexOf(side) + turned / 90) % 4]);
+  return other === word || /\bleft right\b/.test(word) ? `turned ${word}` : other;
+}
+
 /** Says of the signs in a formula's tree, where meaning.js has been, what they mean by all the rest of it. */
 function clarify(tree) {
   if (!tree) return tree;
@@ -185,6 +196,7 @@ function clarify(tree) {
   const known = factsOf(tree);
   const visit = (x, isAbove) => {
     const high = highOf(x);
+    if (x.turned) x.said = turnedWord(x);
     if (SCRIPTED.test(x.type) && !isNothing(x.base)) nameRelation(x);
     // ≡_T is one of several relations
     if (/^msub(sup)?$/.test(x.type) && isSign(x.base, '≡≢') && !x.base.said) x.base.said = x.base.text === '≢' ? 'is not equivalent to' : 'is equivalent to';

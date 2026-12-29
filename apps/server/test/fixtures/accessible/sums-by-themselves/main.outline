@@ -1,0 +1,6 @@
+H1: 1 Bits
+P: The bits are XORed: a ⊕ b is 1 when one of them is, where ⊕ is the exclusive or, and later ⊕ again, with c = a
+  Formula alt=a exclusive or b
+  Formula alt=exclusive or
+  Formula alt=exclusive or
+  Formula alt=c equals a exclusive or b exclusive or d

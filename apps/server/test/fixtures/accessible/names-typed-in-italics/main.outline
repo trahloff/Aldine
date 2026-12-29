@@ -2,7 +2,7 @@ P: The mill has dim(AX) = a(X), dimX > 0, Var(f) = 0, E = F∗ ⊗ F = End(F), A
   Formula alt=dim open paren capital A sub capital X close paren equals a open paren capital X close paren
   Formula alt=dim capital X is greater than 0
   Formula alt=Var open paren f close paren equals 0
-  Formula alt=capital E equals capital F star tensor capital F equals End open paren capital F close paren
+  Formula alt=capital E equals capital F star circled times capital F equals End open paren capital F close paren
   Formula alt=Aut superscript 0 open paren capital X close paren
   Formula alt=sigma colon capital X to Sym superscript d open paren capital T close paren
   Formula alt=capital V sub std

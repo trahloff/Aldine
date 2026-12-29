@@ -1,0 +1,33 @@
+P: A table whose support is shown by a green check mark for full and an orange one for only partial, a red cross 
+Sect
+  Table
+    TR
+      TH: System
+      TH: Alpha
+      TH: Beta
+      TH: Gamma
+    TR
+      TH: First
+      TD lang=en-US: ✓
+        Span lang=en-US alt=green check mark
+      TD lang=en-US: ✓
+        Span lang=en-US alt=orange check mark
+      TD: ✗
+    TR
+      TH: Second
+      TD lang=en-US: ✓
+        Span lang=en-US alt=orange check mark
+      TD: ✗
+      TD: 
+        Figure alt=red open circle
+    TR
+      TH: Third
+      TD lang=en-US: ✓
+        Span lang=en-US alt=green check mark
+      TD lang=en-US: ✓
+        Span lang=en-US alt=green check mark
+      TD: 
+        Figure alt=red open circle
+  P: Legend: ✓: only partly supported.: not formally defined.
+    Span lang=en-US alt=orange check mark
+    Span alt=red open circle

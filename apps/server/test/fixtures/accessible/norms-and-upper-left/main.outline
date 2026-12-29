@@ -1,6 +1,6 @@
 H1: Norms
 P: The sum tSρτ a,B1 = x + tSa,B − pFq(x) − tA is bounded: ∥v∥H2 ≤ C∥f∥k H4(j = 0, 1), ∥v∥2 H2 ≤ C(1 + t)∥f∥k H4,
-  Formula alt=superscript t capital S sub a comma capital B end sub superscript rho tau end superscript 1 equals x plus superscript t capital S sub a comma capital B end sub minus sub p capital F sub q open paren x close paren minus superscript t capital A
+  Formula alt=the transpose of capital S sub a comma capital B end sub superscript rho tau end superscript 1 equals x plus the transpose of capital S sub a comma capital B end sub minus sub p capital F sub q open paren x close paren minus the transpose of capital A
   Formula alt=double vertical bar v double vertical bar sub capital H superscript 2 end sub is less than or equal to capital C double vertical bar f double vertical bar sub capital H superscript 4 end sub to the k open paren j equals 0 comma 1 close paren; double vertical bar v double vertical bar sub capital H superscript 2 end sub squared is less than or equal to capital C open paren 1 plus t close paren double vertical bar f double vertical bar sub capital H superscript 4 end sub to the k; vertical bar v vertical bar squared is less than or equal to capital C vertical bar f vertical bar sub capital H superscript 4 end sub to the k open paren 1 plus t close paren. equation (1)
   Formula alt=double vertical bar f double vertical bar sub capital H superscript 4 end sub to the k open paren j equals 0 comma 1 close paren
   Formula alt=double vertical bar f double vertical bar sub p open paren 1 plus t close paren

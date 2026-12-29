@@ -1,0 +1,46 @@
+H1: 1 Mills
+P: The area Aϕ of the wheel, the vector ϕ of its angles, ϵ and ϵ, ϑ and ϑ, and G, which is bold wherever it stand
+  Formula alt=capital A sub phi
+  Formula alt=bold phi
+  Formula alt=bold epsilon
+  Formula alt=epsilon
+  Formula alt=bold theta
+  Formula alt=theta
+  Formula alt=capital G
+P: An 80/20 split, or 80/20, of 1/2, and 100/20.
+  Formula alt=80 slash 20
+  Formula alt=1 over 2
+  Formula alt=100 over 20
+Sect
+  Caption: Table 1: Times of two mills.
+  Table
+    TR
+      TH: Mill
+      TH: Corn
+      TH: Size
+      TH [2x1]: SC1
+      TH [2x1]: SC2
+    TR
+      TH: 
+      TH: 
+      TH: 
+      TH: CPU
+      TH: GPU
+      TH: CPU
+      TH: GPU
+    TR
+      TH: Upper
+      TD: Rye
+      TD: 10
+      TD: 485
+      TD: 143
+      TD: 200
+      TD: 90
+    TR
+      TH: Lower
+      TD: Oat
+      TD: 20
+      TD: 385
+      TD: 123
+      TD: 100
+      TD: 80

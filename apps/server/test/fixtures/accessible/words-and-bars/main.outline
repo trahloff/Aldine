@@ -1,0 +1,67 @@
+H1: 1 Words and bars
+P: Words: A = B où C, (π régulier), x peut être 0, réelle.
+  Formula alt=capital A equals capital B où capital C
+  Formula alt=open paren pi régulier close paren
+  Formula alt=x peut être 0
+  Formula alt=réelle
+P: Left: Φ th−1Φ−1, J tg, (wΠ)(ws), θ(cg), (w2Π), ωt.
+  Formula alt=capital phi the transpose of h to the minus 1 capital phi to the minus 1
+  Formula alt=capital J the transpose of g
+  Formula alt=open paren left superscript w capital pi close paren open paren left superscript w s close paren
+  Formula alt=theta open paren left superscript c g close paren
+  Formula alt=open paren left superscript w sub 2 end superscript capital pi close paren
+  Formula alt=omega superscript t
+P: Bars: |A|2 x=aY, ⃓ ⃓ ⃓ C(z) m=1/40 n=60 , σ|k V, ⃓ ⃓ F(x)1 0, ⃓ ⃓ Fx=1 x=0, f|V.
+  Formula alt=vertical bar capital A vertical bar squared at x equals a capital Y
+  Formula alt=capital C open paren z close paren vertical bar evaluated at n equals 60 and m equals 1 over 40
+  Formula alt=sigma vertical bar sub capital V superscript k
+  Formula alt=capital F open paren x close paren vertical bar evaluated from 0 to 1
+  Formula alt=capital F vertical bar evaluated from x equals 0 to x equals 1
+  Formula alt=f vertical bar sub capital V
+P: Primes: ∏︁′ v G(Fv), ⨂︁′ v πv, ∑︁′ n an, ∑︁′ n an.
+  Formula alt=the product prime over v of capital G open paren capital F sub v close paren
+  Formula alt=the tensor product prime over v of pi sub v
+  Formula alt=the sum prime over n of a sub n
+  Formula alt=the sum prime over n of a sub n
+P: Dashes: E(−, s), T(− | V), H(K; − ⊗ V), G := − ⊗U C, −x, (−1), a = −b.
+  Formula alt=capital E open paren dash comma s close paren
+  Formula alt=capital T open paren minus vertical bar capital V close paren
+  Formula alt=capital H open paren capital K semicolon dash circled times capital V close paren
+  Formula alt=capital G is defined as minus tensor sub capital U capital C
+  Formula alt=minus x
+  Formula alt=open paren minus 1 close paren
+  Formula alt=a equals minus b
+P: Marks: Length△, 1/p + 1/q = 1, a/b + c/d, ∥u×v∥ ∥v∥, |u · v| + 1.
+  Formula alt=superscript triangle
+  Formula alt=1 slash p plus 1 slash q equals 1
+  Formula alt=a slash b plus c slash d
+  Formula alt=the fraction double vertical bar u times v double vertical bar over double vertical bar v double vertical bar end fraction
+  Formula alt=vertical bar u dot v vertical bar plus 1
+P: Letters: −2ie−it, 2πiex, |ki ∧ k3|, p ∧ q.
+  Formula alt=minus 2 i e to the power minus i t end power
+  Formula alt=2 pi i e to the x
+  Formula alt=vertical bar bold k sub i wedge bold k sub 3 vertical bar
+  Formula alt=p wedge q
+P: Signs: S ≃ {±1}, G ≃ Z/2, x ≃ 0.3, ∅ 5 mm, ∅ 12 mm, A ∩ B = ∅, the set ∅ is empty.
+  Formula alt=script capital S is equivalent or isomorphic to open brace plus or minus 1 close brace
+  Formula alt=capital G is equivalent or isomorphic to blackboard capital Z over 2
+  Formula alt=x is approximately equal to 0.3
+  Formula alt=diameter or average 5
+  Formula alt=diameter or average
+  Formula alt=capital A intersection capital B equals the empty set
+  Formula alt=the empty set
+Table
+  TR
+    TH: Model
+    TH: WER (∅)
+      Formula alt=diameter or average
+    TH: CER (∅)
+      Formula alt=diameter or average
+  TR
+    TH: Small
+    TD: 3.1
+    TD: 4.2
+  TR
+    TH: Large
+    TD: 2.7
+    TD: 3.3

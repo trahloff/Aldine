@@ -56,12 +56,22 @@ function sharesOf(words) {
     .sort((a, b) => b.share - a.share);
 }
 
+/** The words an abstract begins with that one language has. */
+const ABSTRACT = { en: /^(abstract|summary)(?!\p{L})/iu, de: /^(zusammenfassung|kurzfassung)(?!\p{L})/iu, fr: /^résumé(?!\p{L})/iu, es: /^resumen(?!\p{L})/iu };
+
 /** The language of a paragraph when its words leave no doubt that it is another than the document's (`own`, a tag); else null. */
 function otherLanguage(text, own) {
   const words = text.toLowerCase().match(/\p{L}+/gu) || [];
-  if (words.length < 25) return null;
-  const [first, second] = sharesOf(words);
-  return first.tag.split('-')[0] !== own.split('-')[0] && first.share > 0.25 && first.share > 2 * second.share && first.kinds >= 5 ? first.tag : null;
+  if (words.length < 15) return null;
+  const shares = sharesOf(words);
+  const [first, second] = shares;
+  if (first.tag.split('-')[0] === own.split('-')[0] || first.kinds < 5) return null;
+  // a short abstract that says so itself
+  if (words.length < 25) return first.share > 0.25 && first.share > 4 * second.share && ABSTRACT[first.tag.split('-')[0]]?.test(text.normalize('NFC')) ? first.tag : null;
+  if (first.share > 0.25 && first.share > 2 * second.share) return first.tag;
+  // an abstract full of long words, but with next to none of the document's own
+  const ownShare = shares.find((x) => x.tag.split('-')[0] === own.split('-')[0])?.share ?? 1;
+  return words.length > 40 && first.share > 0.1 && first.share > 3 * second.share && (ownShare < 0.03 || (words.length > 80 && first.kinds > 6 && ownShare < 0.05 && first.share > 5 * ownShare)) ? first.tag : null;
 }
 
 /**

@@ -1,0 +1,18 @@
+\documentclass{article}
+\usepackage{xcolor}
+\title{The river in June}
+\author{Bea Moor}
+\makeatletter
+\def\thebibliography#1{\section*{\color{black}}\footnotesize\vskip .3\baselineskip
+  \list{\@biblabel{\@arabic\c@enumiv}}{\settowidth\labelwidth{\@biblabel{#1}}\leftmargin\labelwidth\advance\leftmargin\labelsep\usecounter{enumiv}}}
+\makeatother
+\begin{document}
+\maketitle
+\section{The river}
+It is low in June \cite{oar}.
+\section*{References}
+\begin{thebibliography}{1}
+\bibitem{oar} A.~B. Oar, \emph{The book of rivers}. Oakham, 1998.
+\bibitem{reed} B. Reed, \emph{The book of meadows}. Oakham, 1999.
+\end{thebibliography}
+\end{document}

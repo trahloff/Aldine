@@ -1,0 +1,22 @@
+\documentclass{article}
+\usepackage{booktabs}
+\title{Counts with a mark}
+\author{Bea Moor}
+\begin{document}
+\maketitle
+\section{Meadows}
+\begin{table}[h]
+\caption{Meadows by the river, and their width in steps.}
+\begin{tabular}{lcc}
+\toprule
+Meadow & Count & Width\\
+\midrule
+Upper & 45\footnotemark[1] & 10\textsuperscript{2}\\
+Lower & 46 & 10\textsuperscript{3}\\
+Outer & 10\textsuperscript{1} & 12\\
+\bottomrule
+\end{tabular}
+
+\footnotesize\textsuperscript{1}Counted twice.
+\end{table}
+\end{document}

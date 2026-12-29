@@ -1,0 +1,26 @@
+H1: Counts with a mark
+P: Bea Moor
+P: November 14, 2023
+H2: 1 Meadows
+Sect
+  Caption: Table 1: Meadows by the river, and their width in steps.
+  Table
+    TR
+      TH: Meadow
+      TH: Count
+      TH: Width
+    TR
+      TH: Upper
+      TD: 45 1
+      TD: 102
+        Formula alt=10 squared
+    TR
+      TH: Lower
+      TD: 46
+      TD: 103
+        Formula alt=10 cubed
+    TR
+      TH: Outer
+      TD: 10 1
+      TD: 12
+  P: 1 Counted twice.

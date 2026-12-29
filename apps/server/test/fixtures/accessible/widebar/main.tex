@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{amsmath}
+\newlength{\barwidth}\newlength{\barheight}\newlength{\bardepth}
+\DeclareRobustCommand{\widebar}[1]{%
+  \settowidth{\barwidth}{\ensuremath{#1}}\settoheight{\barheight}{\ensuremath{#1}}\settodepth{\bardepth}{\ensuremath{#1}}%
+  \addtolength{\barwidth}{-0.3\barheight}\addtolength{\barwidth}{-0.3\bardepth}%
+  \makebox[0pt][l]{\hspace{0.3\barheight}\hspace{0.3\bardepth}\addtolength{\barheight}{0.3ex}\rule[\barheight]{0.95\barwidth}{0.1ex}}{#1}}
+\begin{document}
+\section{The mean of the mill}
+The mean flour is $\widebar{v}$ and the mean bread $\widebar{Q}_n^2$, and $v - \widebar{v}$ is what the miller loses.
+In a fraction the bars stay:
+\[ \frac{\widebar{Q} - Q}{\widebar{v}} \le \int_0^1 (\widebar{P}_\eta^{a} - \hat{v})\,dt . \]
+A line below, \makebox[0pt][l]{\rule[-2pt]{5pt}{.4pt}}$v$ in words and $\makebox[0pt][l]{\rule[-2pt]{5pt}{.4pt}}v$ in a formula, is no bar above.
+\end{document}
