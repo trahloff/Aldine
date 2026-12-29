@@ -38,15 +38,20 @@ const UNSAFE = new RegExp([
   String.raw`\\(usepackage|RequirePackage)(\[[^\]]*\])?\{[^}]*\b(imakeidx|makeidx|index|multind|splitidx|glossaries|glossaries-extra|nomencl|minted|pythontex|svg|filecontents|bibunits|multibib|chapterbib|xr|xr-hyper|zref-xr|bibentry|currfile|datetime2?|embedfile|attachfile2?|standalone|subfiles|docmute|fontspec|luacode|epstopdf|auto-pst-pdf|pstool)\b`,
 ].join('|'));
 
+// A preamble can print without end too, and no string holds more than half a gigabyte.
+const MOST_OUTPUT = 16_000_000;
+
 const sha1 = (s) => crypto.createHash('sha1').update(s).digest('hex');
 
 function run(cmd, args, opts, timeoutMs) {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, { ...opts });
     let out = '';
-    const timer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} } }, timeoutMs);
-    child.stdout.on('data', (d) => { out += d; });
-    child.stderr.on('data', (d) => { out += d; });
+    const kill = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} } };
+    const timer = setTimeout(kill, timeoutMs);
+    const take = (d) => { if (out.length < MOST_OUTPUT) out += d; else kill(); };
+    child.stdout.on('data', take);
+    child.stderr.on('data', take);
     child.on('close', (code) => { clearTimeout(timer); resolve({ code, out }); });
     child.on('error', (err) => { clearTimeout(timer); resolve({ code: -2, out: String(err) }); });
   });

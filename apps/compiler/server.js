@@ -80,6 +80,36 @@ let biber = { available: true };
 const LOG_MAX = 200_000;
 const LOG_HEAD = 20_000;
 
+// A document can repeat a message without end, faster than the time limit ends it, and no
+// string holds more than half a gigabyte. A run ends once it printed MOST_OUTPUT characters
+// (large books print a few million); of a log over MOST_LOG bytes, its two ends are read.
+const MOST_OUTPUT = 64_000_000;
+const MOST_LOG = 16_000_000;
+const LOG_KEPT = 1_000_000;
+
+/** The text of a log; of one over MOST_LOG bytes the first three quarters of that and the last. */
+function readEnds(file) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const { size } = fs.fstatSync(fd);
+    if (size <= MOST_LOG) return fs.readFileSync(fd, 'utf8');
+    const read = (from, n) => { const b = Buffer.alloc(n); return b.toString('utf8', 0, fs.readSync(fd, b, 0, n, from)); };
+    return `${read(0, MOST_LOG * 0.75)}\n${read(size - MOST_LOG / 4, MOST_LOG / 4)}`;
+  } finally { fs.closeSync(fd); }
+}
+
+/** Cuts a log over MOST_LOG bytes on the disk, where only the project's owner would ever remove it. */
+function cutLog(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, fs.constants.O_RDWR | fs.constants.O_NOFOLLOW);
+    const { size, atime, mtime } = fs.fstatSync(fd);
+    if (size <= MOST_LOG) return;
+    fs.ftruncateSync(fd, LOG_KEPT);
+    fs.futimesSync(fd, atime, mtime); // whose run it is of is told by its date
+  } catch { /* no log, or none that may be cut */ } finally { if (fd !== undefined) fs.closeSync(fd); }
+}
+
 /**
  * The log as the app keeps it. The head names the engine, the format and the
  * packages loaded; the tail has the last error and the page count. A log
@@ -448,8 +478,15 @@ function run(cmd, args, opts, timeoutMs, job) {
       killGroup(child);
     }, timeoutMs);
     const done = () => { clearTimeout(timer); if (job && job.child === child) job.child = null; };
-    child.stdout.on('data', (d) => { out += decoder.write(d); });
-    child.stderr.on('data', (d) => { out += decoder.write(d); });
+    const take = (d) => {
+      if (out.length < MOST_OUTPUT) { out += decoder.write(d); return; }
+      if (timedOut) return;
+      timedOut = true;
+      if (job) job.isEndless = true;
+      killGroup(child);
+    };
+    child.stdout.on('data', take);
+    child.stderr.on('data', take);
     child.on('close', (code) => {
       done();
       out += decoder.end();
@@ -919,7 +956,7 @@ async function compileInner(body, job) {
   const pdfPath = path.join(outAbs, `${base}.pdf`);
   const logPath = path.join(outAbs, `${base}.log`);
   const fdbPath = path.join(outAbs, `${base}.fdb_latexmk`);
-  const readLog = (fallback) => { try { return fs.readFileSync(logPath, 'utf8'); } catch { return fallback; } };
+  const readLog = (fallback) => { try { return readEnds(logPath); } catch { return fallback; } };
 
   // First pass without -g: latexmk skips work that is already up to date, so an
   // unchanged document "recompiles" in ~a second instead of a full rebuild.
@@ -1103,6 +1140,7 @@ async function compileInner(body, job) {
   const isFresh = (f) => { try { return fs.statSync(f).mtimeMs >= freshSince; } catch { return false; } };
   // Stopped before TeX wrote a line: the log on disk is the previous run's.
   if (job.stopped && !isFresh(logPath)) log = out;
+  cutLog(logPath);
   const bibLogPath = path.join(outAbs, `${base}.blg`);
   const errors = parseLog(log);
   // This run's .blg, or an older one that latexmk still holds against the
@@ -1152,7 +1190,8 @@ async function compileInner(body, job) {
     return true;
   });
   errors.length = 0;
-  errors.push(...deduped);
+  for (const e of deduped) errors.push(e);
+  if (job.isEndless) errors.push({ type: 'error', line: null, message: 'Typesetting was stopped: TeX repeated its messages without end. The first problem in this list is mostly the reason.' });
   // A draft that stopped at its one pass exits non-zero with "Maximum runs"
   // although TeX itself succeeded; that is the draft working, not an error.
   const draftCapped = draft && /Maximum runs of \S+ reached/i.test(out) && !errors.some((e) => e.type === 'error');
