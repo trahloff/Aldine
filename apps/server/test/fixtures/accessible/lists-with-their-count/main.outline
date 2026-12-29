@@ -4,7 +4,7 @@ P: The mills are (an)∞ n=1 and {xi}N i=1, also {yi}i∈I, (xt)T t=1 and zm k=1
   Formula alt=open brace y sub i close brace, for i in capital I
   Formula alt=open paren x sub t close paren, for t from 1 to capital T
   Formula alt=z, for k from 1 to m
-  Formula alt=open brace open paren x sub i comma y sub i close paren close brace, for i from 1 to n is a subset of capital X comma, open paren open paren a sub i j end sub close paren, for i from 1 to n close paren, for j from 1 to m minus 1 end range plus b comma, open paren the fraction a sub i over b sub i end fraction close paren, for i comma j from 1 to m
+  Formula alt=open brace open paren x sub i comma y sub i close paren close brace, for i from 1 to n end range is a subset of capital X comma, open paren open paren a sub i j end sub close paren, for i from 1 to n close paren, for j from 1 to m minus 1 end range plus b comma, open paren the fraction a sub i over b sub i end fraction close paren, for i comma j from 1 to m
   Formula alt=blackboard capital E sub x in capital X end sub open bracket x close bracket
   Formula alt=open paren x sub n close paren sub n is greater than or equal to 1 end sub
   Formula alt=vertical bar a sub i vertical bar, for i from 1 to n

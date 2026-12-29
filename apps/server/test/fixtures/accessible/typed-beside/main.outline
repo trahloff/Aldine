@@ -1,0 +1,11 @@
+H1: Names typed beside the lines
+P: Bea Moor
+P: November 14, 2023
+H2: 1 Lines
+L
+  LI
+    LBody
+      P: (M1) A meadow is wide.
+P: We have g(m) = h(m) + k (M1) = h(m) (by the meadow) and, with a number of its own, g(m) = h(m) = k. (1)
+  Formula alt=g open paren m close paren equals h open paren m close paren plus k (M1); equals h open paren m close paren (by the meadow)
+  Formula alt=g open paren m close paren equals h open paren m close paren; equals k. equation (1)

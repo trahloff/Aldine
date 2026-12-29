@@ -1,0 +1,45 @@
+H1: 1 Counted too short
+Table
+  TR
+    TH: Mill
+    TH: Grain
+    TH: Loaves
+    TH: Rolls
+  TR
+    TH [1x4]: Upper
+    TD: Rye
+    TD: 1
+    TD: 2
+  TR
+    TD: Wheat
+    TD: 3
+    TD: 4
+  TR
+    TD: Oats
+    TD: 5
+    TD: 6
+  TR
+    TD: Spelt
+    TD: 7
+    TD: 8
+  TR
+    TH [1x4]: Lower
+    TD: Rye
+    TD: 11
+    TD: 12
+  TR
+    TD: Wheat
+    TD: 13
+    TD: 14
+  TR
+    TD: Oats
+    TD: 15
+    TD: 16
+  TR
+    TD: Spelt
+    TD: 17
+    TD: 18
+P: For numbers x ⊕ y := 2(x + y) − (x + y)2, and with ⊕ and ⊗ they are a field.
+  Formula alt=x circled plus y is defined as 2 open paren x plus y close paren minus open paren x plus y close paren squared
+  Formula alt=circled plus
+  Formula alt=circled times

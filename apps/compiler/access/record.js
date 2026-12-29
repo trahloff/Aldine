@@ -155,6 +155,8 @@ const END = { o: 'O', p: 'P', i: 'I', m: 'MQ', d: 'D', a: 'A', r: 'R', c: 'C', v
 
 /** Environments that make a box which stands in a line. */
 const BOX = /^(minipage|adjustbox)$/;
+/** Lists set in a line of the text. */
+const IN_LINE = /^(enumerate\*|itemize\*|description\*|inparaenum|inparaitem|inparadesc)$/;
 const hasCaption = (node) => node.seq.some((x) => (x.kind === 'X' ? /^KO?\b/.test(x.event.text) : typeof x === 'object' && hasCaption(x)));
 
 /** Whether only environments lie between `inner` and `outer`. */
@@ -180,7 +182,7 @@ function buildTree(events, formulas) {
     to.seq.push(part);
     part.up = to;
   };
-  /** A minipage begins the paragraph it stands in, and TeX tells so inside it: what was made till now is the box's. */
+  /** A minipage, or a list in the line, begins the paragraph it stands in, and TeX tells so inside it: what was made till now is the box's. */
   const enclose = (box, paragraph) => {
     move(paragraph, box, box.up);
     box.up.seq.splice(box.up.seq.indexOf(box), 1);
@@ -215,7 +217,8 @@ function buildTree(events, formulas) {
     if (top && code === 'p' && node.kind === 'V' && onlyEnvironments(node, n)) move(top, n, n.up);
     // a paragraph begun in an environment goes on after it
     else if (top && code === 'v' && node.kind === 'P' && node === top) {
-      if (n.text === 'BVerbatim' || (BOX.test(n.text) && hasCaption(top))) enclose(n, top);
+      const isListInLine = IN_LINE.test(n.text) && !n.seq.some((x) => x !== top && x.kind === 'P' && x.to > x.from + 1);
+      if (n.text === 'BVerbatim' || isListInLine || (BOX.test(n.text) && hasCaption(top))) enclose(n, top);
       else move(top, n, n.up);
     }
     else {
@@ -253,4 +256,4 @@ function inOutput(node) {
   return false;
 }
 
-module.exports = { linesOf, readRecord, buildTree, inOutput, placeOf, unescape, utf8, VERSION };
+module.exports = { LINK_ENDS, IN_LINE, linesOf, readRecord, buildTree, inOutput, placeOf, unescape, utf8, VERSION };

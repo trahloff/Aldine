@@ -6,9 +6,9 @@ P: A mean is Ea∼π̂i1[x]. a ∼ πi2(· | s) and a ∼ π̂i1(· | s) and yj 
   Formula alt=a is distributed as pi hat superscript i sub 1 end superscript open paren dot vertical bar s close paren
   Formula alt=y sub j is distributed as pi tilde sub theta open paren dot vertical bar y sub is less than j end sub comma capital H close paren
 P: ε ∼ (0, σ2I) and αj ∼ (0, Λ), but P(s) ∼ s−τ.
-  Formula alt=epsilon is distributed as, or similar to, open paren 0 comma sigma squared capital I close paren
-  Formula alt=alpha sub j is distributed as, or similar to, open paren bold 0 comma capital lambda close paren
-  Formula alt=capital P open paren s close paren is similar to s to the minus tau
+  Formula alt=epsilon is distributed as open paren 0 comma sigma squared capital I close paren
+  Formula alt=alpha sub j is distributed as open paren bold 0 comma capital lambda close paren
+  Formula alt=capital P open paren s close paren tilde s to the minus tau
 P: N → ∞ and x → x0 and n → n + 1 and p → −p and T → T0 and xn → x and f(x) → 0 and ε → 0, n → ∞.
   Formula alt=capital N goes to infinity
   Formula alt=x goes to x sub 0

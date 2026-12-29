@@ -1,0 +1,94 @@
+H1: 1 Labels above
+P: The rate is dπm h(s), the mean Eπk[f] and Eπm [f], and the field B0a i, B0a iB0b j. The set Dε−n−1/2 H is larg
+  Formula alt=d sub h superscript pi superscript m end superscript open paren s close paren
+  Formula alt=blackboard capital E superscript pi sub k end superscript open bracket f close bracket
+  Formula alt=blackboard capital E superscript pi superscript m end superscript open bracket f close bracket
+  Formula alt=capital B sub i superscript 0 a end superscript
+  Formula alt=capital B sub i superscript 0 a end superscript capital B sub j superscript 0 b end superscript
+  Formula alt=capital D sub capital H superscript epsilon minus n to the power minus 1 over 2 end power end superscript
+  Formula alt=capital D sub capital H superscript epsilon
+  Formula alt=capital sigma sub 0 superscript 1
+  Formula alt=capital sigma sub 0 superscript 6
+  Formula alt=capital sigma sub 1 superscript 2
+  Formula alt=capital W sub j superscript 2 open paren capital omega close paren
+  Formula alt=capital W superscript 2 comma p end superscript open paren capital omega close paren
+  Formula alt=gamma to the capital W
+  Formula alt=gamma squared
+  Formula alt=gamma cubed
+  Formula alt=gamma
+  Formula alt=x to the power p superscript n end power
+  Formula alt=q to the power n squared end power
+  Formula alt=2 to the power k sub n end power
+  Formula alt=e to the power pi sub k end power
+  Formula alt=open paren 1 minus x close paren to the power epsilon minus n end power
+  Formula alt=a sub i to the 10
+  Formula alt=the integral from 0 to infinity of t superscript n e to the minus t d t equals n factorial comma, the fraction 1 over 2 pi t superscript n end fraction comma, the integral from t superscript n to t superscript n plus 1 end superscript of f open paren s close paren d s.
+H1: 2 Tensors with bars
+P: The parts βā, Hb̄ ā c d = (h̄h)b̄ ā c d, βd ā, βda beside βa, κa b = ∇avb, [h, h]ā, (∆Dα)µ and βf e are no pow
+  Formula alt=beta superscript a bar end superscript
+  Formula alt=script capital H superscript b bar end superscript sub a bar end sub superscript c sub d equals open paren h bar h close paren superscript b bar end superscript sub a bar end sub to the c sub d
+  Formula alt=beta superscript d sub a bar end sub
+  Formula alt=beta superscript d a end superscript
+  Formula alt=beta superscript a
+  Formula alt=kappa superscript a sub b equals nabla sub a v superscript b
+  Formula alt=open bracket h comma h close bracket superscript a bar end superscript
+  Formula alt=open paren capital delta sub capital D alpha close paren superscript mu
+  Formula alt=beta superscript f sub e
+  Formula alt=3 d sub 112 open paren capital Z superscript 1 close paren squared capital Z superscript 2
+  Formula alt=capital Z sub 1 -loop end sub superscript BRST
+  Formula alt=log capital Z superscript 1 -loop end superscript
+  Formula alt=x to the power 1 minus n end power
+H1: 3 Sets of ordinals
+P: Let S2 0 = ω2 ∩ cof(ω), β ∈ S3 0 and S ⊆ S3 0, and Sλ+ λ, ℵM[G] 2 = ℵM 2, 2λ+ . There is a quantifier ∃QI ψ(I)
+  Formula alt=capital S sub 0 superscript 2 equals omega sub 2 intersection cof open paren omega close paren
+  Formula alt=beta in capital S sub 0 superscript 3
+  Formula alt=capital S is a subset of or equal to capital S sub 0 superscript 3
+  Formula alt=capital S sub lambda superscript lambda superscript plus end superscript
+  Formula alt=aleph sub 2 superscript bold capital M open bracket capital G close bracket end superscript equals aleph sub 2 superscript bold capital M
+  Formula alt=2 to the power lambda superscript plus end power
+  Formula alt=there exists superscript capital Q capital I psi open paren capital I close paren
+  Formula alt=the sum sub 0 is less than or equal to i is less than or equal to n minus 1 end sub xi sub i plus 1
+  Formula alt=the sum, for i from 1 to n a sub i
+  Formula alt=capital sigma sub 0
+  Formula alt=capital M is an elementary submodel of capital H open paren theta close paren
+  Formula alt=a precedes b
+  Formula alt=SVT superscript 2 open paren lambda close paren
+  Formula alt=SVT superscript n open paren lambda close paren
+H1: 4 Cells
+P: A 2-morphism is α : S1 ⇒ S2 and E(g) ⊗ E(f) =⇒ E(g ◦ f); but x > 0 ⇒ y > 0, and (1) ⇒ (2). The functors [−, −]
+  Formula alt=alpha colon capital S sub 1 double arrow capital S sub 2
+  Formula alt=capital E open paren g close paren tensor capital E open paren f close paren double arrow capital E open paren g composed with f close paren
+  Formula alt=x is greater than 0 implies y is greater than 0
+  Formula alt=implies
+  Formula alt=open bracket dash comma dash close bracket sub star
+  Formula alt=open paren dash tensor dash close paren composed with open paren dash tensor dash times 1 close paren
+  Formula alt=dash tensor capital M
+  Formula alt=a tensor dash
+  Formula alt=minus x tensor y
+  Formula alt=a dot open paren minus 1 close paren
+  Formula alt=id sub capital S superscript 3 end sub
+  Formula alt=k squared dot id sub capital S superscript 3 end sub
+  Formula alt=the real part of open paren z close paren
+  Formula alt=the imaginary part of z
+  Formula alt=the real part of p is greater than or equal to 0
+  Formula alt=capital X superscript 1
+  Reference
+Table
+  TR
+    TH: A
+    TD: Err 2
+      Reference
+  TR
+    TH: B
+    TD: X2
+      Formula alt=capital X superscript 2
+  TR
+    TH: C
+    TD: Err 2
+      Reference
+Note: 1 All of them.
+  Lbl: 1
+  P: All of them.
+Note: 2 Out of memory.
+  Lbl: 2
+  P: Out of memory.

@@ -111,17 +111,31 @@ class Marker {
       if (other) this.fonts.info(named.get(font.name)).used.delete(0);
       return other || null;
     };
+    let isOwed = false;
     const show = (parts) => {
       for (const part of parts) {
         if (part.owner === undefined) { write(serialise(part.items)); write('TJ\n'); continue; }
-        if (part.reads !== reads) endReads();
+        if (part.reads !== reads) {
+          if (isOwed && part.as !== NO_LETTER) blank();
+          endReads();
+        }
+        isOwed = false;
         if (part.owner?.aside && !part.owner.aside.marks) { begin(part.owner.aside); blank(); }
         begin(part.owner);
         if (part.space) blank(part.space);
+        // the cedilla of ç stands behind its letter
+        const isBehind = !!part.reads && part.reads === reads;
         if (part.reads && !reads) {
           write(`/Span <</ActualText ${serialise(textString(part.reads.written ? '' : part.reads.text))}>> BDC\n`);
           reads = part.reads;
           reads.written = true;
+        }
+        // where its letter begins, without a sound: the gap before the accent of a capital is no blank
+        if (part.back && part.reads) {
+          this.blank ??= blankFont(this.pdf);
+          added.set(BLANK, this.blank);
+          const step = Math.round(part.back * 1000);
+          write(`/${BLANK} ${number(font.size)} Tf[${step}(\\003)${-step}]TJ ${font.text}\n`);
         }
         const text = part.as && part.items.find((x) => x instanceof Str);
         if (text) {
@@ -137,8 +151,9 @@ class Marker {
         // the line is drawn outside the text, which begins anew behind it
         for (const width of part.underscores || []) unseen('\\002', width);
         if (part.breaks) unseen('\\003');
-        // a reader that finds blanks by the gaps takes one blank sign for a blank where the gap is exactly nothing, but not two
-        if (part.as === NO_LETTER) blank();
+        // a reader that finds blanks by the gaps takes one blank sign for a blank where the gap is exactly nothing, but not two;
+        // behind the cedilla of ção there would be four with those of the tilde, which are a blank to all
+        if (part.as === NO_LETTER && isBehind) isOwed = true; else if (part.as === NO_LETTER) blank();
       }
     };
 
@@ -239,10 +254,10 @@ function splitText(o, ownerOf, emptyOf) {
       const as = (piece?.soft ? piece.text !== HYPHEN && HYPHEN : owner && said) || (empty && (/^\ufffd*$/.test(piece.text) ? empty.text : piece.text)) || null;
       if (piece) piece.shown = true;
       const reads = owner ? piece.reads : undefined;
-      const { underscores, breaks } = (owner && piece) || {};
+      const { underscores, breaks, back } = (owner && piece) || {};
       if (part && !space && !as && !part.as && !underscores && !breaks && !part.underscores && !part.breaks && (reads === part.reads || (part.owner === undefined && !reads)) && (part.owner === undefined || part.owner === owner)) { part.owner = owner; continue; }
       if (part) take(i);
-      parts.push(part = { owner, items: [], space, as, reads, empty, underscores, breaks });
+      parts.push(part = { owner, items: [], space, as, reads, empty, underscores, breaks, back });
     }
     take(x.bytes.length);
   });

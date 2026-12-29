@@ -1,0 +1,28 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb}
+\begin{document}
+\section{Mills}
+A batch $\mathbf{X}\in\mathbb{R}^{b, d}$, a value $x^{a,b}$, a matrix $\mathbf{X}^{i,j}$ and $\mathbb{R}^{m\times n}$, a space $W^{k,p}(\Omega)$ and $\mathbb{R}^{1,3}$, $C^{0,\alpha}$, $\mathbb{Z}^{n,m}$.
+
+We choose $\epsilon\sim\mathrm{poly}\log(n)/n$ and $\epsilon\sim n^{-2}$, though $x\sim P$ is drawn at random from a distribution.
+
+\begin{equation}
+S_i^{1} = \mathrm{PRF}(K_t, R, h(\mathrm{prefix}_i)),
+\end{equation}
+Given the seed $S_i^{1}$, the vocabulary is permuted:
+\begin{equation}
+\pi_i^{1} = \mathrm{Permute}(V; S_i^{1}),
+\end{equation}
+\begin{equation}
+G_i^{1} = \{\pi_i^{1}(1), \pi_i^{1}(2), \dots, \pi_i^{1}(|V|/2)\}.
+\end{equation}
+The logits of tokens in $G_i^{1}$ are increased.
+\begin{align}
+S_i^{2} &= \mathrm{PRF}(K_t, h(\mathrm{prefix}_i)),\\
+\pi_i^{2} &= \mathrm{Permute}(V; S_i^{2}),\\
+G_i^{2} &= \{\pi_i^{2}(1), \pi_i^{2}(2), \dots, \pi_i^{2}(|V|/2)\}.
+\end{align}
+\begin{equation}
+G_i^{2} = \mathrm{Greenlist}(V, S_i^{2}).
+\end{equation}
+\end{document}

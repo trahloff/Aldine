@@ -11,7 +11,7 @@ const LOOKS = [
   [/^(equal|equals)$|^@\{=\}/, 'equal sign'], [/^phantom$|^draw *= *none$|^@\{\}/, 'phantom'], [/^(dashed|dotted|densely dashed|densely dotted)$|^@\{[^{}]*(--|\.)/, 'dashed'],
   [/^(hook'?|hookrightarrow|hookleftarrow)$|^@\{[^}]*\(/, 'hooked'], [/^(two heads|twoheadrightarrow|twoheadleftarrow)$|^@\{[^{}]*>>/, 'two-headed'],
   [/^(tail|rightarrowtail|leftarrowtail|>->)$|^@\{ ?>/, 'tailed'], [/^(Rightarrow|Leftarrow|double|Leftrightarrow)$|^@\{=>\}/, 'double'], [/^(leftrightarrow|<->)$|^@\{<->\}/, 'two-way'],
-  [/^(no head|dash|-)$|^@\{-\}/, 'line'], [/^(maps to|mapsto)$|^@\{\|->\}/, 'maps-to'],
+  [/^(squiggly|squiggle|rightsquigarrow|leftsquigarrow)$|^@\{[^{}]*~/, 'wavy'], [/^(no head|dash|-)$|^@\{[-~]\}/, 'line'], [/^(maps to|mapsto)$|^@\{\|->\}/, 'maps-to'],
 ];
 const LETTER = /[A-Za-z]/;
 
@@ -22,6 +22,9 @@ class Reader {
   get next() { return this.text[this.at] || ''; }
 
   blanks() { while (/\s/.test(this.next)) this.at++; }
+
+  /** Goes behind what `sticky` finds here. */
+  pass(sticky) { sticky.lastIndex = this.at; if (sticky.test(this.text)) this.at = sticky.lastIndex; }
 
   /** What stands between the bracket that is next and its partner `shut`. */
   group(shut) {
@@ -151,7 +154,9 @@ function xyArrow(reader, here) {
     } else if (c === '[' && !arrow.to) {
       const s = reader.group(']').trim();
       if (s && !isDirection(s)) return null;
-      arrow.to = towards(here, s);
+      reader.pass(/\s*(?:[-+!]\s*(?:<[^<>]*>|\/[^/]*\/)\s*)*/y);
+      // []-<0pt,8pt>;[d]: where it begins, a little beside, and where it ends
+      if (reader.next === ';') { reader.at++; arrow.from = towards(here, s); } else arrow.to = towards(here, s);
     } else if (c && '^_|'.includes(c) && (arrow.to || loop)) {
       reader.at++;
       while (/[-+<>\s]/.test(reader.next)) reader.at++;
@@ -282,8 +287,10 @@ function loneArrow(cells, text) {
  * labels, in that order, the likeliest first; `words(tex)`: what is said of a
  * label when none of them has as many as the source. Null when the source tells no arrows.
  */
-function describeDiagram({ cells: all, text, isXy, arrows = arrowsOf(text, isXy), labels, words }) {
+function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isXy), labels, words }) {
   if (!arrows?.length) return null;
+  // the comma behind the last cell is that of the sentence
+  const all = given.map((r) => r.map((c) => (c ? c.replace(/[.,]$/, '') : c)));
   // \\ behind the last row begins another, with nothing in it
   let rows = all.length;
   while (rows > 1 && all[rows - 1].every((c) => !c) && !arrows.some((a) => [a.from, a.to].some((end) => end.row >= rows - 1))) rows--;

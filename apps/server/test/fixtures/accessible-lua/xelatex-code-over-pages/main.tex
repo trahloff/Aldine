@@ -1,0 +1,25 @@
+\documentclass{article}
+\usepackage{fancyvrb,color}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+\newenvironment{Shaded}{}{}
+\newcommand{\KeywordTok}[1]{\textbf{#1}}
+\newcommand{\NormalTok}[1]{#1}
+\begin{document}
+\section{Loaves}
+\vspace*{.85\textheight}
+The oven is lit by a script:
+\begin{Shaded}
+\begin{Highlighting}[]
+\KeywordTok{use} \NormalTok{Oven::Fire;}
+\KeywordTok{my} \NormalTok{$oven = Oven::Fire{-}\textgreater{}new(}
+\NormalTok{    {-}wood =\textgreater{} 16,}
+\NormalTok{    {-}hours =\textgreater{} 4);}
+
+\KeywordTok{my} \NormalTok{$loaf = $oven{-}\textgreater{}bake(}
+\NormalTok{    {-}flour =\textgreater{} 500);}
+\NormalTok{$loaf{-}\textgreater{}cool();}
+\NormalTok{$oven{-}\textgreater{}close();}
+\end{Highlighting}
+\end{Shaded}
+Then the loaves cool.
+\end{document}

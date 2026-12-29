@@ -5,9 +5,9 @@
  * it is written in.
  */
 const { placeOf } = require('./record.js');
-const { withoutComment } = require('./source.js');
+const { withoutComment, letters } = require('./source.js');
 const { tagOf, otherLanguage } = require('./languages.js');
-const { isText, element, leaf, isInline, textOf, wordsOf } = require('./elements.js');
+const { isText, element, leaf, isInline, piecesOf, textOf, wordsOf, each } = require('./elements.js');
 
 const CALL = /\\foreignlanguage\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}\s*\{|\\text([a-z]+)\s*(?:\[[^\]]*\])?\s*\{|\\selectlanguage\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}|\\begin\s*\{(otherlanguage|[a-z]+)(\*?)\}(?:\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\})?/g;
 
@@ -128,10 +128,33 @@ class Passages {
     return out;
   }
 
+  /** The tag that holds at a place of a file, or where the file is read from. */
+  languageAt(file, place, depth = 0) {
+    let tag;
+    for (const r of this.ranges(file)) if (place > r.from && place <= r.to) ({ tag } = r);
+    const call = tag === undefined && depth < 5 && this.callOf(file);
+    return call ? this.languageAt(call.file, call.place, depth + 1) : tag;
+  }
+
+  /** Where a file is read by \input, \include or \subfile: { file, place }, or null when that is nowhere, or in several places. */
+  callOf(file) {
+    if (!this.calls) {
+      this.calls = new Map();
+      const names = new Map(this.source.own().map((f) => [this.source.files[f].replace(/^\.\//, '').replace(/\.tex$/, ''), f]));
+      for (const f of this.source.own()) this.source.lines(f).forEach((line, n) => {
+        for (const m of withoutComment(line).matchAll(/\\(?:input|include|subfile)\s*\{\s*(?:\.\/)?([^{}]+?)(?:\.tex)?\s*\}/g)) {
+          const read = names.get(m[1]);
+          if (read !== undefined && read !== f) this.calls.set(read, this.calls.has(read) ? null : { file: f, place: placeOf(n, m.index) });
+        }
+      });
+    }
+    return this.calls.get(file) || null;
+  }
+
   languageOf(piece) {
-    let tag = tagOf(piece.language || '');
+    let tag = tagOf(piece.titled || piece.language || '');
     if (!tag) {
-      for (const r of this.ranges(piece.file)) if (piece.place > r.from && piece.place <= r.to) ({ tag } = r);
+      tag = this.languageAt(piece.file, piece.place);
       if (this.told.has(tag)) return null;
     }
     return tag && tag !== this.document ? tag : null;
@@ -141,6 +164,8 @@ class Passages {
 const LETTER = /[\p{L}\p{M}]/u;
 /** The names of an abstract that one language has. */
 const HEADS = { en: /^(abstract|summary)\W*$/i, de: /^(zusammenfassung|kurzfassung)\W*$/i, fr: /^résumé\W*$/i, es: /^resumen\W*$/i };
+/** How a paragraph of key words begins that one language has. */
+const KEY_WORDS = { en: /^(index terms|key ?words)(?!\p{L})/iu, de: /^(schlagw[oö]rter|schlüsselwörter|stichwörter)(?!\p{L})/iu, fr: /^mots[- ]cl[ée]s?(?!\p{L})/iu, es: /^palabras clave(?!\p{L})/iu };
 /** Elements whose words are no language: a formula's are said by its description. */
 const NO_WORDS = new Set(['Formula', 'Figure', 'Code', 'TOC']);
 
@@ -184,14 +209,20 @@ function markLanguages(doc, passages) {
   };
   doc.forEach(visit);
   // an abstract in another language, of which the source says nothing
-  doc.forEach((x, i) => {
-    if (x.role !== 'P' || x.language || x.kids.some((k) => k.language)) return;
+  const paragraphs = (x) => (x.role === 'P' ? [x] : /^(L|LI|LBody)$/.test(x.role) ? x.kids.filter((k) => k.role).flatMap(paragraphs) : []);
+  const mark = (x, i) => {
+    if (x.language || x.kids.some((k) => k.language)) return;
+    // the key words below it have no small words to tell their language
+    const before = doc[i - 1];
+    if (before?.role === 'P' && before.isGuessed && KEY_WORDS[before.language.slice(0, 2)]?.test(textOf(x))) { x.language = before.language; return; }
     const tag = otherLanguage(x.kids.filter((k) => !NO_WORDS.has(k.role)).map((k) => (k.pieces ? wordsOf(k.pieces) : textOf(k))).join(' '), passages.document);
     if (!tag) return;
     x.language = tag;
+    x.isGuessed = true;
     const above = doc[i - 1];
     if (/^H\d$/.test(above?.role || '') && !above.language && HEADS[tag.slice(0, 2)]?.test(textOf(above).normalize('NFC'))) above.language = tag;
-  });
+  };
+  doc.forEach((x, i) => paragraphs(x).forEach((p) => mark(p, i)));
   // formulas, keys of colours and pictures without the author's words are described in English
   const describe = (x, language) => {
     if (x.alt && (x.role === 'Formula' || x.key || x.isUndescribed) && primary(language) !== 'en') x.language = 'en-US';
@@ -200,4 +231,26 @@ function markLanguages(doc, passages) {
   doc.forEach((x) => describe(x, passages.document));
 }
 
-module.exports = { Passages, byScript, markLanguages };
+/** title={…}*{language={english}}, as package amsrefs has it. */
+const TITLED = /\b(?:title|journal|booktitle|series|subtitle)\s*=\s*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}\s*\*\s*\{\s*language\s*=\s*\{?([a-z]+)\}?\s*\}/g;
+/** A part of a title shorter than this may stand anywhere. */
+const LEAST_OF_TITLE = 8;
+
+/** Gives the titles of a reference list the language that amsrefs is told of them: TeX has them in an argument, with no place of their own. */
+function markTitles(doc, source) {
+  if (!source.uses('amsrefs')) return;
+  const titles = source.own().flatMap((file) => [...source.lines(file).map(withoutComment).join('\n').matchAll(TITLED)].map(([, title, language]) => ({ parts: title.split(/\$[^$]*\$/).map((part) => source.lettersOf(part)).filter((part) => part.length >= LEAST_OF_TITLE), language })));
+  if (!titles.length) return;
+  each(doc, (x) => {
+    if (!x.kids?.some((k) => k.pieces)) return;
+    const pieces = x.kids.flatMap(piecesOf).filter((p) => isText(p) && p.text);
+    const at = pieces.flatMap((p, i) => letters(p.text).split('').map(() => i));
+    const all = at.length ? pieces.map((p) => letters(p.text)).join('') : '';
+    for (const { parts, language } of titles) for (const part of parts) {
+      const from = all.indexOf(part);
+      if (from >= 0) for (let i = at[from]; i <= at[from + part.length - 1]; i++) pieces[i].titled = language;
+    }
+  });
+}
+
+module.exports = { Passages, byScript, markLanguages, markTitles };

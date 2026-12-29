@@ -146,4 +146,29 @@ function lookAlike(a, b) {
     && (isRule(one) || isRule(other) || Math.max(one.width, other.width) < 1.5 * Math.min(one.width, other.width) + 0.01);
 }
 
-module.exports = { lookAlike, nameOfKey, nameOfColour, dashes };
+/** The word for a sign a screen reader would otherwise keep to itself, by its code; null for anything else. Kept in step with build.js SIGN_NAMES. */
+const SIGN_WORDS = new Map([
+  ...[0x2705, 0x2713, 0x2714, 0x1f5f8].map((c) => [c, 'check mark']),
+  ...[0x2613, 0x2715, 0x2716, 0x2717, 0x2718, 0x274c, 0x1f5d9, 0x1f5f4].map((c) => [c, 'cross']),
+]);
+function signWord(text) {
+  if (!text || [...text].length !== 1) return null;
+  return SIGN_WORDS.get(text.codePointAt(0)) || null;
+}
+
+/** The look of a lone drawing that is one simple shape, as a mark in a cell, with no words beside it; null when it is no such sign. `pieces`: the drawing's pieces. */
+function loneShapeName(pieces) {
+  if (!pieces.length || pieces.some(isText)) return null;
+  const shapes = pieces.flatMap((p) => p.shapes || []);
+  return shapes.length ? shapeOfAll(shapes) : null;
+}
+
+/** The basic colour a lone sign is painted in: red, green, …; null for black, a grey, or none. For a drawing by its fill, for a glyph by its ink. */
+function signColour(pieces) {
+  const shape = pieces.flatMap((p) => p.shapes || [])[0];
+  if (shape) return nameOfColour(shape.colour)?.replace(/^(light|dark) /, '').replace('brown', 'orange') || null;
+  const inked = pieces.find((p) => p.ink);
+  return inked ? nameOfColour(inked.ink)?.replace(/^(light|dark) /, '').replace('brown', 'orange') || null : null;
+}
+
+module.exports = { lookAlike, nameOfKey, nameOfColour, dashes, shapeOfAll, signWord, loneShapeName, signColour };

@@ -293,6 +293,17 @@ class Fonts {
       const letters = text.replace(LIGATURES, (c) => c.normalize('NFKC'));
       if (letters !== text) { info.meaning.set(code, letters); info.isSpelled = true; }
     }
+    // of q.sc_u.sc, two small capitals in one glyph, pdfTeX's list knows the first
+    const listed = !twoBytes && info.meaning.size ? this.pdf.get(this.pdf.get(font.get('Encoding'))?.get?.('Differences')) || [] : [];
+    let at = 0;
+    for (const x of listed) {
+      if (typeof x === 'number') { at = x; continue; }
+      const name = this.pdf.get(x)?.name || '';
+      if (/^[a-z]+\.[a-z\d]+(?:_[a-z]+(?:\.[a-z\d]+)?)+$/i.test(name)) { info.meaning.set(at, name.split('_').map((n) => this.meaningOfGlyph(n.replace(/\..*$/, ''))).join('')); info.isSpelled = true; }
+      at++;
+    }
+    // the asterisk of the companion encoding has another sign's name in TeX Gyre Pagella X, uni2017 for uni2217
+    if (!twoBytes && info.meaning.get(42) === '\u2017') { info.meaning.set(42, '∗'); info.isSpelled = true; }
     return info;
   }
 

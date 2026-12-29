@@ -11,6 +11,18 @@ const { append } = require('./lists.js');
 const DEEPER = 0.5;
 const NUMBER = /^\(?\d{1,4}\)?[.:]?$/;
 
+/** No step is indented by more than this many letters at once. */
+const FAR = 5;
+
+/** The first letter of a step on its line: brackets of a big size may come before it in the file. */
+function leftmost(body) {
+  const start = firstText(body);
+  if (!start || start.x === undefined || !/^[([{⟨|‖⌊⌈)\]}]/.test(start.text)) return start;
+  const all = textPieces(body).filter((p) => p.stream === start.stream && p.x !== undefined);
+  const letter = all.find((p) => /[\p{L}\p{N}]/u.test(p.text)) || start;
+  return all.filter((p) => Math.abs(p.y - letter.y) < 0.3 * letter.size).reduce((a, p) => (p.x < a.x ? p : a), letter);
+}
+
 /** Puts LI elements into each other by their indentation, seen from their numbers, which all end at one place. */
 function nest(items) {
   const top = [];
@@ -21,14 +33,17 @@ function nest(items) {
   for (const item of items) {
     const label = item.kids.find((x) => x.role === 'Lbl');
     const body = item.kids.find((x) => x.role === 'LBody');
-    const first = body && firstText(body);
+    const first = body && leftmost(body);
     const said = label ? textOf(label) : '';
     // "Require:" stands before the steps
     if (!first || first.x === undefined || (said && !NUMBER.test(said))) { top.push(item); open = []; continue; }
     if (said) { edge = textPieces(label).at(-1).x2; stream = first.stream; }
     // a step without a number is measured from the ones around it, on another page or in another column by itself
     else if (first.stream !== stream) { edge = edge === null ? 0 : edge; stream = first.stream; }
-    const at = first.x - (edge ?? 0);
+    // a line with nothing but a comment, which stands at the right margin
+    const isRemark = /^\s*(▷|▹|⊳|►|\/\/)/.test(textOf(body)) && open.length > 0;
+    const seen = first.x - (edge ?? 0);
+    const at = isRemark && seen > open.at(-1).at + FAR * first.size ? open.at(-1).at : seen;
     const step = DEEPER * first.size;
     if (!open.length) open.push({ at, kids: top });
     while (open.length > 1 && at < open.at(-1).at - step) open.pop();

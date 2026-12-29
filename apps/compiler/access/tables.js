@@ -272,11 +272,50 @@ function areOfAKind(heads) {
   return !!one[1] && one[1] === other[1] && one[2] !== other[2];
 }
 
+/** The cells of a table of one row and nothing else in a cell, \\begin{tabular}{c|c} EM & Acc \\end{tabular}, or null. */
+function pairIn(builder, cell) {
+  const own = cell.pieces.filter(shows);
+  if (cell.columns > 1 || cell.rows > 1 || own.length < 2 || !own.every(isText)) return null;
+  const find = (node) => { for (const x of node.seq) if (typeof x === 'object' && x.kind !== 'X') { const found = x.kind === 'A' ? x : find(x); if (found) return found; } return null; };
+  const inner = find(cell.node);
+  if (!inner || builder.under(inner).filter(shows).length !== own.length) return null;
+  const rows = inner.seq.filter((r) => r.kind === 'R' && builder.under(r).some(shows));
+  const cells = rows.length === 1 ? rows[0].seq.filter((c) => c.kind === 'C') : [];
+  const isShort = (pieces) => pieces.some(shows) && wordsOf(pieces).length < SENTENCE;
+  return cells.length > 1 && cells.every((c) => !(c.columns > 1) && isShort(builder.under(c))) ? cells : null;
+}
+
+/** Makes columns of the pairs that stand in the cells of one, each in a table of its own: BS | FT below 17M, and 58.9 | 76.3 below that. */
+function splitPairs(builder, grid) {
+  const columns = maxOf(grid.map((r) => r.cells.reduce((n, c) => n + c.columns, 0)));
+  for (let column = columns - 1; column >= 0; column--) {
+    const cells = grid.map((r) => r.cells.find((c) => c.column === column)).filter((c) => c?.pieces.some(shows));
+    const pairs = new Map(cells.map((c) => [c, pairIn(builder, c)]).filter(([, pair]) => pair));
+    const sizes = new Set([...pairs.values()].map((pair) => pair.length));
+    if (pairs.size < 2 || sizes.size > 1 || 2 * pairs.size < cells.length) continue;
+    const more = [...sizes][0] - 1;
+    for (const r of grid) {
+      const at = r.cells.findIndex((c) => c.column <= column && c.column + c.columns > column);
+      if (at < 0) continue;
+      const pair = pairs.get(r.cells[at]);
+      for (const c of r.cells.slice(at + 1)) c.column += more;
+      if (pair) r.cells.splice(at, 1, ...pair.map((node, i) => ({ node, column: column + i, columns: 1, rows: 1, pieces: builder.under(node) })));
+      else r.cells[at].columns += more;
+    }
+  }
+}
+
 /** Puts a cell that reaches up (a \multirow of a negative number, for coloured rows) into the row where it begins. */
 function raiseCells(grid) {
   grid.forEach((r, i) => {
     for (const c of r.cells.filter((x) => x.rows < 0)) {
-      const above = grid.slice(Math.max(0, i + c.rows + 1), i).map((x) => x.cells.find((y) => y.column === c.column));
+      const blankAt = (r) => { const y = r?.cells.find((z) => z.column === c.column); return !!y && y.columns === c.columns && !y.pieces.some(shows); };
+      let from = Math.max(0, i + c.rows + 1);
+      // counted too short by the author: free rows above it up to a line are its own
+      let line = from;
+      while (line > 0 && !grid[line].ruled && blankAt(grid[line - 1])) line--;
+      if (grid[line].ruled) from = line;
+      const above = grid.slice(from, i).map((x) => x.cells.find((y) => y.column === c.column));
       const rows = above.length + 1;
       c.rows = 1;
       if (rows < 2 || !above.every((x) => x && x.columns === c.columns && !x.pieces.some(shows))) continue;
@@ -344,6 +383,13 @@ function isListOfValues(grid) {
     && /^[\u2212+-]?(?!(19|20)\d\d\b)\d+(\.\d+)?\s*\S*[^\W\d_]/u.test(wordsOf(rows[0][1].pieces).trim());
 }
 
+/** The same where a sign and its meaning stand before the value, N | Number of steps | 20, in all rows alike. */
+function isListOfSettings(grid) {
+  const rows = grid.map((r) => r.cells.filter((c) => c.pieces.some(shows)).map((c) => wordsOf(c.pieces).trim()));
+  return rows.length > 3 && rows[0].length > 2 && !/^(19|20)\d\d$/.test(rows[0].at(-1))
+    && rows.every((r) => r.length === rows[0].length && /^[\u2212+-]?\d[\d.,]*%?$/.test(r.at(-1)) && r.slice(0, -1).every((w) => /^\p{L}/u.test(w)));
+}
+
 /** Where a head that no rule ends goes to: over the rows a cell of the first one spans; a name beside a group of rows makes the first row no head. */
 function spannedHead(grid, head) {
   const reach = head ? maxOf(grid[0].cells.map((c) => c.rows)) : 1;
@@ -386,6 +432,15 @@ function spreadTitles(grid, head) {
   titles.cells = cells;
 }
 
+/** Whether the second row, with a line on both sides, names the parts of the columns that a title above it spans and leaves the others blank: Mill | Corn | SC1 over CPU | GPU. */
+function namesParts([titles, names, below]) {
+  if (!names?.ruled || !below?.ruled || !titles.cells.some((c) => c.columns > 1) || names.cells.some((c) => c.columns > 1 || c.rows > 1)) return false;
+  return titles.cells.every((c) => {
+    const parts = names.cells.filter((x) => x.column >= c.column && x.column < c.column + c.columns);
+    return parts.length === c.columns && parts.every((x) => (c.columns > 1 ? /^\p{L}/u.test(wordsOf(x.pieces).trim()) && wordsOf(x.pieces).length <= SENTENCE : !x.pieces.some(shows)));
+  });
+}
+
 /** Where the head ends when the rows above the first rule hold only titles over several columns: behind the names of the columns, at the next rule or where the numbers begin. */
 function wholeHead(grid, head) {
   const filled = (r) => r.cells.filter((c) => c.pieces.some(shows));
@@ -393,7 +448,7 @@ function wholeHead(grid, head) {
   const below = maxOf(grid[0].cells.map((c) => c.rows));
   if (head === 1 && below > 1 && below <= MAX_HEAD && grid[below]?.ruled && !holdsNumbers(grid[0]) && grid[0].cells.some((c) => c.columns > 1)) return below;
   const over = head && filled(grid[head - 1]).filter((c) => c.column || c.columns > 1);
-  if (!over?.length || !over.every((c) => c.columns > 1)) return head;
+  if (!over?.length || !over.every((c) => c.columns > 1)) return head === 1 && namesParts(grid) ? 2 : head;
   const next = grid.findIndex((r, i) => i > head && r.ruled);
   if ((next < 0 || next - head > 2) && namesColumns(grid, head)) return head + 1;
   if (next < 0 || next - head > 2 || (next > MAX_HEAD && !grid.slice(0, head).every(isTitle))) return head;
@@ -428,6 +483,9 @@ function beginsGroup(grid, i) {
   return behindFirst(grid[i]).some((c) => { const w = wordsOf(c.pieces).trim(); return /^[\u2212+-]?\d[\d.,±×()\s\u2212+-]*%?$/.test(w) && !/^(19|20)\d\d$/.test(w); });
 }
 
+/** Whether all a row holds are names over several columns each, none of them over all. */
+const spansColumns = ({ cells }) => { const own = cells.filter((c) => c.pieces.some(shows)); return own.length > 1 && !own.includes(cells[0]) && own.every((c) => c.columns > 1 && /\p{L}/u.test(wordsOf(c.pieces))); };
+
 /** Which rows below the head are heads again: a row of the head repeated word by word; words below a rule and over numbers, in a table of numbers. */
 function laterHeads(grid, head) {
   if (head === 1 && isNamesOverValues(grid, 2)) return new Set(grid.keys().filter((i) => i && i % 2 === 0));
@@ -450,6 +508,8 @@ function laterHeads(grid, head) {
   const body = grid.slice(head + 1);
   if (body.length > 3 && body.filter((r) => r.ruled).length > 0.7 * body.length) return found;
   for (let i = head + 1; head && i < grid.length; i++) if (grid[i].ruled && namesColumns(grid, i, least) && !beginsGroup(grid, i)) found.add(i);
+  // the names over several of its columns each, in the row above
+  for (const i of [...found]) for (let above = i - 1; above > head && spansColumns(grid[above]) && !found.has(above); above--) found.add(above);
   return wordShare(grid.filter((_, i) => i >= head && !found.has(i)).flatMap(behindFirst)) < 0.35 ? found : new Set(again);
 }
 
@@ -487,7 +547,9 @@ function joinLines(kids) {
   const out = [];
   for (const x of kids) {
     const above = out.at(-1);
-    const first = x.role === 'P' && above?.role === 'P' && goesOn(above, x) && firstText(x);
+    // C0: gate 0 | C1: gate 1 | width moved by 10: the third is about both
+    const areLabelled = [above, out.at(-2)].every((y) => y?.role === 'P' && /^[^\s:]{1,20}:\s/.test(textOf(y).trim()));
+    const first = x.role === 'P' && above?.role === 'P' && !areLabelled && goesOn(above, x) && firstText(x);
     if (!first) { out.push(x); continue; }
     first.space = true;
     out[out.length - 1] = { ...above, kids: [...above.kids, ...x.kids] };
@@ -619,6 +681,22 @@ function quantityColumn(grid, head, columns) {
   return areNames && others.every((group) => group.join('\n') === first.join('\n')) ? at : -1;
 }
 
+const INDEX_HEADS = /^(#|no\.?|nr\.?|id|row#?|sys\.?#?|index|idx|serial|s\.?no\.?)$/i;
+
+/** The first column when it only numbers the rows: a gapless count from 1, or a head that says so ("#", "No.", "Row", "Sys"), with two or more columns of data after it. A column of parameter values is not one — telling a value as a row's name is the worse fault. */
+function indexColumn(grid, head, columns) {
+  if (columns < 3) return -1;
+  const body = grid.slice(head).map((r) => r.cells.find((c) => c.column === 0 && c.columns === 1)).filter((c) => c && c.pieces.some(shows));
+  const vals = body.map((c) => wordsOf(c.pieces).trim());
+  if (vals.length < 2) return -1;
+  const ints = vals.map((v) => (/^\d+$/.test(v) ? parseInt(v, 10) : NaN));
+  const counts = ints[0] === 1 && ints.every((n, i) => !Number.isNaN(n) && (i === 0 || n === ints[i - 1] + 1));
+  const headCell = grid.slice(0, head).flatMap((r) => r.cells).find((c) => c.column === 0 && c.pieces.some(shows));
+  const headWord = headCell ? wordsOf(headCell.pieces).replace(/\s+/g, '') : '';
+  // A lone letter over 1, 2, 3 is a parameter: ξ, k, n.
+  return (counts && !/^\p{L}$/u.test(headWord)) || INDEX_HEADS.test(headWord) ? 0 : -1;
+}
+
 /** The elements an alignment becomes: a Table, or its contents when it only places things. */
 function table(builder, node) {
   const all = builder.under(node);
@@ -631,10 +709,11 @@ function table(builder, node) {
   if (isOneCharacter(all) && !(filled.length === 1 && hasFormula(filled[0]))) return [leaf(all)];
   const { rows, head: above, guessed } = readRows(builder, node);
   const grid = rows.filter((r) => r.cells);
+  if (grid.length > 1) splitPairs(builder, grid);
   raiseCells(grid);
   const said = builder.source.headerOf(node.event, builder.event(node.to));
   if (!said && !guessed) spreadTitles(grid, above);
-  const lined = isListOfValues(grid) ? 0 : guessed ? spannedHead(grid, above) : wholeHead(grid, above);
+  const lined = isListOfValues(grid) || (guessed && isListOfSettings(grid)) ? 0 : guessed ? spannedHead(grid, above) : wholeHead(grid, above);
   // a table goes on from the page before without its head: values with their errors name no column
   const isMeasured = (r) => { const own = (r?.cells || []).slice(1).filter((c) => c.pieces.some(shows)); return own.length > 0 && own.every((c) => MEASURED.test(wordsOf(c.pieces).trim())); };
   const found = said ? Math.min(said.rows, grid.length) : lined === 1 && isMeasured(grid[0]) && isMeasured(grid[1]) ? 0 : lined;
@@ -710,6 +789,12 @@ function table(builder, node) {
   const isAlone = !head && grid.length === 1 && grid[0].cells.filter((c) => c.pieces.some(shows)).every((c) => /\p{L}{2}.*\s\S*\p{L}{2}/u.test(words(c)));
   const namesRows = said ? said.column : corner || (!isOfAKind && !isAlone && firsts.length > 0.3 * (grid.length - head) && firsts.filter((c) => /\p{L}/u.test(words(c))).length > 0.6 * firsts.length);
 
+  // 400k steps in each row name none, nor do numbers of which some come again: the next column does, if its words differ
+  const column = (n) => grid.slice(head).map((r) => { const c = r.cells.find((y) => y.column === n); return c && c.columns === 1 && c.rows === 1 ? words(c).trim() : ''; });
+  const [firstOnes, nextOnes] = [column(0), column(1)];
+  const isRepeated = !said && !corner && head > 0 && columns > 2 && grid.length - head > 1 && firstOnes.every((w) => /^[\u2212+-]?[\d.]/.test(w)) && new Set(firstOnes).size < firstOnes.length;
+  const nameColumn = !isRepeated ? 0 : nextOnes.every(Boolean) && new Set(nextOnes).size === nextOnes.length && nextOnes.filter((w) => /^\p{L}{2}/u.test(w)).length > 0.6 * nextOnes.length ? 1 : -1;
+
   const later = said ? new Set() : laterHeads(grid, head);
   const halves = said || !head ? 0 : partsBeside(grid[head - 1].cells, columns);
 
@@ -718,6 +803,7 @@ function table(builder, node) {
   const isTitled = !said && head > 0 && isTitle(grid[0].cells[0]);
 
   const quantities = quantityColumn(grid, head, columns);
+  const rowIndex = indexColumn(grid, head, columns);
 
   /** For each column the row up to which a cell from above reaches. */
   const covered = [];
@@ -735,7 +821,7 @@ function table(builder, node) {
       if (spans > 1) for (let k = 0; k < c.columns; k++) covered[c.column + k] = i + spans;
       // last rows over the whole width name nothing: notes, the translation under a gloss
       const ends = c.columns > 1 && grid.slice(i).every((x) => x.cells[0]?.columns >= columns);
-      const scope = isHead || (isTitled && !namesRows && isTitle(c) && !isNote(c) && !ends) ? 'Column' : (c.column === 0 || (halves && c.column % halves === 0) || c.column === quantities) && (namesRows || spans > 1) && kids.length && !isNote(c) && !ends ? 'Row' : undefined;
+      const scope = isHead || (isTitled && !namesRows && isTitle(c) && !isNote(c) && !ends) ? 'Column' : (c.column === nameColumn || (halves && c.column % halves === 0) || c.column === quantities) && (namesRows || spans > 1 || c.column === rowIndex) && kids.length && !isNote(c) && !ends ? 'Row' : undefined;
       cells.push(block(scope ? 'TH' : 'TD', kids.length === 1 && kids[0].role === 'P' ? kids[0].kids : kids, { columns: c.columns, rows: spans, scope }));
       asked.set(cells.at(-1), c.rows);
       used += c.columns;

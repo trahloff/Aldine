@@ -1,0 +1,20 @@
+\documentclass{article}
+\usepackage{changepage,marginnote,environ,mdframed}
+\title{A meadow by the river}
+\author{Bea Moor}
+\reversemarginpar
+\NewEnviron{summary}{%
+  \strictpagecheck
+  \begin{adjustwidth*}{40mm}{34mm}
+  \setlength{\marginparsep}{-32mm}\setlength{\marginparwidth}{32mm}%
+  \marginnote{\raggedright\footnotesize Mill Lane, Oakham\par\textbf{Correspondence}\\ Bea Moor\par\textbf{Funding}\\}%
+  \begin{mdframed}\BODY\end{mdframed}}[\end{adjustwidth*}]
+\begin{document}
+\maketitle
+\begin{summary}
+The meadow is wide, and it was mown in June. We tell who did it, with what scythe, and how
+long it took them from the first swath to the last.
+\end{summary}
+\section{The meadow}
+It lies by the river.
+\end{document}

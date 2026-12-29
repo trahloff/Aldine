@@ -1,0 +1,81 @@
+H1: Steps and gains
+P: Bea Moor
+P: November 14, 2023
+Sect
+  Table
+    TR
+      TH: Steps
+      TH: Way
+      TH: Width
+      TH: Height
+    TR
+      TD: 400k
+      TH: -
+      TD: 37.97
+      TD: 0.21
+    TR
+      TD: 400k
+      TH: Hill
+      TD: 35.57
+      TD: 0.23
+    TR
+      TD: 400k
+      TH: River
+      TD: 37.83
+      TD: 0.24
+    TR
+      TD: 400k
+      TH: Hill and river
+      TD: 31.15
+      TD: 0.25
+  Caption: Table 1: Which way to take.
+Sect
+  Table
+    TR
+      TH: Meadow
+      TH: Length
+      TH: Steps
+    TR
+      TH: Upper
+      TD: 682.61
+      TD: 800k
+    TR
+      TH: Lower
+      TD: 836.69+154.08
+        Formula alt=superscript plus 154.08
+      TD: 950k+150k
+        Formula alt=superscript plus 150 k end superscript
+    TR
+      TH: Outer
+      TD: 820.10-16.59
+        Formula alt=superscript minus 16.59
+      TD: 900k
+  Caption: Table 2: What each meadow adds to the one before, in superscript.
+Sect
+  Table
+    TR
+      TH: Steps
+      TH: Speed
+      TH: Width
+      TH: Height
+    TR
+      TD: 10k
+      TD: 0.1
+      TD: 6.1
+      TD: 0.21
+    TR
+      TD: 10k
+      TD: 0.2
+      TD: 6.4
+      TD: 0.23
+    TR
+      TD: 20k
+      TD: 0.1
+      TD: 6.8
+      TD: 0.24
+    TR
+      TD: 20k
+      TD: 0.2
+      TD: 6.9
+      TD: 0.25
+  Caption: Table 3: Every step twice.

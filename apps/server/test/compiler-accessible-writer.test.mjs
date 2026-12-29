@@ -56,7 +56,7 @@ for (const name of fs.readdirSync(papers).filter((d) => fs.existsSync(path.join(
   before.pages().forEach((page, i) => {
     // the writer parts strings, adds blanks in a font without ink and has hyphens at a line's end in a copy of their font
     // letters in cells are written narrow in a wide space, from their own place and back to the line's
-    const text = (s) => s.replace(/10 Tz (-?[\d.]+ ){6}Tm/g, '').replace(/100 Tz\s+(-?[\d.]+ ){6}Tm/g, '').replace(/\s1 0 0 1 [\d.]+ [\d.]+ Tm/g, '').replace(/\/\w+ *(<<(?:[^<>]|<[^<>]*>)*>>)? *BDC|\/\w+ BMC|EMC/g, '').replace(/\/AldSp [\d.]+ Tf\s*\((?:\\00[123])+\)\s*Tj/g, '')
+    const text = (s) => s.replace(/10 Tz (-?[\d.]+ ){6}Tm/g, '').replace(/100 Tz\s+(-?[\d.]+ ){6}Tm/g, '').replace(/\s1 0 0 1 [\d.]+ [\d.]+ Tm/g, '').replace(/\/\w+ *(<<(?:[^<>]|<[^<>]*>)*>>)? *BDC|\/\w+ BMC|EMC/g, '').replace(/\/AldSp [\d.]+ Tf\s*\((?:\\00[123])+\)\s*Tj/g, '').replace(/\/AldSp [\d.]+ Tf\[(-?\d+)\(\\003\)-?\d+\]TJ/g, '')
       .replace(/\/\w+ [\d.]+ Tf/g, '').replace(/\\([0-7]{3})/g, (_, n) => String.fromCharCode(parseInt(n, 8))).replace(/TJ|Tj|[\s\\[\]()]/g, '');
     eq(text(drawing(after, after.pages()[i])), text(drawing(before, page)), `${name}: page ${i + 1} draws the same`);
   });
@@ -92,6 +92,9 @@ for (const [font, family, code, known, text, face] of [
   // a font nobody knows: letters, and what the PDF says; Knuth's order is no answer
   ...[[1, 11], [2, 17], [3, 88], [0, 6], [4, 65]].map(([family, code]) => ['strange10', family, code, '', '', family === 1 ? 'it' : 'rm']),
   ['strange10', 1, 120, '', 'x', 'it'], ['strange10', 0, 49, '', '1', 'rm'], ['strange10', 0, 47, '', '/', 'rm'], ['strange10', 2, 17, '⊕', '⊕', 'rm'],
+  // the letters of packages by the names of their fonts: script, bold, sans serif, typewriter
+  ...['zpzccmry', 'cmbrsy10', 'cmsssy10', 'fncsy', 'txbsy', 'pxbsy', 'jkpbsyd', 'txuprcal'].map((f) => [f, 2, 71, '', '𝒢', 'cal']), ['cmbrmi10', 1, 71, '', 'G', 'it'], ['cmbrmb10', 1, 71, '', '𝑮', 'bi'],
+  ...['txss', 't1xss', 'pxss', 'stix-mathsf'].map((f) => [f, 5, 71, 'G', '𝖦', 'sf']), ...['txtt', 'pxtt', 'cmtl10'].map((f) => [f, 5, 71, 'G', '𝙶', 'tt']),
   // larger forms, pieces, other weights
   ['stix-mathex-bold', 3, 224, '', '⟦', 'rm'], ['stix-mathex', 3, 6, '⟦', '⟦', 'rm'], ['cmex10', 3, 60, '\uf8f2', '⎨', 'rm'], ['FdSymbolC-Medium', 7, 18, '⤡', '⤢', 'rm'], ['ntxbsyc', 8, 72, 'H', '::−', 'rm'],
 ]) eq(Object.values(mathChar({ font, code, family }, known)).join(' '), `${text} ${face}`, `${font} ${code}`);
@@ -141,6 +144,7 @@ eq(made['marks-in-tables'].report.notes.map((n) => [n.kind, n.line, n.text.split
   ['advice', 7, 'bold and a line below mark the best values'], ['advice', 9, 'a colour marks something'], ['advice', 11, 'bold marks the best values'],
 ], 'a caption that gives a meaning to the look of numbers is told to the author; bold boats on a red river are not');
 eq(made['frames-in-cells'].report.notes.filter((n) => n.kind === 'advice').map((n) => [n.kind, n.line, n.text.split('. ')[0]]), [['advice', 7, 'The text gives a meaning to frames, and a table has words in them']], 'frames that the text gives a meaning to');
+eq(made['looks-told-in-the-text'].report.notes.filter((n) => n.kind === 'advice').map((n) => [n.line, n.text.split('. ')[0]]), [[4, 'The text says of Tables 1 and 2 that a line below marks the best values']], 'and what the running text says of the look of a table, once');
 eq(made['bold-of-libertine'].report.notes.map((n) => n.kind), ['advice'], 'the bold font of a class with a name of its own');
 eq(made['head-with-drawing'].report.notes, [], 'a sign in the head of each page is no drawing without words');
 eq(made['calculation-in-array'].report.notes.filter((n) => n.kind === 'table'), [], 'neither the lines of a calculation nor a list of names and what they mean lack a head');
@@ -184,6 +188,8 @@ eq(made.boxes.report.figures.map((f) => [f.label, f.caption]), [['Figure 1', 'Th
   const { report } = tag({ pdf, record: Buffer.from(record), dir: path.join(papers, 'boxes'), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null });
   eq(report.notes.filter((n) => n.kind === 'glyph').map((n) => [n.text, n.line, n.page]), [['The font Rye does not have "−", so the page shows an empty box or nothing', 4, 1]], 'is reported with its place');
 }
+eq(made['drawn-in-postscript'].report.notes.filter((n) => n.kind === 'drawing').length, 1, 'drawings pdfTeX leaves out are reported');
+eq(made['hebrew-words'].report.notes.filter((n) => n.kind === 'order').length, 0, 'Hebrew that is turned back is not read backwards');
 
 // ---- a paragraph with more characters than a call takes arguments ----
 {
@@ -306,6 +312,8 @@ eq(made.boxes.report.figures.map((f) => [f.label, f.caption]), [['Figure 1', 'Th
 eq(made.headings.report.title, { text: 'Mills of the lower river', from: 'source' }, 'the title without its note');
 eq(made.german.report.title.text, 'Mühlen im Österreich', 'a title with accents');
 eq(made.german.report.language, { tag: 'de-DE', from: 'document' }, "babel's language");
+eq(made['language-of-the-class'].report.language, { tag: 'fr-FR', from: 'words' }, 'a class says that all papers are in English');
+eq(made['language-chosen-later'].report.language, { tag: 'es-ES', from: 'document' }, 'most of the paper is behind \\selectlanguage');
 eq(made.headings.report.language, { tag: 'en-US', from: 'default' }, 'English when nothing says otherwise');
 {
   const record = Buffer.from(String(read('german', 'main.record').toString('latin1')).replace(/ lang \S+/g, ' lang elvish'), 'latin1');

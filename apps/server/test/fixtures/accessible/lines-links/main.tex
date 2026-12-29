@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage[colorlinks]{hyperref}
+\newcounter{weight}
+\newcommand{\newweight}[1]{\refstepcounter{weight}\label{#1}\ensuremath{c_{\theweight}}}
+\newcommand{\weight}[1]{\ensuremath{c_{\ref{#1}}}}
+\begin{document}
+The stone weighs \newweight{stone} and the wheel \newweight{wheel}, so that
+\begin{equation}
+  f(x) = 2 x
+    + \weight{wheel} x
+    + \weight{stone}
+\end{equation}
+\begin{equation}
+  f(x) = \left( \weight{stone} \frac{x}{2} \right)
+    + \weight{wheel}
+    + 1,
+\end{equation}
+holds for every mill.
+\end{document}

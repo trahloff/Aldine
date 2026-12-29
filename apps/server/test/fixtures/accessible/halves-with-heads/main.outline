@@ -1,0 +1,67 @@
+H1: Two halves of a table
+P: Bea Moor
+P: November 14, 2023
+H2: 1 Meadows
+Sect
+  Caption: Table 1: Paths and gates of the meadows.
+  Table
+    TR
+      TH [5x1]: Spring
+    TR
+      TH: 
+      TH [2x1]: kept
+      TH [2x1]: left2003
+    TR
+      TH: meadow
+      TH: paths
+      TH: gates
+      TH: paths
+      TH: gates
+    TR
+      TH: upper
+      TD: 22
+      TD: 0.53
+      TD: 40
+      TD: 0.82
+    TR
+      TH: lower
+      TD: 13
+      TD: 0.39
+      TD: 10
+      TD: 0.10
+    TR
+      TH: outer
+      TD: 60
+      TD: 1.23
+      TD: 78
+      TD: 1.90
+    TR
+      TH [5x1]: Autumn
+    TR
+      TH: 
+      TH [2x1]: kept
+      TH [2x1]: left2015
+    TR
+      TH: meadow
+      TH: paths
+      TH: gates
+      TH: paths
+      TH: gates
+    TR
+      TH: upper
+      TD: 30
+      TD: 0.65
+      TD: 11
+      TD: 0.20
+    TR
+      TH: lower
+      TD: 12
+      TD: 0.30
+      TD: 14
+      TD: 0.12
+    TR
+      TH: outer
+      TD: 43
+      TD: 0.87
+      TD: 84
+      TD: 2.30
