@@ -26,7 +26,13 @@ const fs = require('node:fs'), { spawnSync } = require('node:child_process');
 const args = process.argv.slice(2), has = (...a) => a.every((x) => args.includes(x));
 if (fs.existsSync(${JSON.stringify(full)})) {
   const none = () => { console.error('error: unable to write file big.txt: No space left on device'); process.exit(128); };
-  if (has('checkout', '-f') || has('checkout-index')) none();
+  if (has('checkout-index')) none();
+  if (has('checkout', '-f')) { // what fits
+    const p = fs.readFileSync(0).toString().split('\\0')[0];
+    fs.mkdirSync(require('node:path').dirname(p), { recursive: true });
+    fs.writeFileSync(p, 'Big.\\nBi');
+    none();
+  }
   if (has('merge', '--ff-only') || has('reset', '--hard')) {
     const target = args[args.length - 1];
     const gone = spawnSync(${JSON.stringify(real)}, ['diff', '--name-only', '--diff-filter=D', 'HEAD', target]).stdout.toString().split('\\n').filter(Boolean);

@@ -2326,6 +2326,16 @@ export const IN_THE_WAY_RE = /would be overwritten|would lose untracked files/i;
 /** Nor when another git holds the index. */
 const LOCKED_RE = /Unable to create '[^\n]*\.lock'/;
 
+/** The note says from here on that old versions are written straight into the
+ *  project. One that is cut short then is not a text somebody shortened. */
+function noteInPlace(id: string): void {
+  const file = path.join(runningDir, `${id}.json`);
+  replaceFileDurable(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), inPlace: true }));
+}
+function wroteInPlace(id: string): boolean {
+  try { return JSON.parse(fs.readFileSync(path.join(runningDir, `${id}.json`), 'utf8')).inPlace === true; } catch { return false; }
+}
+
 /** Runs `move`, which brings `branch` and its files from one commit to another. */
 async function noted<T>(id: string, branch: string, from: string, target: string, move: () => Promise<T>): Promise<T> {
   if (!from) return move(); // no commit to go back to
@@ -2432,20 +2442,21 @@ export async function undoFastForwardHeld(id: string, from: string, target: stri
   const isFile = (p: string) => { try { return fs.lstatSync(safeJoin(dir, p)).isFile(); } catch { return false; } };
   const present = theirs.filter(isFile);
   const onDisk = await hashesOf(dir, present);
-  /** Whether the file is the new version, or the beginning of it. */
-  const isNew = async (p: string, now: string): Promise<boolean> => {
-    for (const n of news.get(nameKey(p)) ?? []) {
-      if (now === after.get(n)) return true;
+  /** Whether the file is that version, or the beginning of it. */
+  const isOf = async (names: Map<string, string[]>, blobs: Map<string, string>, p: string, now: string): Promise<boolean> => {
+    for (const n of names.get(nameKey(p)) ?? []) {
+      if (now === blobs.get(n)) return true;
       const file = fs.readFileSync(safeJoin(dir, p));
-      if ((await blobAsWritten(dir, after.get(n)!, p)).subarray(0, file.length).equals(file)) return true;
+      if ((await blobAsWritten(dir, blobs.get(n)!, p)).subarray(0, file.length).equals(file)) return true;
     }
     return false;
   };
+  const inPlace = wroteInPlace(id);
   const undo: string[] = [];
   for (const p of theirs) {
     const now = onDisk.get(p);
     if (now === before.get(p)) continue;
-    if (now && !(await isNew(p, now))) {
+    if (now && !(await isOf(news, after, p, now)) && !(inPlace && await isOf(olds, before, p, now))) {
       console.warn(`[sync] ${id}: ${p} was changed since git was stopped, so it stays as it is`);
       continue;
     }
@@ -2495,6 +2506,7 @@ async function swapInFiles(id: string, dir: string, from: string, paths: string[
     // On a nearly full disk the old files do not fit beside the new ones they replace.
     if (!SWAP_UNSUPPORTED.has((err as NodeJS.ErrnoException)?.code ?? '') && !/unable to write file/i.test(String((err as Error)?.message))) throw err;
     await fs.promises.rm(own, { recursive: true, force: true });
+    noteInPlace(id);
     await checkoutFiles(dir, from, [...left]);
   } finally { await fs.promises.rm(own, { recursive: true, force: true }); }
   await gitPlumb(dir, ['update-index', '-q', '--refresh']).catch(() => {}); // it says so when other files differ

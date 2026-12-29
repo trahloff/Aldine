@@ -100,6 +100,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   with everything typed since; then the revert or merge can be done again. A new
   branch whose folder was only half filled at that moment is completed. A
   second kill while that start puts the files back does no harm either.
+- When the server's disk is full, a pull, merge, revert or reset that was cut
+  off can no longer make missing files count as deleted. The project stays shut
+  until its files are back, says why and what to do, and opens by itself once
+  there is room, with everything typed meanwhile. Other projects stay open.
 - Reverting a change follows the paper's `.gitattributes`: a figure marked
   `binary` is no longer merged line by line.
 - With the server on a Mac, files whose names have an accent, such as

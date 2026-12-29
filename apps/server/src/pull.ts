@@ -124,7 +124,7 @@ async function keepTakingBack(id: string, file: string, shut: Shut, alone: (id: 
     const cause = full ? FULL : message.replaceAll(/\bfiles-[\w-]+/g, 'files');
     if (!said.has(cause)) {
       console.error(`[sync] ${id}: could not take back a pull, merge or revert that was cut off${full ? ', because the disk is full' : ''}: ${message.slice(0, 300)}`);
-      if (!said.size) console.error(`[sync] ${id}: the project stays shut and this is tried again until it works. To open it with its files as they are now, where some may be missing or old, delete ${file}`);
+      if (!said.size) console.error(`[sync] ${id}: the project stays shut and this is tried again until it works. To open it with its files as they are now, where some may be missing, old or cut short, delete ${file}`);
       said.add(cause);
     }
     const since = Date.now();
