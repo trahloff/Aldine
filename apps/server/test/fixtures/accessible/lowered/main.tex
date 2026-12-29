@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage{booktabs}
+\pagestyle{empty}
+\begin{document}
+A text subscript in a table head must keep its word boundary: the
+regime labels below are e low and e high, not elow and ehigh.
+
+\begin{table}
+\centering
+\begin{tabular}{lrr}
+\toprule
+Metric & e\textsubscript{low} & e\textsubscript{high} \\
+\midrule
+Score & 0.74 & 1.03 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A digit subscript such as CO\textsubscript{2} stays one word, and the
+name Mill\textsubscript{Lower} is no MillLower.
+\end{document}

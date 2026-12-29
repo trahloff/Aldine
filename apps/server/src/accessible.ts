@@ -217,7 +217,7 @@ function removeWork(dir: string): void {
 
 /** Pages from which a paper is called long before the run, and the most full ones the compiler has memory for (README.md there). */
 const LONG_PAPER = 300;
-const MOST_PAGES = 1000;
+const MOST_PAGES = 1200;
 /** `pages`: 0 when it was not the size; `fit`: how many pages like these can be done, 0 when unknown. */
 const tooLarge = (pages: number, fit: number): string => (!pages
   ? 'Making the accessible PDF took too long, so it was given up. Try again when fewer people typeset, or make it of one part of the document at a time.'

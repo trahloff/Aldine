@@ -1,0 +1,19 @@
+H1: 1 Wheels
+P: We have f(ay) = f(a)y, but f(2x) ̸= f(2)x, and ρ(gh) = ρ(g) ◦ ρ(h).
+  Formula alt=f open paren a y close paren equals f open paren a close paren y
+  Formula alt=f open paren 2 x close paren is not equal to f open paren 2 close paren x
+  Formula alt=rho open paren g h close paren equals rho open paren g close paren circle sign rho open paren h close paren
+P: The wheels have Z/2n teeth, (Z/2n, p), and x turns to [xt, yt]′.
+  Formula alt=blackboard capital Z slash 2 n
+  Formula alt=open paren blackboard capital Z slash 2 n comma p close paren
+  Formula alt=x
+  Formula alt=open bracket x sub t comma y sub t close bracket prime
+P: Indices are ppmn and ppmn, ab1.
+  Formula alt=p sub p sub m end sub n end sub
+  Formula alt=p sub p sub m n end sub end sub
+  Formula alt=a sub b sub 1 end sub
+P: Stacked are a 17 and 23, but (︁n k )︁ and a 17 are not.
+  Formula alt=a above 17
+  Formula alt=above 23
+  Formula alt=n choose k
+  Formula alt=a over 17

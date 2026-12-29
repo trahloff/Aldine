@@ -1,0 +1,80 @@
+H1: How Mills Turn
+P: With a Look at the Wind
+P: Ann Miller ∗
+  Link: Ann Miller
+  Reference
+P: Ben Stone ∗
+  Reference
+P: ann@mill.example
+  Link: ann@mill.example
+P: ben@mill.example
+  Link: ben@mill.example
+P: Institute for Mills
+P: Oldtown, Nowhere
+P: Cora Wheel †
+  Reference
+P: The Wind Group
+P: Newtown, Elsewhere
+Sect
+  Figure alt=A mill on a green hill, about 12 m high, as Miller and Stone drew it; more in Section 2 (Miller and Stone 2020, Oar 2021).
+  Caption: Figure 1: A mill on a hill.
+Note: ∗ Both authors did the same work.
+  Lbl: ∗
+  P: Both authors did the same work.
+Note: † Now at the river.
+  Lbl: †
+  P: Now at the river.
+Note: Permission to make digital or hard copies of all or part of this work for personal or classroom use is granted
+  P: Permission to make digital or hard copies of all or part of this work for personal or classroom use is granted
+  P: MILL ’26, Oldtown, Nowhere
+  P: © 2026 Copyright held by the owner/author(s). Publication rights licensed to ACM. ACM ISBN 978-1-4503-0000-0/2
+    Link: https://doi.org/10.1145/1234567.1234568
+H2: Abstract
+P: A mill turns when the wind blows.
+H2: CCS Concepts
+P: • Human-centered computing → User studies; • Hardware → Energy generation.
+  Formula alt=right arrow
+  Formula alt=right arrow
+H2: Keywords
+P: mills, wheels
+P: ACM Reference Format:
+P: Ann Miller, Ben Stone, and Cora Wheel. 2026. How Mills Turn: With a Look at the Wind. In Proceedings of the 3r
+  Link: 2
+  Link: https://doi.org/10.1145/1234567.1234568
+H2: 1 Introduction
+P: Mills are old [1, 2]. We tell how they turn.
+  Link: 1
+  Link: 2
+Sect
+  Caption: Algorithm 1 Turn
+  P: 
+    Span alt=The wheel turns as long as there is wind.
+  L
+    LI
+      Lbl: 1:
+      LBody
+        P: while there is wind do
+        L
+          LI
+            Lbl: 2:
+            LBody
+              P: turn the wheel
+    LI
+      Lbl: 3:
+      LBody
+        P: end while
+H2: 2 How they turn
+P: The mill turns at noon and the miller sleeps. The wheel is loud, and the stone is slow. The mill turns at noon
+P: The mill turns at noon and the miller sleeps. The wheel is loud, and the stone is slow. The mill turns at noon
+P: The mill turns at noon and the miller sleeps. The wheel is loud, and the stone is slow. The mill turns at noon
+P: The mill turns at noon and the miller sleeps. The wheel is loud, and the stone is slow. The mill turns at noon
+H2: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: Ann Miller and Ben Stone. 2020. On mills. Mill J. 3, 2 (2020), 1–12.
+  LI
+    Lbl: [2]
+    LBody
+      P: Dan Oar. 2021. On oars. In Proc. Boats. 3–9.

@@ -1,0 +1,123 @@
+H1: Loud Mills: Hearing 𝛼-Wheels in 3D
+  Formula alt=alpha
+P: Moulins bruyants
+P: ANN B. MILLER ∗, Institute for Mills, Nowhere
+  Link: ANN B. MILLER
+  Reference
+P: BEN STONE, JR.∗†, Institute for Mills, Nowhere and Sea School, Elsewhere
+  Reference
+  Reference
+P: ZOË WHÉEL †, The Wind Group, Elsewhere
+  Reference
+Sect
+  Figure alt=A wheel.
+  Caption: (a) Wheel
+  Figure alt=A stone.
+  Caption: (b) Stone
+  Figure alt=A sail.
+  Caption: (c) Sail
+  Caption: Fig. 1. Parts of a mill: (a) the wheel, (b) the stone, (c) the sail.
+Note: ∗ Equal contribution.
+  Lbl: ∗
+  P: Equal contribution.
+Note: † Lead of the project.
+  Lbl: †
+  P: Lead of the project.
+Note: Authors’ Contact Information: Ann B. Miller, Institute for Mills, Dept. of Wheels, Oldtown, Nowhere, ann@mill.
+  P: Authors’ Contact Information: Ann B. Miller, Institute for Mills, Dept. of Wheels, Oldtown, Nowhere, ann@mill.
+    Link: Ann B. Miller
+    Link: ann@mill.example
+Note: This work is licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International Licen
+  Link: 
+    Figure alt=Creative Commons BY-NC-ND
+  P: This work is licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International Licen
+    Link: This work is licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International Licen
+  P: © 2023 Copyright held by the owner/author(s). Manuscript submitted to ACM
+P: We hear mills. Results. They are loud (𝑝 < .001).
+  Formula alt=p is less than .001
+P: Nous écoutons les moulins. Ils sont bruyants.
+P: CCS Concepts: • Human-centered computing → Accessibility; • Applied computing → Sound and music computing.
+  Formula alt=right arrow
+  Formula alt=right arrow
+P: Additional Key Words and Phrases: mills, sound, 3D
+P: Mots Clés et Phrases Supplémentaires: moulins, son
+P: ACM Reference Format:
+P: Ann B. Miller, Ben Stone, Jr., and Zoë Whéel. 2023. Loud Mills: Hearing 𝛼-Wheels in 3D. ACM Trans. Graph. 4, 
+  Formula alt=alpha
+  Link: 2
+  Link: https://doi.org/10.1145/nnnnnnn.nnnnnnn
+H2: 1 Introduction
+P: Mills are loud [Miller and Stone 2020; Oar 2021]. Miller and Stone [2020] heard one; so did others [see Oar 20
+  Link: Miller and Stone
+  Link: 2020
+  Link: Oar
+  Link: 2021
+  Link: Miller and Stone [2020]
+  Link: Oar
+  Link: 2021
+  Link: Oar
+  Link: 2021
+L
+  LI
+    Lbl: RQ1:
+    LBody
+      P: Are they loud?
+  LI
+    Lbl: RQ2:
+    LBody
+      P: Why?
+Sect
+  Figure alt=A chart of loudness. The first bar, at 40 dB, is the lowest; the last one, at 10 squared dB, the highest. "Loud" begins at 60 dB (see table 1).
+  Caption: Fig. 2. Loudness of mills. Error bars: 95% CI. *: 𝑝 < .05, **: 𝑝 < .01.
+    Formula alt=p is less than .05
+    Formula alt=p is less than .01
+Sect
+  Caption: Table 1. Loudness. SD in brackets.
+  Table
+    TR
+      TH [1x2]: Mill
+      TH [1x2]: Part
+      TH [2x1]: Loudness (dB)
+    TR
+      TH: Day
+      TH: Night
+    TR
+      TH [1x2]: Old
+      TD: Wheel
+      TD: 40 (3.1)
+      TD: 41 (2.0)
+    TR
+      TD: Stone
+      TD: 60 (1.2)∗
+        Formula alt=superscript star
+      TD: 62 (1.1)∗∗
+        Formula alt=star star
+    TR
+      TH: New
+      TD: Wheel
+      TD: 100 (0.2)
+      TD: 30 (0.3)
+H3: Noise.
+P: P1 said: “It is loud” (P1, 34, miller). A 2 × 2 test, 𝐹(1, 22) = 5.31, 𝑝 = .03, 𝜂2 𝑝 = .19; 𝜒2(2, 𝑁 = 24
+  Formula alt=2 times 2
+  Formula alt=capital F open paren 1 comma 22 close paren equals 5.31
+  Formula alt=p equals .03
+  Formula alt=eta sub p squared equals .19
+  Formula alt=chi squared open paren 2 comma capital N equals 24 close paren equals 7.1
+  Formula alt=capital M equals 4.2
+  Formula alt=capital S capital D equals 0.3
+  Formula alt=t sub 23 equals 2.1
+H2: Acknowledgements
+P: Paid by the Mill Fund under Grant No.: M-12.
+H2: References
+L
+  LI
+    LBody
+      P: Ann Miller and Ben Stone. 2020. On mills. Mill J. 3, 2 (2020), 1–12. doi:10.1145/1.2
+        Link: doi:10.1145/1.2
+  LI
+    LBody
+      P: Dan Oar. 2021. On oars. In Proc. Boats. 3–9.
+H2: A Questions
+P: How loud?
+P: Received 1 January 2026

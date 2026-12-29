@@ -1,0 +1,30 @@
+H1: Pairs of wheels
+P: A. Miller
+H2: 1 Pairs
+P: For the wheels i and j the turn is σij x = Wij + Wji with x1, . . . , xn as angles. The mill is V = exp(−σ13 x
+  Formula alt=i
+  Formula alt=j
+  Formula alt=sigma sub x superscript i j end superscript equals capital W sub i j end sub plus capital W sub j i end sub
+  Formula alt=x sub 1 comma dot dot dot comma x sub n
+  Formula alt=capital V equals exp open paren minus sigma sub x sub 4 end sub superscript 1 3 circled times capital D sub 1 close paren exp open paren minus sigma sub x sub 4 end sub superscript 2 4 circled times capital D sub 2 close paren exp open paren minus sigma sub x sub 5 end sub superscript 4 5 circled times capital D sub 3 close paren.
+  Formula alt=w to the 13
+  Formula alt=w to the 24
+  Formula alt=w to the 45
+  Formula alt=2 to the 45
+  Formula alt=y superscript m n end superscript equals open paren y superscript m close paren superscript n
+  Formula alt=y to the 15 equals open paren y cubed close paren to the 5
+  Formula alt=y to the 25
+H2: 2 Without letters
+P: The doors are τ15 1, τ26 1 and τ37 2; the walls grow as ρ12 1, ρ14 1 and ρ6 1, and as z25 1 and z36 1.
+  Formula alt=tau sub 1 superscript 1 5
+  Formula alt=tau sub 1 superscript 2 6
+  Formula alt=tau sub 2 superscript 3 7
+  Formula alt=rho sub 1 to the 12
+  Formula alt=rho sub 1 to the 14
+  Formula alt=rho sub 1 to the 6
+  Formula alt=z sub 1 to the 25
+  Formula alt=z sub 1 to the 36
+H2: 3 Without signs
+P: Two things without a sign of their own above a letter are u 1 2 1 3 and u.
+  Formula alt=u to the power the fraction 1 over 2 end fraction 1 over 3 end power
+  Formula alt=u

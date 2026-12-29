@@ -13,6 +13,7 @@ const path = require('path');
 const { isText, isImage, piecesOf, textOf, wordsOf, each } = require('./elements.js');
 const { within, groupsAt, withoutAsides } = require('./source.js');
 const { append, maxOf, minOf } = require('./lists.js');
+const { ByPiece } = require('./letters.js');
 
 /** Notes of one kind of doubt: past this nobody reads on. */
 const MOST_NOTES = 20;
@@ -91,7 +92,7 @@ const LARGE = /ex[abx]?\d*$|^(esint|mathx|MnSymbol[EF]|FdSymbol[EF])/;
 
 /** Signs no reader of the words can say: those of private fonts, codes of TeX, and signs of mathematics left as they are. */
 const RAW = /[\ue000-\uf8ff\ufffd\u0000-\u0008\u000e-\u001f]|\\[A-Za-z]{2,}|unknown symbol/u;
-const UNNAMED = /(?![−<>=+|~^`¬±×÷□■◇◆○●△▲▽▼☆★♠♣♥♦♭♯♮✓✗°])[\p{Sm}\p{So}\p{Sk}]/u;
+const UNNAMED = /(?![−<>=+|~^`¬±×÷□■◇◆○●△▵▲▽▼☆★♠♣♥♦♭♯♮✓✗°])[\p{Sm}\p{So}\p{Sk}]/u;
 
 /** Signs that fonts and Unicode have under several names, each row as its first. */
 const SAME = new Map(['≤⩽≦', '≥⩾≧', '∪⋃', '∩⋂', '⊕⨁', '⊗⨂', '⊙⨀', '∧⋀', '∨⋁', '⊎⨄', '∫∮⨍⨏⨎⨖∱∲∳⨑', '×⨉', '*∗⋆★☆', '∅⌀', '\\∖⧵', '⊥⟂⫫', '△▵▲', '▽▿▼', '◇⋄♢◊◆', '▷▹⊳▶', '◁◃⊲◀', '□◻▢■', '•∙·⋅●', '◦∘○°◯', '≺⪯≼', '≻⪰≽'].flatMap((row) => [...row].map((c) => [c, row[0]])));
@@ -118,7 +119,7 @@ function scriptsOnPage(chars) {
 /** Greek letters by the names they are told with. */
 const NAMES_OF_LETTERS = new Map(Object.entries({ alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', ell: 'l', Celsius: 'C', Fahrenheit: 'F', squared: '2', cubed: '3', cube: '3' }));
 /** What the words say about the formula's build, with letters and numbers that are none of its own. */
-const FRAMEWORK = /\ba diagram of boxes;[^;]*;|\ba (?:table|diagram) of (?:\d+|one) rows?\b|\b(?:is|not) a (?=(?:proper )?su[bp]|normal)|\brow \d+(?: column \d+)?:|\bWeierstrass p\b|\bexists a(?= unique\b)|(?<=\bis at (?:most|least) )a(?= constant\b)|\bturned [FG]\b|, with (?:an?|two) [a-z ]+,|(?<=\bcircled )capital S\b|-(?:th|st|nd|rd)\b|(?<=\d)(?:th|st|nd|rd)\b/g;
+const FRAMEWORK = /\ba diagram of boxes;[^;]*;|\b\d+ cases(?=;)|\bcase \d+:|\bend cases\b|\ba (?:table|diagram) of (?:\d+|one) rows?\b|\b(?:is|not) a (?=(?:proper )?su[bp]|normal)|\brow \d+(?: column \d+)?:|\bWeierstrass p\b|\bexists a(?= unique\b)|(?<=\bis at (?:most|least) )a(?= constant\b)|\bturned [FG]\b|, with (?:an?|two) [a-z ]+,|(?<=\bcircled )capital S\b|-(?:th|st|nd|rd)\b|(?<=\d)(?:th|st|nd|rd)\b/g;
 
 /** The T or other sign of a transposed matrix, which is told by what it means. */
 const TRANSPOSE = 'transpose';
@@ -212,7 +213,10 @@ function checkFormula(x, note, fonts, words) {
   const fold = (list) => countOf(page.length === told.length ? list.map((c) => c.toLowerCase()) : list);
   // a 1 and an l or another 1 in one another are one sign, the identity
   let doubled = leaves.filter((l) => l.text === '𝟙').length;
-  const lost = moreIn(fold(page), fold(told)).filter((c) => !(/^[1l]$/.test(c) && doubled-- > 0));
+  // nor are the I and the P of an old ℙ two letters
+  const isStroked = leaves.some((l) => /^[𝔹𝔻𝔼𝔽ℍ𝕂𝕃𝕄ℕℙℝ]$/u.test(l.text));
+  let stroked = leaves.filter((l) => /^[𝔹𝔻𝔼𝔽ℍ𝕂𝕃𝕄ℕℙℝ]$/u.test(l.text)).length;
+  const lost = moreIn(fold(page), fold(told)).filter((c) => !(/^[1l]$/.test(c) && doubled-- > 0) && !(/^i$/i.test(c) && stroked-- > 0));
   const added = moreIn(fold(told), fold(page));
   // the words for a drawing or for what is struck out stand only in the MathML
   if (!lost.length && added.length && countOf(leaves.filter((l) => l.tag === 'mtext' && signsIn(l.text).length > 2).flatMap((l) => signsIn(l.text))).size && !moreIn(countOf(added), countOf(leaves.filter((l) => l.tag === 'mtext').flatMap((l) => signsIn(l.text)))).length) return;
@@ -240,7 +244,7 @@ function checkFormula(x, note, fonts, words) {
   const sure = shown.filter((s) => s.script !== null && !isAccented(s.p));
   const a = places(sure.flatMap(({ p, script }) => signsIn(p.text).map((c) => [c, script])));
   const b = places(leaves.flatMap((l) => signsIn(l.text).flatMap((c) => (l.deep ? [-1, 0, 1] : [l.script]).map((script) => [c, script]))));
-  const [wrong] = moreIn(a, b);
+  const [wrong] = moreIn(a, b).filter((c) => !(c === 'i0' && isStroked));
   if (wrong) note('scripts', x, `In a formula "${wrong.replace(/-?\d$/, '')}" stands ${{ 1: 'raised', '-1': 'lowered', 0: 'on the line' }[/-?\d$/.exec(wrong)[0]]} on the page, but is told in another place`);
 }
 
@@ -905,11 +909,16 @@ function checkDrawings(placed, at, owner, note) {
  * author asked for that.
  */
 function checkPages(placed, owner, silent, note) {
+  const told = new Set();
+  const filled = new Map();
+  for (const p of placed.pieces) {
+    const page = p.stream?.page;
+    if (!page || told.has(page) || !(isPlaced(p) || (p.box && isImage(p)))) continue;
+    if (owner.has(p)) told.add(page);
+    else if (!filled.has(page) && isImage(p) && !p.isDecoration && (p.box[2] - p.box[0]) * (p.box[3] - p.box[1]) > A_PAGE) filled.set(page, p);
+  }
   for (const [i, page] of placed.pages.entries()) {
-    const pieces = placed.pieces.filter((p) => p.stream?.page === page && (isPlaced(p) || (p.box && isImage(p))));
-    if (silent.has(page) || pieces.some((p) => owner.has(p))) continue;
-    const large = pieces.find((p) => isImage(p) && !p.isDecoration && (p.box[2] - p.box[0]) * (p.box[3] - p.box[1]) > A_PAGE);
-    if (large) note('page', null, 'A page is filled by a picture or a page of another PDF, and nothing is told of it', large, i + 1);
+    if (filled.has(page) && !told.has(page) && !silent.has(page)) note('page', null, 'A page is filled by a picture or a page of another PDF, and nothing is told of it', filled.get(page), i + 1);
   }
 }
 
@@ -1080,7 +1089,7 @@ function audit({ doc, title, links = [], placed, record, at, aux, dir, lines = (
   };
 
   /** For each character: the tables it is in, whether it stands apart from the text, whether it is told in other words, and the block whose words it is among. */
-  const owner = new Map();
+  const owner = new ByPiece(placed.pieces.length);
   const twice = [];
   const walk = (list, inside) => {
     for (const x of list) {
@@ -1130,4 +1139,4 @@ function audit({ doc, title, links = [], placed, record, at, aux, dir, lines = (
 const ON_TRIAL = new Set(['scripts', 'spoken', 'marks', 'heading', 'links', 'late', 'cells', 'split', 'pictured', 'filename', 'accent', 'signletter', 'echo', 'stray', 'listed',
   'bare', 'uneven', 'nowidth', 'faces']);
 
-module.exports = { audit, readAux, ON_TRIAL };
+module.exports = { audit, readAux, ON_TRIAL, checkPages };

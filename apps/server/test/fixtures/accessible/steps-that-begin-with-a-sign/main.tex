@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{algorithm,algorithmic,amsmath}
+\title{Steps of a mill}
+\author{Bea Moor}
+\begin{document}
+\maketitle
+\begin{algorithm}[h]
+\caption{Turning}
+\begin{algorithmic}[1]
+\FOR{each load $x$}
+\STATE $g_i \gets f(x)$
+\STATE $\tilde{g}_i \gets \text{IG}(x)$ \COMMENT{Same $b$}
+\STATE $g_i \gets g_i / 2$; \; $\tilde{g}_i \gets \tilde{g}_i / 2$
+\STATE $\mathcal{L}_{\text{CEC}} \mathrel{+}= g_i$
+\ENDFOR
+\STATE rest
+\end{algorithmic}
+\end{algorithm}
+\end{document}

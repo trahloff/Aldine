@@ -1,0 +1,52 @@
+H1: 1 Names with something above
+P: The knots 31 and 3m 1, together 31/3m 1, are as many as mn 31/3m 1 of 2 43/n with n = 223 and C3/C4. The direc
+  Formula alt=3 sub 1
+  Formula alt=3 sub 1 superscript m
+  Formula alt=3 sub 1 slash 3 sub 1 superscript m
+  Formula alt=m sub 3 sub 1 slash 3 sub 1 superscript m end sub superscript n
+  Formula alt=2 to the 43 over n
+  Formula alt=n equals 2 to the 23
+  Formula alt=capital C sub 3 slash capital C sub 4
+  Formula alt=phi sub d superscript bold 1 open paren capital M close paren
+  Formula alt=phi sub d superscript minus bold 1 open paren capital M close paren
+  Formula alt=capital C tilde superscript open paren k close paren superscript open bracket t minus 1 close bracket end superscript
+  Formula alt=psi sub t sub k end sub superscript 1
+  Formula alt=psi sub t sub k end sub superscript 2
+P: The kernel is (Gs ∗ |f|)(x), and |f ∗ g| is less. A process is R−valued or F − prog. measurable, and Mt > 0, P
+  Formula alt=open paren capital G sub s asterisk vertical bar f vertical bar close paren open paren x close paren
+  Formula alt=vertical bar f asterisk g vertical bar
+  Formula alt=blackboard capital R -
+  Formula alt=blackboard capital F - prog. measurable
+  Formula alt=capital M sub t is greater than 0
+  Formula alt=blackboard capital P - a.s
+  Formula alt=d t - a.e
+  Formula alt=open brace capital Y colon capital omega times open bracket 0 comma capital T close bracket maps to blackboard capital R comma capital Y is greater than 0 close brace
+Sect
+  Table
+    TR
+      TH: Direction
+      TH: Coefficient
+    TR
+      TD: (1, 1)
+        Formula alt=open paren 1 comma 1 close paren
+      TD: five of the mills
+    TR
+      TD: (−1, 1)
+        Formula alt=open paren minus 1 comma 1 close paren
+      TD: four of the mills
+    TR
+      TD: (1, −1)
+        Formula alt=open paren 1 comma minus 1 close paren
+      TD: none
+  Caption: Table 2: The mills by direction
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Mill, The first mill, Rye, 2001.
+  LI
+    Lbl: [2]
+    LBody
+      P: , The second mill, Rye, 2004.
+        Span lang=en-US alt=the same author

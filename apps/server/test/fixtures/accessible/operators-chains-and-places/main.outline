@@ -3,7 +3,7 @@ P: The operator dΛ squares to zero, (dΛ)2 = 0, as d2 = 0 does, and ddΛ + dΛd
   Formula alt=d superscript capital lambda
   Formula alt=open paren d superscript capital lambda close paren squared equals 0
   Formula alt=d squared equals 0
-  Formula alt=d d superscript capital lambda plus d superscript capital lambda d equals 0
+  Formula alt=d d superscript capital lambda end superscript plus d superscript capital lambda d equals 0
   Formula alt=capital H sub d superscript 2 n minus k end superscript open paren capital X close paren
   Formula alt=capital omega superscript 2 k end superscript open paren capital X comma blackboard capital C close paren
   Formula alt=script capital P superscript 2 i end superscript open paren capital X breve comma blackboard capital C close paren
@@ -11,7 +11,7 @@ P: The operator dΛ squares to zero, (dΛ)2 = 0, as d2 = 0 does, and ddΛ + dΛd
   Formula alt=capital I superscript c
   Formula alt=capital omega superscript open paren p comma q close paren superscript capital lambda end superscript open paren capital U close paren
   Formula alt=script capital H superscript vertical bar alpha vertical bar end superscript
-  Formula alt=script capital H squared
+  Formula alt=script capital H superscript 2
   Formula alt=open paren minus 1 close paren to the power vertical bar alpha vertical bar end power
   Formula alt=x to the power vertical bar alpha vertical bar end power
   Formula alt=bold capital A
@@ -22,7 +22,7 @@ P: The operator dΛ squares to zero, (dΛ)2 = 0, as d2 = 0 does, and ddΛ + dΛd
   Formula alt=capital T sub n superscript i
   Formula alt=capital U sub ell comma j end sub superscript capital T sub n superscript i end superscript open paren u close paren is less than or equal to capital D sub ell superscript capital T sub n superscript i end superscript
   Formula alt=2 to the power k sub n superscript i end power
-  Formula alt=capital D sub ell squared
+  Formula alt=capital D sub ell superscript 2
   Formula alt=open paren capital phi to the minus 1 close paren superscript t
   Formula alt=capital phi superscript t
 H1: 2 Fillings
@@ -57,8 +57,8 @@ H1: 4 Chains
 P: ∫︂1 0 f(x) dx + sup x g(x) ≤ C ∫︂1 0 |f(x)| dx. (1) (︁ P A ≥ (c − δ) )︁(1 − e−c)K ≥ 1 − C. (2) i∂tu = ∆u, u(0)
   Formula alt=the integral from 0 to 1 of f open paren x close paren d x plus the sup over x of g open paren x close paren; is less than or equal to capital C the integral from 0 to 1 of vertical bar f open paren x close paren vertical bar d x. equation (1)
   Formula alt=capital P open paren capital A is greater than or equal to open paren c minus delta close paren open paren 1 minus e to the minus c close paren capital K close paren; is greater than or equal to 1 minus capital C. equation (2)
-  Formula alt=open brace a table of 2 rows; row 1: i partial sub t u equals capital delta u; row 2: u open paren 0 close paren equals u sub 0; end table, equation (3)
-  Formula alt=f open paren x close paren equals open brace a table of 2 rows; row 1: 1 comma, x is greater than 0; row 2: 0 comma, x is less than or equal to 0; end table, equation (4)
+  Formula alt=open brace i partial sub t u equals capital delta u; u open paren 0 close paren equals u sub 0, equation (3)
+  Formula alt=f open paren x close paren equals 2 cases; case 1: 1, if x is greater than 0; case 2: 0, if x is less than or equal to 0; end cases, equation (4)
 Sect
   Table
     TR

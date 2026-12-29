@@ -1,0 +1,23 @@
+H1: A mill that comes to rest
+P: A. Miller
+H2: 1 Rest
+P: The tangential part of a vector is written with a raised sign. Let uk be mills with 0 < αk → 1 and 0 < εk → 0 
+  Formula alt=u sub k
+  Formula alt=0 is less than alpha sub k goes to 1
+  Formula alt=0 is less than epsilon sub k goes to 0
+  Formula alt=u colon blackboard capital R squared to capital N
+  Formula alt=u sub k goes to u sub infinity
+  Formula alt=capital C sub loc superscript l
+  Formula alt=gamma sub k goes to capital gamma
+  Formula alt=capital C superscript 1
+  Formula alt=u sub k open paren capital F sub i to the minus 1 open paren pi open paren dot close paren close paren close paren goes to omega sub i comma j end sub open paren pi to the minus 1 open paren dot close paren close paren comma, r sub k squared the integral over capital B sub k of vertical bar capital delta u sub k vertical bar squared d x goes to e to the power minus 2 rho open paren 0 close paren end power the integral over capital B sub capital R of vertical bar capital delta omega vertical bar squared d x.
+  Formula alt=capital M to capital N
+  Formula alt=capital V sub k to capital V sub l
+  Formula alt=a sub i to b sub j
+  Formula alt=f sub k colon capital M to capital N
+H2: 2 Parts
+P: 0 = (∆gu − ε∆2 gu)⊤ = ∆gu + A(u), |(∆2uk)⊤| ≤ C.
+  Formula alt=0 equals open paren capital delta sub g u minus epsilon capital delta sub g squared u close paren tangential equals capital delta sub g u plus capital A open paren u close paren comma, vertical bar open paren capital delta squared u sub k close paren tangential vertical bar is less than or equal to capital C.
+H2: 3 Signs
+P: sH ij = sign(yi − yj), sR ij = sign(ŷi − ŷj), s = sgn(x), 2 sign(x).
+  Formula alt=s sub i j end sub superscript capital H equals the sign of open paren y sub i minus y sub j close paren comma, s sub i j end sub superscript capital R equals the sign of open paren y hat sub i minus y hat sub j close paren comma, s equals sgn open paren x close paren comma, 2 the sign of open paren x close paren.

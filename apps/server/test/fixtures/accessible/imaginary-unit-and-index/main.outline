@@ -1,0 +1,10 @@
+H1: Turning a mill
+P: A. Miller
+H2: 1 Turns
+P: The letters i and j are positive integers. A turn is i i (1) σij x = |i⟩⟨j| + |j⟩⟨i|, σij y = −|i⟩⟨j| +|j⟩⟨i|.
+  Formula alt=i
+  Formula alt=j
+  Formula alt=sigma sub x superscript i j end superscript equals ket i bra j plus ket j bra i comma, sigma sub y superscript i j end superscript equals minus imaginary i ket i bra j plus imaginary i ket j bra i. equation (1)
+  Formula alt=the product from i equals 1 to m of exp open paren imaginary i x sub i capital E sub i close paren equals exp open paren minus imaginary i sigma sub x sub 4 end sub superscript i j end superscript tensor capital D sub m superscript open paren 1 close paren close paren exp open paren minus imaginary i sigma sub x sub 2 end sub superscript j k end superscript close paren comma, theta sub k imaginary i sigma sub phi sub n end sub superscript i j end superscript. equation (2)
+  Formula alt=slash epja slash i 2018
+  Formula alt=e to the power minus imaginary i t end power

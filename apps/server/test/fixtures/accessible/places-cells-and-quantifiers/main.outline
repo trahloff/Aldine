@@ -12,7 +12,7 @@ P: The rate is dπm h(s), the mean Eπk[f] and Eπm [f], and the field B0a i, B0
   Formula alt=capital sigma sub 1 superscript 2
   Formula alt=capital W sub j superscript 2 open paren capital omega close paren
   Formula alt=capital W superscript 2 comma p end superscript open paren capital omega close paren
-  Formula alt=gamma to the capital W
+  Formula alt=gamma superscript capital W
   Formula alt=gamma squared
   Formula alt=gamma cubed
   Formula alt=gamma
@@ -22,11 +22,11 @@ P: The rate is dπm h(s), the mean Eπk[f] and Eπm [f], and the field B0a i, B0
   Formula alt=e to the power pi sub k end power
   Formula alt=open paren 1 minus x close paren to the power epsilon minus n end power
   Formula alt=a sub i to the 10
-  Formula alt=the integral from 0 to infinity of t superscript n e to the minus t d t equals n factorial comma, the fraction 1 over 2 pi t superscript n end fraction comma, the integral from t superscript n to t superscript n plus 1 end superscript of f open paren s close paren d s.
+  Formula alt=the integral from 0 to infinity of t superscript n e to the power minus t end power d t equals n factorial comma, the fraction 1 over 2 pi t superscript n end fraction comma, the integral from t superscript n to t superscript n plus 1 end superscript of f open paren s close paren d s.
 H1: 2 Tensors with bars
 P: The parts βā, Hb̄ ā c d = (h̄h)b̄ ā c d, βd ā, βda beside βa, κa b = ∇avb, [h, h]ā, (∆Dα)µ and βf e are no pow
   Formula alt=beta superscript a bar end superscript
-  Formula alt=script capital H superscript b bar end superscript sub a bar end sub superscript c sub d equals open paren h bar h close paren superscript b bar end superscript sub a bar end sub to the c sub d
+  Formula alt=script capital H superscript b bar end superscript sub a bar end sub superscript c sub d equals open paren h bar h close paren superscript b bar end superscript sub a bar end sub superscript c sub d
   Formula alt=beta superscript d sub a bar end sub
   Formula alt=beta superscript d a end superscript
   Formula alt=beta superscript a

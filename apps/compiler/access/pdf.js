@@ -17,7 +17,16 @@ const MAX_DEPTH = 200;
 
 class Name { constructor(name) { this.name = name; } }
 class Ref { constructor(num, gen) { this.num = num; this.gen = gen; } }
-class Str { constructor(bytes, hex) { this.bytes = bytes; this.hex = hex; } }
+/** A string: its bytes are kept as text, a character for each, which takes a quarter of a Buffer's room. `hex`: how it is written. */
+class Str {
+  constructor(bytes, hex) { this.bytes = bytes; this.hex = hex; }
+
+  get bytes() { return Buffer.from(this.latin1, 'latin1'); }
+  set bytes(bytes) { this.latin1 = bytes.latin1Slice(); }
+  get length() { return this.latin1.length; }
+  /** The byte at a place; undefined behind the end. */
+  at(i) { return i < this.latin1.length ? this.latin1.charCodeAt(i) : undefined; }
+}
 class Op { constructor(op, from, to) { this.op = op; this.from = from; this.to = to; } }
 class Stream { constructor(dict, raw) { this.dict = dict; this.raw = raw; } }
 
@@ -183,7 +192,7 @@ class Lexer {
     if (high >= 0) out.push(high * 16);
     this.p = p + 1;
     const s = new Str(Buffer.from(out), true);
-    s.places = places;
+    s.places = places.slice();
     return s;
   }
 
@@ -214,9 +223,16 @@ class Lexer {
     }
     this.p = p;
     const s = new Str(Buffer.from(out), false);
-    s.places = places;
+    s.places = places.slice();
     return s;
   }
+}
+
+/** The bytes in memory of their own: zlib gives a part of 64 kB, and Node puts small buffers together in one of that size, all of which would stay. */
+function kept(bytes) {
+  const own = Buffer.allocUnsafeSlow(bytes.length);
+  bytes.copy(own);
+  return own;
 }
 
 function inflate(b) {
@@ -405,12 +421,12 @@ class Pdf {
       else if (filter === 'ASCII85Decode') b = ascii85(b);
       else throw new Error(`filter ${filter}`);
     });
-    return (s.plain = b);
+    return (s.plain = b === s.raw ? b : kept(b));
   }
 
   setData(s, bytes) {
-    s.plain = bytes;
-    s.raw = zlib.deflateSync(bytes);
+    s.plain = kept(bytes);
+    s.raw = kept(zlib.deflateSync(bytes));
     s.dict.set('Filter', name('FlateDecode'));
     s.dict.delete('DecodeParms');
     s.dict.set('Length', s.raw.length);

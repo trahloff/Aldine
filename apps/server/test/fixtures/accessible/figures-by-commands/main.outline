@@ -1,0 +1,23 @@
+H1: Mills by commands
+P: A. Miller
+H2: 1 Mills
+Sect
+  Figure alt=A mill by a command.
+  Caption: Figure 1: By a command.
+Sect
+  Figure alt=Another mill, typed over some lines.
+  Caption: Figure 2: Over some lines, with a caption that is long enough to be found.
+Sect
+  Figure alt=A wide mill, with 2 sails.
+  Caption: Figure 3: A wide one.
+Sect
+  Figure alt=A mill in an environment.
+  Caption: Figure 4: In an environment.
+Sect
+  Figure alt=The left mill.
+  Figure alt=The right mill.
+  Caption: Figure 5: Two at once.
+Sect
+  Figure alt=Two mills with a line between them.
+  Figure alt=A third mill.
+  Caption: Figure 6: A drawing and a picture.

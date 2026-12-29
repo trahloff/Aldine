@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{tikz}
+\begin{document}
+\section{Ovens}
+A miller has the reactions of an oven, and the formulas of the text and of the drawings have the same words. We write $N_0!$ for the sacks, that is $N_0! = N_0(N_0-1)\cdots 1$.
+The preference $\succeq$ of the miller is complete, and $a \succeq b$ says that $a$ is at least as good as $b$. The inverse of the map $\sigma$ is $\sigma^{-1}$.
+Two loaves are approximately equal, $h \simeq g$.
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node[draw] (a) at (0,0) {$a \succeq b$}; \node[draw] (b) at (4,0) {$N_0!$};
+\draw[->] (a) -- node[above] {$\sigma^{-1}$} node[below] {$h \simeq g$} (b);
+\end{tikzpicture}
+\caption{The oven and the miller.}
+\end{figure}
+\end{document}

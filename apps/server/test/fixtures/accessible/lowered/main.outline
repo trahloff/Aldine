@@ -1,0 +1,12 @@
+P: A text subscript in a table head must keep its word boundary: the regime labels below are e low and e high, no
+Sect
+  Table
+    TR
+      TH: Metric
+      TH: e low
+      TH: e high
+    TR
+      TH: Score
+      TD: 0.74
+      TD: 1.03
+P: A digit subscript such as CO2 stays one word, and the name Mill Lower is no MillLower.

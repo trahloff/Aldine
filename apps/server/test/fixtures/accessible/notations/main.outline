@@ -10,7 +10,7 @@ P: and with words between
 P: c = d (7)
   Formula alt=c equals d, equation (7)
 P: 1 2 x > 0 0 else (8) f(x) = ⎧ ⎨ ⎩ E = mc2 b a ∏︂d c⏟⏞⏞⏟ a + b ←→ (9) 1 1 + 1 x n f 1 0 a 0 1 b a11 · · · a1n .
-  Formula alt=f open paren x close paren equals open brace a table of 2 rows; row 1: 1 over 2, x is greater than 0; row 2: 0, else; end table, equation (8)
+  Formula alt=f open paren x close paren equals 2 cases; case 1: 1 over 2, if x is greater than 0; case 2: 0, else; end cases, equation (8)
   Formula alt=boxed capital E equals m c squared end boxed, the fraction 1 over 1 plus the fraction 1 over x end fraction end fraction, sub a superscript b the product from c to d of, the part a plus b end part, labelled n, left right arrow with f above, equation (9)
   Formula alt=open bracket a table of 2 rows; row 1: 1, 0, a; row 2: 0, 1, b; end table close bracket open bracket a table of 3 rows; row 1: a sub 11, dot dot dot, a sub 1 n end sub; row 2: vertical dots, diagonal dots, vertical dots; row 3: a sub m 1 end sub, dot dot dot, a sub m n end sub; end table close bracket, equation (10)
   Formula alt=bra psi capital H hat ket phi, open angle bracket a vertical bar capital B vertical bar c close angle bracket, the fraction partial squared f over partial x squared end fraction, open bracket capital A comma capital B close bracket, tr rho, d x, vertical bar x vertical bar, f vertical bar evaluated from 0 to 1

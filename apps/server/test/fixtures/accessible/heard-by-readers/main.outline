@@ -2,12 +2,12 @@ P: The family {Xϵ}ϵ>0 of wheels has P(Xϵ ∈ A), and {Yk}k∈K too, but xk an
   Formula alt=open brace capital X superscript epsilon close brace sub epsilon is greater than 0 end sub
   Formula alt=blackboard capital P open paren capital X superscript epsilon in capital A close paren
   Formula alt=open brace capital Y superscript k close brace, for k in capital K
-  Formula alt=x to the k
+  Formula alt=x superscript k
   Formula alt=x squared
   Formula alt=open paren 1 plus a superscript r close paren sub r is greater than 0 end sub
   Formula alt=double vertical bar sigma double vertical bar sub capital L superscript infinity open paren blackboard capital R times blackboard capital R close paren end sub
   Formula alt=blackboard capital M superscript infinity
-  Formula alt=double vertical bar u minus v double vertical bar sub capital T is less than or equal to the fraction 1 over 2 end fraction double vertical bar u superscript h minus v superscript h double vertical bar sub alpha comma capital T end sub.
+  Formula alt=double vertical bar u minus v double vertical bar sub capital T is less than or equal to the fraction 1 over 2 end fraction double vertical bar u superscript h end superscript minus v superscript h double vertical bar sub alpha comma capital T end sub.
   Formula alt=the fraction 64 capital M to the 4 t the square root of capital A end root over capital N end fraction minus the fraction the square root of capital A end root over capital N end fraction plus the fraction the square root of capital A end root t over capital N end fraction comma, the fraction 1 over the square root of capital A end fraction
   Formula alt=vertical bar capital I sub 21 superscript n open paren t comma x close paren vertical bar goes to 0 as n goes to infinity comma, capital A to capital B to 0
   Formula alt=vol sub capital M is absolutely continuous with respect to the sum from n equals 1 to infinity of capital K sub y superscript star n end superscript

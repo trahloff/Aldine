@@ -1,7 +1,8 @@
 /** The author's source: the arguments of calls, and LaTeX text as plain text. */
 const fs = require('fs');
 const path = require('path');
-const { placeOf, unescape, utf8 } = require('./record.js');
+const { placeOf, readAs, unescape, utf8 } = require('./record.js');
+const { typedFormula } = require('./typedmath.js');
 
 /** Files TeX or a class author wrote, where nobody looks for a paper's own title or captions. */
 const GENERATED = /\.(aux|toc|bbl|out|cls|sty|lof|lot)$/;
@@ -135,6 +136,9 @@ function argumentsInText(text) {
   return out.braces.length || out.brackets.length ? out : null;
 }
 
+/** Where a part of a figure begins and ends. */
+const PART_BEGINS = /\\begin\s*\{(?:sub(?:figure|table)|minipage|subcaptionblock)\*?\}/g;
+const PART_ENDS = /\\end\s*\{(?:sub(?:figure|table)|minipage|subcaptionblock)\*?\}/g;
 /** What a \Description may be about, and itself. */
 const DESCRIBED = /\\(?:(Description)(?![A-Za-z])|(includegraphics|includesvg|begin\s*\{(?:tikzpicture|picture|axis)\})|begin\s*\{(?:tabular[xy*]?|tblr|longtable|NiceTabular)\})/g;
 /** Signs in a description whose names say less than they do; the names of others are words. */
@@ -175,6 +179,9 @@ class Source {
     this.files = files;
     this.root = files.findIndex((f) => f && path.resolve(this.base, f) === path.resolve(dir, rootFile));
     this.texts = [];
+    const typed = this.root > 0 ? this.lines(this.root).map(withoutComment).join('\n') : '';
+    const [, options, chosen] = /\\(?:usepackage|RequirePackage)\s*\[([^\]]*)\]\s*\{inputen[cx]\}|\\inputencoding\s*\{([\w-]+)\}/.exec(typed) || [];
+    readAs((options || chosen || '').split(',').at(-1).trim());
   }
 
   /** The names of the environments for code that the document defines for itself: Set. */
@@ -259,13 +266,16 @@ class Source {
     return this.prose;
   }
 
-  /** What is typed in the formulas and definitions of the paper, one after the other. */
-  * partsInFormulas() {
+  /** What is typed in the formulas of the paper and, unless `isAll` is false, in its definitions, one after the other. */
+  * partsInFormulas(isAll = true) {
     const MATH = /\\begin\s*\{(equation|align|gather|multline|eqnarray|displaymath|math|flalign|alignat)\*?\}.*?\\end\s*\{\1\*?\}|\$\$.*?\$\$|\\\[.*?\\\]|\\\(.*?\\\)|(?<!\\)\$(?:[^$\n]|\n(?![ \t]*\n))*\$/gs;
     // a formula ends with its paragraph: one $ too few, as behind a % the author forgot to escape, must not turn the rest of the paper inside out
     for (const file of this.own()) for (const [part] of this.lines(file).map(withoutComment).join('\n').matchAll(MATH)) yield part;
-    for (const { body, end = '' } of this.definitions().values()) { yield body; yield end; }
+    if (isAll) for (const { body, end = '' } of this.definitions().values()) { yield body; yield end; }
   }
+
+  /** Whether the paper asks for the fonts of pdfTeX, by [T1]{fontenc} or [T1]{polski}. */
+  asksForT1() { return this.own().some((file) => this.lines(file).some((line) => /\\usepackage\s*\[[^\]]*\b(?:T1|T2A|OT4|QX)\b[^\]]*\]\s*\{(?:fontenc|polski)\}/.test(withoutComment(line)))); }
 
   /** Whether the paper draws with package axodraw, which writes PostScript. */
   usesAxodraw() {
@@ -283,9 +293,16 @@ class Source {
     return this.inBold;
   }
 
+  /** The decimals typed with a comma and no braces, 14,2135: none unless there are three, and far more than with a point; the pairs in brackets are lists. */
+  decimals() {
+    const parts = [...this.partsInFormulas(false)].join('\n').replace(/[([{]\s*-?\d+(?:,\d+)+\s*[)\]}]/g, ' ');
+    const found = [...parts.matchAll(/(?<![\d,.}])\d+,\d+(?![\d.]|\s*,\s*\d)/g)].map((m) => m[0]);
+    return new Set(found.length > 2 && found.length > 3 * (parts.match(/(?<![\d.])\d+\.\d/g) || []).length ? found : []);
+  }
+
   /** Whether the paper types a comma for the decimal point: 0{,}084 or 2{,}5 somewhere, and neither 0.5 nor 1{,}250{,}000. */
   hasDecimalComma() {
-    const parts = [...this.partsInFormulas()].join('\n');
+    const parts = [...this.partsInFormulas(false)].join('\n');
     return /(?<![\d,.}])(?:0\{,\}\d|\d+\{,\}\d{1,2}(?!\d|\{,\}))/.test(parts) && !/(?<![\d.])0\.\d|\d\{,\}\d{3}\{,\}\d{3}/.test(parts);
   }
 
@@ -400,6 +417,11 @@ class Source {
     return from;
   }
 
+  /** "AS^2" for each AS$^2$ of the paper. */
+  namesWithDigit() {
+    return (this.digitsBehind ??= new Set(this.own().flatMap((file) => [...this.lines(file).map(withoutComment).join('\n').matchAll(/(\p{L}+)\$\s*(?:\{\s*\})?\^\s*\{?\s*([2-9])\s*\}?\s*\$/gu)].map((m) => `${m[1]}^${m[2]}`))));
+  }
+
   /** Two capitals with an index, DR_, wherever the paper types them in a formula. */
   namesWithIndex() {
     return (this.namesIndexed ??= [...new Set([...this.partsInFormulas()].join('\n').match(/(?<![A-Za-z\\])[A-Z]{2}\s*[_^]/g) || [])]);
@@ -410,7 +432,8 @@ class Source {
     if (word === 'th') return (this.indices ?? this.wordsInIndices()).has(word);
     // DR_{x} and Q^{def}, which the paper has as \\text{DR} and \\mathrm{def} too; by themselves they are D times R, and the places d, e and f
     const isUpright = () => (this.upright ??= new Set([...[...this.partsInFormulas()].join('\n').matchAll(/\\(?:text|textrm|textnormal|mathrm|operatorname)\*?\s*\{\s*([A-Za-z]{2,})\s*\}/g)].map((m) => m[1]))).has(word);
-    if (/^[A-Z]{2}$/.test(word)) return isUpright();
+    // an upright IX is a Roman number, whatever the paper has I times X for
+    if (/^[A-Z]{2}$/.test(word)) return !/^[IVX]+$/.test(word) && isUpright();
     if (word.length < 3 || ([...word].every((c, i) => !i || c.charCodeAt() === word.charCodeAt(i - 1) + 1) && !isUpright())) return false;
     if (/^(arg(max|min)|tfidf)$/.test(word) || isLikeAWord(word) || this.namesOfFunctions().has(word) || (this.indices ?? this.wordsInIndices()).has(word)) return true;
     const words = this.words();
@@ -477,6 +500,16 @@ class Source {
     const is = files.some(has) && !this.own().some(has);
     this.ofClass.set(name, is);
     return is;
+  }
+
+  /** Whether the paper explains bold letters: "bold upper case letters denote matrices", "vectors are denoted by \\mathbf{x}". Then each has to be heard. */
+  saysBold() {
+    const text = this.own().map((file) => this.lines(file).map(withoutComment).join(' ')).join(' ');
+    for (const [sentence] of text.matchAll(/[^.]{0,200}\b(?:vectors?|matri(?:x|ces))\b[^.]{0,200}/gi)) {
+      if (/\bbold(?:-?faced?)?\b/i.test(sentence) && /\b(?:letters?|case|fonts?|symbols?|characters?|denot\w+|typed|written|typeset|represent\w*)\b/i.test(sentence)) return true;
+      if (/\b(?:vectors?|matrices)\b[^.]{0,60}\b(?:are|is)\s+(?:denoted|represented|written|typeset)\b[^.]{0,60}\\(?:mathbf|boldsymbol|bm)\b/i.test(sentence)) return true;
+    }
+    return false;
   }
 
   /** The files the author wrote. */
@@ -642,10 +675,11 @@ class Source {
   /**
    * The source of the float whose captions have the words `captions`
    * (letters()), for floats typed inside the author's own commands: of copies,
-   * the one with most of them; or null.
+   * the one with most of them; or null. `isPart`: a subfigure is asked for.
    */
-  floatWithCaption(...captions) {
+  floatWithCaption(captions, isPart = false) {
     const found = new Map();
+    const [begins, ends] = isPart ? [/\\begin\{\w*(figure|table)/, /\\end\{\w*(figure|table)/] : [/\\begin\{(?!sub)\w*(figure|table)/, /\\end\{(?!sub)\w*(figure|table)/];
     const textOf = ({ L, from, to }) => L.slice(from, to + 1).map(withoutComment).join('\n');
     for (const file of this.own()) {
       const L = this.lines(file);
@@ -660,8 +694,8 @@ class Source {
         if (nth < 0) continue;
         let from = line;
         let to = line;
-        while (from > 1 && !/\\begin\{\w*(figure|table)/.test(L[from])) from--;
-        while (to < L.length && !/\\end\{\w*(figure|table)/.test(L[to])) to++;
+        while (from > 1 && !begins.test(L[from])) from--;
+        while (to < L.length && !ends.test(L[to])) to++;
         const key = `${file} ${from}`;
         if (!found.has(key)) found.set(key, { L, from, to, has: new Set() });
         found.get(key).has.add(nth);
@@ -774,34 +808,89 @@ class Source {
     return this.labels.get(name);
   }
 
+  /** The source of a float with the author's commands that make pictures or describe them written out, and a drawing, whatever is in it, as one picture. */
+  withPictures(tex) {
+    if (!this.picturing) {
+      const known = new Map();
+      for (let size = -1; size < known.size;) {
+        size = known.size;
+        const names = [...known.keys()].filter((name) => !name.startsWith('begin '));
+        const calls = names.length ? new RegExp(`\\\\(?:${names.join('|')})(?![A-Za-z])`) : null;
+        for (const [name, made] of this.definitions()) {
+          const text = made.body + (made.end || '');
+          if (!/@|^(?:Description|includegraphics|caption)$/.test(name) && (text.search(DESCRIBED) >= 0 || calls?.test(text))) known.set(name, made);
+        }
+      }
+      this.picturing = known;
+    }
+    return this.writeOut(tex, this.picturing)
+      .replace(/(\\begin\s*\{(tikzpicture|picture)\})([\s\S]*?)(\\end\s*\{\2\})/g, (all, begin, _, inside, end) => (/\\Description(?![A-Za-z])/.test(inside) ? all : begin + end));
+  }
+
+  /** Whether anything is described in the paper with \\Description. */
+  hasDescriptions() { return (this.describes ??= this.own().some((file) => this.lines(file).some((line) => /\\Description(?![A-Za-z])/.test(withoutComment(line))))); }
+
+  /** How many pictures the source of a float has. */
+  picturesIn(tex) { return [...this.withPictures(tex).matchAll(DESCRIBED)].filter((m) => m[2]).length; }
+
   /**
    * The author's \\Descriptions in the source of a float, as plain words, and
    * how many of its pictures and tables each is about: those typed since the
    * one before; [{ words, pictures, tables }].
    */
-  descriptionsIn(tex) {
+  descriptionsIn(source) {
+    const tex = this.withPictures(source);
     const out = [];
     let since = { pictures: 0, tables: 0 };
     let isAbove = null;
+    // how many subfigures and the like are open at a place
+    const depthAt = (to) => (tex.slice(0, to).match(PART_BEGINS) || []).length - (tex.slice(0, to).match(PART_ENDS) || []).length;
+    let seen = 0;
+    let isInPart = false;
     for (const m of tex.matchAll(DESCRIBED)) {
       isAbove ??= !!m[1];
-      if (!m[1]) { since[m[2] ? 'pictures' : 'tables']++; continue; }
+      if (!m[1]) { since[m[2] ? 'pictures' : 'tables']++; if (m[2]) { seen++; isInPart = depthAt(m.index) > 0; } continue; }
       const words = this.wordsOf(argumentsFrom(tex, m.index + m[0].length, 1).braces[0] || '');
       if (!words) continue;
       const one = { words, pictures: 0, tables: 0 };
-      if (!isAbove) Object.assign(one, since);
+      // what stands behind parts with descriptions of their own is said of them all
+      if (isInPart && !depthAt(m.index) && out.some((x) => x.isOfPart)) { out.push({ ...one, isWhole: true }); since = isAbove ? one : { pictures: 0, tables: 0 }; continue; }
+      if (!isAbove) Object.assign(one, since, { from: seen - since.pictures });
+      if (depthAt(m.index)) one.isOfPart = true;
       out.push(one);
       since = isAbove ? one : { pictures: 0, tables: 0 };
     }
     return out;
   }
 
+  /**
+   * What a \\cite says: who wrote it and when, as natbib notes both, or else
+   * the number or name in the list of sources. It holds in every style of
+   * citing.
+   */
+  citation(how, names) {
+    this.sources ??= new Map(this.auxLines().flatMap((line) => {
+      const m = /^\\bibcite\{([^{}]+)\}/.exec(line);
+      const [value] = m ? groupsAt(line, m[0].length, 1) : [];
+      if (value === undefined) return [];
+      const [number, year = '', authors = ''] = /^\{/.test(value) ? groupsAt(value, 0, 4).map(plain) : [plain(value)];
+      return [[m[1], { number, year, authors }]];
+    }));
+    const found = names.split(',').map((name) => this.sources.get(name.trim())).filter(Boolean);
+    if (!found.length) return '';
+    if (found.some((x) => !x.authors)) return `[${found.map((x) => x.number).join(', ')}]`;
+    if (/^(citet|textcite|citeauthor)/i.test(how)) return found.map((x) => x.authors).join(', ');
+    return `(${found.map(({ authors, year }) => (/year/i.test(how) ? year : `${authors} ${year}`.trim())).join(', ')})`;
+  }
+
   /** LaTeX text an author typed to be heard only: no command stays. */
   wordsOf(tex) {
-    const text = this.expand(tex)
+    // before the signs come in, whose codes are no bytes: ≈ would lose half of its own and be an H
+    const text = utf8(this.expand(tex))
       .replace(/[\s~]*\\(ref|eqref|[aA]utoref|[cC]ref)\*?\s*\{([^{}]*)\}/g, (_, how, names) => names.split(',').map((name) => { const x = this.label(name.trim()); return x ? ` ${/^(ref|eqref)$/.test(how) ? '' : x.kind} ${x.number}` : ''; }).join(','))
-      .replace(/\$([^$]*)\$/g, (_, formula) => formula.replace(/\^\s*(\{\s*)?\\circ(?![A-Za-z])\s*\}?/g, '°').replace(/\^\s*(?:2(?!\d)|\{2\})/g, ' squared').replace(/\^/g, ' to the ').replace(/_/g, ' sub ').replace(/\\([A-Za-z]+)\s*/g, (all, name) => (plain(all + '{x}').startsWith('\\') ? ` ${SIGNS[name] || name} ` : all)));
-    return plain(utf8(text)).replace(/\\[A-Za-z@]+\*?/g, '').replace(/\s+/g, ' ').trim();
+      .replace(/\\([cC]ite[a-zA-Z]*|(?:text|paren|auto)cite)\*?\s*(?:\[[^\]]*\]\s*)*\{([^{}]*)\}/g, (_, how, names) => this.citation(how, names))
+      .replace(/\$([^$]*)\$/g, (_, formula) => typedFormula(formula) ?? formula.replace(/\^\s*(\{\s*)?\\circ(?![A-Za-z])\s*\}?/g, '°').replace(/\^\s*(?:2(?!\d)|\{2\})/g, ' squared').replace(/\^/g, ' to the ').replace(/_/g, ' sub ').replace(/\\([A-Za-z]+)\s*/g, (all, name) => (plain(all + '{x}').startsWith('\\') ? ` ${SIGNS[name] || name} ` : all)));
+    return plain(text).replace(/\\[A-Za-z@]+\*?/g, '').replace(/\s+/g, ' ').replace(/(?<=[([]) /g, '').replace(/ (?=[,.;:)\]](?:\s|$|[)\]]))/g, '').trim();
   }
 
   /** The author's commands and environments that make drawings or parts of them, as in definitions(). */

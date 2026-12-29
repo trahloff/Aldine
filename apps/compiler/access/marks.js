@@ -112,6 +112,7 @@ class Marker {
       return other || null;
     };
     let isOwed = false;
+    let wasSoft = false;
     const show = (parts) => {
       for (const part of parts) {
         if (part.owner === undefined) { write(serialise(part.items)); write('TJ\n'); continue; }
@@ -120,6 +121,9 @@ class Marker {
           endReads();
         }
         isOwed = false;
+        // a hyphen at the end of a page is an artifact by itself, not one with the number below it
+        if (wasSoft !== !!part.soft && open === null) close();
+        wasSoft = !!part.soft;
         if (part.owner?.aside && !part.owner.aside.marks) { begin(part.owner.aside); blank(); }
         begin(part.owner);
         if (part.space) blank(part.space);
@@ -242,8 +246,9 @@ function splitText(o, ownerOf, emptyOf) {
     }
     const owners = o.owners[k];
     let from = 0;
-    const take = (to) => { if (to > from) part.items.push(new Str(x.bytes.subarray(from, to), x.hex)); from = to; };
-    for (let i = 0; i < x.bytes.length; i++) {
+    const { bytes } = x;
+    const take = (to) => { if (to > from) part.items.push(new Str(bytes.subarray(from, to), x.hex)); from = to; };
+    for (let i = 0; i < bytes.length; i++) {
       const piece = owners[i];
       if (i && piece === owners[i - 1] && !Array.isArray(piece?.as)) continue; // a code of two bytes is not cut
       const owner = ownerOf(piece);
@@ -257,9 +262,9 @@ function splitText(o, ownerOf, emptyOf) {
       const { underscores, breaks, back } = (owner && piece) || {};
       if (part && !space && !as && !part.as && !underscores && !breaks && !part.underscores && !part.breaks && (reads === part.reads || (part.owner === undefined && !reads)) && (part.owner === undefined || part.owner === owner)) { part.owner = owner; continue; }
       if (part) take(i);
-      parts.push(part = { owner, items: [], space, as, reads, empty, underscores, breaks, back });
+      parts.push(part = { owner, items: [], space, as, reads, empty, underscores, breaks, back, soft: piece?.soft });
     }
-    take(x.bytes.length);
+    take(bytes.length);
   });
   return parts;
 }

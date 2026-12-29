@@ -163,9 +163,9 @@ class Passages {
 
 const LETTER = /[\p{L}\p{M}]/u;
 /** The names of an abstract that one language has. */
-const HEADS = { en: /^(abstract|summary)\W*$/i, de: /^(zusammenfassung|kurzfassung)\W*$/i, fr: /^résumé\W*$/i, es: /^resumen\W*$/i };
+const HEADS = { en: /^(abstract|summary)\W*$/i, de: /^(zusammenfassung|kurzfassung)\W*$/i, fr: /^résumé\W*$/i, es: /^resumen\W*$/i, it: /^(sommario|riassunto)\W*$/i, pt: /^resumo\W*$/i, nl: /^samenvatting\W*$/i, pl: /^streszczenie\W*$/i, da: /^(resumé|sammenfatning)\W*$/i, sv: /^sammanfattning\W*$/i, cs: /^(abstrakt|souhrn)\W*$/i, tr: /^özet\W*$/i };
 /** How a paragraph of key words begins that one language has. */
-const KEY_WORDS = { en: /^(index terms|key ?words)(?!\p{L})/iu, de: /^(schlagw[oö]rter|schlüsselwörter|stichwörter)(?!\p{L})/iu, fr: /^mots[- ]cl[ée]s?(?!\p{L})/iu, es: /^palabras clave(?!\p{L})/iu };
+const KEY_WORDS = { en: /^(index terms|key ?words)(?!\p{L})/iu, de: /^(schlagw[oö]rter|schlüsselwörter|stichwörter)(?!\p{L})/iu, fr: /^mots[- ]cl[ée]s?(?!\p{L})/iu, es: /^palabras clave(?!\p{L})/iu, it: /^parole chiave(?!\p{L})/iu, pt: /^palavras[- ]chave(?!\p{L})/iu, nl: /^(trefwoorden|sleutelwoorden)(?!\p{L})/iu, pl: /^słowa kluczowe(?!\p{L})/iu, da: /^nøgleord(?!\p{L})/iu, sv: /^nyckelord(?!\p{L})/iu, cs: /^klíčová slova(?!\p{L})/iu, tr: /^anahtar (?:kelimeler|sözcükler)(?!\p{L})/iu };
 /** Elements whose words are no language: a formula's are said by its description. */
 const NO_WORDS = new Set(['Formula', 'Figure', 'Code', 'TOC']);
 
@@ -209,20 +209,21 @@ function markLanguages(doc, passages) {
   };
   doc.forEach(visit);
   // an abstract in another language, of which the source says nothing
-  const paragraphs = (x) => (x.role === 'P' ? [x] : /^(L|LI|LBody)$/.test(x.role) ? x.kids.filter((k) => k.role).flatMap(paragraphs) : []);
-  const mark = (x, i) => {
+  const paragraphs = (x) => (/^(P|H\d)$/.test(x.role) ? [x] : /^(L|LI|LBody)$/.test(x.role) ? x.kids.filter((k) => k.role).flatMap(paragraphs) : []);
+  const mark = (x, i, of) => {
     if (x.language || x.kids.some((k) => k.language)) return;
     // the key words below it have no small words to tell their language
     const before = doc[i - 1];
     if (before?.role === 'P' && before.isGuessed && KEY_WORDS[before.language.slice(0, 2)]?.test(textOf(x))) { x.language = before.language; return; }
-    const tag = otherLanguage(x.kids.filter((k) => !NO_WORDS.has(k.role)).map((k) => (k.pieces ? wordsOf(k.pieces) : textOf(k))).join(' '), passages.document);
+    const tag = otherLanguage(x.kids.filter((k) => !NO_WORDS.has(k.role)).map((k) => (k.pieces ? wordsOf(k.pieces) : textOf(k))).join(' '), passages.document, of);
     if (!tag) return;
     x.language = tag;
     x.isGuessed = true;
     const above = doc[i - 1];
     if (/^H\d$/.test(above?.role || '') && !above.language && HEADS[tag.slice(0, 2)]?.test(textOf(above).normalize('NFC'))) above.language = tag;
   };
-  doc.forEach((x, i) => paragraphs(x).forEach((p) => mark(p, i)));
+  doc.forEach((x, i) => paragraphs(x).forEach((p) => mark(p, i, x.role === 'L' ? 'list' : /^H/.test(x.role) ? 'heading' : '')));
+  each(doc, (x) => { if (x.role === 'Note') x.kids.filter((k) => k.role === 'P').forEach((p) => mark(p)); });
   // formulas, keys of colours and pictures without the author's words are described in English
   const describe = (x, language) => {
     if (x.alt && (x.role === 'Formula' || x.key || x.isUndescribed) && primary(language) !== 'en') x.language = 'en-US';

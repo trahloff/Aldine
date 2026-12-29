@@ -1,0 +1,9 @@
+P: A loaf τ is said to be better than σ, written τ ≺ σ, if all like it. So σ ≻ τ, τ ⪯ ρ, ρ ⪰ τ, and ρ ̸≺ σ or σ ̸
+  Formula alt=tau
+  Formula alt=sigma
+  Formula alt=tau is better than sigma
+  Formula alt=sigma is worse than tau
+  Formula alt=tau is at least as good as rho
+  Formula alt=rho is at most as good as tau
+  Formula alt=rho is not better than sigma
+  Formula alt=sigma not tilde sign rho

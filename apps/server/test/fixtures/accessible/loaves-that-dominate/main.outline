@@ -1,0 +1,6 @@
+P: We write x ≻ y if x dominates y in taste and in weight. Then y ≺ x, and z ̸≻ y is no news.
+  Formula alt=x dominates y
+  Formula alt=x
+  Formula alt=y
+  Formula alt=y is dominated by x
+  Formula alt=z does not dominate y

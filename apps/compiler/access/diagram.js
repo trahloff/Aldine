@@ -309,6 +309,16 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
   const said = arrows.map((arrow, i) => {
     const looks = looksOf(arrow);
     const name = names[i];
+    // the dots beside a real arrow, of which more stand to the next: they are the label of a line that is not drawn, pushed to one side
+    const [down, right] = arrow.from.arrow || arrow.to.arrow ? [0, 0] : [arrow.to.row - arrow.from.row, arrow.to.column - arrow.from.column];
+    const isSame = (a) => a !== arrow && !a.from.arrow && !a.to.arrow && [[a.from, a.to], [a.to, a.from]].some(([one, other]) => one.row === arrow.from.row && one.column === arrow.from.column && other.row === arrow.to.row && other.column === arrow.to.column);
+    if (looks.includes('phantom') && /^(dot ){2}dot$/.test(name) && !down !== !right && arrows.some(isSame)) {
+      const toLeft = arrow.looks.some((l) => /^shift right/.test(l)) || (arrow.sides[0] === 'right' && !arrow.looks.some((l) => /^shift left/.test(l)));
+      const [line, step] = right ? [arrow.from.row, right > 0 === toLeft ? 1 : -1] : [arrow.from.column, down > 0 === toLeft ? -1 : 1];
+      const [one, other] = [line, line + step].sort((a, b) => a - b);
+      const [what, count] = right ? ['row', cells.length] : ['column', Math.max(...cells.map((r) => r.length))];
+      if (one >= 0 && other < count) return `${name} between ${what} ${one + 1} and ${what} ${other + 1}`;
+    }
     if (looks.includes('phantom')) return name && `${name} between ${nameOf(arrow.from)} and ${nameOf(arrow.to)}`;
     let kind = [...looks, 'arrow'].join(' ');
     if (looks.includes('line')) kind = [...looks.filter((l) => l !== 'line'), 'line'].join(' ');

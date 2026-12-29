@@ -1,0 +1,48 @@
+\documentclass[sigconf]{acmart}
+\usepackage{subcaption,tikz,pgfplots}
+\pgfplotsset{compat=1.17}
+\setcopyright{none}
+\newcommand{\sys}{MillSys}
+\begin{document}
+\title{\sys: Turning Mills}
+\author{Ann Miller}\affiliation{\institution{Institute}\country{Nowhere}}
+\author{Ben Stone}\affiliation{\institution{Institute}\country{Nowhere}}
+\begin{abstract}
+\sys{} turns.
+\end{abstract}
+\begin{teaserfigure}
+\begin{tabular}{ccc}
+\includegraphics[width=2cm]{example-image-a} & \includegraphics[width=2cm]{example-image-b} & \includegraphics[width=2cm]{example-image-c}\\
+Input & Ours & Truth
+\end{tabular}
+\caption{\sys{} at work.}
+\Description{Three pictures in a row: input, ours, truth.}
+\end{teaserfigure}
+\maketitle
+\section{Pictures}
+\begin{figure*}
+\begin{subfigure}[b]{0.3\textwidth}
+  \centering
+  \includegraphics[width=2cm]{example-image-a}
+  \caption{The loss of the old mill over time}
+  \Description{The loss falls from 3 to 1.}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.3\textwidth}
+  \centering
+  \begin{tikzpicture}\begin{axis}[width=4cm,xlabel=Time,ylabel=Loss]\addplot coordinates {(0,3)(1,2)(2,1)};\end{axis}\end{tikzpicture}
+  \caption{The loss of the new mill over time}
+  \Description{The loss falls faster.}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.3\textwidth}
+  \centering
+  \begin{tikzpicture}\draw (0,0) circle (1); \node {hub};\end{tikzpicture}
+  \caption{The hub}
+  \Description{A circle with the word hub.}
+\end{subfigure}
+\caption{Two losses and a hub, for the mills of the town.}
+\Description{Three panels.}
+\end{figure*}
+Mills turn.
+\end{document}

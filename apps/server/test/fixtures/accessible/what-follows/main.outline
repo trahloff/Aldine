@@ -3,7 +3,7 @@ P: From x > 1 ⇒ y > 1, p ⇒ q, (1) ⇒ (2), P(n) =⇒ P(n + 1) and A ⊥ B =�
   Formula alt=p implies q
   Formula alt=open paren 1 close paren implies open paren 2 close paren
   Formula alt=capital P open paren n close paren implies capital P open paren n plus 1 close paren
-  Formula alt=capital A perpendicular capital B implies capital B perpendicular capital A
+  Formula alt=capital A perpendicular sign capital B implies capital B perpendicular sign capital A
   Formula alt=the oven is hot, implies, t is greater than 200.
   Formula alt=v double arrow v prime
   Formula alt=v double arrow sub capital G w prime

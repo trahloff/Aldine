@@ -180,8 +180,8 @@ function clean(pdf, fonts, pages, guess) {
         const last = o.args[o.args.length - 1];
         for (const s of Array.isArray(last) ? last : [last]) {
           if (!(s instanceof Str)) continue;
-          if (info.twoBytes) for (let i = 0; i + 1 < s.bytes.length; i += 2) {
-            const code = s.bytes[i] * 256 + s.bytes[i + 1];
+          if (info.twoBytes) for (let i = 0; i + 1 < s.length; i += 2) {
+            const code = s.at(i) * 256 + s.at(i + 1);
             info.used.add(code);
             if (!code) showing.set(x, named);
           }

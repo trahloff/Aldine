@@ -1,0 +1,55 @@
+\documentclass[sigconf]{acmart}
+\usepackage{subcaption,algorithm,algpseudocode}
+\copyrightyear{2026}
+\acmYear{2026}
+\setcopyright{acmlicensed}
+\acmConference[MILL '26]{Proceedings of the 3rd Conference on Mills}{June 3--5, 2026}{Oldtown, Nowhere}
+\acmBooktitle{Proceedings of the 3rd Conference on Mills (MILL '26), June 3--5, 2026, Oldtown, Nowhere}
+\acmDOI{10.1145/1234567.1234568}
+\acmISBN{978-1-4503-0000-0/26/06}
+\begin{document}
+\title{How Mills Turn}
+\subtitle{With a Look at the Wind}
+\author{Ann Miller}
+\authornote{Both authors did the same work.}
+\email{ann@mill.example}
+\orcid{0000-0002-1825-0097}
+\author{Ben Stone}
+\authornotemark[1]
+\email{ben@mill.example}
+\affiliation{\institution{Institute for Mills}\city{Oldtown}\country{Nowhere}}
+\author{Cora Wheel}
+\authornote{Now at the river.}
+\affiliation{\institution{The Wind Group}\city{Newtown}\country{Elsewhere}}
+\renewcommand{\shortauthors}{Miller et al.}
+\begin{abstract}
+A mill turns when the wind blows.
+\end{abstract}
+\ccsdesc[500]{Human-centered computing~User studies}
+\ccsdesc[300]{Hardware~Energy generation}
+\keywords{mills, wheels}
+\begin{teaserfigure}
+\centering
+\includegraphics[width=2cm]{example-image-a}
+\caption{A mill on a hill.}
+\Description{A mill on a green hill, about 12\,m high, as \citet{mill1} drew it; more in Section~\ref{sec:how}~\cite{mill1,mill2}.}
+\end{teaserfigure}
+\maketitle
+\section{Introduction}
+Mills are old~\cite{mill1,mill2}. We tell how they turn.
+\begin{algorithm}
+\caption{Turn}
+\Description{The wheel turns as long as there is wind.}
+\begin{algorithmic}[1]
+\While{there is wind}\State turn the wheel\EndWhile
+\end{algorithmic}
+\end{algorithm}
+\section{How they turn}\label{sec:how}
+\newcommand\sleep{The mill turns at noon and the miller sleeps. The wheel is loud, and the stone is slow. }
+\newcommand\more{\sleep\sleep\sleep\sleep\sleep\sleep\sleep\sleep\par}
+\more\more\more\more
+\begin{thebibliography}{2}
+\bibitem[Miller and Stone(2020)]{mill1} Ann Miller and Ben Stone. 2020. On mills. \emph{Mill J.} 3, 2 (2020), 1--12.
+\bibitem[Oar(2021)]{mill2} Dan Oar. 2021. On oars. In \emph{Proc. Boats}. 3--9.
+\end{thebibliography}
+\end{document}

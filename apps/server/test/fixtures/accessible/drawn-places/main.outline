@@ -6,7 +6,7 @@ P: Scripts x + y , a set { , 1}, a fraction 2 + 3 .
   Formula alt=open brace drawing: wire comma 1 close brace
   Formula alt=the fraction drawing: wire over 2 end fraction plus the fraction 3 over drawing: wire end fraction
 P: Cases 1 2 else f = {︄ and a matrix Y = 2 4 (︃ )︃ . = 1 (1) Y = 2 (2) (3)
-  Formula alt=f equals open brace a table of 2 rows; row 1: drawing: wire, 1; row 2: 2, else; end table
+  Formula alt=f equals 2 cases; case 1: drawing: wire, 1; case 2: 2, else; end cases
   Formula alt=open paren a table of 2 rows; row 1: drawing: wire, capital Y equals 2; row 2: 4, drawing: wire; end table close paren
   Formula alt=drawing: wire equals 1, equation (1); capital Y equals 2, equation (2); drawing: wire, equation (3)
 P: (4)
@@ -16,8 +16,8 @@ P: = A B = (5) a + + b = (6)
   Formula alt=a plus drawing: wire; plus b; equals drawing: wire, equation (6)
 Figure alt=Figure: no description by the author yet
 P: A f B Y = 2 (7) f A B 1 2 3 (︄ )︄
-  Formula alt=a table of 2 rows; row 1: capital A, arrow with f above capital B; row 2: capital Y, equals 2; end table, equation (7)
+  Formula alt=capital A arrow with f above capital B; capital Y equals 2, equation (7)
   Formula alt=open paren a table of 2 rows; row 1: capital A arrow with f above capital B, 1; row 2: 2, 3; end table close paren
 P: f A B if x 0 else g = {︄ In c + it is decoration.
-  Formula alt=g equals open brace a table of 2 rows; row 1: capital A arrow with f above capital B, if x; row 2: 0, else; end table
+  Formula alt=g equals 2 cases; case 1: capital A arrow with f above capital B, if x; case 2: 0, else; end cases
   Formula alt=c plus

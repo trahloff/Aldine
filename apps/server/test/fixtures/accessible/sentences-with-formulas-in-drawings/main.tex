@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{mathabx,tikz}
+\newcommand{\dd}{\delta}
+\begin{document}
+\section{Ovens}
+The drawing tells what the miller does.
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node[draw,text width=4.2cm] (a) at (0,0) {The miller takes the function $U$, the heat $u(\cdot)$ and the costs $c_1(\dd\cdot,x_s)$ of all the sacks $\{x_s, y_{s+1}, z_{s+2}\}$ in the mill, $[a,b]$ too.};
+\node[draw,text width=3cm,align=center] (b) at (6,0) {Then he bakes\\ $g(x)=f(x)$ of $n!$};
+\node[draw] (c) at (0,-3) {\begin{minipage}{4.2cm}The oven takes the function $U$, the heat $u(\cdot)$ and the costs $c_1(\dd\cdot,x_s)$ of all the sacks in the mill.\end{minipage}};
+\node[draw] (d) at (6,-3) {\parbox{3cm}{The bread has $v(\cdot)$ and $w(s)$ in it, at $[c,d]$.}};
+\node[draw] (f) at (0,-6) {$\begin{minipage}{4.2cm}The salt takes $U + u(\cdot), c_1(\dd\cdot,x_s)$ and all of the mill, \[ k(\cdot)=1, \] and rests.\end{minipage}$};
+\node (e) at (6,-6) {\begin{tabular}{l}The salt $k(\cdot)$\\ is $m(t)$\end{tabular}};
+\draw[->] (a) -- node[above] {$h(t)$} (b);
+\end{tikzpicture}
+\caption{What the miller does.}
+\end{figure}
+\end{document}

@@ -14,13 +14,15 @@ const { finish, shortened } = require('./finish.js');
 const { audit, ON_TRIAL } = require('./audit.js');
 const { advice } = require('./advice.js');
 const { Refused } = require('./lua/refused.js');
+const { ByPiece } = require('./letters.js');
 const { outOfOrder, turnedRound } = require('./order.js');
 const { Marker } = require('./marks.js');
 const { clean, whereShown } = require('./hygiene.js');
 const { Typed } = require('./titles.js');
 const { StructureWriter } = require('./structure.js');
 const { describe } = require('./metadata.js');
-const { languageOf, tagOf, languageByWords, isEnglish } = require('./languages.js');
+const { nameCitations } = require('./citations.js');
+const { languageByLetters, languageOf, tagOf, languageByWords, isEnglish } = require('./languages.js');
 const { Passages, markLanguages, markTitles } = require('./passages.js');
 const { wordsOfForm } = require('./included.js');
 const { mathChar } = require('./mathchars.js');
@@ -42,17 +44,6 @@ const MAX_TEXT = 200;
 const MAX_NAMED = 50;
 /** With more characters than this read backwards the PDF would be no use. */
 const MAX_BACKWARD = 100;
-
-/** The leaf each piece belongs to: a Map from pieces, by their number. */
-class Owners {
-  constructor() { this.leaves = []; }
-
-  has({ i }) { return this.leaves[i] !== undefined; }
-
-  get({ i }) { return this.leaves[i]; }
-
-  set({ i }, leaf) { this.leaves[i] = leaf; }
-}
 
 /** The runs of text on the pages that no element holds, and that are no running head; U+FFFD for a lost sign the PDF calls a blank. */
 function untagged(placed, owner, at) {
@@ -76,14 +67,6 @@ function untagged(placed, owner, at) {
  * has to look there.
  */
 function givenAway(pieces, owner, doc) {
-  /** Of each text: the paragraph or cell it is told in, and its place among all that is told. */
-  const told = new Map();
-  const visit = (x, block) => {
-    if (x.pieces) { for (const p of x.pieces) if (isText(p) && !told.has(p)) told.set(p, { block, at: told.size }); return; }
-    for (const k of x.kids || []) visit(k, isInline(x) ? block : x);
-  };
-  for (const x of doc) visit(x, x);
-  const follows = (p, q) => { const [a, b] = [told.get(p), told.get(q)]; return !!a && !!b && a.block === b.block && b.at === a.at + 1; };
   const runs = [];
   let last = null;
   let before = null;
@@ -96,6 +79,17 @@ function givenAway(pieces, owner, doc) {
     else runs.push(last = { run: [p], before });
     before = p;
   }
+  if (!runs.length) return [];
+  /** Of the texts asked for: the paragraph or cell each is told in, and its place among all that is told. */
+  const told = new Map(runs.flatMap(({ run, before: first, after }) => [first, ...run, after]).map((p) => [p, null]));
+  const seen = new ByPiece(pieces.length);
+  let at = 0;
+  const visit = (x, block) => {
+    if (x.pieces) { for (const p of x.pieces) if (isText(p) && !seen.has(p)) { seen.set(p, true); if (told.has(p)) told.set(p, { block, at }); at++; } return; }
+    for (const k of x.kids || []) visit(k, isInline(x) ? block : x);
+  };
+  for (const x of doc) visit(x, x);
+  const follows = (p, q) => { const [a, b] = [told.get(p), told.get(q)]; return !!a && !!b && a.block === b.block && b.at === a.at + 1; };
   const isInPlace = ({ run, before: first, after }) => [first, ...run, after].every((p, i, all) => !i || (p && all[i - 1] && follows(all[i - 1], p)));
   return runs.filter((x) => !isInPlace(x)).map(({ run }) => ({ text: (wordsOf(run).trim() || run.map((p) => p.text || '').join('').trim()).replace(/\ufffd/g, ''), piece: run[0] })).filter((x) => x.text);
 }
@@ -137,11 +131,14 @@ function tag(given) {
   const builder = new Builder({ record, tree, placed, source, notes, wordsOfForm: (form) => wordsOfForm(pdf, fonts, form, 6000) });
   const { doc, title, figures, links } = finish(builder, placed, pdf);
   const saidByFile = pdf.get(pdf.root().get('Lang'));
-  const language = languageOf(builder.language, saidByFile instanceof Str ? textOfString(saidByFile) : '');
+  const language = languageOf(builder.language || (source.uses('polski') ? 'polish' : source.uses('vietnam') ? 'vietnamese' : ''), saidByFile instanceof Str ? textOfString(saidByFile) : '');
   // [spanish,english]{babel} and \selectlanguage{spanish} behind it: most of the paper is in Spanish
   const spoken = builder.selected.length ? languageByWords(prose(doc))?.tag : null;
   const selected = spoken && builder.selected.map(tagOf).find((tag) => tag?.slice(0, 2) === spoken.slice(0, 2));
   if (selected && selected.slice(0, 2) !== language.tag.slice(0, 2).toLowerCase()) Object.assign(language, { tag: selected, from: 'document' });
+  // [english]{babel} in a paper whose text is Chinese
+  const byLetters = language.from === 'document' && !/^(ru|uk|be|bg|sr|mk|kk|mn|ja|ko|zh|el)\b/i.test(language.tag) ? languageByLetters(prose(doc)) : null;
+  if (byLetters) Object.assign(language, { tag: byLetters, from: 'words' });
   // acmart writes that every paper is in English
   const isOfClass = language.from === 'document' && !builder.language && !source.own().some((file) => !/\.(cls|clo)$/.test(source.files[file] || '') && source.lines(file).some((line) => /pdflang|\blang\s*=/.test(line)));
   const byWords = (language.from === 'default' || isOfClass) && !builder.language ? languageByWords(prose(doc)) : null;
@@ -151,6 +148,7 @@ function tag(given) {
   }
   markTitles(doc, source);
   markLanguages(doc, new Passages(source, language.tag, record));
+  if (/^en\b/i.test(language.tag)) nameCitations(doc, source);
   notes.push(...advice(doc, record.fonts, ['xcolor', 'color', 'colortbl'].some((name) => source.uses(name))));
   // a fault in the check must not cost the PDF, but nobody may take it for checked
   const doubts = [];
@@ -162,7 +160,8 @@ function tag(given) {
     notes.push({ kind: 'unsure', text: 'This PDF could not be compared with its pages a second time. Look through it before you give it to others' });
   }
 
-  const owner = new Owners();
+  /** The leaf each piece belongs to. */
+  const owner = new ByPiece(placed.pieces.length);
   each(doc, (x) => { for (const k of x.kids) if (k.pieces) { k.tag = x.role; for (const p of k.pieces) if (p.kind !== 'G' || !p.running) owner.set(p, k); } });
   const marker = new Marker(pdf, fonts);
   for (const s of placed.streams) if (s.page) marker.mark(s, (p) => owner.get(p) || null);
@@ -232,8 +231,9 @@ function tag(given) {
   }
   const [gone] = left.values();
   if (gone) {
+    const isOld = record.engine !== 'pdftex' && source.asksForT1() && [...left.values()].some((e) => /^\p{L}$/u.test(e.sign));
     const { text, isOne, times } = lackedBy([...left.values()].map((e) => ({ ...e, name: record.fonts[e.font], what: `"${e.sign}"` })));
-    notes.push({ kind: 'glyph', text: `${text}, so ${isOne ? 'it is' : 'they are'} missing from the page${times}`, event: gone.event });
+    notes.push({ kind: 'glyph', text: `${text}, so ${isOne ? 'it is' : 'they are'} missing from the page${times}${isOld ? '. XeLaTeX and LuaLaTeX need package fontspec for the letters of other languages, not \\usepackage[T1]{…}' : ''}`, event: gone.event });
   }
 
   const pageOfPiece = (p) => placed.pages.indexOf(p.stream.page) + 1;

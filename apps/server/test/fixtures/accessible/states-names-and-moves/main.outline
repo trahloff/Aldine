@@ -1,0 +1,64 @@
+H1: States of a mill
+P: A. Miller
+H2: 1 States
+P: The states are written n 2S+1LJ. The wheel is in 1 1S0, then in 1 3S1 and in 2 3P1. Without a blank they are 2
+  Formula alt=n superscript 2 capital S plus 1 end superscript capital L sub capital J
+  Formula alt=1 superscript 1 capital S sub 0
+  Formula alt=1 superscript 3 capital S sub 1
+  Formula alt=2 superscript 3 capital P sub 1
+  Formula alt=2 superscript 3 capital P sub 0
+  Formula alt=superscript 3 capital P sub 2
+  Formula alt=1 superscript 3 capital S sub 1
+  Formula alt=3 superscript 2 capital P sub 3 over 2 end sub
+  Formula alt=2 cubed
+  Formula alt=2 cubed x sub 1
+Sect
+  Caption: Table 1: The states and their masses.
+  Table
+    TR
+      TH: State
+      TH: Part
+      TH: Mass
+    TR
+      TH: 1 1S0
+        Formula alt=1 superscript 1 capital S sub 0
+      TD: wheel
+      TD: 12
+    TR
+      TH: 1 3S1
+        Formula alt=1 superscript 3 capital S sub 1
+      TD: stone
+      TD: 14
+H2: 2 Names
+P: Two mills have a name of two lines in the head of the table. The wind has a speed of 3−12 and of 3800−5500.
+  Formula alt=to
+  Formula alt=to
+Sect
+  Caption: Table 2: Two mills of the catalogue.
+  Table
+    TR
+      TH: 
+      TH: Mill J1558
+      TH: Mill J1605
+    TR
+      TH: 
+      TH: 2981−2310077
+        Formula alt=minus
+      TH: 3215−1933159
+        Formula alt=minus
+    TR
+      TH: Mass
+      TD: 1
+      TD: 2
+    TR
+      TH: Height
+      TD: 3
+      TD: 4
+H2: 3 Moves
+P: The first wheel is turned by XI and X2I, the second one by IX and IX2, or by IX/IX2. The mills go through the 
+  Formula alt=capital X capital I
+  Formula alt=capital X superscript 2 capital I
+  Formula alt=capital I capital X
+  Formula alt=capital I capital X superscript 2
+  Formula alt=capital I capital X slash capital I capital X superscript 2
+  Formula alt=IX to XI to II.

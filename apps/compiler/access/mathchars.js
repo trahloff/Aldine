@@ -87,8 +87,8 @@ const FACES = [
   ['bb', /^(boondox-\w-ds|msbm|xccbm|cmbrbs|bbm|bbold|dsrom|dsss|ds|bboldx|doublestroke|.*bb($|\d)|(ntx|zpl)sym|(tx|px|jkp)syb|md\w+ma|stix2?-mathbb.*)|msb/],
   ['frak', /^eu[fm](?!s)|frak|eufm|^(tx|px|jkp)mia/],
   ['cal', /^z?eus|^(cmsy|cmbsy|cmbrsy|cmssb?sy|x?ccsy|oasy|rsfs|lmsy|zxxr|(ntx|zpl|tx|px|jkpl?(ss)?)b?sy(?!c)|fncsy|bsksy|npxsy|txuprcal|libertinust1mathsym|zplsc|zpzccmry|futsy|boondox|r?dutchcal|esstixcal|mathpzc|pzc|urwchancal|xcal|mnsymbols|.*[ks]cr|.*-math(cal|scr)|\w+7y)/],
-  ['bi', /^(cmmib|cmbrmb|lmmib|ntxbmi|zplmbi|txbmi|.*mib|.*bmi|.*-mathit-bold)/],
-  ['bf', /^(cmbx|cmb(?!r)|ptmb|.*-bx|.*bx\d*|.*-b-|.*b8t|.*b7t|lmbx|eccbx|ecbx|.*-bold|([tp]|t1|p1)xb\d*$|jkpb|(\w+-)?q(tm|pl|hv|cr|bk|cs|ag)b)/],
+  ['bi', /^(cmmib|cmbrmb|lmmib|ntxbmi|zplmbi|txbmi|.*mib|.*bmi|.*-mathit-bold|lin(libertine|biolinum)m?t[bz]i)/],
+  ['bf', /^(lin(libertine|biolinum)m?t[bz]|cmbx|cmb(?!r)|ptmb|.*-bx|.*bx\d*|.*-b-|.*b8t|.*b7t|lmbx|eccbx|ecbx|.*-bold|([tp]|t1|p1)xb\d*$|jkpb|(\w+-)?q(tm|pl|hv|cr|bk|cs|ag)b)/],
   ['sf', /^((?:rm-|ec-|ot1-)?(?:cm|lm|llcm)ss|cmsmf|[tp]1?xb?ss|jkpl?ss|stix2?-?(?:math)?sf|libertinust1mathsf|(?:rm-|ec-|ot1-)?[pqu]hv|.*ss\d)/],
   ['tt', /^(cmtt|cmtl|cmsltl|llcmtt|(?:rm-)?lmt[tkl]|[tp]1?xb?tt|jkpl?tt|.*tt\d)/],
   // a text italic font (\\mathit, \\textit in a formula) is a word font, not math italic (cmmi): its letters in a row read as the word, not a product
@@ -130,6 +130,9 @@ function unicodeChar(text, font = '') {
   return bold && bold !== text ? { text: bold, face } : { text: SAME[text] || text.replace(/[\ufe00-\ufe0f]/g, ''), face: 'rm' };
 }
 
+// A × typed as itself in a formula: LaTeX takes it by its code in textcomp's font from the text's font, which has only 128 signs. The page shows a gap.
+const TYPED_AS_ITSELF = new Map([[172, '¬'], [176, '°'], [177, '±'], [181, 'µ'], [183, '·'], [214, '×'], [246, '÷']]);
+
 /**
  * { text, face } of a character: `text` is '' when nobody knows it.
  * `family`: its math family, which tells the encoding when the font is unknown;
@@ -138,7 +141,7 @@ function unicodeChar(text, font = '') {
  */
 function mathChar({ font: named, code, family, large }, known) {
   const font = named.replace(CONCRETE, 'cm');
-  const sign = signsOf(font)?.get(code);
+  const sign = signsOf(font)?.get(code) || (/^cm(r|bx|ti|sl|ss|tt)\d*$/.test(font) && TYPED_AS_ITSELF.get(code));
   if (sign) return { text: sign === NO_CHARACTER ? '' : SAME[sign] || sign, face: 'rm' };
   const small = String.fromCharCode(code);
   if (SMALL_CAPS.test(font) && /[A-Za-z]/.test(small)) return { text: small, face: 'rm' };

@@ -163,6 +163,12 @@ unknown. Pages count from 1.
   `line` those of its definition. There is an entry per place where its
   arguments differ, and where the definition is in a class or a package or
   shares its line with another.
+- A drawing typed in TeX without a description is told by the words in it
+  (`drawings.js`): up to 20 different labels, of more only how many. A node is
+  one label, with all its lines. The axes of pgfplots have their names, title
+  and legend as the author typed them, and from which number to which each
+  goes; other numbers in a row or below each other are counted. A sign alone in
+  a node is told by its look ("cross"). Nothing is said of what is shown.
 - `tikzpicture` and `circuitikz` take the same among their options, as
   `alt={…}` or, for PGF without LaTeX's tagging, `alt/.try={…}`.
 - Any picture without such a key can have its description in a comment above

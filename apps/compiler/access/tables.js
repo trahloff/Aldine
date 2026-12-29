@@ -168,6 +168,37 @@ function isBelowAll(row, above) {
   return to > 1 && from === 0 && (above?.cells || []).every((c) => c.column < to || !c.pieces.some(shows));
 }
 
+/** The columns under which a row without words draws its lines, by \\cline or \\hhline, as "0 1 2"; '' for none. */
+function columnsRuled(row) {
+  return row.flatMap((c) => (c.pieces.some((p) => isRule(p) && p.box && p.box[2] - p.box[0] > 4 && p.box[3] - p.box[1] < 2) ? Array.from({ length: c.columns }, (_, i) => c.column + i) : [])).join(' ');
+}
+
+/**
+ * Makes one cell of a column that has no lines between rows which all other
+ * columns part by them, \\hhline{---~}: what stands there belongs to all of the
+ * rows. Only where the rows say so too: one of them has something there, or
+ * the first and the last have nothing, as what is set in the middle leaves them.
+ */
+function joinUnruled(grid) {
+  for (let from = 0; from < grid.length - 1; from++) {
+    const lines = grid[from + 1].under;
+    let to = from + 1;
+    while (lines && grid[to + 1]?.under === lines) to++;
+    if (!lines) continue;
+    const ruled = new Set(lines.split(' ').map(Number));
+    const rows = grid.slice(from, to + 1);
+    const columns = rows[0].cells.map((c) => c.column).filter((n) => !ruled.has(n));
+    if (ruled.has(0)) for (const n of columns) {
+      const cells = rows.map((r) => r.cells.find((c) => c.column === n && c.columns === 1 && c.rows === 1));
+      const filled = cells.filter((c) => c?.pieces.some(shows));
+      if (cells.includes(undefined) || !filled.length || !(filled.length === 1 || (rows.length > 2 && !cells[0].pieces.some(shows) && !cells.at(-1).pieces.some(shows)))) continue;
+      const whole = { ...filled[0], rows: rows.length, node: { ...filled[0].node, seq: filled.flatMap((c) => c.node.seq) }, pieces: filled.flatMap((c) => c.pieces) };
+      rows.forEach((r, i) => r.cells.splice(r.cells.indexOf(cells[i]), 1, ...(i ? [] : [whole])));
+    }
+    from = to;
+  }
+}
+
 /** Whether the only words of a row are its table's caption; xltabular reads all of the table at one place, so that only the words tell. */
 function isCaptionRow(builder, x, cell, columns) {
   if (x.role === 'Caption') return true;
@@ -190,6 +221,8 @@ function readRows(builder, node) {
   let ruled = false;
   // a line over the whole width, which a line under some columns is not
   let closed = false;
+  // the columns with a line above the next row, where not all have one
+  let under = null;
   let count = 0;
   // its tables are made in a box, outside their environment
   const isNice = builder.source.uses('nicematrix');
@@ -215,13 +248,16 @@ function readRows(builder, node) {
       const filled = cells.filter((c) => c.pieces.some(shows));
       if (!filled.length) {
         if (isBelowAll(cells, out[out.length - 1])) { ruled = true; rules++; if (count && head < 0) head = count; }
+        under = columnsRuled(cells);
+        if (under.split(' ').length >= column) under = null;
         continue;
       }
       const alone = filled.length === 1 ? contents(builder, filled[0]) : [];
       if (alone.length === 1 && alone[0].role === 'P' && builder.isCaptionOf(node, alone[0])) Object.assign(alone[0], { role: 'Caption', caption: x.from });
       // \caption is a row of a longtable
       if (alone.length === 1 && isCaptionRow(builder, alone[0], filled[0], column)) { out.push({ parts: alone }); continue; }
-      out.push({ cells, ruled, closed });
+      out.push({ cells, ruled, closed, under });
+      under = null;
       ruled = false;
       closed = false;
       count++;
@@ -270,6 +306,24 @@ function partsBeside(heads, columns) {
 function areOfAKind(heads) {
   const [one, other] = [0, 1].map((n) => /^(\p{L}.*?)\s?(\d+|(?<=[\s\d])\p{Lu})(?:\.|:\s.*)?$/u.exec(wordsOf(heads.find((c) => c.column === n && c.columns === 1)?.pieces || []).trim()) || []);
   return !!one[1] && one[1] === other[1] && one[2] !== other[2];
+}
+
+const OPPOSITES = [/^(advantages|benefits|strengths|pros|opportunities)$/i, /^(disadvantages|drawbacks|limitations|weaknesses|cons|risks|challenges|threats)$/i];
+/** Whether two columns are lists beside each other: Inclusion criteria | Exclusion criteria, Pros | Cons. */
+function areListsOfTwo(heads) {
+  const [one, other] = heads.filter((c) => c.columns === 1).map((c) => wordsOf(c.pieces).trim());
+  if (heads.length !== 2 || !one || !other) return false;
+  const [first, second] = [one, other].map((w) => /^(\p{L}+)\s(\p{L}{4,})$/u.exec(w) || []);
+  return (!!first[2] && first[2].toLowerCase() === second[2]?.toLowerCase() && first[1] !== second[1]) || OPPOSITES.some((is, i) => is.test(one) && OPPOSITES[1 - i].test(other));
+}
+
+/** Whether the columns are lists of unequal length, each entry between lines: the last row leaves the first column and another one blank, and nothing is counted. */
+function areListsApart(grid, head) {
+  const body = grid.slice(head);
+  const last = body.at(-1);
+  const isBlank = (c) => !c.pieces.some(shows);
+  return head === 1 && body.length > 1 && grid[0].cells.length > 1 && !grid[0].cells.some(isBlank) && body.every((r) => r.closed && r.cells.every((c) => c.rows === 1 && !/\d/.test(wordsOf(c.pieces))))
+    && body.slice(0, -1).every((r) => !r.cells.some(isBlank)) && isBlank(last.cells[0]) && last.cells.slice(1).some(isBlank) && !last.cells.every(isBlank);
 }
 
 /** The cells of a table of one row and nothing else in a cell, \\begin{tabular}{c|c} EM & Acc \\end{tabular}, or null. */
@@ -709,11 +763,14 @@ function table(builder, node) {
   if (isOneCharacter(all) && !(filled.length === 1 && hasFormula(filled[0]))) return [leaf(all)];
   const { rows, head: above, guessed } = readRows(builder, node);
   const grid = rows.filter((r) => r.cells);
+  joinUnruled(grid);
   if (grid.length > 1) splitPairs(builder, grid);
   raiseCells(grid);
   const said = builder.source.headerOf(node.event, builder.event(node.to));
   if (!said && !guessed) spreadTitles(grid, above);
-  const lined = isListOfValues(grid) || (guessed && isListOfSettings(grid)) ? 0 : guessed ? spannedHead(grid, above) : wholeHead(grid, above);
+  // Input | Question: Ada orders two loaves. What does she get back? says something and names no column
+  const saysSo = grid.length > 1 && grid[0].cells.length === 2 && isSentence(grid[0].cells[1]) && wordsOf(grid[0].cells[1].pieces).length > SENTENCE;
+  const lined = (!said && saysSo) || isListOfValues(grid) || (guessed && isListOfSettings(grid)) ? 0 : guessed ? spannedHead(grid, above) : wholeHead(grid, above);
   // a table goes on from the page before without its head: values with their errors name no column
   const isMeasured = (r) => { const own = (r?.cells || []).slice(1).filter((c) => c.pieces.some(shows)); return own.length > 0 && own.every((c) => MEASURED.test(wordsOf(c.pieces).trim())); };
   const found = said ? Math.min(said.rows, grid.length) : lined === 1 && isMeasured(grid[0]) && isMeasured(grid[1]) ? 0 : lined;
@@ -729,6 +786,12 @@ function table(builder, node) {
     // a × that has the cell to itself multiplies nothing: it stands beside check marks and says no
     const only = kids.length === 1 && kids[0].role === 'P' ? kids[0].kids : kids;
     if (only.length === 1 && only[0].role === 'Formula' && only[0].tree && only[0].alt === 'times') Object.assign(only[0], { alt: 'cross', mathml: mathml({ type: 'mo', text: '×', said: 'cross' }, false) });
+    // × (Δ = −0.03) and 3600s ×: it says no as well; 2.5× is so many times
+    only.forEach((x, i) => {
+      if (only.length < 2 || x.role !== 'Formula' || !x.tree || x.alt !== 'times') return;
+      const [before, after] = [only.slice(0, i), only.slice(i + 1)].map((list) => list.map(textOf).join('').trim());
+      if ((!before || /\p{L}$/u.test(before)) && (!after || after.startsWith('('))) Object.assign(x, { alt: 'cross', mathml: mathml({ type: 'mo', text: '×', said: 'cross' }, false) });
+    });
     if (only.length === 1 && only[0].role === 'Formula' && only[0].alt === 'root') only[0].isCheck = true;
     if (figures.length === 1) figures[0].named = nameOfSign(builder.source.between(cell.node.event, builder.event(cell.node.to) || cell.node.event));
     return kids;
@@ -784,10 +847,12 @@ function table(builder, node) {
   const firsts = grid.slice(head).map((r) => r.cells[0]).filter((c) => c && c.pieces.some(shows) && !isNote(c));
   // Row \ Column in the corner says that the rows have names, even numbers
   const corner = head > 0 && grid[0].cells[0]?.column === 0 && /\S\s*\\\s*\S/.test(words(grid[0].cells[0]));
-  const isOfAKind = !said && head > 0 && areOfAKind(grid[head - 1].cells);
+  const isOfAKind = !said && head > 0 && (areOfAKind(grid[head - 1].cells) || areListsOfTwo(grid[head - 1].cells) || areListsApart(grid, head));
   // two boxes beside each other in one row
+  // one row of values under its names: K = 128 names none of them
+  const isOneOfValues = !said && head > 0 && grid.length === head + 1 && /^[^\p{L}]*\d|[=∼≈≤≥<>]/u.test(words(grid[head].cells[0] || { pieces: [] })) && grid[head].cells.length > 1;
   const isAlone = !head && grid.length === 1 && grid[0].cells.filter((c) => c.pieces.some(shows)).every((c) => /\p{L}{2}.*\s\S*\p{L}{2}/u.test(words(c)));
-  const namesRows = said ? said.column : corner || (!isOfAKind && !isAlone && firsts.length > 0.3 * (grid.length - head) && firsts.filter((c) => /\p{L}/u.test(words(c))).length > 0.6 * firsts.length);
+  const namesRows = said ? said.column : corner || (!isOfAKind && !isAlone && !isOneOfValues && firsts.length > 0.3 * (grid.length - head) && firsts.filter((c) => /\p{L}/u.test(words(c))).length > 0.6 * firsts.length);
 
   // 400k steps in each row name none, nor do numbers of which some come again: the next column does, if its words differ
   const column = (n) => grid.slice(head).map((r) => { const c = r.cells.find((y) => y.column === n); return c && c.columns === 1 && c.rows === 1 ? words(c).trim() : ''; });

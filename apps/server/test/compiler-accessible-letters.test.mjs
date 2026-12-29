@@ -52,4 +52,17 @@ for (const n of [NaN, Infinity, -Infinity, undefined]) {
 eq([a.x, a.y, a.x2, a.size], [100.1, 200.2, 105.5, 9.9626], 'and what was refused changed nothing');
 const other = columns(10).letter(1, 2, 3, 4, 5, 6, 7, false, undefined);
 eq([other.moment, letters[0].moment], [2, 0], 'every record has columns of its own');
+// the columns begin narrow and widen for a number that needs it, with what is in them
+{
+  const all = columns(4);
+  const place = (n) => { const p = all.letter(n, n, n, n, n + 0.5, n, n, false, `l${n}`); Object.assign(p, { px: n / 2, py: -n, size: n / 4, px2: n, text: `t${n}`, frame: [n], stream: { n }, pdfFont: { n } }); return p; };
+  const says = (p) => [p.offset, p.moment, p.file, p.line, p.place, p.font, p.code, p.language, p.px, p.py, p.size, p.text, p.frame[0], p.stream.n, p.pdfFont.n];
+  const numbers = [1, 65535, 65536, 7, 1e6, 0, 70000];
+  const pieces = numbers.map(place);
+  eq(pieces.map(says), numbers.map((n) => [n, n, n, n, n + 0.5, n, n, `l${n}`, n / 2, -n, n / 4, `t${n}`, n, n, n]), 'a letter says what it was told, small numbers and large ones');
+  eq([all.other('W', 1, 2, -3).arg, says(pieces[1])[6]], [-3, 65535], 'also one below nothing');
+  for (let n = 0; n < 70000; n++) all.letter(1, 1, 1, 1, 1, 1, 1, false, undefined).text = `w${n}`;
+  eq(says(pieces[2])[11], 't65536', 'and with more words than a narrow column counts');
+}
+
 console.log('compiler-accessible-letters: ok');

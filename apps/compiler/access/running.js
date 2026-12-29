@@ -81,6 +81,8 @@ function findNotices({ streams, pages }, at, headings, front) {
   const known = headings.map(plain).filter((h) => h.length > 3);
   const wordsIn = (s) => s.split(/[^\p{L}\p{M}]+/u).map(plain).filter((w) => w.length > 2 && w !== 'and');
   const names = wordsIn(front);
+  // left and right pages have heads of their own: in so short a paper none of them comes again
+  const isShortPaper = pages.length < 4;
   // the mark of an affiliation may stand right behind a name
   const isName = (w) => names.some((n) => n === w || (n.startsWith(w) && n.length < w.length + 3));
   const lines = [];
@@ -110,7 +112,7 @@ function findNotices({ streams, pages }, at, headings, front) {
     x.words = plain(wordsOf(x.pieces));
     same.set(x.words, (same.get(x.words) || 0) + 1);
   }
-  const notices = new Set(lines.filter(({ page, words, pieces }) => (words.length > 5 || (page === 0 && A_DATE.test(wordsOf(pieces).trim())) || /©|\d{3}-\d-\d{3,}/.test(wordsOf(pieces))) && same.get(words) === 1 && !/^(pages?|seiten?|sheet)(of|von)?$/.test(words)
+  const notices = new Set(lines.filter(({ page, words, pieces }) => (words.length > 5 || (page === 0 && A_DATE.test(wordsOf(pieces).trim())) || /©|\d{3}-\d-\d{3,}/.test(wordsOf(pieces))) && !(page > 0 && isShortPaper) && same.get(words) === 1 && !/^(pages?|seiten?|sheet)(of|von)?$/.test(words)
     && !known.some((h) => h.includes(words) || (words.includes(h) && h.length > 0.6 * words.length) || ((words.startsWith(h) || words.endsWith(h)) && h.length > 0.3 * words.length)) && !wordsIn(wordsOf(pieces)).every(isName) && !/^\W*[ivxlc\d]+\W*$/i.test(wordsOf(pieces))));
   const told = lines.map((x) => wordsOf(x.pieces).trim());
   lines.forEach((x, i) => { if (x.page === 0 && A_REPORT.test(told[i]) && told.indexOf(told[i]) === told.lastIndexOf(told[i])) notices.add(x); });

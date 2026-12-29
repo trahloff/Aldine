@@ -16,7 +16,9 @@ const FAR = 5;
 
 /** The first letter of a step on its line: brackets of a big size may come before it in the file. */
 function leftmost(body) {
-  const start = firstText(body);
+  // the words in a formula, \text{IG}, stand before its signs in the file
+  const first = firstText(body);
+  const start = first?.order === undefined ? first : textPieces(body).filter((p) => p.stream === first.stream && p.order !== undefined).reduce((a, p) => (p.order < a.order ? p : a), first);
   if (!start || start.x === undefined || !/^[([{⟨|‖⌊⌈)\]}]/.test(start.text)) return start;
   const all = textPieces(body).filter((p) => p.stream === start.stream && p.x !== undefined);
   const letter = all.find((p) => /[\p{L}\p{N}]/u.test(p.text)) || start;

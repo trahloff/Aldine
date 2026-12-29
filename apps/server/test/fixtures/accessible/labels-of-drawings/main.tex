@@ -1,0 +1,65 @@
+\documentclass{article}
+\usepackage{tikz,amsmath,amssymb}
+\begin{document}
+\section{Mills}
+The drawings have nodes of more lines, signs and numbers.
+\begin{figure}[h]\centering
+\begin{tikzpicture}[align=center]
+\node[draw] (a) at (0,0) {$G_4$\\$86184$};
+\node[draw] (b) at (4,0) {$x_1$\\$\{1,2\}$};
+\node[draw] (c) at (8,0) {Rye mill\\by the river};
+\node (d) at (2,-2) {$\Xi_1$\\$=\frac13\delta_y$};
+\node (e) at (6,-2) {$k=\{3\},\qquad m=1$};
+\node at (8,-2) {$\Delta$};
+\draw (a) -- node[above] {3} (b) -- node[above] {$\times$} (c);
+\draw (a) -- node[left] {$\otimes$} (d) -- node[below] {$+$} (e);
+\end{tikzpicture}
+\caption{The mills with their numbers.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\draw[->] (0,0) -- (4,0) node[right] {$t$}; \draw[->] (0,0) -- (0,2) node[above] {$f(t)$};
+\foreach \x in {1,2,3} \node[below] at (\x,0) {\x};
+\node at (2,1) {$\sigma=2$}; \node at (3,1.5) {7};
+\end{tikzpicture}
+\caption{The rye in a sack.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\foreach \i in {1,...,23} \node at ({mod(\i,8)},{-int(\i/8)}) {$q_{\i}$};
+\foreach \i in {1,...,5} \node at (\i,1) {\i};
+\end{tikzpicture}
+\caption{All the sacks of a year.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\draw (0,0) circle (1.5); \node at (0,.8) {oats}; \node at (0,-.8) {bran}; \node at (-.9,0) {$u$};
+\draw (4,0) circle (1.5); \node at (4,1.1) {salt}; \node at (4,-.5) {malt}; \node at (4.9,0) {$v$ ($x$-side)};
+\node at (2,-2) {both ovens are cold};
+\end{tikzpicture}
+\caption{Two ovens beside each other.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\foreach \x/\y/\n in {0/0/a,3/0/b,0/-1.5/c,3/-1.5/d} { \draw (\x,\y) rectangle +(2,1); \node at (\x+.5,\y+.5) {$\n$}; \node at (\x+1.4,\y+.5) {$\n'$}; }
+\end{tikzpicture}
+\caption{Four boxes in two rows.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\draw (0,0) grid (4,2);
+\foreach \x/\y/\n in {0/0/4,1/0/2,2/0/4,3/0/1,0/1/2,1/1/2,2/1/3,3/1/1} \node at (\x+.5,\y+.5) {\n};
+\end{tikzpicture}
+\caption{A box of numbers.}
+\end{figure}
+\begin{figure}[h]\centering
+\setlength{\unitlength}{1cm}
+\begin{picture}(6,2)
+\put(0,0){\line(1,0){5}}
+\put(0,1){$a=b,\qquad c=d$}
+\put(4,1){$e_1$}
+\put(4,0.5){$e_2$}
+\end{picture}
+\caption{A line with its ends.}
+\end{figure}
+\end{document}

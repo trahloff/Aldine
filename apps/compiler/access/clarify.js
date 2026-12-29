@@ -55,7 +55,7 @@ function factsOf(tree) {
   let [isGeometry, isModular] = [false, false];
   each(tree, (x) => {
     // triangles, angles and segments
-    if (/^[△∠∡]$/.test(x.text) || (x.type === 'mover' && x.accent && x.base?.type === 'mrow' && x.base.kids.length === 2 && x.base.kids.every(isCapital))) isGeometry = true;
+    if (/^[△▵∠∡]$/.test(x.text) || (x.type === 'mover' && x.accent && x.base?.type === 'mrow' && x.base.kids.length === 2 && x.base.kids.every(isCapital))) isGeometry = true;
     if (x.text === 'mod') isModular = true;
     const above = highOf(x)?.kids || [];
     if (above.some((y) => y.type === 'mn')) for (const y of above) if (isLetter(y)) counted.add(y.text);

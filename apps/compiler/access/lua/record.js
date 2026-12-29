@@ -12,6 +12,7 @@ const { Refused } = require('./refused.js');
 const { tagOf } = require('../languages.js');
 const { append } = require('../lists.js');
 const { linesOf } = require('../record.js');
+const { rowsOf } = require('./rows.js');
 
 /** Below this share of letters found in both, the two typesets are not the same text. Real papers have 0.998 and more. */
 const ENOUGH = 0.995;
@@ -46,8 +47,6 @@ const MOVES = /^(cm|BT|ET|T.)$/;
 /** The operators LuaTeX draws a line of its own with, up to the one that paints; behind `|` those of XeTeX's driver. */
 const OWN_RULE = /(^| )q (cm (d J w m l S|re f)|w m l S)$/;
 
-/** What a character is told later: with room for it from the start it takes a third less. */
-const LATER = { meaning: undefined, language: '', order: 0, spaced: false, stretch: false };
 /** No pieces: most characters have none before them. */
 const NONE = [];
 
@@ -68,6 +67,8 @@ function readMarks(bytes) {
   };
   const names = [];
   const pages = [];
+  /** A character of the run; `meaning` to `stretch` are told later. */
+  const letter = rowsOf(['moment', 'font', 'char', 'code', 'spoken', 'order'], ['soft', 'leader', 'text', 'goesOn', 'meaning', 'language', 'spaced', 'stretch']);
   const lacking = [];
   const links = [];
   const begun = [];
@@ -104,10 +105,10 @@ function readMarks(bytes) {
         // glyph 0 of the font, put there for the character it does not have
         if (absent && f[4] === '0' && +f[2] === absent.font) {
           lacking.pop();
-          page.push({ kind: 'G', ...absent, char: +f[3], code: 0, leader, spoken, text: String.fromCodePoint(absent.code) });
+          page.push(letter(absent.moment, absent.font, +f[3], 0, spoken, 0, false, leader, String.fromCodePoint(absent.code)));
           break;
         }
-        page.push({ kind: 'G', moment: +f[1], font: +f[2], char: +f[3], code: +f[4], soft: f[5] === '1', leader, spoken, text: f[6]?.startsWith('=') ? unescape(f[6].slice(1)) : undefined, goesOn: f[6] === '+', ...LATER }); break;
+        page.push(letter(+f[1], +f[2], +f[3], +f[4], spoken, 0, f[5] === '1', leader, f[6]?.startsWith('=') ? unescape(f[6].slice(1)) : undefined, f[6] === '+')); break;
       case '<': case '>': case '(': case ')': page.push({ kind: line[0] }); break;
       case 's': case 'r': page.push({ kind: line[0].toUpperCase(), moment: +f[1], leader, isTyped: line[0] === 's' && f[2] === '1' }); break;
       case 'm': lacking.push({ moment: +f[1], font: +f[2], code: +f[3] }); break;
@@ -150,6 +151,7 @@ const unescape = (s = '') => Buffer.from(s.replace(/\\x([0-9a-f]{2})/g, (_, h) =
 /** The characters and the drawing operators of each page: [{ objects, glyphs, paints }]; `part`: which of the page's streams. */
 function readPages(pdf, fontDir) {
   const fonts = new Fonts(pdf, fontDir);
+  const letter = rowsOf(['code', 'offset', 'part', 'step'], ['meaning', 'isLine', 'isCorner', 'line']);
   return pdf.pages().map((page) => {
     const contents = page.dict.get('Contents');
     const inner = pdf.get(contents);
@@ -176,11 +178,11 @@ function readPages(pdf, fontDir) {
           const line = Math.round(state.matrix()[5]);
           for (const s of o.op === 'TJ' ? o.args[0] : o.args) {
             if (!(s instanceof Str)) continue;
-            for (let i = 0; i + size <= s.bytes.length; i += size) {
-              const code = size === 2 ? s.bytes[i] * 256 + s.bytes[i + 1] : s.bytes[i];
+            for (let i = 0; i + size <= s.length; i += size) {
+              const code = size === 2 ? s.at(i) * 256 + s.at(i + 1) : s.at(i);
               const meaning = state.font?.meaning.get(code);
               // luaotfload writes U+FFFD for a glyph that only means something with others
-              glyphs.push({ code, meaning: meaning === '\ufffd' ? undefined : meaning, isLine: XY_LINES.exec(state.font?.dict?.get('BaseFont')?.name || '')?.[1].toLowerCase(), isCorner: isCorner(state.font, code), offset: s.places[i], part, line, step });
+              glyphs.push(letter(code, s.places[i], part, step, meaning === '\ufffd' ? undefined : meaning, XY_LINES.exec(state.font?.dict?.get('BaseFont')?.name || '')?.[1].toLowerCase(), isCorner(state.font, code), line));
             }
           }
         } else {
@@ -347,15 +349,16 @@ function writeRecord(marks, pdfBytes, { sameEngine = false, fontDir, anyShare = 
   const glyphsOf = (page) => page.filter((x) => x.kind === 'G');
   const inPdf = pages.map((p) => p.glyphs);
   const inRun = run.pages.map(glyphsOf);
+  const [pdfGlyphs, runGlyphs] = [inPdf.flat(), inRun.flat()];
   let to = follow(inPdf, inRun);
   const exact = to !== null;
   if (!to) to = match(inPdf, inRun);
   const total = to.length;
   if (!exact) {
-    dropStrays(to, inRun.flat());
-    dropFeet(to, inPdf.flat(), inRun.flat(), run.events);
+    dropStrays(to, runGlyphs);
+    dropFeet(to, pdfGlyphs, runGlyphs, run.events);
   }
-  const { placed, letters, lost, isLost } = shares(inPdf.flat(), inRun.flat(), to);
+  const { placed, letters, lost, isLost } = shares(pdfGlyphs, runGlyphs, to);
   if (!anyShare && !areTheSame(letters, lost)) {
     throw new Refused(`Only ${Math.floor(letters * 100)} of 100 characters of the PDF could be told apart in a second typeset with LuaLaTeX.`);
   }
@@ -376,7 +379,6 @@ function writeRecord(marks, pdfBytes, { sameEngine = false, fontDir, anyShare = 
   const lastOf = [];
   run.pages.forEach((page, p) => { lastOf[p] = (lastOf[p - 1] ?? 0) + inRun[p].length; });
 
-  const pdfGlyphs = inPdf.flat();
   const starts = [0];
   for (const page of inPdf) starts.push(starts.at(-1) + page.length);
   const taken = new Uint8Array(glyphs.length + 2);
@@ -454,8 +456,8 @@ function writeRecord(marks, pdfBytes, { sameEngine = false, fontDir, anyShare = 
       if (j >= 0) {
         const c = glyphs[j];
         const e = run.events[c.moment];
-        // one sign of a virtual font, made of several, has one place in the record: that of the first. A letter and its accent are put together later
-        const isRest = c.goesOn && c.char < 256 && !/\p{L}/u.test(pdfGlyphs[i - 1]?.meaning || '') && previous === j - 1 && glyphs[j - 1].char === c.char && glyphs[j - 1].font === c.font && i >= grouped;
+        // one sign of a virtual font, made of several, has one place in the record: that of the first. A letter and its accent are put together later, and the ff of the run may be divided here: dif-ferent
+        const isRest = c.goesOn && c.char < 256 && !/\p{L}/u.test(pdfGlyphs[HYPHEN.test(pdfGlyphs[i - 1]?.meaning || '') ? i - 2 : i - 1]?.meaning || '') && previous === j - 1 && glyphs[j - 1].char === c.char && glyphs[j - 1].font === c.font && i >= grouped;
         if (!isRest) out.push(`G ${g.offset} ${piece[c.moment]} ${e?.file ?? 0} ${e?.line ?? 0} 0 ${c.font} ${c.char} ${c.soft ? 1 : 0}${c.language && ` ${c.language}`}`);
         previous = j;
       } else if (leaderBeside(i) >= 0) {

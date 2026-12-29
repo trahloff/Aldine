@@ -160,7 +160,15 @@ eq(made['drawn-rows'].outline.match(/Figure alt/g).length, 8, 'rows and tables o
   // x, a set, fractions, cases, a matrix, align, an equation of its own, aligned, multline
   const { outline, report } = made['drawn-places'];
   eq([outline.match(/drawing: wire/g).length, outline.match(/Figure alt/g).length, report.decorative], [14, 2, 1], 'a drawing is told once wherever it stands in a formula, and is a figure where it is all of one');
-  check(['capital Y equals 2; row 2: 4, drawing: wire', 'P: (4)\n  Figure alt', 'capital A arrow with f above capital B, 1; row 2: 2, 3', 'capital A arrow with f above capital B, if x; row 2: 0, else', 'row 2: capital Y, equals 2'].every((x) => outline.includes(x)), 'and takes nothing beside it along, nor does an arrow with a label');
+  check(['capital Y equals 2; row 2: 4, drawing: wire', 'P: (4)\n  Figure alt', 'capital A arrow with f above capital B, 1; row 2: 2, 3', 'capital A arrow with f above capital B, if x; case 2: 0, else', 'above capital B; capital Y equals 2'].every((x) => outline.includes(x)), 'and takes nothing beside it along, nor does an arrow with a label');
+}
+// a comment over a word stands behind it, not in it
+{
+  const { textOf } = require(path.join(access, 'elements.js'));
+  const cut = [];
+  const look = (x) => (x.kids || []).forEach((k, i) => { if (['Annot', 'Form'].includes(k.role)) cut.push([k.role, textOf({ kids: x.kids.slice(0, i) }).split(' ').at(-1), textOf({ kids: x.kids.slice(i + 1) }).split(' ')[0]]); look(k); });
+  made['comments-and-fields'].web.doc.forEach(look);
+  eq(cut, [['Annot', 'slowly,', 'and'], ['Annot', 'each', 'autumn.'], ['Annot', 'old.', ''], ['Form', 'mill:', ''], ['Form', 'Sundays', ''], ['Annot', '12', '']], 'each comment and each field stands behind a whole word');
 }
 eq(['pictures-in-lines', 'pictures-alone', 'clipped-pictures'].map((name) => [made[name].outline.match(/drawing without a description|Figure alt/g).length, made[name].report.figures.length]), [[5, 5], [10, 3], [3, 3]], 'pictures in the lines of a formula, alone in one or in a table, and clipped ones are told, those of one command asked about once');
 check(made.figures.outline.includes('alt=Bars: 50 % in May & June'), "a description's escapes are turned back, and it wins over a comment");
@@ -188,6 +196,11 @@ eq(made.boxes.report.figures.map((f) => [f.label, f.caption]), [['Figure 1', 'Th
   const { report } = tag({ pdf, record: Buffer.from(record), dir: path.join(papers, 'boxes'), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null });
   eq(report.notes.filter((n) => n.kind === 'glyph').map((n) => [n.text, n.line, n.page]), [['The font Rye does not have "−", so the page shows an empty box or nothing', 4, 1]], 'is reported with its place');
 }
+eq(['english-by-babel-only', 'polish-by-polski', 'written-in-koi8-r'].map((name) => made[name].report.language.tag), ['zh-CN', 'pl-PL', 'ru-RU'], 'the letters tell the language where babel names another, and package polski names one');
+eq(['signs-in-german', 'signs-in-russian'].map((name) => /composed with[\s\S]*direct sum[\s\S]*tensor/.test(made[name].outline)), [true, true], 'the words of other languages are reasons for the meaning of a sign');
+eq(['passages-by-their-words', 'summary-in-danish'].map((name) => [...made[name].outline.matchAll(/^\s*(\w+) lang=(\S+?):?(?= )/gm)].map((m) => `${m[1]} ${m[2]}`)), [['P fr-FR', 'P en-US', 'P en-US', 'P fr-FR'], ['H2 da-DK', 'P da-DK']], 'passages nobody marked have the language of their words');
+eq(made['written-in-koi8-r'].report.title.text, 'Мельницы у реки', 'a title typed in an old encoding');
+eq(made['brazilian-by-words'].report.language.tag, 'pt-BR', 'Portuguese by its words is that of Brazil where they say so');
 eq(made['drawn-in-postscript'].report.notes.filter((n) => n.kind === 'drawing').length, 1, 'drawings pdfTeX leaves out are reported');
 eq(made['hebrew-words'].report.notes.filter((n) => n.kind === 'order').length, 0, 'Hebrew that is turned back is not read backwards');
 

@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{amsmath,tikz-cd,graphicx}
+\usepackage[all]{xy}
+\title{Ways to the barn}
+\author{Bea Moor}
+\begin{document}
+\maketitle
+Small pictures stand in the places of a diagram,
+\[ \begin{tikzcd} \includegraphics[width=1cm]{example-image-a} \quad\arrow[r]\quad & \includegraphics[width=1cm]{example-image-b} \arrow[d] \\ X & \tikz{\draw (0,0) circle (.2);} \end{tikzcd} \]
+and in those of another,
+\[ \xymatrix{ \includegraphics[width=1cm]{example-image-a} \ar[r] & Y } \]
+where one place of the first is free:
+\[ \begin{tikzcd} A \arrow[r] & B \arrow[d] \\ & C \end{tikzcd} \]
+\end{document}

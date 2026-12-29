@@ -1,0 +1,25 @@
+H1: Blocks of a mill
+P: A. Miller
+H2: 1 Limits
+P: The wheel turns for ever, lim −→ n>0 lim− ← k (1) Γ(M) = HomA(A/mn, M), M = Mk. The stone is lim−→n>0 Mn and l
+  Formula alt=capital gamma open paren capital M close paren equals the direct limit over n is greater than 0 of Hom sub capital A open paren capital A over m superscript n comma capital M close paren comma, capital M equals the inverse limit over k of capital M sub k. equation (1)
+  Formula alt=the direct limit over n is greater than 0 of capital M sub n
+  Formula alt=the inverse limit over k of capital M sub k
+  Formula alt=capital R capital M equals the hocolim over alpha in capital lambda of capital R sub alpha capital J.
+H2: 2 Blocks
+P: The mill is (︁)︁(︁)︁ H = B C⊤ B C⊤⊤ , which is no BC⊤, nor (BC⊤), but B C⊤ (︁)︁ . We have a = b (n even) and f
+  Formula alt=capital H equals open paren script capital B, script capital C transpose close paren open paren script capital B, script capital C transpose close paren transpose
+  Formula alt=script capital B script capital C transpose
+  Formula alt=open paren script capital B script capital C transpose close paren
+  Formula alt=open paren script capital B, script capital C transpose close paren
+  Formula alt=a equals b open paren n, even close paren
+  Formula alt=f open paren x y close paren
+  Formula alt=open bracket capital A, capital B close bracket
+H2: 3 Stars
+P: The turned mill is A∗ and (AB)∗. The best one is W⋆ = minW ∥WC − X∥, so X = W⋆C and a∗ i, b⋆ i.
+  Formula alt=capital A asterisk
+  Formula alt=open paren capital A capital B close paren asterisk
+  Formula alt=capital W star equals the min over capital W of double vertical bar capital W capital C minus capital X double vertical bar
+  Formula alt=capital X equals capital W star capital C
+  Formula alt=a asterisk sub i
+  Formula alt=b star sub i

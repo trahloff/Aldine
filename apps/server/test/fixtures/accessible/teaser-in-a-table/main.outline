@@ -1,0 +1,35 @@
+H1: MillSys: Turning Mills
+P: Ann Miller
+P: Institute
+P: Nowhere
+P: Ben Stone
+P: Institute
+P: Nowhere
+Sect
+  Figure alt=Three pictures in a row: input, ours, truth.
+  Figure alt=Figure 1, part 2 of 3: see the description of part 1
+  Figure alt=Figure 1, part 3 of 3: see the description of part 1
+  P: Input
+  P: Ours
+  P: Truth
+  Caption: Figure 1: MillSys at work.
+Note: Conference’17, Washington, DC, USA 2023. ACM ISBN 978-x-xxxx-xxxx-x/YYYY/MM https://doi.org/10.1145/nnnnnnn.nn
+  P: Conference’17, Washington, DC, USA
+  P: 2023. ACM ISBN 978-x-xxxx-xxxx-x/YYYY/MM https://doi.org/10.1145/nnnnnnn.nnnnnnn
+    Link: https://doi.org/10.1145/nnnnnnn.nnnnnnn
+H2: Abstract
+P: MillSys turns.
+P: ACM Reference Format:
+P: Ann Miller and Ben Stone. 2023. MillSys: Turning Mills. In . ACM, New York, NY, USA, 2 pages. https://doi.org/
+  Link: 2
+  Link: https://doi.org/10.1145/nnnnnnn.nnnnnnn
+H2: 1 Pictures
+Sect
+  Figure alt=Three panels. The loss falls from 3 to 1.
+  Caption: (a) The loss of the old mill over time
+  Figure alt=The loss falls faster.
+  Caption: (b) The loss of the new mill over time
+  Figure alt=A circle with the word hub.
+  Caption: (c) The hub
+  Caption: Figure 2: Two losses and a hub, for the mills of the town.
+P: Mills turn.

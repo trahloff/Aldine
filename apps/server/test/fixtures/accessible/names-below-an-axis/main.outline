@@ -1,10 +1,10 @@
 Sect
-  Figure alt=Figure 1: drawing with the labels Count, Rye, OldRye, Wheat, Barley, Maize, Buckwheat, Sorghum, Oats, Spelt, w3, TEFF, Rice, Emmer, Millet, Farro, FinRye; no description by the author yet
+  Figure alt=Figure 1: drawing with y axis: Count, numbers 0 to 20; the labels Rye, OldRye, Wheat, Barley, Maize, Buckwheat, Sorghum, Oats, Spelt, w3, TEFF, Rice, Emmer, Millet, Farro, FinRye; no description by the author yet
   Caption: Figure 1: Names below an axis.
 Sect
-  Figure alt=Figure 2: drawing with the labels two words, Bus BW (GB/s), 1 MB, 256 MB, 4 GB, Message size; no description by the author yet
+  Figure alt=Figure 2: drawing with x axis: Message size; y axis: Bus BW (GB/s), numbers 0 to 100; the labels two words, 1 MB, 256 MB, 4 GB; no description by the author yet
   Caption: Figure 2: Sizes close to each other below an axis.
 Sect
-  Figure alt=Figure 3: drawing with the labels Mill superscript star, Mill superscript dagger, Mill; no description by the author yet
+  Figure alt=Figure 3: drawing with x axis: numbers 3 to 5; the labels Mill superscript star, Mill superscript dagger, Mill; no description by the author yet
   Caption: Figure 3: Three names told apart by a sign.
 P: Words.

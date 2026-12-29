@@ -12,7 +12,7 @@ P: A rule may name what is open (! denotes negation and matches any argument), a
   Formula alt=ENC open paren capital M comma t close paren
   Formula alt=DEC
   Formula alt=blackboard capital N
-  Formula alt=blackboard capital R blackboard capital P squared
+  Formula alt=blackboard capital R blackboard capital P superscript 2
 P: Ann Oar♣ is at the mill, and the mark of a wheel is ⋆.
   Formula alt=superscript clubs
   Formula alt=superscript star

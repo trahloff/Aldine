@@ -1,0 +1,12 @@
+H1: 1 Mills
+P: A mill turns(1) (1) Unless the wind is gone. all day.
+  Reference
+  Note: (1) Unless the wind is gone.
+    Lbl: (1)
+    P: Unless the wind is gone.
+P: A wheel turns(2) (2) But not in winter. as well, and so does f(1).
+  Reference
+  Note: (2) But not in winter.
+    Lbl: (2)
+    P: But not in winter.
+  Formula alt=f superscript open paren 1 close paren
