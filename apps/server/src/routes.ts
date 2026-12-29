@@ -1311,13 +1311,12 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   app.addHook('preHandler', async (req, reply) => {
-    const refuse = (shut: ProjectShutError) => reply.code(shut.statusCode).header('retry-after', '5').send({ error: shut.message, code: shut.code });
     const shut = (req as any)._shut as ProjectShutError | undefined;
-    if (shut) return refuse(shut);
+    if (shut) return reply.code(shut.statusCode).header('retry-after', '5').send({ error: shut.message, code: shut.code });
     // The guard above read the project's record, and the database may take its
     // time: a pull that began meanwhile is waited for as well.
     const id = readsFiles(req);
-    if (id && !outlivedRewrite(id)) try { await settledOrShut(id); } catch (err) { if (err instanceof ProjectShutError) return refuse(err); throw err; }
+    if (id && !outlivedRewrite(id)) await settledOrShut(id);
   });
 
   // OAuth 2.1 authorization server for the MCP connector (src/oauth/). Wired

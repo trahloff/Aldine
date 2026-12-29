@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import * as gitops from './gitops.js';
 import { branchDir } from './store.js';
 import { flushBranchDocs } from './collab.js';
-import { ProjectShutError, settledOrShut } from './rewriting.js';
+import { ProjectShutError } from './rewriting.js';
 import type { ProjectMeta } from './db/types.js';
 
 /** ASCII file name for a project archive, the fallback beside the UTF-8 one
@@ -22,7 +22,6 @@ export function archiveFolderName(name: string): string {
  * working tree, so its ref is archived as it is.
  */
 export async function branchArchive(meta: ProjectMeta, branch: string, author?: gitops.CommitAuthor): Promise<Buffer> {
-  await settledOrShut(meta.id);
   let tree = branch;
   if (fs.existsSync(branchDir(meta.id, branch))) {
     if (meta.manualCommits) {
