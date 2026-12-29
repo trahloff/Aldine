@@ -587,6 +587,8 @@ function readTogether(pieces) {
 function joinAccents(pieces) {
   const text = pieces.filter((p) => isText(p) && p.x !== undefined);
   const over = (a, b) => {
+    // the full stop below the raised mark of a note is no dot of its letter
+    if (a.text === '.' && b && b.size < 0.85 * a.size) return false;
     if (!b || a.reads || b.reads || !/^\p{L}$/u.test(b.text) || ON_LETTER[b.text] || Math.abs(a.y - b.y) > 0.85 * b.size) return false;
     const middle = (a.x + a.x2) / 2;
     return middle > b.x - 0.1 * b.size && middle < b.x2 + 0.1 * b.size && a.x < b.x2 && b.x < a.x2;
@@ -771,6 +773,32 @@ function joinDashes(pieces) {
   end();
 }
 
+/** What follows a character for the space between words, as LaTeX's own tagging sets them, begins a word, also where another element begins with it. */
+function partAtBlanks(pieces) {
+  let isBehind = false;
+  for (const p of pieces) {
+    if (!isText(p) || !p.text) continue;
+    const isBlank = /^[ \u00a0]+$/.test(p.text);
+    if (isBehind || isBlank) p.space = true;
+    isBehind = isBlank;
+  }
+}
+
+/** « and » of Spanish in the oldest encoding: twice the tip of an arrow of LaTeX's font of signs. */
+function joinTips(pieces, isOfSigns) {
+  const text = pieces.filter((p) => isText(p) && p.x !== undefined);
+  for (let i = 0; i + 1 < text.length; i++) {
+    const [p, q] = [text[i], text[i + 1]];
+    if (!isOfSigns(p.font) || (p.code !== 40 && p.code !== 41) || q.font !== p.font || q.code !== p.code) continue;
+    const reads = { text: p.code === 40 ? '«' : '»' };
+    Object.assign(p, { text: reads.text, reads });
+    Object.assign(q, { text: '', space: false, reads: { text: '' } });
+    delete p.unknown;
+    delete q.unknown;
+    i++;
+  }
+}
+
 /** Reads a short rule at the foot of a line, which is how TeX's older fonts draw \_, with the character before it; `underscores`: how far each reaches, from the sign before. */
 function joinUnderscores(pieces) {
   let last = null;
@@ -807,7 +835,7 @@ function joinUnderscores(pieces) {
     }
     if (p.kind !== 'R' || !p.box || inLine.has(p)) continue;
     loose = p;
-    if (!last || last.turned || !/[\p{L}\p{N}_)\]*∗.-]$/u.test(last.text)) continue;
+    if (!last || last.turned || !/[\p{L}\p{N}_)\]*∗./-]$/u.test(last.text)) continue;
     const [x0, , x1] = p.box;
     const em = last.size;
     if (!isAtFoot(p.box, last) || x0 < last.x2 - 0.05 * em || x0 > last.x2 + 0.25 * em) continue;
@@ -849,7 +877,7 @@ function findOverprints(pieces) {
   for (const p of pieces) {
     if (!isText(p) || p.x === undefined) continue;
     const near = 0.12 * p.size;
-    if (last.some((q) => !(q.reads && p.reads) && q.code === p.code && q.font === p.font && q.moment === p.moment && Math.abs(q.x - p.x) < near && Math.abs(q.y - p.y) < near)) p.repeated = true;
+    if (last.some((q) => !(q.reads && p.reads && q.text !== p.text) && q.code === p.code && q.font === p.font && q.moment === p.moment && Math.abs(q.x - p.x) < near && Math.abs(q.y - p.y) < near)) p.repeated = p.isOverprint = true;
     else if (last.push(p) > OVERPRINTED) last.shift();
   }
 }
@@ -993,7 +1021,7 @@ function place(pdf, fonts, record, at) {
   }
   const isPhonetic = (font) => /^[tx]ipa/.test(record.fonts[font] || '');
   if (record.engine === 'pdftex') for (const s of streams) turnHebrew(s.pieces, isHebrew);
-  for (const s of streams) { readTogether(s.pieces); joinTones(s.pieces, isPhonetic); readRaised(s.pieces, isPhonetic); joinAccents(s.pieces); joinCircles(s.pieces); joinDashes(s.pieces); joinUnderscores(s.pieces); findOverprints(s.pieces); }
+  for (const s of streams) { partAtBlanks(s.pieces); readTogether(s.pieces); joinTones(s.pieces, isPhonetic); readRaised(s.pieces, isPhonetic); joinAccents(s.pieces); joinCircles(s.pieces); joinDashes(s.pieces); joinTips(s.pieces, (font) => /^lasy/.test(record.fonts[font] || '')); joinUnderscores(s.pieces); findOverprints(s.pieces); }
   findRepeats(byMoment);
   return { pages, streams, pieces, byMoment, meaning: (font, code) => meanings.get(`${font} ${code}`) || meanings.get(plainName(font, code)) };
 }

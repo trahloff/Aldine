@@ -1,0 +1,34 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb}
+\DeclareMathOperator{\supp}{supp}
+\title{Words and signs typed in formulas}
+\author{Berta Mille$\mathrm{r}^{*}$ and A. Writer\thanks{writer@example.org}}
+\begin{document}
+\maketitle
+The share of an image is $m = sum(a')/sum(a)$, where $sum$ denotes the sum over all its places $s$ and $u$.
+The nearest place is
+\begin{equation}
+N(c) = arg\ min_{(u, v) \in K} |c - u|.
+\end{equation}
+The width is $wsin\theta+hcos\theta$, and $\tau\cos\theta$ is the shift.
+
+The rule is $u_l w = 0\ for\ l \gg 0$.
+
+The three fields meet in
+\begin{equation}
+L = \varepsilon^{\mu\nu\alpha\beta\lambda}F_{\mu\nu}^1F_{\alpha\beta}^2A_{\lambda}^3 .
+\end{equation}
+Here $A_\lambda$ is a field, and $F_{\mu\nu}^I F^{I\mu\nu}$ is summed over $I$. The third field is given by
+\begin{equation}
+\alpha = \frac{a}{a - b} \, , \quad {\textrm or}\quad \varphi = \ln\frac{a}{b} .
+\end{equation}
+
+For two probability distributions $P,Q$, $P << Q$ is short hand for $\supp(P) \subseteq \supp(Q)$. If $P << Q$ and $Q << R$, then $P << R$.
+
+The prior of the share is $\lambda \sim 2 \;\text{Beta}(a, b) - 1$, and $x \sim \text{N}(0, 1)$. The variance is $\sigma^2_x$, and $\sigma^2_x > 1$ is rare. The next draw is normal around
+\begin{equation}
+\mu = (\sigma^{2 \; (m)}_{x}, \sigma^{2 \; (m-1)}_{x}, \sigma^{2 \; (m-1)}_{d}).
+\end{equation}
+
+The first log has \( 70,512 \) events and the second has \( 41,038 \) events.
+\end{document}

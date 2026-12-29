@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{fontspec,emoji}
+\newfontfamily\signs{Noto Color Emoji}[Renderer=HarfBuzz]
+% The font draws these as pictures, so the page has no character for them
+\begin{document}
+\section{Loads \emoji{leaf-fluttering-in-wind}}
+Hay \emoji{leaf-fluttering-in-wind} is dry, and the moor {\signs 🇩🇪} is wet.
+\begin{itemize}
+\item {\signs ✅} The cart is full.
+\end{itemize}
+\begin{tabular}{ll}
+Kind & Dry \\
+Hay & \emoji{thumbs-up} \\
+Moss & \emoji{thumbs-down} \\
+\end{tabular}
+\end{document}

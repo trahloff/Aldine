@@ -1,0 +1,14 @@
+Sect
+  Figure alt=Figure 1: drawing with the labels Rye, Oats, Bran; dashed arrow from Rye to Oats; dotted line from Oats to Bran; no description by the author yet
+  Caption: Figure 1: Lines of its own.
+Sect
+  Figure alt=Figure 2: drawing with the labels Mill, Oven, Loaf; line from Mill to Oven; line from Oven to Loaf; arrow from Mill to Loaf; no description by the author yet
+  Caption: Figure 2: Solid ones, by names with a plus.
+Sect
+  Figure alt=Figure 3: drawing with the labels Malt, Salt, Hops, Beer; line from Malt to Salt; arrow from Salt to Hops; arrow from Malt to Beer; other lines are not told; no description by the author yet
+  Caption: Figure 3: One that a command makes.
+Sect
+  Figure alt=Figure 4, part 1 of 3: drawing with the labels arcs, 8, 6, 2; no description by the author yet
+  Figure alt=Figure 4, part 2 of 3: drawing with the label equal; numbers 2, 4, 6 from left to right; no description by the author yet
+  Figure alt=Figure 4, part 3 of 3: drawing with the label four; numbers 1, 2, 5, 9 from left to right; no description by the author yet
+  Caption: Figure 4: Three names, and two scales.

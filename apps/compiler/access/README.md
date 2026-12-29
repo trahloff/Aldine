@@ -167,7 +167,8 @@ unknown. Pages count from 1.
   arguments differ, and where the definition is in a class or a package or
   shares its line with another.
 - A drawing typed in TeX without a description is told by the words in it
-  (`drawings.js`): up to 20 different labels, of more only how many. A node is
+  (`drawings.js`): up to 20 different labels, or 30 short ones, of more only how
+  many. A node is
   one label, with all its lines. The axes of pgfplots have their names, title
   and legend as the author typed them, and from which number to which each
   goes (`plots.js`); other numbers in a row or below each other are counted. A
@@ -175,6 +176,19 @@ unknown. Pages count from 1.
   what (`trees.js`), one of single nodes and lines does not, nor a mindmap, one
   that does not hang from the top down, or one with arrows of its own. A sign alone in a
   node is told by its look ("cross"). Nothing is said of what is shown.
+- What the author typed is told besides the words (`links.js`, `plots.js`): a
+  path or an edge of TikZ from one named node to another, "arrow from Rye to
+  Mill, labelled two sacks", up to 16 of them, of more how many; also one from
+  a place to another where nodes are typed with the very same numbers, after a
+  shift or a scale that is typed too (`places.js`), never where they are near;
+  and through which other nodes a straight line goes, "line from A to B through
+  C", where another line begins there; an arrow typed with numbers and a word
+  at its end, "arrow upwards, with h at its end"; the lines, bars and points of
+  an axis, with their values where these are typed and few. Never what is
+  computed, what a loop counts, or what is drawn between places without a name.
+  A style that is not known makes two things "joined". Drawings beside or below
+  each other in one have their labels apart, "on the left", "row 1"; a label
+  that comes twice is told once, with "(2 times)".
 - `tikzpicture` and `circuitikz` take the same among their options, as
   `alt={…}` or, for PGF without LaTeX's tagging, `alt/.try={…}`.
 - Any picture without such a key can have its description in a comment above
@@ -182,6 +196,18 @@ unknown. Pages count from 1.
   on one line, `% !alt 2 = …` is for the second. `nth` is that number: which
   picture of its file and line it is, all pictures counted. Only comment lines
   may stand between.
+- One description for a figure of several pictures: `% !alt figure = Plain words.`
+  above the line of its `\begin`, only comment lines between, or a
+  `\Description` for the float. An `alt` on one of the pictures counts for all of
+  them when they have no names of their own, (a) or a caption. Pictures without
+  names become one `Figure`, heard once; those with names, and those on another
+  page, say that the first one has the description. A picture's own description
+  stays with it.
+- `groups`: the figures of several pictures that one such comment could
+  describe: `group`, its number, which the entries of its pictures in `figures`
+  have too, `label`, `caption`, `file` and `line` of its `\begin`, and `parts`,
+  how many pictures it has. None where the `\begin` stands in a macro, or where
+  one float has two figures with numbers of their own.
 - A table whose first row was not recognised as its header stands in `notes`
   until the author says what it has, in a comment line in the table or above
   it: `% !header = none`, `first row`, `2 rows` (up to 3), `first column`, or
@@ -357,7 +383,7 @@ S 527 60                        a space
 F 21 cmr10                      font 21
 U 21 65 A                       what character 65 of font 21 means, when the engine knows
 M 60 21 7779                    a character (Unicode) font 21 does not have: made at moment 60, on no page
-K 57 58                         a link was typed between these moments (`lua/`; pdfTeX tells it by `L` and `W`)
+K 57 58                         a link was typed between these moments (`lua/`; pdfTeX tells it by `L` and `W`); `1` behind them: no letter is in it
 Z                               the last line; a record without it is not complete
 ```
 
@@ -449,7 +475,8 @@ there.
 | `C offset count text` | what the next `count` characters read as together, in reading order; for scripts whose glyphs are no letters |
 | `S offset moment` | a space between words |
 | `R offset moment` | a rule |
-| `W offset moment kind` | 14 an image, 12 a form, 7 a literal, 17 the end of a link, others ignored |
+| `W offset moment kind` | 14 an image, 12 a form, 7 a literal, 17 the end of a link, 256 and more the emoji of that number, others ignored |
+| `J number text` | an emoji that a font draws as a picture |
 | `L offset moment object` | a link annotation. pdfTeX gives a link that goes on over the page one above the float at the head of the next: what was made before or after the link is not in it |
 
 A character of the page with no `G` of its own belongs to the piece before it
@@ -466,11 +493,15 @@ document gives the same page streams. For XeLaTeX, `xetex/as-xetex.tex` lets
 the document believe it runs in XeTeX, and `align.js` finds each character of
 the PDF in the run; when fewer than 99.5 of 100 letters are found (97 where no more than 10 are missing) it refuses, for either
 engine.
+A character's line is the one it was typed in, as the engine keeps it for
+SyncTeX, or that of the end of the argument it stood in; an event has the line
+TeX read then. There is no column: 0. No SyncTeX file is written for it.
 `record.js` then writes the record above.
 
 LuaTeX tells lines and no columns. `columns.js` finds those of formulas: where a
 line has as many typed as TeX has made of it, and their letters agree, each gets
-the column pdfTeX would tell.
+the column pdfTeX would tell. `raised.js` reads the raised letters that a font has
+as signs of their own (²ⁿᵈ) as they were typed.
 
 ## What the writer never does
 

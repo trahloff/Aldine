@@ -141,8 +141,9 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
   full typeset (`130-live-pages.spec.ts`).
 - **COMP-11** — With accessible PDF switched on in the command palette, I
   download a copy of my PDF for screen readers. A dialog says whether it is
-  ready and lists the figures without a description, TikZ drawings too. I
-  write each one there, or mark the picture as decoration, and find it in my
+  ready and lists the figures without a description, TikZ drawings too. A
+  figure with several pictures asks for one description, or on request for
+  one each. I write each one there, or mark the picture as decoration, and find it in my
   source; Undo takes it back. The same paper downloads as a web page in one
   file. A guest downloads the one made last and sees
   whether the project has changed since

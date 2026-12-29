@@ -1,9 +1,9 @@
-P: The dough rises1 1 In a warm room. and rests2 2 For an hour. on the table.
+P: The dough rises1 and rests2 on the table.
   Reference
-  Note: 1 In a warm room.
-    Lbl: 1
-    P: In a warm room.
   Reference
-  Note: 2 For an hour.
-    Lbl: 2
-    P: For an hour.
+Note: 1 In a warm room.
+  Lbl: 1
+  P: In a warm room.
+Note: 2 For an hour.
+  Lbl: 2
+  P: For an hour.

@@ -24,11 +24,12 @@ for d; do
   (cd "$tmp" && node -e '
     const { spawnSync } = require("child_process");
     const [access, engine, known] = process.argv.slice(1);
-    require(access).markWithLua({ base: "main", known: JSON.parse(known), engine, outAbs: process.cwd() + "/out", original: process.cwd() + "/original.pdf",
+    require(access).markWithLua({ base: "main", main: "main.tex", known: JSON.parse(known), engine, outAbs: process.cwd() + "/out", original: process.cwd() + "/original.pdf",
       run: async (command, args) => { const { status, stdout } = spawnSync(command, args); return { code: status, out: String(stdout) }; } });' "$access" "$engine" "$known")
   cp "$tmp/original.pdf" "$name/main.pdf"
   cp "$tmp/out/aldine-marks.txt" "$name/"
-  [ "$engine" != lualatex ] || cmp "$tmp/original.pdf" "$tmp/out/main.pdf"
+  # LaTeX's own tagging gives each run identifiers of its own: two ordinary runs differ too
+  case $name in xelatex*|*-owntags) ;; *) cmp "$tmp/original.pdf" "$tmp/out/main.pdf" ;; esac
   [ -z "${LOGS:-}" ] || cp "$tmp/out/main.log" "$LOGS/$name.log"
   rm -r "$tmp"
 done

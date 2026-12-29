@@ -15,6 +15,7 @@ Sect
       TH: small
       TD: 12
 Sect
+  Figure alt=Figure 2: boxed text
   P: a = b
     Formula alt=a equals b
   Caption: Figure 2 An equation.

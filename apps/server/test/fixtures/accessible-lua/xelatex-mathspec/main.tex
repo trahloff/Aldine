@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{amsmath,mathspec}
+% mathspec asks XeTeX for the numbers of glyphs in the fonts of its formulas
+\setmainfont{Libertinus Serif}
+\setmathsfont(Digits,Latin,Greek){Libertinus Serif}
+\setmathrm{Libertinus Serif}
+\begin{document}
+\section{Loads}
+We take $x^2+y_1=\alpha$ and $f(x)=\sin x$, with $\mathrm{Var}(X)$.
+\begin{equation}
+\int_0^1 x\,dx = \frac{1}{2}
+\end{equation}
+\end{document}

@@ -1,14 +1,14 @@
 H1: 1 Oats
-P: We say so in Rule 6. 10 10 Rye is no oat. The mill was built in 1984 11 11 Some say later. by hand.12 12 Of st
+P: We say so in Rule 6. 10 The mill was built in 1984 11 by hand.12
   Reference
-  Note: 10 Rye is no oat.
-    Lbl: 10
-    P: Rye is no oat.
   Reference
-  Note: 11 Some say later.
-    Lbl: 11
-    P: Some say later.
   Reference
-  Note: 12 Of stone.
-    Lbl: 12
-    P: Of stone.
+Note: 10 Rye is no oat.
+  Lbl: 10
+  P: Rye is no oat.
+Note: 11 Some say later.
+  Lbl: 11
+  P: Some say later.
+Note: 12 Of stone.
+  Lbl: 12
+  P: Of stone.

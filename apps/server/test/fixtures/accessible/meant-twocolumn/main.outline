@@ -3,9 +3,9 @@ P: Ada Example
 H2: 1 One
 P: Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Ut purus elit, vestibulum ut, placerat ac, adipiscin
   Reference
-  Note: 1 A note at the foot of the first or the second column.
-    Lbl: 1
-    P: A note at the foot of the first or the second column.
+Note: 1 A note at the foot of the first or the second column.
+  Lbl: 1
+  P: A note at the foot of the first or the second column.
 Sect
   Caption: Table 1: A table at the head of a column
   Table
@@ -19,6 +19,7 @@ Sect
       TH: Owl
       TD: low
 Sect
+  Figure alt=Figure 1: boxed text
   P: a wide picture
   Caption: Figure 1: A picture over both columns
 H3: 1.1 A heading near an end

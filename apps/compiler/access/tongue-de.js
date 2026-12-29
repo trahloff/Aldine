@@ -31,6 +31,8 @@ module.exports = {
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'Pfeil', line: 'Linie', from: 'von', and: 'und', dashed: 'gestrichelt', dotted: 'gepunktet', hooked: 'mit Haken', 'two-headed': 'mit zwei Spitzen', tailed: 'mit Schaft', double: 'doppelt', 'two-way': 'in beide Richtungen', wavy: 'gewellt', 'maps-to': 'mit Querstrich' },
   limits: { and: 'und', over: 'über', from: 'von', to: 'bis', as: 'für', goesTo: 'gegen', above: 'oberhalb von' },
+  /** Behind how often a label stands there: (3 times). */
+  times: 'mal',
   /** How a sign is called that stands by itself, (∪, ∩). */
   alone: { union: 'Vereinigung', intersection: 'Durchschnitt', 'disjoint union': 'disjunkte Vereinigung', equals: 'Gleichheitszeichen', 'composed with': 'Verknüpfung' },
   root: (degree) => `${degree}-te Wurzel aus`,
@@ -56,8 +58,6 @@ slash|Schrägstrich
 backslash|umgekehrter Schrägstrich
 double slash|doppelter Schrägstrich
 double backslash|doppelter umgekehrter Schrägstrich
-modulo|modulo
-equivalence|Äquivalenz
 is less than|kleiner als
 is greater than|größer als
 less than|kleiner als
@@ -86,6 +86,7 @@ is proportional to|proportional zu
 is asymptotically equal to|asymptotisch gleich
 is asymptotically equivalent to|asymptotisch äquivalent zu
 is distributed as|verteilt wie
+is indifferent to|gleich gut wie
 is distributed as, or similar to,|verteilt wie, oder ähnlich zu,
 scales as|skaliert wie
 is up to constants at most|bis auf Konstanten höchstens
@@ -179,7 +180,7 @@ equals, with a tilde above,|gleich, mit Tilde darüber,
 equals, with a bump,|gleich, mit Höcker,
 equals, with two bumps,|gleich, mit zwei Höckern,
 equals sign with tilde|Gleichheitszeichen mit Tilde
-tilde equals sign|Tilde-Gleichheitszeichen
+similar-or-equal sign|Ähnlich-oder-gleich-Zeichen
 is congruent, not equal to,|kongruent, nicht gleich,
 reversed tilde|umgekehrte Tilde
 reversed tilde equals|umgekehrte Tilde mit Gleich
@@ -268,7 +269,7 @@ curly and|geschwungenes Und
 curly or|geschwungenes Oder
 nand|Nicht-und
 wedge|Keil
-vee|Vee
+vee|umgekehrter Keil
 exclusive or|exklusives Oder
 reversed not|umgekehrtes Nicht
 for all|für alle
@@ -814,7 +815,7 @@ slanted equals|schräges Gleich
 is exact|exakt
 exact|exakt
 big wedge|großer Keil
-big vee|großes Vee
+big vee|großer umgekehrter Keil
 inverse|invers
 inverse transpose|invers transponiert
 five-pointed star|fünfzackiger Stern
@@ -847,7 +848,8 @@ arrow from|Pfeil von
 dashed arrow from|gestrichelter Pfeil von
 double arrow from|Doppelpfeil von
 hooked arrow from|Hakenpfeil von
-two-headed arrow from|Pfeil mit zwei Spitzen von
+arrow with a double head|Pfeil mit doppelter Spitze
+arrow with a double head from|Pfeil mit doppelter Spitze von
 tailed arrow from|Pfeil mit Schaft von
 two-way arrow from|Pfeil in beide Richtungen von
 wavy arrow from|Wellenpfeil von
@@ -929,11 +931,77 @@ drawing:|Zeichnung:
 turnstile|Turnstile
 presuperscript|links hochgestellt
 presubscript|links Index
+modulo|modulo
+equivalence|Äquivalenz
+equals sign|Gleichheitszeichen
+cup|Vereinigungszeichen
+cap|Durchschnittszeichen
+subset sign|Teilmengenzeichen
+superset sign|Obermengenzeichen
+subset or equal sign|Zeichen für Teilmenge oder gleich
+superset or equal sign|Zeichen für Obermenge oder gleich
+boxed text|eingerahmter Text
+much-less-than sign|Zeichen für viel kleiner
+much-greater-than sign|Zeichen für viel größer
+back to|zurück zu
 the same author|dieselbe Person
 reference|Quelle
 references|Quellen
 badge:|Abzeichen:
 ORCID|ORCID
 Creative Commons|Creative Commons
+labels|Beschriftungen
+labels:|Beschriftungen:
+labels in|Beschriftungen in
+labels on the left:|Beschriftungen links:
+labels above:|Beschriftungen oben:
+labels above all:|Beschriftungen über allem:
+above all:|über allem:
+below all:|unter allem:
+on the left:|links:
+in the middle:|in der Mitte:
+on the right:|rechts:
+below:|unten:
+numbers in|Zahlen in
+other number|weitere Zahl
+other numbers|weitere Zahlen
+from left to right|von links nach rechts
+from top to bottom|von oben nach unten
+from bottom to top|von unten nach oben
+value|Wert
+values|Werte
+line|Linie
+lines|Linien
+other line|weitere Linie
+other lines|weitere Linien
+other lines are not told|weitere Linien sind nicht genannt
+arrows|Pfeile
+other arrow|weiterer Pfeil
+other arrows|weitere Pfeile
+two-way arrow|Pfeil in beide Richtungen
+two-way arrows|Pfeile in beide Richtungen
+other two-way arrow|weiterer Pfeil in beide Richtungen
+other two-way arrows|weitere Pfeile in beide Richtungen
+plot|Kurve
+plots|Kurven
+other plot|weitere Kurve
+other plots|weitere Kurven
+bars|Balken
+points|Punkte
+coloured area|farbige Fläche
+mesh|Gitterfläche
+through|durch
+between the labels|zwischen den Beschriftungen
+joined to|verbunden mit
+and labelled|und beschriftet mit
+arrow to the right|Pfeil nach rechts
+arrow to the left|Pfeil nach links
+arrow upwards|Pfeil nach oben
+arrow downwards|Pfeil nach unten
+at its end|am Ende
+node:|Knoten:
+nodes:|Knoten:
+vertical line|senkrechte Linie
+horizontal line|waagerechte Linie
 `,
 };

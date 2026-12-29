@@ -1,0 +1,37 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,amsthm,youngtab,ytableau}
+\newtheorem{lemma}{Lemma}
+\title{Boxes with letters}
+\author{A. Writer}
+\begin{document}
+\maketitle
+\begin{lemma}
+Two rows can be exchanged.
+\end{lemma}
+\begin{proof}
+The boxes
+\begin{center}
+\begin{ytableau}
+x & \none[\dots] & s & t \\
+y & \none[\dots] & u & v
+\end{ytableau}
+\end{center}
+become others, and the first columns are
+\[ \begin{ytableau}[] a_1\\ b_1
+\end{ytableau}
+\begin{ytableau}[] a_2\\ b_2
+\end{ytableau}
+\begin{ytableau} \cdots\\ \cdots
+\end{ytableau}
+\begin{ytableau}[] a_n\\ b_n
+\end{ytableau}
+\]
+with $a_i = b_i$. This is the end.
+\end{proof}
+A triple is $(a,b,c)=\begin{ytableau}
+c & \none[\dots] & a \\
+\none[] & \none[] & b
+\end{ytableau}$, of the entries. Let $\young(pq,rs)$ be a part of $\sigma$.
+Let $\sigma\vert_{i}^{j}$ be the rows from $i$ to $j$. Then $\sigma\vert_{2}^{3}$ has two rows.
+There are three conditions, $\mathrm{(I)}$, $\mathrm{(II)}$ and $\mathrm{(III')}$, and the last is stronger than $\mathrm{(III)}$.
+\end{document}

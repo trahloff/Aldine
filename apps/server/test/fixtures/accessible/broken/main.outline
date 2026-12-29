@@ -1,13 +1,13 @@
 H1: CONDITIONS ON MILLS
 P: ADA EXAMPLE
 H2: 1. Conditions
-P: The mill is old,(1) (1) As a map shows. and for every sack s the function x ↦→ Φ(s, x) is differentiable and i
+P: The mill is old,(1) and for every sack s the function x ↦→ Φ(s, x) is differentiable and its gradient x ↦→ ∇xΦ
   Reference
-  Note: (1) As a map shows.
-    Lbl: (1)
-    P: As a map shows.
   Formula alt=for every sack s the function x maps to capital phi open paren s comma x close paren is differentiable and its gradient x maps to nabla sub x capital phi open paren s comma x close paren is a continuous and continuously invertible transformation of the riverbank blackboard capital R cubed to blackboard capital R cubed, whatever the characteristics of the waterwheel; equation (H1)
   Formula alt=does not model phi comma, open brace x maps to x squared close brace comma, f sub capital L minus brick capital A comma, 2 silt, equation (1)
+Note: (1) As a map shows.
+  Lbl: (1)
+  P: As a map shows.
 H3: 1.1. Proof of 1.
 P: The proof is short.
 H2: References

@@ -1,12 +1,12 @@
 H1: Two languages
 P: Ada Example
-P: Plain English opens this text, with a deutschen Wort in it. A moulin is a mill1 1 A note..
+P: Plain English opens this text, with a deutschen Wort in it. A moulin is a mill1.
   Span lang=de-DE: deutschen Wort
   Span lang=fr-FR: moulin
   Reference
-  Note: 1 A note.
-    Lbl: 1
-    P: A note.
+Note: 1 A note.
+  Lbl: 1
+  P: A note.
 P lang=de-DE: Ein deutscher Satz steht hier.
 P: After the group these words are English again.
 P lang=fr-FR: Une phrase en langue belle.

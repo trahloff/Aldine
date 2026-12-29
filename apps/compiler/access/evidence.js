@@ -49,6 +49,9 @@ const REASONS = {
   hasLimits: /\bas\s+[^\s.]{1,12}\s*[→⟶↓↑]|\blim\b|\blimits?\b/i,
   // "A ∼ B if A ≲ B ≲ A"
   definesTilde: /\b(?:writes?|denotes?|notation|symbol|say|means?)\b[^.]{0,40}\S\s*∼\s*\S[^.]{0,90}(?:\bconstants?\b|\bcomparable\b|[≲≤⩽≪])|∼[^.]{0,60}\b(?:up to|equality|equivalen\w+)\b[^.]{0,30}\bconstants?\b/i,
+  // "f ∼ g if lim f/g = 1", and "indifference is defined by X ∼ Y"
+  definesRatio: /∼\s*\S+\s*,?\s*(?:if|when|iff|means|to mean)\b[^.;]{0,30}\blim[^.;]{0,60}=\s*1(?!\.?\d)/i,
+  isIndifferent: /\bindifferen(?:t|ce)\b[^.;]{0,60}∼|∼[^.;]{0,60}\bindifferen(?:t|ce)\b/i,
   // "f ≲ g if f ≤ Cg for a constant C"
   boundsUpToConstant: /\b(?:writes?|denotes?|notation|symbols?|means?|say)\b[^.]{0,60}[≲≳][^.]{0,120}\bconstants?\b|[≲≳][^.]{0,50}\b(?:up to|for some)\s+(?:(?:an?|the|some|absolute|universal|positive|numerical|multiplicative|fixed|finite|independent|implicit)\s+){0,3}constants?\b|\b(?:implicit|implied|hidden)\s+constants?\b[^.]{0,80}[≲≳]|[≲≳][^.]{0,80}\b(?:implicit|implied|hidden)\s+constants?\b/i,
   isEquivalence: /\bequivalence\s+(?:relations?|class(?:es)?)\b|\bcongruence\b/i,
@@ -67,6 +70,8 @@ const REASONS = {
   joinsEnds: /\bconcatenat\w*\b/i,
   composes: /\bcompos(?:e[ds]?|ing|itions?|ites?)\b|\bfunctors?\b|\b(?:homo|iso|auto|endo|diffeo|homeo)?morphisms?\b|\bpull-?backs?\b|\bcategor(?:y|ies)\b/i,
   maps: /\b(?:maps?|mappings?|functions?|operators?|transformations?|permutations?)\b/i,
+  // "binary operation", "binary mask" and "256-bit" say nothing of the sign: what ⊕ is among bits is only named so
+  xors: /\bXOR(?:s|ed|ing)?\b|\bexclusive[- ]?ors?\b|\bbit-?wise\s+(?:addition|sum)\b/i,
   flips: /\bXOR\b|\bexclusive[- ]?or\b|\bbit-?wise\b|\bbits?\b|\bmodulo\s+(?:2|two)\b|\bmod[- ]2\b|\bparity\b|\bbinary\b|\bBoolean\b/i,
   multipliesTensors: /\btensors?\b|\bKronecker\b|\bmodules?\b|\bHilbert\s+spaces?\b|\b(?:vector|line)\s+bundles?\b|\bsheaf|\bsheaves\b|\brepresentations?\b|\bproduct\s+(?:measure|space|\u03c3-algebra|state|sigma)|\bouter\s+product|\bqubits?\b|\bquantum\b|\bmeasures?\b|\bHopf\b|\bmonoidal\b|\balgebras?\b|\bspins?\b|\bangular\s+moment(?:um|a)\b|\b(?:core|phonon)[- ](?:excit\w+|coupl\w+)/i,
   partitions: /\bpartitions?\s+(?:\S+\s+)?of\b|\bYoung\s+(?:diagrams?|tableaux?)\b/i,
@@ -74,6 +79,8 @@ const REASONS = {
   derives: /\bsequents?\b|\b(?:un)?provab\w+|\bderivab\w+|\bentail\w*|\btyp(?:ing|eable)\b|\bjudge?ments?\b|\binference\s+rules?\b|\blogics?\b|\bproof\s+(?:systems?|theor\w+|calcul\w+)|\baxioms?\b|\bprovers?\b|[⊨⊬]/i,
   divides: /\b(?:divides|divisib\w+|divisors?|coprime)\b/i,
   hasProductsOfGraphs: /\bCartesian\s+products?\b/i,
+  changesMeasure: /\bequivalent\s+(?:\w+\s+){0,2}measures?\b|\bmeasures?\s+(?:is|are)\s+equivalent\b|\bGirsanov\b|\bRadon\s*[-‐–]\s*Nikod|\bchange\s+of\s+(?:probability\s+)?measure|\bnew\s+probability\s+measure\b/i,
+  hasRandomGraphs: /\brandom\s+(?:\w+\s+)?(?:hyper|di)?graphs?\b/i,
   hasWaves: /d[’'´ʼ]\s?Alembert|\bwave\s+(?:operator|equation)|\bbox\s+operator/i,
   isModal: /\bmodal\s+(?:logics?|operators?|formulas?|axioms?|depth|\S*\s?calculus)|\bmodalit(?:y|ies)\b|\bprovability\b|\bKripke\s+(?:frames?|models?)/i,
   hasVectors: /\bvector(?:s|ial|ed)?\b|\bvelocit|\bmomentum\b|\bmomenta\b|\bdisplacement|\bdirections?\b/i,
@@ -127,7 +134,8 @@ const isCapital = (k) => /^\p{Lu}$/u.test(plain(k));
 /** What the words beside a ∼ say of it, or null. */
 function meantBy(near, isForeign) {
   if (isForeign) for (const [name, word] of [['isDistributed', 'is distributed as'], ['isAsymptoticallyEquivalent', 'is asymptotically equivalent to'], ['isEquivalence', 'is equivalent to']]) if (speaksOf(name, near)) return word;
-  if (/\bsimilar\b/i.test(near)) return 'is similar to';
+  // "similar results are known for G ∼ G_{n,p}" says nothing of the sign
+  if (/\bsimilarity\b|\bsimilar\s*(?:to\b|if\b|when\b|[,.;)]|$)|\b(?:is|are|be|being|mutually|geometrically)\s+(?:\w+\s+)?similar\b|\bsimilar\s+(?:triangles?|matri\w+|figures?|shapes?|objects?|elements?|points?)/i.test(near)) return 'is similar to';
   if (/\b(?:distribut(?!iv)\w*|drawn|sampled?|samples|i\.?\s?i\.?\s?d|prior|posterior|random(?:ly)?)\b/i.test(near)) return 'is distributed as';
   if (/\basymptotic\w*\s+equivalen/i.test(near)) return 'is asymptotically equivalent to';
   if (/\bequivalence\s+(?:relation|class)|\b(?:are|is)\s+(?:\w+\s+)?equivalent\b|\bsame\s+(?:block|class|component|cluster|orbit|coset|part)\b/i.test(near)) return 'is equivalent to';
@@ -250,7 +258,7 @@ function withoutBrace(part) {
   let [x] = part;
   if (part.length !== 1) return part;
   let isBraced = false;
-  while (/^m(under|over)$/.test(x?.type || '')) { if (/^[⏟⏞]$/.test(x.script?.text || '')) isBraced = true; x = x.base; }
+  while (/^m(under|over)$/.test(x?.type || '')) { if (/^[⏟⏞⎴⎵⏜⏝]$/.test(x.script?.text || '')) isBraced = true; x = x.base; }
   return !isBraced || !x ? part : x.type === 'mrow' ? x.kids : [x];
 }
 /** Whether ∼ has nothing before it, (∼p) and a | ∼π: the bar of |x| ∼ 2 ends what is. */
@@ -281,24 +289,38 @@ function isInChain(kids, i) {
   const last = row.slice(at.at(-1) + 1).filter((k) => k.type !== 'mspace' && !isSign(k, '.'));
   return last.length === 1 && stem(last[0])?.type === 'mn' && row.slice(0, at[0]).some((k) => holds(k, (y) => y.type === 'mi'));
 }
+/** ∼ with nothing before it: before a letter it would be heard as the mark above that one, "tilde R". */
+const loneTilde = (kids, i) => (kids[i + 1] && !isSign(kids[i + 1], ')],;|') ? 'tilde sign' : 'tilde');
+
 /** The words of ∼, which `said` is undecided about. */
 function wordOfTilde(kids, i, says, near) {
   const [before, after] = sidesOf(kids, i).map(withoutBrace);
   // a law may end the sentence
   const law = after.length > 1 && isSign(after.at(-1), '.') ? after.slice(0, -1) : after;
+  // ℚ ∼ ℙ: two measures with the same null sets, neither drawn from the other
+  if (before.length === 1 && law.length === 1 && [before[0], law[0]].every((k) => /^[ℙℚ]$/.test(stem(k)?.text || ''))) return says('changesMeasure') ? 'is equivalent to' : 'tilde sign';
   // Y, Ψ &∼ N(μ, σ²): what is before it stands in the cell before
   if (!before.length && after.length && kids[i].isBehind && !says.hasOwnTilde && (isLaw(law) || isDensity(law) || (says.isOfChance && isNamedWithArguments(law)))) return 'is distributed as';
-  if (!before.length || !after.length) return before.length || kids[i].isBehind ? 'tilde sign' : 'tilde';
+  if (!before.length || !after.length) return before.length || after.length || kids[i].isBehind ? 'tilde sign' : 'tilde';
   if (isLaw(law) || isDensity(law)) return 'is distributed as';
   if ([...before, ...after].some((k) => isSign(k, '△▵▲∆'))) return 'is similar to';
+  // Z ∼ CE(Z) of a paper on choices
+  if (says('isIndifferent') && (areOfOneKind(before, after) || (before.length === 1 && isCapital(before[0]) && argumentsOf(law).has(plain(before[0]))))) return 'is indifferent to';
+  if (says('definesRatio') && !isOfObjects(before) && !isOfObjects(after)) return 'is asymptotically equal to';
+  // "the equivalence relation that F ∼ G if and only if"
+  if (/\bequivalence\s+relation\b[^.;]{0,30}$/i.test(near.trim().split(/\s+if\b/)[0]) && areOfOneKind(before, after)) return 'is equivalent to';
   // meaning.js left it open: the paper speaks of chance, and what follows may be a law
   const mayBeLaw = /or similar/.test(kids[i].said || '');
   if ((mayBeLaw || says.isOfChance) && !says.hasOwnTilde && isNamedWithArguments(law)) return 'is distributed as';
   if (mayBeLaw && !says.hasOwnTilde && !areTwoPoints(before, after) && !(law.length === 1 && isPureNumber(law[0])) && namesLaw(before, after)) return 'is distributed as';
   /** Whether the two sides bear that word: nobody draws from n^{−2}, and nothing scales as a number. */
-  const fits = (word) => (word === 'is distributed as' ? !isReckoned(after) && !areTwoPoints(before, after) : /^is (?:equivalent|conjugate) to$/.test(word) ? areOfOneKind(before, after) : word === 'scales as' ? !isOfObjects(before) && !isOfObjects(after) && !areTwoPoints(before, after) && !nameWithArguments(after) && kindOfValue(before, after) !== 'value' && after.some((k) => holds(k, (y) => y.type === 'mi')) : true);
+  const fits = (word) => (word === 'is distributed as' ? !isReckoned(after) && !areTwoPoints(before, after) : /^is (?:equivalent|conjugate) to$/.test(word) ? areOfOneKind(before, after) : word === 'is similar to' ? !isReckoned(after) : word === 'scales as' ? !isOfObjects(before) && !isOfObjects(after) && !areTwoPoints(before, after) && !nameWithArguments(after) && kindOfValue(before, after) !== 'value' && after.some((k) => holds(k, (y) => y.type === 'mi')) : true);
+  // G ∼ G_{n,p}
+  if (says('hasRandomGraphs') && !says.hasOwnTilde && before.length === 1 && law.length === 1 && isCapital(law[0]) && wordsIn(lowOf(law[0])).includes(',') && !lowOf(before[0])) return 'is distributed as';
   // X ∼ ℙ_θ; ℙ¹ and ℙ^n are spaces
   if (says.isOfChance && !says.hasOwnTilde && law.length === 1 && stem(law[0])?.text === 'ℙ' && (lowOf(law[0]) || !highOf(law[0]))) return 'is distributed as';
+  // set x ∼ π (or arg max): it is drawn, or the likeliest is taken
+  if (/\bor\s+(?:by\s+|the\s+)?arg\s?max\b/i.test(near)) return 'is distributed as';
   const meant = meantBy(near, says.isForeign);
   if (meant && fits(meant)) return meant;
   // a relation of the paper's own, by which it makes X/∼
@@ -314,7 +336,7 @@ function wordOfTilde(kids, i, says, near) {
   if (kind === 'scale' && !says('definesTilde') && says('scales') && fits('scales as')) return 'scales as';
   if (says('isAsymptoticallyEquivalent')) return 'is asymptotically equivalent to';
   if (says.agreed && says.agreed !== 'scales as' && fits(says.agreed)) return says.agreed;
-  if (says('isSimilar') && [...before, ...after].every((k) => isCapital(k) || k.type === 'mo')) return 'is similar to';
+  if (says('isSimilar') && [...before, ...after].every((k) => (isCapital(k) && /^(−1|[*∗⊤T]|)$/.test(wordsIn(highOf(k) || { type: 'mrow', kids: [] }).replace(/\s/g, ''))) || (k.type === 'mo' && !isSign(k, '(),…')))) return 'is similar to';
   return !mayBeLaw && says('isEquivalence') && areOfOneKind(before, after) ? 'is equivalent to' : 'tilde sign';
 }
 
@@ -367,7 +389,7 @@ function orderDefinedIn(texts) {
 const isOfSpaces = (part) => part.some((k) => /^[ℝℂℚℤℍ𝔽𝕂𝒪]$/u.test(stem(k)?.text || '') || (isCapital(k) && !!highOf(k)?.upper));
 /** |jm⟩, the 2⁺ of a nucleus and p with the index 1/2: states, which are coupled. */
 const isOfStates = (part) => part.some((k) => holds(k, (y) => y.text === '⟩') || (stem(k)?.type === 'mn' && /^[+−±]$/.test(highOf(k)?.text || '')) || (stem(k)?.type === 'mi' && /^[1-9]\d?\/2$/.test(wordsIn(lowOf(k)))));
-const isVector = (k) => (k?.type === 'mover' && k.accent && /^[→⃗\u20d7⟶]$/.test(k.script?.text || '')) || (/^m(sub|sup|subsup)$/.test(k?.type) ? isVector(k.base) : k?.type === 'mi' && /^[\u{1d41a}-\u{1d433}\u{1d482}-\u{1d49b}]$/u.test(k.text));
+const isVector = (k) => (k?.type === 'mover' && k.accent && /^[→⃗\u20d7⟶]$/.test(k.script?.text || '')) || (/^m(sub|sup|subsup)$/.test(k?.type) ? isVector(k.base) : k?.type === 'mi' && /^[\u{1d41a}-\u{1d433}\u{1d482}-\u{1d49b}\u{1d6c2}-\u{1d6da}\u{1d736}-\u{1d74e}]$/u.test(k.text));
 
 /** What the signs are called that have several uses; null: the word they have already is true. */
 function wordOfRare(sign, kids, i, says) {
@@ -444,8 +466,9 @@ function weigh(tree, says, near = '') {
   /** A ⪯ L I and ∇²f ⪰ 0 are of matrices, whatever is preferred elsewhere. */
   const isOfMatrices = (kids, i) => !!kids && sidesBeside(kids, i).some((part) => part.some((k) => k.text === '∇' || stem(k)?.text === '∇') || (/^[I𝐈𝑰𝟏]$/u.test(plain(part.at(-1) || {})) && part.length < 4) || (part.length === 1 && part[0].text === '0') || part.some((k) => highOf(k)?.mark === 'transpose' || /^[⊤⊺]$/.test(highOf(k)?.text || '') || (isCapital(k) && wordsIn(highOf(k)) === '−1'))) || (!!kids && says('hasMatrices') && [kids[i - 1], kids[i + 1]].every(isCapital));
   const curly = (sign, kids, i) => says.ofOrder(sign) || CURLY[sign][isOfMatrices(kids, i) ? 0 : says('ranks') ? 1 : says('isInOrder') ? 2 : says('prefers') ? 1 : says('orders') ? 2 : 0];
+  const isXor = () => /\bXOR|\bexclusive[- ]?or|\bbit-?wise\b|\bmod(?:ulo)?[- ]\s*(?:2|two)\b/i.test(near) || (says('xors') && !says('sumsSurely'));
   /** Whether ⊕ may be a direct sum: the paper speaks of such, or its words may and the signs beside it are capitals. */
-  const sums = (last, next) => ![last, next].some(isWordAlone) && (says('sumsSurely') || (says('sums') && !says('flips') && !says('joinsEnds') && [last, next].every((k) => isCapital(k) || k?.type !== 'mi')));
+  const sums = (last, next) => ![last, next].some(isWordAlone) && (says('sumsSurely') || (says('sums') && !says('flips') && !says('xors') && !says('joinsEnds') && [last, next].every((k) => isCapital(k) || k?.type !== 'mi')));
   /** f ∘ g, π ∘ σ₁: letters one gives to maps. */
   const isMap = (k) => /^[fghFGHT\p{Script=Greek}]$/u.test(plain(k));
   // a rule of inference has a ⊢ above and below its line
@@ -472,7 +495,9 @@ function weigh(tree, says, near = '') {
     kids.forEach((k, i) => {
       if (k.type !== 'mo') return;
       const sign = unstruck(k);
-      if (sign === '!' && i && (!k.said || k.said === 'factorial') && wordOfBang(kids, i, says, () => (isCounted ??= hasFactorial(tree))) !== 'factorial') tell(k, 'exclamation mark');
+      // f_{n!} for (f_n)_!
+      if (sign === '!' && i && isScript && says.hasShrieks && !k.said && i === kids.length - 1 && isLetterLike(kids[i - 1])) tell(k, 'lower shriek');
+      else if (sign === '!' && i && (!k.said || k.said === 'factorial') && wordOfBang(kids, i, says, () => (isCounted ??= hasFactorial(tree))) !== 'factorial') tell(k, 'exclamation mark');
       if (/^[≲≳]$/.test(sign) && !k.said && sidesBeside(kids, i)[1].some((y) => holds(y, isLetterLike)) && says('boundsUpToConstant')) tell(k, sign === '≲' ? 'is up to constants at most' : 'is up to constants at least');
       // T ≲ 5 K is about so much; of f ≲ g nobody knows
       else if (/^[≲≳]$/.test(sign) && !k.said && (i || k.isBehind) && kids[i + 1] && !sidesBeside(kids, i).some((part) => isAmount(part) && !isBound(part))) tell(k, sign === '≲' ? 'is less than or similar to' : 'is greater than or similar to');
@@ -486,15 +511,15 @@ function weigh(tree, says, near = '') {
       if (/^[⇒⟹]$/.test(sign) && !k.said && kids.length === 1 && /\b(?:denotes?|means?|marks?|signifies|represents?|indicates?|stands?\s+for)\b/i.test(near) && !IMPLIES.test(near)) tell(k, 'double arrow');
       if (sign === '∼' && !isStruck(k) && isInChain(kids, i)) { tell(k, says('isOrderOfMagnitude') ? 'is of the order of' : 'tilde sign'); return; }
       // a | ∼π: it relates nothing
-      if (sign === '∼' && /^is (?:distributed as|similar to|equivalent to)/.test(k.said || '') && relatesNothing(kids, i)) { tell(k, 'tilde'); return; }
+      if (sign === '∼' && /^is (?:distributed as|similar to|equivalent to)/.test(k.said || '') && relatesNothing(kids, i)) { tell(k, loneTilde(kids, i)); return; }
       // "is about 5" is said of numbers: not of 2^{−j}, nor where the paper defines a ∼ b
       if (sign === '∼' && k.said === 'is about' && i && (says('definesTilde') || isPowerOfLetters(next))) tell(k, wordOfTilde(kids, i, says, near));
-      else if (sign === '∼' && (!k.said || /or similar|^is similar to$/.test(k.said))) tell(k, kids.length === 1 || relatesNothing(kids, i) ? 'tilde' : wordOfTilde(kids, i, says, near));
+      else if (sign === '∼' && (!k.said || /or similar|^is similar to$/.test(k.said))) tell(k, kids.length === 1 || relatesNothing(kids, i) ? loneTilde(kids, i) : wordOfTilde(kids, i, says, near));
       // (X, ≽): the relation itself
       else if (CURLY[sign] && !k.said) tell(k, !next || isSign(next, ')],') || !last || isSign(last, '(,') ? curly(sign, kids, i).replace(/^is /, '') : curly(sign, kids, i));
       else if (sign === '⊩' && !k.said) tell(k, says('forces') ? 'forces' : /\bsupports?\b/i.test(near) ? 'supports' : /\bsatisf/i.test(near) ? 'satisfies' : 'barred turnstile');
-      else if (sign === '⊕' && !k.said && last && next && !sums(last, next) && !sidesBeside(kids, i).some(isOfSpaces)) tell(k, says('flips') && !says('sumsSurely') ? 'exclusive or' : 'circled plus');
-      else if (sign === '⊕' && k.said === 'circled plus' && says('flips') && !says('sumsSurely') && last && next) tell(k, 'exclusive or');
+      else if (sign === '⊕' && !k.said && last && next && !sums(last, next) && !sidesBeside(kids, i).some(isOfSpaces)) tell(k, isXor() ? 'exclusive or' : 'circled plus');
+      else if (sign === '⊕' && k.said === 'circled plus' && isXor() && last && next) tell(k, 'exclusive or');
       else if (sign === '∘' && !k.said && last && next && !says('composes') && !([last, next].every((k) => /^[fgh]$/.test(plain(k))) || (says('maps') && isMap(last) && isMap(next)) || (plain(last) === plain(next) && !says.joined.has(plain(last))) || [last, next].some((y) => /^[⋯…]$/.test(y.text || '')))) tell(k, 'circle sign');
       else if (sign === '⊗' && !k.said && last && next && !says('multipliesTensors') && !sidesBeside(kids, i).some((part) => isOfSpaces(part) || isOfStates(part))) tell(k, 'circled times');
       // x ⋆ y is not x^⋆ y, nor x ⊥ y what x^⊥ y is; two measures μ ⊥ ν are singular, and of vectors u ⊥ n one is not independent
@@ -510,7 +535,7 @@ function weigh(tree, says, near = '') {
       else if (sign === '⊢' && !k.said && !/^[ΓΔ𝛤𝛥]$/u.test(plain(stem(last) || {})) && !isDerived()) tell(k, 'turnstile');
       else if (sign === '×' && !k.said && (last?.text === '∇' || (isVector(last) && isVector(next)))) tell(k, 'cross');
       // in the limit beside it, x → 0; elsewhere nobody knows whether two things are near or alike
-      else if (sign === '≃' && (!k.said || k.said === 'is similar or equal to')) tell(k, APPROXIMATES.test(near) || sidesBeside(kids, i).every(isTensor) ? 'is approximately equal to' : LIMIT.test(near) || inRow().hasLimit || takesLimitBehind(kids, i, inRow().arrow) ? 'is asymptotically equal to' : sidesBeside(kids, i).some((part) => (part.some((k) => k.type === 'mn') || !!factorsOf(part)?.some(isConstant)) && !isOfSpaces(part)) || (says.nearsNumbers && !k.said) ? 'is approximately equal to' : 'tilde equals sign');
+      else if (sign === '≃' && (!k.said || k.said === 'is similar or equal to')) tell(k, APPROXIMATES.test(near) || sidesBeside(kids, i).every(isTensor) ? 'is approximately equal to' : LIMIT.test(near) || inRow().hasLimit || takesLimitBehind(kids, i, inRow().arrow) ? 'is asymptotically equal to' : sidesBeside(kids, i).some((part) => (part.some((k) => k.type === 'mn') || !!factorsOf(part)?.some(isConstant)) && !isOfSpaces(part)) || (says.nearsNumbers && !k.said) ? 'is approximately equal to' : 'similar-or-equal sign');
       // a step e ⇒ e′ and a type A ⇒ B: letters by themselves say nothing that implies
       else if (/^[⇒⟹]$/.test(sign) && !k.said && last && next && inRow().signs === 3 && [last, next].every((y) => isLetterLike(y) && !/^[pqrφϕψχPQ]$/.test(plain(y))) && !IMPLIES.test(near) && !says.implies && !says('isAboutLogic')) tell(k, 'double arrow');
     });

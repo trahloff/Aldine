@@ -1,0 +1,47 @@
+\documentclass{article}
+\usepackage{graphicx,hyperref}
+\title{A table on its side}
+\author{A. Writer}
+\begin{document}
+\maketitle
+The methods stand in Table~\ref{t}, and \cite{b12} is the best.
+\begin{table}[ht]
+\centering
+\rotatebox{270}{\begin{tabular}{ll}
+\hline
+Method & Kind \\
+\hline
+First way \cite{b11} & slow \\
+Second way \cite{b12}, \cite{b2} & fast \\
+Third way \cite{b7} & wide \\
+\hline
+\end{tabular}}
+\caption{The methods}\label{t}
+\end{table}
+\begin{table}[ht]
+\centering
+\rotatebox{90}{\begin{tabular}{ll}
+\hline
+Method & Kind \\
+\hline
+First way \cite{b11} & slow \\
+Second way \cite{b12} & fast \\
+\hline
+\end{tabular}}
+\caption{The methods from below}
+\end{table}
+\begin{thebibliography}{99}
+\bibitem{b1} A. One.
+\bibitem{b2} B. Two.
+\bibitem{b3} C. Three.
+\bibitem{b4} D. Four.
+\bibitem{b5} E. Five.
+\bibitem{b6} F. Six.
+\bibitem{b7} G. Seven.
+\bibitem{b8} H. Eight.
+\bibitem{b9} I. Nine.
+\bibitem{b10} J. Ten.
+\bibitem{b11} K. Eleven.
+\bibitem{b12} L. Twelve.
+\end{thebibliography}
+\end{document}

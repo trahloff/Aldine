@@ -1,17 +1,17 @@
 H1: 1 Mills
-P: The call1 1 Only in the river branch. turns the wheel, by way of QSVT 1 and LCU, and this solver 1, too. A mil
-  Reference
-  Note: 1 Only in the river branch.
-    Lbl: 1
-    P: Only in the river branch.
+P: The call1 turns the wheel, by way of QSVT 1 and LCU, and this solver 1, too. A mill2 has 3 wheels, and the cal
   Reference
   Reference
   Reference
-  Note: 2 Of stone.
-    Lbl: 2
-    P: Of stone.
+  Reference
   Reference
   Formula alt=superscript 2
+Note: 1 Only in the river branch.
+  Lbl: 1
+  P: Only in the river branch.
+Note: 2 Of stone.
+  Lbl: 2
+  P: Of stone.
 P: The scopes are Auth_Scopes = Req_Scopes ∩ Policy.Allowed in Ctx, with App_ID and PayloadTier, and AuthScopes o
   Formula alt=Auth underscore Scopes equals Req underscore Scopes intersection Policy period Allowed
   Formula alt=capital C t x

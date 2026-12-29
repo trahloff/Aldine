@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AccessibleReport, OpenFigure } from '../../api';
-import { figureName, knownLines, openLines, pagesText, verdict } from '../report';
+import type { AccessibleReport, FigureGroup, OpenFigure } from '../../api';
+import { askedFor, figureName, groupKey, knownLines, openLines, pagesText, verdict } from '../report';
 import { graphicFile } from '../files';
 
 const report = (r: Partial<AccessibleReport> = {}): AccessibleReport => ({
@@ -28,6 +28,16 @@ describe('what the accessible PDF dialog says', () => {
     const r = report({ figures: [figure(), figure()], untagged: [{ page: 9, text: 'words' }] });
     expect(verdict(r, true, 2, 0).text).toBe('You can download the PDF, but it is not ready yet: 2 figures have no description and 1 other thing needs a look.');
     expect(verdict(r, true, 1, 1).text).toBe('1 figure is done in the source. 1 figure has no description yet. Make the PDF again to put it in.');
+  });
+  it('asks once about a figure with several pictures, or once for each', () => {
+    const group: FigureGroup = { group: 1, file: 'main.tex', line: 4, page: 2, label: 'Figure 2', caption: 'Both', parts: 3, source: '\\begin{figure}', twin: { nth: 2, of: 5 } };
+    const r = report({ groups: [group], figures: [figure(), figure({ label: 'Figure 2', part: 1, parts: 3, group: 1 }), figure({ label: 'Figure 2', part: 3, parts: 3, group: 1 }), figure({ label: 'Figure 3' })] });
+    const asked = askedFor(r);
+    expect(asked.map((a) => figureName(a.figure))).toEqual(['Figure 1', 'Figure 2, 2 pictures', 'Figure 3']);
+    expect(asked[1].figure).toMatchObject({ line: 4, nth: 0, kind: 'other', graphic: null, source: '\\begin{figure}', twin: { nth: 2, of: 5 }, caption: 'Both' });
+    expect(asked[1].pictures).toHaveLength(2);
+    expect(askedFor(r, [groupKey(group)])).toHaveLength(4);
+    expect(askedFor(report({ groups: [{ ...group, source: null }], figures: r.figures })), 'its line is unknown').toHaveLength(4);
   });
   it('gives no PDF whose pages changed', () => {
     expect(verdict(report({ pages: { total: 9, equal: 7, standIn: [], different: [3, 4] } }), false, 0, 0)).toEqual({ state: 'none', text: 'There is no accessible PDF of this paper yet: pages 3 and 4 would not look like your usual PDF. The fault is in Aldine, not in your source.' });

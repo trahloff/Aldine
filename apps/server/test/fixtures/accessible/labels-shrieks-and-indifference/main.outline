@@ -1,0 +1,20 @@
+H1: Labels above
+P: A. Miller
+H2: 1 Choices
+P: Losses are random variables with a distribution. Indifference is defined by Z1 ∼ Z2, whenever neither is prefe
+  Formula alt=capital Z sub 1 is indifferent to capital Z sub 2
+  Formula alt=capital Z is indifferent to CE open paren capital Z close paren
+  Formula alt=capital X is distributed as capital N open paren 0 comma 1 close paren
+H2: 2 Teachers
+P: The data of the teacher are DT with the weight λT and the time T. The loss is zyz yu ω ω xx ∑︂ (j,T j)∈DT |P(j
+  Formula alt=script capital D sub capital T
+  Formula alt=lambda sub capital T
+  Formula alt=capital T
+  Formula alt=the sum over open paren bold z sub j comma bold y sub j superscript capital T close paren in script capital D sub capital T of vertical bar capital P open paren bold z sub j close paren minus bold y sub j superscript capital T vertical bar squared comma, minus bold u cross bold omega plus nabla cross bold omega comma, bold x sub j transpose bold x sub j.
+H2: 3 Categories
+P: The oriental ∆n is no simplex ∆n, and ∼= π0(∆n) ∆n. We write fn! = (fn)! for the left adjoint, and (Catu)◦ for
+  Formula alt=blackboard capital delta superscript n
+  Formula alt=capital delta superscript n
+  Formula alt=pi sub 0 open paren blackboard capital delta superscript n close paren is isomorphic to capital delta superscript n
+  Formula alt=f sub n lower shriek end sub equals open paren f sub n close paren lower shriek
+  Formula alt=open paren Cat superscript u close paren circle

@@ -10,7 +10,7 @@ P: Die Hecke wächst an der Mauer, und ihre Höhe ist x2 + y3 = zn mit einer Zah
   Formula alt=a Index i j Ende Index
   Formula alt=die Summe von i gleich 1 bis n von a Index i kleiner oder gleich dem Integral von 0 bis unendlich von f Klammer auf t Klammer zu d t gleich Bruch a plus b durch c Ende Bruch,
   Formula alt=f Klammer auf x Klammer zu gleich 2 Fälle; Fall 1: 1, falls x größer als 0; Fall 2: minus 1 durch 2, sonst; Ende Fälle
-  Formula alt=Ausdruck n plus 1 über k Ende Ausdruck
+  Formula alt=Ausdruck n plus 1 Ende Ausdruck über k
   Formula alt=n Index hat
 H2: 2 Der Brunnen
 P: Das Wasser im Brunnen steigt nicht über den Rand, denn es gilt lim n→∞ xn = max x∈Rn log∥x∥ − 1,5, und der Bru

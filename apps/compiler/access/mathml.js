@@ -6,7 +6,7 @@
  * superscript times" without one. A leading underscore in an intent stands
  * for words to be spoken as they are.
  */
-const { isBeforeSum, isRule, areErrors, isEntryOfInverse, countOf, isAdded, holdsMore, delimited, isBinomial, binomialWords, isBrokenLine, isClosedBinomial, isFactor, goesOn, isZeroOne, barOf, isLongCount, speech, wordOf, wordInFace, upperIndex, isMisnamed, isVariant, isAlwaysBold, isOpen, isOrdinal } = require('./speech.js');
+const { isSumIn, isDividedOut, isPrimedSum: isPrimed, isBeforeSum, isRule, areErrors, isEntryOfInverse, countOf, isAdded, holdsMore, delimited, isBinomial, binomialWords, isBrokenLine, isClosedBinomial, isFactor, goesOn, isZeroOne, barOf, isLongCount, speech, wordOf, wordInFace, upperIndex, isMisnamed, isVariant, isAlwaysBold, isOpen, isOrdinal } = require('./speech.js');
 const { takesPowers, unitOverPoint, ELEMENTS } = require('./meaning.js');
 const { DEEPEST, kept } = require('./brackets.js');
 
@@ -268,7 +268,7 @@ function readAs(type, attributes, parts, reads) {
 }
 
 /** A binomial with a script: MathCAT gives the power of "n choose k to the 5" to the k, and reads one with an index as a fraction. */
-const intentOfBinomial = (x) => { const [open, choose, close] = binomialWords(x).map((w) => `_${w.replaceAll(' ', '-')}`); return isClosedBinomial(x) ? `_(${open},$n,${choose},$k,${close})` : `_($n,${choose},$k)`; };
+const intentOfBinomial = (x) => { const [open, choose, close] = binomialWords(x).map((w) => `_${w.replaceAll(' ', '-')}`); const [n, k] = [['$n', 'top'], ['$k', 'bottom']].map(([arg, part]) => (isSumIn(x.kids[1][part]) ? `_quantity,${arg},_end-quantity` : arg)); return isClosedBinomial(x) ? `_(${open},${n},${choose},${k},${close})` : `_(${n},${choose},${k})`; };
 const raised = ({ kids, chooses, isRaised, kids: [open, { top, bottom }, close] }) => `<mrow intent="${intentOfBinomial({ kids, chooses, isRaised })}">${element(open)}<mfrac linethickness="0">${mark(element(delimited(top)), 'arg="n"')}${mark(element(delimited(bottom)), 'arg="k"')}</mfrac>${element(close)}</mrow>`;
 const isNothing = (x) => !x || (x.type === 'mrow' && !x.kids.length);
 /** The words of stars and daggers above, as the marks of significance: ∗∗∗. */
@@ -312,8 +312,8 @@ function withCounts(x, each) {
   return `<msubsup intent="_($b,_for,${each.map((_, i) => `$v${i},_from,$s${i},_to,$h${i}`).join(',_and,')},_end-range)">${mark(heard(x.base), 'arg="b"')}${low}${high}</msubsup>`;
 }
 
-/** ∑′ over a, of whose prime MathCAT makes what the sum goes up to. */
-const isPrimedSum = (x) => /^m(subsup|underover)$/.test(x.type) && /^[∑∏]$/.test(x.base?.text || '') && !!x.low && /^[′″]$/.test(x.high?.text || '');
+/** ∑′ over a, max* over v and the upper integral ∫_X^∗, of whose prime and star MathCAT makes what they go up to. */
+const isPrimedSum = (x) => /^m(subsup|underover)$/.test(x.type) && !!x.low && ((isPrimed(x) && (/^[∑∏]$/.test(x.base.text || '') || /^(max|min|sup|inf)$/.test(x.base.text || ''))) || (/^[∑∏∫∬∮]$/.test(x.base?.text || '') && /^[*∗⋆•∙]$/.test(x.high?.text || '')));
 
 /** Something with a script that MathCAT takes for something else, with its words, or null. */
 function scripted(x) {
@@ -327,9 +327,10 @@ function scripted(x) {
     const end = (y, words) => (isLeaf(y) ? [] : [words]);
     return readAs('msubsup', '', parts, bar === 'at' ? ['b', 'evaluated at', 'l', 'and', 'h'] : bar === 'on' ? ['b', 'sub', 'l', ...end(x.low, 'end sub'), 'superscript', 'h', ...end(x.high, 'end superscript')] : ['b', ENDS[x.high.text] || 'to the', ...(ENDS[x.high.text] ? [] : ['h']), 'at', 'l']);
   }
-  if (isPrimedSum(x)) return readAs(x.type, '', { b: heard(x.base), l: heard(x.low), h: heard(x.high) }, ['the', 'b', 'h', 'over', 'l', 'of']);
+  if (isPrimedSum(x)) return readAs(x.type, '', { b: heard(x.base), l: heard(x.low), h: heard(x.high) }, ['the', 'b', ...(/^[′″]$/.test(x.high.text) || x.base.type === 'mi' ? [] : ['superscript']), 'h', 'over', 'l', 'of']);
   if (isEntryOfInverse(x)) return readAs('msubsup', '', { b: heard(x.base), l: heard(x.low), h: heard(x.high) }, ['b', 'to the', 'h', 'sub', 'l', 'end sub']);
   const count = countOf(x);
+  if (count?.within) return `<msubsup intent="_($b,_for,$l,_and,$h,_end-range)">${mark(heard(x.base), 'arg="b"')}${mark(heard(x.low), 'arg="l"')}${mark(heard(x.high), 'arg="h"')}</msubsup>`;
   return count?.each ? withCounts(x, count.each) : count ? withCount(x, count) : withWords(x);
 }
 
@@ -622,6 +623,7 @@ function plainElement(x) {
     // behind a slash MathCAT would leave µm as it is
     : type === 'mi' && x.upright && /^µ\p{L}/u.test(x.text) ? ' intent=":unit"' : '';
   if (isBinomial(x) && (isClosedBinomial(x) || x.chooses)) return raised(x);
+  if (isDividedOut(x)) return readAs('mrow', '', { s: element(x.kids[0]), q: element(x.kids[1]) }, ['slash', 'quantity', 'q', 'end quantity']);
   if (type === 'msup' && barred(x.base) && !scripted(x)) return `<msup>${barred(x.base)}${element(x.script)}</msup>`;
   if (/^msu(b|p|bsup)$/.test(type) && isBinomial(x.base)) return `<${type}>${raised({ ...x.base, isRaised: true })}${[x.low, x.high, x.script].filter(Boolean).map(element).join('')}</${type}>`;
   switch (type) {

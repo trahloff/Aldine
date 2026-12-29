@@ -1,5 +1,6 @@
 H1 Words Around
 P Ada Example
+Figure Figure 1: boxed text
 P A box
 Caption Figure 1: Beside.
 P The words go around the picture, line by line, and they go on for as long as it takes to have some lines beside it, and then a few more of them until the picture is over.

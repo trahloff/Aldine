@@ -1,0 +1,24 @@
+H1: Mills and their owners
+P: Anna Writer 1,2∗
+P: Berta Miller 1 ∗
+  Reference
+P: Carl Baker 1
+P: Dora Weaver 2
+P: 1 School of Mills 2 University of Bread
+P: November 14, 2023
+Note: ∗ These authors contributed equally.
+  Lbl: ∗
+  P: These authors contributed equally.
+H2: 1 The first mill
+P: The first mill is shown on a page1 and the second on another2. The first page is asked for often. 1
+  Reference
+    Link: 1
+  Reference
+    Link: 2
+  Reference
+Note: 1 It is kept in the archive.
+  Lbl: 1
+  P: It is kept in the archive.
+Note: 2 It is lost.
+  Lbl: 2
+  P: It is lost.

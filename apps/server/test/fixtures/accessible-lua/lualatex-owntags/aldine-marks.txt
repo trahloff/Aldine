@@ -1,0 +1,249 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/documentmetadata-support.ltx
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/pdfmanagement/pdfmanagement-init.sty
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/tagpdf/tagpdf-base.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/pdfmanagement/pdfmanagement.ltx
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-latest.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/tagpdf/tagpdf.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/tagpdf/tagpdf-mc-code-lua.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-names.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-new-or-2.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-footnotes.ltx
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-block.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-enumitem.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-context.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-kernel-changes.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-sec.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-sec-template.sty
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-toc.sty
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-minipage.sty
+N 21 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-graphic.sty
+N 22 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-float.sty
+N 23 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-bib.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-text.sty
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-marginpar.sty
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-title.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-table.sty
+N 28 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/array.sty
+N 29 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-math.sty
+N 30 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-math.ltx
+N 31 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-mathpkg.ltx
+N 32 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-mathintent.ltx
+N 33 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-firstaid.sty
+N 34 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-testphase-tikz.sty
+N 35 /usr/local/texlive/2026/texmf-dist/tex/latex/pdfmanagement/pdfmanagement-firstaid.sty
+N 36 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 37 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 38 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 39 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 40 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 41 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 42 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 43 /usr/local/texlive/2026/texmf-dist/tex/latex/latex-lab/latex-lab-amsmath.ltx
+E 1 V 0 1 7 16 0 document
+E 2 Y 0 1 8 0 0 H2
+E 3 P 0 1 8 0 1 
+E 4 p 0 1 8 0 1 
+E 5 y 0 1 8 0 0 
+E 6 P 0 1 9 0 1 
+E 7 M 0 1 9 0 2 
+F 21 cmmi10
+U 21 97 a
+F 18 cmr10
+U 18 50 2
+U 18 43 +
+U 21 98 b
+U 18 61 =
+U 21 99 c
+T 7 [{"t":"ord","s":0,"n":{"c":97,"f":21,"k":1},"u":{"c":50,"f":18,"k":0},"b":null},{"t":"bin","s":0,"n":{"c":43,"f":18,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":98,"f":21,"k":1},"u":{"c":50,"f":18,"k":0},"b":null},{"t":"rel","s":0,"n":{"c":61,"f":18,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":99,"f":21,"k":1},"u":{"c":50,"f":18,"k":0},"b":null}]
+E 8 m 0 1 9 0 1 
+E 9 Y 0 1 10 0 1 H3
+E 10 p 0 1 10 0 1 
+E 11 P 0 1 10 0 1 
+E 12 p 0 1 10 0 1 
+E 13 y 0 1 10 0 0 
+E 14 V 0 1 11 15 0 itemize
+E 15 X 0 1 12 0 0 I
+E 16 P 0 1 12 0 1 
+E 17 X 0 1 13 0 1 I
+E 18 p 0 1 13 0 1 
+E 19 P 0 1 13 0 1 
+E 20 p 0 1 14 0 1 
+E 21 v 0 1 14 0 0 
+E 22 Y 0 1 15 0 0 H5
+E 23 y 0 1 15 0 0 
+E 24 P 0 1 15 0 1 
+E 25 V 0 1 16 16 1 equation
+E 26 D 0 1 16 0 1 
+E 27 Q 0 1 16 0 2 
+E 28 M 0 1 16 0 2 
+F 15 LMRoman10-Regular
+U 15 40 (
+U 15 49 1
+U 15 41 )
+T 28 [{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"c":40,"f":15},{"c":49,"f":15},{"t":"kern","w":0},{"c":41,"f":15}]}]},"u":null,"b":null}]
+U 21 69 E
+U 21 109 m
+T 26 [{"t":"open","s":0,"n":{"m":[]},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":69,"f":21,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":18,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":109,"f":21,"k":1},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":99,"f":21,"k":1},"u":null,"b":null}]
+E 29 m 0 1 16 0 1 
+E 30 d 0 1 16 0 1 
+E 31 v 0 1 16 0 0 
+E 32 O 0 1 17 0 1 
+B 1
+F 17 LMRoman12-Bold
+U 17 49 1
+l -1
+g 2 17 49 82 0
+s 2 0
+U 17 76 L
+g 3 17 76 71 0
+U 17 111 o
+g 3 17 111 81 0
+U 17 97 a
+g 3 17 97 28 0
+U 17 100 d
+g 3 17 100 47 0
+U 17 115 s
+g 3 17 115 98 0
+s 4 0
+s 3
+U 15 68 D
+g 6 15 68 46 0
+U 15 114 r
+g 6 15 114 96 0
+U 15 121 y
+g 6 15 121 118 0
+s 6 1
+U 15 104 h
+g 6 15 104 63 0
+U 15 97 a
+g 6 15 97 28 0
+g 6 15 121 118 0
+s 6 1
+U 15 108 l
+g 6 15 108 72 0
+g 6 15 97 28 0
+U 15 115 s
+g 6 15 115 98 0
+U 15 116 t
+g 6 15 116 105 0
+g 6 15 115 98 0
+U 15 44 ,
+g 6 15 44 45 0
+s 6 1
+g 6 15 97 28 0
+g 6 15 115 98 0
+s 6 1
+g 7 21 97 97 0
+F 19 cmr7
+U 19 50 2
+g 7 19 50 50 0
+s 7 0
+g 7 18 43 43 0
+s 7 0
+g 7 21 98 98 0
+g 7 19 50 50 0
+s 7 0
+g 7 18 61 61 0
+s 7 0
+g 7 21 99 99 0
+g 7 19 50 50 0
+s 8 1
+g 8 15 115 98 0
+g 8 15 104 63 0
+U 15 111 o
+g 8 15 111 81 0
+U 15 119 w
+g 8 15 119 114 0
+g 8 15 115 98 0
+U 15 46 .
+g 8 15 46 88 0
+s 10 0
+s 8
+F 31 LMRoman12-Bold
+U 31 83 S
+g 11 31 83 97 0
+U 31 116 t
+g 11 31 116 105 0
+U 31 114 r
+g 11 31 114 96 0
+U 31 97 a
+g 11 31 97 28 0
+U 31 119 w
+g 11 31 119 114 0
+s 12 0
+s 11
+s 15 0
+U 15 8226 •
+g 15 15 8226 199 0
+s 15 0
+U 15 79 O
+g 16 15 79 80 0
+U 15 110 n
+g 16 15 110 77 0
+U 15 101 e
+g 16 15 101 50 0
+s 16 1
+U 15 99 c
+g 16 15 99 43 0
+g 16 15 97 28 0
+g 16 15 114 96 0
+g 16 15 116 105 0
+s 18 0
+s 16
+s 18 0
+g 18 15 8226 199 0
+s 18 0
+U 15 84 T
+g 19 15 84 104 0
+g 19 15 119 114 0
+g 19 15 111 81 0
+s 19 1
+g 19 15 99 43 0
+g 19 15 97 28 0
+g 19 15 114 96 0
+g 19 15 116 105 0
+g 19 15 115 98 0
+s 20 0
+s 19
+F 32 LMRoman10-Bold
+U 32 82 R
+g 24 32 82 95 0
+U 32 117 u
+g 24 32 117 109 0
+U 32 110 n
+g 24 32 110 77 0
+s 24 1
+U 32 105 i
+g 24 32 105 66 0
+g 24 32 110 77 0
+U 32 46 .
+g 24 32 46 88 0
+s 24 0
+U 15 65 A
+g 24 15 65 27 0
+s 24 1
+g 24 15 119 114 0
+g 24 15 111 81 0
+g 24 15 114 96 0
+U 15 100 d
+g 24 15 100 47 0
+g 24 15 46 88 0
+s 25 0
+s 24
+g 26 21 69 69 0
+s 26 0
+g 26 18 61 61 0
+s 26 0
+g 26 21 109 109 0
+g 26 21 99 99 0
+g 28 15 40 85 0
+g 28 15 49 82 0
+g 28 15 41 86 0
+s 32 0
+g 32 15 49 82 0
+s 32 0
+E 33 o 0 1 17 0 1 
+Z

@@ -1,0 +1,14 @@
+\begin{filecontents*}[overwrite]{cart.py}
+def turn(cart):
+    return cart + 1
+\end{filecontents*}
+\documentclass{article}
+\usepackage{listings}
+% A file the paper writes itself stands beside the PDF, not beside the paper:
+% LuaTeX names it by its whole path, and it was no code
+\begin{document}
+\section{Loads}
+Dry hay lasts.
+\lstinputlisting[language=Python,basicstyle=\ttfamily,columns=fullflexible]{cart.py}
+Then a cart comes.
+\end{document}

@@ -1,0 +1,51 @@
+\documentclass{article}
+\usepackage{booktabs}
+\title{Heads and values between lines}
+\author{A. Writer}
+\begin{document}
+\maketitle
+\begin{table}[ht]
+\caption{Two models in one table}
+\begin{tabular}{lccc}
+\toprule
+Early model & $\log B$ & $\log \Gamma$ & $\chi^2$/dof \\
+\hline
+Round & 2.79 & 2.10 & 43.5/15 \\
+\hline
+\hline
+Later model & $\theta_0$ & $f$ & $\chi^2$/dof \\
+\hline
+Hat & 0.015 & -- & 21.7/11 \\
+Wing & -- & 0.38 & 23.3/9 \\
+Core & 0.014 & 0.31 & 85.4/9 \\
+\hline
+\end{tabular}
+\end{table}
+\begin{table}[ht]
+\caption{A row of values above the names}
+\begin{tabular}{l|cc|cc}
+\toprule
+& \multicolumn{2}{c|}{\textbf{North mill}} & \multicolumn{2}{c}{\textbf{South mill}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+Share without wind & \multicolumn{2}{c|}{41.42\%} & \multicolumn{2}{c}{63.20\%} \\
+\midrule
+Way & Share & Loss & Share & Loss \\
+\midrule
+Slow & 34.14\% & 0.53\% & 60.17\% & 3.16\% \\
+Fast & 35.72\% & 2.21\% & 60.59\% & 6.22\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[ht]
+\caption{Numbers that name columns}
+\begin{tabular}{l|cc|cc}
+\toprule
+Sails & \multicolumn{2}{c|}{2} & \multicolumn{2}{c}{3} \\
+Stones & 3 & 5 & 3 & 5 \\
+\midrule
+Slow & 34.14 & 0.53 & 60.17 & 3.16 \\
+Fast & 35.72 & 2.21 & 60.59 & 6.22 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

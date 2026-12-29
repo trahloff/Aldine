@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage[super]{natbib}
+\usepackage{threeparttable}
+\begin{document}
+\section{Loads}
+Dry carts weigh 5 kg\cite{moor}, and the wet ones
+are at 7 kg\cite{field}
+in the yard. It is 3 m\textsuperscript{2} large.
+\begin{table}[h]
+\begin{threeparttable}\begin{tabular}{lr}
+Dry & 45 kg\tnote{1}\\
+Wet & 50 kg\end{tabular}
+\begin{tablenotes}\item[1] As \cite{moor} has it.\end{tablenotes}\end{threeparttable}
+\end{table}
+\begin{thebibliography}{2}
+\bibitem[Moor(2001)]{moor} B. Moor, Dry hay (2001).
+\bibitem[Field(2002)]{field} N. Field, Wet hay (2002).
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,392 @@
+H1: Mills by the road
+P: Draft version November 14, 2023
+P: Typeset using LATEX default style in AASTeX7.0.1
+  Formula alt=capital A
+P: A. Writer 1
+P: 1 School of Mills, Example Town
+H2: ABSTRACT
+P: Mills stand by the road, and this is a list of all that is known of them.
+P: Keywords: Wind (2306) — Flour (1855) — Sails (1761)
+  Link: Wind (2306)
+  Link: Flour (1855)
+  Link: Sails (1761)
+H2: 1. INTRODUCTION
+P: The pictures are kept on a page2. The sizes stand in Table 1.
+  Reference
+    Link: 2
+  Link: 1
+Note: 2 https://example-mills.example.org/mills/_build/html/old_mill.html
+  Lbl: 2
+  P: https://example-mills.example.org/mills/_build/html/old_mill.html
+    Link: https://example-mills.example.org/mills/_build/html/old_mill.html
+H2: 2. SIZES
+P: Each size is measured in the morning.
+Sect
+  Caption: Table 1. What is known of each mill.
+  Table
+    TR
+      TH: Mill
+      TH: Parameter
+      TH: Description
+    TR
+      TH: Wheel
+      TD: stone_size_m
+      TD: Size of a stone in meters.
+    TR
+      TH: Mill 1
+      TD: size_1
+      TD: The size of the mill with number 1, in meters.
+    TR
+      TH: Mill 2
+      TD: size_2
+      TD: The size of the mill with number 2, in meters.
+    TR
+      TH: Mill 3
+      TD: size_3
+      TD: The size of the mill with number 3, in meters.
+    TR
+      TH: Mill 4
+      TD: size_4
+      TD: The size of the mill with number 4, in meters.
+    TR
+      TH: Mill 5
+      TD: size_5
+      TD: The size of the mill with number 5, in meters.
+    TR
+      TH: Mill 6
+      TD: size_6
+      TD: The size of the mill with number 6, in meters.
+    TR
+      TH: Mill 7
+      TD: size_7
+      TD: The size of the mill with number 7, in meters.
+    TR
+      TH: Mill 8
+      TD: size_8
+      TD: The size of the mill with number 8, in meters.
+    TR
+      TH: Mill 9
+      TD: size_9
+      TD: The size of the mill with number 9, in meters.
+    TR
+      TH: Mill 10
+      TD: size_10
+      TD: The size of the mill with number 10, in meters.
+    TR
+      TH: Mill 11
+      TD: size_11
+      TD: The size of the mill with number 11, in meters.
+    TR
+      TH: Mill 12
+      TD: size_12
+      TD: The size of the mill with number 12, in meters.
+    TR
+      TH: Mill 13
+      TD: size_13
+      TD: The size of the mill with number 13, in meters.
+    TR
+      TH: Mill 14
+      TD: size_14
+      TD: The size of the mill with number 14, in meters.
+    TR
+      TH: Mill 15
+      TD: size_15
+      TD: The size of the mill with number 15, in meters.
+    TR
+      TH: Mill 16
+      TD: size_16
+      TD: The size of the mill with number 16, in meters.
+    TR
+      TH: Mill 17
+      TD: size_17
+      TD: The size of the mill with number 17, in meters.
+    TR
+      TH: Mill 18
+      TD: size_18
+      TD: The size of the mill with number 18, in meters.
+    TR
+      TH: Mill 19
+      TD: size_19
+      TD: The size of the mill with number 19, in meters.
+    TR
+      TH: Mill 20
+      TD: size_20
+      TD: The size of the mill with number 20, in meters.
+    TR
+      TH: Mill 21
+      TD: size_21
+      TD: The size of the mill with number 21, in meters.
+    TR
+      TH: Mill 22
+      TD: size_22
+      TD: The size of the mill with number 22, in meters.
+    TR
+      TH: Mill 23
+      TD: size_23
+      TD: The size of the mill with number 23, in meters.
+    TR
+      TH: Mill 24
+      TD: size_24
+      TD: The size of the mill with number 24, in meters.
+    TR
+      TH: Mill 25
+      TD: size_25
+      TD: The size of the mill with number 25, in meters.
+    TR
+      TH: Mill 26
+      TD: size_26
+      TD: The size of the mill with number 26, in meters.
+    TR
+      TH: Mill 27
+      TD: size_27
+      TD: The size of the mill with number 27, in meters.
+    TR
+      TH: Mill 28
+      TD: size_28
+      TD: The size of the mill with number 28, in meters.
+    TR
+      TH: Mill 29
+      TD: size_29
+      TD: The size of the mill with number 29, in meters.
+    TR
+      TH: Mill 30
+      TD: size_30
+      TD: The size of the mill with number 30, in meters.
+    TR
+      TH: Mill 31
+      TD: size_31
+      TD: The size of the mill with number 31, in meters.
+    TR
+      TH: Mill 32
+      TD: size_32
+      TD: The size of the mill with number 32, in meters.
+    TR
+      TH: Mill 33
+      TD: size_33
+      TD: The size of the mill with number 33, in meters.
+    TR
+      TH: Mill 34
+      TD: size_34
+      TD: The size of the mill with number 34, in meters.
+    TR
+      TH: Mill 35
+      TD: size_35
+      TD: The size of the mill with number 35, in meters.
+    TR
+      TH: Mill 36
+      TD: size_36
+      TD: The size of the mill with number 36, in meters.
+    TR
+      TH: Mill 37
+      TD: size_37
+      TD: The size of the mill with number 37, in meters.
+    TR
+      TH: Mill 38
+      TD: size_38
+      TD: The size of the mill with number 38, in meters.
+    TR
+      TH: Mill 39
+      TD: size_39
+      TD: The size of the mill with number 39, in meters.
+    TR
+      TH: Mill 40
+      TD: size_40
+      TD: The size of the mill with number 40, in meters.
+    TR
+      TH: Mill 41
+      TD: size_41
+      TD: The size of the mill with number 41, in meters.
+    TR
+      TH: Mill 42
+      TD: size_42
+      TD: The size of the mill with number 42, in meters.
+    TR
+      TH: Mill 43
+      TD: size_43
+      TD: The size of the mill with number 43, in meters.
+    TR
+      TH: Mill 44
+      TD: size_44
+      TD: The size of the mill with number 44, in meters.
+    TR
+      TH: Mill 45
+      TD: size_45
+      TD: The size of the mill with number 45, in meters.
+    TR
+      TH: Mill 46
+      TD: size_46
+      TD: The size of the mill with number 46, in meters.
+    TR
+      TH: Mill 47
+      TD: size_47
+      TD: The size of the mill with number 47, in meters.
+    TR
+      TH: Mill 48
+      TD: size_48
+      TD: The size of the mill with number 48, in meters.
+    TR
+      TH: Mill 49
+      TD: size_49
+      TD: The size of the mill with number 49, in meters.
+    TR
+      TH: Mill 50
+      TD: size_50
+      TD: The size of the mill with number 50, in meters.
+    TR
+      TH: Mill 51
+      TD: size_51
+      TD: The size of the mill with number 51, in meters.
+    TR
+      TH: Mill 52
+      TD: size_52
+      TD: The size of the mill with number 52, in meters.
+    TR
+      TH: Mill 53
+      TD: size_53
+      TD: The size of the mill with number 53, in meters.
+    TR
+      TH: Mill 54
+      TD: size_54
+      TD: The size of the mill with number 54, in meters.
+    TR
+      TH: Mill 55
+      TD: size_55
+      TD: The size of the mill with number 55, in meters.
+    TR
+      TH: Mill 56
+      TD: size_56
+      TD: The size of the mill with number 56, in meters.
+    TR
+      TH: Mill 57
+      TD: size_57
+      TD: The size of the mill with number 57, in meters.
+    TR
+      TH: Mill 58
+      TD: size_58
+      TD: The size of the mill with number 58, in meters.
+    TR
+      TH: Mill 59
+      TD: size_59
+      TD: The size of the mill with number 59, in meters.
+    TR
+      TH: Mill 60
+      TD: size_60
+      TD: The size of the mill with number 60, in meters.
+    TR
+      TH: Mill 61
+      TD: size_61
+      TD: The size of the mill with number 61, in meters.
+    TR
+      TH: Mill 62
+      TD: size_62
+      TD: The size of the mill with number 62, in meters.
+    TR
+      TH: Mill 63
+      TD: size_63
+      TD: The size of the mill with number 63, in meters.
+    TR
+      TH: Mill 64
+      TD: size_64
+      TD: The size of the mill with number 64, in meters.
+    TR
+      TH: Mill 65
+      TD: size_65
+      TD: The size of the mill with number 65, in meters.
+    TR
+      TH: Mill 66
+      TD: size_66
+      TD: The size of the mill with number 66, in meters.
+    TR
+      TH: Mill 67
+      TD: size_67
+      TD: The size of the mill with number 67, in meters.
+    TR
+      TH: Mill 68
+      TD: size_68
+      TD: The size of the mill with number 68, in meters.
+    TR
+      TH: Mill 69
+      TD: size_69
+      TD: The size of the mill with number 69, in meters.
+    TR
+      TH: Mill 70
+      TD: size_70
+      TD: The size of the mill with number 70, in meters.
+    TR
+      TH: Mill 71
+      TD: size_71
+      TD: The size of the mill with number 71, in meters.
+    TR
+      TH: Mill 72
+      TD: size_72
+      TD: The size of the mill with number 72, in meters.
+    TR
+      TH: Mill 73
+      TD: size_73
+      TD: The size of the mill with number 73, in meters.
+    TR
+      TH: Mill 74
+      TD: size_74
+      TD: The size of the mill with number 74, in meters.
+    TR
+      TH: Mill 75
+      TD: size_75
+      TD: The size of the mill with number 75, in meters.
+    TR
+      TH: Mill 76
+      TD: size_76
+      TD: The size of the mill with number 76, in meters.
+    TR
+      TH: Mill 77
+      TD: size_77
+      TD: The size of the mill with number 77, in meters.
+    TR
+      TH: Mill 78
+      TD: size_78
+      TD: The size of the mill with number 78, in meters.
+    TR
+      TH: Mill 79
+      TD: size_79
+      TD: The size of the mill with number 79, in meters.
+    TR
+      TH: Mill 80
+      TD: size_80
+      TD: The size of the mill with number 80, in meters.
+    TR
+      TH: Mill 81
+      TD: size_81
+      TD: The size of the mill with number 81, in meters.
+    TR
+      TH: Mill 82
+      TD: size_82
+      TD: The size of the mill with number 82, in meters.
+    TR
+      TH: Mill 83
+      TD: size_83
+      TD: The size of the mill with number 83, in meters.
+    TR
+      TH: Mill 84
+      TD: size_84
+      TD: The size of the mill with number 84, in meters.
+    TR
+      TH: Mill 85
+      TD: size_85
+      TD: The size of the mill with number 85, in meters.
+    TR
+      TH: Mill 86
+      TD: size_86
+      TD: The size of the mill with number 86, in meters.
+    TR
+      TH: Mill 87
+      TD: size_87
+      TD: The size of the mill with number 87, in meters.
+    TR
+      TH: Mill 88
+      TD: size_88
+      TD: The size of the mill with number 88, in meters.
+    TR
+      TH: Mill 89
+      TD: size_89
+      TD: The size of the mill with number 89, in meters.
+H2: 3. END
+P: The table ends before this line.

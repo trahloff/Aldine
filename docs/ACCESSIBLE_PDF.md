@@ -32,8 +32,9 @@ More than half of all papers still have a place that misleads. In December 2026,
 arXiv papers that had not been used to build this were read from the first word
 to the last and held against their source:
 
-- Of the last 24 papers in English from all fields, drawn by lot, 16 had
-  nothing that misleads. With older versions it was 34 of 97, then 20 of 42.
+- Of the last 48 papers in English from all fields, drawn by lot, 22 had
+  nothing that misleads: 16 of the first 24, 6 of the next. Every paper still
+  brings something new. With older versions it was 34 of 97, then 20 of 42.
 - Pure mathematics is the hardest: of 6 papers read last, with 8,000 formulas,
   none was without one. There 6 in 1,000 formulas misled, before 31.
 - Of 11 more, picked because they have four tables or more, 9 had nothing.
@@ -99,6 +100,21 @@ of the source. It does not show on the page. When you are done, press **Make it 
 **Only decoration** is for a picture that says nothing, such as a logo or an
 ornament. It writes an empty description, `alt={}`, and screen readers skip
 the picture.
+
+### Figures with several pictures
+
+Aldine asks for one description for the whole figure and shows its pictures
+beside the field. The words go above the line where the figure begins:
+
+```latex
+% !alt figure = Four plots, one for each mill. In all of them speed rises.
+\begin{figure}
+```
+
+A listener hears them once. If the figure's parts have names, such as (a) and
+(b), the first part carries the words and the others refer to it.
+**Describe each picture** gives every picture a field of its own instead, and
+a picture with its own description keeps it.
 
 ### Drawings and commands of your own
 

@@ -1,0 +1,17 @@
+\documentclass{book}
+\makeatletter
+\def\@part[#1]#2{\ifnum \c@secnumdepth >-2\relax
+        \refstepcounter{part}\addcontentsline{toc}{part}{\partname\
+        \thepart\hspace{1em}%
+        #1}\else\addcontentsline{toc}{part}{#1}\fi
+   \markboth{}{}{\raggedleft\hyphenpenalty\@M\ifnum \c@secnumdepth >-2\relax\normalfont\partname\ \thepart \par\vskip 2\p@ \fi\Large #2\par}\@endpart}
+\makeatother
+% A \@part with this parameter text takes no hook, and the paper was refused
+\begin{document}
+\part{Barns}
+\chapter{Loads}
+Dry hay lasts.
+\part[Short]{Longer barns}
+\chapter{Straw}
+It lasts too.
+\end{document}

@@ -1,0 +1,180 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/xelatex/mathspec/mathspec.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/ifxetex.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/l3packages/xparse/xparse.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/l3kernel/expl3.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec-luatex.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fontenc.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.cfg
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/xkeyval/xkeyval.sty
+E 1 V 0 1 7 16 0 document
+E 2 Y 0 1 8 0 0 H2
+E 3 P 0 1 8 0 1 
+E 4 p 0 1 8 0 1 
+E 5 y 0 1 8 0 0 
+E 6 P 0 1 9 0 1 
+E 7 M 0 1 9 0 2 
+F 43 LibertinusSerif-Italic
+U 43 120 x
+F 26 LibertinusSerif-Regular
+U 26 50 2
+F 29 cmr10
+U 29 43 +
+U 43 121 y
+U 26 49 1
+U 29 61 =
+U 43 945 α
+T 7 [{"t":"ord","s":0,"n":{"c":120,"f":43},"u":{"c":50,"f":26},"b":null},{"t":"bin","s":0,"n":{"c":43,"f":29,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":121,"f":43},"u":null,"b":{"c":49,"f":26}},{"t":"rel","s":0,"n":{"c":61,"f":29,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"m":[{"t":"ord","s":0,"n":{"m":[{"t":"ch","l":[{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]}]},"u":null,"b":null},{"t":"kern","w":32768},{"t":"ord","s":0,"n":{"c":945,"f":43},"u":null,"b":null},{"t":"kern","w":32768}]},"u":null,"b":null}]
+E 8 m 0 1 9 0 1 
+E 9 M 0 1 9 0 2 
+U 43 102 f
+U 29 40 (
+U 29 41 )
+U 26 115 s
+U 26 105 i
+U 26 110 n
+T 9 [{"t":"ord","s":0,"n":{"c":102,"f":43},"u":null,"b":null},{"t":"open","s":0,"n":{"c":40,"f":29,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":120,"f":43},"u":null,"b":null},{"t":"close","s":0,"n":{"c":41,"f":29,"k":0},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":29,"k":0},"u":null,"b":null},{"t":"op","s":2,"n":{"m":[{"t":"kern","w":0},{"t":"ord","s":0,"n":{"c":115,"f":26},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":105,"f":26},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":110,"f":26},"u":null,"b":null}]},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":120,"f":43},"u":null,"b":null}]
+E 10 m 0 1 9 0 1 
+E 11 M 0 1 9 0 2 
+U 26 86 V
+U 26 97 a
+U 26 114 r
+U 43 88 X
+T 11 [{"t":"ord","s":0,"n":{"m":[{"t":"ord","s":0,"n":{"c":86,"f":26},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":97,"f":26},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":114,"f":26},"u":null,"b":null}]},"u":null,"b":null},{"t":"open","s":0,"n":{"c":40,"f":29,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":88,"f":43},"u":null,"b":null},{"t":"close","s":0,"n":{"c":41,"f":29,"k":0},"u":null,"b":null}]
+E 12 m 0 1 9 0 1 
+E 13 V 0 1 10 16 1 equation
+E 14 D 0 1 10 0 1 
+E 15 Q 0 1 12 0 2 
+E 16 M 0 1 12 0 2 
+U 26 40 (
+U 26 41 )
+T 16 [{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"c":40,"f":26},{"c":49,"f":26},{"t":"kern","w":0},{"c":41,"f":26}]}]},"u":null,"b":null}]
+F 38 cmex10
+U 26 48 0
+U 43 100 d
+T 14 [{"t":"open","s":0,"n":{"m":[]},"u":null,"b":null},{"t":"op","s":2,"n":{"c":82,"f":38,"k":3},"u":{"c":49,"f":26},"b":{"c":48,"f":26}},{"t":"ord","s":0,"n":{"c":120,"f":43},"u":null,"b":null},{"t":"sp","s":99,"w":196608},{"t":"ord","s":0,"n":{"c":100,"f":43},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":120,"f":43},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":29,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"m":[{"t":"frac","w":1073741824,"n":{"m":[{"t":"ord","s":0,"n":{"c":49,"f":26},"u":null,"b":null}]},"d":{"m":[{"t":"ord","s":0,"n":{"c":50,"f":26},"u":null,"b":null}]},"L":null,"R":null}]},"u":null,"b":null}]
+E 17 m 0 1 12 0 1 
+E 18 d 0 1 12 0 1 
+E 19 v 0 1 12 0 1 
+E 20 p 0 1 13 0 1 
+E 21 O 0 1 13 0 1 
+B 1
+F 28 LibertinusSerif-Bold
+U 28 49 1
+n 1 8
+l -1
+g 2 28 49 18 0
+s 2 0
+U 28 76 L
+g 3 28 76 45 0
+U 28 111 o
+g 3 28 111 80 0
+U 28 97 a
+g 3 28 97 66 0
+U 28 100 d
+g 3 28 100 69 0
+U 28 115 s
+g 3 28 115 84 0
+s 4 0
+s 3
+U 26 87 W
+n 1 9
+g 6 26 87 56 0
+U 26 101 e
+g 6 26 101 70 0
+s 6 1
+U 26 116 t
+g 6 26 116 85 0
+g 6 26 97 66 0
+U 26 107 k
+g 6 26 107 76 0
+g 6 26 101 70 0
+s 6 1
+g 7 43 120 89 0
+F 41 LibertinusSerif-Regular
+U 41 50 2
+g 7 41 50 19 0
+s 7 0
+g 7 29 43 43 0
+s 7 0
+g 7 43 121 90 0
+U 41 49 1
+g 7 41 49 18 0
+s 7 0
+g 7 29 61 61 0
+s 7 0
+g 7 43 945 849 0
+s 8 1
+g 8 26 97 66 0
+g 8 26 110 79 0
+U 26 100 d
+g 8 26 100 69 0
+s 8 1
+g 9 43 102 71 0
+g 9 29 40 40 0
+g 9 43 120 89 0
+g 9 29 41 41 0
+s 9 0
+g 9 29 61 61 0
+s 9 0
+g 9 26 115 84 0
+g 9 26 105 74 0
+g 9 26 110 79 0
+s 9 0
+g 9 43 120 89 0
+U 26 44 ,
+g 10 26 44 13 0
+s 10 1
+U 26 119 w
+g 10 26 119 88 0
+g 10 26 105 74 0
+g 10 26 116 85 0
+U 26 104 h
+g 10 26 104 73 0
+s 10 1
+g 11 26 86 55 0
+g 11 26 97 66 0
+g 11 26 114 83 0
+g 11 29 40 40 0
+g 11 43 88 57 0
+g 11 29 41 41 0
+U 26 46 .
+g 12 26 46 15 0
+s 13 0
+s 12
+n 1 12
+g 14 38 90 90 0
+g 14 41 49 18 0
+U 41 48 0
+g 14 41 48 17 0
+s 14 0
+g 14 43 120 89 0
+s 14 0
+g 14 43 100 69 0
+g 14 43 120 89 0
+s 14 0
+g 14 29 61 61 0
+s 14 0
+g 14 26 49 18 0
+r 14
+g 14 26 50 19 0
+g 16 26 40 9 0
+g 16 26 49 18 0
+g 16 26 41 10 0
+s 21 0
+n 1 13
+g 21 26 49 18 0
+s 21 0
+E 22 o 0 1 13 0 1 
+Z

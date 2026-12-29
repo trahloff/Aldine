@@ -4150,6 +4150,11 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
 .modal .access__note { margin: 0 0 var(--space-2); color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); }
 .access__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .access__figure { display: flex; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-m); }
+.access__thumbs { flex: none; }
+.access__thumbs--many { display: grid; grid-template-columns: repeat(2, 54px); gap: var(--space-1); align-content: start; }
+.access__thumbs--many .access__thumb { width: 54px; height: 44px; }
+.access__figure--large .access__thumbs--many { display: flex; flex-wrap: wrap; }
+.access__figure--large .access__thumbs--many .access__thumb:not([aria-expanded='true']) { width: 54px; height: 44px; cursor: zoom-in; }
 .access__thumb { flex: none; display: flex; align-items: center; justify-content: center; width: 112px; height: 84px; padding: 0; border: 1px solid var(--hairline); border-radius: var(--radius-s); background: #fff; overflow: hidden; cursor: zoom-in; }
 .access__figure--large { flex-direction: column; }
 .access__figure--large .access__thumb { width: 100%; height: min(340px, 40vh); cursor: zoom-out; }

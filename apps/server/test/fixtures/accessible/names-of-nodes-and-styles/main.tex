@@ -1,0 +1,41 @@
+\documentclass{article}
+\usepackage{tikz}\usetikzlibrary{calc}
+\tikzset{way/.style={->}}
+\begin{document}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node (a) at (0,0) {Rye}; \node (b) at (3,0) {Oats}; \node (c) at (6,0) {Bran};
+\begin{scope}[every path/.style={draw,->,dashed}] \path (a) -- (b); \end{scope}
+\begin{scope}[way/.style={dotted}] \draw[way] (b) -- (c); \end{scope}
+\end{tikzpicture}
+\caption{Lines of its own.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node (v) at (0,0) {Mill}; \node (2+k) at (3,0) {Oven}; \node (u2+k) at (6,0) {Loaf};
+\draw (v) -- (2+k) -- (u2+k); \draw[way] (v) to[bend left] (u2+k);
+\end{tikzpicture}
+\caption{Solid ones, by names with a plus.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\newcommand{\more}{\node (x) at (3,0) {Salt};}
+\node (v) at (0,0) {Malt}; \more \node (w) at (6,0) {Hops}; \node (y) at (3,-1) {Beer};
+\draw[->] (v) -- (x) -- (w); \draw[->] (v) -- (y); \draw ($(v)!.5!(w)$) -- (y);
+\end{tikzpicture}
+\caption{One that a command makes.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\draw (0,0) arc (180:0:1); \draw (1,0) arc (180:0:2); \draw (2,0) arc (180:0:3);
+\node at (0,-.3) {8}; \node at (1,-.3) {6}; \node at (2,-.3) {2}; \node at (4,1) {arcs};
+\end{tikzpicture}
+\begin{tikzpicture}
+\draw (0,0) -- (4,0); \foreach \x/\n in {0/2,1/4,2/6} \node at (\x,-.3) {\n}; \node at (4,1) {equal};
+\end{tikzpicture}
+\begin{tikzpicture}
+\draw (0,0) -- (4,0); \foreach \x/\n in {0/1,1/2,2/5,3/9} \node at (\x,-.3) {\n}; \node at (4,1) {four};
+\end{tikzpicture}
+\caption{Three names, and two scales.}
+\end{figure}
+\end{document}

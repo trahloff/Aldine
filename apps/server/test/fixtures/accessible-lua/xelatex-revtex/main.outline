@@ -2,10 +2,10 @@ H1: Notes of a class that takes their words later
 P: A. Writer
 P: School at the River
 H2: I. THE WHEEL
-P: The mill stands on the river1 1 The river is low in summer. and grinds rye.
+P: The mill stands on the river1 and grinds rye.
   Reference
-  Note: 1 The river is low in summer.
-    Lbl: 1
-    P: The river is low in summer.
+Note: 1 The river is low in summer.
+  Lbl: 1
+  P: The river is low in summer.
 H2: II. THE STONE
 P: Every sack is weighed twice.

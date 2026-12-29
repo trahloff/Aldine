@@ -1,0 +1,22 @@
+H1: Marks above a full stop
+P: A. Writer a,b and B. Miller b
+P: a School of Mills, Example Town
+P: b School of Bread, Example Town
+P: 1 ETO Mill 2 Fields 3 UM4X 4 Imperial Mill
+P: November 14, 2023
+H2: Abstract
+P: The map of the field is kept as an assistant for medicine a. It is free.
+  Reference
+    Link: a
+  Link: .
+Note: a The code is at example.org.
+  Lbl: a
+  P: The code is at example.org.
+H2: 1 Mills
+P: The set ABCT is one of two, beside ABCTM, LATEX and ABC v2. The wind is weak, ạ letter with a dot is kept, and
+  Span lang=en-US alt=superscript capital T
+  Reference
+    Link: b
+Note: b As a rule.
+  Lbl: b
+  P: As a rule.

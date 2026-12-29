@@ -1,0 +1,259 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hyperref.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/iftex.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/generic/infwarerr/infwarerr.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/hycolor/hycolor.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/nameref.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/refcount/refcount.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 19 /usr/local/texlive/2026/texmf-dist/tex/generic/stringenc/stringenc.sty
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/pd1enc.def
+N 21 /usr/local/texlive/2026/texmf-dist/tex/generic/intcalc/intcalc.sty
+N 22 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/puenc.def
+N 23 /usr/local/texlive/2026/texmf-dist/tex/latex/url/url.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/generic/bitset/bitset.sty
+N 25 /usr/local/texlive/2026/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hluatex.def
+N 27 /usr/local/texlive/2026/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+N 28 /usr/local/texlive/2026/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
+N 29 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 30 /tmp/tmp.sCjHsWK1NG/out/main.out
+E 1 V 0 1 11 16 0 document
+E 2 X 0 1 12 0 0 T
+E 3 X 0 1 12 0 0 title Hay
+E 4 V 0 1 13 0 0 center
+E 5 X 0 1 13 0 0 I
+E 6 Y 0 1 13 0 0 title
+E 7 P 0 1 13 0 1 
+E 8 y 0 1 13 0 1 
+E 9 p 0 1 13 0 1 
+E 10 V 0 1 13 0 0 tabular
+E 11 P 0 1 13 0 1 
+E 12 - 0 1 13 0 3 
+E 13 c 0 1 13 0 6 
+E 14 r 0 1 13 0 5 
+E 15 - 0 1 13 0 3 
+E 16 v 0 1 13 0 1 
+E 17 p 0 1 13 0 1 
+E 18 P 0 1 13 0 1 
+E 19 p 0 1 13 0 1 
+E 20 v 0 1 13 0 0 
+E 21 Y 0 1 13 0 0 H2
+E 22 P 0 1 13 0 1 
+E 23 p 0 1 13 0 1 
+E 24 y 0 1 13 0 0 
+E 25 P 0 1 14 0 1 
+E 26 p 0 1 15 0 1 
+E 27 Y 0 1 15 0 0 H3
+E 28 P 0 1 15 0 1 
+E 29 p 0 1 15 0 1 
+E 30 y 0 1 15 0 0 
+E 31 P 0 1 16 0 1 
+E 32 p 0 1 17 0 1 
+E 33 Y 0 1 17 0 0 H2
+E 34 P 0 1 17 0 1 
+E 35 p 0 1 17 0 1 
+E 36 y 0 1 17 0 0 
+E 37 P 0 1 18 0 1 
+E 38 p 0 1 19 0 1 
+E 39 O 0 1 19 0 1 
+B 1
+s 6 0
+s 5 0
+F 16 LMRoman17-Regular
+U 16 72 H
+l -1
+g 7 16 72 62 0
+U 16 97 a
+g 7 16 97 28 0
+U 16 121 y
+g 7 16 121 118 0
+s 9 0
+s 7
+s 10 0
+s 12 0
+s 12 0
+F 17 LMRoman12-Regular
+U 17 66 B
+g 12 17 66 34 0
+U 17 101 e
+g 12 17 101 50 0
+U 17 97 a
+g 12 17 97 28 0
+s 12 1
+U 17 77 M
+g 12 17 77 74 0
+U 17 111 o
+g 12 17 111 81 0
+g 12 17 111 81 0
+U 17 114 r
+g 12 17 114 96 0
+s 12 0
+s 17 0
+s 17 0
+U 17 78 N
+g 18 17 78 76 0
+g 18 17 111 81 0
+U 17 118 v
+g 18 17 118 112 0
+g 18 17 101 50 0
+U 17 109 m
+g 18 17 109 75 0
+U 17 98 b
+g 18 17 98 35 0
+g 18 17 101 50 0
+g 18 17 114 96 0
+s 18 1
+U 17 49 1
+g 18 17 49 82 0
+U 17 52 4
+g 18 17 52 57 0
+U 17 44 ,
+g 18 17 44 45 0
+s 18 1
+U 17 50 2
+g 18 17 50 107 0
+U 17 48 0
+g 18 17 48 121 0
+g 18 17 50 107 0
+U 17 51 3
+g 18 17 51 106 0
+s 19 0
+s 18
+s 21 0
+F 18 LMRoman10-Bold
+U 18 49 1
+g 22 18 49 82 0
+U 18 46 .
+g 22 18 46 88 0
+s 22 0
+U 18 76 L
+g 22 18 76 71 0
+U 18 79 O
+g 22 18 79 80 0
+U 18 65 A
+g 22 18 65 27 0
+U 18 68 D
+g 22 18 68 46 0
+U 18 83 S
+g 22 18 83 97 0
+s 23 0
+s 22
+F 15 LMRoman10-Regular
+U 15 68 D
+g 25 15 68 46 0
+U 15 114 r
+g 25 15 114 96 0
+U 15 121 y
+g 25 15 121 118 0
+s 25 1
+U 15 104 h
+g 25 15 104 63 0
+U 15 97 a
+g 25 15 97 28 0
+g 25 15 121 118 0
+s 25 1
+U 15 108 l
+g 25 15 108 72 0
+g 25 15 97 28 0
+U 15 115 s
+g 25 15 115 98 0
+U 15 116 t
+g 25 15 116 105 0
+g 25 15 115 98 0
+U 15 46 .
+g 25 15 46 88 0
+s 26 0
+s 25
+F 19 LMRoman10-Italic
+U 19 49 1
+g 28 19 49 82 0
+U 19 46 .
+g 28 19 46 88 0
+g 28 19 49 82 0
+g 28 19 46 88 0
+s 28 0
+U 19 68 D
+g 28 19 68 46 0
+U 19 114 r
+g 28 19 114 96 0
+U 19 121 y
+g 28 19 121 118 0
+s 28 1
+U 19 108 l
+g 28 19 108 72 0
+U 19 111 o
+g 28 19 111 81 0
+U 19 97 a
+g 28 19 97 28 0
+U 19 100 d
+g 28 19 100 47 0
+U 19 115 s
+g 28 19 115 98 0
+s 29 0
+s 28
+U 15 83 S
+g 31 15 83 97 0
+g 31 15 116 105 0
+g 31 15 114 96 0
+g 31 15 97 28 0
+U 15 119 w
+g 31 15 119 114 0
+s 31 1
+U 15 100 d
+g 31 15 100 47 0
+U 15 111 o
+g 31 15 111 81 0
+U 15 101 e
+g 31 15 101 50 0
+g 31 15 115 98 0
+s 31 1
+g 31 15 116 105 0
+g 31 15 111 81 0
+g 31 15 111 81 0
+g 31 15 46 88 0
+s 32 0
+s 31
+F 21 LMRoman12-Bold
+U 21 84 T
+g 34 21 84 104 0
+U 21 104 h
+g 34 21 104 63 0
+U 21 97 a
+g 34 21 97 28 0
+U 21 110 n
+g 34 21 110 77 0
+U 21 107 k
+g 34 21 107 70 0
+U 21 115 s
+g 34 21 115 98 0
+s 35 0
+s 34
+U 15 84 T
+g 37 15 84 104 0
+g 37 15 111 81 0
+s 37 1
+U 15 65 A
+g 37 15 65 27 0
+g 37 15 100 47 0
+g 37 15 97 28 0
+g 37 15 46 88 0
+s 38 0
+s 37
+s 39 0
+U 15 49 1
+g 39 15 49 82 0
+s 39 0
+E 40 o 0 1 19 0 1 
+Z

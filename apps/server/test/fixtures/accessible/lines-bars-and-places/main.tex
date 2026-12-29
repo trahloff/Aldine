@@ -1,0 +1,105 @@
+\documentclass{article}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\newcommand{\rise}{4}
+\begin{document}
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{axis}[width=7cm,xlabel=Week,ylabel=Loaves]
+\addplot coordinates {(1,2) (2,3) (3,5)}; \addlegendentry{Rye}
+\addplot[red,dashed] coordinates {(1,4) (2,-1.5) (3,1e2)}; \addlegendentry{Oats}
+\addplot[only marks] coordinates {(1,1) (2,\rise)};
+\addplot[domain=1:3] {x^2};
+\end{axis}\end{tikzpicture}
+\caption{Loaves in three weeks.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{axis}[width=7cm,ybar,xtick={1,2,3},xticklabels={Jan,Feb,Mar},ylabel=Sacks]
+\addplot coordinates {(1,12) (2,8.123456789) (3,9)};
+\end{axis}\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}[width=5cm]
+\addplot[-stealth] coordinates {(0,0) (1,2)}; \addplot[<-] coordinates {(0,1) (1,0)};
+\addplot[draw=none] coordinates {(0,2) (1,2)};
+\end{axis}\end{tikzpicture}
+\caption{Sacks, and two ways.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node at (0,2) {Rye}; \node at (0,1) {Oats}; \node at (0,0) {Barley}; \node at (7,2) {Bread}; \node at (7,1) {Porridge}; \node at (7,0) {Beer};
+\end{tikzpicture}
+
+\begin{tikzpicture}
+\draw (-1,-.5) rectangle (2.5,2.5);
+\node at (0,2) {Rye}; \node at (0,1) {Oats}; \node at (0,0) {Barley};
+\draw (4.5,-.5) rectangle (8,2.5);
+\node at (7,2) {Bread}; \node at (7,1) {Porridge}; \node at (7,0) {Beer}; \node at (3.5,3.5) {In the village};
+\end{tikzpicture}
+\caption{Grain and what is made of it.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\foreach \r in {0,2,4} { \node at (0,\r) {Mill \r}; \node at (3,\r) {Flour}; \node at (5,\r) {Bran}; \draw (-1,\r-.5) rectangle (6,\r+.5); }
+\end{tikzpicture}
+
+\begin{tikzpicture}
+\draw (-1,3.5) rectangle (6,4.5); \node at (0,4) {Rye}; \node at (3,4) {Oats};
+\draw (-1,1.5) rectangle (6,2.5); \node[red] at (1,2) {\rule{1cm}{1pt}};
+\draw (-1,-.5) rectangle (6,.5); \node at (0,0) {Salt}; \node at (3,0) {Yeast};
+\end{tikzpicture}
+\caption{Three rows.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}[scale=.6]
+\foreach \v [count=\i] in {2,2,3,1} \node at (\i,2) {\v}; \foreach \v [count=\i] in {4,2,4,1} \node at (\i,1) {\v};
+\draw (.5,.5) grid (4.5,2.5);
+\end{tikzpicture}\qquad
+\begin{tikzpicture}[scale=.6] \draw (0,0) circle (1); \node at (0,0) {7}; \node at (3,0) {Tray}; \node at (5,2) {$-3$}; \end{tikzpicture}
+\caption{Loaves on a tray.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{axis}[width=5cm]
+\addplot[blue,domain=0:1] {x}; \addplot[blue,domain=1:2] {2-x}; \addplot[red] {1};
+\end{axis}\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}[width=5cm]
+\addplot[->] coordinates {(0,0) (1,2)}; \addplot[->] coordinates {(0,0) (1,2)}; \addplot[red,domain=0:1] {x}; \addplot[blue,domain=0:1] {1-x};
+\end{axis}\end{tikzpicture}
+\caption{A line in two pieces, and an arrow drawn twice.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\foreach \r in {0,1.4} { \draw (0,\r) circle (.3); \node at (-1,\r) {Rye \r}; \node at (1,\r+.25) {turn}; \node at (3,\r+.25) {knead}; \draw[->] (.4,\r) -- (4,\r); }
+\end{tikzpicture}
+\caption{Two rows, with words above their arrows.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\draw (0,0) rectangle (2,2); \node at (1,1.6) {(a) Dough}; \node at (1,.5) {soft};
+\draw[->] (2,1) -- (3,1); \node at (2.5,1.3) {bake};
+\draw (3,0) rectangle (5,2); \node at (4,1.6) {(b) Loaf}; \node at (4,.5) {warm};
+\draw (6,0) rectangle (8,2); \node at (7,1.6) {(c) Crumbs}; \node at (7,.5) {dry};
+\end{tikzpicture}
+\caption{Three in a row, two of them joined.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}[scale=.5]
+\draw[->] (0,0) -- (0,5); \node at (-.6,1) {1}; \node at (-.6,4) {4}; \draw[->] (0,0) -- (8,0); \node at (8.8,0) {oven}; \node at (4,5) {Rye};
+\draw[->] (11,0) -- (11,5); \node at (10.4,1) {1}; \node at (10.4,4) {4}; \draw[->] (11,0) -- (19,0); \node at (19.8,0) {oven}; \node at (15,5) {Oats};
+\end{tikzpicture}
+\caption{Two with a name at the end of their axis.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node at (4.5,3) {All that the three mills of the village have ground in one year};
+\draw (0,0) rectangle (2,2); \node at (1,2.3) {(a) rye of a mill}; \node at (1,1) {coarse}; \node at (1,.5) {dark};
+\draw (3.5,0) rectangle (5.5,2); \node at (4.5,2.3) {(b) oats}; \node at (4.5,1) {fine}; \node at (4.5,.5) {pale};
+\draw (7,0) rectangle (9,2); \node at (8,2.3) {(c) spelt}; \node at (8,1) {finer}; \node at (8,.5) {brown};
+\end{tikzpicture}
+\caption{A name of all, and one that is wider than its drawing.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\draw (0,3) rectangle (3,5); \node at (1,4) {first}; \draw (4,3) rectangle (7,5); \node at (5,4) {second};
+\draw (0,0) rectangle (3,2); \node at (1,.4) {third}; \draw (4,0) rectangle (7,2); \node at (5,1.7) {fourth};
+\end{tikzpicture}
+\caption{Four boxes, the last one's name set high.}
+\end{figure}
+\end{document}

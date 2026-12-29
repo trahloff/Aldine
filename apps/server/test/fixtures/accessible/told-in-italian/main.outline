@@ -10,7 +10,7 @@ P: La siepe cresce lungo il muro, e la sua altezza è x2 + y3 = zn con un numero
   Formula alt=a pedice i j fine pedice
   Formula alt=la somma da i uguale a 1 a n di a pedice i minore o uguale all'integrale da 0 a infinito di f parentesi aperta t parentesi chiusa d t uguale a frazione a più b fratto c fine frazione,
   Formula alt=f parentesi aperta x parentesi chiusa uguale a 2 casi; caso 1: 1, se x maggiore di 0; caso 2: meno 1 fratto 2, altrimenti; fine casi
-  Formula alt=quantità n più 1 binomiale k fine quantità
+  Formula alt=quantità n più 1 fine quantità binomiale k
   Formula alt=n pedice per
 H2: 2 Il pozzo
 P: L’acqua del pozzo non sale sopra il bordo, perché si ha lim n→∞ xn = max x∈Rn log∥x∥ − 1,5, e il pozzo è nel m

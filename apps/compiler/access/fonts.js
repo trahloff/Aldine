@@ -450,6 +450,14 @@ class Fonts {
     const free = choice && this.file(choice.file);
     if (!free) return { name: fontName, standIn: null };
     const encoding = this.pdf.get(font.get('Encoding'));
+    // the order of a font of signs, b for β, stands in its file alone
+    const isInOwnOrder = choice.signs;
+    const describe = () => font.set('FontDescriptor', this.pdf.add(dict({
+      Type: name('FontDescriptor'), FontName: name(free.name), Flags: choice.signs ? 4 : 32, FontBBox: free.box,
+      ItalicAngle: choice.italic ? -12 : 0, Ascent: free.box[3], Descent: free.box[1], CapHeight: 700,
+      StemV: choice.bold ? 140 : 80, FontFile: free.ref,
+    })));
+    if (isInOwnOrder) describe();
     if (!font.has('Widths')) {
       const names = this.glyphNames(font);
       // the names of what an encoding has beyond ASCII: × is multiply, a blank that does not break a space
@@ -462,11 +470,7 @@ class Fonts {
     font.set('Subtype', name('Type1'));
     font.set('BaseFont', name(free.name));
     if (!encoding && !choice.signs) font.set('Encoding', name('WinAnsiEncoding'));
-    font.set('FontDescriptor', this.pdf.add(dict({
-      Type: name('FontDescriptor'), FontName: name(free.name), Flags: choice.signs ? 4 : 32, FontBBox: free.box,
-      ItalicAngle: choice.italic ? -12 : 0, Ascent: free.box[3], Descent: free.box[1], CapHeight: 700,
-      StemV: choice.bold ? 140 : 80, FontFile: free.ref,
-    })));
+    if (!isInOwnOrder) describe();
     return { name: fontName, standIn: free.name };
   }
 

@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{tikz}
+\usetikzlibrary{tikzmark}
+\newcommand{\flow}[2]{\begin{tikzpicture}[remember picture, overlay, thick]\draw[->] (pic cs:#1) -- (pic cs:#2);\end{tikzpicture}}
+% Arrows an author's command draws over what is there are one picture, for which
+% one description is written. Each was one of its own
+\begin{document}
+\section{Loads}
+\begin{figure}[h]
+\tikzmark{a}Hay is cut.\par\bigskip
+\tikzmark{b}Hay is dried.\par\bigskip
+\tikzmark{c}Hay is sold.
+\flow{a}{b}
+\flow{b}{c}
+\caption{How grass becomes hay.}
+\end{figure}
+\end{document}

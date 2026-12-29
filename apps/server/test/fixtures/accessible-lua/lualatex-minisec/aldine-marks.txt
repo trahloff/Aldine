@@ -1,0 +1,113 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/koma-script/scrartcl.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/koma-script/scrkbase.sty
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/koma-script/scrbase.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/koma-script/scrlfile.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/koma-script/scrlfile-hook.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/koma-script/scrlogo.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/koma-script/tocbasic.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/koma-script/scrsize11pt.clo
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/koma-script/typearea.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+E 1 V 0 1 3 16 0 document
+E 2 Y 0 1 4 0 0 H2
+E 3 P 0 1 4 0 1 
+E 4 y 0 1 4 0 1 
+E 5 p 0 1 4 0 1 
+E 6 P 0 1 5 0 1 
+E 7 X 0 1 6 0 1 H4
+E 8 p 0 1 6 0 1 
+E 9 P 0 1 6 0 1 
+E 10 p 0 1 6 0 1 
+E 11 P 0 1 7 0 1 
+E 12 p 0 1 8 0 1 
+E 13 O 0 1 8 0 1 
+B 1
+F 18 LMSans10-Bold
+U 18 49 1
+l -1
+g 2 18 49 82 0
+s 2 0
+U 18 76 L
+g 3 18 76 71 0
+U 18 111 o
+g 3 18 111 81 0
+U 18 97 a
+g 3 18 97 28 0
+U 18 100 d
+g 3 18 100 47 0
+U 18 115 s
+g 3 18 115 98 0
+s 5 0
+s 5 0
+s 3
+F 15 LMRoman10-Regular
+U 15 68 D
+g 6 15 68 46 0
+U 15 114 r
+g 6 15 114 96 0
+U 15 121 y
+g 6 15 121 118 0
+s 6 1
+U 15 104 h
+g 6 15 104 63 0
+U 15 97 a
+g 6 15 97 28 0
+g 6 15 121 118 0
+s 6 1
+U 15 108 l
+g 6 15 108 72 0
+g 6 15 97 28 0
+U 15 115 s
+g 6 15 115 98 0
+U 15 116 t
+g 6 15 116 105 0
+g 6 15 115 98 0
+U 15 46 .
+g 6 15 46 88 0
+s 8 0
+s 6
+F 17 LMSans10-Bold
+U 17 79 O
+g 9 17 79 80 0
+U 17 110 n
+g 9 17 110 77 0
+s 9 1
+U 17 115 s
+g 9 17 115 98 0
+U 17 116 t
+g 9 17 116 105 0
+U 17 114 r
+g 9 17 114 96 0
+U 17 97 a
+g 9 17 97 28 0
+U 17 119 w
+g 9 17 119 114 0
+s 10 0
+s 10 0
+s 9
+U 15 73 I
+g 11 15 73 65 0
+g 11 15 116 105 0
+s 11 1
+g 11 15 108 72 0
+g 11 15 97 28 0
+g 11 15 115 98 0
+g 11 15 116 105 0
+g 11 15 115 98 0
+s 11 1
+g 11 15 116 105 0
+U 15 111 o
+g 11 15 111 81 0
+g 11 15 111 81 0
+g 11 15 46 88 0
+s 12 0
+s 11
+s 13 0
+U 15 49 1
+g 13 15 49 82 0
+s 13 0
+E 14 o 0 1 8 0 1 
+Z

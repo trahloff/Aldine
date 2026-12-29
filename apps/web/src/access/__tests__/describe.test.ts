@@ -23,6 +23,23 @@ describe('a description in the source', () => {
     expect(applied(inside, drawing(inside, 1), 'a gate')).toBe(inside.replace('[', '[alt/.try={a gate}, '));
   });
 
+  it('is one for a whole figure, above its first line, and never above another figure', () => {
+    const one = '\\begin{figure}[t]\n\\includegraphics{a}\n\\includegraphics{b}\n\\end{figure}\n';
+    const text = one.repeat(12);
+    const whole = (nth: number): PicturePlace => ({ ...from(text, (nth - 1) * 4 + 1), nth: 0, twin: { nth, of: 12 } });
+    let now = text;
+    for (let n = 1; n <= 8; n++) now = applied(now, whole(n), `Figure ${n}`);
+    now = applied(now, whole(10), 'Figure 10');
+    expect(now.split('\\end{figure}\n')[9]).toBe(`% !alt figure = Figure 10\n${one.slice(0, -13)}`);
+    expect(now.split('\\end{figure}\n')[8]).toBe(one.slice(0, -13));
+    expect(applied(now, whole(3), 'Again')).toBe('already');
+    expect(lineNow(now, whole(9))).toBe(41);
+    expect(changed(now, whole(10), 'Other')).toContain('% !alt figure = Other\n');
+    let bare = now;
+    for (const n of [10, 8, 7, 6, 5, 4, 3, 2, 1]) bare = changed(bare, whole(n), '');
+    expect(bare).toBe(text);
+  });
+
   it('can be changed, and taken out again without a trace', () => {
     const comment = 'A\n\\newcommand{\\wire}{\\tikz{\\draw (0,0)--(1,0);}}\n% a note\n\\wire';
     const picture = '\\includegraphics[width=3cm]{a.pdf}';

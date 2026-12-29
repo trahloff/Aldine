@@ -5,7 +5,7 @@
  */
 const isText = (p) => p.kind === 'G' && !p.repeated && !p.running;
 /** An image or a form of the page; what lies in a form is part of that one. */
-const isImage = (p) => p.kind === 'W' && (p.arg === 14 || p.arg === 12) && !!p.stream?.page;
+const isImage = (p) => p.kind === 'W' && (p.arg === 14 || p.arg === 12 || p.arg > 255) && !!p.stream?.page;
 
 const element = (role, kids = [], more = {}) => ({ role, kids, ...more });
 const block = (role, kids, more) => element(role, kids, { block: true, ...more });

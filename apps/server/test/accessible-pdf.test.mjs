@@ -95,7 +95,7 @@ const read = readReport({
   figures: [figure, { file: '/usr/share/x.tex', line: 3, page: 1, kind: 'other' }, { file: '../../secret.tex', line: 3 }, 'nonsense'],
   described: 3, fonts: [{ name: 'Helvetica', standIn: null, pages: [4], graphic: 'a.pdf' }], notes: [{ kind: 'table', text: 'x'.repeat(5000), file: 'main.tex', line: 1 }, { kind: 'table' }],
 });
-eq(read.figures[0], { ...figure, caption: 'Speed over time', nth: 1, source: null, command: null, times: 1, inFormula: false }, 'a figure arrives as it was sent, its caption on one line');
+eq(read.figures[0], { ...figure, caption: 'Speed over time', nth: 1, source: null, twin: null, command: null, times: 1, inFormula: false, group: null }, 'a figure arrives as it was sent, its caption on one line');
 eq(read.figures.slice(1).map((f) => [f.file, f.line, f.kind, f.parts]), [[null, null, 'other', 1], [null, null, 'other', 1], [null, null, 'other', 1]], 'a file outside the project is no place to go to');
 eq([read.passed, read.pages.standIn, read.notes.length, read.notes[0].text.length], [false, [4], 1, 401], 'other values are dropped or cut');
 eq(readReport({ notes: [{ kind: 'drawing', text: '3 drawings', file: 'main.tex', line: 9, page: 2 }, { kind: 'brand new', text: 'Something else' }, { text: 'No kind' }] }).notes,
@@ -108,6 +108,10 @@ const src = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Buff
 const placed = readReport({ figures: [{ file: 'a.tex', line: 2, kind: 'other', nth: 2 }, { file: 'a.tex', line: 9 }, { file: 'toString', line: 1 }] }, src({ 'a.tex': 'x\n  \\pair{a}{b}\r\n' }));
 const again = readReport({ figures: [{ file: 'a.tex', line: 1, kind: 'drawing', command: 'wire', times: 8, inFormula: true }] }).figures[0];
 eq([again.command, again.times, again.inFormula], ['wire', 8, true], "a drawing the author's command makes again and again comes with its name");
+const begin = '\\begin{figure}\n\\includegraphics{a}\n\\includegraphics[alt={A {b} c}, width=2cm]{b}\n\\end{figure}\n';
+const grouped = readReport({ figures: [{ file: 'a.tex', line: 6, group: 3, parts: 2 }, { file: 'a.tex', line: 7 }], groups: [{ group: 3, file: 'a.tex', line: 5, label: 'Figure 2', caption: 'Two\nplots', parts: 2 }, { file: 'a.tex', line: 5 }] }, src({ 'a.tex': begin.repeat(3).replace('[alt={A {b} c}, width=2cm]', '[width=2cm]') }));
+eq(grouped.groups, [{ file: 'a.tex', line: 5, page: null, group: 3, source: '\\begin{figure}', twin: { nth: 2, of: 3 }, label: 'Figure 2', caption: 'Two plots', parts: 2 }], 'pictures of one figure come with the line it begins at, and which of the equal lines that is');
+eq(grouped.figures.map((f) => [f.group, f.twin]), [[3, { nth: 2, of: 3 }], [null, { nth: 2, of: 3 }]], 'a picture names its group; a description does not make a line another one');
 eq(placed.figures.map((f) => [f.nth, f.source]), [[2, '\\pair{a}{b}'], [1, null], [1, null]], 'a figure comes with the line that puts it in');
 eq(avoidIn(src({ 'main.tex': '\\usepackage{graphicx,tikz}\n\\tikzset{alt/.try={x}}' })), [], 'an ordinary paper takes both keys');
 eq(avoidIn(src({ 'main.tex': '\\usepackage{graphics} % graphicx' })), ['graphicx'], 'the older package takes none');

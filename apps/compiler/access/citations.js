@@ -1,8 +1,9 @@
 /**
- * Raised citations, as natbib's `super` and many journals set them. Behind a
- * word the number can only be one of a source; behind a number, a unit or a
+ * Raised citations, as natbib's `super` and many journals set them. As a link
+ * behind a word the number can only be one of a source; behind a number, a unit or a
  * formula, "532 nm⁵⁷", the ear takes it for a part of that. There it is told
- * as "reference 57".
+ * as "reference 57", and so is every one that is no link: "TI15" would be a
+ * name.
  */
 const { element, isText, leaf, textPieces, textOf } = require('./elements.js');
 
@@ -21,17 +22,17 @@ const isRaised = (p, before) => !!before && p.stream === before.stream && ((p.si
 function isTyped(p, source) {
   const lines = source.lines(p.file) || [];
   let { line } = p;
-  // LuaTeX tells the line alone, where the paragraph began or its last formula: a \cite there or further on, and nothing raised by hand
+  // LuaTeX tells the line alone, which may be the one behind the \cite: that is on it, and nothing raised by hand
   if (!(p.place % 1048576)) {
-    const end = lines.findIndex((text, i) => i > line && !(text || '').trim());
     // in a row of a table it is typed there, and the marks of a table's notes are raised too
-    const rest = /(?<!\\)&/.test(lines[line] || '') ? lines[line] : lines.slice(line, end < 0 ? undefined : end).join('\n');
+    const rest = lines.slice(/(?<!\\)&/.test(lines[line] || '') ? line : Math.max(0, line - 1), line + 1).join('\n');
     return /\\[a-z]*cite[a-zA-Z]*\*?\s*[[{]/.test(rest) && !/\\(?:textsuperscript|tnote|tablefootnotemark|footnotemark)(?![A-Za-z])/.test(rest);
   }
   // a place is the line and the column in one number (record.js)
   let typed = (lines[line] || '').slice(0, p.place % 1048576);
   if (/^\s*(?:\\(?:par|end|begin|bibliography)\b.*)?$/.test(typed)) typed = lines[--line] || '';
-  return CITED.test(typed.trimEnd());
+  // cite puts the comma behind it before the number
+  return CITED.test(typed.trimEnd().replace(/(?<=\})[.,;:]$/, ''));
 }
 
 /** Parts the text of a leaf at its raised numbers: [{ pieces, isRaised }]. */
@@ -59,7 +60,7 @@ function nameCitations(doc, source) {
         const out = [];
         for (const { up, pieces, before } of partsOf(x.pieces, base)) {
           const text = textOf(leaf(pieces)).trim();
-          const isCited = up && NUMBERS.test(text) && isQuantity(words) && isTyped(pieces.find(isText), source);
+          const isCited = up && NUMBERS.test(text) && isTyped(pieces.find(isText), source);
           out.push(isCited ? element('Span', [leaf(pieces)], { alt: said(text, /\D\s*\d/.test(text)), language: 'en-US' }) : leaf(pieces));
           if (up) continue;
           words = words + textOf(leaf(pieces));

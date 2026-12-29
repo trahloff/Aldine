@@ -1,0 +1,96 @@
+H1: Heads and values between lines
+P: A. Writer
+P: November 14, 2023
+Sect
+  Caption: Table 1: Two models in one table
+  Table
+    TR
+      TH: Early model
+      TH: log B
+        Formula alt=log capital B
+      TH: log Γ
+        Formula alt=log capital gamma
+      TH: χ2/dof
+        Formula alt=chi squared
+    TR
+      TH: Round
+      TD: 2.79
+      TD: 2.10
+      TD: 43.5/15
+    TR
+      TH: Later model
+      TH: θ0
+        Formula alt=theta sub 0
+      TH: f
+        Formula alt=f
+      TH: χ2/dof
+        Formula alt=chi squared
+    TR
+      TH: Hat
+      TD: 0.015
+      TD: –
+      TD: 21.7/11
+    TR
+      TH: Wing
+      TD: –
+      TD: 0.38
+      TD: 23.3/9
+    TR
+      TH: Core
+      TD: 0.014
+      TD: 0.31
+      TD: 85.4/9
+Sect
+  Caption: Table 2: A row of values above the names
+  Table
+    TR
+      TH: 
+      TH [2x1]: North mill
+      TH [2x1]: South mill
+    TR
+      TH: Share without wind
+      TD [2x1]: 41.42%
+      TD [2x1]: 63.20%
+    TR
+      TH: Way
+      TH: Share
+      TH: Loss
+      TH: Share
+      TH: Loss
+    TR
+      TH: Slow
+      TD: 34.14%
+      TD: 0.53%
+      TD: 60.17%
+      TD: 3.16%
+    TR
+      TH: Fast
+      TD: 35.72%
+      TD: 2.21%
+      TD: 60.59%
+      TD: 6.22%
+Sect
+  Caption: Table 3: Numbers that name columns
+  Table
+    TR
+      TH: Sails
+      TH [2x1]: 2
+      TH [2x1]: 3
+    TR
+      TH: Stones
+      TH: 3
+      TH: 5
+      TH: 3
+      TH: 5
+    TR
+      TH: Slow
+      TD: 34.14
+      TD: 0.53
+      TD: 60.17
+      TD: 3.16
+    TR
+      TH: Fast
+      TD: 35.72
+      TD: 2.21
+      TD: 60.59
+      TD: 6.22

@@ -19,7 +19,7 @@ P: p | n, |x| + |y|, a|b|c, ⃓⃓a b ⃓⃓, f|x=0, D(p ∥ q), ∥x∥2, l ∥
   Formula alt=f vertical bar sub x equals 0 end sub
   Formula alt=capital D open paren p double vertical bar q close paren
   Formula alt=double vertical bar x double vertical bar sub 2
-  Formula alt=l parallel sign m
+  Formula alt=l double vertical bar m
 P: |ψ⟩, ⟨ψ|, ⟨ψ|H|ϕ⟩, |ψ⟩ ⟨ϕ|, |0⟩⟨1|, ⟨x, y⟩.
   Formula alt=ket psi
   Formula alt=bra psi

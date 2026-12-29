@@ -10,7 +10,7 @@ P: La haie pousse contre le mur, et sa hauteur est x2 + y3 = zn avec un nombre a
   Formula alt=a indice i j fin indice
   Formula alt=la somme de i égale 1 à n de a indice i inférieur ou égal à l'intégrale de 0 à infini de f parenthèse gauche t parenthèse droite d t égale fraction a plus b sur c fin fraction,
   Formula alt=f parenthèse gauche x parenthèse droite égale 2 cas; cas 1: 1, si x supérieur à 0; cas 2: moins 1 sur 2, sinon; fin cas
-  Formula alt=quantité k parmi n plus 1 fin quantité
+  Formula alt=k parmi quantité n plus 1 fin quantité
   Formula alt=n indice par
 H2: 2 Le puits
 P: L’eau du puits ne monte pas au-dessus du bord, car on a lim n→∞ xn = max x∈Rn log∥x∥ − 1,5, et le puits est da

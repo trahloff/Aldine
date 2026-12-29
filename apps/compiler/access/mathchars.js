@@ -86,9 +86,9 @@ const FACES = [
   // the second and third font of signs has blackboard letters, the second one of letters fraktur, as those of the AMS
   ['bb', /^(boondox-\w-ds|msbm|xccbm|cmbrbs|bbm|bbold|dsrom|dsss|ds|bboldx|doublestroke|.*bb($|\d)|(ntx|zpl)sym|(tx|px|jkp)syb|md\w+ma|stix2?-mathbb.*)|msb/],
   ['frak', /^eu[fm](?!s)|frak|eufm|^(tx|px|jkp)mia/],
-  ['cal', /^z?eus|^(cmsy|cmbsy|cmbrsy|cmssb?sy|x?ccsy|oasy|rsfs|lmsy|zxxr|(ntx|zpl|tx|px|jkpl?(ss)?)b?sy(?!c)|fncsy|bsksy|npxsy|txuprcal|libertinust1mathsym|zplsc|zpzccmry|futsy|boondox|r?dutchcal|esstixcal|mathpzc|pzc|urwchancal|xcal|mnsymbols|.*[ks]cr|.*-math(cal|scr)|\w+7y)/],
+  ['cal', /^z?eus|^(cmsy|cmbsy|cmbrsy|cmssb?sy|x?ccsy|oasy|rsfs|lmb?sy|zxxr|(ntx|zpl|tx|px|jkpl?(ss)?)b?sy(?!c)|fncsy|bsksy|npxsy|txuprcal|libertinust1mathsym|zplsc|zpzccmry|futsy|boondox|r?dutchcal|esstixcal|mathpzc|pzc|urwchancal|xcal|mnsymbols|.*[ks]cr|.*-math(cal|scr)|\w+7y)/],
   ['bi', /^(cmmib|cmbrmb|lmmib|ntxbmi|zplmbi|txbmi|.*mib|.*bmi|.*-mathit-bold|lin(libertine|biolinum)m?t[bz]i)/],
-  ['bf', /^(lin(libertine|biolinum)m?t[bz]|cmbx|cmb(?!r)|ptmb|.*-bx|.*bx\d*|.*-b-|.*b8t|.*b7t|lmbx|eccbx|ecbx|.*-bold|([tp]|t1|p1)xb\d*$|jkpb|(\w+-)?q(tm|pl|hv|cr|bk|cs|ag)b)/],
+  ['bf', /^(lin(libertine|biolinum)m?t[bz]|cmbx|cmb(?!r)|ptmb|.*-bx|.*bx\d*|.*-b-|.*b8t|.*b7t|lmbx|eccbx|ecbx|.*-bold|([tp]|t1|p1)xb\d*$|(?:rm-|ec-|ot1-)lmbx|jkpb|(\w+-)?q(tm|pl|hv|cr|bk|cs|ag)b)/],
   ['sf', /^((?:rm-|ec-|ot1-)?(?:cm|lm|llcm)ss|cmsmf|[tp]1?xb?ss|jkpl?ss|stix2?-?(?:math)?sf|libertinust1mathsf|(?:rm-|ec-|ot1-)?[pqu]hv|.*ss\d)/],
   ['tt', /^(cmtt|cmtl|cmsltl|llcmtt|(?:rm-)?lmt[tkl]|[tp]1?xb?tt|jkpl?tt|.*tt\d)/],
   // a text italic font (\\mathit, \\textit in a formula) is a word font, not math italic (cmmi): its letters in a row read as the word, not a product
@@ -126,7 +126,7 @@ function unicodeChar(text, font = '') {
   // math italic is what a letter is in a formula by itself
   if (text === 'ℎ' || (p >= 0x1d434 && p < 0x1d468) || (p >= 0x1d6e2 && p < 0x1d71c)) return { text: letter, face: 'it' };
   // Libertine, the font of acmart, has a letter for it: LinLibertineOB
-  const isBold = /bold|^lin(libertine|biolinum)o[bz]/i.test(font) && !/math/i.test(font);
+  const isBold = (/bold|demi(?![a-z])|^lin(libertine|biolinum)o[bz]/i.test(font) || faceOf(font) === 'bf') && !/math/i.test(font);
   const face = isBold ? (/italic|oblique|^lin\w+i$/i.test(font) ? 'bi' : 'bf') : 'rm';
   const bold = face !== 'rm' && inAlphabet(text, face);
   return bold && bold !== text ? { text: bold, face } : { text: SAME[text] || text.replace(/[\ufe00-\ufe0f]/g, ''), face: 'rm' };
@@ -155,7 +155,7 @@ function mathChar({ font: named, code, family, large }, known) {
   let u = clean(known || (/^(lasy|wasy)/.test(font) ? LASY[code] : /^msbm/.test(font) ? WIDE[code] : '') || '');
   if (EXTENSION.test(font.toLowerCase()) || !font && (family === 3 || large)) u = OMX[code] || u;
   else if (/^(l?cmmi|lmmi|cm(ss|br)mi)/.test(font)) u = OML[code] || printable(code);
-  else if (/^(l?cmsy|lmsy|cmbsy|oasy|cm(ss|br)sy)/.test(font)) u = OMS[code] || printable(code);
+  else if (/^(l?cmsy|lmb?sy|cmbsy|oasy|cm(ss|br)sy)/.test(font)) u = OMS[code] || printable(code);
   else if (LETTERS.test(font) && /[A-Za-z]/.test(small)) u = u.normalize('NFKC') === small ? u : small;
   else if (!u && (!font && family === 1 || LETTERS.test(font) && !/mia/.test(font) || ITALICS.test(font))) u = OML[code] || printable(code);
   else if ((!u || u === '∥') && (!font && family === 2 || SIGNS.test(font))) u = OMS[code] || u || printable(code);

@@ -1,0 +1,223 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/xelatex/xltxtra/xltxtra.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/ifluatex.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/ifxetex.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/l3packages/xparse/xparse.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/l3kernel/expl3.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec-luatex.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fontenc.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.cfg
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/realscripts/realscripts.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/metalogo/metalogo.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 19 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 21 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/luatex.def
+N 22 /usr/local/texlive/2026/texmf-dist/tex/xelatex/xunicode/xunicode.sty
+N 23 /usr/local/texlive/2026/texmf-dist/tex/xelatex/xevlna/xevlna.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/latex/tipa/t3cmr.fd
+N 25 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 26 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+E 1 V 0 1 5 16 0 document
+E 2 Y 0 1 6 0 0 H2
+E 3 P 0 1 6 0 1 
+E 4 p 0 1 6 0 1 
+E 5 y 0 1 6 0 0 
+E 6 P 0 1 7 0 1 
+E 7 I 253 1 7 0 1 
+E 8 P 0 1 7 0 3 
+E 9 p 0 1 7 0 3 
+E 10 i 0 1 7 0 1 
+E 11 p 0 1 10 0 1 
+E 12 O 0 1 10 0 1 
+B 1
+F 31 LibertinusSerif-Bold
+U 31 49 1
+n 1 6
+l -1
+g 2 31 49 18 0
+s 2 0
+U 31 76 L
+g 3 31 76 45 0
+U 31 111 o
+g 3 31 111 80 0
+U 31 97 a
+g 3 31 97 66 0
+U 31 100 d
+g 3 31 100 69 0
+U 31 115 s
+g 3 31 115 84 0
+s 4 0
+s 3
+F 29 LibertinusSerif-Regular
+U 29 84 T
+n 1 7
+g 6 29 84 53 0
+U 29 121 y
+g 6 29 121 90 0
+U 29 112 p
+g 6 29 112 81 0
+U 29 101 e
+g 6 29 101 70 0
+U 29 115 s
+g 6 29 115 84 0
+g 6 29 101 70 0
+U 29 116 t
+g 6 29 116 85 0
+s 6 1
+U 29 119 w
+g 6 29 119 88 0
+U 29 105 i
+g 6 29 105 74 0
+g 6 29 116 85 0
+U 29 104 h
+g 6 29 104 73 0
+s 6 1
+U 29 88 X
+g 6 29 88 57 0
+U 29 398 Ǝ
+g 6 29 398 334 0
+U 29 76 L
+g 6 29 76 45 0
+F 32 LibertinusSerif-Regular
+U 32 65 A
+g 6 32 65 34 0
+g 6 29 84 53 0
+U 29 69 E
+g 6 29 69 38 0
+g 6 29 88 57 0
+U 29 58 :
+g 6 29 58 27 0
+s 6 1
+g 6 29 116 85 0
+g 6 29 104 73 0
+g 6 29 101 70 0
+s 6 1
+U 29 50 2
+g 6 29 50 19 0
+F 44 LibertinusSerif-Regular
+U 44 8319 ⁿ
+g 6 44 8319 1810 0 =n
+U 44 7496 ᵈ
+g 6 44 7496 1210 0 =d
+s 6 1
+U 29 99 c
+g 6 29 99 68 0
+U 29 97 a
+g 6 29 97 66 0
+U 29 114 r
+g 6 29 114 83 0
+g 6 29 116 85 0
+s 6 1
+g 6 29 105 74 0
+g 6 29 115 84 0
+s 6 1
+U 29 102 f
+g 6 29 102 71 0
+U 29 117 u
+g 6 29 117 86 0
+U 29 108 l
+g 6 29 108 77 0
+g 6 29 108 77 0
+U 29 46 .
+g 6 29 46 15 0
+U 44 185 ¹
+g 6 44 185 121 0 =1
+s 10 1
+U 29 65 A
+n 1 8
+g 10 29 65 34 0
+s 10 1
+U 29 103 g
+g 10 29 103 72 0
+g 10 29 108 77 0
+g 10 29 121 90 0
+g 10 29 112 81 0
+g 10 29 104 73 0
+s 10 1
+U 29 98 b
+g 10 29 98 67 0
+g 10 29 121 90 0
+s 10 1
+g 10 29 105 74 0
+g 10 29 116 85 0
+g 10 29 115 84 0
+s 10 1
+U 29 110 n
+g 10 29 110 79 0
+g 10 29 97 66 0
+U 29 109 m
+g 10 29 109 78 0
+g 10 29 101 70 0
+U 29 44 ,
+g 10 29 44 13 0
+s 10 1
+U 29 38 &
+n 0 0
+g 10 29 38 7 0
+n 1 8
+g 10 29 44 13 0
+s 10 1
+g 10 29 97 66 0
+g 10 29 110 79 0
+U 29 100 d
+g 10 29 100 69 0
+s 10 1
+U 29 111 o
+n 1 9
+g 10 29 111 80 0
+g 10 29 110 79 0
+g 10 29 101 70 0
+s 10 1
+g 10 29 116 85 0
+g 10 29 104 73 0
+g 10 29 101 70 0
+s 10 1
+g 10 29 102 71 0
+g 10 29 111 80 0
+g 10 29 110 79 0
+g 10 29 116 85 0
+s 10
+g 10 29 104 73 0
+g 10 29 97 66 0
+g 10 29 115 84 0
+g 10 29 46 15 0
+s 11 0
+s 10
+r 11
+s 8 0
+F 48 LibertinusSerif-Regular
+U 48 185 ¹
+n 1 7
+g 8 48 185 121 0 =1
+F 45 LibertinusSerif-Regular
+U 45 79 O
+g 8 45 79 48 0
+U 45 102 f
+g 8 45 102 71 0
+s 8 1
+U 45 104 h
+g 8 45 104 73 0
+U 45 97 a
+g 8 45 97 66 0
+U 45 121 y
+g 8 45 121 90 0
+U 45 46 .
+g 8 45 46 15 0
+s 9 0
+s 8
+s 12 0
+U 29 49 1
+n 1 10
+g 12 29 49 18 0
+s 12 0
+E 13 o 0 1 10 0 1 
+Z

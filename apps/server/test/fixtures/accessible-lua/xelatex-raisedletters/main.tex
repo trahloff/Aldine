@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage{fontspec,realscripts}
+\setmainfont{Libertinus Serif}
+% The font has signs of their own for what is raised: the PDF says ²ⁿᵈ and ¹⁄₂,
+% and the mark ¹ was no mark
+\begin{document}
+\section{Loads}
+The 2\textsuperscript{nd} cart weighs {\addfontfeature{Fractions=On}1/2} t,\footnote{Without the driver.} and the
+{\addfontfeature{VerticalPosition=Superior}3rd} is 5 m\textsuperscript{2} large.\footnote{With its H\textsubscript{2}O.}
+\end{document}

@@ -9,7 +9,8 @@
  *   % !alt = …                            above the line, for all other
  *                                         pictures; plain words, not LaTeX
  *
- * `% !alt 2 = …` is about the second picture the line puts in. The compiler
+ * `% !alt 2 = …` is about the second picture the line puts in, and
+ * `% !alt figure = …` above \begin{figure} about all pictures of it. The compiler
  * reads the same forms (apps/compiler/access/README.md).
  */
 export interface TextChange { from: number; to: number; insert: string }
@@ -20,10 +21,12 @@ export interface PicturePlace {
   /** The argument of \includegraphics as written. */
   graphic: string | null;
   kind: 'includegraphics' | 'drawing' | 'other';
-  /** Which picture of its line, from 1. */
+  /** Which picture of its line, from 1; 0 is the whole figure that begins there. */
   nth: number;
   /** The line as it was typeset. */
   source: string | null;
+  /** Which of the lines that read the same it is: many a paper has twenty times \begin{figure}[t]. */
+  twin?: { nth: number; of: number } | null;
 }
 /** Options that would stop the paper (server accessible.ts). */
 export type Avoid = Array<'graphicx' | 'tikz'>;
@@ -174,13 +177,14 @@ const bareLine = (line: string) => line
   .replace(/(?:\balt(?:\/\.try)?=\{(?:[^{}\\]|\\.|\{[^{}]*\})*\}|\bartifact\/\.try)(?:,[ \t]*)?/g, '')
   .replace(/\[\s*\]/g, '').replace(/\s+/g, '');
 
-const COMMENT = /^\s*%+\s*!alt(?:\s+(\d+))?\s*=/;
+const COMMENT = /^\s*%+\s*!alt(?:\s+(\d+|figure))?\s*=/;
+const nthOf = (m: RegExpExecArray) => (m[1] === 'figure' ? 0 : Number(m[1] ?? 1));
 /** The pictures of line `at` (from 0) that a comment above it is about. */
 function commented(lines: string[], at: number): Set<number> {
   const out = new Set<number>();
   for (let i = at - 1; i >= 0 && /^\s*%/.test(lines[i]); i--) {
     const m = COMMENT.exec(lines[i]);
-    if (m) out.add(Number(m[1] ?? 1));
+    if (m) out.add(nthOf(m));
   }
   return out;
 }
@@ -198,7 +202,9 @@ function find(text: string, place: PicturePlace, isDone = false): Found {
   const lines = text.split('\n');
   const near = <T,>(list: T[], lineOf: (x: T) => number) => list.reduce<T | null>((x, y) => (x === null || Math.abs(lineOf(y) - place.line) < Math.abs(lineOf(x) - place.line) ? y : x), null);
   const wanted = place.source === null ? '' : bareLine(place.source);
-  const matching = wanted ? lines.flatMap((l, i) => (bareLine(l) === wanted ? [i] : [])) : [];
+  const alike = wanted ? lines.flatMap((l, i) => (bareLine(l) === wanted ? [i] : [])) : [];
+  // the nearest is another one once descriptions above have moved the lines
+  const matching = place.twin && place.twin.of === alike.length ? [alike[place.twin.nth - 1]] : alike;
   const all = picturesIn(text);
   const on = (i: number) => all.filter((p) => p.line <= i + 1 && p.lastLine > i);
   const has = (p: Picture) => {
@@ -253,7 +259,7 @@ export function describePlan(text: string, place: PicturePlace, words: string | 
   const from = lines.slice(0, line).reduce((n, l) => n + l.length + 1, 0);
   // eslint-disable-next-line no-control-regex
   const said = (words ?? '').replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim();
-  return { changes: [{ from, to: from, insert: `${/^[ \t]*/.exec(lines[line])![0]}% !alt${place.nth > 1 ? ` ${place.nth}` : ''} =${said ? ` ${said}` : ''}\n` }], line: line + 2 };
+  return { changes: [{ from, to: from, insert: `${/^[ \t]*/.exec(lines[line])![0]}% !alt${place.nth === 1 ? '' : ` ${place.nth || 'figure'}`} =${said ? ` ${said}` : ''}\n` }], line: line + 2 };
 }
 
 const applied = (text: string, changes: TextChange[]) => changes.reduceRight((t, c) => t.slice(0, c.from) + c.insert + t.slice(c.to), text);
@@ -271,7 +277,7 @@ function withoutDescription(text: string, place: PicturePlace): string | null {
   }
   for (let i = line - 1; i >= 0 && /^\s*%/.test(lines[i]); i--) {
     const m = COMMENT.exec(lines[i]);
-    if (m && Number(m[1] ?? 1) === place.nth) return [...lines.slice(0, i), ...lines.slice(i + 1)].join('\n');
+    if (m && nthOf(m) === place.nth) return [...lines.slice(0, i), ...lines.slice(i + 1)].join('\n');
   }
   return null;
 }

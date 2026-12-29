@@ -1,0 +1,53 @@
+H1: Bold in the cells of a table
+P: A. Writer
+P: November 14, 2023
+P: The mills are compared in Table 1 and Table 2. Let x be the vector of loads, and V the room in m2.
+  Formula alt=bold x
+  Formula alt=capital V
+  Formula alt=m squared
+Sect
+  Table
+    TR
+      TH: Mill
+      TH: Loss
+      TH: Share
+      TH: Room
+    TR
+      TH: North
+      TD: 0.29
+      TD: 0.82
+      TD: 2.28 × 10−5
+        Formula alt=2.28 times 10 to the minus 5
+    TR
+      TH: South
+      TD: 0.21
+      TD: 0.86
+      TD: 1.59 × 10−5
+        Formula alt=1.59 times 10 to the minus 5
+    TR
+      TH: East
+      TD: 0.54
+      TD: 0.63
+      TD: x
+        Formula alt=bold x
+  Caption: Table 1: Bold by two commands
+Sect
+  Table
+    TR
+      TH: Mill
+      TH: Loss (m2)
+        Formula alt=m squared
+      TH: Room V
+        Formula alt=capital V
+    TR
+      TH: North
+      TD: 0.29
+      TD: 2.28 × 10−5
+        Formula alt=2.28 times 10 to the minus 5
+    TR
+      TH: South
+      TD: 0.21
+        Formula alt=bold 0.21
+      TD: 1.59 × 10−5
+        Formula alt=bold 1.59 times bold 10 to the minus bold 5
+  Caption: Table 2: Bold by one command

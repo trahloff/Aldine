@@ -100,8 +100,9 @@ function linksOf(streams) {
  *   formulas: [math list],               by moment
  *   literals,                             whether a formula holds what \pdfliteral draws
  *   fonts: { id: name }, meanings: Map "font code" -> text,
+ *   emoji: Map number -> text,            what a picture of a font shows, by the `arg` of its piece
  *   lacking: [{ moment, font, code }],    Unicode characters no page shows
- *   links: [{ from, to, object }],        the moments a link was typed between; its annotation, where TeX told it
+ *   links: [{ from, to, object, isBare }], the moments a link was typed between; its annotation, where TeX told it; whether no letter is in it, where the notes of LuaLaTeX told it
  *   streams: [{ page, object, pieces }]
  * }
  * A piece is { kind: G|S|R|W|L, offset, moment } and for G file, place, font,
@@ -113,7 +114,7 @@ function readRecord(bytes) {
   const head = /^aldine-tags (\d+) (\w+)$/.exec(lines.next().value || '');
   if (!head) throw new Error('not a record');
   if (Number(head[1]) !== VERSION) throw new Error(`record of version ${head[1]}`);
-  const record = { engine: head[2], files: [''], events: [null], formulas: [], fonts: {}, meanings: new Map(), lacking: [], links: [], streams: [] };
+  const record = { engine: head[2], files: [''], events: [null], formulas: [], fonts: {}, meanings: new Map(), emoji: new Map(), lacking: [], links: [], streams: [] };
   const all = columns(countPieces(bytes));
   let pieces = null;
   let whole = false;
@@ -145,10 +146,11 @@ function readRecord(bytes) {
         break;
       case 'B': record.streams.push({ page: f[1] !== '0', object: +f[2], pieces: pieces = [] }); break;
       case 'M': record.lacking.push({ moment: +f[1], font: +f[2], code: +f[3] }); break;
-      case 'K': record.links.push({ from: +f[1], to: +f[2] }); break;
+      case 'K': record.links.push({ from: +f[1], to: +f[2], isBare: f[3] === '1' }); break;
       case 'N': record.files[+f[1]] = unescape(line.slice(f[1].length + 3)); break;
       case 'F': record.fonts[+f[1]] = line.slice(f[1].length + 3); break;
       case 'U': record.meanings.set(`${f[1]} ${f[2]}`, utf8(unescape(line.slice(f[1].length + f[2].length + 4)))); break;
+      case 'J': record.emoji.set(+f[1], utf8(unescape(line.slice(f[1].length + 3)))); break;
       case 'Z': whole = true; break;
       default:
     }

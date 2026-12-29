@@ -4,12 +4,14 @@
  * it confined, under a memory limit, and ends it at the deadline.
  *
  * Its argument is JSON: { dir, rootFile, runIn, engine, original, recorded,
- * record, out, fonts, glyphs, web }: `recorded` is the PDF `record` describes; for LuaLaTeX
- * and XeLaTeX `record` holds the marks of the second run and `recorded` is the
- * original. `web`, when a web page is wanted: { out, font, until }, the
- * page's file, a font for its formulas and when to give it up. The last whole
- * line it prints is the answer, JSON: { ok, reason, error, report }; the page
- * comes after a first answer, so that nothing about it can cost the PDF.
+ * record, out, fonts, glyphs, missing, web }: `recorded` is the PDF `record`
+ * describes; for LuaLaTeX and XeLaTeX `record` holds the marks of the second
+ * run and `recorded` is the original. `missing` are the characters the engine's
+ * log says a font dropped ({ char, font, times }), which the record does not
+ * carry. `web`, when a web page is wanted: { out, font, until }, the page's
+ * file, a font for its formulas and when to give it up. The last whole line it
+ * prints is the answer, JSON: { ok, reason, error, report }; the page comes
+ * after a first answer, so that nothing about it can cost the PDF.
  */
 const fs = require('fs');
 const { tag } = require('./tag.js');
@@ -33,9 +35,9 @@ function recordOf(file, pdf, engine) {
   return Buffer.from(writeRecord(bytes, pdf, { sameEngine: engine === 'lualatex' }).record, 'latin1');
 }
 
-async function main({ dir, rootFile, runIn, engine, original, recorded, record, out, fonts, glyphs, web }) {
+async function main({ dir, rootFile, runIn, engine, original, recorded, record, out, fonts, glyphs, missing, web }) {
   const pdf = fs.readFileSync(recorded);
-  const { pdf: tagged, report, standIns, web: made } = tag({ pdf, record: recordOf(record, pdf, engine), dir, rootFile, runIn, fonts, glyphs });
+  const { pdf: tagged, report, standIns, web: made } = tag({ pdf, record: recordOf(record, pdf, engine), dir, rootFile, runIn, fonts, glyphs, missing });
   report.engine = engine;
   for (const key of ['figures', 'symbols', 'untagged', 'notes', 'fonts']) report[key] = report[key].slice(0, MAX_ROWS);
   fs.writeFileSync(out, tagged);

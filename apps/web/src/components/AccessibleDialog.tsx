@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Modal from './Modal';
 import { startDownload } from './DownloadMenu';
-import { api, ApiError, type AccessiblePdfJob, type AccessiblePlace, type OpenFigure, type TreeEntry } from '../api';
+import { api, ApiError, type AccessiblePdfJob, type AccessiblePlace, type AccessibleReport, type OpenFigure, type TreeEntry } from '../api';
 import { changePlan, describePlan, type DescribePlan, type PicturePlace, type TextChange } from '../access/describe';
-import { figureName, knownLines, openLines, verdict } from '../access/report';
+import { askedFor, figureName, groupKey, knownLines, openLines, verdict, type Asked } from '../access/report';
 import { keepSession, sessionOf, type AccessibleSession } from '../access/session';
 import { graphicFile } from '../access/files';
 import { pdfThumbnail } from '../editor/visual/widgets/pdfThumb';
@@ -28,17 +28,17 @@ const TURN_MS = 120_000;
 const TURN_POLL_MS = 3000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** One name per figure that the next report gives it too: its picture, and which use of it. */
-function figureKeys(figures: OpenFigure[]): string[] {
+/** One name per entry that the next report gives it too, whichever figures are split: its picture, and which use of it; of a whole figure its number and caption. */
+function keysOf(asked: Asked[], report: AccessibleReport | null): string[] {
   const seen = new Map<string, number>();
-  return figures.map((f) => {
-    const name = JSON.stringify([f.file, f.graphic, f.graphic ? null : f.caption ?? f.source ?? f.line]);
-    const n = (seen.get(name) ?? 0) + 1;
-    seen.set(name, n);
-    return `${name}#${n}`;
-  });
+  const count = (name: string) => { const n = (seen.get(name) ?? 0) + 1; seen.set(name, n); return `${name}#${n}`; };
+  const all = new Map<unknown, string>((report?.figures ?? []).map((f) => [f, count(JSON.stringify([f.file, f.graphic, f.graphic ? null : f.caption ?? f.source ?? f.line]))]));
+  for (const g of report?.groups ?? []) all.set(g, count(groupKey(g)));
+  return asked.map((a) => all.get(a.group ?? a.figure)!);
 }
 
+/** The pictures of a figure that are shown in one entry. */
+const MAX_SHOWN = 4;
 /** Tall enough to read the axes of a plot at the dialog's full width. */
 const LARGE_PX = 900;
 
@@ -122,18 +122,19 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
     return () => {
       // closing stops following; the server finishes it anyway. Only a jump to a line keeps the list for later.
       open.current = false;
-      if (!leaving.current) keepSession(projectId, branch, { job: null, drafts: latest.current.drafts, done: {} });
+      if (!leaving.current) keepSession(projectId, branch, { job: null, drafts: latest.current.drafts, done: {}, apart: latest.current.apart });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // the field below the picture has to be in sight with it
-  useEffect(() => { if (large) heads.current.get(large)?.closest('li')?.scrollIntoView({ block: 'start' }); }, [large]);
+  useEffect(() => { if (large) heads.current.get(large.slice(0, large.lastIndexOf(' ')))?.closest('li')?.scrollIntoView({ block: 'start' }); }, [large]);
 
   const { job, drafts, done } = session;
   const report = job?.report ?? null;
-  const figures = report?.figures ?? [];
-  const keys = figureKeys(figures);
+  const asked = report ? askedFor(report, session.apart) : [];
+  const figures = asked.map((a) => a.figure);
+  const keys = keysOf(asked, report);
   const left = keys.filter((k) => !done[k]).length;
   const added = keys.length - left;
   const result = report && job ? verdict(report, !!job.url, left, added) : null;
@@ -196,18 +197,39 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
     requestAnimationFrame(() => document.getElementById(`${ids}-${key}-words`)?.focus());
   };
 
-  const figure = (f: OpenFigure, key: string) => {
+  /** One description for the whole figure, or one for each of its pictures. */
+  const part = (id: string, isApart: boolean) => {
+    change((s) => ({ ...s, apart: [...(s.apart ?? []).filter((k) => k !== id), ...(isApart ? [id] : [])] }));
+    setSaid(isApart ? 'Each picture of this figure has its own field now.' : 'One field for the whole figure now.');
+    // the entry that was pressed is gone: on to the first in its place
+    const at = asked.findIndex((a) => (isApart ? a.group && groupKey(a.group) === id : a.figure.group && report?.groups?.some((g) => g.group === a.figure.group && groupKey(g) === id)));
+    requestAnimationFrame(() => (document.querySelectorAll('.access__figure h4')[at] as HTMLElement | undefined)?.focus());
+  };
+
+  const figure = ({ figure: f, pictures, group }: Asked, key: string) => {
     const name = figureName(f);
     const at = where(f);
     const is = done[key];
     const canWrite = canEdit && !!f.file && !!f.line && (!!f.source || !!f.graphic) && /\.(tex|ltx|sty|cls)$/i.test(f.file);
-    const file = f.graphic ? graphicFile(files, rootFile, f.graphic) : null;
-    const preview = file && /\.(png|jpe?g|gif|webp|svg|pdf)$/i.test(file.path) ? file : null;
+    const previews = pictures.flatMap((x) => {
+      const file = x.graphic ? graphicFile(files, rootFile, x.graphic) : null;
+      return file && /\.(png|jpe?g|gif|webp|svg|pdf)$/i.test(file.path) ? [{ file, name: group ? figureName(x) : name }] : [];
+    });
+    const whole = !group && f.group ? report?.groups?.find((g) => g.group === f.group && g.source) : null;
+    const isFirst = whole && figures.find((x) => x.group === f.group) === f;
+    const isLarge = !!large && large.startsWith(`${key} `);
     const field = `${ids}-${key}-words`;
     const problem = problems[key];
     return (
-      <li key={key} className={`access__figure${is ? ' access__figure--done' : ''}${large === key ? ' access__figure--large' : ''}`} data-testid="accessible-figure" data-state={is?.how ?? 'open'}>
-        {preview && <Thumb url={api.fileUrl(projectId, branch, preview.path, preview.mtime)} pdf={/\.pdf$/i.test(preview.path)} name={name} large={large === key} onToggle={() => setLarge(large === key ? null : key)} />}
+      <li key={key} className={`access__figure${is ? ' access__figure--done' : ''}${isLarge ? ' access__figure--large' : ''}`} data-testid="accessible-figure" data-state={is?.how ?? 'open'}>
+        {previews.length > 0 && (
+          <div className={`access__thumbs${previews.length > 1 ? ' access__thumbs--many' : ''}`}>
+            {previews.slice(0, MAX_SHOWN).map((p, i) => {
+              const id = `${key} ${i}`;
+              return <Thumb key={id} url={api.fileUrl(projectId, branch, p.file.path, p.file.mtime)} pdf={/\.pdf$/i.test(p.file.path)} name={p.name} large={large === id} onToggle={() => setLarge(large === id ? null : id)} />;
+            })}
+          </div>
+        )}
         <div className="access__body">
           <h4 ref={(el) => { heads.current.set(key, el); }} tabIndex={-1} id={`${ids}-${key}-name`}>{name}</h4>
           {f.caption && <p className="access__caption">{f.caption}</p>}
@@ -239,7 +261,9 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
               {problem && <p className="field__error access__problem" id={`${field}-problem`} role="alert" data-testid="accessible-problem">{problem}</p>}
               <div className="access__acts">
                 <button type="button" className="btn btn--small" onClick={() => void write(f, key, drafts[key] ?? '')} aria-disabled={writing !== null || undefined} aria-label={`${session.changing?.[key] ? 'Save' : 'Add'} description of ${name}`} data-testid="accessible-add">{session.changing?.[key] ? (writing === key ? 'Saving…' : 'Save description') : writing === key ? 'Adding…' : 'Add description'}</button>
-                {!f.inFormula && <button type="button" className="btn btn--small btn--ghost" onClick={() => void write(f, key, null)} aria-disabled={writing !== null || undefined} aria-label={`Only decoration: ${name}`} data-testid="accessible-decorative">Only decoration</button>}
+                {!f.inFormula && !group && <button type="button" className="btn btn--small btn--ghost" onClick={() => void write(f, key, null)} aria-disabled={writing !== null || undefined} aria-label={`Only decoration: ${name}`} data-testid="accessible-decorative">Only decoration</button>}
+                {group && <button type="button" className="btn btn--small btn--ghost" onClick={() => part(groupKey(group), true)} aria-label={`Describe each picture of ${name}`} data-testid="accessible-apart">Describe each picture</button>}
+                {isFirst && <button type="button" className="btn btn--small btn--ghost" onClick={() => part(groupKey(whole), false)} data-testid="accessible-together">One for the whole figure</button>}
               </div>
             </>
           ) : canEdit && (
@@ -272,7 +296,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
                   ? <>Say in plain words what a reader should learn from the picture; the caption is read aloud anyway. The description goes into the source and does not show on the page. “Only decoration” is for a picture that says nothing, such as a logo.</>
                   : 'You can view this project but not change it, so its authors have to add the descriptions.'}
               </p>
-              <ul className="access__list">{figures.map((f, i) => figure(f, keys[i]))}</ul>
+              <ul className="access__list">{asked.map((a, i) => figure(a, keys[i]))}</ul>
             </section>
           )}
           {others.length > 0 && (

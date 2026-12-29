@@ -145,6 +145,14 @@ eq(made['marks-in-tables'].report.notes.map((n) => [n.kind, n.line, n.text.split
 ], 'a caption that gives a meaning to the look of numbers is told to the author; bold boats on a red river are not');
 eq(made['frames-in-cells'].report.notes.filter((n) => n.kind === 'advice').map((n) => [n.kind, n.line, n.text.split('. ')[0]]), [['advice', 7, 'The text gives a meaning to frames, and a table has words in them']], 'frames that the text gives a meaning to');
 eq(made['looks-told-in-the-text'].report.notes.filter((n) => n.kind === 'advice').map((n) => [n.line, n.text.split('. ')[0]]), [[4, 'The text says of Tables 1 and 2 that a line below marks the best values']], 'and what the running text says of the look of a table, once');
+{
+  const { groups, figures } = made['one-for-all'].report;
+  eq([groups.map((g) => [g.group, g.label, g.line, g.parts]), figures.map((f) => [f.label, f.part, f.group ?? null])], [
+    [[1, 'Figure 3', 17, 2], [2, 'Figure 6', 30, 2]], [['Figure 3', 2, 1], ['Figure 6', 1, 2], ['Figure 6', 2, 2], ['Figure 7', 1, null], ['Figure 8', 1, null]],
+  ], 'figures of several pictures are asked for as one, but not two with numbers of their own');
+}
+eq(made['no-faults-to-tell'].report.notes, [], 'marks of authors put before their comma, letters \\pmb sets three times and boxes that float are no faults');
+eq([made['chapter-as-title'].report.notes, made['chapter-as-title'].report.title.from], [[], 'source'], 'the only \\chapter of a source without \\title is its title');
 eq(made['bold-of-libertine'].report.notes.map((n) => n.kind), ['advice'], 'the bold font of a class with a name of its own');
 eq(made['head-with-drawing'].report.notes, [], 'a sign in the head of each page is no drawing without words');
 eq(made['calculation-in-array'].report.notes.filter((n) => n.kind === 'table'), [], 'neither the lines of a calculation nor a list of names and what they mean lack a head');
@@ -272,6 +280,20 @@ eq(made['hebrew-words'].report.notes.filter((n) => n.kind === 'order').length, 0
   clean(pdf, new Fonts(pdf, '/nonexistent', null), pdf.pages(), () => null);
   const [paths, outer, words] = ['P', 'Q', 'G'].map((n) => pdf.get(pdf.get(pdf.get(pdf.pages()[0].dict.get('Resources')).get('XObject')).get(n)).dict.get('Resources'));
   eq([paths, [...outer.keys()], [...outer.get('XObject').keys()], [...words.keys()], [...words.get('Font').keys()]], [undefined, ['XObject'], ['G'], ['Font'], ['F1']], 'have what they name of those around them, and not themselves');
+}
+
+// ---- a figure names the font of signs readers used to bring along: the order of the free one is its own ----
+{
+  const cipher = (bytes, key) => Buffer.from(bytes.map((b) => { const c = b ^ (key >> 8); key = ((c + key) * 52845 + 22719) & 65535; return c; }));
+  const glyph = (called, width) => Buffer.concat([Buffer.from(`/${called} 6 -| `), cipher([139, 247 + ((width - 108) >> 8), (width - 108) & 255, 13, 14, 14], 4330), Buffer.from(' |-\n')]);
+  const body = cipher(Buffer.concat([Buffer.from('\0\0\0\0/lenIV 0 def /CharStrings 2 dict\n'), glyph('beta', 549), glyph('b', 300), Buffer.from('end')]), 55665);
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'signs-'));
+  fs.writeFileSync(path.join(folder, 'StandardSymbolsPS.t1'), Buffer.concat([Buffer.from('%!\n/FontName /StandardSymbolsPS def\n/FontBBox {0 0 1000 1000} def\n/Encoding 256 array\ndup 98 /beta put\ncurrentfile eexec\n'), body, Buffer.from(`\n${'0'.repeat(512)}\ncleartomark\n`)]));
+  const pdf = new Pdf(pdfOf(['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 99 99]/Resources<</Font<</F1 4 0 R>>>>>>', '<</Type/Font/Subtype/Type1/BaseFont/Symbol>>']));
+  const font = pdf.get(pdf.get(pdf.get(pdf.pages()[0].dict.get('Resources')).get('Font')).get('F1'));
+  eq(new Fonts(pdf, folder, null).standIn(font), { name: 'Symbol', standIn: 'StandardSymbolsPS' }, 'the free font of signs');
+  eq(pdf.get(font.get('Widths'))[98], 549, 'b is a beta there, as wide as one');
+  fs.rmSync(folder, { recursive: true });
 }
 
 // ---- a font whose glyphs have other widths than its dictionary says ----

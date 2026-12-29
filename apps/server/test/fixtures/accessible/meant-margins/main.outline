@@ -5,15 +5,16 @@ P: An old saying
 H2: 1 Margins
 P: The miller listens in the morning, and he writes down what he hears. Then the day goes on as any other day, an
   Reference
-  Note: 1 He keeps a book, and the book has many pages. It lies beside the wheel.
-    Lbl: 1
-    P: He keeps a book, and the book has many pages. It lies beside the wheel.
+Note: 1 He keeps a book, and the book has many pages. It lies beside the wheel.
+  Lbl: 1
+  P: He keeps a book, and the book has many pages. It lies beside the wheel.
 Note: A note beside the text that says when he does so.
   P: A note beside the text that says when he does so.
 Note: Another note, set before its paragraph begins.
   P: Another note, set before its paragraph begins.
 P: The second paragraph has a note beside its first line. It goes on for a while so that it has more than one lin
 Sect
+  Figure alt=Figure 1: boxed text
   P: a barn
   Caption: Figure 1: The barn
 P: Beside this paragraph stands a picture of the barn with its caption. The words go around it, line after line, 

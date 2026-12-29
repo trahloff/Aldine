@@ -1,0 +1,40 @@
+H1: Boxes with letters
+P: A. Writer
+P: November 14, 2023
+P: Lemma 1. Two rows can be exchanged.
+P: Proof. The boxes
+Table
+  TR
+    TD: x
+      Formula alt=x
+    TD: . . .
+      Formula alt=dot dot dot
+    TD: s
+      Formula alt=s
+    TD: t
+      Formula alt=t
+  TR
+    TD: y
+      Formula alt=y
+    TD: . . .
+      Formula alt=dot dot dot
+    TD: u
+      Formula alt=u
+    TD: v
+      Formula alt=v
+P: become others, and the first columns are a1 b1 a2 b2 · · · · · · an bn with ai = bi. This is the end.
+  Formula alt=a table of 2 rows; row 1: a sub 1, a sub 2, dot dot dot, a sub n; row 2: b sub 1, b sub 2, dot dot dot, b sub n; end table
+  Formula alt=a sub i equals b sub i
+  Span lang=en-US alt=end of proof
+P: A triple is c . . . a b (a, b, c) = , of the entries. Let p q r s be a part of σ. Let σ|j i be the rows from i
+  Formula alt=open paren a comma b comma c close paren equals a table of 2 rows; row 1: c, dot dot dot, a; row 2: blank, blank, b; end table
+  Formula alt=p q; r s
+  Formula alt=sigma
+  Formula alt=sigma vertical bar sub i superscript j
+  Formula alt=i
+  Formula alt=j
+  Formula alt=sigma vertical bar sub 2 superscript 3
+  Formula alt=open paren capital I close paren
+  Formula alt=open paren II close paren
+  Formula alt=open paren III prime close paren
+  Formula alt=open paren III close paren

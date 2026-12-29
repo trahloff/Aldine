@@ -1,0 +1,69 @@
+\documentclass{article}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,petri,decorations.pathmorphing}
+\tikzset{way/.style={-{Latex[length=2mm]},thick}, sack/.style={draw,rounded corners}, belt/.style={decorate,decoration=snake}}
+\begin{document}
+\begin{figure}[h]\centering
+\begin{tikzpicture}[>=Stealth]
+\node[sack] (rye) at (0,0) {Rye}; \node[sack] (mill) at (3,0) {Mill};
+\node[sack] (oven) at (6,0) {Oven}; \node[draw] (loaf) at (9,0) {Loaf};
+\draw[way] (rye) -- node[above] {two sacks} (mill);
+\draw[<-] (oven) -- (mill) node[midway,below] {$m_1$};
+\draw[dashed] (oven) -- (loaf);
+\draw[<->] (rye.south) -- (0,-1) -| (loaf.south);
+\path[->] (mill) edge[loop above] node {again} (mill);
+\end{tikzpicture}
+\caption{From rye to a loaf.}
+\end{figure}
+\begin{figure}[h]\centering
+\resizebox{0.8\textwidth}{!}{\begin{tikzpicture}[scale=1,every node/.style={draw,circle}]
+\node (a) at (0,0) {$c$}; \node (b) at (3,0) {$\tilde c$}; \node (p) at (6,0) {$+$}; \node (q) at (9,0) {$+$}; \node (t) at (12,0) {$\tanh$};
+\foreach \x/\y in {a/b,b/p,p/q} \draw[->] (\x) -- (\y);
+\draw[->] (a) to[bend left] (0,-1) (q) -- (t);
+\draw[->] ($(a)!.5!(b)$) -- (3,-1);
+\end{tikzpicture}}
+\caption{Signs that are joined.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node (a) at (0,0) {Salt}; \node (b) at (3,0) {Yeast}; \node (c) at (6,0) {Bran};
+\draw[belt] (a) -- (b); \draw[pre] (b) -- (c); \path (a) -- (c); \draw[white] (a) to[bend right] (c);
+\draw[->] (0,-2) -- (4,-2) node[right] {$t$}; \draw[->] (0,-2) -- (0,-1) node[above] {$h$};
+\draw[->] (0,-2) -- (1,-1) node[above] {$s$};
+\end{tikzpicture}
+\caption{What is joined in a way nobody knows.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node (a) at (0,0) {Hops}; \node (b) at (3,0) {Malt};
+\ifdim 1pt>2pt \draw[->] (a) -- (b); \fi
+\end{tikzpicture}
+\caption{A line that is not drawn.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\foreach \n in {1,...,8} \node (n\n) at (\n,0) {$k_{\n}$};
+\foreach \u/\v in {1/2,2/3,3/4,4/5,5/6,6/7,7/8} \draw[->] (n\u) -- (n\v);
+\draw[->] (n1) to[bend left] (n3); \draw[->] (n2) to[bend left] (n4);
+\end{tikzpicture}
+\caption{Names that are counted.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\foreach \m [count=\i] in {Ada,Bea,Cyd,Dora} \node (p\i) at (90*\i:1) {\m};
+\draw[->] (p1) -- (p2);
+\end{tikzpicture}
+\begin{tikzpicture}
+\node (a) at (0,0) {Ada}; \node (b) at (3,0) {Bea}; \node (c) at (6,0) {Cyd}; \node (d) at (0,2) {Dora}; \node (e) at (3,2) {Eve}; \node (f) at (6,2) {Fay};
+\foreach \u/\v in {a/b,b/c,c/d,d/e,e/f,f/a,a/c,b/d,c/e,d/f,e/a,f/b,a/d} \draw (\u) -- (\v);
+\end{tikzpicture}
+\caption{Who knows whom.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node (a) at (0,0) {the right line}; \node (b) at (5,0) {salt to taste}; \node (c) at (10,0) {below};
+\draw[->] (a) -- node[above] {arrow} (b); \draw (b) -- (c);
+\end{tikzpicture}
+\caption{Labels with the words that are told.}
+\end{figure}
+\end{document}

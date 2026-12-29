@@ -1,10 +1,10 @@
 H1: 1 Trees that are none
 P: What hangs under what is told of a tree alone.
 Sect
-  Figure alt=Figure 1: drawing with the labels Flour, Salt, Dough, Bread; no description by the author yet
+  Figure alt=Figure 1: drawing with the labels Flour, Salt, Dough, Bread; arrow from Flour to Dough; arrow from Dough to Bread; other lines are not told; no description by the author yet
   Caption: Figure 1: A map of thoughts.
 Sect
-  Figure alt=Figure 2: drawing with the labels Loaf, Rye, Oats; no description by the author yet
+  Figure alt=Figure 2: drawing with the labels Loaf, Rye, Oats; arrow from Rye to Oats; other lines are not told; no description by the author yet
   Caption: Figure 2: Arrows of its own.
 Sect
   Figure alt=Figure 3: drawing with tree: Loaf; under Loaf: Rye, Oats; no description by the author yet
@@ -18,5 +18,5 @@ Sect
   Figure alt=Figure 5, part 2 of 2: drawing with the labels Beer, Shop, Bread; no description by the author yet
   Caption: Figure 5: Folders.
 Sect
-  Figure alt=Figure 6: drawing with the labels Rye, Oats, dry, Salt; no description by the author yet
+  Figure alt=Figure 6: drawing with 3 labels: Rye, Oats, dry, Salt; no description by the author yet
   Caption: Figure 6: Words with a comma.

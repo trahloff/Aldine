@@ -1,8 +1,8 @@
-P: Two mills are alike1 1 If there are maps ∼= hn : (N, 0) (N, 0) and ∼= hm : (M, 0) (M, 0), then this commutes: 
+P: Two mills are alike1 in the brook.
   Reference
-  Note: 1 If there are maps ∼= hn : (N, 0) (N, 0) and ∼= hm : (M, 0) (M, 0), then this commutes: (N, 0) hn ∼= f (N, 0)
-    Lbl: 1
-    P: If there are maps ∼= hn : (N, 0) (N, 0) and ∼= hm : (M, 0) (M, 0), then this commutes: (N, 0) hn ∼= f (N, 0) g
-      Formula alt=h sub n colon open paren capital N comma 0 close paren is isomorphic to open paren capital N comma 0 close paren
-      Formula alt=h sub m colon open paren capital M comma 0 close paren is isomorphic to open paren capital M comma 0 close paren
-      Formula alt=a diagram of 2 rows; row 1: open paren capital N comma 0 close paren, open paren capital N comma 0 close paren; row 2: open paren capital M comma 0 close paren, open paren capital M comma 0 close paren; arrow from open paren capital N comma 0 close paren in row 1 column 1 to open paren capital N comma 0 close paren in row 1 column 2, labelled h sub n and isomorphism sign; arrow from open paren capital N comma 0 close paren in row 1 column 1 to open paren capital M comma 0 close paren in row 2 column 1, labelled f; arrow from open paren capital N comma 0 close paren in row 1 column 2 to open paren capital M comma 0 close paren in row 2 column 2, labelled g; arrow from open paren capital M comma 0 close paren in row 2 column 1 to open paren capital M comma 0 close paren in row 2 column 2, labelled h sub m and isomorphism sign; end diagram
+Note: 1 If there are maps ∼= hn : (N, 0) (N, 0) and ∼= hm : (M, 0) (M, 0), then this commutes: (N, 0) hn ∼= f (N, 0)
+  Lbl: 1
+  P: If there are maps ∼= hn : (N, 0) (N, 0) and ∼= hm : (M, 0) (M, 0), then this commutes: (N, 0) hn ∼= f (N, 0) g
+    Formula alt=h sub n colon open paren capital N comma 0 close paren is isomorphic to open paren capital N comma 0 close paren
+    Formula alt=h sub m colon open paren capital M comma 0 close paren is isomorphic to open paren capital M comma 0 close paren
+    Formula alt=a diagram of 2 rows; row 1: open paren capital N comma 0 close paren, open paren capital N comma 0 close paren; row 2: open paren capital M comma 0 close paren, open paren capital M comma 0 close paren; arrow from open paren capital N comma 0 close paren in row 1 column 1 to open paren capital N comma 0 close paren in row 1 column 2, labelled h sub n and isomorphism sign; arrow from open paren capital N comma 0 close paren in row 1 column 1 to open paren capital M comma 0 close paren in row 2 column 1, labelled f; arrow from open paren capital N comma 0 close paren in row 1 column 2 to open paren capital M comma 0 close paren in row 2 column 2, labelled g; arrow from open paren capital M comma 0 close paren in row 2 column 1 to open paren capital M comma 0 close paren in row 2 column 2, labelled h sub m and isomorphism sign; end diagram

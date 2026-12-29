@@ -1,0 +1,30 @@
+H1: ARROWS BACK TO THE TEXT
+P: A. WRITER
+H2: 1. Two sources
+P: The first proof is in [1], a shorter one in [3]. A sequence an ↑ a grows, see again [1, 2].
+  Link: 1
+  Link: 3
+  Formula alt=a sub n up arrow a
+  Link: 1
+  Link: 2
+H2: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P lang=de-DE: Anton Beispiel, Über die Entwicklung der stetigen Funktionen und die Verteilung ihrer Nullstellen auf der Gera
+        Span lang=en-US alt=back to
+        Link: 1
+  LI
+    Lbl: [2]
+    LBody
+      P lang=de-DE: , Über die Nullstellen der stetigen Funktionen und die Verteilung ihrer Werte auf der Geraden, Annalen der Bei
+        Span lang=en-US alt=the same author
+        Span lang=en-US alt=back to
+        Link: 1
+  LI
+    Lbl: [3]
+    LBody
+      P: Berta Sample, A short course on functions and their zeros, Example Press, 1999. ↑1
+        Span lang=en-US alt=back to
+        Link: 1
