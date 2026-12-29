@@ -137,7 +137,7 @@ try {
       const { status, body } = await real(`projects/${p}`);
       check(status === 200 && body.ok, `a project with ${name} typesets (${body.error ?? body.errors?.map((e) => e.message).join('; ')})`);
       check(!fs.existsSync(marker), `the project's ${name} did not run`);
-      check(!body.latexmkOutput.includes('ALDINE-RC-RAN') && /Rc files read:\s+NONE/.test(body.latexmkOutput), `latexmk read no rc file for ${name} (got ${JSON.stringify(body.latexmkOutput.slice(0, 200))})`);
+      check(!body.latexmkOutput.includes('ALDINE-RC-RAN') && /Rc files read[^:]*:\s+NONE/.test(body.latexmkOutput), `latexmk read no rc file for ${name} (got ${JSON.stringify(body.latexmkOutput.slice(0, 200))})`);
     }
     dir = project('real-inside', { 'chapters/one.tex': 'CHAPTER-ONE\n' });
     fs.symlinkSync('chapters/one.tex', path.join(dir, 'chapter.tex'));
