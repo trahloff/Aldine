@@ -1,0 +1,15 @@
+H1: 1 Rows
+P: The matrix S = [sp sq] has two columns, T = [a b c] has three, and U = [A B]⊤ two blocks. The vector v = [x y]
+  Formula alt=capital S equals open bracket s sub p, s sub q close bracket
+  Formula alt=capital T equals open bracket a, b, c close bracket
+  Formula alt=capital U equals open bracket capital A, capital B close bracket transpose
+  Formula alt=v equals open bracket x, y close bracket
+  Formula alt=w equals open bracket 1, 0, 0 close bracket
+  Formula alt=open bracket x sub 1, x sub 2, dot dot dot, x sub n close bracket
+  Formula alt=open bracket a b close bracket
+  Formula alt=open bracket f open paren x close paren, g open paren y close paren close bracket
+  Formula alt=open bracket 0 comma 1 close bracket
+  Formula alt=w dot open paren r comma s close paren
+  Formula alt=w with dot above
+  Formula alt=bold 1 sub capital T sub i is less than or equal to capital T sub max end sub end sub
+  Formula alt=x sub top sub low end sub end sub

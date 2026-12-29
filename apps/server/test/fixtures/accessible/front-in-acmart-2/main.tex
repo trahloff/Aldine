@@ -1,0 +1,79 @@
+\documentclass[manuscript,screen,review,language=french,language=english]{acmart}
+\usepackage{subcaption,enumitem,booktabs,multirow}
+\citestyle{acmauthoryear}
+\acmJournal{TOG}\acmVolume{4}\acmNumber{2}\acmArticle{7}\acmMonth{2}
+\setcopyright{cc}\setcctype[4.0]{by-nc-nd}
+\begin{document}
+\title[Loud Mills]{Loud Mills: Hearing $\alpha$-Wheels in 3D}
+\translatedtitle{french}{Moulins bruyants}
+\author{Ann B. Miller}
+\authornote{Equal contribution.}
+\orcid{0000-0002-1825-0097}
+\affiliation{\institution{Institute for Mills}\department{Dept. of Wheels}\city{Oldtown}\country{Nowhere}}
+\email{ann@mill.example}
+\author{Ben Stone, Jr.}
+\authornotemark[1]
+\authornote{Lead of the project.}
+\affiliation{\institution{Institute for Mills}\city{Oldtown}\country{Nowhere}}
+\affiliation{\institution{Sea School}\city{Harbour}\country{Elsewhere}}
+\author{Zo\"e Wh\'eel}
+\authornotemark[2]
+\affiliation{\institution{The Wind Group}\country{Elsewhere}}
+\begin{abstract}
+We hear mills. \textbf{Results.} They are loud ($p<.001$).
+\end{abstract}
+\begin{translatedabstract}{french}
+Nous \'ecoutons les moulins. Ils sont bruyants.
+\end{translatedabstract}
+\begin{CCSXML}
+<ccs2012></ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{Human-centered computing~Accessibility~Empirical studies in accessibility}
+\ccsdesc[300]{Applied computing~Sound and music computing}
+\keywords{mills, sound, 3D}
+\translatedkeywords{french}{moulins, son}
+\begin{teaserfigure}
+\begin{subfigure}{0.3\textwidth}\includegraphics[width=\linewidth]{example-image-a}\caption{Wheel}\Description{A wheel.}\end{subfigure}\hfill
+\begin{subfigure}{0.3\textwidth}\includegraphics[width=\linewidth]{example-image-b}\caption{Stone}\Description{A stone.}\end{subfigure}\hfill
+\begin{subfigure}{0.3\textwidth}\includegraphics[width=\linewidth]{example-image-c}\caption{Sail}\Description{A sail.}\end{subfigure}
+\caption{Parts of a mill: \textit{(a)} the wheel, \textit{(b)} the stone, \textit{(c)} the sail.}\label{fig:t}
+\end{teaserfigure}
+\received{1 January 2026}
+\maketitle
+\section{Introduction}
+Mills are loud \cite{mill1,mill2}. \citet{mill1} heard one; so did others \citep[see][p.~3]{mill2}, and \citeauthor{mill2} in \citeyear{mill2}.
+We ask:
+\begin{enumerate}[label=\textbf{RQ\arabic*:}]
+\item Are they loud?
+\item Why?
+\end{enumerate}
+\begin{figure}[h]
+\includegraphics[width=3cm]{example-image-a}
+\Description{A chart of loudness.
+
+The first bar, at 40\,dB, is the lowest; the last one, at $10^{2}$\,dB, the highest. ``Loud'' begins at 60 dB (see \autoref{tab:l}).}
+\caption[Short]{Loudness of mills. Error bars: 95\% CI. *: $p<.05$, **: $p<.01$.}
+\end{figure}
+\begin{table}[h]
+\caption{Loudness. \textnormal{SD in brackets.}}\label{tab:l}
+\begin{tabular}{llrr}
+\toprule
+\multirow{2}{*}{Mill} & \multirow{2}{*}{Part} & \multicolumn{2}{c}{Loudness (dB)}\\
+\cmidrule(lr){3-4}
+& & Day & Night\\
+\midrule
+Old & Wheel & 40 (3.1) & 41 (2.0)\\
+ & Stone & 60 (1.2)$^{*}$ & 62 (1.1)$^{**}$\\
+New & Wheel & 100 (0.2) & 30 (0.3)\\
+\bottomrule
+\end{tabular}
+\end{table}
+\paragraph{Noise.} \textit{P1} said: \textit{``It is loud''} (P1, 34, miller). A $2\times2$ test, $F(1,22)=5.31$, $p=.03$, $\eta_p^2=.19$; $\chi^2(2, N=24)=7.1$; $M=4.2$, $SD=0.3$; $t_{23}=2.1$.
+\begin{acks}
+Paid by the \grantsponsor{GS1}{Mill Fund}{http://mill.example} under Grant No.:~\grantnum{GS1}{M-12}.
+\end{acks}
+\bibliographystyle{ACM-Reference-Format}\bibliography{b}
+\appendix
+\section{Questions}
+How loud?
+\end{document}

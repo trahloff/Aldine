@@ -206,19 +206,20 @@ function walk(pdf, stream, state, fonts, counter, keepsWords) {
   const show = (o) => {
     const { font } = state;
     const step = font?.twoBytes ? 2 : 1;
-    o.owners = [];
+    const parts = o.op === 'TJ' ? o.args[0] : [o.args[o.args.length - 1]];
+    const all = [];
     o.at = state.text;
     o.line = state.line;
-    for (const x of o.op === 'TJ' ? o.args[0] : [o.args[o.args.length - 1]]) {
+    for (const x of parts) {
       if (!(x instanceof Str)) {
         if (typeof x === 'number') state.move(-x / 1000 * state.size);
-        o.owners.push(null);
+        all.push(null);
         continue;
       }
-      const owners = new Array(x.bytes.length); // there is one for every few letters: no room to grow
-      for (let k = 0; k < x.bytes.length; k += step) {
+      const owners = new Array(x.length); // there is one for every few letters: no room to grow
+      for (let k = 0; k < x.length; k += step) {
         advance(x.places ? x.places[k] : o.from);
-        const code = step === 2 ? x.bytes[k] * 256 + (x.bytes[k + 1] || 0) : x.bytes[k];
+        const code = step === 2 ? x.at(k) * 256 + (x.at(k + 1) || 0) : x.at(k);
         for (let n = 0; n < step; n++) owners[k + n] = glyph;
         font?.used.add(code);
         if (font && !code) font.onPage = true;
@@ -242,8 +243,9 @@ function walk(pdf, stream, state, fonts, counter, keepsWords) {
         if (glyph && !mark) setEnd(glyph, state.matrix());
       }
       x.places = null; // one number a byte, and nobody asks again
-      o.owners.push(owners);
+      all.push(owners);
     }
+    o.owners = all.slice();
   };
 
   let path = [];
@@ -319,6 +321,7 @@ function isIonised(last, next) {
   return /^(ix|iv|v?i{0,3}|x{1,2}(ix|iv|v?i{0,3}))$/i.test(stage) && !/^\p{L}$/u.test(next[end]?.space === false && next[end].font === next[0].font ? next[end].text : '') && /^(H|He|C|N|O|Ne|Na|Mg|Al|Si|S|Cl|Ar|K|Ca|Ti|Cr|Mn|Fe|Co|Ni|Zn|Sr|Ba)$/.test(element);
 }
 
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3001-\u303f\uff01-\uff60]/u;
 /**
  * Decides from the places where words end; the record's own spaces hold in
  * between, in a listing's cells wherever the gap is not very wide.
@@ -340,6 +343,7 @@ function findBlanks(pieces) {
         const gap = (p.x - (last.x2 ?? p.x)) / size;
         if (p.cell && last.cell) p.space ||= gap > 1;
         // for a character without a place in the record no blank is told either
+        else if (gap < 1.2 && CJK.test(p.text) && CJK.test(last.text)) p.space = false;
         else if (gap > (isUnknown(p) || isUnknown(last) ? 0.15 : 0.25) || (gap > 0.13 && (isThinSpace(last.text, p.text) || (!p.cell && isTypedGap(last, p, pieces.slice(i + 1, i + 12)))))) p.space = true;
         else if (gap < 0.1 && gap > -1) p.space = false;
         // 3\,m is no 3m, which some say as three million
@@ -429,7 +433,8 @@ function holdTogether(pieces, at) {
   let word = [];
   const end = () => {
     const gaps = word.slice(1).filter((p, i) => p.x - word[i].x2 > 0.15 * p.size).length;
-    if (gaps > (word.at(-1)?.soft ? 0 : 1) && word.some((p) => /^\p{L}/u.test(p.text)) && gaps > 0.5 * (word.length - 1) && !word.some((p) => p.reads || inFormula(p, at))) {
+    // a line of Chinese is stretched between all its characters
+    if (gaps > (word.at(-1)?.soft ? 0 : 1) && !word.some((p) => CJK.test(p.text)) && word.some((p) => /^\p{L}/u.test(p.text)) && gaps > 0.5 * (word.length - 1) && !word.some((p) => p.reads || inFormula(p, at))) {
       const reads = { text: word.map((p) => (p.soft ? '' : p.text)).join('') };
       for (const p of word) Object.assign(p, { reads, apart: true });
     }
@@ -608,6 +613,12 @@ function joinAccents(pieces) {
       return;
     }
     const [before, beside] = [text[i - 1], text[i + 1]];
+    // \glqq of babel: the closing quotes, set as low as a comma
+    if (/^[”’]$/.test(p.text) && !p.reads && /^[\p{L}\p{N}]/u.test(beside?.text || '') && !beside.space && beside.size > 0.9 * p.size && beside.y - p.y > 0.3 * p.size && beside.y - p.y < 0.8 * p.size && Math.abs(beside.x - p.x2) < 0.3 * p.size) {
+      p.text = p.text === '”' ? '„' : '‚';
+      p.reads = { text: p.text };
+      return;
+    }
     const join = (letter, whole) => {
       letter.reads = p.reads = { text: whole };
       letter.text = letter.as = whole;
@@ -653,7 +664,7 @@ function joinAccents(pieces) {
       const gap = (Math.min(p.x, base.x) - end) / base.size;
       if (p.newline) { p.newline = false; p.space = gap > 0.25; } else if (p.space && gap < 0.1) p.space = false;
       // the accent of a capital begins far behind the letter before it
-      if (!p.space && gap < 0.1 && p.x - end > 0.1 * Math.min(p.size, base.size)) p.back = (p.x - base.x) / p.size;
+      if (!p.space && gap < 0.1 && p.x - end > 0.03 * Math.min(p.size, base.size)) p.back = (p.x - base.x) / p.size;
     }
     if (second.newline) second.space = second.newline = false;
     const next = text[at + 2];
@@ -883,6 +894,22 @@ function settle(pieces, at) {
   }
 }
 
+/** Takes away the words of forms that no page shows, as those of the buttons hyperref prepares for every paper with a form. */
+function dropUnseen(pdf, streams) {
+  const forms = new Map(streams.filter((s) => !s.page).map((s) => [s.stream, s]));
+  if (!forms.size) return;
+  const seen = new Set();
+  const queue = streams.filter((s) => s.page);
+  for (const s of queue) {
+    const named = pdf.get(s.resources.get('XObject'));
+    for (const { op, args } of named ? s.operators : []) {
+      const form = op === 'Do' && forms.get(pdf.get(named.get(args[0]?.name)));
+      if (form && !seen.has(form)) { seen.add(form); queue.push(form); }
+    }
+  }
+  for (const s of forms.values()) if (!seen.has(s)) for (const p of s.pieces) if (p.kind === 'G') p.running = true;
+}
+
 /**
  * { pages, streams, pieces, byMoment, meaning(font, code) }; `pieces` in the
  * order of the pages, `meaning` the text the PDF gives a record's character.
@@ -904,6 +931,7 @@ function place(pdf, fonts, record, at) {
     walk(pdf, s, state, fonts, counter, record.engine === 'pdftex');
     if (record.engine === 'pdftex') for (const p of s.pieces) if (isText(p) && (inCells(p, { at, events: record.events }) || !TEX_FILE.test(record.files[p.file] || ''))) p.cell = true;
   }
+  dropUnseen(pdf, streams);
   findFillings(streams, at);
   for (const s of streams) {
     // the lines that strike a word out are characters of a font, but none of the word's

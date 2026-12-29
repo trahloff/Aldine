@@ -9,8 +9,8 @@ P: A batch X ∈ Rb,d, a value xa,b, a matrix Xi,j and Rm×n, a space Wk,p(Ω) 
   Formula alt=capital C superscript 0 comma alpha end superscript
   Formula alt=blackboard capital Z superscript n comma m end superscript
 P: We choose ϵ ∼ poly log(n)/n and ϵ ∼ n−2, though x ∼ P is drawn at random from a distribution.
-  Formula alt=epsilon tilde poly log open paren n close paren over n
-  Formula alt=epsilon tilde n to the minus 2
+  Formula alt=epsilon tilde sign poly log open paren n close paren over n
+  Formula alt=epsilon tilde sign n to the minus 2
   Formula alt=x is distributed as capital P
 P: (1) S1 i = PRF(Kt, R, h(prefixi)), Given the seed S1 i, the vocabulary is permuted: (2) π1 i = Permute(V; S1 i
   Formula alt=capital S sub i superscript 1 equals PRF open paren capital K sub t comma capital R comma h open paren prefix sub i close paren close paren, equation (1)

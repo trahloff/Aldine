@@ -1,0 +1,58 @@
+H1: 1 What is no power
+P: λγ is a measure on the tree T, with λ2 > 0 for the number λ of its ends. The measures λγ and λγ−δ are finite, 
+  Formula alt=lambda superscript gamma
+  Formula alt=capital T
+  Formula alt=lambda squared is greater than 0
+  Formula alt=lambda
+  Formula alt=lambda superscript gamma
+  Formula alt=lambda superscript gamma minus delta end superscript
+  Formula alt=blackboard capital U superscript c
+  Formula alt=c
+  Formula alt=capital T superscript c
+  Formula alt=capital T superscript c slash chi open paren u close paren end superscript
+P: Let U, V ⊂ G and B ∈ B with h ∈ G. Then (h−1Vh)B = UB and (Vp)h = (Vh)p, where y turns x around, xy = x−1 and 
+  Formula alt=capital U comma capital V is a subset of capital G
+  Formula alt=capital B in script capital B
+  Formula alt=h in capital G
+  Formula alt=open paren h to the minus 1 capital V h close paren superscript capital B equals capital U superscript capital B
+  Formula alt=open paren capital V sub p close paren superscript h equals open paren capital V superscript h close paren sub p
+  Formula alt=y
+  Formula alt=x
+  Formula alt=x superscript y equals x to the minus 1
+  Formula alt=x to the 5 equals y to the 4
+P: The polynomials Cα ℓ are known for C1/2 ℓ, with w ∈ H1/2(R3) and ∥f∥ℓ2 ≤ ∥w∥H1/2. The class NC2+ is one of ⊢0.
+  Formula alt=capital C sub ell superscript alpha
+  Formula alt=capital C sub ell superscript 1 over 2 end superscript
+  Formula alt=w in capital H superscript 1 over 2 end superscript open paren blackboard capital R cubed close paren
+  Formula alt=double vertical bar f double vertical bar sub ell superscript 2 end sub is less than or equal to double vertical bar w double vertical bar sub capital H superscript 1 over 2 end superscript end sub
+  Formula alt=NC superscript 2 plus end superscript
+  Formula alt=proves superscript 0
+  Formula alt=capital A hat superscript pi open paren k close paren end superscript
+  Formula alt=capital V superscript pi
+  Formula alt=script capital M superscript diamond
+H1: 2 What is one
+P: 2n grows faster than n2 and x2 + R2 = 1, for n ≥ 1 and 0 < p < 1. The chance is pk(1 − p)n−k with 1 ≤ k ≤ n, a
+  Formula alt=2 to the n
+  Formula alt=n squared
+  Formula alt=x squared plus capital R squared equals 1
+  Formula alt=n is greater than or equal to 1
+  Formula alt=0 is less than p is less than 1
+  Formula alt=p to the k open paren 1 minus p close paren to the power n minus k end power
+  Formula alt=1 is less than or equal to k is less than or equal to n
+  Formula alt=n to the power minus 1 over 2 end power
+  Formula alt=n to the power minus xi over 2 end power
+P: We have E[X2] ≤ 1 in Rn, e−x |x|p (1 + z)m and n∑︂ k=0 akxk = ∑︂ T qmaj(T) ta/b (−1)ab+cd, N2 R2 = {0, 1}n, so
+  Formula alt=blackboard capital E open bracket capital X squared close bracket is less than or equal to 1
+  Formula alt=blackboard capital R to the n
+  Formula alt=e to the minus x vertical bar x vertical bar to the p open paren 1 plus z close paren to the m
+  Formula alt=the sum from k equals 0 to n of a sub k x to the k equals the sum over capital T of q to the power maj open paren capital T close paren end power t to the power a over b end power open paren minus 1 close paren to the power a b plus c d end power comma, the fraction capital N squared over capital R squared end fraction equals open brace 0 comma 1 close brace to the n,
+  Formula alt=9 capital N squared minus 6 capital N
+  Formula alt=capital X to the 5 plus 2 capital X to the 4 plus capital X squared
+  Formula alt=capital N to the power minus alpha end power plus capital X to the power 17 over 30 end power
+  Formula alt=2 capital C to the power minus 1 over alpha end power
+  Formula alt=t to the power p to the power capital O open paren c close paren end power end power
+  Formula alt=n squared capital D squared
+  Formula alt=rho capital R cubed
+  Formula alt=rho is greater than 1
+  Formula alt=x to the power 2 to the k end power
+  Formula alt=capital N to the n

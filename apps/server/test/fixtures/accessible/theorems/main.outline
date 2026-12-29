@@ -52,7 +52,7 @@ H3: Outlook.
 P: By (1.1) and [Exa20, Theorem 2], x2 if x ≥ 0, 0 otherwise. f(x) = {︄
   Link: 1.1
   Link: Exa20
-  Formula alt=f open paren x close paren equals open brace a table of 2 rows; row 1: x squared, if x is greater than or equal to 0; row 2: 0, otherwise.; end table
+  Formula alt=f open paren x close paren equals 2 cases; case 1: x squared, if x is greater than or equal to 0; case 2: 0, otherwise; end cases
 H2: References
 L
   LI

@@ -39,12 +39,14 @@ function room(dir) {
 /** What the files of a run take: its record, up to 60 kB a full page as measured, and four PDFs or what is about as large as one. */
 const needed = (pages, pdfBytes) => pages * 100 * 1024 + pdfBytes * 4;
 /**
- * The largest record the writer has room for. Measured with full pages of text
- * and formulas: 73 MB (1246 pages) went into a heap of 1 GB, of 88 MB (1500)
- * only the PDF came and no web page. The notes of LuaLaTeX say the same in fewer
- * bytes: 36 MB (1001 pages) went in, 55 MB (1500) did not.
+ * The largest record the writer has room for, 15 % below what it was seen to
+ * take in a heap of 1 GB and MEM_MB, with full pages of text and formulas: a
+ * record of 106 MB (1803 pages) went in, one of 124 MB (2105) did not. The notes
+ * of LuaLaTeX and XeLaTeX say the same in fewer bytes: 56 MB (1500 pages) went
+ * in, 67 MB (1803) did not. All of it, typesets and comparison too, takes about
+ * two minutes for 1500 pages on one processor.
  */
-const mostRecord = (engine) => (engine === 'pdf' ? 73 : 38) * MB * (HEAP_MB / 1024);
+const mostRecord = (engine) => (engine === 'pdf' ? 90 : 47) * MB * (HEAP_MB / 1024);
 /** The engine's last count of its pages, or 0. */
 const pagesOf = (log) => Number([...log.matchAll(/^Output written on [^]*?\((\d+)\s+pages?[,.)\s]/gm)].at(-1)?.[1] || 0);
 

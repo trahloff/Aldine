@@ -79,7 +79,7 @@ const SIGN_FONTS = [
   ["MnSymbolD", [[0, '=≡∼∽≈'], [6, '≋'], [8, '≃⋍≂'], [12, '≅≌≊'], [16, '≏'], [18, '≎≐⩦≑≒≓⌣⌢'], [30, '≍'], [58, '≖≗≜≙∈∋<>≤≥⩽⩾≦≧≶≷⋚⋛⪋⪌⋚⋛≪≫⋘⋙⊲⊳⊴⊵⊏⊐⊑⊒'], [96, '⊂⊃⊆⊇⫅⫆⋐⋑≺≻⪯⪰≼≽≾≿⪷⪸⋖⋗⩿⪀⩿⪀≠≢≁∽̸≉'], [126, '≋̸'], [128, '≄⋍̸≂̸'], [132, '≇≌̸≊̸'], [136, '≏̸'], [138, '≎̸≐̸⩦̸≑̸≒̸≓̸⌣̸⌢̸'], [150, '≭'], [178, '≖̸≗̸≜̸≙̸∉∌≮≯≰≱⩽̸⩾̸≦̸≧̸≸≹⋚̸⋛̸⪋̸⪌̸⋚̸⋛̸≪̸≫̸⋘̸⋙̸⋪⋫⋬⋭⊏̸⊐̸⋢⋣'], [216, '⊄⊅⊈⊉⫅̸⫆̸⋐̸⋑̸⊀⊁⪯̸⪰̸⋠⋡≾̸≿̸⪷̸⪸̸⋖̸⋗̸⩿̸⪀̸⩿̸⪀̸≨≩'], [244, '⋤⋥'], [248, '⊊⊋⫋⫌⋨⋩⪹⪺']], true],
   ["MnSymbolE", [[0, '[[[[[]]]]]⌊⌊⌊⌊⌊⌋⌋⌋⌋⌋⌈⌈⌈⌈⌈⌉⌉⌉⌉⌉⌜⌜⌜⌜⌜⌝⌝⌝⌝⌝⌞⌞⌞⌞⌞⌟⌟⌟⌟⌟'], [60, '[][][]⟦⟦⟦⟦⟦⟧⟧⟧⟧⟧⟦⟧⟦⟧⟦⟧||||||‖‖‖‖‖‖⧘⧚⟨⟨⟨⟨⟨⟩⟩⟩⟩⟩⦉⦉⦉⦉⦉⦊⦊⦊⦊⦊⟪⟪⟪⟪⟪⟫⟫⟫⟫⟫/////\\\\\\\\\\((((()))))()()(){{{{{}}}}}⟮⟯⎱⎰{}{⏞⏞⏞⏞⏞⏟⏟⏟⏟⏟⏞⏟⏞⏟⏞⏟⏞√√√√√√√√^^^^^~~~~~⌢⌢⌢⌢⌢→\u0335'], [211, ['\u0338', '\u0338']], [213, '↑↓↕⇑⇓⇕']], true],
   ["MnSymbolF", [[0, '++⨉⨉⋀⋀⋁⋁⟑⟑⟇⟇⩕⩕⩔⩔⋏⋏⋎⋎'], [28, '⋂⋂⋃⋃⩀⩀⨃⨃'], [38, '⨄⨄⨅⨅⨆⨆'], [52, '◯◯⊖⊖⦶⦶⊘⊘⦸⦸⨁⨁⨂⨂⨀⨀⊚⊚'], [72, '⊛⊛⍟⍟∏∏∐∐∑∑∫∫∬∬∭∭⨌⨌'], [90, ['∫⋯∫', '∫⋯∫']], [92, '⨙⨙⨚⨚⨏⨏∮∮∯∯∳∳∲∲∳∳∲∲⨋⨋\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd∁∁']], true],
-  ["msam pxsya txsya", [[5, '⬝'], [18, '⇇⇉'], [36, '≗'], [57, '╌'], [66, '⊳⊲'], [70, '★'], [72, '▾'], [75, '⇢⇠'], [78, '▴'], [110, '⋘⋙'], [115, 'Ⓢ'], [127, '⊝']]],
+  ["msam pxsya txsya", [[5, '⬝'], [18, '⇇⇉'], [36, '≗'], [57, '╌'], [66, '⊳⊲'], [70, '★'], [72, '▾'], [77, '▵'], [75, '⇢⇠'], [78, '▴'], [110, '⋘⋙'], [115, 'Ⓢ'], [127, '⊝']]],
   ["msbm", [[18, '⋦⋧'], [38, '⫋⫌'], [46, '∤∦'], [112, '∣∥'], [118, '⪸⪷']]],
   ["notomi ntxebgmi ntxmi ntxstx2mi nxlmi zbami zchmi zcochmi zncmi zplmi zutmi", [[46, '▷◁'], [63, '⋆']]],
   ["ntxebgmia", [[158, 'abcdefghij'], [169, 'lmnopqrstuvwxyzıȷ'], [252, 'ℏℏ']]],
@@ -139,7 +139,7 @@ const NAMED = {
   'MnSymbolC': { 63: 'intersection with plus', ...words(68, 'square union with dot|square intersection with dot|square union with plus|square intersection with plus') },
   'MnSymbolF': { ...words(36, 'intersection with plus|intersection with plus'), ...words(44, 'square intersection with dot|square intersection with dot|square union with dot|square union with dot|square intersection with plus|square intersection with plus|square union with plus|square union with plus') },
   'prodint': { 80: 'product integral', 82: 'product integral', 84: 'product integral' },
-  'stmary': { ...words(40, 'fat slash|fat backslash'), ...words(54, 'circled or|circled and'), ...words(62, 'circled or|circled and'), 67: 'intersection with plus', ...words(84, 'open double floor|close double floor|open double ceiling|close double ceiling'), 112: 'intersection with plus' },
+  'stmary': { ...words(5, 'Y sign|left Y sign|right Y sign'), ...words(40, 'fat slash|fat backslash'), ...words(54, 'circled or|circled and'), ...words(62, 'circled or|circled and'), 67: 'intersection with plus', ...words(84, 'open double floor|close double floor|open double ceiling|close double ceiling'), 112: 'intersection with plus' },
   'SVRsymbols': { ...words(65, 'method|orbit|atom|antiproton|antiquark|b antiquark|c antiquark|d antiquark|s antiquark|t antiquark|u antiquark|photon|antineutrino|neutrino|quark|b quark|c quark|d quark|s quark|t quark|u quark|dipole'), 90: 'spin down', ...words(97, 'electron|photon|Fermi distribution|proton|nucleus|ion|neutron|hole|exciton|phonon|polaron|reference|positron|antiproton|spin up|plasmon|error|water|graphene|solid|assumption|experimental|antimuon|muon|antineutron|surface'), ...words(161, 'fermion|external|internal|Maxwell distribution|resistivity|Bose distribution|boson'), ...words(192, 'spin|polariton|conductivity|bond|covalent bond|double covalent bond|triple covalent bond|metallic bond|assumption|assumption|assumption|hydrogen bond|example|magnon|ionic bond|tachyon|adsorbent|adsorbate|anyon|interaction|quadrupole'), ...words(214, 'tau lepton plus|tau lepton minus'), ...words(217, 'B meson plus|B meson minus|B meson zero|D meson plus|D meson minus|D meson zero|T meson plus|T meson minus|T meson zero|upsilon meson|phi meson|phi meson zero|rho meson plus|rho meson minus|rho meson zero|eta meson|eta prime meson|pion plus|pion minus|pion zero|kaon plus|kaon minus|kaon zero|gluon|Higgs boson|W boson plus|W boson minus|W boson|Z boson|J psi meson|graviton') },
 };
 
@@ -154,7 +154,12 @@ const PHONETIC = [
 /** TS1, the encoding of textcomp, where the names of its glyphs say nothing. */
 const COMPANION = [
   [2, '^~'], [6, '˚'], [8, '˘'], [10, '˙'], [21, '–—'], [26, '⁀⁀⁀⁀'], [32, '␢'], [45, '⹀'], [77, '℧'], [79, '◯'], [87, 'Ω'], [91, '⟦'], [93, '⟧'], [98, '⋆⚮†'], [108, '🍃⚭'], [126, '~⹀'],
-  [143, '₦₲₱₤℞‽⸘₫'], [152, '‱'], [154, '฿'], [156, '⁒'], [159, '℠⁅⁆'], [171, '🄯'], [173, '℗'],
+  [143, '₦₲₱₤℞‽⸘₫'], [152, '‱'], [154, '฿'], [156, '⁒'], [159, '℠⁅⁆'], [162, '¢£¤¥¦§'], [169, '©ª🄯¬℗®'], [176, '°±²³´µ¶·'], [185, '¹º√¼½¾€'], [214, '×'], [246, '÷'],
+];
+
+/** OT2, where Cyrillic letters stand under the Latin ones they are typed by. */
+const CYRILLIC = [
+  [0, 'ЊЉЏЭІЄЂЋњљџэієђћЮЖЙЁѴѲЅЯюжйёѵѳѕя'], [33, '!”Ѣ'], [37, '%'], [39, '’()*ѣ,-./0123456789:;«ı»?'], [65, 'АБЦДЕФГХИЈКЛМНОПЧРСТУВЩШЫЗ'], [91, '[“]ЬЪ‘абцдефгхијклмнопчрстувщшыз–—№ьъ'],
 ];
 
 /** The final letters, points and vowels of package cjhebrew; the others have names a PDF knows. */
@@ -171,6 +176,7 @@ const mapOf = (runs) => new Map(runs.flatMap(([first, text]) => signsIn(text).ma
 const phonetic = mapOf(PHONETIC);
 const companion = mapOf(COMPANION);
 const hebrew = mapOf(HEBREW);
+const cyrillic = mapOf(CYRILLIC);
 const byFont = new Map();
 for (const [fonts, runs, isAll] of SIGN_FONTS) {
   const signs = mapOf(runs);
@@ -187,7 +193,8 @@ function signsOf(font) {
   const name = font.replace(/\d+$/, '');
   if (/^[tx]ipa/.test(name)) return phonetic;
   if (/^r?cjhe?b/.test(name)) return hebrew;
-  if (/^(tc[a-z]{2}[a-z]*|ts1-.*|.*-ts1(-.*)?|\w+8c)$/.test(name)) return companion;
+  if (/^(tc[a-z]{2}[a-z]*|ts1-.*|.*-ts1(-.*)?|\w+(?<!u)8c)$/.test(name)) return companion; // gbsnu8c has Chinese characters
+  if (/^wn(cy|r|ti|bx|csc|ss|sl|tt)/.test(name)) return cyrillic;
   // the other weights of a font have the same signs
   return byFont.get(name) || byFont.get(name.replace(/^([FM]dSymbol[A-F])-\w+$/, '$1').replace(/b(?=sy|ex|ma$|mb$|mia?$)|-bold$|-Bold$/i, ''));
 }

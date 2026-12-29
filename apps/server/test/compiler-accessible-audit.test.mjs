@@ -35,7 +35,9 @@ const notesOf = (name, aux = null) => {
   const { doc, title, links, placed, builder } = made[name];
   return audit({ doc, title, links, placed, record: builder.record, at: builder.tree.at, aux, dir: aux && path.dirname(aux), wordsOfForm: builder.wordsOfForm, lines: (file) => builder.source.lines(file) });
 };
-for (const name of Object.keys(made)) eq(notesOf(name).map((n) => `${n.check}: ${n.text}`), [], `${name}: nothing to say`);
+// LaTeX prints nothing for a × typed as itself: its author has to know
+const LEFT_OUT = { 'signs-typed-as-they-are': ['letters: A formula is told with the sign ×, which the page does not show there'] };
+for (const name of Object.keys(made)) eq(notesOf(name).map((n) => `${n.check}: ${n.text}`), LEFT_OUT[name] || [], `${name}: nothing to say`);
 
 const find = (name, test) => { let hit = null; each(made[name].doc, (x, siblings) => { if (!hit && test(x)) hit = { x, siblings }; }); check(hit, `${name} has what the test breaks`); return hit; };
 /** Changes a paper, asks for the notes, and changes it back. */
@@ -75,7 +77,8 @@ broken('headings-not-set', ['headless'], () => put(find('headings-not-set', (y) 
 // ---- words the second typeset does not have
 {
   const stream = { page: {} };
-  const piece = (text, isLost = false) => ({ kind: 'G', text, stream, isLost, width: 1 });
+  let i = 0;
+  const piece = (text, isLost = false) => ({ i: i++, kind: 'G', text, stream, isLost, width: 1 });
   const page = [...'bake'].map((c) => piece(c)).concat(piece('-', true), piece('r'), piece('s'));
   const away = (...parts) => givenAway(page, new Map(page.map((p) => [p, true])), parts.map((pieces) => block('P', [leaf(pieces)]))).map((x) => x.text);
   eq(away(page), [], 'what is read where the page has it needs no look');

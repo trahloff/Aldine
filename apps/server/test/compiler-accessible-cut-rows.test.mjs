@@ -55,7 +55,7 @@ const words = (text) => ({ pieces: [{ kind: 'G', text }] });
 const TEXTS = ['of class ', ' norm that converges weakly, is absolutely continuous and way below', ' prefers a partial order, forces a direct sum of vectors and a tensor', ' scales as a random law of a field extension with a least element'];
 
 let read = 0;
-for (const until = Date.now() + 2500; Date.now() < until && read < 12000;) {
+for (const until = Date.now() + 2500; (Date.now() < until || read <= 400) && read < 12000;) {
   lookForLogic(new Set(random(2) ? ['¬'] : []));
   const kids = [words(pick(TEXTS))];
   const typed = [];
@@ -71,4 +71,16 @@ for (const until = Date.now() + 2500; Date.now() < until && read < 12000;) {
   try { readPaper([{ role: 'P', kids }]); } catch (e) { assert.fail(`${e.message} ${e.stack.split('\n')[1].trim()}: ${typed.join(' and ')}`); }
 }
 assert.ok(read > 400, `only ${read} rows were read`);
+
+// a row of nothing but one sign and a letter, as long as a paper can make it: a sign that looks at the whole row takes minutes
+{
+  const { reasonsIn, weigh } = require(`${access}evidence.js`);
+  const says = reasonsIn(['It scales as a random law. We write a ≲ b up to a constant, for modules, bits and matrices.']);
+  for (const text of '∼≃≻⪯⊩⊕⊗×≲∘⋆⊥∥!⇒⋈⊎↠≍⊴') {
+    const long = { type: 'mrow', kids: Array.from({ length: 20000 }, (_, i) => (i % 2 ? { type: 'mo', text } : { type: 'mi', text: 'a' })) };
+    const begun = Date.now();
+    weigh(long, says);
+    assert.ok(Date.now() - begun < 3000, `a row of ${text} took ${Date.now() - begun} ms`);
+  }
+}
 console.log('compiler-accessible-cut-rows: ok');

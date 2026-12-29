@@ -1,0 +1,46 @@
+\documentclass{article}
+\usepackage{amsmath,booktabs,hhline,multirow}
+\title{Tests of a mill}
+\author{A. Miller}
+\date{}
+\begin{document}
+\maketitle
+\section{Tests}
+\begin{table}[h]
+\caption{Four mills and one test over all of them.}
+\begin{tabular}{c|c|c|c|c}
+\toprule
+Model & Score & Time & Test of score & Test of time\\
+\midrule
+No wheel & 0.568 & 0.182 & & \\
+\hhline{---~~}
+One wheel & 0.572 & 0.043 & F(3, 88) = 132.60 & F(3, 88) = 886.75\\
+\hhline{---~~}
+Two wheels & 0.517 & 0.215 &, p$<$0.001, $\eta_p^2 = 0.043$ &, p$<$0.001, $\eta_p^2 = 0.232$ \\
+\hhline{---~~}
+All & 0.663 & 0.442 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\caption{Mills with lines below some columns.}
+\begin{tabular}{l|c|c}
+\hline
+Place & Mill & Size \\ \hline
+\multirow{2}{*}{North} & A & 1 \\ \cline{2-3}
+ & B & 2 \\ \hline
+\multirow{2}{*}{South} & C & 3 \\ \cline{2-3}
+ & D &  \\ \hline
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\caption{Values each with its own line.}
+\begin{tabular}{l|c|c}
+\hline
+Mill & Size & Note \\ \hline
+A & 1 & x \\ \cline{1-2}
+B & 2 & y \\ \cline{1-2}
+C & 3 & z \\ \hline
+\end{tabular}
+\end{table}
+\end{document}

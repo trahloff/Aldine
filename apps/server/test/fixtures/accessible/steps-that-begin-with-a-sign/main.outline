@@ -1,0 +1,42 @@
+H1: Steps of a mill
+P: Bea Moor
+P: November 14, 2023
+Sect
+  Caption: Algorithm 1 Turning
+  L
+    LI
+      Lbl: 1:
+      LBody
+        P: for each load x do
+          Formula alt=x
+        L
+          LI
+            Lbl: 2:
+            LBody
+              P: gi ← f(x)
+                Formula alt=g sub i left arrow f open paren x close paren
+          LI
+            Lbl: 3:
+            LBody
+              P: g̃i ← IG(x) {Same b}
+                Formula alt=g tilde sub i left arrow IG open paren x close paren
+                Formula alt=b
+          LI
+            Lbl: 4:
+            LBody
+              P: gi ← gi/2; g̃i ← g̃i/2
+                Formula alt=g sub i left arrow g sub i over 2
+                Formula alt=g tilde sub i left arrow g tilde sub i over 2
+          LI
+            Lbl: 5:
+            LBody
+              P: LCEC += gi
+                Formula alt=script capital L sub CEC plus equals g sub i
+    LI
+      Lbl: 6:
+      LBody
+        P: end for
+    LI
+      Lbl: 7:
+      LBody
+        P: rest

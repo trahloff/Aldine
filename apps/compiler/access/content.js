@@ -51,7 +51,8 @@ function operators(bytes) {
     if (OPERANDS.has(v.op)) {
       const count = OPERANDS.get(v.op) ?? args.length;
       if (args.length > count) { args = count ? args.slice(-count) : []; starts = count ? starts.slice(-count) : []; }
-      out.push({ op: v.op, args, from: starts[0] ?? from, to: lex.p });
+      // copies, without the room the lists had to grow: a book has millions
+      out.push({ op: v.op, args: args.slice(), from: starts[0] ?? from, to: lex.p });
     }
     args = [];
     starts = [];

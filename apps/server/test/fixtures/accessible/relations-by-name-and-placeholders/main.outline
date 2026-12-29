@@ -4,5 +4,5 @@ P: We write a ⇌ b when two sacks may be swapped, and then Grind(t, d) − Grin
   Formula alt=Grind open paren t comma d close paren minus Grind open paren t comma d close paren right and left harpoons Flour open paren d close paren.
   Formula alt=Grind open paren t comma d close paren minus Grind open paren s comma d close paren OnlyOnce Flour open paren d close paren
   Formula alt=open paren Grind open paren s comma d close paren plus Grind open paren t comma d close paren close paren minus Grind open paren t comma d close paren; right and left harpoons Grind open paren s comma d close paren.
-  Formula alt=v open paren e sub 1 circle e sub 2 close paren equals v open paren e sub 1 close paren circle v open paren e sub 2 close paren; v open paren minus e close paren equals minus v open paren e close paren,
+  Formula alt=v open paren e sub 1 circle sign e sub 2 close paren equals v open paren e sub 1 close paren circle sign v open paren e sub 2 close paren; v open paren minus e close paren equals minus v open paren e close paren,
   Formula alt=circle in open brace plus comma dash comma dot comma slash close brace

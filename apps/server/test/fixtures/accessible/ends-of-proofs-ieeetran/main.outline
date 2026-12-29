@@ -1,0 +1,9 @@
+H1: Proofs of hay
+P: Bea Moor
+P: Proof: The sun shines on it.
+  Span lang=en-US alt=end of proof
+P: Only the hay in the barn is meant.
+P: Proof: It follows from x = y establishing (12).
+  Formula alt=x equals y
+  Span lang=en-US alt=end of proof
+P: Then the barn is full.

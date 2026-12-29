@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\makeatletter
+\def\@makefnmark{\hbox{\@textsuperscript{\normalfont(\@thefnmark)}}}
+\makeatother
+\begin{document}
+\section{Mills}
+A mill turns\footnote{Unless the wind is gone.} all day.
+
+{\makeatletter
+\gdef\@makefnmark{\hbox{$^{(\@thefnmark)}$}}
+\makeatother}
+A wheel turns\footnote{But not in winter.} as well, and so does $f^{(1)}$.
+\end{document}

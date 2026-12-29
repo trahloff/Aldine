@@ -42,7 +42,7 @@ L
       P: v = 5 m/s.
         Formula lang=en-US alt=v equals 5
 P: Solución. Por la definición, F = v2 (1.1) = 9, G 1 si v > 0, 0 en otro caso. = {︄ (1.2) Listo. ■
-  Formula lang=en-US alt=capital F equals v squared, equation (1.1); equals 9; capital G equals open brace a table of 2 rows; row 1: 1, si v is greater than 0; row 2: 0, en otro caso.; end table, equation (1.2)
+  Formula lang=en-US alt=capital F equals v squared, equation (1.1); equals 9; capital G equals 2 cases; case 1: 1, si v is greater than 0; case 2: 0, en otro caso; end cases, equation (1.2)
   Formula lang=en-US alt=black square
 P: Nota: La fórmula vale siempre.
 P: Importante: no soplar.

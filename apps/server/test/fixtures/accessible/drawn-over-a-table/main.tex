@@ -1,0 +1,24 @@
+\documentclass{article}
+\usepackage{tikz}
+\usetikzlibrary{tikzmark,fit,matrix}
+\newcommand{\spot}[1]{\tikz[remember picture,overlay]\node[inner sep=0] (#1) {};}
+\begin{document}
+\section{Mills}
+The tables have arrows over them.
+\begin{figure}[h]\centering
+\begin{tabular}{|l|l|l|}\hline
+Run-Time & Value & Computation \\ \hline
+Handler\spot{a} & Compile-Time & \spot{b}Value \\ \hline
+\end{tabular}
+\begin{tikzpicture}[remember picture,overlay]\draw[->] (a) to[bend left] (b);\end{tikzpicture}
+\caption{A table with an arrow.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node (t) at (0,0) {\begin{tabular}{|l|l|}\hline Rye & Oats \\ Flour of a mill & 12 sacks \\ Bran & none \\\hline\end{tabular}};
+\draw[->] (t.north west) to[bend left] (t.north east);
+\node at (4,0) {beside};
+\end{tikzpicture}
+\caption{A table in a node.}
+\end{figure}
+\end{document}

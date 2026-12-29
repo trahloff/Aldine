@@ -29,24 +29,26 @@ low-vision readers have to test the result; no checker replaces that.
 
 ## First result
 
-December 2026: 97 arXiv papers that had not been used to build it, each read
+December 2026: arXiv papers that had not been used to build it, each read
 whole. One misleading place anywhere, in a formula, a table, a note
 or a label, counts against the whole paper.
 
-| | |
-|---|---|
-| Papers without a misleading place | 34 of 97 |
-| Formulas with a misleading word | about 2 in 100, in pure mathematics 3 |
-| Papers that get an accessible PDF, in another 450 | 450 |
-| Letters lost in those | none |
+| | Until the third round | Fourth round |
+|---|---|---|
+| Papers in English, by lot, without a misleading place | 34 of 97 | 20 of 42 |
+| Papers with four tables or more without one | not counted apart | 9 of 11 |
+| Papers in other languages without one | not counted | 5 of 18 |
+| Formulas with a misleading word | about 20 in 1,000 | 11 in 1,000 |
+| Papers that get an accessible PDF, in another 450 | 450 | 450 |
+| Letters lost in those | none | none |
 
 The automatic check passes more papers than a reader does, so its number alone
 says too little. Most faults were upper indices told as powers and signs that
-mean something else in one paper than in most. Mending them one by one halved
-the misleading formulas, but hardly raised the number of whole papers: each new
-paper brings a kind nobody has seen. So a sign gets a meaning only where the
-paper gives a reason for it, and else its plain name. ∼ and some others work
-that way now, powers come next. The goal is 95 of 100.
+mean something else in one paper than in most. So a sign or an index gets a
+meaning only where the paper gives a reason for it, and else its plain name.
+That is what raised the number of whole papers. Each new paper still brings a
+kind nobody has seen, now mostly in figures and in rare signs. The goal is 95
+of 100.
 
 ## Known so far
 
@@ -119,10 +121,14 @@ report and the record format.
   differs beyond a stand-in font, there is no download.
 - The size a paper may have is set by the writer's memory, and that by its
   letters. As an object each they took some 600 bytes, and 747 full pages were
-  the most in 1.5 GB. In columns (`access/letters.js`) 1246 go in; of 1500 the
-  PDF is made and the web page is not. What is left is the pieces of text as
-  the PDF has them (`Str`, a Buffer for every three letters or so) and the
-  lists that hold the letters. Longer books also need more than the 300 s.
+  the most in 1.5 GB. In columns (`access/letters.js`, and `access/lua/rows.js`
+  for the notes of LuaLaTeX and XeLaTeX) 1803 go in with pdfLaTeX and 1500 with
+  the other two; 2105 and 1803 do not. `mostRecord()` stops 15 % below that,
+  after the typeset and before the writer, and names the pages that would go.
+  What is left is the pieces of text as the PDF has them (`Str`, a Buffer for
+  every three letters or so) and the lists that hold the letters.
+- Time is not the limit: 1500 pages take about two minutes on one processor,
+  of which the writer needs 68 s, the comparison 21 s and the typeset 20 s.
 - Each kind of fault found so far has a small made-up paper in
   `apps/server/test/fixtures/accessible`.
 

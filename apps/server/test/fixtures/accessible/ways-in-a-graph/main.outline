@@ -1,0 +1,20 @@
+H1: The ways between mills
+P: A. Miller
+H2: 1 Ways
+P: In an oriented graph write u → v if there is an oriented edge from u to v, and e1 → v → e2 and v → e1, e2 and 
+  Formula alt=u right arrow v
+  Formula alt=u
+  Formula alt=v
+  Formula alt=e sub 1 right arrow v right arrow e sub 2
+  Formula alt=v right arrow e sub 1 comma e sub 2
+  Formula alt=open brace v in capital V such that v right arrow u close brace
+  Formula alt=sigma colon capital E open paren capital G close paren to open brace plus 1 comma minus 1 close brace
+  Formula alt=capital V goes to capital V
+  Formula alt=n goes to infinity
+  Formula alt=f colon x to x squared
+  Formula alt=a open paren v comma e close paren equals 2 cases; case 1: minus 1, if v right arrow e; case 2: 1, if e right arrow v; end cases
+H2: 2 Three corners
+P: The degree of ▵ is d(▵) = △(e1) + △(e2), and △G(e) = |{▵∈ T(G) | e ∈▵}|.
+  Formula alt=small triangle
+  Formula alt=d open paren small triangle close paren equals triangle open paren e sub 1 close paren plus triangle open paren e sub 2 close paren
+  Formula alt=triangle sub capital G open paren e close paren equals vertical bar open brace small triangle in capital T open paren capital G close paren such that e in small triangle close brace vertical bar

@@ -1,0 +1,74 @@
+H1: Tests of a mill
+P: A. Miller
+H2: 1 Tests
+Sect
+  Caption: Table 1: Four mills and one test over all of them.
+  Table
+    TR
+      TH: Model
+      TH: Score
+      TH: Time
+      TH: Test of score
+      TH: Test of time
+    TR
+      TH: No wheel
+      TD: 0.568
+      TD: 0.182
+      TD [1x4]: F(3, 88) = 132.60 , p<0.001, η2 p = 0.043
+        Formula alt=less than
+        Formula alt=eta sub p squared equals 0.043
+      TD [1x4]: F(3, 88) = 886.75 , p<0.001, η2 p = 0.232
+        Formula alt=less than
+        Formula alt=eta sub p squared equals 0.232
+    TR
+      TH: One wheel
+      TD: 0.572
+      TD: 0.043
+    TR
+      TH: Two wheels
+      TD: 0.517
+      TD: 0.215
+    TR
+      TH: All
+      TD: 0.663
+      TD: 0.442
+Sect
+  Caption: Table 2: Mills with lines below some columns.
+  Table
+    TR
+      TH: Place
+      TH: Mill
+      TH: Size
+    TR
+      TH [1x2]: North
+      TD: A
+      TD: 1
+    TR
+      TD: B
+      TD: 2
+    TR
+      TH [1x2]: South
+      TD: C
+      TD: 3
+    TR
+      TD: D
+      TD: 
+Sect
+  Caption: Table 3: Values each with its own line.
+  Table
+    TR
+      TH: Mill
+      TH: Size
+      TH: Note
+    TR
+      TH: A
+      TD: 1
+      TD: x
+    TR
+      TH: B
+      TD: 2
+      TD: y
+    TR
+      TH: C
+      TD: 3
+      TD: z

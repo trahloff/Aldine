@@ -1,0 +1,11 @@
+P: A base that carries words below it reads them as words: the incoming field Bin, the outgoing field Bout and th
+  Formula alt=capital B sub in end sub
+  Formula alt=capital B sub out
+  Formula alt=capital B sub eff
+P: A base that carries a pair of indices keeps them apart: the tensor Fij and the entry Fmn, read i j and m n.
+  Formula alt=capital F sub i j end sub
+  Formula alt=capital F sub m n end sub
+P: An index that is a product stays one: the letters of the ith block are x(i−1)n+1, . . . , xin, each of the n f
+  Formula alt=i
+  Formula alt=x sub open paren i minus 1 close paren n plus 1 end sub comma dot dot dot comma x sub i n end sub
+  Formula alt=n

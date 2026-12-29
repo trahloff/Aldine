@@ -1,0 +1,36 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+% A comment lies over the words and a field of a form beside them: each is read behind the word it lies on.
+% The buttons hyperref prepares for the form are on no page, and nobody reads them; the words of a box that is shown are read.
+\newcommand\remark[2]{\pdfannot width #1 height 8pt depth 2pt {/Subtype /Highlight /Contents (#2)}}
+\begin{document}
+\begin{Form}
+\section{The first mill}
+The first wheel turns \remark{20pt}{How fast?}slowly, and the second one turns when the river is high.
+The miller counts the sacks \remark{0pt}{All of them?}each autumn.
+
+The boats wait below the weir\footnote{It is \remark{12pt}{Since when?}old.} for higher water.
+
+\TextField[name=mill]{Name of the mill:}
+
+\CheckBox[name=open]{Open on Sundays}
+
+\newpage
+\section{The second mill}
+On this page nobody has said anything.
+
+\setbox0\hbox{Rye is weighed here}\pdfxform0
+\setbox1\hbox{See: \pdfrefxform\pdflastxform}\pdfxform1
+A board says \pdfrefxform\pdflastxform\ and the boats go on.
+
+\newpage
+\section{The third mill}
+\begin{tabular}{ll}
+Rye & \remark{15pt}{In tons?}12 \\
+Oats & 7 \\
+\end{tabular}
+
+\pdfannot width 60pt height 9pt depth 2pt {/Subtype /Link /A << /S /URI /URI (https://example.org/mills) >>}The old bridge stands here.
+\end{Form}
+\end{document}

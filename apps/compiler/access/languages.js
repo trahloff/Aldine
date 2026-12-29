@@ -34,9 +34,19 @@ const SMALL_WORDS = {
   'it-IT': 'il di che della per una sono con del è gli nel si le dei',
   'pt-PT': 'o os que não uma do da em para com as dos é no na',
   'nl-NL': 'de het een van en is dat niet met voor op te zijn die aan',
+  // no letter alone, which may be an initial, and nothing that Spanish, French or Italian is full of
+  'pl-PL': 'na do nie się jest że dla jak przez od oraz są tym który lub być',
+  'cs-CZ': 'se na je že pro jako jsou nebo ve ale tak který při podle není',
+  'sk-SK': 'sa na je že pre ako sú alebo vo ale tak ktorý pri podľa nie',
+  'ca-ES': 'els amb és aquest aquesta dels són també als pel però seva',
+  'ro-RO': 'și în cu pe care din sunt nu pentru mai această sau prin fi',
+  'tr-TR': 've bir bu için ile olarak olan daha gibi her ise kadar çok',
+  'sv-SE': 'och att det som är av för på med den inte till ett har',
+  'da-DK': 'og at det som er af på med den ikke til et har kan',
+  'nb-NO': 'og at det som er av på med den ikke til et har kan',
 };
 const LISTS = Object.entries(SMALL_WORDS).map(([tag, words]) => [tag, new Set(words.split(' '))]);
-const NAMES = { 'de-DE': 'German', 'fr-FR': 'French', 'es-ES': 'Spanish', 'it-IT': 'Italian', 'pt-PT': 'Portuguese', 'nl-NL': 'Dutch', 'zh-CN': 'Chinese', 'ja-JP': 'Japanese', 'ko-KR': 'Korean', 'ru-RU': 'Russian', 'uk-UA': 'Ukrainian', 'el-GR': 'Greek' };
+const NAMES = { 'de-DE': 'German', 'fr-FR': 'French', 'es-ES': 'Spanish', 'it-IT': 'Italian', 'pt-PT': 'Portuguese', 'nl-NL': 'Dutch', 'pl-PL': 'Polish', 'cs-CZ': 'Czech', 'sk-SK': 'Slovak', 'ca-ES': 'Catalan', 'ro-RO': 'Romanian', 'tr-TR': 'Turkish', 'sv-SE': 'Swedish', 'da-DK': 'Danish', 'nb-NO': 'Norwegian', 'zh-CN': 'Chinese', 'ja-JP': 'Japanese', 'ko-KR': 'Korean', 'ru-RU': 'Russian', 'uk-UA': 'Ukrainian', 'el-GR': 'Greek' };
 
 /** The language a text's letters alone tell; null for one in Latin letters and for a short one. Formulas and names bring Greek and Latin letters into any text. */
 function languageByLetters(text) {
@@ -56,23 +66,67 @@ function sharesOf(words) {
     .sort((a, b) => b.share - a.share);
 }
 
-/** The words an abstract begins with that one language has. */
-const ABSTRACT = { en: /^(abstract|summary)(?!\p{L})/iu, de: /^(zusammenfassung|kurzfassung)(?!\p{L})/iu, fr: /^résumé(?!\p{L})/iu, es: /^resumen(?!\p{L})/iu };
-
-/** The language of a paragraph when its words leave no doubt that it is another than the document's (`own`, a tag); else null. */
-function otherLanguage(text, own) {
-  const words = text.toLowerCase().match(/\p{L}+/gu) || [];
-  if (words.length < 15) return null;
-  const shares = sharesOf(words);
-  const [first, second] = shares;
-  if (first.tag.split('-')[0] === own.split('-')[0] || first.kinds < 5) return null;
-  // a short abstract that says so itself
-  if (words.length < 25) return first.share > 0.25 && first.share > 4 * second.share && ABSTRACT[first.tag.split('-')[0]]?.test(text.normalize('NFC')) ? first.tag : null;
-  if (first.share > 0.25 && first.share > 2 * second.share) return first.tag;
-  // an abstract full of long words, but with next to none of the document's own
-  const ownShare = shares.find((x) => x.tag.split('-')[0] === own.split('-')[0])?.share ?? 1;
-  return words.length > 40 && first.share > 0.1 && first.share > 3 * second.share && (ownShare < 0.03 || (words.length > 80 && first.kinds > 6 && ownShare < 0.05 && first.share > 5 * ownShare)) ? first.tag : null;
+/** Portuguese as it is written in Brazil or in Portugal, by the words that differ; "pt" where they do not tell. */
+const BRAZIL = /(?<!\p{L})(?:você|vocês|equipes?|usuári[oa]s?|registros?|gerenciamentos?|planejamentos?|trens?|ônibus|celular(?:es)?|contatos?|fatos?|\p{L}*[êô][mn][aeiou]\p{L}*|(?:está|estão|estava|estavam|estamos)\s+\p{L}+ndo)(?!\p{L})/giu;
+const PORTUGAL = /(?<!\p{L})(?:equipas?|utilizador(?:es)?|registos?|planeamentos?|comboios?|autocarros?|telemóve(?:l|is)|ficheiros?|ecrãs?|contactos?|factos?|\p{L}*[éó][mn][aeiou]\p{L}*|(?:está|estão|estava|estavam|estamos)\s+a\s+\p{L}+[aei]r)(?!\p{L})/giu;
+function variantOf(tag, text) {
+  if (tag !== 'pt-PT') return tag;
+  const [brazil, portugal] = [BRAZIL, PORTUGAL].map((words) => (text.normalize('NFC').match(words) || []).length);
+  return brazil > 2 && brazil > 2 * portugal ? 'pt-BR' : portugal > 2 && portugal > 2 * brazil ? 'pt-PT' : 'pt';
 }
+
+/** The words an abstract begins with that one language has. */
+const ABSTRACT = { en: /^(abstract|summary)(?!\p{L})/iu, de: /^(zusammenfassung|kurzfassung)(?!\p{L})/iu, fr: /^résumé(?!\p{L})/iu, es: /^resumen(?!\p{L})/iu, pt: /^resumo(?!\p{L})/iu, nl: /^samenvatting(?!\p{L})/iu, pl: /^streszczenie(?!\p{L})/iu };
+
+/** Small letters with marks that the words of a language have; others are of names, or of another language. */
+const MARKED = { en: '', de: 'äöüß', fr: 'àâçéèêëîïôùûüœæ', es: 'áéíóúüñ', it: 'àèéìíòóùú', pt: 'áâãàçéêíóôõúü', nl: 'éëïóèüö', pl: 'ąćęłńóśźż', cs: 'áčďéěíňóřšťúůýž', sk: 'áäčďéíĺľňóôŕšťúýž', tr: 'çğıiöşüâî', ca: 'àçéèíïóòúü', ro: 'ăâîșțşţ', sv: 'åäöé', da: 'æøåé', nb: 'æøåéòô' };
+/** Whether more than one word in thirty of a text, names aside, has a letter that `tag` has not, or more than one letter in thirty is not Latin. */
+function hasOthersLetters(text, tag) {
+  const letters = text.match(/\p{L}/gu) || [];
+  if (letters.filter((c) => !/\p{Script=Latin}/u.test(c)).length > letters.length / 30) return true;
+  const words = text.match(/(?<!\p{L})\p{Ll}\p{L}*/gu) || [];
+  const isOther = new RegExp(String.raw`(?![a-z${MARKED[tag.slice(0, 2)]}])\p{L}`, 'iu');
+  return words.filter((w) => isOther.test(w)).length > words.length / 30;
+}
+/** Words of a language that stand in the list of another alone. */
+const TOO = { de: ['in'], nl: ['in', 'we'], it: ['in', 'la'], fr: ['de', 'la', 'se'], es: ['de', 'la', 'no'], pt: ['de', 'se', 'que'], ca: ['de', 'la', 'que', 'per', 'una', 'del'], ro: ['de', 'la', 'se', 'un'], sv: ['en', 'de'], da: ['en', 'de', 'for'], nb: ['en', 'de', 'for'] };
+/** Languages so near each other that a paragraph of one may be taken for the other. */
+const NEAR = [['da', 'nb', 'nn', 'no'], ['cs', 'sk'], ['es', 'gl'], ['pt', 'gl'], ['nl', 'af']];
+const areNear = (a, b) => a === b || NEAR.some((group) => group.includes(a) && group.includes(b));
+/** The entry of a list of references has a year. */
+const YEAR = /(?<!\d)(?:1[6-9]|20)\d\d(?!\d)/;
+
+/**
+ * The language of a paragraph when its words leave no doubt that it is another
+ * than the document's (`own`, a tag); else null. `of`: 'list' where it stands
+ * in one, as the titles of works do, which have few small words, or 'heading'.
+ */
+function otherLanguage(text, own, of = '') {
+  const said = text.normalize('NFC');
+  const words = said.toLowerCase().match(/\p{L}+/gu) || [];
+  const isTitle = of === 'heading' || (of === 'list' && YEAR.test(said));
+  if (words.length < (isTitle ? 10 : 15)) return null;
+  const [first, second] = sharesOf(words);
+  if (areNear(first.tag.split('-')[0], own.split('-')[0].toLowerCase()) || first.kinds < 3 || hasOthersLetters(said, first.tag)) return null;
+  const answer = () => variantOf(first.tag, said);
+  // a short abstract that says so itself
+  if (first.kinds > 4 && words.length < 25 && first.share > 0.25 && first.share > 4 * second.share && (words.length > 19 || ABSTRACT[first.tag.split('-')[0]]?.test(said))) return answer();
+  if (first.kinds > 4 && words.length > 24 && first.share > 0.25 && first.share > 2 * second.share) return answer();
+  // what is full of long words, but has next to none of the document's own that are not of this language too, as "is" is Dutch and English
+  const known = LISTS.find(([tag]) => tag === first.tag)[1];
+  const shared = TOO[first.tag.slice(0, 2)] || [];
+  const shareOf = (list) => words.filter((w) => list.has(w) && !known.has(w) && !shared.includes(w)).length / words.length;
+  const others = LISTS.filter(([tag]) => tag !== first.tag);
+  if (first.share <= 0.1 || first.share <= 3 * Math.max(...others.map(([, list]) => shareOf(list)))) return null;
+  const ownList = others.find(([tag]) => tag.split('-')[0] === own.split('-')[0])?.[1];
+  const ownShare = ownList ? shareOf(ownList) : 0;
+  if (words.length > 40 && first.kinds > 4) return ownShare < 0.03 || (words.length > 80 && first.kinds > 6 && ownShare < 0.05 && first.share > 5 * ownShare) ? answer() : null;
+  // none of the document's own at all
+  const isKnown = !!ownList || isInOtherLetters(own);
+  return !ownShare && isKnown && (isTitle || (words.length > 19 && first.kinds > 3 && first.share > 0.14)) ? answer() : null;
+}
+/** Whether the words of a language cannot be taken for those of one in Latin letters. */
+const isInOtherLetters = (tag) => /^(?:ru|uk|be|bg|mk|sr|el|zh|ja|ko|ar|fa|ur|he|hi|bn|ta|th|hy|ka)(?!\p{L})/iu.test(tag);
 
 /**
  * The language a text is written in, by its small words: { tag, name }; `tag`
@@ -85,7 +139,7 @@ function languageByWords(text) {
   if (words.length < 100) return null;
   const [first, second] = sharesOf(words);
   const standsOut = first.share > 0.1 && first.share > 1.25 * second.share && first.kinds >= 5;
-  return standsOut ? { tag: first.tag, name: NAMES[first.tag] } : { tag: null };
+  return standsOut ? { tag: variantOf(first.tag, text), name: NAMES[first.tag] } : { tag: null };
 }
 
 /** Whether a text, also a short one, is English by its small words. */
@@ -94,4 +148,4 @@ function isEnglish(text) {
   return first.tag === 'en-US' && first.share > 0.1 && first.share > 1.25 * second.share;
 }
 
-module.exports = { languageOf, tagOf, languageByWords, otherLanguage, isEnglish };
+module.exports = { languageByLetters, languageOf, tagOf, languageByWords, otherLanguage, isEnglish };

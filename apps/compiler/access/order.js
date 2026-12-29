@@ -19,12 +19,15 @@ function flowsOf(doc, title) {
   const walk = (list, flow) => {
     for (const x of list) {
       if (x.pieces) {
-        let word = null;
+        let word = [];
+        // a copy, without the room the list had to grow
+        const end = () => { if (word.length) flow.push(word.slice()); word = []; };
         for (const p of x.pieces) {
           if (!isText(p) || p.order === undefined || !p.stream?.page || !p.text) continue;
-          if (!word || p.space || p.newline) flow.push(word = []);
+          if (p.space || p.newline) end();
           word.push(p);
         }
+        end();
       } else if (x.role === 'Formula') {
         const pieces = piecesOf(x).filter((p) => isText(p) && p.order !== undefined && p.stream?.page);
         if (pieces.length) flow.push(pieces);
@@ -38,7 +41,7 @@ function flowsOf(doc, title) {
   return flows;
 }
 
-/** The longest part of `numbers` that only grows, as the set of its places. */
+/** The longest part of `numbers` that only grows: at each place 1 when that is of it. */
 function growing(numbers) {
   const ends = [];
   const before = [];
@@ -48,8 +51,8 @@ function growing(numbers) {
     before[i] = a ? ends[a - 1] : -1;
     ends[a] = i;
   });
-  const out = new Set();
-  for (let i = ends.at(-1) ?? -1; i >= 0; i = before[i]) out.add(i);
+  const out = new Uint8Array(numbers.length);
+  for (let i = ends.at(-1) ?? -1; i >= 0; i = before[i]) out[i] = 1;
   return out;
 }
 
@@ -64,7 +67,7 @@ function outOfOrder(doc, title) {
     const right = growing(flow.map((unit) => unit.reduce((n, p) => Math.min(n, p.order), Infinity)));
     let run = null;
     flow.forEach((unit, i) => {
-      if (right.has(i)) { run = null; return; }
+      if (right[i]) { run = null; return; }
       if (!run) out.push(run = []);
       append(run, unit);
     });

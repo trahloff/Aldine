@@ -1,0 +1,41 @@
+\documentclass{article}
+\usepackage{graphicx,tikz}
+\newcommand{\Description}[2][]{}
+\newcommand{\onefig}[3]{\begin{figure}[h]\centering\includegraphics[width=2cm]{#1}\caption{#2}\Description{#3}\end{figure}}
+\newcommand{\pic}[2]{\includegraphics[width=2cm]{#1}\Description{#2}}
+\newcommand{\widepic}[4][h]{%
+  \begin{figure}[#1]
+    \centering
+    \includegraphics[width=3cm]{#2}
+    \caption{#3}
+    \Description{#4}
+  \end{figure}}
+\newenvironment{milled}[2]{\begin{figure}[h]\centering\def\capt{#1}\Description{#2}}{\caption{\capt}\end{figure}}
+\title{Mills by commands}\author{A. Miller}\date{}
+\begin{document}
+\maketitle
+\section{Mills}
+\onefig{example-image-a}{By a command.}{A mill by a command.}
+\onefig{example-image-b}
+  {Over some lines, with a caption that is long enough to be found.}
+  {Another mill, typed
+   over some lines.}
+\widepic{example-image-c}{A wide one.}{%
+  A wide mill,
+  with 2 sails.
+}
+\begin{milled}{In an environment.}{A mill in an environment.}
+\includegraphics[width=2cm]{example-image-a}
+\end{milled}
+\begin{figure}[h]
+\pic{example-image-a}{The left mill.}\quad\pic{example-image-b}{The right mill.}
+\caption{Two at once.}
+\end{figure}
+\begin{figure}[h]
+\begin{tikzpicture}\node at (0,0) {\includegraphics[width=1cm]{example-image-a}}; \node at (2,0) {\includegraphics[width=1cm]{example-image-b}}; \draw (.5,0)--(1.5,0);\end{tikzpicture}
+\Description{Two mills with a line between them.}
+\includegraphics[width=1cm]{example-image-c}
+\Description{A third mill.}
+\caption{A drawing and a picture.}
+\end{figure}
+\end{document}

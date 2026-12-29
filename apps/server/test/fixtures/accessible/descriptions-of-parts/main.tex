@@ -1,0 +1,30 @@
+\documentclass{article}
+\usepackage{graphicx,subcaption}
+\newcommand{\Description}[2][]{}
+\title{Parts of a day}
+\author{A. Miller}
+\date{}
+\begin{document}
+\maketitle
+\section{Days}
+\begin{figure}[h]
+\begin{subfigure}{0.3\linewidth}\includegraphics[width=\linewidth]{example-image-a}\caption{Morning}\Description{The mill in the morning.}\end{subfigure}\hfill
+\begin{subfigure}{0.3\linewidth}\includegraphics[width=\linewidth]{example-image-b}\caption{Evening}\Description{The mill in the evening.}\end{subfigure}
+\caption{A day.}\Description{Two pictures of one mill.}
+\end{figure}
+\begin{figure}[h]
+\begin{subfigure}{0.3\linewidth}\includegraphics[width=\linewidth]{example-image-a}\caption{Noon}\Description{The mill at noon.}\end{subfigure}\hfill
+\begin{subfigure}{0.3\linewidth}\includegraphics[width=\linewidth]{example-image-b}\caption{Night}\end{subfigure}
+\caption{Another day.}\Description{Two more pictures.}
+\end{figure}
+\begin{figure}[h]
+\begin{subfigure}{0.3\linewidth}\includegraphics[width=\linewidth]{example-image-a}\caption{Spring}\end{subfigure}\hfill
+\begin{subfigure}{0.3\linewidth}\includegraphics[width=\linewidth]{example-image-b}\caption{Autumn}\end{subfigure}
+\caption{A year.}\Description{Left the mill in spring, right in autumn.}
+\end{figure}
+\begin{figure}[h]
+\begin{subfigure}{0.3\linewidth}\includegraphics[width=\linewidth]{example-image-a}\caption{North}\Description{From the north.}\end{subfigure}\hfill
+\begin{subfigure}{0.3\linewidth}\includegraphics[width=\linewidth]{example-image-b}\caption{South}\Description{From the south.}\end{subfigure}
+\caption{Two sides.}
+\end{figure}
+\end{document}

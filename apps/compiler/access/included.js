@@ -150,8 +150,8 @@ function wordsOfForm(pdf, fonts, form, limit) {
       for (const x of o.op === 'TJ' ? o.args[0] : [o.args[o.args.length - 1]]) {
         if (typeof x === 'number') state.move(-x / 1000 * state.size);
         if (!(x instanceof Str) || !font) continue;
-        for (let k = 0; k < x.bytes.length; k += font.twoBytes ? 2 : 1) {
-          const code = font.twoBytes ? x.bytes[k] * 256 + (x.bytes[k + 1] || 0) : x.bytes[k];
+        for (let k = 0; k < x.length; k += font.twoBytes ? 2 : 1) {
+          const code = font.twoBytes ? x.at(k) * 256 + (x.at(k + 1) || 0) : x.at(k);
           const m = state.matrix();
           const text = fonts.meaning(font, code);
           if (text) add(text, m, state.size * Math.hypot(m[0], m[1]));

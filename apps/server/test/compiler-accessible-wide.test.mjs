@@ -64,6 +64,7 @@ const { clarify } = require(path.join(access, 'clarify.js'));
 const { speech } = require(path.join(access, 'speech.js'));
 const { factsOf, tell } = require(path.join(access, 'paper.js'));
 const { reasonsIn, weigh } = require(path.join(access, 'evidence.js'));
+const { knownFrom, weighPowers } = require(path.join(access, 'powers.js'));
 const mi = (text) => ({ type: 'mi', text });
 const mo = (text) => ({ type: 'mo', text });
 const mn = (text) => ({ type: 'mn', text });
@@ -72,6 +73,7 @@ const half = { type: 'mfrac', bar: true, top: mi('a'), bottom: mi('b') };
 const wide = {
   'open brackets': [mo('(')], 'open brackets of all kinds': [mo('['), mo('('), mo('{')], bars: [mo('|')], 'bars of a relation': [mo('∣')], 'double bars': [mo('‖')], 'bars and letters': [mi('a'), mo('|')], 'fractions between bars': [half, mo('|')],
   'closing angles': [mo('|'), mo('⟩')], 'calls with a power': [above(mi('F'), mn('0')), mo('(')], colons: [mo('{'), mi('a'), mo(':')], thousands: [mn('1'), mo(','), mn('000'), mi('a')], definitions: [mi('a'), mo(':'), mo('=')], quantifiers: [mo('∃'), mo('!')],
+  'squares of capitals': [above(mi('A'), mn('2')), mo('+')], 'powers of brackets': [mo('('), mi('A'), above(mo(')'), mn('2')), mo('+')], 'brackets with a power each': [mo('('), above(mo(')'), mi('k'))], sums: [mo('∑'), above(mi('x'), mi('k'))], 'members with a power': [above(mi('A'), mi('n')), mo('∈')],
   'first ones': [above(mi('x'), mn('1')), mo('+')], arrows: [mo(':'), mo('→')], 'pairs in brackets': [mo('('), mi('a'), mo(','), mi('a'), mo(')'), mo('⊆')],
   'minus signs': [mi('a'), mo('−')], maps: [mi('f'), mo(':')], relations: [mo('∼'), mo('|')], lattices: [mi('a'), mo('∧')], signatures: [mo('+'), mo(','), mo('−'), mo(',')], 'signs of three bars': [mi('a'), mo('≡')], tildes: [mi('a'), mo('∼')], ordinals: [mi('n'), above(mo(')'), { type: 'mtext', text: 'th' })],
 };
@@ -84,9 +86,22 @@ const steps = {
   factsOf: (row) => { row.facts = factsOf([row.tree]); },
   tell: (row) => { tell(row.tree, row.facts); },
   weigh: (row) => { weigh(row.tree, reasonsIn(['nothing'])); },
+  weighPowers: (row) => { weighPowers(row.tree, knownFrom([row.tree])); },
 };
 for (const [name, unit] of Object.entries(wide)) isLinear(name, rowOf(unit), steps);
 // a flat row may still nest as deep as it is wide
+// and so may what stands above a letter
+isLinear('bars and quotients above a letter', (n) => ({ type: 'mrow', kids: [above(mi('x'), { type: 'mrow', kids: Array.from({ length: n }, (_, i) => [mo('|'), mi('a'), mo('|'), mo('/')][i % 4]) }), mi('y')] }), { weighPowers: (row) => { weighPowers(row, knownFrom([row])); } });
+isLinear('powers in brackets in brackets', (n) => ({ type: 'mrow', kids: Array.from({ length: n }, (_, i) => (i < n / 2 ? mo('(') : above(mo(')'), mn('2')))) }), { weighPowers: (row) => { weighPowers(row, knownFrom([row])); } });
 isLinear('brackets in brackets', (n) => ({ type: 'mrow', kids: Array.from({ length: n }, (_, i) => mo(i < n / 2 ? '(' : ')')) }), { interpret: steps.interpret, clarify: steps.clarify, mathml: (row) => { mathml(row.tree); } });
+
+// and a long paper: a page for each hundred letters
+const { checkPages } = require(path.join(access, 'audit.js'));
+const book = (n) => {
+  const pages = Array.from({ length: n / 100 }, () => ({}));
+  const streams = pages.map((page) => ({ page }));
+  return { pages, pieces: Array.from({ length: n * 5 }, (_, i) => ({ kind: 'G', text: 'x', px: 0, stream: streams[Math.floor(i / 500)] })) };
+};
+isLinear('letters of a book', book, { checkPages: (placed) => checkPages(placed, new Set(placed.pieces), new Set(), () => {}) });
 
 console.log('compiler-accessible-wide: ok');

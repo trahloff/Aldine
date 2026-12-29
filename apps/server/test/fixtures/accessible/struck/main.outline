@@ -3,7 +3,7 @@ P: Ada Example
 H2: 1 Relations and choices
 P: Let a ̸≡2 b and c ̸∼ d, ⊮{x > 0}, ⊮A(x), E[⊮]. ŷ = arg max c ∑︂ j wj, argmin x∈X f(x), arg max c g(c), arg min
   Formula alt=a is not equivalent to sub 2 b
-  Formula alt=c is not distributed as, or similar to, d
+  Formula alt=c not tilde sign d
   Formula alt=blackboard 1 open brace x is greater than 0 close brace
   Formula alt=blackboard 1 sub capital A open paren x close paren
   Formula alt=blackboard capital E open bracket blackboard 1 close bracket

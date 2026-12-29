@@ -1,0 +1,94 @@
+H1: 1 Mills
+P: The mill has a module and counts bits. A sack x ≺ y is an ancestor of y, and x ⪯̸ z. It maps 232 sacks, {0, 1}
+  Formula alt=x precedes y
+  Formula alt=y
+  Formula alt=x does not precede or equal z
+  Formula alt=2 to the 32
+  Formula alt=open brace 0 comma 1 close brace to the 32
+  Formula alt=script capital O open paren 2 to the 42
+  Formula alt=omega equals capital C exclusive or h open paren capital R close paren
+  Formula alt=exp open paren n squared log to the power 4 end power n close paren
+  Formula alt=sine squared x
+  Formula alt=2 to the power k plus 1 end power over 3
+  Formula alt=x circle sign y
+  Formula alt=mu open paren x circle sign 0 close paren
+  Formula alt=the sum over k of a sub k open paren theta close paren circle sign b sub k open paren theta close paren
+  Formula alt=open double bracket x close double bracket superscript e equals x
+  Formula alt=open double bracket e sub 1 close double bracket superscript e y
+  Formula alt=open angle bracket list of loaves close angle bracket
+  Formula alt=blackboard capital P open paren capital A close paren
+  Formula alt=blackboard capital P
+  Formula alt=capital R sub capital V in script capital R sub script capital V
+  Formula alt=script capital R sub capital V
+  Formula alt=script capital A script capital B
+  Formula alt=IP sub 4
+  Formula alt=tilde n sub all
+  Formula alt=about 5
+Sect
+  Figure alt=Figure 1: drawing with the labels Sieve (80.8%), Mill 204 sacks, Oven 175 loaves; no description by the author yet
+  Caption: Figure 1: From mill to oven
+Sect
+  Table
+    TR
+      TH: Inclusion criteria
+      TH: Exclusion criteria
+    TR
+      TD: The mill grinds rye
+      TD: Mills that only stand there without grinding
+    TR
+      TD: The mill has a miller
+      TD: Mills that use the word for a game
+  Caption: Table 1: Which mills
+Sect
+  Table
+    TR
+      TH: miller
+      TH [3x1]: helper
+      TH: guest
+    TR
+      TD: old miller
+      TD: cat keeper
+      TD: sack carrier
+      TD: cook
+      TD: child
+    TR
+      TD: new miller
+      TD: guard
+      TD: writer
+      TD: singer
+      TD: no one
+    TR
+      TD: 
+      TD: owner
+      TD: taster
+      TD: 
+      TD: 
+  Caption: Table 2: Who comes
+Sect
+  Table
+    TR
+      TH: Sort
+      TH: Day 1
+      TH: Day 2
+    TR
+      TH: Rye
+      TD: ✓ p < 0.05
+        Formula alt=check mark
+        Formula alt=p is less than 0.05
+      TD: × (∆=−0.031)
+        Formula alt=cross
+        Formula alt=capital delta equals minus 0.031
+    TR
+      TH: Oats
+      TD: 3600s×
+        Formula alt=cross
+      TD: 2.5×
+        Formula alt=times
+  Caption: Table 3: Tests; “×” says it still runs
+    Formula alt=cross
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Example. Direct preference optimization of mills. 2020.

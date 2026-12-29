@@ -28,20 +28,26 @@ replace a test by someone who uses a screen reader.
 
 ## How well it reads
 
-Most papers still have a place that misleads. In December 2026, 97 arXiv papers
-that had not been used to build this were read from the first word to the last
-and held against their source:
+More than half of all papers still have a place that misleads. In December 2026,
+arXiv papers that had not been used to build this were read from the first word
+to the last and held against their source:
 
-- 34 of the 97 had nothing that misleads. Most of the others had one or two kinds
-  of fault that come back, such as an upper index told as a power. Of the
-  papers in pure mathematics hardly any was free of them.
-- About 2 in 100 formulas had a word that misleads, in pure mathematics 3.
-  Faults in the text, the notes and the tables were rare.
+- Of 42 papers in English, drawn by lot, 20 had nothing that misleads. With older
+  versions it was 34 of 97.
+- Of 11 more, picked because they have four tables or more, 9 had nothing.
+- In six of the papers, with 2,268 formulas, 11 in 1,000 formulas had a word
+  that misleads. Most faults are now in signs that mean something else in one
+  paper than in most, and in labels of figures.
+- In one paper dashes between words and numbers were lost: "40–50 minutes" was
+  read as "4050 minutes". This is not mended yet.
+- Papers in other languages do worse: 5 of 18 had nothing that misleads. Often
+  a part in English was not marked as English, or a mark of a note was not
+  told as one.
 
 In another count of 450 papers each got its accessible PDF, and no letter was
 lost.
 
-The kinds of fault found there have been mended since. What is left shows only
+Most kinds of fault found there have been mended since. What is left shows only
 in papers nobody has read yet, so the count goes on.
 
 Nobody who uses a screen reader every day has tested it yet. So listen to your
@@ -188,9 +194,9 @@ The dialog says why, and what helps:
 
 ## Long papers and books
 
-About 1000 full pages of text and formulas can be done at once, more when the
-pages are emptier. A paper of 300 pages takes about a minute on a quiet server,
-one of 1000 four to five. If your book is too large, the dialog
+About 1200 full pages of text and formulas can be done at once, more when the
+pages are emptier. A paper of 300 pages takes about half a minute on a quiet
+server, one of 1000 one to three minutes. If your book is too large, the dialog
 says how many of its pages would do. Make an accessible PDF of each part then,
 with `\includeonly` for example.
 

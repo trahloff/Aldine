@@ -415,7 +415,7 @@ function standAlone(pdf, run, to, used) {
   let from = 0;
   run.forEach((page, p) => {
     left[p] = [];
-    page.forEach((c, k) => { if (!used[from + k]) left[p].push({ ...c, at: from + k }); });
+    page.forEach((c, k) => { if (!used[from + k]) left[p].push({ code: c.code, meaning: c.meaning, at: from + k }); });
     from += page.length;
   });
   let i = 0;

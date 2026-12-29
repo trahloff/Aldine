@@ -10,8 +10,18 @@ const VERSION = 1;
 const unescape = (s) => s.replace(/\\x([0-9a-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 /** The record and the sources are read byte by byte; what is UTF-8 becomes text here. */
 function utf8(s) {
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(s, 'latin1')); } catch { return s; }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(s, 'latin1')); } catch { return older && !/[^\0-\xff]/.test(s) ? older.decode(Buffer.from(s, 'latin1')) : s; }
 }
+
+/** The names inputenc has for encodings from before UTF-8. */
+const ENCODINGS = {
+  cp1251: 'windows-1251', cp1250: 'windows-1250', cp1252: 'windows-1252', cp1257: 'windows-1257', ansinew: 'windows-1252', cp866: 'ibm866', 'koi8-r': 'koi8-r', 'koi8-u': 'koi8-u', 'koi8-ru': 'koi8-u',
+  latin2: 'iso-8859-2', latin3: 'iso-8859-3', latin4: 'iso-8859-4', latin9: 'iso-8859-15', latin10: 'iso-8859-16', iso88595: 'iso-8859-5', 'iso-8859-7': 'iso-8859-7', applemac: 'macintosh', maccyr: 'x-mac-cyrillic',
+};
+/** What reads the document's own bytes where they are no UTF-8. */
+let older = null;
+/** `name`: the encoding the document says it is written in, as inputenc calls it. */
+const readAs = (name) => { older = ENCODINGS[name] ? new TextDecoder(ENCODINGS[name]) : null; };
 
 /** A place in a file as one number that grows with it. */
 const placeOf = (line, column) => line * 1048576 + column;
@@ -256,4 +266,4 @@ function inOutput(node) {
   return false;
 }
 
-module.exports = { LINK_ENDS, IN_LINE, linesOf, readRecord, buildTree, inOutput, placeOf, unescape, utf8, VERSION };
+module.exports = { LINK_ENDS, IN_LINE, linesOf, readRecord, buildTree, inOutput, placeOf, readAs, unescape, utf8, VERSION };

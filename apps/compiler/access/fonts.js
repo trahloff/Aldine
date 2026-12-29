@@ -24,7 +24,7 @@ function readToUnicode(bytes) {
   const code = (s) => s.bytes.reduce((a, c) => a * 256 + c, 0);
   const text = (s) => {
     let t = '';
-    for (let i = 0; i + 1 < s.bytes.length; i += 2) t += String.fromCharCode(s.bytes[i] * 256 + s.bytes[i + 1]);
+    for (let i = 0; i + 1 < s.length; i += 2) t += String.fromCharCode(s.at(i) * 256 + s.at(i + 1));
     return t;
   };
   let args = [];

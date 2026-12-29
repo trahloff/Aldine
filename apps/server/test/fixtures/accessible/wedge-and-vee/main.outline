@@ -2,9 +2,9 @@ H1: Maps of a turn
 P: Otto Oar
 H2: 1 From a vector to a matrix
 P: A turn is exp(η∧) and back log(R)∨, with an index η∧ t. Both hold when a ∧ b.
-  Formula alt=exp open paren eta wedge close paren
-  Formula alt=log open paren capital R close paren vee
-  Formula alt=eta sub t wedge
+  Formula alt=exp open paren eta superscript wedge close paren
+  Formula alt=log open paren capital R close paren superscript vee
+  Formula alt=eta sub t superscript wedge
   Formula alt=a wedge b
 H2: 2 Several at once
 P: dei = n∑︂ j,k=1 cjk ej ∧ ek (1 ≤ i ≤ n) Ω = n⋀︂ i=1 (ei + fi), z = ⋁︂ i∈I zi, ⋀︂2 V, ⋀︂ i (ai = bi) The turn h

@@ -1,0 +1,42 @@
+\documentclass{article}
+\usepackage{caption,tikz,booktabs,graphicx}
+\usetikzlibrary{spy}
+\title{Mills side by side}
+\author{A. Miller}
+\date{}
+\begin{document}
+\maketitle
+\section{Mills}
+The table and the pictures stand in one float.
+\begin{figure}[!ht]
+\begin{minipage}[b]{0.45\textwidth}
+\begin{tabular}{lr}\toprule Mill & Size \\ \midrule North & 3 \\ South & 5 \\ \bottomrule\end{tabular}
+\captionof{table}{The sizes of the mills.}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.45\textwidth}
+\includegraphics[width=0.4\linewidth]{example-image-a}\hfill
+\includegraphics[width=0.4\linewidth]{example-image-b}
+\captionof{figure}{The two mills from the south.}
+\end{minipage}
+\end{figure}
+\begin{figure}[!ht]
+\begin{tikzpicture}[spy using outlines={rectangle, magnification=4, size=1.2cm, connect spies}]
+\node at (0,0) {\includegraphics[width=3cm]{example-image-a}};
+\node at (4,0) {\includegraphics[width=3cm]{example-image-b}};
+\node[rotate=90] at (-2,0) {North};
+\node at (0,1.6) {Wheel};
+\node at (4,1.6) {Stone};
+\spy on (0.3,-0.3) in node at (1.6,-0.6);
+\spy on (4.3,-0.3) in node at (5.6,-0.6);
+\end{tikzpicture}
+\caption{The wheel and the stone from near.}
+\end{figure}
+\begin{figure}[!ht]
+\begin{minipage}{0.45\linewidth}\centering Before\end{minipage}%
+\begin{minipage}{0.45\linewidth}\centering After\end{minipage}
+
+\includegraphics[width=0.4\linewidth]{example-image-a}\hfill
+\includegraphics[width=0.4\linewidth]{example-image-b}
+\caption{The mill before and after.}
+\end{figure}
+\end{document}

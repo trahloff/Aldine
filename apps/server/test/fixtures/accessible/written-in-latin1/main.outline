@@ -1,0 +1,16 @@
+H1: Mühlen am Fluß
+P: Änne Öhr
+P: 14. November 2023
+H2: 1 Räder für große Mühlen
+P: Das Rad dreht sich bei Tag und bei Nacht, und die Müllerin hört es nicht mehr.
+H3: 1.1 Zähne
+P: Die Zähne sind aus Eiche.
+Sect
+  Caption: Tabelle 1: Größe der Räder
+  Table
+    TR
+      TH: Mühle
+      TD: Zähne
+    TR
+      TH: Öd
+      TD: 24
