@@ -990,14 +990,23 @@ test.describe('auth', () => {
     // the server refuses the comments, and its answer is long on the way
     let arrive = () => {};
     const late = new Promise<void>((r) => { arrive = r; });
+    // asked for while signed in: signing out also closes the collab socket,
+    // whose sign-in would cover the tab
+    let signOut = () => {};
+    const signedOut = new Promise<void>((r) => { signOut = r; });
+    let asked = 0;
     let refused = 0;
     await page.route(/\/comments\?/, async (route) => {
+      asked++;
+      await signedOut;
       const answer = await route.fetch();
       if (answer.status() === 401) { refused++; await late; }
       await route.fulfill({ response: answer });
     });
+    await page.getByTestId('tab-review').click();
+    await expect.poll(() => asked).toBeGreaterThan(0);
     expect((await page.request.post('/api/auth/logout')).ok()).toBeTruthy();
-    await page.getByTestId('tab-review').click({ force: true });
+    signOut();
     await expect.poll(() => refused).toBeGreaterThan(0);
     await page.getByTestId('typeset-button').click({ force: true });
     await expect(page.getByTestId('session-ended')).toBeVisible();
