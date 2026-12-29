@@ -11,7 +11,7 @@
 // share a counter typeset without an error, \cref names theorems and minted
 // colours code and memoize keeps a picture, in every engine; linguistics,
 // PSTricks, chess and English papers with a package for Japanese or Korean
-// typeset; every engine makes an accessible PDF that looks like the ordinary
+// typeset; live pages start in every engine; every engine makes an accessible PDF that looks like the ordinary
 // one; no document reads, lists or writes another project's files
 // (smoke-confinement.mjs), which needs a kernel with Landlock: SMOKE_CONFINEMENT=0 leaves that out.
 import fs from 'node:fs';
@@ -113,6 +113,31 @@ for (const engine of ['pdf', 'xelatex', 'lualatex']) {
 for (const [name, main, engine] of [['linguistics', linguisticsMain, 'pdf'], ['pstricks', pstricksMain, 'xelatex'], ['pstricks', pstricksMain, 'lualatex'], ['chess', chessMain, 'pdf'], ...Object.entries(eastAsianMains).map(([name, main]) => [name, main, 'pdf'])]) {
   const r = await typeset(`${name}-${engine}`, { 'main.tex': main }, engine);
   ok(`${name} (${engine}): ${r.pdf.length} bytes, ${r.result.durationMs} ms`);
+}
+
+// The first page of a live session (docs/LIVE_PAGES.md). An image from before them reports no such field.
+for (const engine of health.live ? ['pdf', 'xelatex', 'lualatex'] : []) {
+  const { result } = await typeset(`live-${engine}`, { 'main.tex': plainMain }, engine);
+  const stop = new AbortController();
+  const until = setTimeout(() => stop.abort(), 60_000);
+  let said = '';
+  try {
+    const res = await fetch(`${COMPILER}/live/open`, {
+      method: 'POST',
+      signal: stop.signal,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ projectDir: `compiler-smoke/live-${engine}`, rootFile: 'main.tex', engine, rev: 0, look: { pages: [1, 1] } }),
+    });
+    // with XeLaTeX the page may come after the pass has settled
+    for await (const b of res.body) {
+      said += Buffer.from(b).toString('latin1');
+      if (said.includes('"state":"off"') || (said.includes('"type":"settled"') && said.includes('"type":"page"'))) break;
+    }
+  } catch (e) { said ||= String(e); }
+  clearTimeout(until);
+  stop.abort();
+  if (!said.includes('"type":"settled"') || !said.includes('"type":"page"')) fail(`live pages (${engine}): ${/"reason":"[^"]*"/.exec(said)?.[0] ?? JSON.stringify(said.slice(0, 300))}`);
+  ok(`live pages (${engine}): the first page came, typeset ${result.durationMs} ms`);
 }
 
 // Accessible PDFs (apps/compiler/access/README.md): the recording pdfTeX is built with the image.

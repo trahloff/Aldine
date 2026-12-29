@@ -68,6 +68,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - A `minted` listing has its colours on live pages while you type in it, also in
   a paper that was never typeset. It turned black, with an error, until the
   next full typeset.
+- Live pages start for LuaLaTeX documents also where typesets run unconfined
+  (`COMPILE_SANDBOX=off`, or a kernel without Landlock). They ended with "This
+  document opens too many files for live pages."
 - The dry run of the move from Overleaf promised too little time and disk space,
   and after a restart the move said that far too little time was left.
 - In a project with manual commits, the ZIP download, the download for
