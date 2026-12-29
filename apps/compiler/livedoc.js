@@ -63,7 +63,8 @@ const ENGINES = {
     out: 'pdf',
     // Two copies share the memory neither has touched, and collecting garbage touches all of Lua's: it is
     // done once here and then when there is six times as much. The fonts tell live.c what they are (FONT there).
-    first: String.raw`\pdfvariable compresslevel=1 \pdfvariable objcompresslevel=0 \directlua{
+    // The font map is read before the first copy, as for pdfTeX: at the first page it takes 60 ms, for every key there.
+    first: String.raw`\pdfvariable compresslevel=1 \pdfvariable objcompresslevel=0 \begingroup\font\a=cmr10 \edef\a{\pdffeedback fontobjnum\a}\endgroup \directlua{
       collectgarbage("collect") collectgarbage("setpause", 600)
       local name = luatexbase.callback_descriptions("define_font")[1]
       if name then
