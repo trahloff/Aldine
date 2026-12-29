@@ -1,0 +1,26 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage[all]{xy}
+\newcommand{\corner}{\save ;p+<.8pc,0pc>:(0,-1)::(0,1) *{\phantom{Z}};p+(1,0)-(0,0) **@{-};p-(0,1)+(0,0) *{\phantom{Z}} **@{-} \restore}
+\begin{document}
+An entry with room around it is an entry:
+\[
+\xymatrix{
+  *+<8pt>{A} \corner \ar@{>->}[d]^i \ar[r] & FA \ar[d]^{Fi} \\
+  C \ar[r]^{c} & FC
+}
+\]
+So is one in a frame:
+\[
+\xymatrix{
+  *+[F]{K} \ar[r]^{k} & *++[o][F-]{L} \ar[d]^{l} \\
+  & *{M}
+}
+\]
+An arrow may lead back to where it began:
+\[
+\xymatrix{
+  N \ar@(ul,dl)_{n} \ar[r]^{o} & O
+}
+\]
+\end{document}

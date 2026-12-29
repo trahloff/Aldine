@@ -1,0 +1,17 @@
+\documentclass{book}
+\usepackage[T1]{fontenc}
+\usepackage{quotchap}
+% as biblatex does it: a list without an environment
+\newcommand{\sources}{\section*{Sources}\list{}{\leftmargin 1em}%
+  \item Miller, Adam. \emph{Letters}. Milltown, 1900.
+  \item Wind, Eva. ``On wind''. In: \emph{Journal of Air} 3 (1950), pp.~1--20.
+  \endlist}
+\begin{document}
+\chapter{Letters of a miller}
+On the 1\textsuperscript{st}, the 2\textsuperscript{nd}. On the 3\textsuperscript{rd} of May he wrote again\footnote{The letter is lost.}.
+\begin{flushleft}
+\textsuperscript{1}Mill University, \textsuperscript{2}Institute of Bread
+\end{flushleft}
+\sources
+The end.
+\end{document}

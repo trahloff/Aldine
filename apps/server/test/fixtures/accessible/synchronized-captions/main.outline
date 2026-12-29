@@ -1,0 +1,7 @@
+P: Before. A sentence with 6 in it, and {0, 1} too.
+  Formula alt=open brace 0 comma 1 close brace
+Sect
+  P: a wheel
+  Caption: Figure 1: The wheel has the nodes {0, 1} in black. A new one, labeled 6, is added, with α.
+    Formula alt=open brace 0 comma 1 close brace
+    Formula alt=alpha

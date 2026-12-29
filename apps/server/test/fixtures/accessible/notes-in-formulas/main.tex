@@ -1,0 +1,18 @@
+\documentclass{amsart}
+\usepackage[colorlinks]{hyperref}
+\title{Notes in formulas}
+\author{A. Author}
+\begin{document}
+\maketitle
+We set
+$$f'(u):=f(u)\overline{\chi}(u)N(u)^{-i\tau}\footnote{Note that $f'$ is multiplicative.}$$
+for all numbers $u$. In a line it is $a+b\footnote{This one stands in a line.}$ and goes on.
+\begin{equation}
+s : T \to P\footnotemark \quad\mbox{and}\quad t : P \to T.\footnotemark
+\end{equation}
+\addtocounter{footnote}{-1}
+\footnotetext{The first text for a mark.}
+\stepcounter{footnote}
+\footnotetext{The second text for a mark.}
+The end of it all.
+\end{document}

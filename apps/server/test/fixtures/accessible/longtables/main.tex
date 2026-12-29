@@ -1,0 +1,39 @@
+\documentclass{article}
+\usepackage{booktabs,longtable}
+\begin{document}
+\title{Tables over pages}\author{Ada Miller}\maketitle
+\section{Sacks}
+The caption is the first row of this table, and nothing ends its head.
+\begin{longtable}{lrr}
+\caption{Sacks of each mill}\\
+\hline
+Mill & rye & oats\\
+\hline
+Upper mill & 12 & 9\\
+Lower mill & 14 & 7\\
+Bridge mill & 11 & 8\\
+\hline
+\end{longtable}
+This one has a head and a foot for each page.
+\begin{longtable}{lr}
+\caption{Millers of each mill}\\
+\toprule Mill & Millers\\ \midrule \endfirsthead
+\caption[]{(continued)}\\
+\toprule Mill & Millers\\ \midrule \endhead
+\midrule \multicolumn{2}{r}{goes on}\\ \endfoot
+\bottomrule \endlastfoot
+Upper mill & 2\\
+Lower mill & 3\\
+Bridge mill & 1\\
+\end{longtable}
+Here the first page has a caption and a line, and no names of columns.
+\begin{longtable}{lr}
+\caption{Oxen of each mill}\\ \hline \endfirsthead
+\hline \endhead
+Upper mill & 4\\
+Lower mill & 6\\
+Bridge mill & 2\\
+\hline
+\end{longtable}
+The mills stand by the river.
+\end{document}

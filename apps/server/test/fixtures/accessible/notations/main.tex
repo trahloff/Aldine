@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,mathtools,physics,tensor,slashed,cancel,IEEEtrantools,empheq,bbold,esint,accents,extarrows,nccmath,dsfont,mathrsfs,upgreek,yhmath,relsize}
+\title{More formulas}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\begin{eqnarray} x &=& y + z \\ &=& 2 \nonumber \\ u &\leq& v \end{eqnarray}
+\begin{IEEEeqnarray}{rCl} a &=& b \\ c &=& d \IEEEyesnumber \end{IEEEeqnarray}
+\begin{equation} \left\{\begin{aligned} \dot x &= f(x), \\ x(0) &= x_0 \end{aligned}\right. \end{equation}
+\begin{align} a &= b \\ \intertext{and with words between} c &= d \end{align}
+\begin{equation} f(x) = \begin{dcases} \frac{1}{2} & x > 0 \\ 0 & \text{else} \end{dcases} \end{equation}
+\begin{equation} \boxed{E = mc^2} \qquad \cfrac{1}{1+\cfrac{1}{x}} \quad \sideset{_a^b}{_c^d}\prod \quad \overbrace{a+b}^{n} \quad \xleftrightarrow{f} \end{equation}
+\begin{equation} \left[\begin{array}{cc|c} 1 & 0 & a \\ 0 & 1 & b \end{array}\right] \begin{bmatrix} a_{11} & \cdots & a_{1n} \\ \vdots & \ddots & \vdots \\ a_{m1} & \cdots & a_{mn} \end{bmatrix} \end{equation}
+\[ \bra{\psi} \hat H \ket{\phi} \quad \mel{a}{B}{c} \quad \pdv[2]{f}{x} \quad \comm{A}{B} \quad \tr\rho \quad \dd{x} \quad \abs{x} \quad \eval{f}_{0}^{1} \]
+\[ \tensor{T}{^a_b^c} \quad \slashed{D} \quad \hbar\omega \quad \mathfrak{g} \quad \mathds{1} \quad \mathbb{1} \quad \not\in \quad \nexists \quad \iiint_V \quad \oiint \quad \lVert x \rVert_{L^2(\Omega)} \quad \underbrace{x}_{\text{small}} \]
+\[ \Pr(X \ge t) \le \inf_{s>0} e^{-st}\, \mathbb{E}\bigl[e^{sX}\bigr] \quad \text{a.s.}\quad a \mathrel{\overset{\text{def}}{=}} b \quad \lim_{n\to\infty} \sup_{x\in A} |f_n(x)| \quad x \mapsto x^2 \quad A \coloneqq B \quad \sqrt[n]{x} \]
+\[ \hat{x},\ \tilde{x},\ \bar{x},\ \vec{x},\ \dot{x},\ \ddot{x},\ \widehat{xyz},\ \widetilde{xyz},\ \overline{xyz},\ \underline{x},\ x',\ x'',\ x^*,\ x^\dagger,\ x^{\prime 2},\ \mathring{A},\ \check{x},\ \breve{x},\ \overrightarrow{AB},\ \overleftrightarrow{AB},\ \underrightarrow{AB} \]
+Inline $\tfrac12$, $1/2$, $10^{-3}$, $\sim 5$, $\approx 3$, $<5\%$, $n$-th, $^{13}$C, 5$^\circ$C, H$_2$O, $\pm$, $\times$, 3$\times$4, $\alpha$-helix, $p<.001$, $\{x : x > 0\}$, $[0,1)$, $a|b$, $a\mid b$, $P(A|B)$, $f\colon A\to B$, $\ell_1$, $O(n\log n)$, $\mathcal{O}(1)$, $\ldots$, $x_{i,j}$, $x_{ij}^{(k)}$.
+\end{document}

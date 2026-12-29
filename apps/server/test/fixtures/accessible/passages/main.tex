@@ -1,0 +1,26 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman,french,english]{babel}
+\title{Two languages}\author{Ada Example}\date{}
+\begin{document}
+\maketitle
+Plain English opens this text, with a \foreignlanguage{ngerman}{deutschen Wort} in it. A \foreignlanguage{french}{moulin} is a mill\footnote{A note.}.
+
+{\selectlanguage{ngerman}Ein deutscher \textbf{Satz} steht hier.}
+
+After the group these words are English again.
+
+\begin{quote}\selectlanguage{french}Une phrase en langue belle.\end{quote}
+
+This is how to do it:
+\begin{verbatim}
+\selectlanguage{ngerman}
+\end{verbatim}
+or \verb|\selectlanguage{french}|, and these words are English still.
+
+\selectlanguage{ngerman}
+Von hier an ist alles deutsch.
+
+\selectlanguage{english}
+This closing paragraph is English too.
+\end{document}

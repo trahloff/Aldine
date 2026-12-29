@@ -1,0 +1,61 @@
+\documentclass{article}
+\usepackage{graphicx,overpic,tikz}
+\providecommand{\Description}[1]{}
+\begin{document}
+\section{Labels on pictures}
+\begin{figure}\centering
+\begin{overpic}[width=5cm]{plot.pdf}
+\put(5,60){(a)}
+\put(30,40){Dry years}
+\put(60,20){$2\sigma_1$}
+\put(-4,20){\rotatebox{90}{Share of rye}}
+\put(70,50){Dry years}
+\end{overpic}
+\caption{Rye, with words set by overpic.}
+\end{figure}
+\begin{figure}\centering
+\includegraphics[width=5cm]{plot.pdf}
+
+\vspace{-2.5cm}
+$\Gamma^-(F)$\qquad $2\sigma$
+
+\vspace{2cm}
+\caption{Oats, with formulas over the picture.}
+\end{figure}
+\begin{figure}\centering
+\begin{overpic}[width=5cm]{plot.pdf}
+\put(30,40){Wet years}
+\end{overpic}
+\caption{Barley.}
+\Description{The share of barley rises in wet years.}
+\end{figure}
+\begin{figure}\centering
+\begin{tikzpicture}
+\draw (0,0) rectangle (9,5);
+\node at (2,2) {\includegraphics[width=1cm]{plot.pdf}};
+\node at (6,2) {a mill};
+\end{tikzpicture}
+\caption{A drawing with a small picture in it.}
+\end{figure}
+\begin{figure}\centering
+\begin{tikzpicture}
+\draw[->] (0,0) -- (9,0);
+\foreach \x in {0,1,2} \node at (\x,-.3) {\x};
+\node at (5,-.3) {$x_1$};\node at (5.6,-.3) {$x_2$};
+\node[align=center] at (2,1) {oat\\mill};
+\node[align=center] at (6,1) {rye\\field};
+\draw (3,1) -- (5,1);
+\node at (4,1.3) {road};
+\node at (4,.7) {road};
+\node at (2,3) {sun, $2$ hours};
+\end{tikzpicture}
+\caption{Words of a drawing.}
+\end{figure}
+\begin{figure}\centering
+\begin{tikzpicture}
+\draw (0,0) rectangle (11,1);
+\foreach \x in {1,...,21} \node at (\x/2,.5) {$a_{\x}$};
+\end{tikzpicture}
+\caption{Too many of them.}
+\end{figure}
+\end{document}

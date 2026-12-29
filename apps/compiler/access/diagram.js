@@ -1,0 +1,293 @@
+/**
+ * Diagrams of tikz-cd and Xy-pic in words: what stands where from the
+ * record, which arrows lead where from the source.
+ */
+const { withoutComment } = require('./source.js');
+
+const MOST_ARROWS = 500;
+const STEP = { r: [0, 1], l: [0, -1], u: [-1, 0], d: [1, 0] };
+/** How an arrow looks, by the option of tikz-cd or the tip of Xy-pic. */
+const LOOKS = [
+  [/^(equal|equals)$|^@\{=\}/, 'equal sign'], [/^phantom$|^draw *= *none$|^@\{\}/, 'phantom'], [/^(dashed|dotted|densely dashed|densely dotted)$|^@\{[^{}]*(--|\.)/, 'dashed'],
+  [/^(hook'?|hookrightarrow|hookleftarrow)$|^@\{[^}]*\(/, 'hooked'], [/^(two heads|twoheadrightarrow|twoheadleftarrow)$|^@\{[^{}]*>>/, 'two-headed'],
+  [/^(tail|rightarrowtail|leftarrowtail|>->)$|^@\{ ?>/, 'tailed'], [/^(Rightarrow|Leftarrow|double|Leftrightarrow)$|^@\{=>\}/, 'double'], [/^(leftrightarrow|<->)$|^@\{<->\}/, 'two-way'],
+  [/^(no head|dash|-)$|^@\{-\}/, 'line'], [/^(maps to|mapsto)$|^@\{\|->\}/, 'maps-to'],
+];
+const LETTER = /[A-Za-z]/;
+
+/** Reads a source from left to right: groups, commands, single signs. */
+class Reader {
+  constructor(text) { this.text = text; this.at = 0; }
+
+  get next() { return this.text[this.at] || ''; }
+
+  blanks() { while (/\s/.test(this.next)) this.at++; }
+
+  /** What stands between the bracket that is next and its partner `shut`. */
+  group(shut) {
+    const from = this.at + 1;
+    const quotes = shut === ']';
+    let braces = 0;
+    let quoted = false;
+    for (let i = from; i < this.text.length; i++) {
+      const c = this.text[i];
+      if (c === '\\') { i++; continue; }
+      if (c === shut && !braces && !quoted) { this.at = i + 1; return this.text.slice(from, i); }
+      if (c === '{') braces++;
+      else if (c === '}') braces--;
+      else if (c === '"' && quotes) quoted = !quoted;
+    }
+    this.at = this.text.length;
+    return '';
+  }
+
+  /** The next group, command or sign. */
+  argument() {
+    this.blanks();
+    if (this.next === '{') return this.group('}');
+    const from = this.at;
+    if (this.text[this.at++] === '\\') { while (LETTER.test(this.next)) this.at++; if (this.at === from + 1) this.at++; }
+    return this.text.slice(from, this.at);
+  }
+}
+
+/** The options between commas that stand in no braces and no quotes. */
+function optionsIn(text) {
+  const out = [''];
+  let depth = 0;
+  let quoted = false;
+  for (const c of text) {
+    if (c === '"') quoted = !quoted;
+    else if (c === '{') depth++;
+    else if (c === '}') depth--;
+    if (c === ',' && !depth && !quoted) out.push('');
+    else out[out.length - 1] += c;
+  }
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+
+const isDirection = (s) => /^[rlud]+$/.test(s);
+const towards = ({ row, column }, direction) => ({ row: row + [...direction].reduce((n, c) => n + STEP[c][0], 0), column: column + [...direction].reduce((n, c) => n + STEP[c][1], 0) });
+/** The options at the begin of a diagram's body are no part of it. */
+const withoutOptions = (text) => {
+  const reader = new Reader(text);
+  if (reader.next === '}') reader.at++;
+  reader.blanks();
+  if (reader.next !== '[') return text;
+  reader.group(']');
+  return text.slice(reader.at);
+};
+const place = (s) => { const m = /^\{?(\d+)-(\d+)\}?/.exec(s); return m && { row: m[1] - 1, column: m[2] - 1 }; };
+
+/** An arrow of tikz-cd: \arrow[r, "f"], \arrow["f", from=1-1, to=1-2], \arrow{r}{f}, \rar{f}. */
+function cdArrow(reader, name, here) {
+  const arrow = { from: here, to: null, labels: [], sides: [], looks: [], names: [] };
+  if (name !== 'ar' && name !== 'arrow') arrow.to = towards(here, name.slice(0, -2));
+  for (;;) {
+    reader.blanks();
+    if (reader.next === '[') {
+      for (const option of optionsIn(reader.group(']'))) {
+        const quoted = /^"([\s\S]*)"/.exec(option);
+        const own = /(?:^|[{,])\s*name\s*=\s*([^,{}]+)/.exec(quoted ? option.slice(quoted[0].length) : option);
+        if (own) arrow.names.push(own[1].trim());
+        const [, key, value] = /^(from|to)\s*=\s*([\s\S]*)$/.exec(option) || [];
+        if (quoted) {
+          arrow.labels.push(quoted[1].replace(/^\{([\s\S]*)\}$/, '$1'));
+          const own = option.slice(quoted[0].length);
+          arrow.sides.push(/description|marking/.test(own) ? 'on' : /^\s*'|\bswap\b/.test(own) ? 'right' : 'left');
+        }
+        else if (key) {
+          // an arrow may lead from another one by its name
+          arrow[key] = place(value) || (isDirection(value) ? towards(here, value) : { arrow: value.trim() });
+        } else if (isDirection(option)) arrow.to = towards(here, option);
+        else arrow.looks.push(option);
+      }
+    } else if (reader.next === '{') {
+      const s = reader.group('}').trim();
+      if (!arrow.to && isDirection(s)) arrow.to = towards(here, s);
+      else {
+        arrow.labels.push(s);
+        arrow.sides.push(arrow.looks.includes('description') ? 'on' : arrow.looks.includes('swap') ? 'right' : 'left');
+      }
+    } else break;
+  }
+  // a loop leads to its own cell
+  if (!arrow.to && arrow.looks.some((l) => /^(loop|out *=)/.test(l))) arrow.to = arrow.from;
+  return arrow.to ? arrow : null;
+}
+
+const PARTNER = { '{': '}', '<': '>', '/': '/', '(': ')', '[': ']' };
+
+/** An arrow of Xy-pic: \ar@{-->}@/^1em/[r]^f_-{g}|h. */
+function xyArrow(reader, here) {
+  const arrow = { from: here, to: null, labels: [], looks: [] };
+  let loop = false;
+  for (;;) {
+    reader.blanks();
+    const c = reader.next;
+    if (c === '@') {
+      const from = reader.at++;
+      if (/[\^_\d]/.test(reader.next)) reader.at++;
+      if (PARTNER[reader.next]) reader.group(PARTNER[reader.next]);
+      else reader.at++;
+      arrow.looks.push(reader.text.slice(from, reader.at));
+      // \ar@(ul,ur)^f: a loop leads to its own cell
+      if (/^@\([a-z ]+,/.test(arrow.looks.at(-1))) loop = true;
+    } else if (c === '[' && !arrow.to) {
+      const s = reader.group(']').trim();
+      if (s && !isDirection(s)) return null;
+      arrow.to = towards(here, s);
+    } else if (c && '^_|'.includes(c) && (arrow.to || loop)) {
+      reader.at++;
+      while (/[-+<>\s]/.test(reader.next)) reader.at++;
+      if (reader.next === '(') reader.group(')');
+      if (reader.next === '!') return null;
+      const label = reader.argument();
+      if (label && label !== '\\hole') arrow.labels.push(label);
+    } else break;
+  }
+  if (!arrow.to && loop) arrow.to = arrow.from;
+  return arrow.to ? arrow : null;
+}
+
+/** The arrows typed in the body of a diagram, in their order; null when one of them cannot be read. */
+function arrowsOf(text, isXy) {
+  const reader = new Reader(text.split('\n').map(withoutComment).join('\n'));
+  if (!isXy) reader.text = withoutOptions(reader.text);
+  const out = [];
+  let here = { row: 0, column: 0 };
+  while (reader.at < reader.text.length) {
+    if (reader.next === '{') { reader.group('}'); continue; }
+    const c = reader.text[reader.at++];
+    if (c === '&') here = { ...here, column: here.column + 1 };
+    if (c !== '\\') continue;
+    let name = '';
+    while (LETTER.test(reader.next)) name += reader.text[reader.at++];
+    if (!name) {
+      const sign = reader.text[reader.at++];
+      if (sign === '\\') here = { row: here.row + 1, column: 0 };
+      else if (sign === '&') here = { ...here, column: here.column + 1 };
+      continue;
+    }
+    if (name === 'cr') here = { row: here.row + 1, column: 0 };
+    if (!(isXy ? name === 'ar' : /^(ar|arrow|[rlud]{1,2}ar)$/.test(name))) continue;
+    const arrow = isXy ? xyArrow(reader, here) : cdArrow(reader, name, here);
+    if (!arrow || out.length === MOST_ARROWS) return null;
+    arrow.labels = arrow.labels.filter((l) => l.trim());
+    out.push(arrow);
+  }
+  for (const arrow of out) {
+    for (const end of ['from', 'to']) {
+      const name = arrow[end].arrow;
+      if (name === undefined) continue;
+      arrow[end] = { arrow: out.find((x) => x.names?.includes(name)) };
+      if (!arrow[end].arrow) return null;
+    }
+  }
+  return out;
+}
+
+const CD_ARROW = { '>': 'to', ')': 'to', '<': 'back', '(': 'back', V: 'down', A: 'up', '=': 'equal', '|': 'equal', '.': null };
+/**
+ * The body of amscd's CD, whose arrows stand between the cells: @>f>g>. Gives
+ * { arrows, isBetween }: for each row whether it holds only arrows down and up;
+ * null when a row comes from a command.
+ */
+function arrowsOfCd(text) {
+  const reader = new Reader(text.split('\n').map(withoutComment).join('\n').replace(/^\\begin\s*\{CD\}|\\end\s*\{CD\}?$/g, ''));
+  const rows = [{ items: [], text: '' }];
+  while (reader.at < reader.text.length) {
+    const c = reader.next;
+    const row = rows.at(-1);
+    if (c === '{') { row.text += reader.group('}') || ' '; continue; }
+    reader.at++;
+    if (c === '\\') {
+      if (reader.next === '\\') { reader.at++; rows.push({ items: [], text: '' }); continue; }
+      row.text += c + reader.text[reader.at++];
+      continue;
+    }
+    if (c !== '@') { row.text += c; continue; }
+    let sign = reader.text[reader.at++];
+    if (sign === '\\') { sign = '|'; while (LETTER.test(reader.next)) reader.at++; } // @\vert
+    if (!(sign in CD_ARROW)) return null;
+    const labels = [];
+    if ('><()VA'.includes(sign)) {
+      let label = '';
+      while (labels.length < 2 && reader.at < reader.text.length) {
+        if (reader.next === '{') { label += `{${reader.group('}')}}`; continue; }
+        const d = reader.text[reader.at++];
+        if (d === sign) { labels.push(label); label = ''; } else label += d;
+      }
+    }
+    row.items.push({ way: CD_ARROW[sign], labels, before: !!row.text.trim() });
+    row.text = '';
+  }
+  if (rows.length > 1 && !rows.at(-1).items.length && !rows.at(-1).text.trim()) rows.pop();
+  const isBetween = rows.map((r) => r.items.length > 0 && !r.text.trim() && r.items.every((x) => !x.before));
+  if (rows.some((r, i) => !r.items.length && !isBetween[i] && rows.length > 1 && /\\/.test(r.text))) return null;
+  const arrows = [];
+  let at = 0;
+  rows.forEach((r, i) => {
+    r.items.forEach(({ way, labels }, k) => {
+      if (!way) return;
+      const [a, b] = isBetween[i] ? [{ row: at - 1, column: k }, { row: at, column: k }] : [{ row: at, column: k }, { row: at, column: k + 1 }];
+      const isBack = way === 'back' || way === 'up';
+      arrows.push({ from: isBack ? b : a, to: isBack ? a : b, labels: labels.filter((l) => l.trim()), looks: way === 'equal' ? ['equal'] : [] });
+    });
+    if (!isBetween[i]) at++;
+  });
+  return { arrows, isBetween };
+}
+
+/** The sign for an arrow that looks so: to the right, left, down, up. */
+const ARROW_SIGNS = { '': '→←↓↑', tailed: '↣↢', 'two-headed': '↠↞↡↟', hooked: '↪↩', dashed: '⇢⇠⇣⇡', double: '⇒⇐⇓⇑', 'two-way': '↔↔↕↕', 'maps-to': '↦↤↧↥', 'equal sign': '==' };
+const looksOf = (arrow) => LOOKS.filter(([is]) => arrow.looks.some((l) => is.test(l))).map(([, word]) => word);
+
+/**
+ * The arrow that a diagram of one between empty cells is, as authors make them for a line:
+ * its `sign` and, for each label, whether it stands `above`; null for others. One
+ * whose labels stand elsewhere than above and below is none, as a formula has no place for them.
+ */
+function loneArrow(cells, text) {
+  if (cells.flat().some(Boolean)) return null;
+  const [arrow, ...more] = arrowsOf(text, false) || [];
+  if (!arrow || more.length || !arrow.to || arrow.to.arrow) return null;
+  const [down, right] = [arrow.to.row - arrow.from.row, arrow.to.column - arrow.from.column];
+  const sign = (down && right) || (!down && !right) ? '' : ARROW_SIGNS[looksOf(arrow).join()]?.[right ? +(right < 0) : 2 + (down < 0)];
+  const { labels, sides } = arrow;
+  if (!sign || (labels.length && (!right || sides.length !== labels.length || sides.includes('on') || new Set(sides).size < sides.length))) return null;
+  return { sign, above: sides.map((side) => (side === 'left') === right > 0) };
+}
+
+/**
+ * The diagram in words. `cells`: rows of what is said of each; `text`: the
+ * body's source, or `arrows`, those in it; `labels`: lists of what may have been set as the arrows'
+ * labels, in that order, the likeliest first; `words(tex)`: what is said of a
+ * label when none of them has as many as the source. Null when the source tells no arrows.
+ */
+function describeDiagram({ cells, text, isXy, arrows = arrowsOf(text, isXy), labels, words }) {
+  if (!arrows?.length) return null;
+  const typed = arrows.reduce((n, a) => n + a.labels.length, 0);
+  const set = labels.find((l) => l.length === typed);
+  let nth = 0;
+  const names = arrows.map((a) => a.labels.map((l) => (set ? set[nth++] : words(l)).replace(/^[⌜⌝⌞⌟┌┐└┘]$/, 'corner sign')).filter(Boolean).join(' and '));
+  const count = new Map();
+  for (const c of cells.flat()) count.set(c, (count.get(c) || 0) + 1);
+  const nameOf = ({ row, column, arrow }) => {
+    if (arrow) return names[arrows.indexOf(arrow)] ? `the arrow labelled ${names[arrows.indexOf(arrow)]}` : arrow.from.arrow || arrow.to.arrow ? 'another arrow' : `the arrow from ${nameOf(arrow.from)} to ${nameOf(arrow.to)}`;
+    const c = cells[row]?.[column];
+    return c && count.get(c) === 1 ? c : `${c ? `${c} in ` : ''}row ${row + 1} column ${column + 1}`;
+  };
+  const said = arrows.map((arrow, i) => {
+    const looks = looksOf(arrow);
+    const name = names[i];
+    if (looks.includes('phantom')) return name && `${name} between ${nameOf(arrow.from)} and ${nameOf(arrow.to)}`;
+    let kind = [...looks, 'arrow'].join(' ');
+    if (looks.includes('line')) kind = [...looks.filter((l) => l !== 'line'), 'line'].join(' ');
+    if (looks.includes('equal sign')) kind = 'equal sign';
+    return `${kind} from ${nameOf(arrow.from)} to ${arrow.to === arrow.from ? 'itself' : nameOf(arrow.to)}${name ? `, labelled ${name}` : ''}`;
+  }).filter(Boolean);
+  return `a diagram of ${cells.length} ${cells.length === 1 ? 'row' : 'rows'}; ${cells.map((r, i) => `row ${i + 1}: ${r.map((c) => c || 'empty').join(', ')}`).join('; ')}; ${said.join('; ')}; end diagram`;
+}
+
+module.exports = { loneArrow, describeDiagram, arrowsOf, arrowsOfCd };

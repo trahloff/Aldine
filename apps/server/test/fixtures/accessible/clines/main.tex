@@ -1,0 +1,60 @@
+\documentclass{article}
+\usepackage{booktabs,multirow}
+\usepackage[table]{xcolor}
+\begin{document}
+\begin{table}[h]
+\caption{Notations}
+\begin{tabular}{|>{\columncolor[HTML]{FFFFC7}}c |>{\columncolor[HTML]{FFFFC7}}c |ccc}
+\cline{1-2}
+\cellcolor[HTML]{036400}{\color[HTML]{FFFFFF} Notation} & \cellcolor[HTML]{036400}{\color[HTML]{FFFFFF} Meaning}  &  &  &  \\ \cline{1-2}
+$x(t)$  & Place of the mill   &  &  &  \\ \cline{1-2}
+$y(t)$  & Speed of the wind   &  &  &  \\ \cline{1-2}
+$z(t)$  & Weight of the stone &  &  &  \\ \cline{1-2}
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\caption{Chances}
+\begin{tabular}{cccc|c}
+\multicolumn{1}{c|}{$Z_i$ \textbackslash $\:Z_j$} & 0     & 1     & 2     &  \\
+\cmidrule{1-4}    \multicolumn{1}{c|}{0} & $pr-qs$ & $ps+qs$ & $p(1-r-s)$ & $p$ \\
+\multicolumn{1}{c|}{1} & $qr+qs$ & $gqs$ & $q(1-r-s)$ & $q$ \\
+\multicolumn{1}{c|}{2} & $(1-p-q)r$ & $(1-p-q)s$ & $(1-r-s)$ & $1-p-q$ \\
+\midrule
+& $r$   & $s$   & $1-r-s$ & $1$ \\
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\caption{Mills}
+\begin{tabular}{|c|c|c|}
+\hline
+\rowcolor[HTML]{009901} Wind & Stone & Flour \\ \hline
+\cellcolor[HTML]{009901} & soft & 9.3 \\
+\multirow{-2}{*}{\cellcolor[HTML]{009901}16 mills} & hard & 9.4 \\ \hline
+\cellcolor[HTML]{009901} & soft & 7.3 \\
+\multirow{-2}{*}{\cellcolor[HTML]{009901}32 mills} & hard & 7.4 \\ \hline
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\caption{Groups}
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{Winter} & \multicolumn{2}{c}{Summer} \\ \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Mill & Flour & Bran & Flour & Bran \\ \midrule
+North & 1 & 2 & 3 & 4 \\
+South & 5 & 6 & 7 & 8 \\ \bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\caption{Two lines}
+\begin{tabular}{lcc}
+\toprule
+& Winter & Summer \\ \cmidrule(lr){2-3}
+Mill & Flour & Bran \\ \midrule
+North & 1 & 2 \\
+South & 5 & 6  \\ \bottomrule
+\end{tabular}
+\end{table}
+Two seasons in one table, with a line below every row:
+
+\begin{tabular}{l|cc}\hline \multicolumn{3}{c}{\textbf{Spring}}\\\hline & \textbf{Nests found} & \textbf{Nests kept}\\\hline Day 1 & 16 & 13\\\hline Day 2 & 15 & 12\\\hline \multicolumn{3}{c}{\textbf{Autumn}}\\\hline & \textbf{Nests found} & \textbf{Nests kept}\\\hline Day 1 & 9 & 8\\\hline Day 2 & 7 & 7\\\hline\end{tabular}
+\end{document}

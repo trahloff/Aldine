@@ -1,0 +1,67 @@
+H1: 1 Flour
+P: The mill1 1. Built in 1712. stands by the river2 2. The lower one. and grinds3 3. https://mill.example/a_b.
+  Reference
+    Link: 1
+  Note: 1. Built in 1712.
+    Lbl: 1.
+    P: Built in 1712.
+  Reference
+    Link: 2
+  Note: 2. The lower one.
+    Lbl: 2.
+    P: The lower one.
+  Reference
+    Link: 3
+  Note: 3. https://mill.example/a_b
+    Lbl: 3.
+    P: https://mill.example/a_b
+      Link: https://mill.example/a_b
+Sect
+  Figure alt=Figure 1: no description by the author yet
+  Caption: Figure 1: The wheel.
+Sect
+  Caption: Table 1: Sacks a day.
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+    TR
+      TH: Upper
+      TD: 12
+    TR
+      TH: Lower
+      TD: 9
+P: It rests in winter. The program grind_rye_2 is fast.
+Sect
+  Caption: Table 2: Runs of grind_rye_2 with n stones.
+    Formula alt=n
+  Table
+    TR
+      TH: Program
+      TH: Runs
+    TR
+      TH: grind_rye_2
+      TD: 3
+P: A narrow passage is no list.
+P: These words stand in a frame that says nothing.
+P: The milla a. It is old. turns slowly.
+  Reference
+    Link: a
+  Note: a. It is old.
+    Lbl: a.
+    P: It is old.
+Table
+  TR
+    TH: Grain b b. Dry.
+      Reference
+        Link: b
+      Note: b. Dry.
+        Lbl: b.
+        P: Dry.
+    TH: Sacks
+  TR
+    TH: Rye
+    TD: 3
+P: The grinding of the mill is (︁ )︁ C a, b .
+  Link: The grinding of the mill
+  Formula alt=capital C open paren a comma b close paren

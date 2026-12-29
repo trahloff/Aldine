@@ -1,0 +1,520 @@
+/**
+ * A formula's tree (mathlist.js) as MathML.
+ *
+ * NVDA and JAWS speak it by the rules of MathCAT. Where those take a sign for
+ * something else, `intent` holds the words: x with a raised ∗ is read "x
+ * superscript times" without one. A leading underscore in an intent stands
+ * for words to be spoken as they are.
+ */
+const { countOf, isAdded, holdsMore, delimited, isBinomial, isLongBinomial, isFactor, isLongCount, speech, wordOf, wordInFace, upperIndex, isMisnamed, isVariant, isOpen, isOrdinal } = require('./speech.js');
+const { takesPowers, unitOverPoint, ELEMENTS } = require('./meaning.js');
+const { DEEPEST, kept } = require('./brackets.js');
+
+const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const BOLD_DIGIT = /[\u{1d7ce}-\u{1d7d7}]/u;
+/** Signs that MathCAT gives a meaning they seldom have in papers, or that it does not know: they get the words of speech.js. */
+const MISREAD = new Set('⫝Ⅎ⊠⨁⨂ϱ□⨍⨏⨎∗*⋆⊨⊭⊣≁≐≌≍⊲⊳≜≔≕⫫⫥⩴⋔⪯⪰⪳⪴⪱⪲⩽⩾≦≧≗≏≎⊊⊋⫋⫌⫅⫆ℵℶℷℸ✓✗✔✘✕✱☡⅋⑊⨾\ufffd').add('∫⋯∫').add('#');
+/** Signs MathCAT takes for a large one before what follows: a ⋒ b would lose its a in an exponent. ⏦ makes it refuse the formula. */
+for (const c of '⋒⋓∁⏦') MISREAD.add(c);
+/** Signs MathCAT has no words for. */
+const UNHEARD = new Set('‗‥⁃⁇⅊⍀⍓⎷⏎␢␣┆▀▄█▌▐░▒▓☻☼♪♫♾⚥✽〒\u{1eef0}\u{1eef1}');
+/** A sign struck out for which Unicode has no character, ⩽̸, which MathCAT leaves to a voice that cannot say it. */
+const isStruckOut = (x) => x.type === 'mo' && /^[^\p{L}]\u0338$/u.test(x.text.normalize('NFC'));
+/** The image of a map or the imaginary part of a number: MathCAT says the second of each, and nobody can tell. */
+const IMAGE = /^[iI]m$/;
+/** What would be picohenries, weeks and astronomical units, which nobody meant. */
+const NO_UNIT = /^(pH|wk|au)$/;
+/** Signs that are no operation when they stand as a script. */
+const RAISED = { '∗': 'star', '*': 'star', '⋆': 'star', '★': 'star', '⊤': 'transpose', '⊺': 'transpose', '⊥': 'perpendicular', '∨': 'dual', '!': 'upper shriek' };
+/** Letters that some readers take for a function wherever something follows them: hν would be "h of nu". */
+const FUNCTION_LETTER = /^[fghFGH]$/;
+/** Sums, integrals, unions and their like. */
+const BIG = /^[∏∐∑∫-∳⋀-⋃⨀-⨜]$/;
+const SCRIPTED = new Set(['msub', 'msup', 'msubsup']);
+const bodyOf = (x) => (SCRIPTED.has(x?.type) ? bodyOf(x.base) : x);
+/** Whether two parts of a formula beside each other are a product: no bracket follows the letter, which would tell of a function. */
+function isProduct(a, b) {
+  const [letter, next] = [bodyOf(a), bodyOf(b)];
+  return letter?.type === 'mi' && !letter.operator && FUNCTION_LETTER.test(letter.text.normalize('NFKC'))
+    && (['mn', 'mfrac', 'msqrt', 'mover', 'munder'].includes(next?.type) || (next?.type === 'mi' && !next.operator));
+}
+const isLetter = (x) => x?.type === 'mi' && !x.operator && [...x.text].length === 1;
+/** Runs of letters in a row, found once so inRun does not scan them for each letter. */
+const letterRuns = new WeakMap();
+function runsOf(kids) {
+  let d = letterRuns.get(kids);
+  if (d) return d;
+  const n = kids.length;
+  const raw = new Array(n);
+  const start = new Array(n); // leftmost index of the run of raw letters ending at j, else j
+  const narrow = new Array(n + 1); // how many of kids[0..j) are no wide letter
+  narrow[0] = 0;
+  for (let j = 0; j < n; j++) {
+    raw[j] = isLetter(kids[j]);
+    start[j] = raw[j] && j && raw[j - 1] ? start[j - 1] : j;
+    narrow[j + 1] = narrow[j] + (kids[j].text > '\x7f' ? 0 : 1);
+  }
+  const end = new Array(n); // one past the rightmost index of the run of raw letters starting at j, else j
+  for (let j = n - 1; j >= 0; j--) end[j] = raw[j] ? (j + 1 < n && raw[j + 1] ? end[j + 1] : j + 1) : j;
+  d = { raw, start, end, narrow };
+  letterRuns.set(kids, d);
+  return d;
+}
+/** Whether two letters are among so many in a row that they would be said as a word, dxdy, or as one nobody knows, φμν. */
+function inRun(kids, i) {
+  if (!isLetter(kids[i - 1]) || !isLetter(bodyOf(kids[i]))) return false;
+  const { raw, start, end, narrow } = runsOf(kids);
+  const from = start[i - 1];
+  let to = raw[i] ? end[i] : i;
+  // the last may have a script
+  const last = to;
+  if (isLetter(bodyOf(kids[to]))) to++;
+  return to - from > (narrow[last] - narrow[from] === 0 ? 2 : 3);
+}
+/** Two letters MathCAT takes for a name, the last maybe with a script: e^{imφ} would be "the imaginary part of φ". tr(…) is the trace in most papers. */
+const isPair = (a, b, next) => isLetter(a) && isLetter(bodyOf(b)) && (/^(im|lg|tg)$/.test(a.text + bodyOf(b).text) || (a.text + bodyOf(b).text === 'tr' && !opens(next)));
+/** A digit with a bar, as the directions of crystals have it: behind a number it would be a decimal that repeats. */
+const isBarred = (x) => x?.type === 'mover' && x.accent && x.base?.type === 'mn' && /^[¯\u0304\u0305‾]$/.test(x.script?.text);
+const opens = (x) => (x?.type === 'mrow' ? x.kids[0] : x)?.text === '(';
+const highOf = (x) => (x?.type === 'msup' ? x.script : x?.type === 'msubsup' ? x.high : null);
+const isMinusOne = (x) => x?.type === 'mrow' && x.kids.length === 2 && x.kids[0].text === '−' && x.kids[1].text === '1';
+/** Whether what stands above is maybe no power: the 0 of π⁰(p), the 1 of H¹(X), the −1 of f⁻¹(U), the α of ω^α(p), which would be "the alpha power of omega of p". */
+const isMaybeMark = (high) => /^[01]$/.test(high?.text) || isMinusOne(high) || (high?.type === 'mi' && !high.operator) || opens(high?.type === 'mrow' ? high : null);
+/** An italic capital that is the sign of an element too: K(K−1) would be "K single bond 1". */
+const isElement = (x) => x?.type === 'mi' && !x.upright && /^[BCFHIKNOPSUVWY]$/.test(x.text);
+/** How often each letter stands in a row. */
+const lettersIn = kept((all) => { const times = new Map(); for (const k of all) if (k.type === 'mi') times.set(k.text, (times.get(k.text) || 0) + 1); return times; });
+/** The g of V = V(g), which would be "V gas", and the s of CRP(s), "solid"; behind a chemical formula they are that. */
+const isState = (x, before, all) => x?.type === 'mrow' && x.kids.length === 3 && signIn(x.kids[0]) === '(' && /^(g|s|l|aq)$/.test(x.kids[1].text) && before?.type === 'mi'
+  && (isElement(before) ? lettersIn(all).get(before.text) > 1 : /^[A-Z]{2,}$/.test(before.text) && !(before.upright && ELEMENTS.test(before.text)));
+/** The t of ᵗS: a script at nothing. MathCAT hangs it on what follows, of which it then drops scripts that have words. */
+const isUpperLeft = (x) => SCRIPTED.has(x?.type) && isNothing(x.base);
+/** The same with the letter it belongs to in one element: beside each other, some readers drop the letter or tell the script as a power of nothing. */
+const withUpperLeft = (kids) => kids.flatMap((k, i) => {
+  const isLettered = (x) => isLetter(x?.type === 'mover' && x.accent ? x.base : x);
+  // the limits of a sum set by \scaleto stand beside it
+  const isBefore = (n) => isUpperLeft(kids[n]) && isLettered(bodyOf(kids[n + 1])) && !(BIG.test(kids[n - 1]?.text) && kids[n].type !== 'msup');
+  if (isBefore(i - 1)) return [{ type: 'mmultiscripts', base: k, before: kids[i - 1] }];
+  return isBefore(i) ? [] : [k];
+});
+/** An upright one that has no bonds drawn: the bands of astronomers, U−V, F150W−F277W. C−H stays one. */
+const isBand = (x) => x?.type === 'mi' && x.upright && /^(F\d+)?[KUVWY]$/.test(x.text);
+/** BS − WS: names of capitals, which may be those of elements. */
+const areNames = (...both) => both.every((x) => /^(mi|mtext)$/.test(x?.type) && /^\p{Lu}{2,}$/u.test(x.text.trim()));
+/** Where the first chemical element of a row stands. */
+const firstElement = kept((kids) => { const at = kids.findIndex((x) => isElement(bodyOf(x))); return at < 0 ? kids.length : at; });
+/**
+ * The words of a sign MathCAT may take for a bond, "single bond" for the minus
+ * of H″X−H″V: it guesses from italic capitals that are elements too, also in a
+ * paper without any chemistry, and no file can tell it not to.
+ */
+function notBond(kids, i) {
+  const [k, before] = [kids[i], kids[i - 1]];
+  if (k.type !== 'mo' || k.said || !before || (before.type === 'mo' && !/^[)\]}′]$/.test(before.text))) return null;
+  if (k.text === '−') return areNames(before, kids[i + 1]) || firstElement(kids) < i || isBand(bodyOf(before)) || isBand(bodyOf(kids[i + 1])) || (kids[i + 1]?.type === 'mn' && isElement({ ...bodyOf(before), upright: false })) ? 'minus' : null;
+  return /^[=≡:]$/.test(k.text) && isElement(bodyOf(before)) && isElement(bodyOf(kids[i + 1])) ? wordOf(k.text) : null;
+}
+/** The square of α(t): a letter before another one in brackets is a function, but with a power behind them MathCAT says "alpha times t squared". */
+function callsInOne(kids) {
+  const isCall = (x, letter) => /^msup$/.test(x?.type) && /^\d+$/.test(x.script?.text) && x.base?.type === 'mrow' && x.base.kids.length === 3 && opens(x.base) && isLetter(bodyOf(x.base.kids[1])) && isLetter(bodyOf(letter)) && !highOf(letter);
+  const out = [];
+  for (const x of kids) {
+    if (!isCall(x, out.at(-1))) { out.push(x); continue; }
+    out.push({ ...x, base: { type: 'mrow', kids: [out.pop(), { type: 'mo', text: '\u2061' }, x.base] } });
+  }
+  return out;
+}
+/** The (t)^n of S(t)^n and q_d(t)², which callsInOne leaves: MathCAT says "S times" before it, which only the reader knows. */
+const isPowerOfCall = (before, x) => { const name = bodyOf(before); return !!highOf(x) && x.base?.type === 'mrow' && x.base.kids[0]?.text === '(' && x.base.kids.at(-1)?.text === ')' && !x.base.kids.some((k) => /^[−+]$/.test(k.text) || k.kids?.some((y) => /^[−+]$/.test(y.text))) && name?.type === 'mi' && !name.operator; };
+/** The (stat) in 5.1 ± 0.3 (stat): MathCAT says "0.3 times" before it. */
+const isRemark = (before, x) => {
+  const [open, word, close] = x.kids || [];
+  return x.kids?.length === 3 && open.text === '(' && close.text === ')' && bodyOf(before)?.type === 'mn'
+    && (word.type === 'mtext' || (word.type === 'mi' && word.upright && !word.operator)) && /^\p{L}{2}[\p{L}.\s-]*$/u.test(word.text.trim());
+};
+/** $ and its number in one: MathCAT says "1.5 divided by dollars" for $1.5 / */
+const withPrices = (kids) => (kids.length > 2 ? kids : []).some((k, i) => k.text === '$' && kids[i + 1]?.type === 'mn')
+  ? kids.flatMap((k, i) => (k.text === '$' && kids[i + 1]?.type === 'mn' ? [{ type: 'mrow', kids: [k, kids[i + 1]] }] : k.type === 'mn' && kids[i - 1]?.text === '$' ? [] : [k])) : kids;
+/** The [0.31, 14.19] of 6.63 [0.31, 14.19], and the [x > 0] of an indicator 1[x > 0]: MathCAT says "6.63 times" before them. */
+const isBesideValue = (before, x) => {
+  const inner = x.type === 'mrow' && /^[([{]$/.test(x.kids[0]?.text) ? x.kids.slice(1, -1).flatMap((k) => (k.type === 'mrow' && !k.fenced ? k.kids : [k])) : [];
+  const value = bodyOf(before);
+  if (value?.type !== 'mn' || !inner.length) return false;
+  const isRange = inner.filter((k) => k.type === 'mn').length === 2 && inner.every((k) => k.type === 'mn' || k.type === 'mspace' || /^[−+,;–-]$/.test(k.text || '')) && inner.some((k) => /^[,;–]$/.test(k.text || ''));
+  const isIndicator = value.text.normalize('NFKC') === '1' && (value.text !== '1' || inner.some((k) => RELATES.test(k.text || '')));
+  return isRange || isIndicator;
+};
+const RELATES = /^[=≠<>≤≥⩽⩾∈∉⊂⊆∼≈]$/;
+/** The parts of a row with the signs between them that nobody sees. */
+const withUnseen = (parts, isWord) => withUpperLeft(withPrices(parts)).flatMap((k, i, kids) => {
+  // a bar with an index and nothing before it makes MathCAT refuse the formula
+  if (SCRIPTED.has(k.type) && k.base?.type === 'mo' && /^[|∣]$/.test(k.base.text) && !k.base.said && (!i || kids[i - 1].text === '(')) k = { ...k, base: { ...k.base, said: 'vertical bar' } };
+  const said = notBond(kids, i);
+  const x = isMaybeMark(highOf(k)) && opens(kids[i + 1]) && !takesPowers(k.base) && !BIG.test(k.base?.text) && !(isMinusOne(highOf(k)) && k.base?.operator) ? { ...k, isMark: true } : said ? { ...k, said } : k;
+  const isParted = i && ((kids[i - 1].type === 'mn' && isBarred(k)) || isPowerOfCall(kids[i - 1], k) || isRemark(kids[i - 1], k) || isBesideValue(kids[i - 1], k) || (kids[i - 2]?.text === '@' && k.type === 'mrow') || (isUpperLeft(kids[i - 1]) && SCRIPTED.has(k.type) && !!scripted(x)));
+  const first = SCRIPTED.has(k.type) ? k.base : k;
+  const flagged = first?.type === 'mrow' ? first.kids[0] : first;
+  if (i && (k.isCutOff || flagged?.isCutOff)) return [{ type: 'mo', text: '\u2063' }, x];
+  if (i && flagged?.isApplied) return [{ type: 'mo', text: '\u2061' }, x];
+  const unseen = !i || isWord ? '' : isProduct(kids[i - 1], k) || inRun(kids, i) || isPair(kids[i - 1], k, kids[i + 1]) ? '\u2062' : isParted ? '\u2063' : '';
+  const isStruck = k.type === 'menclose' && k.notation !== 'box' && !k.to && !!kids[i + 1] && kids[i + 1].type !== 'mspace';
+  const told = isStruck ? { ...x, hasEnd: true } : x;
+  return unseen ? [{ type: 'mo', text: unseen }, told] : [told];
+});
+
+/** An intent that is spoken as it stands. */
+const literal = (words) => `_${words.replace(/(?!\.\d)[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}`;
+/** `xml` with more attributes on its outermost tag. */
+const mark = (xml, attributes) => xml.replace(/^<\w+/, (tag) => `${tag} ${attributes}`);
+
+/** An element spoken as `reads` says: words, and names of its children (`parts`: name → XML) where they come. */
+function readAs(type, attributes, parts, reads) {
+  const intent = reads.map((r) => (r in parts ? `$${r}` : literal(r))).join(',');
+  const kids = Object.entries(parts).map(([name, xml]) => (reads.includes(name) ? mark(xml, `arg="${name}"`) : xml));
+  return `<${type}${attributes} intent="_(${intent})">${kids.join('')}</${type}>`;
+}
+
+/** A binomial with a script: MathCAT gives the power of "n choose k to the 5" to the k, and reads one with an index as a fraction. */
+const raised = ({ kids: [open, { top, bottom }, close] }) => `<mrow intent="_(_quantity,$n,_choose,$k,_end-quantity)">${element(open)}<mfrac linethickness="0">${mark(element(delimited(top)), 'arg="n"')}${mark(element(delimited(bottom)), 'arg="k"')}</mfrac>${element(close)}</mrow>`;
+const isNothing = (x) => !x || (x.type === 'mrow' && !x.kids.length);
+/** The words of stars and daggers above, as the marks of significance: ∗∗∗. */
+const marksIn = (x) => (x?.type === 'mrow' && x.kids.length > 1 && x.kids.some((k) => k.text !== ',') && x.kids.every((k, i) => /^[∗*⋆†‡§¶]$/.test(k.text) || (i && k.text === ',')) ? x.kids.filter((k) => k.text !== ',').map((k) => RAISED[k.text] || wordOf(k.text)).join(' ') : '');
+/** The number behind a plus or minus, as the errors of 1.2 have it: "1.2 plus 0.3 minus 0.2" would be 1.3. */
+const errorIn = (x, sign) => (x?.type === 'mrow' && x.kids.length === 2 && x.kids[0].text === sign && x.kids[1].type === 'mn' ? x.kids[1] : null);
+
+const isLeaf = (x) => x?.type === 'mn' || isLetter(x);
+/**
+ * Whether MathCAT says all of an exponent. Its "raised to the" and a later "the
+ * fraction", "the absolute value" or "the square root" become one, and what
+ * stands between them is lost: the minus of a Gaussian.
+ */
+function isSaid(x) {
+  if (!x || isLeaf(x) || x.type === 'mtext' || x.type === 'mspace') return true;
+  if (x.type === 'mi') return !/^(ln|log|lg|exp|det)$/.test(x.text);
+  if (x.type === 'mo') return !/^[|∣‖∥√∆]$/.test(x.text) && !BIG.test(x.text);
+  if (x.type === 'mfrac') return isLeaf(x.top) && isLeaf(x.bottom);
+  // "to the f prime, power"
+  if (highOf(x)?.text === '′') return false;
+  if (SCRIPTED.has(x.type)) return [x.base, x.script, x.low, x.high].every(isSaid);
+  return x.type === 'mrow' && x.kids.every((k, i) => isSaid(k) && !(highOf(k) && opens(x.kids[i + 1])));
+}
+
+/** Words for what stands above brackets that have an index below too, as [G]_{m,k}^†. */
+const ENDS = { 2: 'squared', 3: 'cubed', '†': 'dagger', '‡': 'double dagger' };
+
+/** A list with what it is counted by, "for n from 1 to ∞": the parts of the low script have names of their own in the intent. */
+function withCount(x, { of, from, to, among }) {
+  const low = (last) => `<mrow>${mark(heard(of), 'arg="v"')}<mo>${to ? '=' : '∈'}</mo>${mark(heard(last), 'arg="s"')}</mrow>`;
+  const end = isLongCount({ to, among }) ? ',_end-range' : '';
+  const base = mark(heard(x.base), 'arg="b"');
+  return to ? `<msubsup intent="_($b,_for,$v,_from,$s,_to,$h${end})">${base}${low(from)}${mark(heard(to), 'arg="h"')}</msubsup>` : `<msub intent="_($b,_for,$v,_in,$s${end})">${base}${low(among)}</msub>`;
+}
+
+/** Something with a script that MathCAT takes for something else, with its words, or null. */
+function scripted(x) {
+  const count = countOf(x);
+  return count ? withCount(x, count) : withWords(x);
+}
+
+function withWords({ type, base, script, isMark, isRange, low = type === 'msub' ? script : null, high = type === 'msup' ? script : null }) {
+  const [plus, minus] = [errorIn(high, '+'), errorIn(low, '−')];
+  if (plus && minus && (base?.type === 'mn' || isNothing(base))) {
+    return `<msubsup intent="_($b,_with-plus,$h,_above-and-minus,$l,_below)">${mark(element(base), 'arg="b"')}<mrow><mo>−</mo>${mark(element(minus), 'arg="l"')}</mrow><mrow><mo>+</mo>${mark(element(plus), 'arg="h"')}</mrow></msubsup>`;
+  }
+  const sign = high && (high.mark || RAISED[high.text] || marksIn(high));
+  if (high && !low && !isNothing(base) && isOrdinal(base, high)) return readAs(type, '', { b: element(base), h: element(high) }, ['b', speech(high).replace(' ', '')]);
+  const shriek = low?.text === '!';
+  // P_n^m: no permutations of m things, no D that chooses α
+  const isCount = /^[PC]$/.test(base?.text?.normalize('NFKC')) && !!low && (!!high || (low.type === 'mrow' && low.kids.some((k) => k.text === ',')));
+  const isCut = (high?.type === 'mrow' || (SCRIPTED.has(high?.type) && !BIG.test(base?.text))) && !isSaid(high);
+  // up to where a list is counted: MathCAT has a power there, and for square brackets "evaluated at 2 minus the same expression evaluated at ω"
+  const isCounted = !!low && !!high && !isRange && !/^[|∣]$/.test(base?.text) && !BIG.test(base?.text) && !base?.operator && low.type === 'mrow' && low.kids.some((k) => /^[=≥≤<>∈⩾⩽]$/.test(k.text));
+  const isNoRange = isCounted || (!!low && !!high && !isRange && /^[\])⟩]$/.test((base?.type === 'mrow' ? base.kids.at(-1) : base)?.text || ''));
+  // it has a transpose for every T
+  const isLetterT = !isRange && high?.type === 'mi' && high.text.normalize('NFKC') === 'T' && !BIG.test(base?.text) && !base?.operator;
+  const isPlain = !!base?.kids?.[0]?.plainly;
+  // $^{14}$C
+  const isBefore = type === 'msup' && isNothing(base) && high?.type === 'mn';
+  if (!sign && !high?.upper && !shriek && !isCount && !isCut && !isMark && !isNoRange && !isPlain && !isLetterT && !isBefore) return null;
+  // E^[1] is no E^1
+  const above = high?.type === 'mrow' && high.kids[0]?.text === '[' ? heard(high) : high && element(high);
+  // MathCAT names a matrix with its brackets only by itself
+  const isNamed = base?.type === 'mrow' && !base.named && base.kids.some((k) => k.type === 'mtable');
+  // the brackets of (0) and [t] would be lost
+  const isShortPair = base?.type === 'mrow' && base.kids.length === 3 && /^[([]$/.test(base.kids[0].text || '') && isLeaf(base.kids[1]);
+  if (isNamed) base = { type: 'mrow', kids: [{ type: 'mo', text: '\u2063' }, base] };
+  const parts = !high ? { b: heard(base), l: heard(low) } : low ? { b: heard(base), l: heard(low), h: above } : { b: isPlain || isShortPair ? heard(base) : element(base), h: above };
+  const below = shriek ? ['lower shriek'] : low ? ['sub', 'l', ...((low.type === 'mrow' ? low.kids.length > 1 : !['mi', 'mn', 'mo', 'mtext'].includes(low.type)) ? ['end sub'] : [])] : [];
+  return readAs(type, '', parts, ['b', ...below, ...(!high ? [] : sign ? [sign] : (isCut || (isNoRange && high.type === 'mrow')) && !high.upper ? ['to the power', 'h', 'end power'] : (isNoRange || isPlain) && !isCounted && !high.upper && ENDS[high.text] ? [ENDS[high.text]] : !high.upper && !isCount && !isMark && !isBefore && !(isCounted && high.type === 'mn') ? ['to the', 'h'] : ['superscript', high.upper === 'digits' ? upperIndex(high) : 'h', ...(high.upper && isOpen(high) ? ['end superscript'] : [])])]);
+}
+
+/** Bold digits are spoken only when there is one. */
+const boldNumber = (n) => `<mn${n.length > 1 ? ` intent="${literal(`bold ${n.replace(/,/g, '')}`)}"` : ' mathvariant="bold"'}>${escape(n)}</mn>`;
+
+/** A bold 121,980 by itself as one number, of which MathCAT says only the first part; in a list 40, 462 are two. */
+const wholeNumbers = (kids) => {
+  const [a, comma, b] = kids;
+  const isBold = (k, digits) => k.type === 'mn' && BOLD_DIGIT.test(k.text) && digits.test(k.text.normalize('NFKC'));
+  return kids.length === 3 && comma.text === ',' && isBold(a, /^\d{1,3}$/) && isBold(b, /^\d{3}$/) ? [{ ...a, text: `${a.text},${b.text}` }] : kids;
+};
+
+const OPEN = /^[([{⟨⌊⌈⟦⟪⦃⦇⌜]$/;
+const CLOSE = /^[)\]}⟩⌋⌉⟧⟫⦄⦈⌝]$/;
+const BAR = /^[|∣‖∥]$/;
+const MATES = { ')': '(', ']': '[', '}': '{', '⟩': '⟨', '⌋': '⌊', '⌉': '⌈', '⟧': '⟦', '⟫': '⟪', '⦄': '⦃', '⦈': '⦇', '⌝': '⌜' };
+const signIn = (x) => (x?.type === 'mo' ? x.text : '');
+
+/** How many brackets are open at once. */
+function depthOf(kids) {
+  let [depth, most] = [0, 0];
+  for (const x of kids) {
+    const sign = signIn(SCRIPTED.has(x.type) ? x.base : x);
+    if (OPEN.test(sign)) most = Math.max(most, ++depth); else if (CLOSE.test(sign) && depth) depth--;
+  }
+  return most;
+}
+
+/**
+ * Each pair of brackets or bars as one thing, which has the script at the
+ * closing one. MathCAT says nothing of what they hold when a script stands at
+ * the ) alone, and finds the pairs of bars by guessing.
+ */
+function grouped(kids) {
+  const lastOfPair = new Map();
+  kids.forEach((y, i) => { if (y.pair) lastOfPair.set(y.pair, i); });
+  const mateTo = (i) => (kids[i].pair ? lastOfPair.get(kids[i].pair) : 0);
+  let first = 0;
+  while (first < kids.length && mateTo(first) <= first) first++;
+  const end = first < kids.length ? mateTo(first) : 0;
+  // each marked pair that does not span the whole row becomes a row of its own, left to right; one that spans it is left to the stack below, but for one with a script
+  if (end && (kids.length > end - first + 1 || kids[end].type !== 'mo')) {
+    const collapsed = [];
+    for (let i = 0; i < kids.length;) {
+      const to = mateTo(i);
+      if (to > i) {
+        const last = kids[to];
+        const row = { type: 'mrow', kids: [...kids.slice(i, to), last.type === 'mo' ? last : last.base] };
+        collapsed.push(last.type === 'mo' ? row : { ...last, base: row });
+        i = to + 1;
+      } else { collapsed.push(kids[i]); i++; }
+    }
+    kids = collapsed;
+  }
+  // each pair is an element in the one around it
+  if (depthOf(kids) > DEEPEST) return kids;
+  const out = [];
+  const open = [];
+  const openOf = {}; // for each sign the places in `open`
+  for (const x of kids) {
+    const sign = signIn(SCRIPTED.has(x.type) ? x.base : x);
+    if (OPEN.test(sign) && x.type === 'mo') { (openOf[sign] ??= []).push(open.length); open.push(out.length); }
+    out.push(x);
+    if (!CLOSE.test(sign)) continue;
+    // half-open intervals have two kinds
+    const isHalfOpen = open.length > 0 && /^[([]$/.test(out[open.at(-1)].text) && /^[)\]]$/.test(sign);
+    const at = isHalfOpen ? open.length - 1 : openOf[MATES[sign]]?.at(-1);
+    if (at === undefined) continue;
+    const from = open[at];
+    open.length = at;
+    for (const places of Object.values(openOf)) while (places.at(-1) >= at) places.pop();
+    const isScripted = x.type !== 'mo';
+    if (!isScripted && !from && out.length === kids.length) return out;
+    const pair = { type: 'mrow', kids: [...out.splice(from).slice(0, -1), isScripted ? x.base : x] };
+    out.push(isScripted ? { ...x, base: pair } : pair);
+  }
+  return out;
+}
+
+/**
+ * The PO of (PO4)3 as two elements: MathCAT parts it as well, but where the
+ * brackets have words it keeps only the last one.
+ */
+function elementsApart(x) {
+  const word = bodyOf(x);
+  if (word?.type !== 'mi' || !word.upright || word.operator || word.said || word.whole || !ELEMENTS.test(word.text) || /eV$/.test(word.text)) return [x];
+  const list = word.text.match(/[A-Z][a-z]?/g).map((text) => ({ ...word, text }));
+  const last = (y) => (SCRIPTED.has(y.type) ? { ...y, base: last(y.base) } : list.at(-1));
+  return [...list.slice(0, -1), last(x)];
+}
+
+/**
+ * Whether the square brackets of the pair `x` behind `before` are lost: i ∈ [n]
+ * is "member of n" for MathCAT, X[1] "X of 1" and (S/U)[1] "times 1". E[X] is well said.
+ */
+function losesSquares(x, before) {
+  if (x?.type !== 'mrow' || x.named || x.said || signIn(x.kids[0]) !== '[' || signIn(x.kids.at(-1)) !== ']') return false;
+  const held = x.kids.slice(1, -1);
+  if (held.length === 2 && /^[−+±]$/.test(signIn(held[0]))) held.shift();
+  if (held.length !== 1 || !isLeaf(bodyOf(held[0]))) return false;
+  return before?.type !== 'mi' && !SCRIPTED.has(before?.type) ? true : held[0].type === 'mn' || x.kids.length > 3 || before.base?.type === 'mrow';
+}
+
+/**
+ * A row as MathML. What brackets hold is a row of its own: in the cells of a
+ * table MathCAT says only the first thing in them. `isHeard`: the brackets get words.
+ */
+function inRow(x, isHeard = false) {
+  if (x.said) return `<mrow intent="${literal(x.said)}">${x.kids.map(element).join('')}</mrow>`;
+  const kids = callsInOne(grouped(wholeNumbers(apart(x.kids))));
+  const [open, close] = [signIn(kids[0]), signIn(kids.at(-1))];
+  const isPair = kids.length > 2 && (OPEN.test(open) ? CLOSE.test(close) : BAR.test(open) && close === open);
+  isHeard ||= isPair && !!kids[0].plainly;
+  const inside = !isPair ? kids : isHeard ? kids.slice(1, -1).flatMap(elementsApart) : kids.slice(1, -1);
+  // a bracket right in this one gets a sign before it
+  let isSeveral = inside.length > 1;
+  const parted = (k) => { isSeveral = true; return `<mo>\u2063</mo>${inRow(k, true)}`; };
+  const inner = withUnseen(inside, x.isWord).map((k, i, all) => (goesOnBehind(all, i) || (isAdded(all, i) && isOpenEnded(k)) ? endsAloud(k) : k.type === 'mrow' && !k.said && k.kids[0]?.plainly ? inRow(k, true) : losesSquares(k, all[i - 1]) ? parted(k) : isState(k, all[i - 1], all) ? inRow(k, true) : element(onItsOwn(k, all[i - 1], all[i + 1])))).join('');
+  if (!isPair) return `<mrow>${inner}</mrow>`;
+  const held = `${kids[0].noSet ? '<mo>\u2063</mo>' : ''}${inner}`;
+  if (isHeard && wordOf(open) && wordOf(close)) return readAs('mrow', '', { o: element(kids[0]), a: isSeveral ? `<mrow>${inner}</mrow>` : inner, c: element(kids.at(-1)) }, [wordOf(open), 'a', wordOf(close)]);
+  return `<mrow>${element(kids[0])}${isSeveral || kids[0].noSet ? `<mrow>${held}</mrow>` : held}${element(kids.at(-1))}</mrow>`;
+}
+
+/** The R of an index 21R is no unit of 21, as MathCAT has it: with a separator between them it is the letter. */
+const unlikeUnits = (x) => ({ ...x, kids: x.kids.flatMap((k, i) => (isLetter(k) && k.upright && !k.parted && x.kids[i - 1]?.type === 'mn' ? [{ type: 'mo', text: '\u2063' }, k] : [k])) });
+/**
+ * MathCAT gives a script after nothing to what follows: of q_i = 3 with the q
+ * in the text it says "is equal to pre sub i". Before a sign or a word it gets
+ * a base that nobody hears.
+ */
+const onItsOwn = (x, before, next) => (isUpperLeft(x) && (!before || before.type === 'mo') && (!next || next.type === 'mtext' || (next.type === 'mo' && !next.fence)) ? { ...x, base: { type: 'mo', text: '\u2063' } } : x);
+
+/**
+ * MathCAT does not say where a root ends, nor a fraction, but for a pause that
+ * is there as well when its last part is a longer one. With a factor behind it,
+ * √k A and √(kA), or 1/√k A and 1/(√k A), are the same to hear.
+ */
+const goesOnBehind = (kids, i) => isOpenEnded(kids[i]) && isFactor(kids, /^[\u2061-\u2064]$/.test(kids[i + 1]?.text) ? i + 2 : i + 1);
+const lastOf = (x) => (x?.type === 'mrow' ? x.kids.at(-1) : x);
+/** "3 halves c" is not 3/(2c), but "a over b c" is said of both. */
+const isShortFraction = (x) => [x.top, x.bottom].every(isLeaf) && ![x.top, x.bottom].every((y) => /^\d$/.test(y.text || ''));
+const isOpenEnded = (x) => x?.type === 'msqrt' || (x?.type === 'mfrac' && !!x.bar && (isShortFraction(x) || !isLeaf(lastOf(x.bottom))));
+const endsAloud = (x) => (x.type === 'msqrt' ? readAs('msqrt', '', { r: element(x.base) }, ['the square root of', 'r', 'end root']) : readAs('mfrac', '', { n: element(x.top), d: element(x.bottom) }, ['the fraction', 'n', 'over', 'd', 'end fraction']));
+
+/** The base or the index of something: MathCAT leaves the brackets out of T_[ab] and (2m)_k, which make the difference. */
+const heard = (x) => (x?.type === 'mrow' && !x.named && !x.shown && !x.lowered ? inRow(unlikeUnits(x), true) : element(x));
+/** The digits in 12.3(4)°, which would be "12.3 4 degrees". */
+const isUncertainty = (x) => x?.type === 'mrow' && x.kids.length === 3 && x.kids[1].type === 'mn';
+
+const isGap = (x) => x.type === 'mspace' || (x.type === 'mtext' && !x.text.trim());
+/** What stands in a row, without its gaps: some readers say "empty" there. One that parts two formulas is a separator, which is read as a pause. */
+function apart(kids) {
+  const parts = (x) => !!x && x.type !== 'mtext' && !(x.type === 'mo' && /^[,;.:]$/.test(x.text));
+  const end = (x, last) => (x?.type === 'mrow' && x.kids.length && !x.fenced ? end(x.kids.at(last ? -1 : 0), last) : x);
+  let before; // the last thing before here that is no gap
+  return kids.flatMap((x, i) => {
+    if (!isGap(x)) { before = x; return [x]; }
+    const isWide = x.type === 'mspace' && !(kids[i + 1] && isGap(kids[i + 1]));
+    return isWide && parts(end(before, true)) && parts(end(kids[i + 1])) ? [{ type: 'mo', text: '\u2063' }] : [];
+  });
+}
+
+/** The elements of the formula at hand that are written: some are looked at before they are used, and so would each in them be, twice as often with each level. */
+let written = null;
+
+function element(x) {
+  if (!x) return shownElement(x);
+  if (written) {
+    if (!written.has(x)) written.set(x, shownElement(x));
+    return written.get(x);
+  }
+  written = new Map();
+  try { return element(x); } finally { written = null; }
+}
+
+/** With what pagemath.js adds for a browser: `shown`, attributes; `lowered`, how far it goes down. */
+function shownElement(x) {
+  const xml = plainElement(x);
+  const shown = x?.shown ? mark(xml, x.shown) : xml;
+  return x?.lowered ? `<mpadded voffset="${x.lowered}">${shown}</mpadded>` : shown;
+}
+
+/** MathCAT looks for units, numerals and elements in a name: it says mix as "m i x", and of a paper without chemistry PIS as "cap p IS". A separator nobody hears keeps the name whole. */
+const wholeName = (x) => (x.whole || /^(mix|div)$/.test(x.text) ? `${x.text}\u2063` : x.text);
+
+/** Text in a formula: its number, digits in brackets, which are an uncertainty, or words. */
+function text(x, number) {
+  const t = x.text.trim();
+  // read as "empty" by some
+  if (!t) return '<mspace width="0.33em"/>';
+  if (number) return `<mo>\u2063</mo><mtext intent="${number}">\u00a0${escape(t)}</mtext>`;
+  if (/^\(\d+\)$/.test(t)) return `<mtext intent="${literal(`open paren ${t.slice(1, -1)} close paren`)}">\u00a0${escape(t)}</mtext>`;
+  // the hyphen of IL-6 would be a minus
+  if (/^[-\u2010]$/.test(t)) return `<mtext intent="_hyphen">${escape(t)}</mtext>`;
+  if (t.includes('␣')) return `<mtext intent="${literal(speech(x))}">${escape(t)}</mtext>`;
+  return `<mtext>${escape(wholeName(x).replace(/^ | $|^(?=\()/g, '\u00a0'))}</mtext>`;
+}
+
+/** A ket with a script outside it says where it ends: the prime of |0⟩′ is not that of |0′⟩. */
+const withEnd = (x) => (x?.type !== 'mrow' ? x : x.named ? { ...x, hasEnd: true } : x.kids.length === 1 && x.kids[0].named ? { ...x, kids: [withEnd(x.kids[0])] } : x);
+
+function plainElement(x) {
+  if (!x) return '<mrow></mrow>';
+  if (SCRIPTED.has(x.type) && withEnd(x.base) !== x.base) x = { ...x, base: withEnd(x.base) };
+  const { type } = x;
+  // V_tan has no tangent
+  const isName = type === 'mi' && x.upright && !x.operator && /^(tg|tan|sin|cos|cot|sec|csc|det|sh|ch)$/.test(x.text);
+  const said = x.said || x.aloud || (x.isNoUnit && x.text) || (type === 'mi' && x.upright && IMAGE.test(x.text) && x.text) || ((isName || (type === 'mi' && NO_UNIT.test(x.text))) && x.text) || (type === 'mi' && wordInFace(x.text)) || ((MISREAD.has(x.text) || isStruckOut(x) || (UNHEARD.has(x.text) && wordOf(x.text) !== x.text)) && ['mi', 'mo'].includes(type) && wordOf(x.text));
+  const number = x.number && literal(`equation ${x.number}`);
+  // an upright Ω is read as "ohms"
+  const intent = said || (type === 'mi' && x.upright && x.text === 'Ω') || isMisnamed(x) || isVariant(x.text) || /^\p{L}\p{M}+$/u.test(x.text || '') ? ` intent="${literal(said || wordOf(x.text))}"`
+    // behind a slash MathCAT would leave µm as it is
+    : type === 'mi' && x.upright && /^µ\p{L}/u.test(x.text) ? ' intent=":unit"' : '';
+  if (isBinomial(x) && (x.isRaised || isLongBinomial(x))) return raised(x);
+  if (/^msu(b|p|bsup)$/.test(type) && isBinomial(x.base)) return `<${type}>${raised(x.base)}${[x.low, x.high, x.script].filter(Boolean).map(element).join('')}</${type}>`;
+  switch (type) {
+    // a single letter is italic by itself
+    // MathCAT loses what follows the name of this operation in a row with a sign nobody sees
+    case 'mi': return x.text === 'mod' ? '<mo>mod</mo>' : `<mi${x.upright && [...x.text].length === 1 ? ' mathvariant="normal"' : ''}${intent}>${escape(intent ? x.text : wholeName(x))}</mi>`;
+    case 'mn': return BOLD_DIGIT.test(x.text) ? boldNumber(x.text.normalize('NFKC')) : `<mn>${escape(x.text)}</mn>`;
+    // | is taken for one of a pair whatever its intent, and ∣ for "divides" without one
+    case 'mo': return `${x.apart ? '<mo>\u2063</mo>' : ''}<mo${intent}>${escape(/^[|∣]$/.test(x.text) ? (said ? '∣' : '|') : /^[‖∥]$/.test(x.text) && /parallel/.test(said) ? '∥' : x.text)}</mo>`;
+    case 'mtext': if (IMAGE.test(x.text.trim())) return plainElement({ type: 'mi', text: x.text.trim(), upright: true }); return text(x, number);
+    case 'mspace': return '<mspace width="1em"/>';
+    case 'mrow': if (x.named) return readAs('mrow', '', { o: element(x.kids[0]), x: element({ type, kids: x.kids.slice(1, -1) }), c: element(x.kids.at(-1)) }, [x.named, 'x', ...(x.hasEnd || holdsMore(x) ? [`end ${x.named}`] : [])]); return inRow(x);
+    case 'mfrac': return `<mfrac${x.bar ? '' : ' linethickness="0"'}>${element(x.top)}${element(x.bottom)}</mfrac>`;
+    case 'menclose': {
+      if (x.notation === 'box') return readAs('menclose', ' notation="box"', { b: element(x.base) }, ['boxed', 'b', 'end boxed']);
+      const crossed = readAs('menclose', ` notation="${x.notation}"`, { b: element(x.base) }, ['crossed out', 'b', ...(x.hasEnd || !isLeaf(x.base) ? ['end crossed out'] : [])]);
+      return x.to ? readAs('msup', '', { b: crossed, t: element(x.to) }, ['b', 'becomes', 't']) : crossed;
+    }
+    case 'msqrt': return `<msqrt>${element(x.base)}</msqrt>`;
+    case 'mtable': return `<mtable${x.lines ? ' intent=":lines"' : ''}>${x.rows.map((r) => `<mtr>${r.map((c) => `<mtd>${c ? element(c) : ''}</mtd>`).join('')}</mtr>`).join('')}</mtable>`;
+    case 'msub': return scripted(x) || `<msub>${heard(x.base)}${heard(x.script)}</msub>`;
+    case 'msup': return scripted(x) || `<msup>${isUncertainty(x.base) ? heard(x.base) : element(x.base)}${element(x.script)}</msup>`;
+    case 'msubsup': return scripted(x) || `<msubsup>${heard(x.base)}${heard(x.low)}${element(x.high)}</msubsup>`;
+    case 'mmultiscripts': {
+      const [below, above] = [{ ...x.before, high: null }, x.before].map((y, n) => (n ? highOf(y) : y.type === 'msub' ? y.script : y.low));
+      // ³P₀ is no count of permutations
+      const isCount = above && x.base.type === 'msub' && /^[PC]$/.test(x.base.base?.text?.normalize('NFKC'));
+      const letter = isCount ? { ...x.base, isMark: true } : x.base;
+      const own = SCRIPTED.has(letter.type) && !scripted(letter) ? letter : { base: letter };
+      const after = own.type ? `${own.type === 'msup' ? '<mrow></mrow>' : heard(own.type === 'msub' ? own.script : own.low)}${element(highOf(own))}` : '';
+      return `<mmultiscripts>${heard(own.base)}${after}<mprescripts/>${below ? heard(below) : '<mrow></mrow>'}${element(above)}</mmultiscripts>`;
+    }
+    case 'munderover': return `<munderover>${element(x.base)}${element(x.low)}${element(x.high)}</munderover>`;
+    default: {
+      const accent = x.accent ? (type === 'mover' ? ' accent="true"' : ' accentunder="true"') : '';
+      const sign = type === 'mover' && x.accent ? x.script?.text : '';
+      // two letters with a line above are a segment for MathCAT
+      if (/^[¯\u0304]$/.test(sign) && x.base?.type === 'mrow') return readAs(type, accent, { b: element(x.base), s: element(x.script) }, ['quantity', 'b', 'with a bar']);
+      // and one above a letter with words of its own a line
+      if (/^[¯\u0304]$/.test(sign) && / intent=/.test(element(x.base))) return readAs(type, accent, { b: element(x.base), s: element(x.script) }, ['b', 'bar']);
+      return `<${type}${accent}>${element(x.base)}${/^[⃗\u20d7]$/.test(sign) ? '<mo>→</mo>' : element(x.script)}</${type}>`;
+    }
+  }
+}
+
+/** The point of 28.″1, where the digits are text of the line, has no words of its own. */
+const whole = (x) => (unitOverPoint(x) ? `<mrow intent="${literal(speech(x))}">${element(x)}</mrow>` : element(x));
+/**
+ * Whether a formula ends in a table, as aligned lines and cases do. MathCAT
+ * takes S = Z[p+q] in one for a chemical equation, S being sulphur, and then
+ * keeps to itself what brackets mean and hold. With a separator behind the
+ * table, which nobody hears, it does not guess.
+ */
+const endsInTable = (x) => (x?.type === 'mrow' ? endsInTable(x.kids.at(-1)) : x?.type === 'mtable');
+const mathml = (x, display) => `<math xmlns="http://www.w3.org/1998/Math/MathML"${display ? ' display="block"' : ''}>${endsInTable(x) ? `<mrow>${whole(x)}<mo>\u2063</mo></mrow>` : whole(x)}</math>`;
+
+module.exports = { mathml, escape, whole, apart, isGap };

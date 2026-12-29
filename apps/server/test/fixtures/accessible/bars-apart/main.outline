@@ -1,0 +1,22 @@
+H1: Crumbs behind Bars
+P: A. Miller
+H2: 1 Bars
+P: The crumbs are {|x| | x ∈ A}, {|x| | x ∈ A} and sup{|f(x)| | x ∈ A}, those of the oven {x | |x| < 1} and {x | 
+  Formula alt=open brace vertical bar x vertical bar such that x in capital A close brace
+  Formula alt=open brace vertical bar x vertical bar such that x in capital A close brace
+  Formula alt=sup open brace vertical bar f open paren x close paren vertical bar such that x in capital A close brace
+  Formula alt=open brace x such that vertical bar x vertical bar is less than 1 close brace
+  Formula alt=open brace x such that vertical bar x vertical bar is less than 1 close brace
+  Formula alt=double vertical bar x double vertical bar
+  Formula alt=vertical bar a vertical bar vertical bar b vertical bar
+  Formula alt=capital P open paren vertical bar capital X vertical bar given vertical bar capital Y vertical bar close paren
+H2: 2 Choices
+P: We take (︁n k+1 )︁ of (︁n−1 k )︁ + 1 loaves, that is 23,652 on the days {1, 200, 300}. The crust is ⋀︁k V or ⋀
+  Formula alt=quantity n choose k plus 1 end quantity
+  Formula alt=quantity n minus 1 choose k end quantity plus 1
+  Formula alt=open brace 1 comma 200 comma 300 close brace
+  Formula alt=big wedge superscript k capital V
+  Formula alt=big wedge superscript bullet capital V
+  Formula alt=f circle
+  Formula alt=45 degrees
+  Formula alt=the big wedge from i equals 1 to n of capital A sub i

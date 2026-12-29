@@ -1,0 +1,40 @@
+H1: 1 Limits in a line
+P: Let ∑︁n i=1 xi, ∑︁ i xi, ∫︁1 0 f dx, ∫︁∫︁ D g, ∫︁∫︁∫︁ h, limn→∞ an, lim supn bn, maxx∈X f(x), sup X, xmax, ⋃︁ 
+  Formula alt=the sum from i equals 1 to n of x sub i
+  Formula alt=the sum over i of x sub i
+  Formula alt=the integral from 0 to 1 of f d x
+  Formula alt=the double integral over capital D of g
+  Formula alt=triple integral h
+  Formula alt=the limit over n to infinity of a sub n
+  Formula alt=the limsup over n of b sub n
+  Formula alt=the max over x in capital X of f open paren x close paren
+  Formula alt=sup capital X
+  Formula alt=x sub max
+  Formula alt=the union over i in capital I of capital A sub i
+  Formula alt=partial left right arrow
+  Formula alt=minus capital delta u equals lambda u, in capital omega; u equals 0, on partial capital omega. equation (1)
+  Formula alt=a is less than or equal to b, equation (2)
+  Formula alt=open paren a, b close paren equals open paren a table of 2 rows; row 1: equals, is less than; row 2: is greater than, equals; end table close paren comma c
+  Formula alt=f colon capital A arrow with tilde above capital B
+  Formula alt=open brace n above k close brace
+  Formula alt=n choose k
+P: The mill turns by the law of rivers,
+P: v = 3, as was shown before.
+  Formula alt=v equals 3
+Sect
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+    TR
+      TH: North
+      TD: 3
+  Caption: Table 1: Typed into a sentence
+H1: References
+L
+  LI
+    LBody
+      P: Adams, A. (2001). Mills. J. Mills 3 1–20.
+  LI
+    LBody
+      P: Brook, B. (2002). Water. J. Mills 4 1–20.

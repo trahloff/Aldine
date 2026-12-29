@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{mathtools,tikz-cd}
+\newcommand{\back}[1]{\begin{tikzcd}[ampersand replacement=\&,cramped,sep=small]{}\&{}\arrow[l,"#1"']\end{tikzcd}}
+\newcommand{\backlow}[1]{\begin{tikzcd}[ampersand replacement=\&,cramped,sep=small]{}\&{}\arrow[l,"#1"]\end{tikzcd}}
+\newcommand{\by}[1]{\begin{tikzcd}[ampersand replacement=\&,cramped,sep=small]{}\arrow[r,"#1"]\&{}\end{tikzcd}}
+\newcommand{\old}[1]{\begin{tikzcd}[ampersand replacement=\&,cramped,sep=small]{}\arrow{r}{#1}\&{}\end{tikzcd}}
+\newcommand{\into}[1]{\mathrel{\begin{tikzcd}[ampersand replacement=\&,cramped,column sep=1.4em]{}\arrow[r,hook,"#1"']\&{}\end{tikzcd}}}
+\newcommand{\both}[2]{\begin{tikzcd}[ampersand replacement=\&,cramped,column sep=1.4em]{}\arrow[r,"#1","#2"']\&{}\end{tikzcd}}
+\begin{document}
+The mill $A\by{f}B$ turns, and $B\into{g_1}C$ lies in the brook, as $C\both{h}{\sim}D$ does.
+One $A\back{f}B$, two $A\backlow{f}B$, three $A\old{f}B$.
+In the text \by{f_n^2} it stands. Twice $A\by{f}B\by{\text{turn}}C$, and empty $A\by{}B$.
+As $x=A_{A\by{f}B}$ in a script, and $\{A\by{f}B\}$.
+\[ X \by{p\circ q} Y \]
+A true diagram stays one:
+\[ \begin{tikzcd}A\arrow[r,"f"]&B\end{tikzcd} \]
+\begin{equation} \by{f} \end{equation}
+\begin{align} A&\by{f}B\\ C&\by{g}D\end{align}
+\end{document}

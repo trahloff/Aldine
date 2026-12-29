@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage{amsmath,centernot}
+\def\Ind#1#2{#1\setbox0=\hbox{$#1x$}\kern\wd0
+  \hbox to 0pt{\hss$#1\mid$\hss}\lower.9\ht0\hbox to 0pt{\hss$#1\smile$\hss}\kern\wd0}
+\newcommand{\ind}{\mathop{\mathpalette\Ind{}}\displaylimits}
+\newcommand{\nind}{\mathop{\centernot{\mathpalette\Ind{}}}\displaylimits}
+\begin{document}
+\section{Bread}
+The crust $A$ and the crumb $B$ have nothing to do with each other over the oven: $A\ind_M B$. The salt has:
+$A\nind_M C$. In a stronger sense, $A\ind^{K}_M B$ holds, and
+\[ A\ind_M B \quad\text{but}\quad A\nind_M B' . \]
+\end{document}

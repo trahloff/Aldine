@@ -1,0 +1,66 @@
+H1: 1 Signs beside a cell
+Sect
+  Caption: Table 1: What the stones lose
+  Table
+    TR
+      TH: stone
+      TH: upper
+      TH: lower
+      TH: old
+    TR
+      TH: granite
+      TD: −2.0%
+        Formula alt=minus
+      TD: −0.7%
+        Formula alt=minus
+      TD: −0.6%
+        Formula alt=minus
+    TR
+      TH: basalt
+      TD: 3 GeV
+      TD: − 5 GeV
+        Formula alt=minus
+      TD: 5 GeV − 10 TeV
+        Formula alt=to
+    TR
+      TH: slate
+      TD: 1.5%
+      TD: ∼3%
+        Formula alt=about
+      TD: 24h∼72h
+        Formula alt=to
+    TR
+      TH: flint
+      TD: 100.0%
+      TD: −17.5 g
+        Formula alt=minus
+      TD: 40 kg
+    TR
+      TH: − 5 kg
+        Formula alt=minus
+      TD: 24h
+      TD: ∼72h
+        Formula alt=about
+      TD: − 9 kg
+        Formula alt=minus
+P: The wheel takes 5 GeV − 10 TeV, or 200∼800 turns, and loses −3% or ∼4%. From 3 kg −5 kg are left, and of 7 kg.
+  Formula alt=to
+  Formula alt=to
+  Formula alt=minus
+  Formula alt=about
+  Formula alt=minus
+  Formula alt=minus
+  Formula alt=minus
+L
+  LI
+    Lbl: •
+    LBody
+      P: It weighs 3 kg
+  LI
+    Lbl: •
+    LBody
+      P: − 5 kg is what it lost
+        Formula alt=minus
+P: The old one weighs 6 kg
+P: − 7 kg is less.
+  Formula alt=minus

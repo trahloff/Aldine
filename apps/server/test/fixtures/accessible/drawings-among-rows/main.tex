@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{mathtools,tikz-cd}
+\newcommand{\mill}{\begin{tikzpicture}[scale=0.3,baseline=0]\draw (0,0)--(1,0)--(0.5,1)--cycle;\end{tikzpicture}}
+\newcommand{\wheel}{\vcenter{\hbox{\begin{tikzpicture}[scale=0.3]\draw (0,0) circle (0.5);\end{tikzpicture}}}}
+\begin{document}
+Script $D_{\mill}$ and set $B=\{\mill,\wheel,1,\mill\}$.
+\begin{align} X&=\mill+\wheel\\ Y&=2 \end{align}
+\begin{equation}\begin{aligned} X&=\mill\\ Y&=\wheel_{\mill}\end{aligned}\end{equation}
+\begin{equation} \mill \end{equation}
+\[ \begin{pmatrix}\mill&1\\2&\wheel\end{pmatrix}=\frac{\mill}{2}=\Bigl\langle\wheel\Bigr\rangle \]
+\begin{equation*}\left\{\begin{array}{ll}\mill&\text{if }x\\ \wheel&\text{else, }\mill\end{array}\right.\end{equation*}
+\begin{multline} \mill+1\\ +\wheel=0 \end{multline}
+Let $X=\begin{tikzcd}[cramped,sep=small]A\arrow[r,"f"]&B\end{tikzcd}$ be a mill.
+\[ X=\begin{tikzcd}A\arrow[r,"f"]&B\end{tikzcd}\in Y \]
+\begin{equation} Z=\left(\begin{tikzcd}A\arrow[r,"f"]&B\end{tikzcd}\right) \end{equation}
+\begin{equation} \begin{tikzcd}A\arrow[r,"f"]&B\end{tikzcd} \end{equation}
+\begin{equation} \begin{tikzcd}A\arrow[r,"f"]&B\end{tikzcd}, \end{equation}
+\begin{equation}\begin{aligned} X&=\begin{tikzcd}A\arrow[r,"f"]&B\end{tikzcd}\\ Y&=2\end{aligned}\end{equation}
+\end{document}

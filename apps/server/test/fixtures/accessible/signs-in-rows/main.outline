@@ -1,0 +1,71 @@
+H1: 1 Signs in rows
+Table
+  TR
+    TH: Mill
+    TH: Mon
+    TH: Tue
+    TH: Wed
+    TH: Thu
+    TH: Fri
+  TR
+    TH: North
+    TD: ✗
+    TD: ✗
+    TD: ✗
+    TD: ✗
+    TD: ✗
+  TR
+    TH: South
+    TD: –
+    TD: –
+    TD: –
+    TD: –
+    TD: –
+  TR
+    TH: East
+    TD: *
+    TD: *
+    TD: *
+    TD: *
+    TD: *
+  TR
+    TH: West
+    TD: .
+    TD: .
+    TD: .
+    TD: .
+    TD: .
+  TR
+    TH: Ford
+    TD: 0
+    TD: 0
+    TD: 0
+    TD: 0
+    TD: 0
+  TR
+    TH: Weir
+    TD: ◦
+      Formula alt=circle
+    TD: ◦
+      Formula alt=circle
+    TD: ◦
+      Formula alt=circle
+    TD: ◦
+      Formula alt=circle
+    TD: ◦
+      Formula alt=circle
+  TR
+    TH: Lock
+    TD: −
+      Formula alt=minus
+    TD: −
+      Formula alt=minus
+    TD: −
+      Formula alt=minus
+    TD: −
+      Formula alt=minus
+    TD: −
+      Formula alt=minus
+P: Bread: ★★★★✩. Cheese: ★ ★ ★ ★ ✩. Water: * * * * is enough.
+P: A crooked wave and a line of dots are drawn, not said out loud.
+P: Name here there

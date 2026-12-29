@@ -1,0 +1,107 @@
+Sect
+  Caption: Table 1: Wool of six sheep.
+  Table
+    TR
+      TH [3x1]: Hill
+      TH [2x1]: Valley
+    TR
+      TH: Shepherd
+      TH: W-1
+      TH: W-2
+      TH: W-3
+      TH: W-L
+    TR
+      TH: Ada
+      TD: 3.1
+      TD: 2.9
+      TD: 4.0
+      TD: 4.4
+    TR
+      TH: Otto
+      TD: 2.7
+      TD: 3.3
+      TD: 3.9
+      TD: 4.1
+    TR
+      TH: Rye
+      TD: 2.2
+      TD: 3.0
+      TD: 3.6
+      TD: 4.0
+Sect
+  Caption: Table 2: Fleeces by weight.
+  Table
+    TR
+      TH: Wool
+      TH: Weight
+      TH: Fleeces
+    TR
+      TH [1x2]: White
+      TD: 1–2
+      TD: 12
+    TR
+      TD: 2–3
+      TD: 15
+    TR
+      TH [1x5]: Grey + Brown
+      TD: 1–2
+      TD: 97
+    TR
+      TD: 2–3
+      TD: 74
+    TR
+      TD: 3–4
+      TD: 44
+    TR
+      TD: 4–5
+      TD: 14
+    TR
+      TD: 5–6
+      TD: 9
+Sect
+  Caption: Table 3: Ways to two mills.
+  Table
+    TR
+      TH: Mill
+      TH: Way
+      TH: Hours
+    TR
+      TH [1x2]: Old
+      TD: by boat
+      TD: 1.2
+    TR
+      TD: by ox
+      TD: 1.1
+    TR
+      TH [1x2]: New
+      TD: by boat
+      TD: 0.2 ± 0.1
+        Formula alt=0.2 plus or minus 0.1
+    TR
+      TD: by ox
+      TD: 1.0
+Sect
+  Caption: Table 4: Sums by step.
+  Table
+    TR
+      TH [4x1]: Sums of the first kind
+    TR
+      TH: 
+      TH: ∆ = 2
+        Formula alt=capital delta equals 2
+      TH: ∆ = 3
+        Formula alt=capital delta equals 3
+      TH: ∆ = 4
+        Formula alt=capital delta equals 4
+    TR
+      TH: a
+        Formula alt=a
+      TD: 1.2
+      TD: 1.3
+      TD: 1.4
+    TR
+      TH: b
+        Formula alt=b
+      TD: 2.2
+      TD: 2.3
+      TD: 2.4

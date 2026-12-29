@@ -1,0 +1,126 @@
+H1: Loud Birds in Towns A note under the title
+P: Ada Example
+P: House of Birds
+P: Kiel, Germany
+P: ada@example.org
+P: Bob Sample
+P: Wood of Birds
+P: Bonn, Germany
+P: Abstract—We listen to birds in towns.
+P: Index Terms—birds, songs
+Sect
+  Caption: Algorithm 1 Count
+  L
+    LI
+      Lbl: Require:
+      LBody
+        P: n > 0
+          Formula alt=n is greater than 0
+    LI
+      Lbl: 1:
+      LBody
+        P: k ← 0
+          Formula alt=k left arrow 0
+    LI
+      Lbl: 2:
+      LBody
+        P: for i = 1 to n do
+          Formula alt=i equals 1
+          Formula alt=n
+        L
+          LI
+            Lbl: 3:
+            LBody
+              P: if bird i sings then
+                Formula alt=i
+              L
+                LI
+                  Lbl: 4:
+                  LBody
+                    P: k ← k + 1
+                      Formula alt=k left arrow k plus 1
+          LI
+            Lbl: 5:
+            LBody
+              P: end if
+    LI
+      Lbl: 6:
+      LBody
+        P: end for
+    LI
+      Lbl: 7:
+      LBody
+        P: return k
+          Formula alt=k
+H2: I. INTRODUCTION
+P: Birds sing in the morning [1], and they sing louder in towns [1], [2]. See Section I and Eq. (1).
+P: A second paragraph with xi in it. It has a list:
+  Formula alt=x sub i
+L
+  LI
+    Lbl: •
+    LBody
+      P: The first item is about loud birds.
+  LI
+    Lbl: •
+    LBody
+      P: The second item is about quiet birds.
+H3: A. Loud birds
+P: The energy is (1) E = 1 2 mv2, where m is the mass. We compare two kinds. a = b + c, (2) d = e − f. (3) A pass
+  Formula alt=capital E equals the fraction 1 over 2 end fraction m v squared, equation (1)
+  Formula alt=m
+  Formula alt=a equals b plus c, equation (2); d equals e minus f. equation (3)
+  Reference
+  Note: 1 A small one.
+    Lbl: 1
+    P: A small one.
+Sect
+  Figure alt=Fig. 1: no description by the author yet
+  Caption: Fig. 1. A bird in the morning.
+Sect
+  Caption: TABLE I NESTS IN THE OLD BARN.
+  Table
+    TR
+      TH: Bird
+      TH: Nests
+    TR
+      TH: Robin
+      TD: 2
+    TR
+      TH: Wren
+      TD: 4
+Sect
+  Caption: TABLE II BIRDS AND SONGS.
+  Table
+    TR
+      TH: Bird
+      TH: Songs
+      TH: Share
+    TR
+      TH: Robin
+      TD: 3
+      TD: 0.2
+    TR
+      TH: Wren
+      TD: 5
+      TD: 0.8
+H2: ACKNOWLEDGEMENTS
+P: We thank all birds.
+H2: APPENDIX A MORE SONGS
+P: Text of the appendix.
+H2: APPENDIX B EVEN MORE
+P: Text.
+H2: APPENDIX PROOF OF SONGS
+P: Text of one.
+H2: ACKNOWLEDGMENT
+P: We thank all trees.
+H2: REFERENCES
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Example, On songs, Bird Journal 3 (2020) 1.
+  LI
+    Lbl: [2]
+    LBody
+      P: B. Sample, On birds, Nest Press, 2019.

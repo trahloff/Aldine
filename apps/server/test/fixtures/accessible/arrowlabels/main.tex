@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,amscd,stmaryrd,tikz-cd}
+\newcommand{\br}[1]{\llbracket #1\rrbracket}
+\newcommand{\sqleq}{\sqsubseteq}
+\newcommand{\cY}{\mathcal{Y}}
+\begin{document}
+The mills are in one square, where a sign without an arrow is larger than the labels:
+\[ \begin{tikzcd} A \arrow[r,"\br{s}"] \arrow[d,"\widetilde{f}_i"'] & B \arrow[d,"\Phi^Z_{\cY}"] \\ C \arrow[r,"\cong"] & D \arrow[ul,phantom,"\sqleq" description] \end{tikzcd} \]
+and in another one
+\[ \begin{tikzcd} A \arrow[r,"\varepsilon"] \arrow[d,"\rm Id"'] & B \arrow[d,"\text{turn}"] \\ C \arrow[r,"{(\br{s},\ldots,\br{t})}"] \arrow[ur,phantom,"\overset{\gamma}{\Rightarrow}" description] & D \end{tikzcd} \]
+The older way to draw them:
+\[ \begin{CD} \mathbb{R} @>\varepsilon'>> L^\infty_{\rm alt} \\ @VV{\rm{Id}}V @VV\alpha^0_{\cY}V \\ \mathbb{R} @>\cong>\widetilde{f}> C_b \end{CD} \]
+\[ \begin{CD} A @>\text{turn it back}>> B \end{CD} \]
+Here all formulas are large:
+\everymath{\displaystyle}
+\[ \begin{tikzcd} A \arrow[r,"\br{f}"] & B \end{tikzcd} \]
+\end{document}

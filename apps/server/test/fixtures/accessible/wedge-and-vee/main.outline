@@ -1,0 +1,18 @@
+H1: Maps of a turn
+P: Otto Oar
+H2: 1 From a vector to a matrix
+P: A turn is exp(η∧) and back log(R)∨, with an index η∧ t. Both hold when a ∧ b.
+  Formula alt=exp open paren eta wedge close paren
+  Formula alt=log open paren capital R close paren vee
+  Formula alt=eta sub t wedge
+  Formula alt=a wedge b
+H2: 2 Several at once
+P: dei = n∑︂ j,k=1 cjk ej ∧ ek (1 ≤ i ≤ n) Ω = n⋀︂ i=1 (ei + fi), z = ⋁︂ i∈I zi, ⋀︂2 V, ⋀︂ i (ai = bi) The turn h
+  Formula alt=d e sub i equals the sum from j comma k equals 1 to n of c sub j k end sub e sub j wedge e sub k, open paren 1 is less than or equal to i is less than or equal to n close paren
+  Formula alt=capital omega equals the big wedge from i equals 1 to n of open paren e sub i plus f sub i close paren comma, z equals the big vee over i in capital I of z sub i comma, big wedge superscript 2 capital V comma, the and over i of open paren a sub i equals b sub i close paren
+  Formula alt=k is congruent to minus n open paren mod capital F sub i close paren
+  Formula alt=x equals 1 and y equals 2
+  Formula alt=pi sub j superscript n
+  Formula alt=pi superscript n equals the sum over j of pi sub j superscript n
+  Formula alt=pi superscript n
+  Formula alt=pi squared

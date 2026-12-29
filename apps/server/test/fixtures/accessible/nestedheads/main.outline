@@ -1,0 +1,76 @@
+H1: What the ferries carry
+P: Fen Rower
+H2: 1 Loads
+Sect
+  Caption: Table 1: Loads of two kinds of ferries.
+  Table
+    TR
+      TH [1x2]: Ferry Type
+      TH [1x2]: Name
+      TH [4x1]: Loads
+    TR
+      TH: C-1
+      TH: C-2
+      TH: Sheep
+      TH: Carts
+    TR
+      TH [1x2]: Rope
+      TD: Old Anna
+      TD: 12
+      TD: 14
+      TD: 30
+      TD: 2
+    TR
+      TD: Tern
+      TD: 10
+      TD: 11
+      TD: 28
+      TD: 1
+    TR
+      TH: Steam
+      TD: Heron
+      TD: 40
+      TD: 44
+      TD: 90
+      TD: 8
+Sect
+  Caption: Table 2: Loads and delays by river.
+  Table
+    TR
+      TH: River
+      TH: Season
+      TH [2x1]: Old Anna
+      TH [2x1]: Heron
+    TR
+      TH: 
+      TH: 
+      TH: Loads
+      TH: DelayMin
+      TH: Loads
+      TH: DelayMin
+    TR
+      TH [1x2]: Upper
+      TD: Spring
+      TD: 12
+      TD: 3
+      TD: 40
+      TD: 5
+    TR
+      TD: Autumn
+      TD: 10
+      TD: 2
+      TD: 38
+      TD: 7
+    TR
+      TH [1x2]: Lower
+      TD: Spring
+      TD: 9
+      TD: 1
+      TD: 31
+      TD: 2
+    TR
+      TD: Autumn
+      TD: 8
+      TD: 4
+      TD: 30
+      TD: 6

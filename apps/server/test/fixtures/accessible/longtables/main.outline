@@ -1,0 +1,54 @@
+H1: Tables over pages
+P: Ada Miller
+P: November 14, 2023
+H2: 1 Sacks
+P: The caption is the first row of this table, and nothing ends its head.
+Sect
+  Caption: Table 1: Sacks of each mill
+  Table
+    TR
+      TH: Mill
+      TH: rye
+      TH: oats
+    TR
+      TH: Upper mill
+      TD: 12
+      TD: 9
+    TR
+      TH: Lower mill
+      TD: 14
+      TD: 7
+    TR
+      TH: Bridge mill
+      TD: 11
+      TD: 8
+P: This one has a head and a foot for each page.
+Sect
+  Caption: Table 2: Millers of each mill
+  Table
+    TR
+      TH: Mill
+      TH: Millers
+    TR
+      TH: Upper mill
+      TD: 2
+    TR
+      TH: Lower mill
+      TD: 3
+    TR
+      TH: Bridge mill
+      TD: 1
+P: Here the first page has a caption and a line, and no names of columns.
+Sect
+  Caption: Table 3: Oxen of each mill
+  Table
+    TR
+      TH: Upper mill
+      TD: 4
+    TR
+      TH: Lower mill
+      TD: 6
+    TR
+      TH: Bridge mill
+      TD: 2
+P: The mills stand by the river.

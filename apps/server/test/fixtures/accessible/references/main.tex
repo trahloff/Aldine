@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{amsmath}
+\numberwithin{equation}{section}
+\renewcommand{\thesection}{\Alph{section}}
+\title{References in formulas}\author{Ada Example}\date{}
+\begin{document}
+\maketitle
+\section{Vectors}
+\begin{equation}\label{a} x=y \end{equation}
+\begin{equation}\label{b} x\stackrel{\eqref{a}}{=}z \overset{\text{(\ref{a})}}{\le} w \end{equation}
+\begin{align} u&=v & \text{by \eqref{b}}\\ &\stackrel{(\ref{a})}{=}q\end{align}
+Also $x\stackrel{(3.12)}{=}y$ and $\underset{\eqref{a}}{=}$, but
+$\underset{x\to0}{\lim}$ and $f\xrightarrow[n]{(2.1)}g$.
+\end{document}

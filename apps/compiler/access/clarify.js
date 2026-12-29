@@ -1,0 +1,202 @@
+/**
+ * What a sign means that only the whole formula tells: whether μ above is an
+ * index or a power, [A] an amount or an argument. For each, some reader would
+ * say something else than the author means. `said` holds words and `aloud`
+ * those for readers of the MathML alone; `upper` makes a script an index;
+ * `plainly` has a bracket said as it stands; `isCutOff` parts something from
+ * what stands before it, whose factor or argument it is not, and `isApplied`
+ * makes it the argument.
+ */
+
+const { WIDEST, bracketsIn, endsOfPairs, kept } = require('./brackets.js');
+const { wordOf } = require('./speech.js');
+
+const SCRIPTED = /^m(sub|sup|subsup)$/;
+const lowOf = (x) => (x.type === 'msub' ? x.script : x.type === 'msubsup' ? x.low : null);
+const highOf = (x) => (x.type === 'msup' ? x.script : x.type === 'msubsup' ? x.high : null);
+const bodyOf = (x) => (SCRIPTED.test(x?.type) || (x?.type === 'mover' && x.accent) ? bodyOf(x.base) : x);
+const isNothing = (x) => !x || (x.type === 'mrow' && !x.kids.length);
+const partsOf = (x) => [...(x.kids || []), ...(x.rows || []).flat(), ...['base', 'script', 'low', 'high', 'top', 'bottom', 'to'].map((k) => x[k])].filter((y) => y && typeof y === 'object');
+const each = (x, visit) => { visit(x); for (const y of partsOf(x)) each(y, visit); };
+
+const plain = (x) => (x?.text || '').normalize('NFKC');
+const isLetter = (x) => x?.type === 'mi' && !x.operator && /^\p{L}$/u.test(x.text);
+const isGreek = (x) => isLetter(x) && /^[α-ω]$/u.test(plain(x));
+const isCapital = (x) => isLetter(x) && /^\p{Lu}$/u.test(plain(x));
+/** ℂ, 𝒪, 𝔭: the letters of structures. */
+const isStructure = (x) => isLetter(x) && /[ℂℋℌℍℐℑℒℕℙℚℛℜℝℤℨℬℭℰℱℳ\u{1d49c}-\u{1d56b}]/u.test(x.text);
+const isSign = (x, signs) => x?.type === 'mo' && signs.includes(x.text);
+const signOf = (k) => (k.type === 'mo' ? k.text : SCRIPTED.test(k.type) && k.base?.type === 'mo' ? k.base.text : '');
+/** Of the formula at hand: the brackets of a row, and the ends of its pairs. */
+let [brackets, ends] = [null, null];
+/** The number of the bracket that closes the one at `i`, or -1, also when it holds too much. */
+const closing = (kids, i) => { const to = brackets(kids).to[i]; return to - i > WIDEST ? -1 : to; };
+/** What tells whether two brackets hold the same. */
+const keyOf = (kids) => JSON.stringify(kids, (k, v) => (['said', 'pair', 'role', 'apart'].includes(k) ? undefined : v));
+
+/** A relation as an index is its name: Γ^≠ is no "Γ to the is not equal to". */
+function nameRelation(x) {
+  const high = highOf(x);
+  for (const sign of [high, lowOf(x)]) {
+    if (sign?.type !== 'mo' || sign.said || !RELATES.test(sign.text)) continue;
+    const words = wordOf(sign.text).replace(/^is (an? )?/, '');
+    if (words === wordOf(sign.text) && sign !== high) continue;
+    sign.said = words;
+    if (sign === high) high.upper = true;
+  }
+}
+
+/** What a formula tells of itself. */
+function factsOf(tree) {
+  // the letters it sums over, Greek ones that are an index alone, and those of exponents like 1 − α
+  const [summed, greek, counted] = [new Set(), new Set(), new Set()];
+  // what stands in square brackets by itself
+  const amounts = new Set();
+  let [isGeometry, isModular] = [false, false];
+  each(tree, (x) => {
+    // triangles, angles and segments
+    if (/^[△∠∡]$/.test(x.text) || (x.type === 'mover' && x.accent && x.base?.type === 'mrow' && x.base.kids.length === 2 && x.base.kids.every(isCapital))) isGeometry = true;
+    if (x.text === 'mod') isModular = true;
+    const above = highOf(x)?.kids || [];
+    if (above.some((y) => y.type === 'mn')) for (const y of above) if (isLetter(y)) counted.add(y.text);
+    const low = lowOf(x) || (/^m(under|underover)$/.test(x.type) ? x.low || x.script : null);
+    if (low && x.base?.type === 'mo') each(low, (y) => { if (isLetter(y)) summed.add(y.text); });
+    if (isGreek(low)) greek.add(low.text);
+    (x.kids || []).forEach((k, i) => {
+      if (!isSign(k, '[')) return;
+      const to = closing(x.kids, i);
+      const last = x.kids[i - 1];
+      if (to > i + 1 && (!last || (last.type === 'mo' && !/^[)\]}]$/.test(last.text)))) amounts.add(keyOf(x.kids.slice(i + 1, to)));
+    });
+  });
+  return { summed, greek, counted, amounts, isGeometry, isModular };
+}
+
+/** Relations and arrows: nothing above one is a power. */
+const RELATES = /^[=<>←-⇿∈-∍∝∼-⊋⊏-⊒⊢⊣⊦-⊯⊰-⊷⋍⋐⋑⋖-⋡⟵-⟿⩽-⫌⫝]\u0338?$/u;
+/** Whether what stands above is one of many or a name, and no power; meaning.js knows the indices of tensors. */
+function isIndexAbove(x, { summed, greek, counted }) {
+  const [low, high] = [lowOf(x), highOf(x)];
+  const { base } = x;
+  if (base.type === 'mo') return RELATES.test(base.text) && (isLetter(high) || high.type === 'mrow');
+  if (base.text === 'e' || !['mi', 'mover', 'mo'].includes(base.type)) return false;
+  // H¹, Σ⁰₁: nobody writes the first power
+  if (high.type === 'mn') return isCapital(base) && (high.text === '1' || (high.text === '0' && !!low));
+  // an interpretation φ^𝓜, ω₁^{CK}
+  if (isCapital(high) && isStructure(high)) return true;
+  if (low && high.type === 'mrow') return high.kids.length > 1 && high.kids.every(isCapital);
+  if (!isLetter(high) || summed.has(high.text) || /^[ℝℂℚℤℕ]$/.test(base.text)) return false;
+  // the expected πᵉ at a time, the levels Σ₂ᵖ of a hierarchy
+  if (low && ((high.text === 'e' && !high.upright) || (/^[ΣΠΔ]$/.test(plain(base)) && low.type === 'mn'))) return true;
+  return isGreek(high) && greek.has(high.text) && !counted.has(high.text);
+}
+
+/** A number before a letter: in ²³⁸₉₂U and ²P₁ nothing has a power. */
+function readBefore(k) {
+  if (!SCRIPTED.test(k.type) || !isNothing(k.base) || highOf(k)?.type !== 'mn') return;
+  highOf(k).upper = true;
+}
+
+/** The boundary ∂M and the subdifferential ∂f(x) are no derivatives, as ∂u/∂x is one. */
+function readPartial(x, inDerivative) {
+  if (inDerivative) return;
+  if (x.type === 'mover' && x.base.text === '∂') x.base.said = 'partial';
+  (x.kids || []).forEach((k, i) => { if (k.text === '∂' && x.kids[i + 1]) k.said = 'partial'; });
+}
+const isOverPartial = (x) => !!x.kids?.some((k, i) => k.text === '/' && bodyOf(x.kids[i + 1])?.text === '∂');
+
+/** Words for a sign between `last` and `next`. */
+function readBetween(k, last, next, known) {
+  if (k.type !== 'mo' || k.said || !last || !next) return;
+  const [before, after] = [bodyOf(last), bodyOf(next)];
+  if (!before || !after) return;
+  // p·x and CuSO₄·5H₂O are no product of numbers, as one with a fraction is, and ∇· is a divergence
+  if (/^[·⋅]$/.test(k.text) && before.text !== '∇' && before.type !== 'mn' && (after.type !== 'mn' || before.upright) && ![before, after].some((y) => y.type === 'mfrac' || isSign(y, '∑∏∫'))) k.said = 'dot';
+  // L/K and ℤ/nℤ divide nothing
+  if (k.text === '/' && (isStructure(last) || isStructure(next) || [last, next].every((y) => isCapital(y) && !y.upright))) k.aloud = 'over';
+  if (k.text === '≅') k.said = known.isGeometry ? 'is congruent to' : 'is isomorphic to';
+  if (k.text === '≡' && known.isModular) k.said = 'is equivalent to';
+  // bits are added, spaces summed
+  if (k.text === '⊕' && [before, after].every((y) => y.type === 'mn' || (isLetter(y) && !isCapital(y) && !isStructure(y)))) k.said = 'circled plus';
+}
+
+/** Whether [A] is an amount, as in k[A], and no argument. */
+const isAmount = (held, { amounts }) => {
+  const [one] = held.map(bodyOf);
+  return amounts.has(keyOf(held)) || (held.length === 1 && one.type === 'mi' && one.upright && !one.operator && /^\p{Lu}/u.test(one.text));
+};
+const MEANS = /^(E|P|Pr|Var|Cov|var|cov)$/;
+/** Whether what braces hold is shown to be a set: {x, y} = 0 may be a bracket, {x} a fractional part. MathCAT does not say where a set ends: before ∪ and × its braces are named. */
+const isSet = (held, last, next) => held.filter((y) => isSign(y, ',')).length > 1
+  || held.some((y) => y.type === 'mn' || y.type === 'mtext' || isSign(y, '|∣:…⋯'))
+  || isSign(last, '∈∉∋⊂⊆⊊⊃⊇=∪∩∖×\\≔') || isSign(next, '⊂⊆∈∉')
+  // {X ∈ A} and {S < a} are events
+  || held.some((y) => isSign(y, '=<>≤≥≠∈∉⊂⊆'));
+/** Whether braces with the power `high` hold a number: a set has no root and no inverse, and {0, 1}ⁿ no sum in it. */
+const isRaised = (held, high) => !!high && !held.some((y) => isSign(y, ',;:…⋯=<>≤≥≠∈∉⊂⊆') || (isSign(y, '|∣') && !y.pair))
+  && (high.type === 'mfrac' || !!high.kids?.some((y, i) => y.type === 'mfrac' || y.text === '/' || (!i && isSign(y, '−-'))) || held.some((y) => isSign(y, '+−')));
+/** Whether what brackets behind `last`, a letter behind `quantifier`, hold is neither a factor of it nor its argument. */
+const standsAlone = (held, last, quantifier) => held[0]?.text === 'mod'
+  || (/^[∃∀]$/.test(quantifier?.text) && isLetter(last) && held.some((y) => isSign(y, '=<>≤≥≠∈∼≈≡∧∨→⇒↔')))
+  // g^{λσ}(a + b)
+  || (!!last && highOf(last)?.type === 'mrow' && highOf(last).kids.every(isGreek) && held.some((y) => isSign(y, '+−')));
+/** What the bracket at `i` holds, and what it is to its neighbours. */
+function readBracket(kids, i, known) {
+  const k = kids[i];
+  const to = isSign(k, '([{') ? closing(kids, i) : -1;
+  if (to < 0) return;
+  const [last, next, held] = [kids[i - 1], kids[to + 1], kids.slice(i + 1, to)];
+  const isScripted = SCRIPTED.test(kids[to].type);
+  if (k.text === '[' && isLetter(bodyOf(last))) {
+    // E[X]² is no product
+    if (MEANS.test(plain(last))) k.isApplied = isScripted;
+    else if (!isScripted && isAmount(held, known)) k.plainly = k.isCutOff = true;
+  }
+  if (k.text === '{' && held.length && !k.noSet && (isRaised(held, highOf(kids[to])) || !isSet(held, last, next))) k.plainly = true;
+  if (k.text !== '(') return;
+  if (standsAlone(held, last, kids[i - 2])) k.isCutOff = true;
+  // (λx.M)N and R(X,Y)Z are applied, not multiplied
+  if (!isScripted && isLetter(bodyOf(next)) && (held[0]?.text === 'λ' || ([last, ...held.filter((y) => !isSign(y, ',')), next].every((y) => isCapital(bodyOf(y))) && held.some((y) => isSign(y, ','))))) next.isCutOff = true;
+}
+
+/** The bars of ‖x‖₂: "the magnitude of x sub 2" is one of x₂. */
+function readNorm(kids, k) {
+  if (!/^[‖∥]$/.test(k.text) || !k.pair) return;
+  const mate = kids[ends(kids).get(k.pair)];
+  if (mate !== k && lowOf(mate)) k.plainly = true;
+}
+
+/** Signs with a name some readers do not know: ◇p, ℂℙⁿ. */
+function readName(k, next) {
+  if (/^[♢◇]$/.test(k.text)) k.said = 'diamond';
+  if (/^[ℂℝℍℚ]$/.test(k.text) && bodyOf(next)?.text === 'ℙ') k.said = `blackboard capital ${plain(k)}`;
+}
+
+/** Says of the signs in a formula's tree, where meaning.js has been, what they mean by all the rest of it. */
+function clarify(tree) {
+  if (!tree) return tree;
+  brackets = kept((kids) => bracketsIn(kids, signOf, signOf));
+  ends = kept(endsOfPairs);
+  const known = factsOf(tree);
+  const visit = (x, isAbove) => {
+    const high = highOf(x);
+    if (SCRIPTED.test(x.type) && !isNothing(x.base)) nameRelation(x);
+    if (high && !high.upper && !high.said && !isNothing(x.base) && isIndexAbove(x, known)) high.upper = true;
+    const inDerivative = isAbove || isOverPartial(x);
+    readPartial(x, inDerivative);
+    (x.kids || []).forEach((k, i) => {
+      readBefore(k);
+      readBetween(k, x.kids[i - 1], x.kids[i + 1], known);
+      readBracket(x.kids, i, known);
+      readNorm(x.kids, k);
+      readName(k, x.kids[i + 1]);
+    });
+    let isPartial = false;
+    if (x.type === 'mfrac') each(x.bottom, (y) => { if (y.text === '∂') isPartial = true; });
+    for (const y of partsOf(x)) visit(y, x.type === 'mfrac' ? isPartial : inDerivative);
+  };
+  visit(tree, false);
+  return tree;
+}
+
+module.exports = { clarify };

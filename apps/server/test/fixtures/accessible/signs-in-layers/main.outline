@@ -1,0 +1,19 @@
+P: We now recall the mills of the brook. The gate p outputs a value, which is 1 with probability p and 0 with pro
+  Span alt=drawing with
+  Formula alt=p
+  Formula alt=p
+  Formula alt=1 minus p
+P: We now recall the mills once more. The set is p A ∪ { | p ∈ (0, 1)}. The gate p outputs a value, which is 1 wi
+  Formula alt=capital A union open brace drawing with p such that p in open paren 0 comma 1 close paren close brace
+  Span alt=drawing with
+  Formula alt=p
+  Formula alt=p
+P: We now recall the mills at last. The gate p outputs a value, which is 1 with probability q. The gate r does, t
+  Span alt=drawing with
+  Formula alt=p
+  Formula alt=q
+  Span alt=drawing with
+  Formula alt=r
+P: The last mill s has a frame, and t has one, too.
+  Formula alt=s
+  Formula alt=t

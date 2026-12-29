@@ -1,0 +1,2049 @@
+/** What can only be seen in the whole document: title, late headings, notes and their marks, levels, links. */
+const { asTypeset, plain, letters, withoutComment, CAPTION_WORDS } = require('./source.js');
+const { inOutput, placeOf, unescape, utf8 } = require('./record.js');
+const { serialise, Str, textOfString } = require('./pdf.js');
+const { MONOSPACED, option, argumentsInText } = require('./build.js');
+const { joinPages } = require('./tables.js');
+const { goesOn } = require('./place.js');
+const { findNotices } = require('./running.js');
+const { indentCode, readKeys } = require('./code.js');
+const { lookAlike } = require('./keys.js');
+const { readPaper } = require('./paper.js');
+const { speech } = require('./speech.js');
+const { mathml } = require('./mathml.js');
+const { isText, isImage, element, block, leaf, piecesOf, textPieces, firstText, lastText, wordsOf, textOf, each, find, remove } = require('./elements.js');
+const { boxAround, append, maxOf, minOf, replace } = require('./lists.js');
+
+const wordsIn = (tex) => plain(utf8(unescape(tex)));
+
+// ---- headings whose words TeX did not read as an argument at that place
+
+/** The number of a caption alone. */
+const LABEL = /^\p{L}+\.?\s*(?:[\d.]+|[IVXL]+)[.:]?$/u;
+const REFERENCE = /\$[^$]*\$|\\\([\s\S]*?\\\)|\\(?:ref|eqref|autoref|cref|Cref|cite[a-z]*)\*?\s*(?:\{[^}]*\}|[^\s]*)|\\[A-Za-z]+/g;
+const QUOTES = /^["'“”‘’„«»]$/;
+
+/** How many letters and digits may stand before the words of a heading: "Appendix A.12". */
+const NUMBERED = 20;
+
+/** A heading's argument as text, its references still as commands. */
+function textOfHeading(argument) {
+  // the names in references may have blanks, and lose their braces: a blank ends them, or (\ref{a}-\ref{b}) would be one
+  return plain(asTypeset(argument).replace(/\\\((.*?)\\\)/gs, '$$$1$$').replace(/(\\(?:ref|eqref|autoref|[cC]ref|cite[a-z]*)\*?)\s*(\[[^\]]*\])*\{[^{}]*\}/g, '$1{x} '));
+}
+/** The words in it that stand on the page as they are typed: \gls{ab} has none. */
+const fragmentsOf = (tex) => tex.split(REFERENCE).map(letters).filter(Boolean);
+
+/**
+ * Splits a paragraph that begins with a heading: { head, rest } (kids), by the
+ * heading's words with its formulas and references left out; null when the
+ * paragraph does not begin with them.
+ */
+function splitRunIn({ kids }, argument) {
+  const tex = textOfHeading(argument);
+  const fragments = fragmentsOf(tex);
+  const total = fragments.join('').length;
+  if (!total) return null;
+  const startsWithReference = tex.search(REFERENCE) === 0;
+  const limit = 1.6 * total + 40;
+  let seen = '';
+  let next = 0;
+  let from = 0;
+  /** Behind the last word: the kid, and in it the piece. */
+  let i = 0;
+  let k = 0;
+  scan: for (; i < kids.length; i++) {
+    const x = kids[i];
+    if (!x.pieces) {
+      seen += letters(textOf(x));
+      if (x.role !== 'Note' && seen.length > limit) return null;
+      continue;
+    }
+    for (k = 0; k < x.pieces.length; k++) {
+      if (!isText(x.pieces[k])) continue;
+      seen += letters(x.pieces[k].text);
+      if (seen.length > limit) return null;
+      const at = seen.indexOf(fragments[next], from);
+      if (at < 0) continue;
+      // before a heading's words stands its number; a sentence that has them further on is none
+      if (!next && at > NUMBERED && !startsWithReference) return null;
+      from = seen.length;
+      if (++next === fragments.length) { k++; break scan; }
+    }
+  }
+  if (next < fragments.length) return null;
+
+  const skip = (is) => { while (kids[i]?.pieces && k < kids[i].pieces.length && is.test(kids[i].pieces[k].text)) k++; };
+  const goOn = () => { if (k >= kids[i].pieces?.length && i + 1 < kids.length) { i++; k = 0; } };
+  // formulas and references at the end have no letters to go by: "the case $i=1$ ($f_1$)"
+  const all = [...tex.matchAll(REFERENCE)];
+  const ending = all.filter((m) => !letters(tex.slice(m.index).replace(REFERENCE, '')));
+  for (const [n, m] of ending.entries()) {
+    const isLast = n === ending.length - 1;
+    const before = n ? ending[n - 1] : all[all.indexOf(m) - 1];
+    goOn();
+    // what the author typed in front of it: "of eq.~(\ref{…})"
+    for (const c of /[^\p{L}\p{N}]*$/u.exec(tex.slice(before ? before.index + before[0].length : 0, m.index))[0].replace(/[\s~{}]/g, '')) if (kids[i]?.pieces?.[k]?.text === c) { k++; goOn(); }
+    // \eqref prints brackets around the number that nobody has typed
+    const inBrackets = /^\\(eq|auto|c|C)ref/.test(m[0]) && kids[i]?.pieces?.[k]?.text === '(';
+    if (inBrackets) { k++; goOn(); }
+    if (kids[i] && !kids[i].pieces) { i++; k = 0; } else if (kids[i]) {
+      // the number ends at a blank; behind it the paragraph may begin with a capital
+      let to = k;
+      while (/^[\d.A-Z]$/.test(kids[i].pieces[to]?.text) && !(to > k && kids[i].pieces[to].space)) to++;
+      // of a reference that another follows, a name may be printed
+      if (isLast || kids[i].pieces.slice(k, to).some((p) => /\d/.test(p.text))) k = to;
+    }
+    if (inBrackets && kids[i]?.pieces) { goOn(); if (kids[i].pieces?.[k]?.text === ')') k++; }
+  }
+  if (kids[i]?.pieces && kids[i + 1]?.pieces?.length && /^[.:]$/.test(kids[i + 1].pieces[0].text)) goOn();
+  // signs that end the argument
+  for (const c of /[^\p{L}\p{N}\s$\\{}]*$/u.exec(tex)[0]) {
+    if (kids[i]?.pieces && k >= kids[i].pieces.length) goOn();
+    // '' is typed for ”
+    const text = kids[i]?.pieces?.[k]?.text;
+    if (text === c || (QUOTES.test(c) && QUOTES.test(text || ''))) k++;
+  }
+  skip(/^[.:]$/);
+
+  const head = kids.slice(0, i);
+  const rest = kids.slice(i + 1);
+  const at = kids[i];
+  if (at?.pieces) {
+    if (k) head.push(leaf(at.pieces.slice(0, k)));
+    if (k < at.pieces.length) rest.unshift(leaf(at.pieces.slice(k)));
+  } else if (at) rest.unshift(at);
+  return { head, rest, isOpen: ending.some(([m]) => /^(?:\$|\\[A-Za-z]*(?:ref|cite))/i.test(m)) };
+}
+
+/** What the author typed behind the argument of a heading, on its line. */
+function behindArgument(source, args) {
+  if (args?.to === undefined) return '';
+  return source.lines(args.file)[Math.floor(args.to / 1048576)]?.slice(args.to % 1048576).replace(/^\s*\}/, '') || '';
+}
+
+/**
+ * The words of a run-in heading all come from the place its paragraph begins
+ * at. What a reference or formula at its end prints is known by that: { head,
+ * rest } with the rest of them in the head. TeX may have read the first letter
+ * behind them, but the words of a command behind them come from there as well.
+ */
+function withReferences({ head, rest }, typed) {
+  const words = head.flatMap(textPieces);
+  const [first] = words;
+  if (!first || words.some((p) => p.place !== first.place || p.file !== first.file)) return { head, rest };
+  const isHere = (p) => p.place === first.place && p.file === first.file;
+  const behind = rest.flatMap(textPieces);
+  const end = behind.findIndex((p) => !isHere(p));
+  if (end < 0) return { head, rest };
+  // a formula in the heading may have signs of the text's font
+  let to = behind.slice(0, end).findLastIndex((p) => p.font !== behind[end].font) + 1;
+  // \paragraph{…}\textbf{Lemma}: the words of the command end it
+  if (/^\s*\\[A-Za-z]/.test(typed)) {
+    const next = letters(plain(typed)).slice(0, 8);
+    let said = '';
+    const starts = behind.slice(0, to).map((p) => { const at = said.length; said += letters(p.text || ''); return at; });
+    const at = next.length > 2 ? said.indexOf(next) : -1;
+    if (at < 0) return { head, rest };
+    to = starts.findIndex((n, k) => n >= at && letters(behind[k].text || ''));
+  }
+  const own = new Set(behind.slice(0, to));
+  const isHead = (p) => !isText(p) || own.has(p);
+  let i = 0;
+  while (rest[i] && rest[i].role !== 'Note' && textPieces(rest[i]).length && piecesOf(rest[i]).every(isHead)) i++;
+  const more = rest.slice(0, i);
+  const left = rest.slice(i);
+  const n = left[0]?.pieces?.findIndex((p) => !isHead(p)) ?? -1;
+  if (n > 0) { more.push(leaf(left[0].pieces.slice(0, n))); left[0] = leaf(left[0].pieces.slice(n)); }
+  if (!more.some((x) => textPieces(x).length)) return { head, rest };
+  // a link that the words were cut in is one
+  const joined = head.at(-1).pieces && more[0].pieces ? [...head.slice(0, -1), leaf([...head.at(-1).pieces, ...more[0].pieces]), ...more.slice(1)] : [...head, ...more];
+  return { head: joined, rest: left };
+}
+
+/** Splits a paragraph whose first words stand in another font than its last, or at the first change when they are `short`: { head, rest } (kids), or null. */
+function splitByFont({ kids }, fonts, short = false) {
+  // microtype stretches each line's font by itself: name+20, name-12
+  const fontOf = (p) => `${(fonts[p.font] || '').replace(/[+-]\d+$/, '')} ${p.size}`;
+  const text = kids.flatMap((x) => (x.pieces ? x.pieces.filter(isText) : []));
+  const most = text.length ? fontOf(text.at(-1)) : '';
+  let n = short ? 0 : text.findIndex((p) => fontOf(p) === most);
+  if (n < 1 || n > 150) {
+    // the last word may be a number or a sign of another font: then the first change counts
+    n = text.findIndex((p) => fontOf(p) !== fontOf(text[0]));
+    if (n < 2 || n > 40 || !text[n].space) return null;
+  }
+  const i = kids.findIndex((x) => x.pieces?.includes(text[n]));
+  const k = kids[i].pieces.indexOf(text[n]);
+  return { head: [...kids.slice(0, i), ...(k ? [leaf(kids[i].pieces.slice(0, k))] : [])], rest: [leaf(kids[i].pieces.slice(k)), ...kids.slice(i + 1)] };
+}
+
+/** Whether what follows the words of a heading comes from the same place in the same font: its macros made more of them. */
+function isAllHead({ head, rest }) {
+  const last = lastText(head);
+  const more = piecesOf({ kids: rest }).filter(isText);
+  return !!last && more.length < 200 && more.every((p) => p.font === last.font && p.moment === last.moment && p.file === last.file && p.place === last.place);
+}
+
+const NUMBER_OF_HEADING = /^(§ ?)?[\dA-Z]+(\.\d+)*[.)]?$/;
+const isOnlyNumber = (x) => NUMBER_OF_HEADING.test(textOf(x).trim());
+
+/** The same for a heading that is only a number. */
+function splitNumber({ kids }) {
+  const [first] = kids;
+  const n = first?.pieces ? first.pieces.findIndex((p, i) => i && p.space) : -1;
+  const number = wordsOf(first?.pieces?.slice(0, n) || []);
+  if (n < 0 || !NUMBER_OF_HEADING.test(number)) return null;
+  // "A ferry leaves" begins with a word
+  if (!/\d/.test(number) && first.pieces[0].font === first.pieces[n].font) return null;
+  return { head: [leaf(first.pieces.slice(0, n))], rest: [leaf(first.pieces.slice(n)), ...kids.slice(1)] };
+}
+
+const hasWords = (argument) => !!letters(argument.replace(/\\[A-Za-z@]+/g, ''));
+
+const NAME_AND_NUMBER = /^\p{L}[\p{L}. ]{1,20}\s[\dA-Z]{1,4}\.?$/u;
+
+/** Among how many paragraphs made after its call the words of a heading are looked for. */
+const NEAR = 8;
+
+/** The code a paragraph is, or null. */
+const codeIn = (x) => (x.kids.length === 1 && x.kids[0].role === 'Code' ? x.kids[0] : null);
+
+/** Looks for the headings that are still missing: in the first paragraphs made after the call. */
+function findLateHeadings(doc, builder) {
+  const paragraphs = [];
+  /** The paragraphs of the items of a list. */
+  const inItems = new Set();
+  /** What stands in floats, which may be typeset between a heading and its text: an algorithm has many paragraphs. */
+  const inFloats = new Set();
+  each(doc, (x) => { if (x.float) each(x.kids, (y) => inFloats.add(y)); });
+  each(doc, (x, siblings) => {
+    if (x.role === 'P') paragraphs.push({ x, siblings });
+    if (x.role === 'LI') each(x.kids, (y) => inItems.add(y));
+  });
+  for (const heading of builder.headings) {
+    if (heading.found) continue;
+    // an argument of commands only (\refname) says nothing about the words
+    let argument = asTypeset((heading.args?.braces[0] || '').replace(/\\(?:@mkboth|markboth|markright)\b.*/s, ''));
+    // nor does one of references only: \cref{wind}
+    const numbers = argument.replace(/(\\[A-Za-z]*ref\*?)\s*\{[^{}]*\}/g, '$1 ');
+    const isReference = numbers !== argument && !hasWords(numbers);
+    if (isReference) argument = numbers;
+    const isExpanded = !hasWords(argument);
+    const after = paragraphs.filter((p) => p.x.role === 'P').map((p) => ({ ...p, moment: firstText(p.x)?.moment }))
+      .filter((p) => p.moment >= heading.moment).sort((a, b) => a.moment - b.moment);
+    if (isExpanded) {
+      const said = builder.source.wordings(argument);
+      argument = said.find((w) => hasWords(w) && after.slice(0, NEAR).some((p) => !inItems.has(p.x) && splitRunIn(codeIn(p.x) || p.x, utf8(w)))) ?? said[0];
+    }
+    // a figure called for between a run-in heading and its text is made before both
+    // and a listing in it has a paragraph for each line
+    const near = [...after.slice(0, NEAR), ...after.slice(NEAR).filter((p) => !inFloats.has(p.x)).slice(0, NEAR)];
+    const first = (hasWords(argument) && near.find((p) => !(isExpanded && inItems.has(p.x)) && splitRunIn(codeIn(p.x) || p.x, utf8(argument)))) || after[0];
+    if (!first) continue;
+    const { siblings } = first;
+    let { x } = first;
+    // "Chapter 1" stands in a paragraph of its own above the words when all of it comes from one place
+    const under = siblings[siblings.indexOf(x) + 1];
+    // \appendix[Proof of \ldots] sets the word and the words below each other
+    const told = letters(plain(utf8(argumentsInText(heading.event.text)?.braces[0] || ''))).replace(/^appendixname(nobreakspace)?/, '');
+    if (told && under?.role === 'P' && letters(textOf(under)) === told && /^appendix$/i.test(textOf(x))) {
+      Object.assign(x, { role: 'H', heading });
+      Object.assign(under, { role: 'H', heading });
+      heading.found = true;
+      continue;
+    }
+    let label = under?.role === 'P' && NAME_AND_NUMBER.test(textOf(x)) && firstText(x).place === heading.event.place && firstText(under)?.place === heading.event.place ? x : null;
+    if (label) x = under;
+    // what comes next is a source of the list: a class leaves \refname empty, or it has another meaning here than at the end of the document
+    if ((isExpanded || !hasWords(argument)) && inItems.has(x)) { heading.found = true; continue; }
+    // "Appendix" on a line above the words, both from one call: \appendix[Proof] of IEEEtran
+    const above = siblings[siblings.indexOf(x) - 1];
+    if (!label && above?.role === 'P' && textOf(above).length < 40 && firstText(above)?.moment >= heading.moment && [above, x].every((y) => firstText(y).place === heading.event.place)) label = above;
+    // \subsection{} numbers a passage without naming it
+    const isEmpty = heading.args?.braces.length === 1 && !argument.trim();
+    // \chapter*{} only begins a page, \paragraph{} without a number only a passage
+    if (isEmpty && (/\*\s*\{?$/.test(builder.source.before(heading.event, 40)) || (!splitNumber(x) && !isOnlyNumber(x)))) { heading.found = true; continue; }
+    // words that a command of the author's own stands for are in the text, but not in the argument
+    const whole = builder.source.expand(argument);
+    // words that are defined where the writer cannot read them stand in a font of their own
+    // the words of a run-in heading may begin the first line of a listing
+    const line = codeIn(x) || x;
+    // \gls{ab} prints words that nobody finds in the source
+    const isTold = hasWords(argument) && [argument, whole].some((a) => fragmentsOf(textOfHeading(utf8(a))).length);
+    const parts = isTold ? (whole !== argument && splitRunIn(line, utf8(whole))) || splitRunIn(line, utf8(argument)) || (isExpanded && splitByFont(line, builder.record.fonts)) : isEmpty ? splitNumber(line) : splitByFont(line, builder.record.fonts, isReference);
+    if (parts?.isOpen) Object.assign(parts, withReferences(parts, behindArgument(builder.source, heading.args)));
+    if (isTold || parts) {
+      if (!parts) continue;
+      heading.found = true;
+      if (label) Object.assign(label, { role: 'H', heading });
+      if (isAllHead(parts)) { Object.assign(x, { role: 'H', heading, listing: undefined, kids: line.kids }); continue; }
+      siblings.splice(siblings.indexOf(x), parts.rest.length ? 0 : 1, block('H', parts.head, { heading }));
+      line.kids = parts.rest;
+    } else if (textOf(x).length < 200) {
+      Object.assign(x, { role: 'H', heading });
+      heading.found = true;
+    } else builder.notes.push({ kind: 'heading', text: 'A heading was not found on the page', event: heading.event });
+  }
+}
+
+/**
+ * Looks for captions of floats a class typesets later and without their
+ * environment, as a teaser: they and the pictures beside them become a float.
+ */
+function findLateCaptions(doc, builder) {
+  const known = [];
+  const read = new Map();
+  const lettersIn = (x) => { if (!read.has(x)) read.set(x, letters(textOf(x))); return read.get(x); };
+  each(doc, (x) => { if (x.role === 'Caption') known.push(letters(textOf(x))); });
+  /** Makes a float of the caption at `i` and the pictures above it, else below it. */
+  const tie = (i, moment) => {
+    const isFree = (x) => x?.role === 'Figure' && !x.float;
+    let [from, to] = [i, i + 1];
+    while (isFree(doc[from - 1])) from--;
+    if (from === i) while (isFree(doc[to])) to++;
+    const kids = doc.slice(from, to);
+    const caption = doc[i];
+    Object.assign(caption, { role: 'Caption', caption: moment });
+    const figures = kids.filter((x) => x !== caption);
+    const float = { name: 'figure', figures, captions: [caption], descriptions: builder.source.descriptionsIn(builder.source.floatWithCaption(letters(textOf(caption))) || '') };
+    for (const x of figures) x.float = float;
+    doc.splice(from, to - from, block('Sect', kids, { float }));
+  };
+  // the engine side has named the caption, but no float was around it
+  const besidePicture = (i) => [doc[i - 1], doc[i + 1]].some((x) => x?.role === 'Figure' && !x.float);
+  for (const x of doc.filter((y) => y.role === 'Caption')) { const i = doc.indexOf(x); if (besidePicture(i)) tie(i, x.caption); }
+  for (const { moment, args } of builder.captions) {
+    const words = builder.source.lettersOf(args?.braces.at(-1) || '').slice(0, 40);
+    if (words.length < 6 || known.some((k) => k.includes(words))) continue;
+    // its number may be a line by itself
+    const isIt = (x, k, all) => x.role === 'P' && firstText(x)?.moment >= moment && lettersIn(x).includes(words)
+      && (CAPTION_WORDS.test(textOf(x)) || (all[k - 1]?.role === 'Caption' && LABEL.test(textOf(all[k - 1]))));
+    const i = doc.findIndex(isIt);
+    // the second one in a figure, typed in the argument of a command
+    const sect = i < 0 && doc.find((x) => x.role === 'Sect' && x.float && x.kids.some(isIt));
+    if (sect) { const caption = Object.assign(sect.kids.find(isIt), { role: 'Caption', caption: moment }); sect.float.captions.push(caption); }
+    if (i >= 0) tie(i, moment);
+  }
+}
+
+/** A caption by \captionof between paragraphs, and the table or the pictures beside it, become a float. */
+function groupCaptions(doc) {
+  const isFree = (x) => (x?.role === 'Figure' && x.block && !x.float) || x?.role === 'Table';
+  for (let i = 0; i < doc.length; i++) {
+    const caption = doc[i];
+    if (caption.role !== 'Caption') continue;
+    let [from, to] = [i, i + 1];
+    const isTable = /^tab/i.test(textOf(caption));
+    const [above, below] = [isFree(doc[i - 1]), isFree(doc[i + 1])];
+    // a table's caption stands above it, a picture's below; what is of the other kind is another's
+    const suits = (x) => (x.role === 'Table') === isTable;
+    const isAbove = above && (!below || (suits(doc[i - 1]) && !(isTable && suits(doc[i + 1]))));
+    if (!above && !below) continue;
+    if (isAbove) do from--; while (doc[from].role === 'Figure' && isFree(doc[from - 1]) && doc[from - 1].role === 'Figure');
+    else do to++; while (doc[to - 1].role === 'Figure' && isFree(doc[to]) && doc[to].role === 'Figure');
+    const kids = doc.slice(from, to);
+    const figures = kids.filter((x) => x.role === 'Figure');
+    const float = { name: isTable ? 'table' : 'figure', figures, captions: [caption], descriptions: [] };
+    for (const x of figures) x.float = float;
+    doc.splice(from, to - from, block('Sect', kids, { float }));
+    i = from;
+  }
+}
+
+/** Joins the parts of a heading, and of a caption: its number and its words may come from different places. */
+function joinParts(list) {
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i];
+    if (x.pieces) continue;
+    if (x.before && list[i + 1]?.role === 'H' && list[i + 1].heading === x.before) Object.assign(x, { role: 'H', heading: x.before });
+    const joins = (y) => (x.role === 'H' && y?.role === 'H' && y.heading === x.heading)
+      || (x.role === 'Caption' && y?.role === 'Caption' && (x.caption === y.caption || LABEL.test(textOf(x))));
+    while (joins(list[i + 1])) append(x.kids, list.splice(i + 1, 1)[0].kids);
+    joinParts(x.kids);
+  }
+}
+
+// ---- notes
+
+/** How many characters at the start of a note are its mark. */
+function markLength(text, own) {
+  const most = Math.min(own, 4);
+  let n = 0;
+  // raised, or smaller than the note's words
+  while (n < most && text[n + 1] && (text.slice(n + 1, most + 1).some((p) => text[n].y > p.y + 0.15 * text[n].size) || text[n].size < 0.85 * text[text.length - 1].size)) n++;
+  if (n) return /\p{L}{3}/u.test(wordsOf(text.slice(0, n))) ? 0 : n;
+  const numbered = /^\d{1,2}\.(?=\s)/.exec(wordsOf(text.slice(0, 4)));
+  if (numbered && numbered[0].length <= own && text.length > numbered[0].length) return numbered[0].length;
+  return /^(\d|[∗*†‡§¶‖])$/.test(wordsOf(text.slice(0, 1))) && text[1] && text[1].x - text[0].x2 > 0.1 * text[1].size ? 1 : 0;
+}
+
+/** Some fonts have the signs of notes raised in the size of the text: those of acmart with LuaLaTeX and XeLaTeX. */
+const isRaisedSign = (p, before) => /^[∗*⋆★†‡§¶‖]$/.test(p.text) && p.stream === before.stream && p.y > before.y + 0.2 * before.size && p.y < before.y + before.size;
+
+/** A formula that is only a note's mark, as $^{\ast}$. */
+const isMarkFormula = (x) => x?.role === 'Formula' && /^([∗*⋆★†‡§¶‖∥]{1,3}|\d{1,2})$/.test(wordsOf(textPieces(x)).trim());
+
+/**
+ * Where the marks of notes may stand, by page: stream -> [{ list, x, notes }] in
+ * the order of the document. `x` is a leaf, or a formula that is only a mark;
+ * `list` holds it; `notes` are the ones it stands in. A book has hundreds of
+ * notes, and going through all of it for each took longer than all the rest.
+ */
+class MarkPlaces {
+  constructor(doc) {
+    this.doc = doc;
+    this.byStream = new Map();
+    for (const place of this.all()) for (const stream of streamsOf(place.x)) this.on(stream).push(place);
+  }
+
+  /** Those of all pages. */
+  all() {
+    if (this.known) return this.known;
+    const found = [];
+    const visit = (list, notes) => {
+      for (const x of list) {
+        if (x.role === 'Reference' || x.role === 'Lbl') continue;
+        if (x.pieces || isMarkFormula(x)) found.push({ list, x, notes });
+        else visit(x.kids, x.role === 'Note' ? [...notes, x] : notes);
+      }
+    };
+    visit(this.doc, []);
+    return this.known = found;
+  }
+
+  on(stream) {
+    if (!this.byStream.has(stream)) this.byStream.set(stream, []);
+    return this.byStream.get(stream);
+  }
+
+  /** `leaves` were put in place of `x`. */
+  replace(x, leaves) {
+    this.known = null;
+    for (const stream of streamsOf(x)) {
+      const places = this.on(stream);
+      const i = places.findIndex((place) => place.x === x);
+      const { list, notes } = places[i];
+      places.splice(i, 1, ...leaves.filter((leaf) => streamsOf(leaf).has(stream)).map((leaf) => ({ list, x: leaf, notes })));
+    }
+  }
+}
+const streamsOf = (x) => new Set(textPieces(x).map((p) => p.stream));
+
+/** The last place before the note, on its page or an earlier one, where its mark stands raised in the text. */
+function findMark(places, note, mark, before, onOther = false) {
+  const isNear = (p) => p.moment <= before.moment + (onOther ? 0 : 40) && (onOther ? !!p.stream?.page && p.stream !== before.stream : p.stream === before.stream);
+  let best = null;
+  // the nearest before the note, else the first behind it
+  const isBetter = (moment) => !best || (moment > before.moment ? moment < best.moment : best.moment > before.moment || moment >= best.moment);
+  for (const { list, x, notes } of onOther ? places.all() : places.on(before.stream)) {
+    if (notes.includes(note)) continue;
+    if (!x.pieces) {
+      const [first] = textPieces(x);
+      if (first && isNear(first) && wordsOf(textPieces(x)).trim() === mark && isBetter(first.moment)) best = { list, x, moment: first.moment };
+      continue;
+    }
+    const p = x.pieces;
+    for (let from = 0; from < p.length; from++) {
+      if (!isText(p[from]) || !isNear(p[from])) continue;
+      let to = from;
+      let s = '';
+      while (to < p.length && s.length < mark.length) s += p[to++].text;
+      if (s.trim() !== mark) continue;
+      // the mark may stand in a part of its own, as a title's
+      const i = list.indexOf(x);
+      const left = p[from - 1] || p[from].follows || lastText(list.slice(0, i));
+      const right = p[to] || firstText({ kids: list.slice(i + 1) });
+      const around = Math.max(left && Math.abs(left.y - p[from].y) < left.size ? left.size : 0, right?.size || 0);
+      // alone it may follow another small sign, as in $m_x$\footnote
+      // the 3. of a step is no x³ at the end of a sentence
+      const raised = p.slice(from, to).every((q) => q.size < 0.85 * around) || (!p[from - 1] && !p[to] && p[from].size < 9) || (left && isRaisedSign(p[from], left));
+      if (raised && isBetter(p[from].moment)) best = { list, x, from, to, moment: p[from].moment };
+    }
+  }
+  // a note for which the page had no room stands on the next one
+  return best || onOther ? best : findMark(places, note, mark, before, true);
+}
+
+/**
+ * The notes some classes (revtex, aastex) set as paragraphs while they are at
+ * the names, and put at the foot of the page: each begins with a mark that
+ * stands in the text before it, and lies below what was set later.
+ */
+function findFootNotes(doc) {
+  const reach = (x) => { const own = textPieces(x).filter((p) => p.py !== undefined); return own.length ? { stream: own[0].stream, x0: minOf(own.map((p) => p.px)), x1: maxOf(own.map((p) => p.px2)), y: own[0].py } : null; };
+  const reaches = new Map(doc.map((x) => [x, x.role === 'P' || x.role === 'H' ? reach(x) : null]));
+  doc.forEach((x, i) => {
+    const own = x.role === 'P' && reaches.get(x);
+    // a paragraph that begins with the mark of the note called for in it is none
+    if (!own?.stream?.page || x.kids.some((k) => k.role === 'Note')) return;
+    const [first] = x.kids;
+    const text = textPieces(x).filter((p) => p.text);
+    const n = isMarkFormula(first) ? textPieces(first).length : first.pieces ? markLength(text, first.pieces.filter(isText).length) : 0;
+    if (!n || n === text.length) return;
+    const isAbove = (y) => { const r = reaches.get(y); return !!r && r.stream === own.stream && r.y > own.y + 1 && r.x0 < own.x1 && r.x1 > own.x0 && firstText(y).moment > text[0].moment; };
+    // or by itself at the foot of a title page
+    const others = [...reaches.values()].filter((r) => r && r !== own && r.stream === own.stream);
+    const isWhole = textPieces(x).every((p) => !p.stream?.page || p.stream === own.stream);
+    const isAlone = isWhole && others.length > 0 && others.every((r) => r.y > own.y + 4 * text[0].size) && own.y < 200;
+    if (!(isAlone || doc.slice(i + 1).some(isAbove)) || !findMark(new MarkPlaces(doc.slice(0, i)), x, wordsOf(text.slice(0, n)).trim(), text[0])) return;
+    Object.assign(x, { role: 'Note', kids: [block('P', x.kids)], block: undefined });
+  });
+}
+
+/** Takes each note's mark off as its label, and links it with the mark in the text. */
+function linkNotes(doc) {
+  const notes = [];
+  const labels = new Map();
+  each(doc, (x) => { if (x.role === 'Note') notes.push(x); });
+  for (const note of notes) {
+    let paragraph = note.kids[0];
+    while (paragraph?.kids?.[0]?.kids && paragraph.kids[0].role !== 'Formula') [paragraph] = paragraph.kids;
+    const first = paragraph?.kids?.[0];
+    let label = null;
+    if (isMarkFormula(first)) label = piecesOf(paragraph.kids.shift());
+    else if (first?.pieces) {
+      const text = textPieces(paragraph);
+      const own = first.pieces.filter(isText).length;
+      const n = note.collected ? Math.min(own, [...note.collected].length + (text[[...note.collected].length]?.text === '.')) : markLength(text, own);
+      if (!n) continue;
+      const cut = first.pieces.indexOf(text[n - 1]) + 1;
+      label = first.pieces.slice(0, cut);
+      first.pieces = first.pieces.slice(cut);
+      if (!first.pieces.some(isText)) paragraph.kids.shift();
+    } else continue;
+    note.kids.unshift(element('Lbl', [leaf(label)]));
+    labels.set(note, label.filter(isText));
+  }
+  const places = new MarkPlaces(doc);
+  for (const [note, marks] of labels) {
+    const mark = findMark(places, note, wordsOf(marks).trim().replace(/\.$/, ''), marks[0]);
+    if (!mark) continue;
+    const { list, x, from, to } = mark;
+    if (!x.pieces) { list.splice(list.indexOf(x), 1, element('Reference', [leaf(piecesOf(x))], { note })); places.replace(x, []); continue; }
+    const reference = element('Reference', [leaf(x.pieces.slice(from, to))], { note });
+    const before = from ? [leaf(x.pieces.slice(0, from))] : [];
+    const after = to < x.pieces.length ? [leaf(x.pieces.slice(to))] : [];
+    list.splice(list.indexOf(x), 1, ...before, reference, ...after);
+    places.replace(x, [...before, ...after]);
+  }
+}
+
+/** The raised letters, numbers and signs that lead to an affiliation or a note of a table. */
+const RAISED_MARK = /^[\da-k∗*⋆★†‡§¶‖,]$/;
+
+/** Behind how many words the numbers of sources are raised in a paper that numbers them so: one alone may be a power. */
+const MIN_RAISED = 3;
+/** A word or a short name, as Li or 荆亮, but no unit, whose number is a power. */
+const WORD_BEFORE = /(?:\p{L}{3}|(?:^|[^\p{L}])\p{Lu}\p{Ll}|\p{Script=Han})[.,;:)]?$/u;
+const UNIT_BEFORE = /(?:min|sec|deg|pix|mas|bar|[kM]pc)$/;
+
+/** Parts the raised numbers of sources in the text from what stands before them: GEANT4 with source 12 is no version 4.12. */
+function partSources(doc) {
+  const found = [];
+  let words = 0;
+  each(doc, (x) => {
+    if (x.role !== 'P') return;
+    const text = x.kids.filter((k) => k.pieces).flatMap((k) => k.pieces.filter(isText));
+    for (let i = 1; i < text.length; i++) {
+      const [a, p] = [text[i - 1], text[i]];
+      const isRaised = (q) => !!q && q.stream === a.stream && q.size < 0.85 * a.size && q.y > a.y + 0.15 * a.size && q.y < a.y + a.size;
+      if (p.newline || !/^\d$/.test(p.text) || !isRaised(p)) continue;
+      const before = text.slice(Math.max(0, i - 5), i).map((q) => (q.space ? ' ' : '') + q.text).join('');
+      while (isRaised(text[i + 1]) && /^[\d,–-]$/.test(text[i + 1].text)) i++;
+      if (isRaised(text[i + 1]) || /^[/⁄]$/.test(text[i + 1]?.text)) continue;
+      if (UNIT_BEFORE.test(before)) continue;
+      if (WORD_BEFORE.test(before)) words++; else if (p.space || !/\d[.,;:)]?$/.test(before)) continue;
+      found.push(p);
+    }
+  });
+  if (words >= MIN_RAISED) for (const p of found) p.space = true;
+}
+
+/**
+ * Makes a formula of a power that is raised as text, 10\textsuperscript{-5}:
+ * without it the listener has "10-5". Raised digits without a sign may be the
+ * mark of a note, and are a power only behind × 10.
+ */
+function raisePowers(doc) {
+  const isRaised = (p, a) => p && isText(p) && !p.space && !p.newline && p.stream === a.stream && p.size < 0.85 * a.size && p.y > a.y + 0.15 * a.size && p.y < a.y + a.size;
+  const visit = (x) => {
+    let before = '';
+    const kids = [];
+    for (const k of x.kids) {
+      if (!k.pieces) {
+        if (!/^(Reference|Link|Lbl|Formula|Code|Note|Figure)$/.test(k.role)) visit(k);
+        before += ` ${textOf(k)}`;
+        kids.push(k);
+        continue;
+      }
+      let from = 0;
+      for (let i = 1; i < k.pieces.length; i++) {
+        const a = k.pieces[i - 1];
+        if (!isText(a) || !isRaised(k.pieces[i], a)) continue;
+        let to = i;
+        while (isRaised(k.pieces[to], a)) to++;
+        const above = k.pieces.slice(i, to).map((p) => p.text).join('');
+        const base = `${before} ${wordsOf(k.pieces.slice(Math.max(0, i - 12), i))}`;
+        const isTen = /(^|[^\d.,])10$/.test(base) && k.pieces[i - 2]?.text === '1' && a.text === '0';
+        const isPower = /^[-−–]\d{1,3}$/.test(above) ? isTen || /(^|[^\p{L}])\p{L}{1,3}$/u.test(base) : /^\d{1,3}$/.test(above) && isTen && /[×⋅·]\s*10$/.test(base);
+        if (isPower) {
+          const digits = { type: 'mn', text: above.replace(/^\D/, '') };
+          const script = /^\d/.test(above) ? digits : { type: 'mrow', kids: [{ type: 'mo', text: '−' }, digits] };
+          const start = isTen ? i - 2 : i;
+          const tree = { type: 'msup', base: isTen ? { type: 'mn', text: '10' } : { type: 'mrow', kids: [] }, script };
+          if (start > from) kids.push(leaf(k.pieces.slice(from, start)));
+          kids.push(element('Formula', [leaf(k.pieces.slice(start, to))], { alt: speech(tree), mathml: mathml(tree, false), tex: '', display: false }));
+          from = to;
+        }
+        i = to;
+      }
+      before += ` ${wordsOf(k.pieces)}`;
+      kids.push(from ? leaf(k.pieces.slice(from)) : k);
+    }
+    replace(x.kids, 0, x.kids.length, kids.filter((k) => !k.pieces || k.pieces.length));
+  };
+  doc.forEach((x) => { if (x.kids && !/^(Code|Formula|Figure|H)$/.test(x.role)) visit(x); });
+}
+
+/** Parts the raised mark behind an author's name or in a cell from the word before it: Oar 1, not Oar1. */
+function partMarks(doc) {
+  const part = (text, isCell) => {
+    // 1 River School
+    const own = text.findIndex((q) => !RAISED_MARK.test(q.text) || q.size > 0.85 * text.at(-1).size);
+    if (own > 0 && own < 4 && /^[\da-k†‡]/.test(text[0].text) && /^\p{L}/u.test(text[own].text) && text[0].y > text[own].y + 0.15 * text[own].size) text[own].space = true;
+    // … 2 Hill Mill in the same line; 13C and 18FDG are one word
+    for (let i = 1; i + 3 < text.length; i++) {
+      const p = text[i];
+      const next = /^\d$/.test(text[i + 1].text) ? i + 2 : i + 1;
+      const q = text[next];
+      if (p.space && /^[\da-k†‡]$/.test(p.text) && !q.space && p.size < 0.85 * q.size && p.y > q.y + 0.15 * q.size && text[next - 1].y === p.y && /^\p{Lu}\p{Ll}{2}/u.test(text.slice(next, next + 3).map((k) => (k !== q && k.space ? ' ' : '') + k.text).join(''))) q.space = true;
+    }
+    for (let i = 1; i < text.length; i++) {
+      const [a, p] = [text[i - 1], text[i]];
+      const isRaised = (q) => !!q && ((q.size < 0.85 * a.size && q.y > a.y + 0.15 * a.size) || isRaisedSign(q, a));
+      if (p.space || p.newline || p.text === ',' || !RAISED_MARK.test(p.text) || !isRaised(p)) continue;
+      // km2 in a table is a unit
+      const word = (isCell ? /(\p{L}{3,}[,;]?|[\d)%][.)]?)$/u : /(\p{L}{2,}[,;]?|[\d)%][.)]?)$/u).exec(text.slice(Math.max(0, i - 8), i).map((q) => (q.space ? ' ' : '') + q.text).join(''))?.[1];
+      while (isRaised(text[i]) && RAISED_MARK.test(text[i].text)) i++;
+      // no ordinal: 1st, 2nd
+      if (word && !(isRaised(text[i]) && /^\p{L}/u.test(text[i].text)) && (/\p{L}/u.test(word) || (isCell && !/\d/.test(p.text)))) p.space = true;
+    }
+  };
+  const visit = (x, isCell) => {
+    let text = [];
+    for (const k of x.kids) {
+      if (k.pieces || k.role === 'Reference') { append(text, piecesOf(k).filter(isText)); continue; }
+      part(text, isCell);
+      text = [];
+      if (!/^(Reference|Link|Lbl|Formula|Code|Caption|Note)$/.test(k.role)) visit(k, isCell || /^T[HD]$/.test(k.role));
+    }
+    part(text, isCell || /^T[HD]$/.test(x.role));
+  };
+  // the authors stand before the first heading; some classes set the title as one
+  const heading = doc.findIndex((x, i) => x.role === 'H' && i > 1);
+  for (const x of doc.slice(0, Math.max(heading, 0))) if (x.role === 'P') visit(x, false);
+  each(doc, (x) => { if (x.role === 'Table') visit(x, false); });
+}
+
+// ---- the title
+
+/** Joins the elements between `from` and `to` of `front` into the first of them, as the title. */
+function makeTitle(doc, front, from, to) {
+  const title = front[from];
+  for (const x of front.slice(from + 1, to)) { append(title.kids, x.kids); remove(doc, x); }
+  title.role = 'Title';
+  // a note to the title comes behind it
+  const notes = title.kids.filter((x) => x.role === 'Note');
+  title.kids = title.kids.filter((x) => x.role !== 'Note');
+  if (notes.length) replace(doc, doc.indexOf(title) + 1, 0, notes);
+  return title;
+}
+
+/** Parts a paragraph in two: `head` becomes a paragraph of its own before it. */
+function partFront(doc, front, i, { head, rest }) {
+  const first = block('P', head);
+  doc.splice(doc.indexOf(front[i]), 0, first);
+  front[i].kids = rest;
+  front.splice(i, 0, first);
+}
+
+/** The words of a paragraph without its notes and their marks. */
+/** An element without its notes and their marks. */
+const withoutNotes = (x) => (x.pieces ? x : { ...x, kids: x.kids.filter((k) => k.role !== 'Note' && k.role !== 'Reference').map(withoutNotes) });
+const textWithoutNotes = (x) => textOf(withoutNotes(x));
+
+const sizeAt = (p) => p?.size || 0;
+/** The words a paragraph begins with when they are larger than the rest of it: { head, rest } (kids), or null. */
+function splitBySize({ kids }) {
+  const text = kids.flatMap((x) => (x.pieces ? x.pieces.filter(isText) : []));
+  const last = text.findLast((p) => p.size > 0.9 * sizeAt(text[0]));
+  if (!last || last === text.at(-1) || sizeAt(text[0]) < 1.1 * sizeAt(text.at(-1))) return null;
+  // small capitals made of smaller ones
+  const next = text[text.indexOf(last) + 1];
+  if (!next.space && !next.newline && /^\p{Lu}/u.test(next.text) && /\p{Lu}$/u.test(last.text)) return null;
+  const i = kids.findIndex((x) => x.pieces?.includes(last));
+  const k = kids[i].pieces.indexOf(last) + 1;
+  const { pieces } = kids[i];
+  return { head: [...kids.slice(0, i), leaf(pieces.slice(0, k))], rest: [...(k < pieces.length ? [leaf(pieces.slice(k))] : []), ...kids.slice(i + 1)] };
+}
+
+/** The larger words a paragraph ends with when they are those of the title: { head, rest } (kids), or null. */
+function splitBefore({ kids }, want) {
+  const text = kids.flatMap((x) => (x.pieces ? x.pieces.filter(isText) : []));
+  const last = text.findLastIndex((p) => p.size < 0.9 * sizeAt(text.at(-1)));
+  if (last < 0 || letters(wordsOf(text.slice(last + 1))) !== want) return null;
+  const i = kids.findIndex((x) => x.pieces?.includes(text[last]));
+  const k = kids[i].pieces.indexOf(text[last]) + 1;
+  const { pieces } = kids[i];
+  return { head: [...kids.slice(0, i), leaf(pieces.slice(0, k))], rest: [...(k < pieces.length ? [leaf(pieces.slice(k))] : []), ...kids.slice(i + 1)] };
+}
+
+const ABSTRACT = /^(abstract|zusammenfassung|kurzfassung|résumé|resumen|resumo|sommario|riassunto|аннотация|анотація|摘要|概要)[.:]?$/i;
+
+/** The letters of a paragraph without the marks of notes in it. */
+const lettersOf = (x) => letters(textWithoutNotes(x));
+
+/** The paragraphs whose words are together those of a title. */
+function titleByWords(doc, front, titles, maketitle) {
+  const isMade = (x) => { const p = firstText(x); return !!maketitle && !!p && p.file === maketitle.file && p.line >= maketitle.line && p.line < maketitle.line + 4; };
+  const sizeOf = (i, j) => textPieces({ kids: front.slice(i, j) }).reduce((most, p) => Math.max(most, p.size), 0);
+  const byLength = [...titles].sort((a, b) => letters(plain(b)).length - letters(plain(a)).length);
+  for (const tex of byLength) {
+    const want = letters(wordsIn(tex));
+    if (want.length < 4) continue;
+    // a title may stand on sheets in front as well: the largest is it, of several the last, but no abstract comes before it
+    let best = null;
+    for (let i = 0; i < front.length; i++) {
+      const after = front[i].role === 'P' && lettersOf(front[i]) !== want && splitBefore(front[i], want);
+      // the author's name stands above in the same paragraph
+      if (after) { partFront(doc, front, i, after); continue; }
+      let have = '';
+      let j = i;
+      for (; j < front.length && j < i + 6 && have !== want; j++) {
+        const next = lettersOf(front[j]);
+        if (next && want.length > 8 && next.length > want.length && (have + next).startsWith(want) && front[j].role === 'P') {
+          // title and authors typed as one paragraph
+          const parts = splitBySize(front[j]);
+          if (parts && have + letters(parts.head.map(textOf).join('')) === want) { partFront(doc, front, j, parts); have = want; j++; }
+          break;
+        }
+        if (!next || !want.startsWith(have + next)) break;
+        have += next;
+      }
+      if (have.length <= 0.8 * want.length && !(have.length > 20 && have.length > 0.6 * want.length)) continue;
+      const size = sizeOf(i, j);
+      // the same words set by hand further on are the title of a supplement
+      if (best && isMade(front[best.i]) && firstText(front[i])?.place !== firstText(front[best.i]).place) continue;
+      if (!best || (have === want && size >= best.size && (size > best.size || !front.slice(best.j, i).some((x) => ABSTRACT.test(textOf(x)))))) best = { i, j, size };
+    }
+    if (best) return { element: makeTitle(doc, front, best.i, best.j), tex };
+  }
+  return null;
+}
+
+const UNREADABLE = /\$[^$]*\$|\\(?!texttt|textbf|textit|emph|bf|it|Large|LARGE|large|huge|Huge|vspace|thanks|\\|[&%#_])[A-Za-z]+|\\\\/;
+
+/** The same for titles with formulas or commands: the readable parts between them, in order. */
+function titleByFragments(doc, front, titles) {
+  for (const tex of titles) {
+    const fragments = utf8(unescape(tex)).split(UNREADABLE).map((s) => letters(plain(s))).filter((s) => s.length > 1);
+    const length = fragments.join('').length;
+    if (length < 8) continue;
+    for (let i = 0; i < front.length; i++) {
+      let have = '';
+      for (let j = i; j < Math.min(front.length, i + 5); j++) {
+        have += letters(textOf(front[j]));
+        if (length < 0.5 * have.length) break;
+        let from = 0;
+        const all = fragments.every((f) => { const k = have.indexOf(f, from); from = k + f.length; return k >= 0; });
+        if (!all) continue;
+        const first = letters(textOf(front[i]));
+        if (first && !fragments.some((f) => first.includes(f))) break;
+        return { element: makeTitle(doc, front, i, j + 1), tex };
+      }
+    }
+  }
+  return null;
+}
+
+/** The size most of the text has. */
+function usualSize(doc) {
+  const sizes = doc.flatMap((x) => textPieces(x).map((p) => p.size)).sort((a, b) => a - b);
+  return sizes[sizes.length >> 1] || 0;
+}
+
+/** The largest text of the first page, when it is clearly larger than the rest. */
+function titleBySize(doc, front, firstStream, isBold, isSheet) {
+  const isFirst = (x) => firstText(x)?.stream === firstStream && !x.heading && !CONTENTS.test(textOf(x).trim());
+  const top = Math.max(0, maxOf(front.filter(isFirst).map((x) => sizeAt(firstText(x)))));
+  const mixed = top <= 1.15 * usualSize(doc) ? -1 : front.findIndex((x) => isFirst(x) && x.role === 'P' && sizeAt(firstText(x)) > 0.98 * top);
+  const parts = mixed >= 0 && splitBySize(front[mixed]);
+  if (parts && letters(parts.head.map(textOf).join('')).length > 5) partFront(doc, front, mixed, parts);
+  const onFirst = front.filter(isFirst);
+  // the words of a note at the title are smaller, and more than its own
+  const size = (whole) => {
+    const x = withoutNotes(whole);
+    const all = textPieces(x).map((p) => p.size).sort((a, b) => a - b);
+    // small capitals made of smaller ones are as large as the first letter
+    return (isSheet && !/\p{Ll}/u.test(textOf(x)) ? all.at(-1) : all[all.length >> 1]) || 0;
+  };
+  const sizes = onFirst.map(size);
+  const largest = Math.max(0, maxOf(sizes));
+  const from = sizes.findIndex((s) => s > 0.98 * largest);
+  let to = from + 1;
+  while (to < onFirst.length && sizes[to] > 0.98 * largest) to++;
+  // each line of the title may be a paragraph
+  const others = sizes.filter((s, i) => (isSheet ? s <= 0.98 * largest : i <= from || i >= to)).sort((a, b) => a - b);
+  const common = Math.max(others[others.length >> 1] || 0, usualSize(doc));
+  // a little larger is enough for bold words the first page begins with
+  const least = from === 0 && isBold(onFirst[0]) ? 1.03 : 1.15;
+  if (from < 0 || largest <= least * common || textOf(onFirst[from]).length <= 5) return null;
+  // names below a larger heading, a chapter in a collection say, are no title
+  if (front.slice(0, front.indexOf(onFirst[from])).some((x) => x.heading && firstText(x)?.stream === firstStream && size(x) > largest)) return null;
+  return { element: makeTitle(doc, onFirst, from, to), tex: '' };
+}
+
+/** The title the author gave the PDF, by hyperref say; '' without one. */
+function titleOfFile(pdf) {
+  const title = pdf.get(pdf.get(pdf.trailer.get('Info'))?.get?.('Title'));
+  return title instanceof Str ? textOfString(title).replace(/\s+/g, ' ').trim() : '';
+}
+
+/** What kind of work a paper is, which some type as its title. */
+const KIND_OF_WORK = /^(a )?((ph\W?d|doctoral|master\W?s?|bachelor\W?s?|m\W?sc|b\W?sc|diploma|habilitation)\W? )?(thesis|dissertation|technical report)$/i;
+/** Whether the first page has larger words than those typed as the title. */
+function isOutshone(tex, front, firstStream) {
+  const words = letters(wordsIn(tex));
+  const sizes = (isIt) => maxOf(front.filter((x) => firstText(x)?.stream === firstStream && (lettersOf(x) === words) === isIt && lettersOf(x).length > 5).map((x) => sizeAt(firstText(x))));
+  return KIND_OF_WORK.test(wordsIn(tex).trim()) && sizes(false) > 1.15 * sizes(true);
+}
+
+/** The first 60 characters; 𝑥 is one of them, though two in a string. */
+const shortened = (text) => { const all = [...text]; return all.length > 60 ? `${all.slice(0, 60).join('')} …` : text; };
+/** Whether most words of a \\title are those of an element, whatever its commands set between them. */
+function isTyped(titles, x) {
+  const own = new Set(textOf(x).toLowerCase().match(/\p{L}{3,}/gu) || []);
+  return titles.some((tex) => { const words = tex.toLowerCase().match(/(?<![\\\p{L}])\p{L}{3,}/gu) || []; return words.length > 2 && words.filter((w) => own.has(w)).length > 0.7 * words.length; });
+}
+
+/** { element, text, from }: `from` says how it was found: source, page, or none. `given`: the title in the file itself. */
+function findTitle(doc, builder, firstStream, given) {
+  const typed = [...builder.titles, ...builder.source.titles()].map((tex) => builder.source.expand(tex));
+  const front = [];
+  for (const x of doc) {
+    if (x.pieces || (x.role === 'H' && !x.heading.args)) continue;
+    if (x.role === 'H' && front.length > 60) break;
+    front.push(x);
+    if (front.length > 80) break;
+  }
+  const titles = typed.filter((tex) => !isOutshone(tex, front, firstStream));
+  const named = front.findIndex((x) => x.isTitle);
+  const found = (named >= 0 && { element: makeTitle(doc, front, named, named + 1), tex: titles[0] || '' })
+    || titleByWords(doc, front, titles, builder.maketitle) || titleByFragments(doc, front, titles)
+    || (given.length > 5 && titleByWords(doc, front, [given.replace(/[\\{}$%#&_^~]/g, ' ')]));
+  const hit = found || titleBySize(doc, front, firstStream, (x) => textPieces(x).every((p) => /b[xh]?\d|bold|(?:^|\D)\d?b\d?[a-z]?$/i.test(builder.record.fonts[p.font] || '')), typed.length > titles.length);
+  if (hit && !found && !isTyped(titles, hit.element)) {
+    const [name, why] = [textWithoutNotes(hit.element).replace(/\s+/g, ' ').trim(), typed.length > titles.length ? 'The \\title says only what kind of work this is' : titles.length ? 'The \\title was not found on the first page' : 'The source has no \\title'];
+    builder.notes.push({ kind: 'title', text: `${why}, so the PDF is named after the largest text there: "${shortened(name)}"`, element: hit.element });
+  }
+  let text = wordsIn(hit?.tex || (found || !hit ? titles[0] || '' : '')) || (hit ? '' : given);
+  // \title{short}{long}: the page has the long one
+  const onPage = hit && textWithoutNotes(hit.element).replace(/\s+/g, ' ').trim();
+  if (text && onPage && letters(onPage).startsWith(letters(text)) && letters(onPage).length > letters(text).length + 3) text = onPage;
+  if (!text || /[\\$]/.test(text)) text = hit ? textWithoutNotes(hit.element).replace(/\s+/g, ' ').trim() : text.replace(/\\[A-Za-z]+|\$/g, '').trim();
+  if (!hit) {
+    const heading = !text && find(doc, (x) => x.role === 'H');
+    if (heading) text = textOf(heading).replace(/\s+/g, ' ');
+    builder.notes.push({ kind: 'title', text: `The title was not recognised on the first page${heading ? `, so the PDF is named after its first heading: "${shortened(text)}"` : ''}` });
+  }
+  return { element: hit?.element || null, text, from: found ? 'source' : hit ? 'page' : 'none' };
+}
+
+/** Puts the title first, with what \maketitle made beside it: some classes make it in a box after the abstract. */
+function titleFirst(doc, title, maketitle, pages) {
+  const from = doc.indexOf(title);
+  // TeX may have read on behind \maketitle, but no further than for the title
+  const by = firstText(title);
+  const reached = maketitle && by && by.file === maketitle.file && by.line >= maketitle.line && by.line < maketitle.line + 4 ? by.place : maketitle?.place;
+  const byMaketitle = (x) => { const p = firstText(x); return !!p && !!maketitle && p.file === maketitle.file && Math.abs(p.place - reached) < 4; };
+  let to = from + 1;
+  if (byMaketitle(title)) while (to < doc.length && doc[to].role !== 'H' && !CONTENTS.test(textOf(doc[to])) && (doc[to].role === 'Note' || byMaketitle(doc[to]))) to++;
+  if (from <= 0) return;
+  // sheets in front of the title's page stay there, but no heading may come before the title
+  const pageOf = (x) => pages.indexOf(piecesOf(x).find((p) => p.stream?.page)?.stream.page);
+  const own = pageOf(title);
+  const head = doc.splice(0, to);
+  const isSheet = (x, i) => i < from && pageOf(x) >= 0 && pageOf(x) < own;
+  const sheets = head.filter(isSheet);
+  each(sheets, (x) => { if (x.role === 'H') { x.role = 'P'; delete x.heading; } });
+  // what \maketitle sets above the title, the kind of the thesis say, is not parted from what it sets below
+  const isAbove = (x, i) => i < from && !isSheet(x, i) && x.role === 'P' && byMaketitle(title) && byMaketitle(x);
+  // an abstract typed before \maketitle stands above what this sets below it: keywords, dates
+  const behind = head.slice(from + 1);
+  const typed = head.filter((x, i) => i < from && !isSheet(x, i) && !isAbove(x, i));
+  const [last] = typed.filter((x) => firstText(x)?.stream?.page).slice(-1).map((x) => textPieces(x).at(-1));
+  const at = last ? behind.findIndex((x) => { const p = x.role === 'P' && !x.kids.some((k) => k.role === 'Note') && firstText(x); return p && p.stream === last.stream && p.py < last.py && p.px < last.px2; }) : -1;
+  replace(behind, at < 0 ? behind.length : at, 0, typed);
+  replace(doc, 0, 0, [...sheets, title, ...head.filter(isAbove), ...behind]);
+}
+
+// ---- order and levels
+
+const UNNUMBERED = new RegExp(`^(?:\\d+\\.?\\s)?(${[
+  '(?:graphical )?abstract|highlights|supplement(?:ary|al) materials?|summary|keywords|references|bibliography|acknowledge?ments?|appendix|appendices',
+  'anhänge|zusammenfassung|kurzfassung|schlüsselwörter|literatur(verzeichnis)?|danksagung',
+  'annexes?|résumé|mots[- ]clés|références|bibliographie|remerciements',
+  'apéndices?|resumen|palabras clave|referencias|bibliografía|agradecimientos',
+  'apêndices?|resumo|palavras[- ]chave|referências( bibliográficas)?|agradecimentos',
+  'appendici|riassunto|sommario|parole chiave|riferimenti bibliografici|bibliografia|ringraziamenti',
+  'аннотация|анотація|реферат|ключевые слова|ключові слова|литература|список литературы|література|список літератури|благодарности|подяки?',
+  'streszczenie|słowa kluczowe|literatura|podziękowania|samenvatting|dankwoord',
+  '摘要|关键词|參考文獻|参考文献|致谢|謝辞|概要',
+].join('|')})\\s?[.:—]?$`, 'i');
+
+const CHAPTER_CONTENTS = /\.[mpsl](tc|lf|lt)\d*$/;
+const CONTENTS = /^((table of )?contents|inhalt|inhaltsverzeichnis|table des matières|sommaire|índice|indice|sumário|содержание|оглавление|зміст|目录|目次)$/i;
+
+/** Whether a paragraph was read from the .toc or its like, also those of one chapter by minitoc and titletoc. */
+const inContents = (x, source) => {
+  if (x.role !== 'P') return false;
+  const [, extension] = /\.([a-z]+\d*)$/.exec(source.files[firstText(x)?.file] || '') || [];
+  return /^(toc|lo[a-z]|tdo|[mpsl](tc|lf|lt)\d*)$/.test(extension) || source.listFiles().has(extension);
+};
+
+const LINE_END = String.raw`\\(?:(?:newline|linebreak|break)(?![A-Za-z])|\\\*?(?:\s*\[[^\]]*\])?)`;
+/** Two ends of a line by hand with nothing between them. */
+const EMPTY_LINE = new RegExp(`${LINE_END}\\s*(?:~|\\{\\}|\\\\(?:null|leavevmode)(?![A-Za-z])|\\\\mbox\\s*\\{\\s*\\})?\\s*${LINE_END}`);
+
+/**
+ * Parts paragraphs where the author leaves a line empty by hand, with
+ * \newline \newline: on the page they are two, and nobody finds their way in
+ * a prompt of two pages that is one.
+ */
+function partAtEmptyLines(list, source, at) {
+  // \\ also ends the rows of a small table in a line
+  const tableOf = (p) => { let n = at[p.moment]; while (n && n.kind !== 'A') n = n.up; return n; };
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i];
+    if (x.pieces || ['Table', 'Caption', 'Formula', 'TOC', 'Code'].includes(x.role)) continue;
+    if (x.role !== 'P') { partAtEmptyLines(x.kids, source, at); continue; }
+    const text = textPieces(x);
+    const steps = text.flatMap((p, n) => (n && p.newline && p.stream === text[n - 1].stream && text[n - 1].y - p.y > 0.8 * p.size ? [text[n - 1].y - p.y] : []));
+    const line = Math.min(minOf(steps), 1.4 * (text[0]?.size || 0));
+    const isParted = (last, p) => {
+      if (!last || !p?.newline || last.file !== p.file || !(p.line >= last.line) || tableOf(p) || tableOf(last)) return false;
+      if (last.stream === p.stream && last.y > p.y && last.y - p.y < 1.6 * line) return false;
+      const lines = source.lines(p.file);
+      if (!lines[p.line]) return false;
+      const [from, to] = [last, p].map((y) => y.place - placeOf(y.line, 0));
+      return EMPTY_LINE.test(p.line === last.line ? lines[p.line].slice(from, to) : [lines[last.line].slice(from), ...lines.slice(last.line + 1, p.line), lines[p.line].slice(0, to)].map(withoutComment).join('\n'));
+    };
+    let last = null;
+    parting: for (const [n, k] of x.kids.entries()) {
+      for (const p of k.pieces ? k.pieces.filter(isText) : [firstText(k)]) {
+        if (isParted(last, p)) {
+          const at = k.pieces ? k.pieces.indexOf(p) : 0;
+          const rest = [...(at ? [leaf(k.pieces.slice(at))] : [k]), ...x.kids.slice(n + 1)];
+          x.kids = [...x.kids.slice(0, n), ...(at ? [leaf(k.pieces.slice(0, at))] : [])];
+          list.splice(i + 1, 0, { ...x, kids: rest });
+          break parting;
+        }
+        last = p || last;
+      }
+      if (!k.pieces) last = lastText([k]) || last;
+    }
+  }
+}
+
+/** Lines that are headings by their word, set by hand, also when the text goes on in the next line. */
+function nameHeadings(doc, source, topLevel) {
+  for (let i = 0; i < doc.length; i++) {
+    const x = doc[i];
+    // right under a chapter it is a part of that chapter: the abstract of a paper in a thesis
+    const above = doc.slice(Math.max(0, i - 3), i).findLast((y) => y.role === 'H');
+    const level = topLevel === 1 && above?.heading.level === 1 && firstText(x)?.size < 0.7 * firstText(above)?.size ? 2 : topLevel;
+    if (x.role !== 'P' || inContents(x, source)) continue;
+    const text = textPieces(x);
+    const line = text.findIndex((p, k) => k > 0 && p.newline);
+    if (line > 0 && line < 30 && !x.isTitle && x.kids[0].pieces?.includes(text[line]) && UNNUMBERED.test(wordsOf(text.slice(0, line)).normalize('NFC'))) {
+      const { pieces } = x.kids[0];
+      const k = pieces.indexOf(text[line]);
+      doc.splice(i, 0, block('H', [leaf(pieces.slice(0, k))], { heading: { level } }));
+      x.kids[0] = leaf(pieces.slice(k));
+      i++;
+    } else if (UNNUMBERED.test(textOf(x).normalize('NFC'))) Object.assign(x, { role: 'H', heading: { level } });
+  }
+}
+
+/** Lines read from the .toc and its like become a table of contents. */
+function findContents(doc, source, level) {
+  const out = [];
+  let contents = null;
+  let page = null;
+  for (const [i, x] of doc.entries()) {
+    if (!inContents(x, source)) { contents = null; out.push(x); continue; }
+    // the square in the colour of a note, in the list of todonotes, is a letter nobody sees
+    if (/\.tdo$/.test(source.files[firstText(x).file] || '')) {
+      const [square, next] = textPieces(x);
+      if (square.text === 'o' && next?.space && next.x - square.x2 > 0.5 * square.size) {
+        square.running = true;
+        for (const k of x.kids) if (k.pieces) k.pieces = k.pieces.filter((p) => p !== square);
+      }
+    }
+    // some classes set the page's number first, at the end of the line
+    const next = inContents(doc[i + 1] || {}, source) && firstText(doc[i + 1]);
+    const p = firstText(x);
+    if (next && !page && textOf(x).length < 7 && next.stream === p.stream && Math.abs(next.y - p.y) < 0.3 * p.size && next.x < p.x) { page = x; continue; }
+    if (page) { append(x.kids, page.kids); page = null; }
+    if (!contents) {
+      const above = out.at(-1);
+      if (above?.role === 'P' && !above.isTitle && ((textOf(above).length < 60 && firstText(above)?.size > 1.1 * firstText(x).size) || CONTENTS.test(textOf(above).normalize('NFC')))) {
+        const ofChapter = CHAPTER_CONTENTS.test(source.files[p.file]) && out.findLast((y) => y.role === 'H');
+        Object.assign(above, { role: 'H', heading: { level: ofChapter ? ofChapter.heading.level + 1 : level } });
+      }
+      out.push(contents = block('TOC', []));
+    }
+    contents.kids.push(block('TOCI', [block('P', x.kids)]));
+  }
+  return out;
+}
+
+/** Whether a sentence of one paragraph ends in the other. */
+function endsIn(x, y) {
+  const [first] = y.kids;
+  return /[\p{L},;:]$/u.test(textOf(x).trim()) && (!!(first?.role === 'Formula' && first.display) || /^\p{Ll}/u.test(textOf(y).trim()));
+}
+
+/** Whether nothing but environments stands between two characters of one file, and no empty line around these. */
+function goesOnInSource(a, b, source) {
+  if (!a?.line || a.file !== b?.file || b.line < a.line) return false;
+  const lines = source.lines(a.file);
+  // a comment takes the end of its line with it: one with nothing else is not empty
+  const text = [lines[a.line].slice(a.place - placeOf(a.line, 0)), ...lines.slice(a.line + 1, b.line), ...(b.line > a.line ? [lines[b.line]] : [])].map((l) => { const s = withoutComment(l); return s === l ? `${s}\n` : s; }).join('');
+  const rest = text.replace(/\s?\\begin\s*\{([A-Za-z]+\*?)\}[^]*?\\end\s*\{\1\}[ \t]*\n?/g, ' ');
+  return rest !== text && !/\n\s*\n|\\par(?![A-Za-z])/.test(rest);
+}
+
+/** A display that ends the paragraph it is typed into, as those of breqn do, stands within the sentence for its author. */
+function joinDisplays(doc, source) {
+  const isShown = (x) => x?.role === 'P' && x.kids.length === 1 && x.kids[0].isApart;
+  each(doc, (x, siblings) => {
+    if (!isShown(x)) return;
+    const i = siblings.indexOf(x);
+    const isNext = (a, b) => a?.role === 'P' && b?.role === 'P' && lastText([a])?.file === firstText(b)?.file && !source.hasEmptyLine(lastText([a]), firstText(b));
+    if (isNext(x, siblings[i + 1]) && !isShown(siblings[i + 1])) append(x.kids, siblings.splice(i + 1, 1)[0].kids);
+    if (i && isNext(siblings[i - 1], x)) append(siblings[i - 1].kids, siblings.splice(i, 1)[0].kids);
+  });
+}
+
+/** The parts of a table of supertabular that TeX has set in a paragraph which goes on behind the environment. */
+function joinPaged(doc, paged = []) {
+  for (const { node, float, table } of paged) {
+    const parts = [];
+    each(doc, (x, siblings) => { const p = x.role === 'Table' && firstText(x); if (p && p.moment > node.from && p.moment < node.to) parts.push({ x, siblings }); });
+    if (!parts.length || (table && parts[0].x !== table)) continue;
+    joinPages(parts.map(({ x }) => x));
+    const sect = !table && find(doc, (x) => x.role === 'Sect' && x.float === float);
+    if (sect) { parts[0].siblings.splice(parts[0].siblings.indexOf(parts[0].x), 1); sect.kids.push(parts[0].x); }
+    for (const { x, siblings } of parts.slice(1)) siblings.splice(siblings.indexOf(x), 1);
+  }
+}
+
+/** The sign fvextra sets where it breaks a word of code at the end of a line is none of the word's. */
+function dropBreakSigns(doc) {
+  each(doc, (x) => {
+    for (let i = x.kids.length - 2; i > 0; i--) {
+      const k = x.kids[i];
+      if (k.role !== 'Formula' || textOf(k) !== '⌋') continue;
+      const [before, next] = [lastText([x.kids[i - 1]]), firstText(x.kids[i + 1])];
+      if (!before || !next?.newline || next.file !== before.file || next.line !== before.line || before.font !== next.font) continue;
+      for (const p of piecesOf(k)) p.running = true;
+      next.space = false;
+      before.breaks = true; // as in joinAddresses
+      x.kids.splice(i, 1);
+    }
+  });
+}
+
+/** stackengine sets the lines of a \\Longstack and its like from below, all read at once: they are read from above. */
+function orderStacks(doc, source) {
+  if (!source.uses('stackengine')) return;
+  const isNamed = (name) => !!name && /(Short|Long|Center)stack(?![A-Za-z])/.test(`${name} ${source.bodyOf(name)}`);
+  const linesOf = (pieces) => {
+    const lines = [];
+    for (const p of pieces) if (lines.length && Math.abs(lines.at(-1)[0].y - p.y) < 0.3 * p.size) lines.at(-1).push(p); else lines.push([p]);
+    return lines;
+  };
+  const isStack = (p) => {
+    const text = source.before({ file: p.file, line: p.line, column: p.place - placeOf(p.line, 0) + 1 }, 300);
+    // TeX may have looked at the sign behind the argument
+    const [, name] = /\\([A-Za-z]+)\s*(?:\[[^\]]*\]\s*)*(?:\{(?:[^{}]|\{[^{}]*\})*\}\s*)+[^{}\\]?$/.exec(text) || [];
+    return isNamed(name);
+  };
+  /** The letters of the stacks typed up to a line, where only the line is known: the piece `from` begins the lines of one of them, which end before the piece returned; else 0. */
+  const endOfTyped = (text, from) => {
+    const { file, line, place } = text[from];
+    if (file === undefined || place !== placeOf(line, 0) || !letters(text[from].text)) return 0;
+    const typed = source.lines(file).slice(Math.max(0, line - 2), line + 1).join('\n');
+    for (const [, name, words] of typed.matchAll(/\\([A-Za-z]+)\s*(?:\[[^\]]*\]\s*)*\{((?:[^{}]|\{[^{}]*\})*)\}/g)) {
+      const whole = letters(plain(utf8(words)));
+      if (!whole || !isNamed(name)) continue;
+      let to = from;
+      for (let n = 0; to < text.length && n < whole.length; to++) n += letters(text[to].text).length;
+      if (letters(wordsOf(linesOf(text.slice(from, to)).reverse().flat())) === whole) return to;
+    }
+    return 0;
+  };
+  /** The leaf as leaves in the order they are read in; each line is marked by itself. */
+  const inOrder = (k) => {
+    const out = [];
+    const text = k.pieces.filter((p) => isText(p) && p.text && p.y !== undefined);
+    let done = 0;
+    for (let from = 0; from < text.length; from++) {
+      let to = from + 1;
+      const typed = endOfTyped(text, from);
+      if (typed) to = typed;
+      else while (to < text.length && text[to].place === text[from].place && text[to].file === text[from].file) to++;
+      const lines = linesOf(text.slice(from, to));
+      const rises = lines.length > 1 && lines.every((l, i) => { const up = i ? l[0].y - lines[i - 1][0].y : l[0].size; return up > 0.6 * l[0].size && up < 3 * l[0].size; });
+      if (rises && (typed || isStack(text[from]))) {
+        const { space } = text[from];
+        const starts = lines.map((l) => k.pieces.indexOf(l[0]));
+        const end = k.pieces.indexOf(text[to - 1]) + 1;
+        if (starts[0] > done) out.push(leaf(k.pieces.slice(done, starts[0])));
+        const parts = starts.map((at, i) => k.pieces.slice(at, starts[i + 1] ?? end)).reverse();
+        parts.forEach((part, i) => { part[0].space = i ? true : space; out.push(leaf(part)); });
+        done = end;
+      } else if (text[from].place === placeOf(text[from].line, 0)) continue;
+      from = to - 1;
+    }
+    if (!out.length) return [k];
+    if (done < k.pieces.length) out.push(leaf(k.pieces.slice(done)));
+    return out;
+  };
+  each(doc, (x) => {
+    if (x.role === 'Formula' || !x.kids.some((k) => k.pieces)) return;
+    const joined = [];
+    for (const k of x.kids) if (k.pieces && joined.at(-1)?.pieces) joined.push(leaf([...joined.pop().pieces, ...k.pieces])); else joined.push(k);
+    const ordered = joined.flatMap((k) => (k.pieces ? inOrder(k) : [k]));
+    if (ordered.length !== joined.length) x.kids = ordered;
+  });
+}
+
+/** Joins the paragraphs a float was typed into; the float follows. It also follows the sentence it stands in when empty lines part that. */
+function freeFloats(doc, at, source) {
+  const paragraphOf = (p) => { let n = p && at[p.moment]; while (n && n.kind !== 'P') n = n.up; return n; };
+  for (let i = 0; i < doc.length; i++) {
+    const x = doc[i];
+    if (x.role !== 'P') continue;
+    let j = i + 1;
+    while (doc[j]?.float) j++;
+    const y = doc[j];
+    if (j === i + 1 || y?.role !== 'P') continue;
+    const inside = paragraphOf(lastText([x]));
+    if (!inside || inside !== paragraphOf(firstText(y))) {
+      if (endsIn(x, y)) {
+        doc.splice(j, 1);
+        // wrapfig ends the paragraph it is typed into; only an empty line does so for the author
+        if (goesOnInSource(lastText([x]), firstText(y), source)) { append(x.kids, y.kids); i--; } else doc.splice(i + 1, 0, y);
+      }
+      continue;
+    }
+    append(x.kids, y.kids);
+    doc.splice(j, 1);
+    i--;
+  }
+}
+
+/** Takes the dots between a word and its page number out of the text: TeX sets one again and again to fill the line. */
+function dropDots(doc) {
+  each(doc, (x) => {
+    for (const k of x.kids) {
+      if (!k.pieces || x.role === 'Formula') continue;
+      const drop = new Set();
+      let run = [];
+      const end = () => { if (run.length > 3) for (const p of run) { drop.add(p); p.running = true; } run = []; };
+      for (const p of k.pieces) {
+        if (!isText(p)) continue;
+        const [last] = run.slice(-1);
+        const again = p.text === '.' && (!last || (p.moment === last.moment && p.place === last.place && Math.abs(p.y - last.y) < 1 && p.x - last.x2 > 0.05 * p.size));
+        if (!again) end();
+        if (p.text === '.') run.push(p);
+      }
+      end();
+      if (drop.size) k.pieces = k.pieces.filter((p) => !drop.has(p));
+    }
+  });
+}
+
+/** Heading levels without gaps, below the title. */
+function setLevels(doc, title) {
+  const open = [];
+  const depths = new Map();
+  each(doc, (x) => {
+    if (x.role !== 'H') return;
+    while (open.length && open[open.length - 1] >= x.heading.level) open.pop();
+    open.push(x.heading.level);
+    depths.set(x, open.length);
+  });
+  // there are six levels: a book with parts needs the title's own for them
+  const base = title && Math.max(0, maxOf(depths.values())) < 6 ? 1 : 0;
+  for (const [x, depth] of depths) x.role = `H${Math.min(6, base + depth)}`;
+  if (title) title.role = 'H1';
+}
+
+// ---- listings from files
+
+const INPUT_CODE = /\\(lstinputlisting|verbatiminput|inputminted)\*?\s*(\[(?:[^[\]{}]|\{(?:[^{}]|\{[^{}]*\})*\}|\[[^\]]*\])*\])?\s*(?:\{([^{}]*)\})?\s*(?:\{([^{}]*)\})?/g;
+/** What tcolorbox writes a listing to before it reads it. */
+const WRITTEN_CODE = /\.(listing|highlight\.minted|pygtex)$/;
+
+/** The lines of a file set as code, by \lstinputlisting or in a box of tcolorbox: Code, and the caption among the options a Caption. */
+function markCodeFiles(doc, { source, record, titleIn }) {
+  const names = new Set();
+  const titles = [];
+  for (const file of source.own()) {
+    source.lines(file).forEach((line, n) => {
+      if (!line.includes('input')) return;
+      if (line.includes('\\tcb')) for (const [, name] of withoutComment(line).matchAll(/listing file\s*=\s*\{?([^,{}\]]+)/g)) names.add(name.trim().replace(/^\.\//, ''));
+      for (const [, call, options, first, second] of withoutComment(line).matchAll(INPUT_CODE)) {
+        names.add(((call === 'inputminted' ? second : first) || '').trim().replace(/^\.\//, ''));
+        const title = source.lettersOf(option((options || '').slice(1, -1), 'caption') || '');
+        if (title) titles.push({ file, line: n, title });
+      }
+    });
+  }
+  const isCode = (p) => source.namesOf(p.file).some((name) => WRITTEN_CODE.test(name) || names.has(name));
+  // tcblisting shows what it has written, and also reads it as text: there each letter has a place of its own
+  const isListed = (text) => {
+    const pairs = text.slice(1).map((p, i) => [text[i], p]).filter(([, p]) => !p.space);
+    return !pairs.length || 2 * pairs.filter(([a, b]) => a.place === b.place).length > pairs.length;
+  };
+  // LuaTeX tells only their lines: the code has the letters of the source, and what it prints stands beside it
+  const typed = new Set(record.engine === 'pdftex' ? [] : source.own().flatMap((file) => source.lines(file)).map((l) => l.replace(/\s/g, '')).filter(Boolean));
+  const isTyped = (text) => {
+    const lines = new Map();
+    for (const p of text) lines.set(p.place, (lines.get(p.place) || '') + p.text);
+    return [...lines.values()].some((l) => typed.has(l.replace(/\s/g, '')));
+  };
+  const isPrinted = (x, text, siblings) => {
+    if (record.engine === 'pdftex' || !text.every((p) => WRITTEN_CODE.test(source.files[p.file] || '')) || isTyped(text)) return false;
+    const at = siblings.indexOf(x);
+    return [-1, 1].some((d) => {
+      for (let n = at + d; siblings[n]; n += d) {
+        const other = textPieces(siblings[n]).filter((p) => p.text);
+        if (!other.length || !other.every((p) => p.file === text[0].file)) return false;
+        if (other.some((p) => p.place === text[0].place) && isTyped(other)) return true;
+      }
+      return false;
+    });
+  };
+  // \verbatiminput reads its file by itself: its letters have the place of the call
+  const calls = new Map();
+  const isRead = (text) => {
+    const [first] = text;
+    // fancyvrb's BVerbatim sets its box when it has ended
+    if (text.every((p) => MONOSPACED.test(record.fonts[p.font])) && source.isInBox(first)) return true;
+    if (!text.every((p) => p.place === first.place && p.file === first.file && MONOSPACED.test(record.fonts[p.font]))) return false;
+    const key = `${first.file} ${first.place}`;
+    if (!calls.has(key)) calls.set(key, source.endsWithFile(first));
+    return calls.get(key);
+  };
+  each(doc, (x, siblings) => {
+    const isCell = (x.role === 'TD' || x.role === 'TH') && x.kids.every((y) => y.pieces);
+    if ((x.role !== 'P' && !isCell) || x.isLabel || find(x.kids, (y) => y.role === 'Code')) return;
+    const text = textPieces(x).filter((p) => p.text);
+    if (!text.length) return;
+    if ((text.every(isCode) && isListed(text) && !isPrinted(x, text, siblings)) || isRead(text)) {
+      if (isCell) { x.kids = [element('P', [element('Code', x.kids)])]; return; }
+      Object.assign(x, { kids: [element('Code', x.kids)], listing: `${text[0].file}` });
+      return;
+    }
+    const known = titles.find((t) => !t.used && t.file === text[0].file && Math.abs(t.line - text[0].line) < 2);
+    const caption = known && titleIn(x, known.title);
+    if (!caption) return;
+    known.used = true;
+    siblings.splice(siblings.indexOf(x), textPieces(x).length ? 0 : 1, caption);
+  });
+  // from the author's own command around \lstinputlisting
+  each(doc, (x, siblings) => {
+    if (x.role !== 'P' || x.listing || !/^listing\s*[\d.]+\s*[:.]/i.test(textOf(x))) return;
+    const i = siblings.indexOf(x);
+    if ([siblings[i - 1], siblings[i + 1]].some((y) => typeof y?.listing === 'string')) Object.assign(x, { role: 'Caption', caption: firstText(x).moment });
+  });
+}
+
+// ---- figures
+
+/** More characters than this inside a drawing that are not its own: it is the frame around them. Fewer do for a package's drawing. */
+const FRAMED = 20;
+const FRAMED_BY_PACKAGE = 0;
+/** A line across the column: at most this high, and longer than this. */
+const THIN = 3;
+const ACROSS = 80;
+
+/** Gives a drawing that was laid over a picture, as an arrow by a command of the author's, to that picture's figure. */
+function joinOverlays(doc, builder) {
+  const figures = [];
+  each(doc, (x, siblings) => { if (x.role === 'Figure') figures.push({ x, siblings, pieces: piecesOf(x) }); });
+  for (const { x, pieces } of figures) if (isMostlyPicture(pieces)) x.labels = labelsOfDrawing(pieces, builder);
+  const pictures = figures.flatMap(({ x, pieces }) => pieces.filter((p) => isImage(p) && p.box && p.stream?.page).map((p) => ({ x, box: p.box, page: p.stream.page })));
+  if (!pictures.length) return;
+  // letters put over a picture may be words of the figure for TeX: "(a)" there is the name of a part
+  each(doc, (sect) => {
+    if (sect.role !== 'Sect' || !sect.float) return;
+    each(sect.kids, (x, siblings) => { if (x.role === 'P' && LETTERS_ON.test(textOf(x)) && !/^\(?[\p{L}\d]{1,3}\)/u.test(textOf(x))) figures.push({ x, siblings, pieces: piecesOf(x) }); });
+  });
+  for (const { x, siblings, pieces } of figures) {
+    const isLetters = x.role === 'P';
+    // \begin{picture} with nothing but letters draws nothing
+    const boxes = pieces.map((p) => ({ p, box: p.box || (isText(p) && p.px !== undefined && [p.px, p.py, Math.max(p.px, p.px2), p.py + 0.7 * p.size]) })).filter((b) => b.box);
+    const page = boxes[0]?.p.stream?.page;
+    if (!page || x.described || (!isLetters && x.picture.kind !== 'drawing') || pieces.some(isImage)) continue;
+    const box = boxAround(boxes.map((b) => b.box));
+    const shared = (b, i) => Math.min(box[i + 2], b[i + 2]) - Math.max(box[i], b[i]);
+    const isOn = (b) => [0, 1].every((i) => shared(b, i) > 0.6 * (box[i + 2] - box[i]) || (box[i + 2] - box[i] < THIN && shared(b, i) >= 0));
+    const picture = pictures.find((p) => p.page === page && isOn(p.box));
+    if (!picture) continue;
+    (picture.x.labels ??= []).push(...(isLetters ? x.kids.flatMap((k) => (k.alt ? [k.alt] : labelsIn(piecesOf(k), builder))) : labelsIn(pieces, builder)));
+    picture.x.kids.push(leaf(pieces));
+    remove(siblings, x);
+    if (x.float) remove(x.float.figures, x);
+  }
+}
+
+/** Whether words are a label that can be told: braces drawn below or above others are none. */
+const isTold = (words) => /[^\s\p{P}]/u.test(words) && !/[⏜-⏡]/.test(words);
+
+/** The words in a picture, those that stand apart each on its own. By where TeX set them, which a turned box does not change. */
+const labelsIn = (pieces, builder) => labelled(pieces, builder).map((label) => wordsOfLabel(label, builder)).filter(isTold);
+
+/** The same as lists of pieces. */
+function labelled(pieces, builder) {
+  const labels = [];
+  let last = null;
+  // two formulas without a word between them are two labels, as at the marks of an axis
+  const areApart = (a, b) => { const [one, other] = [formulaOf(a, builder), formulaOf(b, builder)]; return !!one && !!other && one !== other; };
+  for (const p of pieces) {
+    if (!isText(p) || !p.text || p.x === undefined) continue;
+    const size = Math.max(p.size, last?.size || 0);
+    const goesOn = last && last.stream === p.stream && Math.abs(last.y - p.y) < 0.6 * size && p.x > last.x2 - 0.5 * size && p.x - last.x2 < 0.65 * size && !areApart(last, p);
+    if (goesOn) labels.at(-1).push(p);
+    else labels.push([p]);
+    last = p;
+  }
+  return labels;
+}
+
+/** The formula in a drawing that a piece belongs to, not one that is part of another; or null. */
+function formulaOf(p, builder) {
+  let found = null;
+  for (let n = builder.tree.at[p.moment]; n && n.kind !== 'V'; n = n.up) if (n.kind === 'M' && n.list) found = n;
+  return found;
+}
+
+/** The words of a label, its formulas as they are told in the text. */
+function wordsOfLabel(label, builder) {
+  const parts = [];
+  for (const p of label) {
+    const formula = formulaOf(p, builder);
+    if (parts.length && parts.at(-1).formula === formula) parts.at(-1).pieces.push(p);
+    else parts.push({ formula, pieces: [p] });
+  }
+  const texts = parts.map(({ pieces }) => textOf(leaf(pieces)).trim());
+  // ∼ typed by itself before 1.08 s, or between the ends of a range
+  const similar = (i) => {
+    if (!/^[∼~]$/.test(texts[i]) || !/^[\p{Sc}+−-]?[\d.]/u.test(texts[i + 1] || '')) return null;
+    return /[\d)]$/.test(texts[i - 1] || '') ? 'to' : 'about';
+  };
+  return parts.map(({ formula }, i) => (formula && (similar(i) || builder.sayList(formula.list))) || texts[i]).join(' ');
+}
+
+/** Whether a line of a drawing is one formula and no more; words set in one, as in the cells of tikz-cd, go on in the next line. */
+function isOneFormula(line, builder) {
+  const formula = formulaOf(line[0], builder);
+  return !!formula && line.every((p) => formulaOf(p, builder) === formula) && !/\p{L}{4}/u.test(textOf(leaf(line)));
+}
+
+/** More labels than this tell nothing without the drawing. */
+const MOST_LABELS = 20;
+
+/** The labels of a drawing as they stand on the page, if they are few; the lines of one are together. No numbers alone, as an axis has them. */
+function labelsOfDrawing(pieces, builder) {
+  const lines = labelled(pieces, builder);
+  if (!lines.length) return [];
+  // of each piece, how many strokes were drawn before it
+  const drawn = new Map();
+  let strokes = 0;
+  for (const p of pieces) { if (!isText(p) && p.box) strokes++; drawn.set(p, strokes); }
+  const labels = [];
+  for (const line of lines) {
+    const [first, end] = [line[0], line.at(-1)];
+    const above = labels.at(-1);
+    const drop = above ? above.y - first.py : 0;
+    // two entries of a legend have their marks between them
+    const areFormulas = above && [above.pieces.at(-1), line].every((x) => isOneFormula(x, builder)) && formulaOf(above.last, builder) !== formulaOf(first, builder);
+    const goesOn = above && !areFormulas && drop > 0.9 * first.size && drop < 1.4 * first.size && first.px < above.x2 && end.px2 > above.x && drawn.get(above.last) === drawn.get(first);
+    if (goesOn) { above.pieces.push(line); Object.assign(above, { last: end, y: first.py, x: Math.min(above.x, first.px), x2: Math.max(above.x2, end.px2) }); }
+    else labels.push({ pieces: [line], last: end, top: first.py, left: first.px, y: first.py, x: first.px, x2: end.px2, size: first.size });
+  }
+  const told = labels.filter((x) => x.pieces.flat().some((p) => /\p{L}/u.test(p.text)));
+  // in rows, from above
+  told.sort((a, b) => b.top - a.top);
+  const rows = [];
+  for (const x of told) { if (rows.length && rows.at(-1)[0].top - x.top < 0.5 * x.size) rows.at(-1).push(x); else rows.push([x]); }
+  if (new Set(told.map((x) => textOf(leaf(x.pieces.flat())))).size > MOST_LABELS) return [];
+  return [...new Set(rows.flatMap((row) => row.sort((a, b) => a.left - b.left)).map((x) => x.pieces.map((line) => `${wordsOfLabel(line, builder)}${line.at(-1).soft ? '' : ' '}`).join('').trim()))].filter(isTold);
+}
+
+/** Whether pieces are pictures that were put in, and no more around them than labels, as overpic sets them: not a drawing with small pictures in it. */
+function isMostlyPicture(pieces) {
+  const boxes = pieces.filter((p) => isImage(p) && p.box).map((p) => p.box);
+  if (!boxes.length || !pieces.some(isText)) return false;
+  const all = boxAround([...boxes, ...pieces.filter((p) => !isImage(p) && (p.box || p.px !== undefined)).map((p) => p.box || [p.px, p.py, Math.max(p.px, p.px2), p.py + p.size])]);
+  const area = ([x0, y0, x1, y1]) => (x1 - x0) * (y1 - y0);
+  return Math.max(...boxes.map(area)) > 0.5 * area(all);
+}
+
+/** Single letters and short names, as \put sets them over a picture. */
+const LETTERS_ON = /^\S{1,8}(\s+\S{1,8}){0,15}$/;
+
+/** Makes the drawings that are only a frame or ground behind words, as tcolorbox draws them, decoration. */
+function dropFrames(doc, placed) {
+  const drawings = [];
+  const own = new Set();
+  each(doc, (x, siblings) => {
+    if (x.role !== 'Figure') return;
+    const pieces = piecesOf(x);
+    for (const p of pieces) own.add(p);
+    if (!x.described && x.picture.kind === 'drawing' && !pieces.some((p) => (p.kind === 'G' && /[\p{L}\p{N}]/u.test(p.text || '')) || isImage(p))) drawings.push({ x, siblings, pieces });
+  });
+  if (!drawings.length) return;
+  const words = Map.groupBy(placed.pieces.filter((p) => isText(p) && p.stream?.page && p.x !== undefined && !own.has(p)), (p) => p.stream.page);
+  for (const { x, siblings, pieces } of drawings) {
+    const boxes = pieces.filter((p) => p.box);
+    const [x0, y0, x1, y1] = [minOf(boxes.map((p) => p.box[0])), minOf(boxes.map((p) => p.box[1])), maxOf(boxes.map((p) => p.box[2])), maxOf(boxes.map((p) => p.box[3]))];
+    const page = boxes[0]?.stream?.page;
+    let inside = 0;
+    // a line across the column parts what is above and below it
+    const isLine = !x.float && y1 - y0 < THIN && x1 - x0 > ACROSS;
+    if (!isLine && !words.get(page)?.some((p) => p.px > x0 && p.px2 < x1 && p.py > y0 && p.py + p.size / 2 < y1 && ++inside > (x.picture.typed ? FRAMED : FRAMED_BY_PACKAGE))) continue;
+    for (const p of pieces) p.running = true;
+    remove(siblings, x);
+    if (x.float) remove(x.float.figures, x);
+  }
+  const empty = [];
+  each(doc, (x, siblings) => { if (x.role === 'P' && !x.kids.length) empty.push([siblings, x]); });
+  for (const [siblings, x] of empty) remove(siblings, x);
+}
+
+/** A drawing in the text, as \tikz makes without an environment, belongs to no element: says so, unless it only stands behind or below words. */
+function noteDrawings(doc, placed, builder) {
+  const own = new Set();
+  each(doc, (x) => { if (x.role === 'Figure' || x.role === 'Formula' || x.alt) for (const p of piecesOf(x)) own.add(p); });
+  const drawings = [];
+  let last = null;
+  for (const p of placed.pieces) {
+    // a sign in the head of the page is set by the output routine, a float's drawing before it
+    if (!p.stream?.page || p.running || own.has(p) || p.kind !== 'W' || !p.box || isImage(p) || inOutput(builder.tree.at[p.moment])) { if (isText(p)) last = null; continue; }
+    if (last?.page !== p.stream.page) drawings.push(last = { page: p.stream.page, first: p, box: [...p.box] });
+    last.box = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(last.box[i], p.box[i]));
+  }
+  if (!drawings.length) return;
+  const words = Map.groupBy(placed.pieces.filter((p) => isText(p) && p.stream?.page && p.px !== undefined && p.text), (p) => p.stream.page);
+  for (const { page, first, box: [x0, y0, x1, y1] } of drawings) {
+    const [wide, high] = [x1 - x0, y1 - y0];
+    // too small to be seen, or a line across the column
+    if (Math.max(wide, high) < 3 || (high < THIN && wide > ACROSS)) continue;
+    const near = (p) => p.px2 > x0 && p.px < x1 && p.py < y1 + 0.4 * p.size && p.py + 0.7 * p.size > y0 - 0.4 * p.size;
+    if (!words.get(page)?.some(near)) builder.noteDrawn(builder.event(first.moment));
+  }
+}
+
+const NUMBERED_CAPTION = /^(fig|abb|table|tab|scheme|algorithm|listing|image)/i;
+
+/** The caption of a figure and the figures under the same one, in a float that may hold several numbered captions. */
+function captionOf(x, sect, placed) {
+  const { float } = x;
+  if (!float) return { caption: '', siblings: [x] };
+  const figures = float.figures.filter((y) => placed.has(y));
+  // a part may be made after one that is read before it
+  const read = new Map();
+  if (sect) each([sect], (y) => read.set(y, read.size));
+  if (figures.every((y) => read.has(y))) figures.sort((a, b) => read.get(a) - read.get(b));
+  const texts = new Map(float.captions.map((c) => [c, textOf(c)]));
+  const numbered = float.captions.filter((c) => NUMBERED_CAPTION.test(texts.get(c)));
+  if (numbered.length < 2 || !sect) return { caption: texts.get(numbered[0] || float.captions[0]) || '', siblings: figures };
+  const order = [];
+  each([sect], (y) => { if (figures.includes(y) || numbered.includes(y)) order.push(y); });
+  const above = numbered.includes(order[0]);
+  const mine = (y) => {
+    const i = order.indexOf(y);
+    const isCaption = (z) => numbered.includes(z);
+    return above ? order.slice(0, i).findLast(isCaption) : order.slice(i).find(isCaption) || order.findLast(isCaption);
+  };
+  const caption = mine(x);
+  return { caption: texts.get(caption) || '', siblings: figures.filter((y) => mine(y) === caption) };
+}
+
+/** What a small picture in a line says by itself: the sign of ORCID or of a letter beside an author, or where its link leads; the badge of a licence also in a line of its own; or null. */
+function nameIcon({ block: apart, float, picture, kids }) {
+  if (float) return null;
+  const target = piecesOf({ kids }).find((p) => p.under)?.under.target || '';
+  const about = `${picture.graphic || ''} ${target}`;
+  // the badge of a licence, as ACM's class sets it
+  const licence = /(?:doclicense-CC-|creativecommons\.org\/(?:licenses|publicdomain)\/)([a-z]+(?:-(?:nc|nd|sa))*)/i.exec(about)?.[1];
+  if (licence) return `Creative Commons ${/^zero$/i.test(licence) ? 'Zero' : licence.toUpperCase()}`;
+  if (apart) return null;
+  if (/orcid/i.test(about)) return 'ORCID';
+  if (/mailto:|e-?mail|envelope/i.test(about)) return 'E-mail';
+  return /^\(?https?:\/\/(?:www\.)?([^/)\s]+)/.exec(target)?.[1] || null;
+}
+
+/**
+ * The author's descriptions of a float, for its pictures or tables `list` in
+ * order: element -> { words, first }, `first` being the one of a group with
+ * one description that carries it.
+ */
+function describedIn(float, list, kind) {
+  const said = float?.descriptions || [];
+  const out = new Map();
+  if (!said.length) return out;
+  const counts = said.map((d) => d[kind]);
+  const counted = counts.reduce((a, b) => a + b, 0);
+  // pictures that do not stand in the source as such: one each, or all together
+  const sizes = counted === list.length && counts.every(Boolean) ? counts : said.length === list.length ? said.map(() => 1) : null;
+  let i = 0;
+  if (sizes) said.forEach(({ words }, n) => { const group = list.slice(i, i += sizes[n]); for (const x of group) out.set(x, { words, first: group[0] }); });
+  else { const words = said.map((d) => d.words).join(' '); for (const x of list) out.set(x, { words, first: list[0] }); }
+  return out;
+}
+
+/** Keys of one name that look different would be told as the same: they are pictures the author has to describe. */
+function partKeys(doc) {
+  const keys = new Map();
+  each(doc, (x) => { if (x.key?.nth) keys.set(x.alt, [...(keys.get(x.alt) || []), x]); });
+  for (const list of keys.values()) {
+    if (list.every((x) => lookAlike(piecesOf(list[0]), piecesOf(x)))) continue;
+    for (const x of list) Object.assign(x, { role: 'Figure', alt: undefined, described: null, float: null, picture: { typed: false, kind: 'drawing', graphic: null, ...x.key } });
+  }
+}
+
+/** How a caption names its figure: "Figure 3"; or null. */
+const labelOf = (caption) => /^\s*([\p{L}.]+\s*[\w.]*\d[\w.]*?)[.:]?(\s|$)/u.exec(caption)?.[1] || null;
+
+/** Gives every figure its text: the author's, what a sign is or where a small picture leads, or that there is none. Returns those without, and the names given; `inFormulas`: those that formulas tell. */
+function describeFigures(doc, inFormulas, builder) {
+  const missing = [];
+  let described = 0;
+  const named = new Map();
+  // some were dropped since the float was read
+  const placed = new Set();
+  const sects = new Map();
+  const descriptions = new Map();
+  each(doc, (x) => { placed.add(x); if (x.role === 'Sect' && x.float) sects.set(x.float, x); });
+  each(doc, (x) => {
+    if (x.role !== 'Figure') return;
+    const { float } = x;
+    const { caption, siblings } = captionOf(x, sects.get(float), placed);
+    const label = labelOf(caption);
+    const parts = siblings.length;
+    const part = siblings.indexOf(x) + 1;
+    if (float && !descriptions.has(float)) descriptions.set(float, describedIn(float, float.figures.filter((y) => placed.has(y)), 'pictures'));
+    const theirs = descriptions.get(float)?.get(x);
+    const said = x.described || theirs ? null : x.sign || nameIcon(x);
+    if (said) {
+      named.set(said, (named.get(said) || 0) + 1);
+      x.alt = said;
+      return;
+    }
+    const called = `${label || 'Figure'}${parts > 1 ? `, part ${part} of ${parts}` : ''}`;
+    if (x.described || theirs) {
+      described++;
+      const first = siblings.indexOf(theirs?.first) + 1;
+      x.alt = x.described || (x === theirs.first ? theirs.words : `${called}: see the description of ${first ? `part ${first}` : labelOf(captionOf(theirs.first, sects.get(float), placed).caption) || 'the figure before it'}`);
+      return;
+    }
+    const isDrawing = !x.labels && x.picture?.kind === 'drawing';
+    const labels = isDrawing ? labelsOfDrawing(piecesOf(x), builder) : [...new Set(x.labels)];
+    x.alt = x.named ? `${x.named} (its name in the source, no description by the author yet)` : `${called}: ${labels.length ? `${isDrawing ? 'drawing' : 'picture'} with the label${labels.length > 1 ? 's' : ''} ${labels.join(', ')}; ` : ''}no description by the author yet`;
+    x.isUndescribed = true;
+    missing.push({ element: x, label, part, parts, caption: caption ? (label && caption.startsWith(label) ? caption.slice(label.length).replace(/^[\s.:]+/, '') : caption) : null });
+  });
+  for (const x of inFormulas) {
+    if (x.described) described++;
+    else if (x.sign) named.set(x.sign, (named.get(x.sign) || 0) + 1);
+    else missing.push({ element: x, label: null, part: 1, parts: 1, caption: null });
+  }
+  const at = (x) => piecesOf(x.element)[0]?.order ?? Infinity;
+  if (inFormulas.length) missing.sort((a, b) => at(a) - at(b));
+  return { missing: askedOnce(missing), described, named };
+}
+
+/**
+ * Figures without a description, those one of the author's commands draws again
+ * and again as one: it is asked about where it is defined (DrawnCalls reads the
+ * answer there). Not when its arguments differ, and with them what it draws.
+ */
+function askedOnce(missing) {
+  const by = ({ element: x }) => { const [first] = x.picture.commands || []; return first?.isAskable ? first : null; };
+  const all = Map.groupBy(missing.filter(by), (x) => `${by(x).file} ${by(x).line} ${by(x).name}`);
+  return missing.flatMap((x) => {
+    const command = by(x);
+    const list = command && all.get(`${command.file} ${command.line} ${command.name}`);
+    if (!list || list.length < 2 || new Set(list.map((y) => by(y).args)).size > 1) return [x];
+    return list[0] === x ? [{ element: x.element, label: null, part: 1, parts: 1, caption: null, command, times: list.length, inFormula: list.some((y) => y.element.picture.commands.inFormula) }] : [];
+  });
+}
+
+const firstLeaf = (x) => (x.pieces ? (x.pieces.some(isText) ? x : null) : x.kids.map(firstLeaf).find(Boolean));
+
+/**
+ * Keeps the author's description of a table or a listing beside it, never in
+ * place of it: a table's as its summary, any other as words of their own
+ * before the first content that is no caption.
+ */
+function describeOthers(doc) {
+  each(doc, (x) => {
+    if (!x.float?.descriptions.length || find([x], (y) => y.role === 'Figure')) return;
+    const list = [];
+    each(x.kids, (y) => { if (y.role === 'Table') list.push(y); });
+    for (const [table, { words, first }] of describedIn(x.float, list, 'tables')) if (table === first) table.summary = words;
+    if (list.length) return;
+    const words = x.float.descriptions.map((d) => d.words).join(' ');
+    const before = (list) => list.some((y, i) => {
+      if (y.role === 'Caption') return false;
+      if (!y.pieces && y.role !== 'Code') return before(y.kids);
+      const first = firstLeaf(y);
+      if (!first) return false;
+      first.aside = leaf([]);
+      list.splice(i, 0, element('Span', [first.aside], { alt: words }));
+      return true;
+    });
+    before(x.kids);
+  });
+}
+
+// ---- links
+
+/** Where a link leads, as written in the file. */
+const targetOf = (pdf, annotation) => {
+  const action = pdf.get(annotation.get('A'));
+  const target = action ? action.get('D') || action.get('URI') : annotation.get('Dest');
+  return target ? serialise(pdf.get(target)).toString('latin1') : '';
+};
+
+/** What hyperref adds on each side of a link's words. */
+const LINK_MARGIN = 1;
+/** Without its place in the source a link's area tells what is in it, and the index of a formula in the line above may hang into it: that is off the link's line, and made with nothing on it. */
+function onItsLine(inside) {
+  const lines = [...Map.groupBy(inside, (p) => Math.round(p.py)).values()];
+  if (lines.length < 2) return inside;
+  const line = lines.reduce((a, b) => (b.length > a.length || (b.length === a.length && b[0].size > a[0].size) ? b : a));
+  const made = new Set(line.map((p) => p.moment));
+  return inside.filter((p) => Math.abs(p.py - line[0].py) < 0.1 * line[0].size || made.has(p.moment));
+}
+
+/** The link annotations of the pages, each set as `link` on the characters under it, or on what is drawn there where no characters are. */
+function findLinks(pdf, pages, streams, { links: typed, events }) {
+  const links = [];
+  const own = new Map(typed.filter((x) => x.object).map((x) => [x.object, x]));
+  for (const page of pages) {
+    const text = streams.filter((s) => s.page === page).flatMap((s) => s.pieces.filter((p) => p.kind === 'G' && p.x !== undefined));
+    const drawn = streams.filter((s) => s.page === page).flatMap((s) => s.pieces.filter((p) => p.kind !== 'G' && p.box).map((piece) => ({ piece, box: piece.box })));
+    for (const ref of pdf.get(page.dict.get('Annots')) || []) {
+      const annotation = pdf.get(ref);
+      if (!(annotation instanceof Map) || annotation.get('Subtype')?.name !== 'Link') continue;
+      const [a, b, c, d] = pdf.get(annotation.get('Rect')).map((v) => pdf.get(v));
+      const [x0, x1, y0, y1] = [Math.min(a, c), Math.max(a, c), Math.min(b, d), Math.max(b, d)];
+      const link = { ref, annotation, page, middle: (y0 + y1) / 2, target: targetOf(pdf, annotation), typed: own.get(ref.num) };
+      links.push(link);
+      // pdfTeX lets a link that goes on over the page run over the float at the head of the next one
+      // letters of a formula are set at its end
+      const isOf = (p, x) => (p.moment >= x.from && p.moment <= x.to) || (p.moment > x.to && p.file && p.file === events[x.to]?.file && p.line === events[x.to].line);
+      const isOther = (p) => typed.length > 0 && p.moment >= 0 && !(link.typed ? [link.typed] : typed).some((x) => isOf(p, x));
+      // signs in large sizes hang down from the line above; turned by a quarter, a sign has no width here
+      const middle = (p) => (p.px + p.px2) / 2;
+      let inside = text.filter((p) => !p.link && !isOther(p) && !/[\ufe00-\ufe0f]$/.test(p.text) && middle(p) >= x0 && middle(p) <= x1 && p.py + 0.2 * p.size > y0 && p.py + 0.2 * p.size < y1);
+      // hyperref leaves a point around the words, xdvipdfmx nothing: a full stop beside them has room in that, and is not of the link
+      const starts = inside.map((p) => Math.min(p.px, p.px2)).filter((x) => x > x0 - 0.1);
+      const edge = starts.length ? Math.max(0, Math.min(LINK_MARGIN, minOf(starts) - x0)) : 0;
+      inside = inside.filter((p) => { const wide = Math.abs(p.px2 - p.px); return wide < 0.01 || Math.min(Math.max(p.px, p.px2), x1 - edge) - Math.max(Math.min(p.px, p.px2), x0 + edge) > 0.5 * wide; });
+      // a strut among the words makes it as high as two lines: those are its own that reach from edge to edge
+      const lines = [...Map.groupBy(inside, (p) => Math.round(p.py)).values()];
+      const margin = inside.length ? Math.max(0, minOf(inside.map((p) => p.px)) - x0) : 0;
+      const fits = (l) => Math.abs(minOf(l.map((p) => p.px)) - margin - x0) < 1 && Math.abs(maxOf(l.map((p) => p.px2)) + margin - x1) < 1;
+      if (lines.length > 1 && y1 - y0 > 2.2 * inside[0].size && lines.filter(fits).length === 1) inside = lines.find(fits);
+      if (!typed.length) inside = onItsLine(inside);
+      for (const p of inside) { p.link = link; link.words = true; if (p.first) link.first = p.first; }
+      for (const { piece, box } of drawn) {
+        const [x, y] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+        if (piece.under || isOther(piece) || x < x0 || x > x1 || y < y0 || y > y1) continue;
+        piece.under = link;
+        if (!link.words || piece.kind === 'W') piece.link = link;
+      }
+    }
+  }
+  return links;
+}
+
+/** Characters. */
+const LONGEST_ADDRESS = 300;
+
+/**
+ * An address broken over lines is one word: the next line begins without a blank.
+ * A reference whose link leads to an address keeps its blanks. Without a link
+ * the source tells whether 10.1000/mill. at a line's end goes on, or, where it
+ * has neither, what follows: a number, or anything behind a stroke.
+ * A name in a typewriter font goes on where the source has it in one piece.
+ */
+function joinAddresses(doc, source, fonts) {
+  const goesOn = (text, i, before) => {
+    if (!/^[([]?(doi:|https?:\/\/|www\.|10\.\d{4,}\/)\S*[./\-_?&=~%#:]$/i.test(before)) return false;
+    const end = text.findIndex((p, k) => k > i && (p.space || p.newline));
+    const next = wordsOf(text.slice(i, end < 0 ? undefined : end)).trim();
+    const { file, line } = text[i];
+    const near = file ? source.lines(file).slice(Math.max(0, line - 4), line + 3).join('\n') : '';
+    const [last, first] = [before.slice(-12), next.slice(0, 12)];
+    if (near.includes(last + first)) return true;
+    return !near.split(/\s+/).some((w, k, all) => w.endsWith(last) && all[k + 1]?.startsWith(first)) && (/^\d/.test(next) || /[/_=&]$/.test(before));
+  };
+  const isName = (text, i, before) => {
+    const [last, p] = [text[i - 1], text[i]];
+    if (!p.space || p.file !== last.file || !p.file || ![last, p].every((y) => MONOSPACED.test(fonts[y.font] || ''))) return false;
+    const end = text.findIndex((y, k) => k > i && (y.space || y.newline));
+    const next = wordsOf(text.slice(i, end < 0 ? undefined : end)).trim();
+    const joined = before.slice(-12) + next.slice(0, 12);
+    if (joined.length < 8) return false;
+    const near = source.lines(p.file).slice(Math.max(0, Math.min(last.line, p.line) - 2), p.line + 1).join('\n').replace(/\\(?:discretionary\s*\{\}\s*\{\}\s*\{\}|(?:allowbreak|linebreak)(?![A-Za-z])\s*(?:\{\})?)/g, '').replace(/\\([_#$%&{}])/g, '$1');
+    return near.includes(joined) && !near.split(/\s+/).some((w, k, all) => w.endsWith(before.slice(-12)) && all[k + 1]?.startsWith(next.slice(0, 12)));
+  };
+  const isAddress = (link) => /https?:|www\.|doi/i.test(link?.target || '');
+  each(doc, (x) => {
+    if (x.role === 'Formula') return;
+    for (const { pieces } of x.kids.filter((k) => k.pieces)) {
+      const text = pieces.filter((p) => isText(p) && p.text);
+      text.forEach((p, i) => {
+        const [last, next] = [text[i - 1], text[i + 1]];
+        // the point at the line's end may lie outside the link
+        if (!p.link && isAddress(last?.link) && next?.link?.target === last.link.target && !p.space && !next.space && /^[.,\-_/?&=~%#:]$/.test(p.text)) p.link = last.link;
+        const { link } = last || {};
+        const word = () => wordsOf(text.slice(Math.max(0, i - LONGEST_ADDRESS), i)).split(' ').at(-1);
+        const isLinked = isAddress(link) && p.link?.target === link.target && /^(https?:|doi:|www\.|10\.\d)|\//i.test(word()) && /[./\-_?&=~%#:]$/.test(last.text);
+        if (!last || !p.newline || !(isLinked || (!link && !p.link && p.space && goesOn(text, i, word())) || (link === p.link && isName(text, i, word())))) return;
+        p.space = false;
+        // readers know by the soft hyphen that a word goes on; an ActualText over two lines would lose its place on the page with some
+        last.breaks = true;
+      });
+    }
+  });
+}
+const isOtherLine = (a, b) => a.page !== b.page || Math.abs(a.middle - b.middle) > 3;
+
+/**
+ * The link on the authors of a citation when `pieces` are its year: natbib
+ * links each to the one reference, and a list of works would be read as twice
+ * as many links.
+ */
+function isYearOf(out, link, pieces) {
+  const [authors, between] = out.slice(-2);
+  return authors?.links && between?.pieces && /cite/.test(link.target) && authors.links[0].target === link.target
+    && /^,?\s*[([]?$/.test(wordsOf(between.pieces).trim()) && /\p{L}/u.test(textOf(authors)) && /^\s*(?:\d{4}|n\.\s*d)/.test(wordsOf(pieces)) && authors;
+}
+
+/** Puts Link elements around linked characters; a link over several lines and a citation's authors and year are one. */
+function placeLinks(list) {
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i];
+    if (!x.pieces) {
+      if (!['Formula', 'Figure'].includes(x.role)) { placeLinks(x.kids); continue; }
+      const links = [...new Set(piecesOf(x).map((p) => p.link).filter(Boolean))];
+      if (links.length) list[i] = element('Link', [x], { links });
+      continue;
+    }
+    if (!x.pieces.some((p) => p.link)) continue;
+    const parts = [];
+    for (const p of x.pieces) {
+      const last = parts[parts.length - 1];
+      if (last && (last.link === p.link || !isText(p))) last.pieces.push(p);
+      else parts.push({ link: p.link, pieces: [p] });
+    }
+    // a hyphen or point at a line's end where a link goes on in the next line may be outside its area
+    parts.forEach((part, i) => {
+      const [before, after] = [parts[i - 1]?.link, parts[i + 1]?.link];
+      if (!part.link && before?.target && before.target === after?.target && isOtherLine(before, after) && /^[-\u2010,.;:_/?&=~%#]$/.test(part.pieces.filter(isText).map((p) => p.text).join(''))) part.link = before;
+    });
+    for (let i = 1; i < parts.length; i++) if (parts[i].link && parts[i].link === parts[i - 1].link) append(parts[i - 1].pieces, parts.splice(i--, 1)[0].pieces);
+    const out = [];
+    parts.forEach(({ link, pieces }, n) => {
+      if (!pieces.length) return;
+      if (!link) { out.push(leaf(pieces)); return; }
+      const last = out[out.length - 1];
+      const before = last?.links?.[last.links.length - 1];
+      // two links to one place side by side on a line are two
+      if (before && link.target && before.target === link.target && isOtherLine(before, link)) {
+        last.links.push(link);
+        last.kids.push(leaf(pieces));
+        return;
+      }
+      const cited = isYearOf(out, link, pieces);
+      if (!cited) { out.push(element('Link', [leaf(pieces)], { links: [link] })); return; }
+      const [between] = out.splice(-1);
+      cited.links.push(link);
+      cited.kids.push(between, leaf(pieces));
+      // the bracket around the year
+      const next = parts[n + 1]?.pieces;
+      if (/[([]$/.test(wordsOf(between.pieces).trim()) && /^[)\]]$/.test(next?.find(isText)?.text)) cited.kids.push(leaf(next.splice(0, next.findIndex(isText) + 1)));
+    });
+    replace(list, i, 1, out);
+    i += out.length - 1;
+  }
+  // a sign and the words behind it under one link
+  for (let i = list.length - 1; i > 0; i--) {
+    const [a, b] = [list[i - 1], list[i]];
+    if (a.links?.length && b.links?.length && a.links.at(-1) === b.links[0] && a.role === 'Link' && b.role === 'Link') { append(a.kids, b.kids); append(a.links, b.links.slice(1)); list.splice(i, 1); }
+  }
+}
+
+/** The links of what is shown again, as in the head of a long table on each page, belong to the one that is read. */
+function joinRepeatedLinks(doc, links) {
+  const again = links.filter((link) => link.first?.link && link.first.link !== link);
+  if (!again.length) return;
+  each(doc, (x) => { if (x.links) append(x.links, again.filter((link) => x.links.includes(link.first.link))); });
+}
+
+/** Gives an area that no word belongs to, such as the one over a float, to the link it is a part of. */
+function gatherLinks(doc, links) {
+  const placed = new Map();
+  each(doc, (x) => { for (const link of x.links || []) placed.set(link, x); });
+  for (const link of links) {
+    if (placed.has(link) || !link.target) continue;
+    const own = links.find((other) => placed.has(other) && other.typed?.from === link.typed?.from && other.target === link.target);
+    if (own) placed.get(own).links.push(link);
+  }
+}
+
+/** Scripts that set no blank between words. */
+const WITHOUT_BLANKS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\u3000-\u303f\uff00-\uffef]/u;
+
+/** A large first letter belongs to the letters beside it, unless the source has a blank between: {B}{irds}, but {A}{} bird. */
+function joinFirstLetters(doc, source) {
+  each(doc, (x) => {
+    if (x.role !== 'P') return;
+    const pieces = textPieces(x);
+    const [a, b] = pieces.filter((p) => p.text);
+    // a command that sets the colour leaves an empty piece
+    const between = b ? pieces.slice(pieces.indexOf(a) + 1, pieces.indexOf(b)) : [];
+    if (!(b?.space || between.some((p) => p.space)) || !/^\p{Lu}$/u.test(a.text) || a.size < 1.7 * b.size || !/^\p{L}/u.test(b.text) || b.x - a.x2 > b.size) return;
+    const near = source.lines(a.file).slice(Math.max(0, a.line - 2), a.line + 1).join('\n');
+    b.space = new RegExp(`\\{\\s*${a.text}\\s*\\}\\s*(\\{\\s*\\}\\s|\\{\\s|\\s[^{\\s])`).test(near);
+    for (const p of between) p.space = false;
+  });
+}
+
+/** Comments, marks and fields of a form lie over the page: each gets an element behind the words it lies on, or those next to it. */
+function placeRemarks(doc, pdf, pages) {
+  const text = [];
+  each(doc, (x) => { for (const k of x.kids) if (k.pieces && x.role !== 'Formula' && x.role !== 'Figure') for (const p of k.pieces) if (isText(p) && p.px !== undefined && p.stream?.page) text.push({ p, leaf: k, siblings: x.kids }); });
+  const placed = [];
+  for (const page of pages) {
+    for (const ref of pdf.get(page.dict.get('Annots')) || []) {
+      const annotation = pdf.get(ref);
+      const kind = annotation instanceof Map ? pdf.get(annotation.get('Subtype'))?.name : undefined;
+      if (!kind || /^(Link|Popup|PrinterMark)$/.test(kind)) continue;
+      const remark = element(kind === 'Widget' ? 'Form' : 'Annot', [], { links: [{ ref, annotation, page }] });
+      const [a, b, c, d] = pdf.get(annotation.get('Rect')).map((v) => pdf.get(v));
+      const [x0, x1, y0, y1] = [Math.min(a, c), Math.max(a, c), Math.min(b, d), Math.max(b, d)];
+      const apart = (from, to, low, high) => Math.max(0, low - to, from - high);
+      let best = null;
+      for (const t of text) {
+        if (t.p.stream.page !== page) continue;
+        // lines count for more than places in the line
+        const far = 20 * apart(t.p.py, t.p.py + 0.7 * t.p.size, y0, y1) + apart(t.p.px, t.p.px2, x0, x1);
+        if (!best || far <= best.far) best = { ...t, far };
+      }
+      placed.push({ remark, best });
+    }
+  }
+  for (const { remark, best } of placed) {
+    if (!best) { doc.push(block('P', [remark])); continue; }
+    const { siblings, p } = best;
+    const i = siblings.findIndex((k) => k.pieces?.includes(p));
+    const { pieces } = siblings[i];
+    const cut = pieces.indexOf(p) + 1;
+    replace(siblings, i, 1, [leaf(pieces.slice(0, cut)), remark, ...(cut < pieces.length ? [leaf(pieces.slice(cut))] : [])]);
+  }
+}
+
+/** Words where a paragraph goes on in another column or on another page: what the page draws in between says nothing about them. */
+function joinBreaks(doc) {
+  // what is drawn a second time on itself parts nothing
+  const before = (p) => { let q = p.follows; while (q?.repeated && q.follows) q = q.follows; return q; };
+  const walk = (x) => {
+    const own = new Set();
+    let last = null;
+    const read = (y) => {
+      if (y.block || y.role === 'Note') { walk(y); return; }
+      // the signs of a formula are drawn in an order of their own
+      if (y.role === 'Formula') {
+        const signs = piecesOf(y).filter((p) => p.kind === 'G').sort((a, b) => a.order - b.order);
+        for (const p of signs.slice(1)) own.add(p);
+        if (signs.length) read({ pieces: signs.slice(0, 1) });
+        // and the blank in front of it is in front of the sign that is read first
+        const [drawn, first] = [signs.find((p) => isText(p) && p.text), firstText(y)];
+        if (drawn?.space && first) first.space = true;
+        last = lastText([y]) || last;
+        return;
+      }
+      if (!y.pieces) { y.kids.forEach(read); return; }
+      for (const [i, p] of y.pieces.entries()) {
+        if (p.kind !== 'G') continue;
+        if (!isText(p) || !p.text || p.x === undefined) { own.add(p); continue; }
+        if (last && (p.stream !== last.stream || (p.follows && !own.has(before(p))))) p.space = !last.soft && !goesOn(last, y.pieces.slice(i, i + 8).filter(isText)) && !(WITHOUT_BLANKS.test(last.text) && WITHOUT_BLANKS.test(p.text));
+        // nor does the end of a line part words that are written without blanks
+        else if (last && p.space && p.y !== last.y && WITHOUT_BLANKS.test(last.text) && WITHOUT_BLANKS.test(p.text)) p.space = false;
+        own.add(p);
+        last = p;
+      }
+    };
+    x.kids.forEach(read);
+  };
+  walk({ kids: doc });
+}
+
+/**
+ * Firefox up to 163 puts nothing where a line of text ends and drops a blank
+ * that is drawn alone, so that "weighed" at a line's end and "twice" on the
+ * next are one word for a screen reader. When nobody reads with such a Firefox
+ * any more, this, `endLines` and `ended` can go.
+ */
+const BLANKS_IN_LAST_LETTERS = true;
+
+/** The blank between two lines goes into the last letter of the first, which means "d " there. */
+function endLines(doc) {
+  const read = (x, state) => {
+    if (x.role === 'Formula' || x.role === 'Code') { state.last = null; return; }
+    if (!x.pieces) { for (const k of x.kids) { if (k.block || k.role === 'Note') { read(k, { last: null }); state.last = null; } else read(k, state); } return; }
+    for (const p of x.pieces) {
+      if (!isText(p) || !p.text) continue;
+      const { last } = state;
+      const isPlain = last && !(last.soft || last.as || last.reads || last.empty || last.underscores || last.breaks || /\s$/.test(last.text));
+      if (isPlain && p.space && !p.indent && (p.newline || p.stream !== last.stream)) { last.as = `${last.text} `; p.ended = true; }
+      state.last = p;
+    }
+  };
+  doc.forEach((x) => read(x, { last: null }));
+}
+
+/** Puts the notices in heads and feet behind what their page begins, those of the title's page behind the authors. */
+function placeNotices(doc, { tree, headings: called }, placed, title) {
+  // a head may show a short title, or another word before the number than the heading itself
+  const headings = called.flatMap(({ args }) => (args ? [...args.brackets, ...args.braces].map(wordsIn) : []));
+  each(doc, (x) => { if (/^H/.test(x.role)) headings.push(textOf(x)); });
+  const from = title ? doc.indexOf(title) + 1 : 1;
+  const section = doc.findIndex((x, i) => i >= from && /^H/.test(x.role));
+  const front = doc.slice(0, section < 0 ? 5 : section).map(textOf).join(' ');
+  const pageOf = (x) => { const p = x.float ? null : firstText(x); return p?.stream.page ? placed.pages.indexOf(p.stream.page) : -1; };
+  const behindAuthors = title && section >= 0 ? [pageOf(title), doc[section]] : [-1];
+  for (const { page, pieces } of findNotices(placed, tree.at, headings, front)) {
+    const next = page === behindAuthors[0] ? doc.indexOf(behindAuthors[1]) : doc.findIndex((x) => pageOf(x) > page);
+    doc.splice(next < 0 ? doc.length : next, 0, block('P', [leaf(pieces)], { notice: true }));
+  }
+}
+
+/** Makes neighbouring parts of the same element one: a listing whose lines may break anywhere has a box for every letter, and some readers put a blank between marks. */
+function joinLeaves(doc) {
+  each(doc, (x) => {
+    for (let i = 1; i < x.kids.length; i++) {
+      const [a, b] = [x.kids[i - 1], x.kids[i]];
+      if (!a.pieces || !b.pieces || b.aside || !a.pieces.length || !b.pieces.length) continue;
+      append(a.pieces, b.pieces);
+      x.kids.splice(i--, 1);
+    }
+  });
+}
+
+/** What stands side by side in one float, each with a caption of its own, is two things: each gets its group. Parts named (a) and (b) stay together. */
+function splitFloats(list) {
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i];
+    if (x.pieces) continue;
+    splitFloats(x.kids);
+    const captions = x.role === 'Sect' && x.float ? x.kids.filter((k) => k.role === 'Caption') : [];
+    const names = new Set(captions.map((c) => /^\s*(\p{L}+[.\s]*[\w.]*\d|\p{L}.*)/u.exec(textOf(c))?.[1]));
+    if (captions.length < 2 || names.size < captions.length || names.has(undefined)) continue;
+    const isAbove = x.kids[0].role === 'Caption';
+    const groups = [[]];
+    for (const k of x.kids) {
+      if (isAbove && k.role === 'Caption' && groups.at(-1).length) groups.push([]);
+      groups.at(-1).push(k);
+      if (!isAbove && k.role === 'Caption') groups.push([]);
+    }
+    if (!groups.at(-1).length) groups.pop();
+    if (groups.length !== captions.length || groups.some((g) => g.length < 2)) continue;
+    const sects = groups.map((kids) => {
+      const figures = x.float.figures.filter((f) => find(kids, (y) => y === f));
+      const float = { ...x.float, figures, captions: kids.filter((k) => k.role === 'Caption') };
+      for (const f of figures) f.float = float;
+      return block('Sect', kids, { float });
+    });
+    replace(list, i, 1, sects);
+    i += sects.length - 1;
+  }
+}
+
+/** Everything above, in the order it has to happen. Returns { doc, title, figures, links }. */
+function finish(builder, placed, pdf) {
+  let doc = builder.document();
+  findLateHeadings(doc, builder);
+  findLateCaptions(doc, builder);
+  groupCaptions(doc);
+  markCodeFiles(doc, builder);
+  readKeys(doc);
+  indentCode(doc, builder.source);
+  joinParts(doc);
+  raisePowers(doc);
+  findFootNotes(doc);
+  linkNotes(doc);
+  partMarks(doc);
+  partSources(doc);
+  // elsarticle repeats the title, smaller, on the sheets before the head
+  const titles = doc.filter((x) => x.isTitle && firstText(x));
+  const largest = maxOf(titles.map((x) => firstText(x).size));
+  for (const x of titles) if (firstText(x).size < 0.95 * largest) x.isTitle = false;
+  const title = findTitle(doc, builder, placed.streams.find((s) => s.page && s.pieces.length), titleOfFile(pdf));
+  nameHeadings(doc, builder.source, builder.topLevel);
+  if (title.element) titleFirst(doc, title.element, builder.maketitle, placed.pages);
+  doc = findContents(doc, builder.source, builder.topLevel);
+  dropDots(doc);
+  freeFloats(doc, builder.tree.at, builder.source);
+  joinPaged(doc, builder.paged);
+  joinDisplays(doc, builder.source);
+  partAtEmptyLines(doc, builder.source, builder.tree.at);
+  setLevels(doc, title.element);
+  placeNotices(doc, builder, placed, title.element);
+  describeOthers(doc);
+  joinOverlays(doc, builder);
+  dropFrames(doc, placed);
+  const links = findLinks(pdf, placed.pages, placed.streams, builder.record);
+  noteDrawings(doc, placed, builder);
+  partKeys(doc);
+  readPaper(doc);
+  const figures = describeFigures(doc, builder.inFormulas, builder);
+  joinAddresses(doc, builder.source, builder.record.fonts);
+  placeLinks(doc);
+  joinRepeatedLinks(doc, links);
+  gatherLinks(doc, links);
+  joinBreaks(doc);
+  joinFirstLetters(doc, builder.source);
+  joinLeaves(doc);
+  dropBreakSigns(doc);
+  orderStacks(doc, builder.source);
+  splitFloats(doc);
+  placeRemarks(doc, pdf, placed.pages);
+  if (BLANKS_IN_LAST_LETTERS) endLines(doc);
+  return { doc, title, figures, links };
+}
+
+module.exports = { finish, shortened, splitRunIn };

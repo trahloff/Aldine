@@ -1,0 +1,17 @@
+H1 Lists in Lists
+P Ada Example
+Lbl 1.
+P First.
+Lbl 2.
+P Second, with parts:
+Lbl •
+P one part a squared equals b that has a formula,
+Lbl •
+P another.
+P Still the second.
+Lbl 3.
+P Third.
+Lbl Robin
+P A red bird.
+Lbl Wren
+P A brown one.

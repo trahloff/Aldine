@@ -1,0 +1,26 @@
+H1: 1 The gate
+P: What the keeper knows of the water:
+L
+  LI
+    LBody
+      P: x > 0 in spring,
+        Formula alt=x is greater than 0
+  LI
+    LBody
+      P: if x > y then the gate stays shut, for all y of the scale,
+        Formula alt=x is greater than y
+        Formula alt=y
+  LI
+    LBody
+      P: when the wind blows from the west, x falls.
+        Formula alt=x
+L
+  LI
+    Lbl: if
+    LBody
+      P: x is low, call the miller.
+        Formula alt=x
+  LI
+    Lbl: then
+    LBody
+      P: open the gate.

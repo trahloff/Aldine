@@ -1,0 +1,59 @@
+H1: 1 The mills
+Sect
+  Table
+    TR
+      TH [4x1]: Table A: Wheels of the upper river
+    TR
+      TH: Year
+      TH: Wheels
+      TH: Sacks
+      TH: Days
+    TR
+      TD: 1801
+      TD: 3
+      TD: 45
+      TD: 210
+    TR
+      TD: 1802
+      TD: 4
+      TD: 64
+      TD: 215
+    TR
+      TD: 1803
+      TD: 4
+      TD: 61
+      TD: 190
+    TR
+      TH [4x1]: Table B: Wheels of the lower river
+    TR
+      TH: Year
+      TH: Wheels
+      TH: Sacks
+      TH: Days
+    TR
+      TD: 1801
+      TD: 5
+      TD: 70
+      TD: 300
+    TR
+      TD: 1802
+      TD: 6
+      TD: 68
+      TD: 310
+    TR
+      TH [4x1]: Table C: Wheels at the sea
+    TR
+      TH: Year
+      TH: Wheels
+      TH: Sacks
+      TH: Days
+    TR
+      TD: 1801
+      TD: 1
+      TD: 12
+      TD: 100
+    TR
+      TD: 1802
+      TD: 2
+      TD: 14
+      TD: 120

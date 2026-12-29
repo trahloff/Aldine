@@ -1,0 +1,524 @@
+aldine-tags 1 pdftex
+N 1 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftex/glyphtounicode.tex
+N 2 ./main.tex
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/amscls/amsart.cls
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/umsa.fd
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/amsfonts.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hyperref.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/iftex.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+N 15 /usr/local/texlive/2026/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+N 16 /usr/local/texlive/2026/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+N 17 /usr/local/texlive/2026/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
+N 18 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+N 19 /usr/local/texlive/2026/texmf-dist/tex/generic/infwarerr/infwarerr.sty
+N 20 /usr/local/texlive/2026/texmf-dist/tex/latex/hycolor/hycolor.sty
+N 21 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/nameref.sty
+N 22 /usr/local/texlive/2026/texmf-dist/tex/latex/refcount/refcount.sty
+N 23 /usr/local/texlive/2026/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+N 24 /usr/local/texlive/2026/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+N 25 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 26 /usr/local/texlive/2026/texmf-dist/tex/generic/stringenc/stringenc.sty
+N 27 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/pd1enc.def
+N 28 /usr/local/texlive/2026/texmf-dist/tex/generic/intcalc/intcalc.sty
+N 29 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/puenc.def
+N 30 /usr/local/texlive/2026/texmf-dist/tex/latex/url/url.sty
+N 31 /usr/local/texlive/2026/texmf-dist/tex/generic/bitset/bitset.sty
+N 32 /usr/local/texlive/2026/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty
+N 33 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hpdftex.def
+N 34 /usr/local/texlive/2026/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+N 35 /usr/local/texlive/2026/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
+E 1 X 0 2 3 25 title Notes in formulas
+E 2 V 0 2 5 16 document
+E 3 v 0 2 5 16
+N 36 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
+N 37 ./main.aux
+E 4 M 0 2 5 16
+N 38 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/umsb.fd
+T 4 [{"t":"ord","s":0,"n":null,"u":{"c":49,"f":42,"k":0},"b":null}]
+E 5 m 0 2 5 16
+N 39 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/color.sty
+N 40 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 41 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/pdftex.def
+N 42 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 43 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 44 ./main.out
+E 6 X 0 2 6 10 T
+E 7 V 0 2 7 1 center
+E 8 X 0 2 7 1 I
+E 9 X 0 2 7 1 title {\protect \@upprep NOTES IN FORMULAS}
+E 10 P 0 2 7 1
+E 11 p 0 2 7 1
+E 12 P 0 2 7 1
+E 13 p 0 2 7 1
+E 14 v 0 2 7 1
+E 15 X 0 2 7 1 I
+E 16 P 0 2 7 1
+E 17 p 0 2 7 1
+E 18 P 0 2 7 1
+E 19 p 0 2 7 1
+E 20 P 0 2 7 1
+E 21 p 0 2 7 1
+E 22 P 0 2 7 1
+E 23 D 0 2 8 2
+E 24 X 0 2 8 53 FN
+E 25 I 253 2 8 88
+E 26 P 0 2 8 88
+E 27 p 0 2 8 88
+E 28 P 0 2 8 88
+E 29 M 0 2 8 88
+T 29 [{"t":"ord","s":0,"n":{"c":102,"f":43,"k":1},"u":{"c":48,"f":46,"k":2},"b":null}]
+E 30 m 0 2 8 88
+E 31 p 0 2 8 88
+E 32 i 0 2 8 88
+T 32 [{"t":"ord","s":0,"n":{"c":102,"f":35,"k":1},"u":{"c":48,"f":37,"k":2},"b":null},{"t":"open","s":0,"n":{"c":40,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":117,"f":35,"k":1},"u":null,"b":null},{"t":"close","s":0,"n":{"c":41,"f":32,"k":0},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":58,"f":32,"k":0},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":102,"f":35,"k":1},"u":null,"b":null},{"t":"open","s":0,"n":{"c":40,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":117,"f":35,"k":1},"u":null,"b":null},{"t":"close","s":0,"n":{"c":41,"f":32,"k":0},"u":null,"b":null},{"t":"over","s":0,"n":{"c":31,"f":35,"k":1},"u":null,"b":null},{"t":"open","s":0,"n":{"c":40,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":117,"f":35,"k":1},"u":null,"b":null},{"t":"close","s":0,"n":{"c":41,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":78,"f":35,"k":1},"u":null,"b":null},{"t":"open","s":0,"n":{"c":40,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":117,"f":35,"k":1},"u":null,"b":null},{"t":"close","s":0,"n":{"c":41,"f":32,"k":0},"u":{"m":[{"t":"bin","s":0,"n":{"c":0,"f":37,"k":2},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":105,"f":34,"k":1},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":28,"f":34,"k":1},"u":null,"b":null}]},"b":null},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"c":49,"f":31}]}]},"u":null,"b":null}]
+E 33 d 0 2 8 90
+E 34 M 0 2 9 18
+T 34 [{"t":"ord","s":0,"n":{"c":117,"f":35,"k":1},"u":null,"b":null}]
+E 35 m 0 2 9 19
+E 36 M 0 2 9 39
+E 37 X 0 2 9 50 FN
+E 38 I 253 2 9 78
+E 39 P 0 2 9 78
+E 40 p 0 2 9 78
+E 41 P 0 2 9 78
+E 42 p 0 2 9 78
+E 43 i 0 2 9 78
+T 43 [{"t":"ord","s":0,"n":{"c":97,"f":35,"k":1},"u":null,"b":null},{"t":"bin","s":0,"n":{"c":43,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":98,"f":35,"k":1},"u":null,"b":null},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"c":50,"f":31}]}]},"u":null,"b":null}]
+E 44 m 0 2 9 79
+E 45 V 0 2 10 16 equation
+E 46 D 0 2 10 16
+E 47 V 0 2 10 16 equation
+E 48 M 0 2 10 16
+T 48 [{"t":"style","s":0},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+E 49 m 0 2 10 16
+E 50 M 0 2 10 16
+T 50 [{"t":"style","s":1},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+E 51 m 0 2 10 16
+E 52 M 0 2 10 16
+T 52 [{"t":"style","s":2},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+E 53 m 0 2 10 16
+E 54 M 0 2 10 16
+T 54 [{"t":"style","s":3},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[]}]},"u":null,"b":null}]
+E 55 m 0 2 10 16
+E 56 Q 0 2 12 14
+E 57 M 0 2 12 14
+T 57 [{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"c":40,"f":32},{"c":49,"f":32},{"t":"kern","w":0},{"c":41,"f":32}]}]},"u":null,"b":null}]
+E 58 m 0 2 12 14
+T 58 [{"t":"ch","l":[{"t":"ord","s":0,"n":{"m":[]},"u":null,"b":null},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"t":"$","s":0,"n":48},{"t":"hb","l":[]},{"t":"$","s":1,"n":48}]}]},"u":null,"b":null}]},{"t":"kern","w":0},{"t":"open","s":0,"n":{"m":[]},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":115,"f":35,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":58,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":84,"f":35,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":33,"f":38,"k":2},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":80,"f":35,"k":1},"u":null,"b":null},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"c":51,"f":31}]}]},"u":null,"b":null},{"t":"sp","w":655361,"s":0},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"c":97,"f":32},{"c":110,"f":32},{"c":100,"f":32}]}]},"u":null,"b":null},{"t":"sp","w":655361,"s":0},{"t":"ord","s":0,"n":{"c":116,"f":35,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":58,"f":32,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":80,"f":35,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":33,"f":38,"k":2},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":84,"f":35,"k":1},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":58,"f":35,"k":1},"u":null,"b":null},{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"c":52,"f":31}]}]},"u":null,"b":null}]
+E 59 v 0 2 12 14
+E 60 d 0 2 12 14
+E 61 v 0 2 12 14
+E 62 I 253 2 14 41
+E 63 P 0 2 14 41
+E 64 p 0 2 14 41
+E 65 P 0 2 14 41
+E 66 p 0 2 14 41
+E 67 i 0 2 14 41
+E 68 I 253 2 16 42
+E 69 P 0 2 16 42
+E 70 p 0 2 16 42
+E 71 P 0 2 16 42
+E 72 p 0 2 16 42
+E 73 i 0 2 16 42
+E 74 p 0 2 18 14
+E 75 O 0 2 18 14
+B 1 9
+W 0 75 19
+W 0 75 40
+W 8 75 40
+W 16 5 19
+W 16 8 40
+W 24 8 40
+S 32 8
+G 32 12 2 7 1 56 78 0
+G 72 12 2 7 1 56 79 0
+G 73 12 2 7 1 56 84 0
+G 74 12 2 7 1 56 69 0
+G 75 12 2 7 1 56 83 0
+S 76 12
+G 76 12 2 7 1 56 73 0
+G 83 12 2 7 1 56 78 0
+S 84 12
+G 84 12 2 7 1 56 70 0
+G 91 12 2 7 1 56 79 0
+G 96 12 2 7 1 56 82 0
+G 97 12 2 7 1 56 77 0
+G 98 12 2 7 1 56 85 0
+G 99 12 2 7 1 56 76 0
+G 100 12 2 7 1 56 65 0
+G 101 12 2 7 1 56 83 0
+W 102 15 40
+W 115 15 40
+S 123 15
+G 123 18 2 7 1 41 65 0
+G 159 18 2 7 1 41 46 0
+S 160 18
+G 160 18 2 7 1 41 65 0
+G 167 18 2 7 1 41 85 0
+G 172 18 2 7 1 41 84 0
+G 173 18 2 7 1 41 72 0
+G 174 18 2 7 1 41 79 0
+G 175 18 2 7 1 41 82 0
+G 176 22 2 7 1 32 87 0
+G 218 22 2 7 2 32 101 0
+S 223 22
+G 223 22 2 7 4 32 115 0
+G 230 22 2 7 5 32 101 0
+G 231 22 2 7 6 32 116 0
+G 232 32 2 8 90 35 102 0
+G 273 32 2 8 90 37 48 0
+G 309 32 2 8 90 32 40 0
+G 350 32 2 8 90 35 117 0
+G 372 32 2 8 90 32 41 0
+S 397 32
+G 397 32 2 8 90 32 58 0
+G 404 32 2 8 90 32 61 0
+S 405 32
+G 405 32 2 8 90 35 102 0
+G 431 32 2 8 90 32 40 0
+G 460 32 2 8 90 35 117 0
+G 482 32 2 8 90 32 41 0
+R 507 32
+G 582 32 2 8 90 35 31 0
+G 625 32 2 8 90 32 40 0
+G 650 32 2 8 90 35 117 0
+G 672 32 2 8 90 32 41 0
+G 697 32 2 8 90 35 78 0
+G 719 32 2 8 90 32 40 0
+G 748 32 2 8 90 35 117 0
+G 770 32 2 8 90 32 41 0
+G 795 32 2 8 90 37 0 0
+G 836 32 2 8 90 34 105 0
+G 858 32 2 8 90 34 28 0
+W 862 24 16
+L 862 24 4
+W 862 24 40
+G 885 24 2 8 54 31 49 0
+W 920 24 40
+W 933 24 17
+G 933 33 2 9 1 32 102 0
+G 971 33 2 9 2 32 111 0
+G 972 33 2 9 3 32 114 0
+S 973 33
+G 973 33 2 9 5 32 97 0
+G 980 33 2 9 6 32 108 0
+G 981 33 2 9 7 32 108 0
+S 982 33
+G 982 33 2 9 9 32 110 0
+G 989 33 2 9 10 32 117 0
+G 994 33 2 9 11 32 109 0
+G 995 33 2 9 12 32 98 0
+G 1000 33 2 9 13 32 101 0
+G 1006 33 2 9 14 32 114 0
+G 1007 33 2 9 15 32 115 0
+S 1008 33
+G 1008 34 2 9 19 35 117 0
+G 1034 35 2 9 20 32 46 0
+S 1056 35
+G 1056 35 2 9 22 32 73 0
+G 1063 35 2 9 23 32 110 0
+S 1064 35
+G 1064 35 2 9 25 32 97 0
+S 1071 35
+G 1071 35 2 9 27 32 108 0
+G 1078 35 2 9 28 32 105 0
+G 1079 35 2 9 29 32 110 0
+G 1080 35 2 9 30 32 101 0
+S 1081 35
+G 1081 35 2 9 32 32 105 0
+G 1088 35 2 9 33 32 116 0
+S 1089 35
+G 1089 35 2 9 35 32 105 0
+G 1096 35 2 9 36 32 115 0
+S 1097 35
+G 1097 43 2 9 79 35 97 0
+S 1123 43
+G 1123 43 2 9 79 32 43 0
+S 1149 43
+G 1149 43 2 9 79 35 98 0
+W 1175 37 16
+L 1175 37 5
+W 1175 37 40
+G 1198 37 2 9 51 31 50 0
+W 1232 37 40
+W 1245 37 17
+S 1245 44
+G 1245 44 2 9 81 32 97 0
+G 1278 44 2 9 82 32 110 0
+G 1279 44 2 9 83 32 100 0
+S 1280 44
+G 1280 44 2 9 85 32 103 0
+G 1287 44 2 9 86 32 111 0
+G 1288 44 2 9 87 32 101 0
+G 1294 44 2 9 88 32 115 0
+S 1295 44
+G 1295 44 2 9 90 32 111 0
+G 1302 44 2 9 91 32 110 0
+G 1303 44 2 9 92 32 46 0
+G 1304 57 2 12 14 32 40 0
+G 1333 57 2 12 14 32 49 0
+G 1334 57 2 12 14 32 41 0
+W 1338 48 19
+G 1338 58 2 12 14 35 115 0
+S 1366 58
+G 1366 58 2 12 14 32 58 0
+S 1392 58
+G 1392 58 2 12 14 35 84 0
+S 1418 58
+G 1418 58 2 12 14 38 33 0
+S 1444 58
+G 1444 58 2 12 14 35 80 0
+W 1470 55 16
+L 1470 55 6
+W 1470 55 40
+G 1493 55 2 11 30 31 51 0
+W 1528 55 40
+W 1541 55 17
+S 1541 55
+G 1541 55 2 11 40 32 97 0
+G 1576 55 2 11 40 32 110 0
+G 1577 55 2 11 40 32 100 0
+S 1578 55
+G 1578 58 2 12 14 35 116 0
+S 1605 58
+G 1605 58 2 12 14 32 58 0
+S 1631 58
+G 1631 58 2 12 14 35 80 0
+S 1657 58
+G 1657 58 2 12 14 38 33 0
+S 1683 58
+G 1683 58 2 12 14 35 84 0
+G 1709 58 2 12 14 35 58 0
+W 1715 55 16
+L 1715 55 7
+W 1715 55 40
+G 1738 55 2 12 4 31 52 0
+W 1771 55 40
+W 1784 55 17
+S 1784 61
+S 1784 67
+S 1784 67
+S 1784 73
+G 1784 73 2 17 1 32 84 0
+G 1818 73 2 17 2 32 104 0
+G 1819 73 2 17 3 32 101 0
+S 1820 73
+G 1820 73 2 17 5 32 101 0
+G 1827 73 2 17 6 32 110 0
+G 1828 73 2 17 7 32 100 0
+S 1829 73
+G 1829 73 2 17 9 32 111 0
+G 1836 73 2 17 10 32 102 0
+S 1837 73
+G 1837 73 2 17 12 32 105 0
+G 1844 73 2 17 13 32 116 0
+S 1845 73
+G 1845 73 2 17 15 32 97 0
+G 1852 73 2 17 16 32 108 0
+G 1853 73 2 17 17 32 108 0
+G 1854 73 2 17 18 32 46 0
+W 1855 75 40
+R 1868 75
+G 1939 28 2 8 88 31 49 0
+R 1979 28
+W 1979 28 19
+G 1979 28 2 8 88 41 78 0
+G 2017 28 2 8 88 41 111 0
+G 2018 28 2 8 88 41 116 0
+G 2019 28 2 8 88 41 101 0
+S 2020 28
+G 2020 28 2 8 88 41 116 0
+G 2027 28 2 8 88 41 104 0
+G 2028 28 2 8 88 41 97 0
+G 2029 28 2 8 88 41 116 0
+S 2030 28
+G 2030 29 2 8 88 43 102 0
+G 2056 29 2 8 88 46 48 0
+S 2094 30
+G 2094 30 2 8 88 41 105 0
+G 2132 30 2 8 88 41 115 0
+S 2133 30
+G 2133 30 2 8 88 41 109 0
+G 2140 30 2 8 88 41 117 0
+G 2145 30 2 8 88 41 108 0
+G 2146 30 2 8 88 41 116 0
+G 2147 30 2 8 88 41 105 0
+G 2148 30 2 8 88 41 112 0
+G 2149 30 2 8 88 41 108 0
+G 2150 30 2 8 88 41 105 0
+G 2151 30 2 8 88 41 99 0
+G 2152 30 2 8 88 41 97 0
+G 2153 30 2 8 88 41 116 0
+G 2154 30 2 8 88 41 105 0
+G 2155 30 2 8 88 41 118 0
+G 2156 30 2 8 88 41 101 0
+G 2161 30 2 8 88 41 46 0
+R 2162 25
+G 2162 41 2 9 78 31 50 0
+R 2201 41
+W 2201 41 19
+G 2201 41 2 9 78 41 84 0
+G 2239 41 2 9 78 41 104 0
+G 2240 41 2 9 78 41 105 0
+G 2241 41 2 9 78 41 115 0
+S 2242 41
+G 2242 41 2 9 78 41 111 0
+G 2249 41 2 9 78 41 110 0
+G 2250 41 2 9 78 41 101 0
+S 2251 41
+G 2251 41 2 9 78 41 115 0
+G 2258 41 2 9 78 41 116 0
+G 2259 41 2 9 78 41 97 0
+G 2260 41 2 9 78 41 110 0
+G 2261 41 2 9 78 41 100 0
+G 2262 41 2 9 78 41 115 0
+S 2263 41
+G 2263 41 2 9 78 41 105 0
+G 2270 41 2 9 78 41 110 0
+S 2271 41
+G 2271 41 2 9 78 41 97 0
+S 2278 41
+G 2278 41 2 9 78 41 108 0
+G 2285 41 2 9 78 41 105 0
+G 2286 41 2 9 78 41 110 0
+G 2287 41 2 9 78 41 101 0
+G 2288 41 2 9 78 41 46 0
+R 2289 38
+G 2289 65 2 14 41 31 51 0
+R 2328 65
+W 2328 65 19
+G 2328 65 2 14 41 41 84 0
+G 2366 65 2 14 41 41 104 0
+G 2367 65 2 14 41 41 101 0
+S 2368 65
+G 2368 65 2 14 41 41 12 0
+G 2378 65 2 14 41 41 114 0
+G 2379 65 2 14 41 41 115 0
+G 2380 65 2 14 41 41 116 0
+S 2381 65
+G 2381 65 2 14 41 41 116 0
+G 2388 65 2 14 41 41 101 0
+G 2389 65 2 14 41 41 120 0
+G 2390 65 2 14 41 41 116 0
+S 2391 65
+G 2391 65 2 14 41 41 102 0
+G 2398 65 2 14 41 41 111 0
+G 2399 65 2 14 41 41 114 0
+S 2400 65
+G 2400 65 2 14 41 41 97 0
+S 2407 65
+G 2407 65 2 14 41 41 109 0
+G 2414 65 2 14 41 41 97 0
+G 2415 65 2 14 41 41 114 0
+G 2416 65 2 14 41 41 107 0
+G 2417 65 2 14 41 41 46 0
+R 2418 62
+G 2418 71 2 16 42 31 52 0
+R 2457 71
+W 2457 71 19
+G 2457 71 2 16 42 41 84 0
+G 2495 71 2 16 42 41 104 0
+G 2496 71 2 16 42 41 101 0
+S 2497 71
+G 2497 71 2 16 42 41 115 0
+G 2504 71 2 16 42 41 101 0
+G 2505 71 2 16 42 41 99 0
+G 2506 71 2 16 42 41 111 0
+G 2507 71 2 16 42 41 110 0
+G 2508 71 2 16 42 41 100 0
+S 2509 71
+G 2509 71 2 16 42 41 116 0
+G 2516 71 2 16 42 41 101 0
+G 2517 71 2 16 42 41 120 0
+G 2518 71 2 16 42 41 116 0
+S 2519 71
+G 2519 71 2 16 42 41 102 0
+G 2526 71 2 16 42 41 111 0
+G 2527 71 2 16 42 41 114 0
+S 2528 71
+G 2528 71 2 16 42 41 97 0
+S 2535 71
+G 2535 71 2 16 42 41 109 0
+G 2542 71 2 16 42 41 97 0
+G 2543 71 2 16 42 41 114 0
+G 2544 71 2 16 42 41 107 0
+G 2545 71 2 16 42 41 46 0
+R 2546 68
+W 2546 75 40
+W 2559 75 40
+G 2567 75 2 18 14 31 49 0
+W 2604 75 40
+E 76 o 0 2 18 14
+E 77 O 0 2 18 14
+E 78 o 0 2 18 14
+E 79 O 0 2 18 14
+E 80 o 0 2 18 14
+F 1 cmr10
+F 2 cmr10
+F 3 cmr10
+F 4 cmr10
+F 5 cmr10
+F 6 cmr10
+F 7 cmr10
+F 8 cmr10
+F 9 cmr10
+F 10 cmr10
+F 11 cmr10
+F 12 cmr10
+F 13 cmr10
+F 14 cmr10
+F 15 cmr10
+F 16 cmr10
+F 17 cmr10
+F 18 cmr10
+F 19 cmr10
+F 20 cmr10
+F 21 cmr10
+F 22 cmr10
+F 23 cmr10
+F 24 cmr10
+F 25 cmex10
+F 26 line10
+F 27 linew10
+F 28 lcircle10
+F 29 lcirclew10
+F 30 cmr5
+F 31 cmr7
+F 32 cmr10
+F 33 cmmi5
+F 34 cmmi7
+F 35 cmmi10
+F 36 cmsy5
+F 37 cmsy7
+F 38 cmsy10
+F 39 cmr10
+F 40 cmr10
+F 41 cmr8
+F 42 cmr6
+F 43 cmmi8
+F 44 cmmi6
+F 45 cmsy8
+F 46 cmsy6
+F 47 cmex8
+F 48 cmex7
+F 49 cmex7
+F 50 msam10
+F 51 msam7
+F 52 msam5
+F 53 msbm10
+F 54 msbm7
+F 55 msbm5
+F 56 cmbx10
+F 57 cmex7
+F 58 msam10
+F 59 msam7
+F 60 msbm10
+F 61 msbm7
+Z

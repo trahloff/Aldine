@@ -1,6 +1,7 @@
 import { clearDecisionDrafts } from './util/decisionDrafts';
 import { clearReplyDrafts } from './util/replyDrafts';
 import { clearRevisionDrafts } from './revision/draft';
+import { clearAccessibleSessions } from './access/session';
 import { withBase } from './basePath';
 import type { Anchor } from './util/anchors';
 import { safeStorage } from './util/safeStorage';
@@ -699,6 +700,61 @@ export interface SubmissionJob {
   error?: string;
 }
 
+export interface AccessiblePlace { file: string | null; line: number | null; page: number | null }
+/** A figure without a description. */
+export interface OpenFigure extends AccessiblePlace {
+  kind: 'includegraphics' | 'drawing' | 'other';
+  /** The argument of \includegraphics as written. */
+  graphic: string | null;
+  label: string | null;
+  caption: string | null;
+  part: number;
+  parts: number;
+  /** Which picture of its line in the source, from 1. */
+  nth: number;
+  /** That line as it was typeset. */
+  source: string | null;
+  /** The author's command that makes the same drawing at each of `times` places; the place is its definition. */
+  command?: string | null;
+  times?: number;
+  /** Some of them stand in formulas, where a sign is no decoration. */
+  inFormula?: boolean;
+}
+/** What the server's readReport makes of the compiler's report (server accessible.ts). */
+export interface AccessibleReport {
+  passed: boolean;
+  title: { text: string; from: string } | null;
+  language: { tag: string; from: string } | null;
+  pages: { total: number; equal: number; standIn: number[]; different: number[] };
+  figures: OpenFigure[];
+  described: number;
+  decorative: number;
+  /** Small pictures that say what they are without a description. */
+  named: Array<{ text: string; times: number }>;
+  fonts: Array<{ name: string; standIn: string | null; pages: number[]; graphic: string | null }>;
+  symbols: Array<AccessiblePlace & { font: string }>;
+  untagged: Array<{ page: number | null; text: string }>;
+  notes: Array<AccessiblePlace & { kind: string; text: string }>;
+  /** Options that would stop this paper from typesetting. */
+  avoid: Array<'graphicx' | 'tikz'>;
+  /** Why there is no web page; null when there is one, or the server makes none. */
+  webError: 'limit' | 'failed' | null;
+}
+/** An accessible PDF being made: running, then done (`url` null when its pages did not look the same) or failed. */
+export interface AccessiblePdfJob {
+  job: string;
+  state: 'running' | 'done' | 'failed';
+  step: string;
+  elapsedMs: number;
+  url?: string | null;
+  /** The same paper as one HTML file; null without one. */
+  web?: string | null;
+  report?: AccessibleReport;
+  /** done: the project has changed since the PDF was made. */
+  older?: boolean;
+  error?: string;
+}
+
 export type ChangesAdded = 'underline' | 'bold';
 export type ChangesDeleted = 'struck' | 'hidden';
 /** A PDF of the changes since a version (server changes.ts): running, then done (with its link) or failed. */
@@ -899,6 +955,14 @@ export const api = {
     req<ChangesJob>(`/api/projects/${id}/changes-pdf`, { method: 'POST', body: JSON.stringify({ branch, since, added, deleted }) }),
   changesPdfStatus: (id: string, job: string) =>
     req<ChangesJob>(`/api/projects/${id}/changes-pdf/${encodeURIComponent(job)}`),
+  /** Has an accessible PDF made of a copy of the branch; the answer links it and says what is still open. */
+  startAccessiblePdf: (id: string, branch: string) =>
+    req<AccessiblePdfJob>(`/api/projects/${id}/accessible`, { method: 'POST', body: JSON.stringify({ branch }) }),
+  accessiblePdfStatus: (id: string, job: string) =>
+    req<AccessiblePdfJob>(`/api/projects/${id}/accessible/${encodeURIComponent(job)}`),
+  /** The one made last on the branch, by anyone; url null when there is none. */
+  latestAccessiblePdf: (id: string, branch: string) =>
+    req<{ url: string | null; web?: string | null; madeAt?: number; older?: boolean }>(`/api/projects/${id}/accessible?branch=${encodeURIComponent(branch)}`),
   importZip: (name: string, zip: File, namespace?: string) => {
     const form = new FormData();
     form.append('name', name);
@@ -1317,6 +1381,7 @@ export const api = {
     clearDecisionDrafts();
     clearReplyDrafts();
     clearRevisionDrafts();
+    clearAccessibleSessions();
     return res;
   },
   /** The account's export as a download: account.json and every owned project's branches. */

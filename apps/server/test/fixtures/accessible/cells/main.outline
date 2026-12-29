@@ -1,0 +1,20 @@
+H1: Answers of the mill
+P: Ada Example
+H2: 1 In the letters of the text
+P: Each letter stands in a cell of its own, whatever its width.
+P: The miller is likely to fill the little mill, I think.
+  Code: The miller is likely to fill the little mill, I think.
+P: WWW mmm lll iii: still 12 full mills (in all).
+  Code: WWW mmm lll iii: still 12 full mills (in all).
+P: 1 if(a==b){ call(f_i, 12); } // little skill
+  Code: 1 if(a==b){ call(f_i, 12); } // little skill
+H2: 2 In other letters
+P: for (int i=0; i<10; i++) { fill(mill[i]); }
+  Code: for (int i=0; i<10; i++) { fill(mill[i]); }
+P: fill it all, little miller
+  Code: fill it all, little miller
+P: The text goes on after the code. And one with a caption:
+Sect
+  Caption: Listing 1. A cart for the rye
+  P: push(cart)
+    Code: push(cart)

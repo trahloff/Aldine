@@ -1,0 +1,28 @@
+H1: Which Flour for Which Bread
+P: A. Miller
+H2: 1 Flour
+P: The table has more rows for each kind of flour in its source than on the page.
+Sect
+  Caption: Table 1: Bread from two kinds of flour.
+  Table
+    TR
+      TH: Flour
+      TH: Bread
+      TH: Hours
+    TR
+      TH [1x2]: Rye
+      TD: Dark loaf
+      TD: 9
+    TR
+      TD: Flat loaf
+      TD: 4
+    TR
+      TH [1x3]: Wheat
+      TD: White loaf
+      TD: 3
+    TR
+      TD: Roll
+      TD: 1
+    TR
+      TD: Cake
+      TD: 2

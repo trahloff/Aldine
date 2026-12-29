@@ -8,6 +8,20 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
+- Accessible PDF (experimental, off): **Download accessible PDF…** in the
+  Download menu makes a copy of your PDF for people who use a screen reader.
+  The pages look the same. A dialog says in a sentence whether it is ready
+  and lists what is open, first the figures without a description: each with
+  its picture, a link to its line and a field. What you write goes into the
+  source, as `alt={…}` for a picture, in the options of a TikZ drawing, or in
+  a comment above a command of your own. A command that makes the same drawing
+  in many places is asked about once. You can undo it, and your paper
+  still typesets without Aldine. The same run makes the paper as a web page,
+  one file that also suits a phone or large print. Guests on a share link can
+  download what was made last. Some formulas and tables are still read with a
+  wrong word, so listen before you share it. Switch it on in the command palette with
+  **Enable experimental accessible PDF**
+  ([docs/ACCESSIBLE_PDF.md](docs/ACCESSIBLE_PDF.md)).
 - **More TeX packages in the default compiler image**, for 8 MB more to download:
   linguistics (`gb4e`, `qtree`, `linguex`, `expex`), critical editions, verse and
   drama (`reledmac`, `verse`), law, PSTricks with its common packages, chess

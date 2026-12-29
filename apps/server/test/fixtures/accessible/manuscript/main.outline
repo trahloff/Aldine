@@ -1,0 +1,39 @@
+H1: Mills and Mind
+P: Anna Example 1 and Ben Sample 2
+P: 1 Mill University
+P: 2 Institute of Bread
+H2: Author Note
+P: Anna Example https://orcid.org/0000-0000-0000-0001 Correspondence to Anna.
+  Link: https://orcid.org/0000-0000-0000-0001
+    Figure alt=ORCID
+H2: Abstract
+P: People like mills.
+P: Keywords: mills, mind
+H2: Mills and Mind
+P: Mills calm the mind (M = 3.2, SD = 0.4), t(28) = 2.1, p = .04, η2 p = .12.
+  Formula alt=t open paren 28 close paren equals 2.1
+  Formula alt=p equals .04
+  Formula alt=eta sub p squared equals .12
+H2: Method
+H3: Participants
+P: We asked thirty people.
+H4: Women
+P: Half of them.
+H5: Age.
+P: They were old.
+Sect
+  Caption: Table 1 Means by Group
+  Table
+    TR
+      TH: Group
+      TH: M
+      TH: SD
+    TR
+      TH: Mill
+      TD: 3.2
+      TD: 0.4
+    TR
+      TH: Wind
+      TD: 2.9
+      TD: 0.5
+  P: Note. Higher is better.

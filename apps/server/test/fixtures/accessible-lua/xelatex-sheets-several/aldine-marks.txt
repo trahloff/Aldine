@@ -1,0 +1,159 @@
+aldine-marks 1
+N 1 ./main.tex
+E 1 V 0 1 3 16 0 document
+E 2 X 0 1 3 0 0 lang english
+E 3 Y 0 1 4 0 0 H2
+E 4 P 0 1 4 0 1 
+E 5 p 0 1 4 0 1 
+E 6 y 0 1 4 0 0 
+E 7 P 0 1 5 0 1 
+E 8 p 0 1 7 0 1 
+E 9 X 0 1 7 0 1 G {appendix.pdf}
+E 10 X 0 1 7 0 3 G [page=1]{appendix.pdf}
+E 11 X 0 1 7 0 4 G [page=1]{appendix.pdf}
+E 12 O 0 1 7 0 1 
+B 1
+F 17 LMRoman12-Bold
+U 17 49 1
+l -1
+g 3 17 49 82 0
+s 3 0
+U 17 77 M
+g 4 17 77 74 0
+U 17 105 i
+g 4 17 105 66 0
+U 17 108 l
+g 4 17 108 72 0
+g 4 17 108 72 0
+U 17 115 s
+g 4 17 115 98 0
+s 5 0
+s 4
+F 15 LMRoman10-Regular
+U 15 84 T
+g 7 15 84 104 0
+U 15 104 h
+g 7 15 104 63 0
+U 15 101 e
+g 7 15 101 50 0
+U 15 121 y
+g 7 15 121 118 0
+s 7 1
+U 15 116 t
+g 7 15 116 105 0
+U 15 117 u
+g 7 15 117 109 0
+U 15 114 r
+g 7 15 114 96 0
+U 15 110 n
+g 7 15 110 77 0
+U 15 46 .
+g 7 15 46 88 0
+s 7 1
+s 7 1
+s 7 1
+s 7 1
+s 8 0
+s 7
+s 12 0
+U 15 49 1
+g 12 15 49 82 0
+s 12 0
+E 13 o 0 1 7 0 1 
+E 14 X 0 1 7 0 4 G [page=1]{appendix.pdf}
+E 15 X 0 1 7 0 4 G [page=1]{appendix.pdf}
+E 16 P 0 1 7 0 1 
+E 17 p 0 1 7 0 1 
+E 18 O 0 1 7 0 1 
+E 19 X 0 1 7 0 14 G [page=1,alt={File appendix.pdf}]{appendix.pdf}
+B 2
+w 19 14
+s 17 0
+E 20 o 0 1 7 0 1 
+E 21 X 0 1 7 0 4 G [page=2]{appendix.pdf}
+E 22 X 0 1 7 0 4 G [page=2]{appendix.pdf}
+E 23 P 0 1 7 0 1 
+E 24 p 0 1 7 0 1 
+E 25 O 0 1 7 0 1 
+E 26 X 0 1 7 0 14 G [page=2,artifact]{appendix.pdf}
+B 3
+w 26 14
+s 24 0
+E 27 o 0 1 7 0 1 
+E 28 X 0 1 7 0 4 G [page=3]{appendix.pdf}
+E 29 X 0 1 7 0 4 G [page=3]{appendix.pdf}
+E 30 P 0 1 7 0 1 
+E 31 p 0 1 7 0 1 
+E 32 O 0 1 7 0 1 
+E 33 X 0 1 7 0 14 G [page=3,artifact]{appendix.pdf}
+B 4
+w 33 14
+s 31 0
+E 34 o 0 1 7 0 1 
+E 35 X 0 1 9 0 1 G {appendix.pdf}
+E 36 X 0 1 9 0 3 G [page=1]{appendix.pdf}
+E 37 X 0 1 9 0 4 G [page=1]{appendix.pdf}
+E 38 X 0 1 9 0 4 G [page=1]{appendix.pdf}
+E 39 X 0 1 9 0 4 G [page=1]{appendix.pdf}
+E 40 P 0 1 9 0 1 
+E 41 p 0 1 9 0 1 
+E 42 O 0 1 9 0 1 
+E 43 X 0 1 9 0 14 G [page=1,alt={The appendix again}]{appendix.pdf}
+B 5
+w 43 14
+s 41 0
+E 44 o 0 1 9 0 1 
+E 45 X 0 1 9 0 4 G [page=2]{appendix.pdf}
+E 46 X 0 1 9 0 4 G [page=2]{appendix.pdf}
+E 47 P 0 1 9 0 1 
+E 48 p 0 1 9 0 1 
+E 49 O 0 1 9 0 1 
+E 50 X 0 1 9 0 14 G [page=2,artifact]{appendix.pdf}
+B 6
+w 50 14
+s 48 0
+E 51 o 0 1 9 0 1 
+E 52 X 0 1 9 0 4 G [page=3]{appendix.pdf}
+E 53 X 0 1 9 0 4 G [page=3]{appendix.pdf}
+E 54 P 0 1 9 0 1 
+E 55 p 0 1 9 0 1 
+E 56 O 0 1 9 0 1 
+E 57 X 0 1 9 0 14 G [page=3,artifact]{appendix.pdf}
+B 7
+w 57 14
+s 55 0
+E 58 o 0 1 9 0 1 
+E 59 X 0 1 11 0 1 G {appendix.pdf}
+E 60 X 0 1 11 0 3 G [page=1]{appendix.pdf}
+E 61 X 0 1 11 0 4 G [page=1]{appendix.pdf}
+E 62 X 0 1 11 0 4 G [page=1]{appendix.pdf}
+E 63 X 0 1 11 0 4 G [page=1]{appendix.pdf}
+E 64 P 0 1 11 0 1 
+E 65 p 0 1 11 0 1 
+E 66 O 0 1 11 0 1 
+E 67 X 0 1 11 0 14 G [page=1,artifact]{appendix.pdf}
+B 8
+w 67 14
+s 65 0
+E 68 o 0 1 11 0 1 
+E 69 X 0 1 11 0 4 G [page=2]{appendix.pdf}
+E 70 X 0 1 11 0 4 G [page=2]{appendix.pdf}
+E 71 P 0 1 11 0 1 
+E 72 p 0 1 11 0 1 
+E 73 O 0 1 11 0 1 
+E 74 X 0 1 11 0 14 G [page=2,artifact]{appendix.pdf}
+B 9
+w 74 14
+s 72 0
+E 75 o 0 1 11 0 1 
+E 76 X 0 1 11 0 4 G [page=3]{appendix.pdf}
+E 77 X 0 1 11 0 4 G [page=3]{appendix.pdf}
+E 78 P 0 1 11 0 1 
+E 79 p 0 1 11 0 1 
+E 80 O 0 1 11 0 1 
+E 81 X 0 1 11 0 14 G [page=3,artifact]{appendix.pdf}
+B 10
+w 81 14
+s 79 0
+E 82 o 0 1 11 0 1 
+Z

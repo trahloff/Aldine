@@ -1,0 +1,37 @@
+H1: Wind over old mills
+P: Anna Miller ∗
+  Reference
+P: Institute of Mills, Oldtown
+P: Ben Stone
+P: Department of Wind, Hilltown
+Note: ∗ anna@example.org
+  Lbl: ∗
+  P: anna@example.org
+P: We study wind over old mills.
+H2: CONTENTS
+TOC
+  TOCI
+    P: I. Introduction 1
+  TOCI
+    P: A. Numbers 1
+  TOCI
+    P: Acknowledgments 1
+  TOCI
+    P: A. More about wheels 1
+  TOCI
+    P: References 1
+H2: I. INTRODUCTION
+P: Mills have been seen [1].
+H3: A. Numbers
+P: (1) a = b
+  Formula alt=a equals b, equation (1)
+H2: ACKNOWLEDGMENTS
+P: We thank the miller.
+H2: Appendix A: More about wheels
+P: (A1) a = b
+  Formula alt=a equals b, equation (A1)
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Miller, Old wheels, J. Mills 12, 34 (1999).

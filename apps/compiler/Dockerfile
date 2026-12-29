@@ -84,6 +84,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev &
 COPY live.c /src/live.c
 RUN gcc -O2 -Wall -Werror -Wno-format-truncation -shared -fPIC -o /src/live.so /src/live.c
 
+# Accessible PDFs (access/README.md): pdfTeX with a recorder beside it, from the
+# source of the TeX Live year the bases have, whose formats it loads. Same
+# older Debian as above. (texlive.info, which has the same file, answers builders
+# with a bot check.) Every other PDF comes from TeX Live's own pdfTeX.
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS recorder
+# libasan8/libubsan1: record-fuzz.sh (run by build.sh) checks the recorder's
+# memory-safety guards under AddressSanitizer before the engine is built.
+RUN apt-get update && apt-get install -y --no-install-recommends gcc g++ make perl xz-utils ca-certificates curl libasan8 libubsan1 && rm -rf /var/lib/apt/lists/*
+RUN mkdir /src && cd /src && for mirror in ftp.math.utah.edu/pub/tex ftp.tu-chemnitz.de/pub/tug; do \
+      curl -fsSL --retry 2 --connect-timeout 20 --speed-limit 10000 --speed-time 60 --max-time 900 -o texlive-source.tar.xz \
+        "https://$mirror/historic/systems/texlive/2026/texlive-20260301-source.tar.xz" \
+      && echo 'cb120d314d3ceb23ac608af17ddd2c623afcf02331f400a0f25eead5b8ac1d70  texlive-source.tar.xz' | sha256sum -c && exit 0; \
+    done; exit 1
+COPY access/pdftex /src/pdftex
+RUN mkdir /work && cd /work && /src/pdftex/build.sh /src/texlive-source.tar.xz /src/aldine-pdftex /src/pdftex-source.tar.xz && rm -rf /work
+
 FROM texlive-${TEXLIVE_SCHEME} AS base
 
 # Releases build with a registry cache (build-image.yml) that keeps every layer
@@ -177,6 +193,15 @@ COPY --chmod=0755 entrypoint.sh /usr/local/bin/aldine-entrypoint
 WORKDIR /srv
 COPY server.js catalog.js preamble.js record.js thumbnail.js format.js latexdiff.js sandbox.js sandbox.pl topfolder.js pdfcheck.js pdfcheck-child.js pdfcheck-engine.js parcache.js live.js livedoc.js livepdf.js livexdv.js liveminted.py ./
 COPY --from=live /src/live.so ./
+COPY access ./access
+# beside TeX Live's own pdfTeX, by whose place it finds the TeX tree; it must load that one's formats
+RUN --mount=type=bind,from=recorder,source=/src,target=/recorder \
+    dir="$(dirname "$(readlink -f "$(command -v pdftex)")")" && cp /recorder/aldine-pdftex "$dir/" \
+    && cp /recorder/pdftex-source.tar.xz access/pdftex/source.tar.xz \
+    && mkdir /tmp/recorder && cd /tmp/recorder \
+    && printf '%s\n' '\documentclass{article}\begin{document}x\end{document}' > t.tex \
+    && ALDINE_TAGS=t.tags "$dir/aldine-pdftex" -fmt=pdflatex -progname=pdflatex -interaction=batchmode t.tex >/dev/null \
+    && tail -1 t.tags | grep -qx Z && cd / && rm -r /tmp/recorder
 # server.js reports the scheme at GET /health; the ARG must be re-declared
 # after FROM to be visible in this stage.
 ARG TEXLIVE_SCHEME

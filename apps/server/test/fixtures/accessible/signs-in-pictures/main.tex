@@ -1,0 +1,20 @@
+\documentclass{article}
+\usepackage{amsmath,tikz}
+\newcommand{\oone}{\begin{picture}(10,8)\put(5,5){\circle{8}}\put(2.9,2.5){{\scriptsize 1}}\end{picture}}
+\newcommand{\otwo}{\begin{picture}(10,8)\put(5,5){\circle{8}}\put(2.9,2.5){{\scriptsize 2}}\end{picture}}
+\newcommand{\osq}{\begin{picture}(10,8)\put(0,0){\framebox(10,8){$a$}}\end{picture}}
+\newcommand{\oov}{\begin{picture}(20,10)\put(10,5){\oval(18,9)}\put(6,2){$bc$}\end{picture}}
+\newcommand{\tikc}{\tikz[baseline=(c.base)]\node[draw,circle,inner sep=1pt](c){$x$};}
+\begin{document}
+\section{Mills}
+The two terms are related by
+\[ \oone = \otwo (p \to -p) . \]
+A box
+\[ \osq = 3 \]
+an oval
+\[ \oov = 4 \]
+a TikZ circle
+\[ \tikc = 5 \]
+A circle with a line to it, one of a font, and a box of amsmath:
+\[ \begin{picture}(30,10)\put(5,5){\circle{8}}\put(2.9,2.5){{\scriptsize 1}}\put(9,5){\line(1,0){15}}\end{picture} = 6, \qquad \textcircled{3} = 7, \qquad \boxed{y}=8 \]
+\end{document}

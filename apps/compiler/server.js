@@ -22,6 +22,9 @@
  *     { ok, sources: [{ file, line } | null] }: SyncTeX for each point, only while the PDF on
  *     disk is still the one with that SHA-256
  *
+ *   POST /accessible { projectDir, rootFile, engine?, sourceDateEpoch?, fixedClock?, web?, fontsOf? } -> a tagged copy
+ *     of the document's PDF and a report (access/README.md); on a throwaway copy, as `ephemeral` below
+ *
  * A /compile body may carry sourceDateEpoch (seconds): pdfTeX and XeTeX get it
  * as SOURCE_DATE_EPOCH, without FORCE_SOURCE_DATE, so an unchanged document
  * typesets to the same bytes while \today stays today. LuaTeX would date
@@ -58,6 +61,7 @@ const pdfcheck = require('./pdfcheck.js');
 const parcache = require('./parcache.js');
 const sandbox = require('./sandbox.js');
 const live = require('./live.js');
+const access = require('./access/index.js');
 const topfolder = require('./topfolder.js');
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 4020;
@@ -127,6 +131,7 @@ function clipLog(log) {
 
 function json(res, code, body) {
   const buf = Buffer.from(JSON.stringify(body));
+  if (res.headersSent) { res.end(buf); return; }
   res.writeHead(code, { 'content-type': 'application/json', 'content-length': buf.length });
   res.end(buf);
 }
@@ -461,12 +466,14 @@ function killGroup(child) {
 
 /**
  * `job`: the typeset this command belongs to. A stopped job starts nothing,
- * and stopping it ends the command it is running.
+ * and stopping it ends the command it is running. `job.behind()`: what its
+ * commands are started with, to stand back behind every other typeset.
  */
 function run(cmd, args, opts, timeoutMs, job) {
   return new Promise((resolve) => {
     if (job && job.stopped) { resolve({ code: -1, out: '', timedOut: false }); return; }
-    const child = spawn(cmd, args, { ...opts });
+    const [program, ...rest] = [...(job && job.behind ? job.behind() : []), cmd, ...args];
+    const child = spawn(program, rest, { ...opts });
     if (job) job.child = child;
     // Decode via StringDecoder so a multibyte UTF-8 char split across two chunk
     // boundaries (accented names, UTF-8 paths in biber output) isn't mangled.
@@ -477,6 +484,8 @@ function run(cmd, args, opts, timeoutMs, job) {
       timedOut = true;
       killGroup(child);
     }, timeoutMs);
+    // killed for memory, it leaves programs of its own behind, which would hold on to theirs
+    if (job && job.behind) child.on('exit', () => killGroup(child));
     const done = () => { clearTimeout(timer); if (job && job.child === child) job.child = null; };
     const take = (d) => {
       if (out.length < MOST_OUTPUT) { out += decoder.write(d); return; }
@@ -487,10 +496,12 @@ function run(cmd, args, opts, timeoutMs, job) {
     };
     child.stdout.on('data', take);
     child.stderr.on('data', take);
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       done();
       out += decoder.end();
-      resolve({ code: timedOut || (job && job.stopped) ? -1 : code, out, timedOut });
+      const ours = timedOut || (job && job.stopped);
+      // killed, and not by this service: by the kernel, for memory
+      resolve({ code: ours ? -1 : code, out, timedOut, killed: signal === 'SIGKILL' && !ours });
     });
     child.on('error', (err) => {
       done();
@@ -526,7 +537,7 @@ function stopJobs(absDir) {
 }
 
 /** Folders of DATA_DIR that hold projects or copies of them, and how far below each one lies. */
-const PROJECT_DEPTH = { projects: [1], worktrees: [2], 'submission-work': [1], 'changes-work': [1, 2], 'template-previews': [1] };
+const PROJECT_DEPTH = { projects: [1], worktrees: [2], 'submission-work': [1], 'changes-work': [1, 2], 'template-previews': [1], 'accessible-work': [1] };
 
 /** DATA_DIR/<projectDir>, a directory strictly inside DATA_DIR; anything else is refused. */
 function projectRoot(projectDir) {
@@ -563,52 +574,145 @@ async function probeTexLive() {
   if (release) texlive.release = release;
 }
 
-// Bound concurrent latexmk runs so a burst can't OOM the container.
-let running = 0;
-const waiters = [];
-const MAX_CONCURRENT = Number(process.env.MAX_CONCURRENT_COMPILES || 2);
-/** Resolves true with a slot, or false when the job was stopped while it waited. */
-function acquire(job) {
-  if (running < MAX_CONCURRENT) { running++; return Promise.resolve(true); }
-  return new Promise((resolve) => {
-    const waiter = () => { job.leaveQueue = null; resolve(true); };
-    waiters.push(waiter);
-    job.leaveQueue = () => {
-      job.leaveQueue = null;
-      const i = waiters.indexOf(waiter);
-      if (i >= 0) { waiters.splice(i, 1); resolve(false); }
-    };
-  });
+/** Lets at most `limit` jobs in at a time, in the order they came. */
+class Queue {
+  constructor(limit) { Object.assign(this, { limit, running: 0, waiters: [] }); }
+
+  /** Resolves true when the job is in, or false when it was stopped, or `waitMs` were over, before that. */
+  enter(job, waitMs) {
+    if (this.running < this.limit) { this.running++; return Promise.resolve(true); }
+    return new Promise((resolve) => {
+      let late = null;
+      const done = (is) => { clearTimeout(late); job.leaveQueue = null; resolve(is); };
+      const waiter = () => done(true);
+      this.waiters.push(waiter);
+      job.leaveQueue = () => {
+        const i = this.waiters.indexOf(waiter);
+        if (i >= 0) this.waiters.splice(i, 1);
+        done(false);
+      };
+      if (waitMs) late = setTimeout(job.leaveQueue, waitMs);
+    });
+  }
+
+  /** A waiter takes the place over; only one nobody waits for is freed. */
+  leave() {
+    const next = this.waiters.shift();
+    if (next) next();
+    else this.running--;
+  }
 }
-/** A waiter takes the slot over; only a slot nobody waits for is freed. */
-function release() {
-  const next = waiters.shift();
-  if (next) next();
-  else running--;
+/** Bounds concurrent latexmk runs so a burst can't OOM the container. */
+const typesets = new Queue(Number(process.env.MAX_CONCURRENT_COMPILES || 2));
+/**
+ * A place beside those of the typesets, so that none waits for an accessible
+ * PDF. One: its writer may take 1.5 GB, and two do not fit a container of 2 GB.
+ */
+const accessibleRuns = new Queue(1);
+/**
+ * Every program of an accessible run gives way to the typesets: for the
+ * processor (nice), and when memory runs out the kernel ends it first (choom).
+ * No file it writes may take the disk space that has to stay free.
+ */
+const standBack = () => ['nice', '-n', '10', 'choom', '-n', '1000', '--', 'prlimit', `--fsize=${Math.max(access.room(DATA_DIR), 1024 * 1024)}`, '--'];
+/** With the run itself (ACCESSIBLE_TIMEOUT_MS) this has to stay below the server's limit for an answer. */
+const ACCESSIBLE_WAIT_MS = Number(process.env.ACCESSIBLE_WAIT_MS || 110_000);
+
+/** Node's fetch gives an answer up when nothing of it came for 300 s, whatever limit its caller set. */
+const ACCESSIBLE_ALIVE_MS = Number(process.env.ACCESSIBLE_ALIVE_MS || 60_000);
+/** Sends status 200 and a blank, which JSON may begin with, now and then until the answer is there. */
+async function keptAlive(res, answer) {
+  const timer = setInterval(() => {
+    if (!res.headersSent) res.writeHead(200, { 'content-type': 'application/json' });
+    res.write(' ');
+  }, ACCESSIBLE_ALIVE_MS);
+  try { return await answer; } finally { clearInterval(timer); }
+}
+
+/** Ends an accessible run nobody waits for any more: an app that was restarted, or gave up. */
+async function whileAsked(res, body, answer) {
+  const absDir = projectRoot(body.projectDir);
+  const gone = () => { if (!res.writableEnded) stopJobs(absDir); };
+  res.once('close', gone);
+  try { return await answer(); } finally { res.off('close', gone); }
 }
 
 /** What a typeset stopped before it ran reports. */
 const stoppedBeforeStart = () => ({ ok: false, stopped: true, timedOut: false, exitCode: -1, pdf: null, pdfFresh: false, synctex: null, synctexFresh: false, log: '', errors: [], durationMs: 0 });
 
-async function compile(body) {
-  const job = startJob(projectRoot(body.projectDir));
+/** Runs `work(job)` as a job of the project's. */
+async function asJob(projectDir, work) {
+  const job = startJob(projectRoot(projectDir));
+  try { return await work(job); } finally { endJob(job); }
+}
+
+/** Runs `work()` in a typeset slot; null when the job was stopped before it had one. */
+async function inSlot(job, work) {
+  if (!(await typesets.enter(job))) return null;
+  try { return await withRunDir(job, work); } finally { typesets.leave(); }
+}
+
+/** Runs `work()` with folders for its programs that go afterwards; null when the job is stopped. */
+async function withRunDir(job, work) {
   try {
-    if (!(await acquire(job))) return stoppedBeforeStart();
-    try {
-      if (job.stopped) return stoppedBeforeStart();
-      job.runDir = sandbox.openRun();
-      if (PAR_SHARED) {
-        try { job.parDir = parcache.open(PAR_SHARED, job.runDir || undefined); } catch (e) { job.parError = String(e && e.message || e); }
-      }
-      return await compileInner(body, job);
-    } finally {
-      parcache.close(job.parDir);
-      sandbox.closeRun(job.runDir);
-      release();
+    if (job.stopped) return null;
+    job.runDir = sandbox.openRun();
+    if (PAR_SHARED) {
+      try { job.parDir = parcache.open(PAR_SHARED, job.runDir || undefined); } catch (e) { job.parError = String(e && e.message || e); }
     }
+    return await work();
   } finally {
-    endJob(job);
+    parcache.close(job.parDir);
+    sandbox.closeRun(job.runDir);
   }
+}
+
+async function compile(body) {
+  return (await asJob(body.projectDir, (job) => inSlot(job, () => compileInner(body, job)))) || stoppedBeforeStart();
+}
+
+/** The accessible copy of a document's PDF (access/index.js), one at a time, beside the typesets. */
+async function accessible(request) {
+  const { projectDir, rootFile = 'main.tex', engine = 'pdf' } = request;
+  if (!['pdf', 'lualatex', 'xelatex'].includes(engine)) throw new Error('invalid engine');
+  const body = { projectDir, rootFile, engine, sourceDateEpoch: request.sourceDateEpoch, fixedClock: request.fixedClock === true, ephemeral: true, accessible: true };
+  // LuaLaTeX marks XeLaTeX documents too, and wants its font cache
+  const runs = engine === 'pdf' ? body : { ...body, engine: 'lualatex' };
+  const absDir = projectRoot(projectDir);
+  const badRoot = rootFileProblem(rootFile);
+  if (badRoot) throw new Error(badRoot);
+  const outOf = (dir) => path.join(dir, path.dirname(rootFile), OUT_SUBDIR);
+  const home = request.fontsOf === undefined ? null : projectRoot(request.fontsOf);
+  /** Carries the font cache to this copy and back; not through a link. */
+  const carry = (from, to) => { if (home && fs.existsSync(home) && !linkOutOfProject(home) && !linkOutOfProject(absDir)) sandbox.carryFonts(outOf(from), outOf(to)); };
+  const stopped = { ok: false, reason: 'stopped', error: null, pdf: null, web: null };
+  const make = (job) => withRunDir(job, () => access.accessible({
+    absDir,
+    rootFile,
+    engine,
+    web: request.web === true,
+    typeset: (timeoutMs) => compileInner(body, job, Date.now() + timeoutMs),
+    run: async (cmd, args, { cwd, env, read = [], write, timeoutMs }) => {
+      const outAbs = path.join(absDir, path.dirname(rootFile), OUT_SUBDIR);
+      const opts = { cwd, detached: true, env: { ...typesetEnv(runs, job, absDir, outAbs, topfolder.runDir(outAbs, path.basename(rootFile).replace(/\.tex$/i, ''), path.dirname(rootFile)) !== path.dirname(rootFile)), ...env } };
+      const done = await run(...sandbox.command(cmd, args, { read, write: [...write, ...(job.runDir ? [job.runDir] : [])] }), opts, Math.max(timeoutMs, 1000), job);
+      // what it left is read by this service next, unconfined
+      const linked = linkOutOfProject(absDir);
+      if (linked) throw new Error(outsideLink(linked));
+      return done;
+    },
+    stopped: () => job.stopped,
+  }));
+  return asJob(projectDir, async (job) => {
+    if (!(await accessibleRuns.enter(job, ACCESSIBLE_WAIT_MS))) {
+      return job.stopped ? stopped : { ok: false, reason: 'busy', error: 'Other accessible PDFs are being made here. Try again in a few minutes.', pdf: null, web: null };
+    }
+    try {
+      if (['nice', 'choom', 'prlimit'].every(access.find)) job.behind = standBack;
+      carry(home, absDir);
+      try { return (await make(job)) || stopped; } finally { carry(absDir, home); }
+    } finally { accessibleRuns.leave(); }
+  });
 }
 
 /**
@@ -889,7 +993,27 @@ const draftMarkOf = (base) => `.${base}.draft`;
 
 const outsideLink = (link) => `Cannot typeset: ${link} is a symbolic link to a path outside the project. Delete it from the project's repository and pull, then typeset again.`;
 
-async function compileInner(body, job) {
+/** The environment of the programs that typeset `body`'s document. */
+function typesetEnv(body, job, absDir, outAbs, fromTop) {
+  const home = path.dirname(body.rootFile || 'main.tex');
+  let env = { ...process.env, ...sandbox.runEnv(job.runDir), ...sandbox.texmfVar(outAbs, body.engine === 'lualatex'), ...(fromTop ? topfolder.env(home) : {}), max_print_line: '10000' };
+  if (body.accessible === true) env = access.settingsFirst(env, fromTop ? '.' : home, home);
+  env.ALDINE_PROJECT_DIR = absDir; // latexminted.sh
+  if (job.parDir) env.PAR_GLOBAL_TEMP = job.parDir;
+  // whatever the service itself was started with: only the request decides the epoch
+  delete env.SOURCE_DATE_EPOCH;
+  delete env.FORCE_SOURCE_DATE;
+  // XeTeX writes the minute of the typeset into the PDF, unless told to take this clock too
+  if (body.fixedClock === true) env.FORCE_SOURCE_DATE = '1';
+  // the dates and /ID pdfTeX and XeTeX write: an unchanged project gives the same PDF (FORCE_SOURCE_DATE
+  // stays unset, so \today and \time are the typeset's own). LuaTeX takes \year, \today and \time
+  // from SOURCE_DATE_EPOCH whatever FORCE_SOURCE_DATE says, so it does not get it.
+  // fixedClock: a throwaway copy that is only compared with another one, whose dates nobody reads.
+  if ((body.engine !== 'lualatex' || body.fixedClock === true) && Number.isInteger(body.sourceDateEpoch) && body.sourceDateEpoch > 0 && body.sourceDateEpoch < 2 ** 33) env.SOURCE_DATE_EPOCH = String(body.sourceDateEpoch);
+  return env;
+}
+
+async function compileInner(body, job, until = Infinity) {
   const { projectDir, rootFile = 'main.tex', engine = 'pdf', haltOnError = false, draft = false } = body;
   const ephemeral = body.ephemeral === true;
   const absDir = projectRoot(projectDir);
@@ -970,31 +1094,18 @@ async function compileInner(body, job) {
   const prepare = () => preamble.prepare({ projectRoot: absDir, cwd: cwd(), outAbs, base, rootPath: path.join(absDir, rootFile), engine, env: fromTop ? topfolder.env(rootDir) : {} });
   let pre = await prepare();
   let usingFormat = pre.use;
-  // the dates and /ID pdfTeX and XeTeX write: an unchanged project gives the same PDF (FORCE_SOURCE_DATE
-  // stays unset, so \today and \time are the typeset's own). LuaTeX takes \year, \today and \time
-  // from SOURCE_DATE_EPOCH whatever FORCE_SOURCE_DATE says, so it does not get it.
-  // fixedClock: a throwaway copy that is only compared with another one, whose dates nobody reads.
-  const epoch = (engine !== 'lualatex' || body.fixedClock === true) && Number.isInteger(body.sourceDateEpoch) && body.sourceDateEpoch > 0 && body.sourceDateEpoch < 2 ** 33 ? { SOURCE_DATE_EPOCH: String(body.sourceDateEpoch) } : {};
-  const texmfVar = sandbox.texmfVar(outAbs, engine === 'lualatex');
   // The runs of one request share one time limit, or together they outlast the
   // proxy in front; what is left suffices for a document that did not change.
-  const timeoutMs = body.spentMs > 0 ? Math.min(TIMEOUT_MS, Math.max(TIMEOUT_MS - body.spentMs, 15_000)) : TIMEOUT_MS;
+  // A run that gives way to the others has until its own end: with what they leave of the processor it is slow.
+  const timeoutMs = job.behind ? Infinity : body.spentMs > 0 ? Math.min(TIMEOUT_MS, Math.max(TIMEOUT_MS - body.spentMs, 15_000)) : TIMEOUT_MS;
   // A run in the top folder and one after an outdated .bbl come on top of the
   // ordinary one, so from there on each gets what is left of the one limit, or
   // enough for a last look.
   let sharedSince = null;
-  const limitMs = () => (sharedSince === null ? timeoutMs : Math.max(timeoutMs - (Date.now() - sharedSince), Math.min(15_000, timeoutMs / 8)));
-  const latexmk = (force) => run(...sandbox.command('latexmk', mkArgs(force), { write: [absDir, ...(job.runDir ? [job.runDir] : [])] }), runOpts, limitMs(), job);
+  const limitMs = () => Math.max(1000, Math.min(until - Date.now(), sharedSince === null ? timeoutMs : Math.max(timeoutMs - (Date.now() - sharedSince), Math.min(15_000, timeoutMs / 8))));
+  const latexmk = (force) => run(...sandbox.command('latexmk', mkArgs(force), { read: body.accessible === true ? [access.SETTINGS] : [], write: [absDir, ...(job.runDir ? [job.runDir] : [])] }), runOpts, limitMs(), job);
   const optsFor = (withFormat) => {
-    const env = { ...process.env, ...sandbox.runEnv(job.runDir), ...texmfVar, ...(fromTop ? topfolder.env(rootDir) : {}), max_print_line: '10000', ...(withFormat ? pre.env : {}) };
-    if (job.parDir) env.PAR_GLOBAL_TEMP = job.parDir;
-    // whatever the service itself was started with: only the request decides the epoch
-    delete env.SOURCE_DATE_EPOCH;
-    delete env.FORCE_SOURCE_DATE;
-    // XeTeX writes the minute of the typeset into the PDF, unless told to take this clock too
-    if (body.fixedClock === true) env.FORCE_SOURCE_DATE = '1';
-    Object.assign(env, epoch);
-    env.ALDINE_PROJECT_DIR = absDir; // latexminted.sh
+    const env = { ...typesetEnv(body, job, absDir, outAbs, fromTop), ...(withFormat ? pre.env : {}) };
     return { cwd: absDir, detached: true, env };
   };
   let runOpts = optsFor(usingFormat);
@@ -1014,6 +1125,8 @@ async function compileInner(body, job) {
   const t0 = Date.now();
   if (!usingFormat) record.forgetFormat(fdbPath, { cwd: cwd(), fmtDir: pre.fmtDir });
   let { code, out, timedOut } = await latexmk(afterDraft);
+  // latexmk repeats a known failure without running TeX, and leaves the PDF as it was; an accessible copy needs one of this run
+  if (body.accessible === true && code !== 0 && !timedOut && !job.stopped && fs.existsSync(pdfPath) && fs.statSync(pdfPath).mtimeMs < freshSince) ({ code, out, timedOut } = await latexmk(true));
   if (rootDir !== '.' && !fromTop && !timedOut && !job.stopped) {
     const { names, signs } = topfolder.wanted(absDir, topfolder.missing(outAbs, base, out));
     const runIn = async (top) => {
@@ -1236,6 +1349,8 @@ async function compileInner(body, job) {
   return {
     ok,
     timedOut,
+    // ended because it repeated its messages without end
+    ...(job.isEndless ? { isEndless: true } : {}),
     ...(stopped ? { stopped: true } : {}),
     exitCode: code,
     // paths relative to the project dir; the app server serves them
@@ -1409,7 +1524,7 @@ function liveRequest(url, body, res) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/health') return json(res, 200, { ok: true, texlive, thumbnails: thumbnail.rendererName(), latexindent: formatter.info(), pdfCheck: await pdfcheck.info(), biber, sandbox: sandbox.status(), live: live.status() });
+  if (req.method === 'GET' && req.url === '/health') return json(res, 200, { ok: true, texlive, thumbnails: thumbnail.rendererName(), latexindent: formatter.info(), pdfCheck: await pdfcheck.info(), biber, sandbox: sandbox.status(), live: live.status(), accessible: access.info() });
   if (req.method === 'GET' && (req.url === '/catalog' || req.url.startsWith('/catalog?'))) {
     return getCatalog().then((c) => json(res, 200, c), (err) => json(res, 500, { ok: false, error: String(err && err.message || err) }));
   }
@@ -1485,7 +1600,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (req.method === 'POST' && (req.url === '/compile' || req.url === '/synctex' || req.url === '/stop')) {
+  if (req.method === 'POST' && ['/compile', '/synctex', '/stop', '/accessible'].includes(req.url)) {
     // The app sends a handful of short fields; a body past this is no request of its.
     let raw = '';
     let over = false;
@@ -1495,6 +1610,7 @@ const server = http.createServer(async (req, res) => {
       try {
         const body = JSON.parse(raw || '{}');
         const result = req.url === '/compile' ? await compile(body).then((r) => { if (body.ephemeral !== true) live.find(projectRoot(body.projectDir), body.rootFile ?? 'main.tex')?.compiled(); return r; })
+          : req.url === '/accessible' ? await whileAsked(res, body, () => keptAlive(res, accessible(body)))
           : req.url === '/stop' ? { ok: true, stopped: stopJobs(projectRoot(body.projectDir)) }
           : await synctex(body);
         json(res, 200, result);

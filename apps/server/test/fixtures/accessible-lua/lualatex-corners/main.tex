@@ -1,0 +1,20 @@
+\documentclass{article}
+\usepackage{xcolor,colortbl,hhline}
+\title{Lamps in a Row}
+\author{A. Writer}
+\date{May 2026}
+\begin{document}
+\maketitle
+The corners of the table are drawn in pieces.
+
+\begingroup
+\arrayrulecolor{violet}\doublerulesepcolor{yellow}
+\begin{tabular}{||l||r||}
+\hhline{|t:=:t:=:t|}
+Lamp & Hours \\
+\hhline{|:=::=:|}
+oil & 5 \\
+\hhline{|b:=:b:=:b|}
+\end{tabular}
+\endgroup
+\end{document}

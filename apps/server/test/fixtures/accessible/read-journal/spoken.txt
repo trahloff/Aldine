@@ -1,0 +1,11 @@
+H1 Birds in a Journal
+P Ada Example and Bob Example
+P A. Example is with the House of Birds.
+P Abstract—We count birds.
+P Index Terms—Birds, counting.
+H2 I. INTRODUCTION
+P BIRDS are many. They fly.
+H3 A. Method
+P We look up.
+H2 APPENDIX
+P Nothing more to say.

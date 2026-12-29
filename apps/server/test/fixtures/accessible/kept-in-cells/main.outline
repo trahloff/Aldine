@@ -1,0 +1,67 @@
+H1: Kept boxes in cells
+P: Ada Example
+P: November 14, 2023
+P: Before the tables.
+P: Drawn
+P: Said
+Figure alt=Figure: no description by the author yet
+P: kept words
+P: one
+Figure alt=Figure: no description by the author yet
+P: No strut:
+Table
+  TR
+    TH: kept words
+    TD: first
+  TR
+    TH: second
+    TD: kept words
+P: An empty one, and a letter set twice behind it:
+Table
+  TR
+    TD: 
+    TD: two
+  TR
+    TH: bold
+    TD: four
+P: Emptied in the cell:
+Table
+  TR
+    TH: five
+    TD: six
+  TR
+    TH: seven
+    TD: kept words
+P: One in another:
+P: kept words
+Figure alt=Figure: no description by the author yet
+P: kept words
+P: Begun by a copy of nothing:
+Table
+  TR
+    TH: kept words
+    TD: eight
+  TR
+    TH: nine
+    TD: kept words
+P: In formulas:
+Table
+  TR
+    TD: kept words
+    TD: 1
+  TR
+    TD: 2
+    TD: kept words
+P: , one in another kept words = 3 kept words , an empty one
+  Formula alt=kept words equals 3; kept words
+P: bold 4
+  Formula alt=bold
+P: , one emptied
+P: 5 6
+P: , begun by a copy of nothing
+P: kept words 7
+P: , and without a strut kept words 8 . kept words = 9 (1) x = kept words (2) Drawn, .
+  Formula alt=kept words equals 9, equation (1); x equals kept words, equation (2)
+  Figure alt=Figure: no description by the author yet
+P: After the tables, kept words and .
+  Figure alt=Figure: no description by the author yet

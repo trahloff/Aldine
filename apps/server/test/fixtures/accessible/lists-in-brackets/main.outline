@@ -1,0 +1,9 @@
+H1: Lists in brackets
+P: Otto Oar
+H2: 1 Waves
+P: A wave is [sin(kt), cos(kt)]Kw k=1, the heights are [hk]K k=1, and a row is [a, b]j i. The work is ∫︁1 0 x dx 
+  Formula alt=open bracket sine open paren k t close paren comma cosine open paren k t close paren close bracket, for k from 1 to capital K sub w
+  Formula alt=open bracket h sub k close bracket, for k from 1 to capital K
+  Formula alt=open bracket a comma b close bracket sub i superscript j
+  Formula alt=the integral from 0 to 1 of x d x equals open bracket x squared over 2 close bracket evaluated from 0 to 1
+  Formula alt=open bracket capital F open paren x close paren close bracket evaluated from x equals 0 to x equals 1

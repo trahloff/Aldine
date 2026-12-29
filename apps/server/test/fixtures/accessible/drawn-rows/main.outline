@@ -1,0 +1,38 @@
+H1: Rows of drawings
+P: Ada Example
+P: November 14, 2023
+P: Name
+P: Before
+P: After
+P: one
+P: two
+P: three
+Figure alt=Figure: no description by the author yet
+Figure alt=Figure: no description by the author yet
+P: four
+P: five
+P: six
+Table
+  TR
+    TD: 
+      Figure alt=Figure: no description by the author yet
+    TD: 
+      Figure alt=Figure: no description by the author yet
+  TR
+    TD: 
+      Figure alt=Figure: no description by the author yet
+    TD: 
+      Figure alt=Figure: no description by the author yet
+Table
+  TR
+    TH: one
+      P: one
+      Figure alt=Figure: no description by the author yet
+    TD: two
+  TR
+    TH: three
+    TD: four
+P: In a cell
+  Figure alt=Figure: no description by the author yet
+P: 1
+P: there.

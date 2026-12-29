@@ -1,0 +1,29 @@
+H1: Files of a Bakery
+P: A. Miller
+H2: 1 Files
+P: The bread is counted by (scripts/count_loaves_each_day.py) and by tools/weigh_all_loaves.sh in the evening.
+  Link: scripts/count_loaves_each_day.py
+L
+  LI
+    Lbl: •
+    LBody
+      P: The counts of a day stand in counts/day_1.json, those of a week in counts/week.json.
+        Link: counts/day_1.json
+        Link: counts/week.json
+P: The rule is price = flour/2 and nothing else, with Var(price) = 1.
+  Formula alt=price equals flour over 2
+  Formula alt=Var open paren price close paren equals 1
+Sect
+  Caption: Table 1: What scripts/count_loaves_each_day.py writes.
+    Link: scripts/count_loaves_each_day.py
+  Table
+    TR
+      TH: File
+      TH: Holds
+    TR
+      TH: counts/day_1.json
+        Link: counts/day_1.json
+      TD: loaves
+    TR
+      TH: ovens-of-the-town.txt
+      TD: ovens

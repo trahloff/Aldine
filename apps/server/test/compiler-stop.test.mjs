@@ -32,13 +32,14 @@ for (const name of ['a', 'b', 'c']) {
 const freePort = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
 const port = await freePort();
 const child = spawn(process.execPath, [compilerJs], {
-  env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, PORT: String(port), DATA_DIR: dataDir, ALDINE_PREAMBLE_CACHE: '0', ALDINE_TEST_STARTED: started, MAX_CONCURRENT_COMPILES: '2' },
+  // unconfined: the stand-in for latexmk notes its runs outside the project
+  env: { ...process.env, COMPILE_SANDBOX: 'off', PATH: `${bin}${path.delimiter}${process.env.PATH}`, PORT: String(port), DATA_DIR: dataDir, ALDINE_PREAMBLE_CACHE: '0', ALDINE_TEST_STARTED: started, MAX_CONCURRENT_COMPILES: '2' },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 await new Promise((resolve, reject) => {
   child.stdout.on('data', (d) => { if (String(d).includes('listening')) resolve(); });
   child.on('exit', (code) => reject(new Error(`compiler exited early: ${code}`)));
-  setTimeout(() => reject(new Error('compiler did not start')), 20_000);
+  setTimeout(() => reject(new Error('compiler did not start')), 20_000).unref();
 });
 
 const post = async (route, body) => {

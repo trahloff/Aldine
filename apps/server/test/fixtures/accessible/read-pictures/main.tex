@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{graphicx,subcaption}
+\title{Two Pictures}
+\author{Ada Example}
+\date{}
+\begin{document}
+\maketitle
+Look at Figure~\ref{both}.
+\begin{figure}[h]
+\begin{subfigure}{.45\textwidth}\centering\includegraphics[alt={A robin on a branch}]{bird.pdf}\caption{Robin.}\end{subfigure}\hfill
+\begin{subfigure}{.45\textwidth}\centering\includegraphics[alt={A wren in a hedge}]{bird.pdf}\caption{Wren.}\end{subfigure}
+\caption{Both birds.}\label{both}
+\end{figure}
+They are small.
+\end{document}

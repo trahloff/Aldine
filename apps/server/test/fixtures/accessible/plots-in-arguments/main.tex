@@ -1,0 +1,22 @@
+\documentclass{article}
+\usepackage{todonotes,tikz}
+\usepackage[caption=false]{subfig}
+\title{Plots in arguments}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\begin{figure}[h]
+\subfloat[A first plot]{%
+\begin{tikzpicture}
+  \draw[->] (0,0) -- (4,0) node[right] {time};
+  \draw[->] (0,0) -- (0,2) node[above] {songs};
+  \draw[very thick,domain=0:3.5,samples=20,smooth,variable=\x] plot ({\x},{0.3*\x});
+  \draw[thin] (1,0) -- (1,0.1) node[above] {one};
+  \draw[thin] (2,0) -- (2,0.1) node[above] {two};
+  \draw[thin] (3,0) -- (3,0.1) node[above] {three};
+  \draw[dashed] (0,0.5) -- (3.5,0.5);
+  \draw[dashed] (0,1.5) -- (3.5,1.5);
+  \draw[very thick,domain=0:3.5,samples=20,smooth,variable=\x] plot ({\x},{1.5-0.3*\x});
+\end{tikzpicture}}
+\caption{Songs over time}
+\end{figure}
+The plot shows what the miller hears.\todo{Ask the miller again.} He hears more every day.
+\end{document}

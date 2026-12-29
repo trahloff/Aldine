@@ -1,0 +1,53 @@
+H1: 1 Mills
+Sect
+  Caption: Table 1: Mills
+  Table
+    TR
+      TH: Name
+      TH: Year1
+        Formula alt=superscript 1
+    TR
+      TH: Old†
+        Formula alt=superscript dagger
+      TD: 1700
+  L
+    LI
+      Lbl: 1
+        Formula alt=superscript 1
+      LBody
+        P: When it was built.
+    LI
+      Lbl: †
+        Formula alt=superscript dagger
+      LBody
+        P: It no longer turns.
+L
+  LI
+    Lbl: (i)
+      Formula alt=open paren i close paren
+    LBody
+      P: The first.
+  LI
+    Lbl: H1:
+      Span: H1:
+        Formula alt=capital H sub 1
+    LBody
+      P: The second.
+  LI
+    Lbl: SK
+    LBody
+      P: sack, a measure.
+L
+  LI
+    Lbl: H1:
+      Span: H1:
+        Formula alt=capital H sub 1
+    LBody
+      P: Wind blows.
+  LI
+    Lbl: H2:
+      Span: H2:
+        Formula alt=capital H sub 2
+    LBody
+      P: x is a number.
+        Formula alt=x

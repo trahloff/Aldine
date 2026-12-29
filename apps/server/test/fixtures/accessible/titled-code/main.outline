@@ -1,0 +1,20 @@
+H1: Code with formulas in its captions
+P: Ada Example
+H2: 1 Grinding
+P: The mill counts its sacks with the lines below.
+Sect
+  P: def count(sacks):
+    Code: def count(sacks):
+  P: return len(sacks)
+    Code indent=4: return len(sacks)
+  Caption: Listing 1: Function for counting srye of a mill
+    Formula alt=s sub rye
+P: Another one stands under its caption.
+Sect
+  Caption: Listing 2: Function for weighing w2
+    Formula alt=w squared
+  P: def weigh(sack):
+    Code: def weigh(sack):
+  P: return sack.weight
+    Code indent=4: return sack.weight
+P: That is all.

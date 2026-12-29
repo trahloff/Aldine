@@ -1,0 +1,78 @@
+H1: What a bar says
+P: P(t | S), pθ(x, y|z), E[X | Y = 1], Pr{X > 1 | Y}, N(x | µ, σ2), P (X | |Y| > 2).
+  Formula alt=capital P open paren t given capital S close paren
+  Formula alt=p sub theta open paren x comma y given z close paren
+  Formula alt=blackboard capital E open bracket capital X given capital Y equals 1 close bracket
+  Formula alt=Pr open brace capital X is greater than 1 given capital Y close brace
+  Formula alt=script capital N open paren x given mu comma sigma squared close paren
+  Formula alt=capital P open paren capital X given vertical bar capital Y vertical bar is greater than 2 close paren
+P: {x | x > 0}, {x ∈ A : |x| < 1}, {(a, b) | a ≤ b}, max{t | t < T}.
+  Formula alt=open brace x such that x is greater than 0 close brace
+  Formula alt=open brace x in capital A such that vertical bar x vertical bar is less than 1 close brace
+  Formula alt=open brace open paren a comma b close paren such that a is less than or equal to b close brace
+  Formula alt=max open brace t such that t is less than capital T close brace
+P: p | n, |x| + |y|, a|b|c, ⃓⃓a b ⃓⃓, f|x=0, D(p ∥ q), ∥x∥2, l ∥ m.
+  Formula alt=p vertical bar n
+  Formula alt=vertical bar x vertical bar plus vertical bar y vertical bar
+  Formula alt=a vertical bar b vertical bar c
+  Formula alt=vertical bar a over b vertical bar
+  Formula alt=f vertical bar sub x equals 0 end sub
+  Formula alt=capital D open paren p double vertical bar q close paren
+  Formula alt=double vertical bar x double vertical bar sub 2
+  Formula alt=l is parallel to m
+P: |ψ⟩, ⟨ψ|, ⟨ψ|H|ϕ⟩, |ψ⟩ ⟨ϕ|, |0⟩⟨1|, ⟨x, y⟩.
+  Formula alt=ket psi
+  Formula alt=bra psi
+  Formula alt=open angle bracket psi vertical bar capital H vertical bar phi close angle bracket
+  Formula alt=ket psi bra phi
+  Formula alt=ket 0 bra 1
+  Formula alt=open angle bracket x comma y close angle bracket
+P: x = ⊥, f(⊥) = ⊥, a ⊥ b, V⊥, V⊥.
+  Formula alt=x equals bottom
+  Formula alt=f open paren bottom close paren equals bottom
+  Formula alt=a perpendicular b
+  Formula alt=capital V perpendicular
+  Formula alt=capital V perpendicular
+P: N = 3, 5 N, B + M, Ω, ∆x, dx.
+  Formula alt=capital N equals 3
+  Formula alt=5 N
+  Formula alt=capital B plus capital M
+  Formula alt=capital omega
+  Formula alt=capital delta x
+  Formula alt=d x
+P: σ11 + σ12 + σ22, x12, 1012, Rij.
+  Formula alt=sigma superscript 1 1 plus sigma superscript 1 2 plus sigma superscript 2 2
+  Formula alt=x to the 12
+  Formula alt=10 to the 12
+  Formula alt=capital R superscript i j end superscript
+P: x = 1 if y = 2, a = b, c = d e.
+  Formula alt=x equals 1, if, y equals 2
+  Formula alt=a equals b comma, c equals d, e
+P: ...x, ....x , ẍ.
+  Formula alt=x triple dot
+  Formula alt=x four dots
+  Formula alt=x double dot
+Sect
+  Caption: Algorithm 1 Search
+  L
+    LI
+      Lbl: 1:
+      LBody
+        P: x ← 1 ▷ start here
+          Formula alt=x left arrow 1
+          Formula alt=comment:
+    LI
+      Lbl: 2:
+      LBody
+        P: if x > 1 then
+          Formula alt=x is greater than 1
+        L
+          LI
+            Lbl: 3:
+            LBody
+              P: return x
+                Formula alt=x
+    LI
+      Lbl: 4:
+      LBody
+        P: end if

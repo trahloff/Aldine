@@ -1,0 +1,12 @@
+% !TeX program = xelatex
+% A letter has no \maketitle; the version of XeTeX is a number.
+\documentclass{letter}
+\ifnum\the\XeTeXversion<0 \errmessage{no XeTeX}\fi
+\signature{A miller}
+\begin{document}
+\begin{letter}{The weir\\The river}
+\opening{Dear keeper,}
+the wheel stands still.
+\closing{Yours,}
+\end{letter}
+\end{document}

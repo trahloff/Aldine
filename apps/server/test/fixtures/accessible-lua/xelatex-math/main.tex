@@ -1,0 +1,24 @@
+\documentclass[sigconf,nonacm]{acmart}
+\everydisplay\expandafter{\the\everydisplay\thickmuskip=6mu}
+\let\texdisplaystyle\displaystyle
+\renewcommand{\displaystyle}{\texdisplaystyle\the\everydisplay}
+\begin{document}
+\title{Mills}
+\author{Nora Field}
+\affiliation{\institution{School of Fields}\country{Nowhere}}
+\maketitle
+\section{Wheels}
+The following equality for two wheels:
+\begin{align*}
+\mathsf{comb}(&\mathsf{comb}(\mathsf{turn}(\mathsf{turn}(\mathsf{part}(A, r, x), y),\\
+&\mathsf{part}(\mathsf{part}(B, x), y)), \mathsf{part}(C, c, y)), r, x), c, y)\\
+=& \mathsf{turn}(\mathsf{turn}(A, B), C)
+\end{align*}
+cannot be told by the rules alone.
+
+To mend this, for rules of the form $\mathsf{op}_2(\mathsf{turn}(\mathsf{op}_0(t_0), \mathsf{op}_1(t_1))) = \mathsf{turn}(t_0, t_1)$ (where $\mathsf{op}_0, \mathsf{op}_1, \mathsf{op}_2$ are wheels), we use the ``inverse'' rule:
+\[
+\mathsf{turn}(\mathsf{op}_0(t_0), \mathsf{op}_1(t_1)) \to \mathsf{op}_2^{-1}(\mathsf{turn}(t_0, t_1))
+\]
+where $\mathsf{op}_2^{-1}$ is the inverse wheel. This rule is enough, as $\displaystyle a+b$ is.
+\end{document}

@@ -1,0 +1,17 @@
+\documentclass{book}
+\usepackage[T1]{fontenc}
+\usepackage{amssymb,lettrine}
+\usepackage[most]{tcolorbox}
+\newtcbtheorem{definition}{Definition}{enhanced,attach boxed title to top left={yshift=-2mm},
+  overlay={\node[anchor=south east] at (frame.south east) {$\clubsuit$};}}{d}
+\makeatletter
+\renewcommand{\tableofcontents}{{\centering\Huge\bfseries Contents\par}\@starttoc{toc}}
+\makeatother
+\begin{document}
+\tableofcontents
+\chapter{Wind}
+\begin{definition}{Wind}{w}
+Wind is moving air.
+\end{definition}
+It blows.
+\end{document}

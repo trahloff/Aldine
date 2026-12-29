@@ -1,0 +1,55 @@
+\documentclass{article}
+\usepackage{tikz,graphicx,xargs,todonotes}
+\newcommand{\otto}[1]{\todo[color=red!20,size=\small]{Otto: #1}}
+\newcommandx{\unsure}[2][1=]{\todo[linecolor=red,#1]{#2}}
+\NewDocumentCommand{\ask}{O{} m}{\todo[inline,#1]{#2}}
+\let\mend\todo
+\NewDocumentEnvironment{open}{O{} +b}{\todo[inline,#1]{#2}}{}
+\newcommand{\twice}[1]{\otto{#1}}
+\newcommand{\tree}{\begin{tikzpicture}\draw (0,0) -- (1,1);\draw (0,0) -- (1,-1);\node at (2,1) {elm};\node at (2,-1) {oak};\end{tikzpicture}}
+\newcommand{\bough}[2]{\begin{tikzpicture}\draw (0,0) -- (1,1);\draw (0,0) -- (1,-1);\node at (2,1) {#1};\node at (2,-1) {#2};\end{tikzpicture}}
+\title{Notes and boats}\author{Otto Oar}\date{}
+\begin{document}\maketitle
+\section{Notes}
+Aa boats.\todo{plain note}
+
+Bb boats.\otto{own note} Two on a line.\unsure{first of two} And more.\unsure[noline]{second of two}
+
+Cc boats. \ask{asked in the line}
+
+Dd boats.\mend{by another name}
+
+Ee boats.\twice{over two commands}
+
+Ff boats.\todo[inline, author=Anna]{said by someone}
+
+Gg boats.\footnote{A foot \todo[inline]{inside a foot} note.}
+
+Hh boats.\todo{a note of
+several lines
+with $x+y$ in it}
+
+\begin{itemize}\item Ii boats.\todo{in an item}\end{itemize}
+
+\begin{open}[color=blue!20]
+  A longer note in an environment.
+\end{open}
+
+\missingfigure{A picture of a boat}
+\section{Drawings}
+Jj boats \tree{} in the line, then \resizebox{3cm}{!}{\tree} in a box.
+
+Kk boats \bough{ash}{fir} with words.\todo{beside a drawing}
+
+Ll boats \tikz{\draw (0,0) -- (1,1);\draw (0,0) -- (1,-1);\node at (2,1) {yew};\node at (2,-1) {box};} by the short command.
+
+\begin{figure}\centering\resizebox{4cm}{!}{%
+\begin{tikzpicture}
+\draw (0,0) -- (1,1);\draw (0,0) -- (1,-1);
+\node at (2,1) {lime};
+\node at (2,-1) {pine};
+\end{tikzpicture}%
+}\caption{Two trees}\end{figure}
+
+\begin{figure}\fbox{\parbox{6cm}{\bough{palm}{plum}}}\caption{In a frame}\end{figure}
+\end{document}

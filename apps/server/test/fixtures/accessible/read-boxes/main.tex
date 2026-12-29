@@ -1,0 +1,19 @@
+\documentclass{article}
+\newsavebox\kept
+\newbox\raw
+\title{Kept Words}
+\author{Ada Example}
+\date{}
+\begin{document}
+\maketitle
+\sbox\kept{\textbf{never}}
+\setbox\raw\hbox{always}
+You must \usebox\kept{} stop.
+
+You must \copy\raw{} go on. You must \usebox\kept{} turn back.
+
+\noindent\begin{minipage}[t]{4cm}Left words.\end{minipage}\hfill
+\begin{minipage}[t]{4cm}Right words.\end{minipage}
+
+\fbox{\parbox{5cm}{Words in a frame.}}
+\end{document}

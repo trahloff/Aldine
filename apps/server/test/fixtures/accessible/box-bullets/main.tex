@@ -1,0 +1,36 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{xcolor}
+% as lipics: a bullet that is no character
+\makeatletter
+\renewcommand\labelitemi{\textcolor{gray}{\ifnum\@listdepth=\@ne\rule{0.67em}{0.33em}\else\rule{0.45em}{0.225em}\fi}}
+\renewcommand\labelitemii{\textcolor{gray}{\rule{0.45em}{0.225em}}}
+\makeatother
+\begin{document}
+What the miller does:
+\begin{itemize}
+\item We grind the corn between two stones, and what is ground falls into the sacks below.
+\item To see whether the flour is fine
+  \begin{itemize}
+  \item we rub it between two fingers, and
+  \item we hold it against the light.
+  \end{itemize}
+\item 10.5 sacks are filled each day.
+\item $3x+1$ sacks are sold.
+\item \(10.081\)-fold is the gain.
+\item[We] is a label in brackets.
+\item[7] is one as well.
+\item[Mill$_{2,1}$] has an index in its label.
+\item Mill$_{2}$ has one in the text.
+\end{itemize}
+What he says:
+\begin{itemize}
+\item[] \textbf{P1: Slow wind.} Turn the cap.
+\item[]\textbf{P2:} Turn it back.
+\item[] (a) Rest.
+\item[\textbf{P3:}] Wake up.
+\end{itemize}
+That is all.
+\end{document}

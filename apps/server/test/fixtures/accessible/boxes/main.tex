@@ -1,0 +1,45 @@
+\documentclass{article}
+\usepackage[hidelinks]{hyperref}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx,caption}
+\makeatletter
+\renewcommand\@makefntext[1]{\noindent\@thefnmark.\enspace #1}
+\makeatother
+\begin{document}
+\section{Flour}
+The mill\footnote{Built in 1712.} stands by the river\footnote{The lower one.} and grinds\footnote{\url{https://mill.example/a_b}}.
+
+\noindent
+\begin{minipage}{.45\linewidth}
+\centering
+\includegraphics[width=2cm]{example-image-a.png}
+\captionof{figure}{The wheel.}
+\end{minipage}
+\begin{minipage}{.45\linewidth}
+\centering
+\captionof{table}{Sacks a day.}
+\begin{tabular}{lr}
+\hline
+Mill & Sacks\\
+\hline
+Upper & 12\\
+Lower & 9\\
+\hline
+\end{tabular}
+\end{minipage}
+
+It rests in winter.
+\begin{table}[h]\centering\caption{Runs of \nolinkurl{grind_rye_2} with $n$ stones.}
+\begin{tabular}{lr}Program&Runs\\\hline \nolinkurl{grind_rye_2}&3\end{tabular}\end{table}
+The program \nolinkurl{grind_rye_2} is fast.
+
+\newenvironment{narrow}{\list{}{}\item\relax}{\endlist}
+\begin{narrow}A narrow passage is no list.\end{narrow}
+
+\noindent\begin{picture}(0,0)\put(-5,-8){\framebox(260,20){}}\end{picture}These words stand in a frame that says nothing.
+
+\begin{minipage}{7cm}The mill\footnote{It is old.} turns slowly.
+\begin{tabular}{ll}Grain\footnote{Dry.}&Sacks\\\hline Rye&3\end{tabular}\end{minipage}
+
+\noindent\href{https://example.org}{The grinding of the mill} is \\\hspace*{1cm}$C\bigl(a, b\bigr)$.
+\end{document}

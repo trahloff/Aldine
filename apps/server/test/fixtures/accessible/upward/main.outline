@@ -1,0 +1,41 @@
+H1: Grain by mill
+P: Ada Example
+H2: 1 Tables with coloured rows
+P: A cell over two coloured rows is written in the lower one and reaches up.
+Sect
+  Caption: Table 1: Grain by mill
+  Table
+    TR
+      TH [1x2]: Mill
+      TH [1x2]: Wheels
+      TH [2x1]: Grain
+    TR
+      TH: Oats
+      TH: Rye
+    TR
+      TH: North
+      TD: 1
+      TD: 2
+      TD: 3
+    TR
+      TH [1x3]: East
+      TD: 4
+      TD: 5
+      TD: 6
+    TR
+      TD: 7
+      TD: 8
+      TD: 9
+    TR
+      TD: 1
+      TD: 1
+      TD: 1
+    TR
+      TH [1x2]: West
+      TD: 2
+      TD: 3
+      TD: 5
+    TR
+      TD: 3
+      TD: 5
+      TD: 8

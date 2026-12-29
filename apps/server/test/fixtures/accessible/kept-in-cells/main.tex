@@ -1,0 +1,43 @@
+\documentclass{article}
+\usepackage{amsmath,tikz}
+\newsavebox{\kept}\savebox{\kept}{\begin{tikzpicture}\draw (0,-.2) rectangle (.4,.2);\draw (0,0)--(.4,.2);\end{tikzpicture}}
+\newsavebox{\words}\savebox{\words}{kept words}
+\newsavebox{\bare}\savebox{\bare}{}
+\newsavebox{\once}
+\newbox\void
+\newcommand{\twice}[1]{\setbox0=\hbox{#1}\copy0\kern-\wd0\kern.03em\box0 }
+\title{Kept boxes in cells}\author{Ada Example}
+\begin{document}\maketitle
+Before the tables.
+
+\begin{tabular}{cc}Drawn&Said\\\hline \usebox{\kept}&\usebox{\words}\\one&\usebox{\kept}\end{tabular}
+
+No strut: \vbox{\halign{#&\quad#\cr\usebox{\words}&first\cr second&\usebox{\words}\cr}}
+
+An empty one, and a letter set twice behind it:
+
+\begin{tabular}{cc}\usebox{\bare}&two\\\usebox{\bare}\twice{bold}&four\end{tabular}
+
+Emptied in the cell:
+
+\begin{tabular}{cc}\sbox{\once}{gone}\setbox\void=\box\once\usebox{\once}five&six\\\usebox{\once}seven&\usebox{\words}\end{tabular}
+
+One in another:
+
+\begin{tabular}{cc}\begin{tabular}{c}\usebox{\words}\\\usebox{\kept}\end{tabular}&\usebox{\words}\end{tabular}
+
+Begun by a copy of nothing:
+
+\begin{tabular}{cc}\copy\void\usebox{\words}&eight\\\copy\void nine&\usebox{\words}\end{tabular}
+
+In formulas: $\begin{array}{cc}\usebox{\words}&1\\2&\usebox{\words}\end{array}$, one in another
+$\begin{gathered}\begin{aligned}\usebox{\words}&=3\end{aligned}\\\usebox{\words}\end{gathered}$, an empty one
+$\begin{array}{c}\usebox{\bare}\twice{bold}\\4\end{array}$, one emptied
+$\begin{array}{c}\setbox\void=\box\once\usebox{\once}5\\\usebox{\once}6\end{array}$, begun by a copy of nothing
+$\begin{array}{c}\copy\void\usebox{\words}\\7\end{array}$, and without a strut
+$\vcenter{\halign{$#$\cr\usebox{\words}\cr8\cr}}$.
+\begin{align} \usebox{\words}&=9\\ x&=\usebox{\words}\end{align}
+Drawn, $\begin{gathered}\usebox{\kept}\end{gathered}$.
+
+After the tables, \usebox{\words} and \usebox{\kept}.
+\end{document}

@@ -1,0 +1,40 @@
+\documentclass{article}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usepackage{todonotes}
+\tikzset{sarg/.style={rectangle,draw,rounded corners}}
+\begin{document}
+The three mills are drawn here:
+
+\medskip
+\scalebox{0.95}{
+\begin{tabular}{c|c|c}
+\begin{tikzpicture}[->,>=stealth,shorten >=1pt,auto,node distance=1.4cm,thick]
+\node[sarg] (pr) {$p \Rightarrow r$};
+\node[sarg] (p) [below=0.2cm of pr] {$p$};
+\node[sarg] (qnr) [right=1cm of pr] {$q\Rightarrow \lnot r$};
+\node[sarg] (q) [below=0.2cm of qnr] {$q$};
+\path[<->] (pr) edge (qnr);
+\end{tikzpicture}
+\quad & \quad
+\begin{tikzpicture}[->,>=stealth,shorten >=1pt,auto,node distance=1.4cm,thick]
+\node[sarg] (pr) {$p \Rightarrow r$};
+\node[sarg] (p) [below=0.2cm of pr] {$p$};
+\node[sarg] (qnr) [right=1cm of pr] {$q\Rightarrow \lnot r$};
+\node[sarg] (q) [below=0.2cm of qnr] {$q$};
+\path[->] (pr) edge (qnr);
+\end{tikzpicture}
+\quad & \quad
+\begin{tikzpicture}[->,>=stealth,shorten >=1pt,auto,node distance=1.4cm,thick]
+\node[sarg] (pr) {$p \Rightarrow r$};
+\node[sarg] (p) [below=0.2cm of pr] {$p$};
+\node[sarg] (qnr) [right=1cm of pr] {$q\Rightarrow \lnot r$};
+\node[sarg] (q) [below=0.2cm of qnr] {$q$};
+\path[<-] (pr) edge (qnr);
+\end{tikzpicture}
+\\
+\end{tabular}
+}
+
+The wind turns them.\todo{Say how fast.} \fbox{They stand\todo[inline]{Ask the miller.} still.}
+\end{document}

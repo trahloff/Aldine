@@ -15,6 +15,7 @@ import { initProjectEvents } from './events.js';
 import { autosave } from './gitops.js';
 import { sweepKeptDocs } from './keptDocs.js';
 import { sweepMoved } from './movedFiles.js';
+import { sweepAccessibleWork } from './accessible.js';
 import * as store from './store.js';
 import { captureError } from './observability.js';
 import { db, initDb, closeDb } from './db/index.js';
@@ -159,6 +160,10 @@ setInterval(sweepInvitations, 24 * 60 * 60 * 1000).unref();
 const sweepKept = () => { try { sweepKeptDocs(); sweepMoved(); } catch (err) { console.error('[aldine] kept doc sweep failed', err); } };
 sweepKept();
 setInterval(sweepKept, 60 * 60 * 1000).unref();
+// Copies of accessible PDF runs a killed server left. One that shares the folder with others leaves theirs.
+const sweepAccessible = (old: boolean) => { try { sweepAccessibleWork({ old }); } catch (err) { console.error('[aldine] accessible PDF sweep failed', err); } };
+sweepAccessible(!!process.env.REDIS_URL);
+setInterval(() => sweepAccessible(true), 60 * 60 * 1000).unref();
 // A share link's expiry reaches the sockets it let in within this interval;
 // REST requests are refused from the moment it passes.
 setInterval(() => { closeExpiredLinkSessions(); }, 15_000).unref();

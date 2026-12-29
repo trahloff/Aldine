@@ -1,0 +1,17 @@
+% !TeX program = xelatex
+\documentclass{article}
+\usepackage{fontspec}
+\setmainfont{texgyrepagella-regular.otf}
+\newfontfamily\arabicfont[Script=Arabic]{Amiri-Regular.ttf}
+\TeXXeTstate=1
+\newcommand{\textarabic}[1]{\begingroup\arabicfont\beginR #1\endR\endgroup}
+\begin{document}
+\section{Questions}
+\begin{tabular}{p{4cm}p{4cm}}
+Question & Answer \\ \hline
+\textarabic{ما المدينة التي تسمى ``عاصمة الثقافة العربية 2024''؟} & \textarabic{مدينة سطيف} \\
+\textarabic{لعام 2023، في عام 2007م} & Setif, not \textarabic{هود: 37، 38} \\
+\end{tabular}
+
+The answers stand beside them.
+\end{document}

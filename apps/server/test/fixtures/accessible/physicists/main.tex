@@ -1,0 +1,29 @@
+\documentclass[fleqn]{article}
+\usepackage{amsmath,slashed,bbold,newfloat,caption}
+\DeclareFloatingEnvironment[name=Box]{floatbox}
+% package hepnames gives every particle an index and an exponent
+\newcommand{\Particle}[3]{\ensuremath{\mathrm{{#1}{}_{\scriptstyle{#2}}^{\scriptstyle{#3}}}}}
+\title{What physicists write}
+\author{A. Writer}
+\begin{document}
+\maketitle
+\section{Signs}
+A wheel \Particle{W}{}{} turns with $m_{\Particle{W}{}{}}=4$ and \Particle{Z}{r}{} in $\mathbb{Z}$.
+The states $|\psi\rangle$, $\langle\phi|$ and $\langle\phi|\psi\rangle$ stay, on the 1$^{\mathrm{st}}$ and the $n^{\mathrm{th}}$ day.
+The heat goes by $T_{\mathrm{ph-sub}}$ into $\mathrm{MoSi_2}$ and $\mathrm{Fe_2O_3}$, and $F^{(3)\slashed{\Delta}}$ is no fraction. See \texttt{http://example.org/\~{}wheel}.
+{\large Larger letters: $\mathbb{Z}$ and $\mathbb{N}$.}
+\begin{equation}\label{e}
+L = \sqrt{\frac{a_1}{b_1}+\frac{a_2}{b_2}} + \sqrt{\frac{a_3}{b_3}+\frac{a_4}{b_4}} + \sqrt{\frac{a_5}{b_5}+\frac{a_6}{b_6}} + x_1 + x_2 + x_3 + x_4,
+\end{equation}
+\paragraph{Lower part of eq.~(\ref{e}).} It is weighed twice.
+\paragraph{Still water ($v=0$).} The wheel stands.
+\begin{floatbox}[h]
+A sack holds what one can carry.
+\caption{Words.}
+\end{floatbox}
+
+\captionof{table}{Loads.}
+\begin{tabular}{lc}\hline Day & Load\\\hline Monday & 4\\ Tuesday & 5\\\hline\end{tabular}
+
+\medskip The end.
+\end{document}

@@ -1,0 +1,11 @@
+H1: Lamps in a Row
+P: A. Writer
+P: May 2026
+P: The corners of the table are drawn in pieces.
+Table
+  TR
+    TH: Lamp
+    TH: Hours
+  TR
+    TH: oil
+    TD: 5

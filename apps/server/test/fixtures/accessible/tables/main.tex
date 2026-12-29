@@ -1,0 +1,35 @@
+\documentclass{article}
+\usepackage{booktabs,multirow,longtable,tabularx}
+\begin{document}
+\begin{table}[h]
+\centering
+\caption{Sacks by month}
+\begin{tabular}{lrr}
+\toprule
+ & \multicolumn{2}{c}{Sacks}\\
+\cmidrule{2-3}
+Month & rye & oats\\
+\midrule
+\multirow{2}{*}{May} & 3 & 4\\
+ & 5 & \\
+June & $6^2$ & 7\footnotemark\\
+\bottomrule
+\end{tabular}
+\end{table}
+\footnotetext{Wet.}
+\begin{tabular}{|p{2cm}|p{3cm}|}
+\hline
+no head here & only words that take more than a line\\
+\hline
+a second row & of words\\
+\hline
+\end{tabular}
+
+\vspace{12cm}
+\begin{longtable}{ll}
+\caption{A long one}\\
+\toprule Day & Sacks\\ \midrule \endhead
+\bottomrule \endfoot
+1 & a\\ 2 & b\\ 3 & c\\ 4 & d\\ 5 & e\\ 6 & f\\ 7 & g\\ 8 & h\\ 9 & i\\ 10 & j\\
+\end{longtable}
+\end{document}

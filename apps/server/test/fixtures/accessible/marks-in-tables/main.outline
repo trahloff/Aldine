@@ -1,0 +1,63 @@
+H1: Marks in tables
+P: Otto Oar
+H2: 1 Boats
+Sect
+  Caption: Table 1: Speed. The best values are in bold, the second best are underlined.
+  Table
+    TR
+      TH: Boat
+      TH: Elm
+      TH: Ash
+    TR
+      TH: Barge
+      TD: 1.2
+      TD: 0.8
+    TR
+      TH: Canoe
+      TD: 3.4
+      TD: 1.1
+Sect
+  Caption: Table 2: Gains on the Red River. Green cells indicate a gain.
+  Table
+    TR
+      TH: Boat
+      TH: Elm
+      TH: Ash
+    TR
+      TH: Barge
+      TD: 1.2
+      TD: 0.8
+    TR
+      TH: Canoe
+      TD: 3.4
+      TD: 1.1
+Sect
+  Caption: Table 3: Die besten Werte sind fett gedruckt.
+  Table
+    TR
+      TH: Boot
+      TH: Ulme
+      TH: Esche
+    TR
+      TH: Kahn
+      TD: 1,2
+      TD: 0,8
+    TR
+      TH: Kanu
+      TD: 3,4
+      TD: 1,1
+Sect
+  Caption: Table 4: Load of the bold boats on the Red River, highest first, with those that sank in red boxes.
+  Table
+    TR
+      TH: Boat
+      TH: Elm
+      TH: Ash
+    TR
+      TH: Barge
+      TD: 30
+      TD: 28
+    TR
+      TH: Canoe
+      TD: 5
+      TD: 4

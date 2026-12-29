@@ -1,0 +1,45 @@
+P: What a mill needs:
+L
+  LI
+    Lbl: •
+    LBody
+      P: a river
+  LI
+    Lbl: •
+    LBody
+      P: stones:
+      L
+        LI
+          Lbl: 1.
+          LBody
+            P: the runner,
+        LI
+          Lbl: 2.
+          LBody
+            P: the bed
+  LI
+    Lbl: +
+    LBody
+      P: a miller
+P: and this goes on after the list.
+L
+  LI
+    Lbl: Runner
+    LBody
+      P: The stone that turns.
+      P: It has furrows.
+  LI
+    Lbl: Bed
+    LBody
+      P: The stone that lies.
+P: Theorem 1 (Miller). Every stone wears out.
+P: Proof. Turn it.
+P: Said by a miller.
+Sect
+  P: turn(stone)
+    Code: turn(stone)
+  P: return flour
+    Code indent=2: return flour
+  Caption: Figure 1: How flour is made
+P: a b
+  Code: a b

@@ -1,0 +1,18 @@
+\documentclass{article}
+\usepackage{amsmath,tikz}
+\newcommand\wheel{\begin{tikzpicture}[baseline=0]\draw (0,0) circle (.5);\end{tikzpicture}}
+\newcommand\pic{\includegraphics[height=1cm]{wheel.pdf}}
+\begin{document}
+\section{Mills}
+A formula without a letter is what it shows: $\mathord{\vcenter{\hbox{\pic}}}$ and $\wheel\;\wheel$ turn.
+\begin{equation}\wheel\quad\wheel\end{equation}
+The number stands behind the wheel.
+\begin{equation}\mathord{\vcenter{\hbox{\pic}}}\end{equation}
+Lines:
+\begin{equation}\begin{aligned}\wheel\\ \wheel\end{aligned}\end{equation}
+A table:
+
+\begin{tabular}{cc}\wheel&\wheel\end{tabular}
+
+Nothing at all: $\phantom{x}$ and \begin{tabular}{|c|c|}\hline &\\\hline\end{tabular}.
+\end{document}

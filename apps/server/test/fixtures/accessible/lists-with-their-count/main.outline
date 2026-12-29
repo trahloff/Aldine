@@ -1,0 +1,12 @@
+P: The mills are (an)∞ n=1 and {xi}N i=1, also {yi}i∈I, (xt)T t=1 and zm k=1. (︁ )︁ {(xi, yi)}n i=1 ⊂ X, (aij)n i
+  Formula alt=open paren a sub n close paren, for n from 1 to infinity
+  Formula alt=open brace x sub i close brace, for i from 1 to capital N
+  Formula alt=open brace y sub i close brace, for i in capital I
+  Formula alt=open paren x sub t close paren, for t from 1 to capital T
+  Formula alt=z, for k from 1 to m
+  Formula alt=open brace open paren x sub i comma y sub i close paren close brace, for i from 1 to n is a subset of capital X comma, open paren open paren a sub i j end sub close paren, for i from 1 to n close paren, for j from 1 to m minus 1 end range plus b comma, open paren the fraction a sub i over b sub i end fraction close paren, for i comma j from 1 to m
+  Formula alt=blackboard capital E sub x in capital X end sub open bracket x close bracket
+  Formula alt=open paren x sub n close paren sub n is greater than or equal to 1 end sub
+  Formula alt=vertical bar a sub i vertical bar, for i from 1 to n
+  Formula alt=open paren a plus b close paren sub k squared
+  Formula alt=the integral from 0 to 1 of 2 x d x equals open bracket x squared close bracket evaluated from x equals 0 to x equals 1

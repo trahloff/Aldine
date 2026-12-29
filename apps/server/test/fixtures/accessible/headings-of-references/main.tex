@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage{amsthm,hyperref,cleveref}
+\newtheorem{condition}{Condition}
+\crefname{condition}{Condition}{Conditions}
+\begin{document}
+\section{Mills}
+\begin{condition}\label{c}
+The wind blows.
+\end{condition}
+\begin{condition}\label{d}
+The corn is dry.
+\end{condition}
+\paragraph{\cref{c}.} This holds in winter, as the miller knows, and in the spring.
+\paragraph{\Cref{d}.} This holds in summer.
+\paragraph{\cref{d}.}
+
+By the law of $f$, no sacks are given to $B_{a}$ or $B_{b}$. Therefore, w.p.\ $1$, we have $\left| \{t \in B\} \right| = 0 \leq \beta^2$.
+
+\paragraph{Section~\ref{c}.} This holds always.
+\paragraph{Sails.} They turn.
+\end{document}

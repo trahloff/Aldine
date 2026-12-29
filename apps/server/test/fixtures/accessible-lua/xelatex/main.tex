@@ -1,0 +1,37 @@
+% !TeX program = xelatex
+\documentclass{article}
+\usepackage{fontspec,xeCJK}
+\setmainfont{texgyrepagella-regular.otf}[BoldFont=texgyrepagella-bold.otf]
+\setCJKmainfont{FandolSong-Regular.otf}
+\newfontfamily\bengalifont[Script=Bengali]{FreeSerif.otf}
+\newfontfamily\arabicfont[Script=Arabic]{Amiri-Regular.ttf}
+\TeXXeTstate=1
+\usepackage{longtable}
+\begin{document}
+\section{Names of the river}
+The river has four names, all from the difficult first stretch. It is $x^2 + 1$ paces wide.
+
+In the hills: {\bengalifont নদী আঙ্গুর}.
+
+In the fields: 长江的水.
+
+At its mouth: {\arabicfont \beginR النهر الكبير 12 مرة\endR}, says the map.
+
+\section{Where they come from}
+\begin{enumerate}
+  \item The first is the oldest.
+  \item The others came with the traders, who fixed them on maps.
+\end{enumerate}
+\begin{tabular}{lr}
+\hline
+Name & Year \\ \hline
+First & 1200 \\
+Second & 1450 \\ \hline
+\end{tabular}
+\begin{longtable}{lr}
+\caption{The wells by age.}\\
+Well & Age \\ \hline \endhead
+North & 40 \\
+South & 12 \\
+\end{longtable}
+\end{document}

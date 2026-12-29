@@ -1,0 +1,38 @@
+H1: 1 Names of the river
+P: The river has four names, all from the difficult first stretch. It is x2 + 1 paces wide.
+  Formula alt=x squared plus 1
+P: In the hills: নদী আঙ্গুর.
+P: In the fields: 长江的水.
+P: At its mouth: النهر الكبير 12 مرة, says the map.
+H1: 2 Where they come from
+L
+  LI
+    Lbl: 1.
+    LBody
+      P: The first is the oldest.
+  LI
+    Lbl: 2.
+    LBody
+      P: The others came with the traders, who fixed them on maps.
+Table
+  TR
+    TH: Name
+    TH: Year
+  TR
+    TH: First
+    TD: 1200
+  TR
+    TH: Second
+    TD: 1450
+Sect
+  Caption: Table 1: The wells by age.
+  Table
+    TR
+      TH: Well
+      TH: Age
+    TR
+      TH: North
+      TD: 40
+    TR
+      TH: South
+      TD: 12

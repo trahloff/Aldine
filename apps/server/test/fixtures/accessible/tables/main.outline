@@ -1,0 +1,69 @@
+Sect
+  Caption: Table 1: Sacks by month
+  Table
+    TR
+      TH: 
+      TH [2x1]: Sacks
+    TR
+      TH: Month
+      TH: rye
+      TH: oats
+    TR
+      TH [1x2]: May
+      TD: 3
+      TD: 4
+    TR
+      TD: 5
+      TD: 
+    TR
+      TH: June
+      TD: 62
+        Formula alt=6 squared
+      TD: 71
+        Reference
+Note: 1 Wet.
+  Lbl: 1
+  P: Wet.
+Table
+  TR
+    TH: no head here
+    TH: only words that take more than a line
+  TR
+    TH: a second row
+    TD: of words
+Sect
+  Caption: Table 2: A long one
+  Table
+    TR
+      TH: Day
+      TH: Sacks
+    TR
+      TD: 1
+      TD: a
+    TR
+      TD: 2
+      TD: b
+    TR
+      TD: 3
+      TD: c
+    TR
+      TD: 4
+      TD: d
+    TR
+      TD: 5
+      TD: e
+    TR
+      TD: 6
+      TD: f
+    TR
+      TD: 7
+      TD: g
+    TR
+      TD: 8
+      TD: h
+    TR
+      TD: 9
+      TD: i
+    TR
+      TD: 10
+      TD: j

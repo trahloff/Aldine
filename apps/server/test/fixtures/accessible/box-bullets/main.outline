@@ -1,0 +1,59 @@
+P: What the miller does:
+L
+  LI
+    LBody
+      P: We grind the corn between two stones, and what is ground falls into the sacks below.
+  LI
+    LBody
+      P: To see whether the flour is fine
+      L
+        LI
+          LBody
+            P: we rub it between two fingers, and
+        LI
+          LBody
+            P: we hold it against the light.
+  LI
+    LBody
+      P: 10.5 sacks are filled each day.
+  LI
+    LBody
+      P: 3x + 1 sacks are sold.
+        Formula alt=3 x plus 1
+  LI
+    LBody
+      P: 10.081-fold is the gain.
+  LI
+    Lbl: We
+    LBody
+      P: is a label in brackets.
+  LI
+    Lbl: 7
+    LBody
+      P: is one as well.
+  LI
+    Lbl: Mill2,1
+      Span: Mill2,1
+        Formula alt=sub 2 comma 1 end sub
+    LBody
+      P: has an index in its label.
+  LI
+    LBody
+      P: Mill2 has one in the text.
+        Formula alt=sub 2
+P: What he says:
+L
+  LI
+    LBody
+      P: P1: Slow wind. Turn the cap.
+  LI
+    LBody
+      P: P2: Turn it back.
+  LI
+    LBody
+      P: (a) Rest.
+  LI
+    Lbl: P3:
+    LBody
+      P: Wake up.
+P: That is all.

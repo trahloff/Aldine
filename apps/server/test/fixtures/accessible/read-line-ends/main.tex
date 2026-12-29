@@ -1,0 +1,45 @@
+% Where a line of text ends: a word that TeX divides there is one word, a hyphen the author typed is a hyphen, two words stay two.
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman,english]{babel}
+\usepackage{array}
+\usepackage[colorlinks]{hyperref}
+\title{Lines that End in the Middle of a Word}
+\author{Orla Fenwick}
+\date{}
+% each word stands alone in a column that is too narrow for it
+\newcommand\narrow[2]{\par\noindent\parbox[t]{#1}{\setlength\parindent{0pt}\hspace{0pt}#2}\par\medskip}
+\widowpenalty=0 \clubpenalty=0 \brokenpenalty=0 \hyphenpenalty=0 \exhyphenpenalty=0
+\begin{document}
+\maketitle
+\section{In the text}
+\narrow{2.2cm}{Many measurements were characterized in autumn by considerable accumulations.}
+\narrow{1.5cm}{The well-known mill turned.}
+\narrow{1.9cm}{A quartz\-ferry\-boat crossed the harbour.}
+\narrow{1.95cm}{Their offi\-cers kept a caf\'e\-teria.}
+\narrow{1.75cm}{A \mbox{sheriff} waited outside.}
+\narrow{1.7cm}{The caf\'e opened before midday.}
+\section{In another language}
+\begin{otherlanguage}{ngerman}
+\narrow{2.3cm}{Die Getreide"=Wasserm\"uhle stand am Flussufer.}
+\narrow{2.4cm}{Das Haupt"~ und Nebengeb\"aude war verschlossen.}
+\end{otherlanguage}
+\narrow{2.6cm}{\hyphenpenalty=10000 The typewriter rested beside unopened letters.}
+\section{In cells, links and headings}
+\begin{table}[h]
+\centering
+\caption{What was found in the narrow drawers.}
+\begin{tabular}{|p{1.6cm}|p{1.6cm}|}
+\hline
+Drawer & Contents \\
+\hline
+\hspace{0pt}Lowermost & \hspace{0pt}Correspondence \\
+\hspace{0pt}Uppermost & \hspace{0pt}Photographs \\
+\hline
+\end{tabular}
+\end{table}
+\narrow{2.3cm}{See the \href{https://mills.example/notes}{uncharacteristic observations} of the miller.}
+\clearpage
+\section{Observations of the Unmistakable Characteristics of Watermills in the Mountainous Countryside and Misunderstandings}
+\noindent{\rightskip=\dimexpr\textwidth-4.4cm\relax The sluice was run by\vadjust{\pagebreak} uncon\-ventional keepers of the lower pond.\par}
+\end{document}
