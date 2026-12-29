@@ -57,7 +57,7 @@ RUN tlmgr option repository https://texlive.info/tlnet-archive/2026/07/18/tlnet/
 #
 # tlmgr reports success when downloads failed, and the cache would keep a layer
 # without them. So everything named here, and all that the collections of both
-# steps consist of, must be there.
+# steps consist of, must be there; what is missing is asked for twice more.
 RUN set -- collection-humanities \
        pstricks pst-node pst-plot pst-tools pst-text pst-tree pst-grad pst-coil \
        pst-3d pst-eps pst-fill pst-math pst-pdf auto-pst-pdf pst-arrow pst-func \
@@ -65,13 +65,22 @@ RUN set -- collection-humanities \
        pstricks-add pst-calculate luapstricks \
        skak skaknew chessboard chessfss xskak sgame \
        ascmac babel-japanese cjk-ko \
-    && tlmgr install "$@" \
     && db="$(kpsewhich -var-value=TEXMFROOT)/tlpkg/texlive.tlpdb" \
-    && for p in "$@" collection-pictures collection-latexextra collection-bibtexextra \
-         collection-publishers collection-langarabic collection-langcyrillic \
-         collection-langgreek collection-langother $(sed -n '/^name collection-/,/^$/s/^depend //p' "$db"); do \
-         grep -qx "name $p" "$db" || { echo "tlmgr did not install $p"; exit 1; }; \
-       done
+    && missing() { \
+         { printf '%s\n' "$@" collection-pictures collection-latexextra collection-bibtexextra \
+             collection-publishers collection-langarabic collection-langcyrillic \
+             collection-langgreek collection-langother; \
+           sed -n '/^name collection-/,/^$/s/^depend //p' "$db"; } | sort -u > /tmp/named; \
+         sed -n 's/^name //p' "$db" | sort | comm -23 /tmp/named -; rm /tmp/named; \
+       } \
+    && todo="$*" \
+    && for try in 1 2 3; do \
+         tlmgr install $todo; status=$?; \
+         todo="$(missing "$@")"; \
+         [ -n "$todo" ] || exit $status; \
+         echo "try $try of 3: tlmgr did not install" $todo; \
+         [ "$try" = 3 ] || sleep 30; \
+       done; exit 1
 
 FROM texlive/texlive:latest-full@sha256:4984977ccf5afe883cb382d0163f267de0d029d140bb7a9e8f4c19f0b781d57b AS texlive-full
 # scheme-full already contains every CTAN package — nothing to install.
