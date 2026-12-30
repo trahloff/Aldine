@@ -36,7 +36,7 @@
       "url": "https://aldine.dev/docs/",
       "inLanguage": "en",
       "datePublished": "2026-10-12",
-      "dateModified": "2026-10-24",
+      "dateModified": "2026-12-30",
       "image": "https://aldine.dev/assets/social.png",
       "publisher": {
         "@type": "Organization",
@@ -88,12 +88,12 @@
 <p class="crumbs"><a href="/">Aldine</a> / Documentation</p>
 <h1>Aldine documentation</h1>
 <p class="lede">Aldine is an open-source, self-hosted collaborative LaTeX editor. The guides on this site cover running it and connecting it to the tools around it. The reference documents live in the repository on GitHub.</p>
-<p class="checked">Applies to Aldine 0.14.4. Updated on 24 October 2026.</p>
+<p class="checked">Applies to Aldine 1.29.0. Updated on 30 December 2026.</p>
 
 <h2 id="guides">Guides</h2>
 <ul class="related">
 <li><a href="/self-hosting/">Self-hosting with Docker Compose</a>: the compose file, upgrades and rollback, TeX packages, reverse proxy, backups and compile limits.</li>
-<li><a href="/sso/">Single sign-on</a>: OpenID Connect, Google, GitHub, ORCID and passwords, with every variable, the redirect URI and a recipe per provider.</li>
+<li><a href="/sso/">Single sign-on</a>: OpenID Connect, SAML 2.0, LDAP, Google, GitHub, ORCID and passwords, with the settings, the redirect URI and a recipe per OpenID Connect provider.</li>
 <li><a href="/latex-mcp/">LaTeX MCP server</a>: connect Claude to a project so it can read, edit and typeset, and review what it changed.</li>
 <li><a href="/zotero-latex/">Zotero with LaTeX</a>: three ways to keep a <code>.bib</code> file in sync with a Zotero library.</li>
 <li><a href="/overleaf-git/">Git with Overleaf</a>: how Overleaf's git integration and GitHub sync work, and how an editor built on git repositories differs.</li>
@@ -121,6 +121,9 @@
 <ul class="related">
 <li><a href="https://github.com/trahloff/Aldine#readme">README</a>: features, quick start and the comparison with Overleaf.</li>
 <li><a href="https://github.com/trahloff/Aldine/blob/main/docs/OIDC.md">docs/OIDC.md</a>: OpenID Connect sign-in in full, including moving accounts to a new issuer.</li>
+<li><a href="https://github.com/trahloff/Aldine/blob/main/docs/SAML.md">docs/SAML.md</a>: SAML 2.0 sign-in with Shibboleth, DFN-AAI, Keycloak or ADFS, since 1.29.</li>
+<li><a href="https://github.com/trahloff/Aldine/blob/main/docs/LDAP.md">docs/LDAP.md</a>: sign-in with LDAP or Active Directory, since 1.29.</li>
+<li><a href="https://github.com/trahloff/Aldine/blob/main/docs/OVERLEAF_MOVE.md">docs/OVERLEAF_MOVE.md</a>: moving a whole self-hosted Overleaf to Aldine, since 1.29.</li>
 <li><a href="https://github.com/trahloff/Aldine/blob/main/docs/AGENT_API.md">docs/AGENT_API.md</a>: the MCP server for the person who runs the instance: credentials, tool reference, security and troubleshooting.</li>
 <li><a href="https://github.com/trahloff/Aldine/blob/main/docs/SCALING.md">docs/SCALING.md</a>: what is and is not built for running past one node.</li>
 <li><a href="https://github.com/trahloff/Aldine/blob/main/deploy/README.md">deploy/README.md</a>: the single-VPS runbook, with the table of every configuration variable.</li>

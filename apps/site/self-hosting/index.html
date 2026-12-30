@@ -37,7 +37,7 @@
       "mainEntityOfPage": "https://aldine.dev/self-hosting/",
       "inLanguage": "en",
       "datePublished": "2026-10-12",
-      "dateModified": "2026-11-24",
+      "dateModified": "2026-12-30",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -94,7 +94,7 @@
 <p class="crumbs"><a href="/">Aldine</a> / Self-hosting guide</p>
 <h1>Self-hosting Aldine with Docker Compose</h1>
 <p class="lede">Aldine is an open-source, self-hosted collaborative LaTeX editor. It runs as two containers: the app and a sandboxed TeX Live compiler. This guide covers the install and what comes after it: upgrades, TeX packages, logins, TLS, backups and limits.</p>
-<p class="checked">Applies to Aldine 1.29.0. Updated on 28 December 2026. The reference is the <a href="https://github.com/trahloff/Aldine#quick-start">README</a> and the <a href="https://github.com/trahloff/Aldine/blob/main/deploy/README.md">single-VPS runbook</a>.</p>
+<p class="checked">Applies to Aldine 1.29.0. Updated on 30 December 2026. The reference is the <a href="https://github.com/trahloff/Aldine#quick-start">README</a> and the <a href="https://github.com/trahloff/Aldine/blob/main/deploy/README.md">single-VPS runbook</a>.</p>
 
 <h2 id="requirements">What it needs to run</h2>
 <ul>
@@ -198,8 +198,8 @@ OIDC_ALLOWED_GROUPS=</code></pre>
 <ul>
 <li><code>AUTH_ENABLED=1</code> turns on login, per-project ownership and sharing (invite-only or by link).</li>
 <li>Each provider is independent. Email and password works without any of them; <code>ALDINE_SSO_ONLY=1</code> disables passwords entirely.</li>
-<li><code>ALDINE_ADMIN_EMAILS=you@example.org</code> opens <code>/admin</code>: accounts, active users, projects and compile time, and per account disable, confirm address, password reset and delete. Never project content. Neither compose file passes this variable through, so add <code>ALDINE_ADMIN_EMAILS: ${ALDINE_ADMIN_EMAILS:-}</code> under <code>environment:</code> of the <code>app</code> service.</li>
-<li>Every sign-in variable, the redirect URIs and recipes for Keycloak, Authentik, Authelia, Pocket ID and Dex are in the <a href="/sso/">single sign-on guide</a>.</li>
+<li><code>ALDINE_ADMIN_EMAILS=you@example.org</code> opens <code>/admin</code>: accounts, active users, projects and compile time, and per account disable, confirm address, password reset and delete. Never project content. <code>deploy/docker-compose.full.yml</code> takes it from <code>.env</code>. With the small compose file, add <code>ALDINE_ADMIN_EMAILS: ${ALDINE_ADMIN_EMAILS:-}</code> under <code>environment:</code> of the <code>app</code> service.</li>
+<li>SAML 2.0 and LDAP or Active Directory work too, since 1.29. The settings to begin with, the redirect URIs and recipes for Keycloak, Authentik, Authelia, Pocket ID and Dex are in the <a href="/sso/">single sign-on guide</a>.</li>
 </ul>
 
 <h2 id="proxy">Reverse proxy and TLS</h2>
@@ -255,7 +255,7 @@ docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy
 <p>The supported production topology is one app node, scaled vertically. Live collaboration state is held in the app process, and routing each project's collaboration socket to a consistent node is not built, so two app nodes behind a load balancer are not supported even with Postgres and Redis configured. When one box is not enough, the first step is to move the compiler container to its own machine against the shared data volume and set <code>COMPILER_URL</code>. <a href="https://github.com/trahloff/Aldine/blob/main/docs/SCALING.md">docs/SCALING.md</a> lists what exists and what does not.</p>
 
 <h2 id="import">Importing an Overleaf project</h2>
-<p>Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. The root file is detected and the first typeset runs automatically. You can also import a repository from GitHub, GitLab, Gitea or Forgejo as a project. Aldine exports a project as a ZIP too, so the way out is the same as the way in.</p>
+<p>Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. The root file is detected and the first typeset runs automatically. You can also import a repository from GitHub, GitLab, Gitea or Forgejo as a project. Aldine exports a project as a ZIP too, so the way out is the same as the way in. Since 1.29, an administrator can also move a whole self-hosted Overleaf with one command; see <a href="https://github.com/trahloff/Aldine/blob/main/docs/OVERLEAF_MOVE.md">docs/OVERLEAF_MOVE.md</a>.</p>
 
 <h2 id="other-limits">Limits to know before you rely on it</h2>
 <ul>
@@ -280,7 +280,7 @@ docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy
 <h3>How do I back up?</h3>
 <p>From a clone of the repository, run <code>deploy/backup.sh aldine-backup.tar.gz</code>, or install the systemd timer for daily snapshots of both volumes.</p>
 <h3>Does it support single sign-on?</h3>
-<p>Yes: Google, GitHub, ORCID and any OpenID Connect provider, with <code>AUTH_ENABLED=1</code>.</p>
+<p>Yes: Google, GitHub, ORCID, any OpenID Connect provider and, since 1.29, SAML 2.0 and LDAP, with <code>AUTH_ENABLED=1</code>.</p>
 
 <h2 id="related">Related pages</h2>
 <ul class="related">

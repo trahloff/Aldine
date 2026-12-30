@@ -6,14 +6,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Single sign-on for a self-hosted LaTeX editor: OIDC setup</title>
 <link rel="canonical" href="https://aldine.dev/sso/" />
-<meta name="description" content="Set up sign-in for Aldine: OpenID Connect, Google, GitHub, ORCID or passwords. Every variable, the redirect URI, provider recipes, and SSO on Overleaf." />
+<meta name="description" content="Set up sign-in for Aldine: OpenID Connect, SAML 2.0, LDAP, Google, GitHub, ORCID or passwords. Settings, redirect URI, provider recipes, and SSO on Overleaf." />
 <link rel="icon" href="/favicon.ico" sizes="48x48" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <meta property="og:title" content="Single sign-on for a self-hosted LaTeX editor: OIDC setup" />
 <meta property="og:type" content="article" />
 <meta property="og:site_name" content="Aldine" />
-<meta property="og:description" content="Set up sign-in for Aldine: OpenID Connect, Google, GitHub, ORCID or passwords. Every variable, the redirect URI, provider recipes, and SSO on Overleaf." />
+<meta property="og:description" content="Set up sign-in for Aldine: OpenID Connect, SAML 2.0, LDAP, Google, GitHub, ORCID or passwords. Settings, redirect URI, provider recipes, and SSO on Overleaf." />
 <meta property="og:image" content="https://aldine.dev/assets/social.png" />
 <meta property="og:image:width" content="1280" />
 <meta property="og:image:height" content="640" />
@@ -21,7 +21,7 @@
 <meta property="og:url" content="https://aldine.dev/sso/" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Single sign-on for a self-hosted LaTeX editor: OIDC setup" />
-<meta name="twitter:description" content="Set up sign-in for Aldine: OpenID Connect, Google, GitHub, ORCID or passwords. Every variable, the redirect URI, provider recipes, and SSO on Overleaf." />
+<meta name="twitter:description" content="Set up sign-in for Aldine: OpenID Connect, SAML 2.0, LDAP, Google, GitHub, ORCID or passwords. Settings, redirect URI, provider recipes, and SSO on Overleaf." />
 <meta name="twitter:image" content="https://aldine.dev/assets/social.png" />
 <link rel="stylesheet" href="/assets/site.css" />
 <script type="application/ld+json">
@@ -32,12 +32,12 @@
       "@type": "TechArticle",
       "@id": "https://aldine.dev/sso/#article",
       "headline": "Single sign-on for a self-hosted LaTeX editor",
-      "description": "Set up sign-in for Aldine: OpenID Connect, Google, GitHub, ORCID or passwords. Every variable, the redirect URI, provider recipes, and SSO on Overleaf.",
+      "description": "Set up sign-in for Aldine: OpenID Connect, SAML 2.0, LDAP, Google, GitHub, ORCID or passwords. Settings, redirect URI, provider recipes, and SSO on Overleaf.",
       "url": "https://aldine.dev/sso/",
       "mainEntityOfPage": "https://aldine.dev/sso/",
       "inLanguage": "en",
       "datePublished": "2026-10-12",
-      "dateModified": "2026-11-21",
+      "dateModified": "2026-12-30",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -112,7 +112,7 @@
           "name": "Does Aldine support SAML or LDAP?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. Aldine signs people in with OpenID Connect, Google, GitHub, ORCID or email and password. An identity provider that speaks both SAML and OpenID Connect, such as Keycloak or Authentik, can be connected over OpenID Connect."
+            "text": "Yes, both, since 1.29. SAML 2.0 is for identity providers such as Shibboleth and Keycloak, LDAP for directories such as OpenLDAP and Active Directory. Both are off until you configure them, and both can run beside OpenID Connect, Google, GitHub, ORCID and email with password. The full guides are docs/SAML.md and docs/LDAP.md."
           }
         }
       ]
@@ -137,8 +137,8 @@
 <main class="wrap doc">
 <p class="crumbs"><a href="/">Aldine</a> / <a href="/docs/">Documentation</a> / Single sign-on</p>
 <h1>Single sign-on for a self-hosted LaTeX editor</h1>
-<p class="lede">Aldine is an open-source, self-hosted collaborative LaTeX editor. It signs people in with your own OpenID Connect provider (Keycloak, Authentik, Authelia, Pocket ID, Dex), with Google, GitHub or ORCID, or with email and password. This page has every setting, the redirect URI and a recipe per provider. It also covers single sign-on on a self-hosted Overleaf, where it is part of Server Pro.</p>
-<p class="checked">Applies to Aldine 0.14.4. Written by the Aldine project, so read it with that in mind. Statements about Overleaf are taken from the linked pages of Overleaf's own documentation. Checked on 12 October 2026.</p>
+<p class="lede">Aldine is an open-source, self-hosted collaborative LaTeX editor. It signs people in with your own OpenID Connect provider (Keycloak, Authentik, Authelia, Pocket ID, Dex), with SAML 2.0 or an LDAP directory (both since 1.29), with Google, GitHub or ORCID, or with email and password. This page has the OpenID Connect settings, the redirect URI and a recipe per provider, and the settings to begin with for SAML and LDAP. It also covers single sign-on on a self-hosted Overleaf, where it is part of Server Pro.</p>
+<p class="checked">Applies to Aldine 1.29.0. Written by the Aldine project, so read it with that in mind. Statements about Overleaf are taken from the linked pages of Overleaf's own documentation. Checked on 12 October 2026.</p>
 
 <h2 id="methods">Sign-in methods</h2>
 <p>Sign-in is off by default. Without <code>AUTH_ENABLED</code> an instance is single-tenant: there is no login, and everyone who can reach it has full access. <code>AUTH_ENABLED=1</code> turns on accounts, per-project ownership and sharing (by invitation or by link).</p>
@@ -148,19 +148,21 @@
 <tbody>
 <tr><th scope="row">Email and password</th><td><code>AUTH_ENABLED=1</code></td><td>Available as soon as sign-in is on. Passwords are at least 8 characters and stored as scrypt hashes. <code>ALDINE_SSO_ONLY=1</code> switches it off.</td></tr>
 <tr><th scope="row">OpenID Connect</th><td><code>OIDC_ISSUER</code> and <code>OIDC_CLIENT_ID</code></td><td>One provider per instance. Authorization code flow with PKCE; the client secret is optional.</td></tr>
+<tr><th scope="row">SAML 2.0</th><td><code>SAML_IDP_METADATA</code> and <code>ALDINE_PUBLIC_URL</code></td><td>Since 1.29. One identity provider per instance. See <a href="#saml">SAML 2.0</a>.</td></tr>
+<tr><th scope="row">LDAP or Active Directory</th><td><code>LDAP_URL</code> and <code>LDAP_SEARCH_BASE</code></td><td>Since 1.29. One directory per instance. See <a href="#ldap">LDAP and Active Directory</a>.</td></tr>
 <tr><th scope="row">Google</th><td><code>GOOGLE_OAUTH_CLIENT_ID</code> and <code>GOOGLE_OAUTH_CLIENT_SECRET</code></td><td>Needs a verified email on the Google account.</td></tr>
 <tr><th scope="row">GitHub</th><td><code>GITHUB_LOGIN_CLIENT_ID</code> and <code>GITHUB_LOGIN_CLIENT_SECRET</code></td><td>Needs a verified email on the GitHub account. Separate from the OAuth app used for repository sync.</td></tr>
 <tr><th scope="row">ORCID</th><td><code>ORCID_CLIENT_ID</code> and <code>ORCID_CLIENT_SECRET</code></td><td>The account is keyed by the ORCID iD, so it works when the researcher's email is private.</td></tr>
 </tbody>
 </table>
 </div>
-<p>Each provider is independent, and each one that is configured adds a button to the sign-in page. A session lasts 30 days from its last use, and at most 90 days from the sign-in.</p>
+<p>Each provider is independent, and each one that is configured adds a button to the sign-in page; a directory adds a form for its username and password. A session lasts 30 days from its last use, and at most 90 days from the sign-in, unless you set <code>ALDINE_SESSION_IDLE_DAYS</code> or <code>ALDINE_SESSION_MAX_DAYS</code>.</p>
 
 <h2 id="pass-variables">Where the variables go</h2>
 <p>All configuration is environment variables on the <code>app</code> container. How they get there depends on which compose file you run (the <a href="/self-hosting/">self-hosting guide</a> explains both):</p>
 <ul>
 <li><strong>The minimal <code>docker-compose.yml</code></strong> (release images) has no <code>environment:</code> block. Put a <code>docker-compose.override.yml</code> next to it with the variables you need, then run <code>docker compose up -d</code>.</li>
-<li><strong><code>deploy/docker-compose.full.yml</code></strong> (from a clone of the repository) passes the sign-in and mail variables on this page through from a <code>.env</code> file next to it. Two are not in it, so add them under <code>environment:</code> of the <code>app</code> service yourself when you need them: <code>ALDINE_ADMIN_EMAILS</code> and <code>NODE_EXTRA_CA_CERTS</code>.</li>
+<li><strong><code>deploy/docker-compose.full.yml</code></strong> (from a clone of the repository) passes the sign-in and mail variables on this page through from a <code>.env</code> file next to it. One is not in it, so add it under <code>environment:</code> of the <code>app</code> service yourself when you need it: <code>NODE_EXTRA_CA_CERTS</code>.</li>
 </ul>
 <p>An override file for the minimal install, with OpenID Connect as the example:</p>
 <pre><code>services:
@@ -342,6 +344,32 @@ OIDC_CLIENT_SECRET=&lt;client secret&gt;
 OIDC_LABEL=Dex</code></pre>
 <p>The issuer is Dex's <code>issuer</code> setting, usually with no trailing slash. Groups come only from connectors that provide them (LDAP, GitHub and others) and only with the <code>groups</code> scope (<code>OIDC_SCOPES=openid email profile groups</code>). The static password connector sends none, so <code>OIDC_ALLOWED_GROUPS</code> turns everyone away with it.</p>
 
+<h2 id="saml">SAML 2.0</h2>
+<p>Since 1.29, Aldine can be a SAML 2.0 service provider, for identity providers such as Shibboleth and Keycloak. People press a button, sign in at the identity provider and come back signed in. Aldine never sees their password. It needs <code>AUTH_ENABLED=1</code>, <code>ALDINE_PUBLIC_URL</code> and these settings:</p>
+<pre><code>SAML_IDP_METADATA=https://idp.example.org/idp/shibboleth
+SAML_ID_FIELD=urn:oasis:names:tc:SAML:attribute:pairwise-id
+SAML_LABEL=Example University</code></pre>
+<ul>
+<li><code>SAML_IDP_METADATA</code> is the address of the identity provider's metadata, or the path of a mounted file. In return, give the identity provider Aldine's metadata: <code>&lt;ALDINE_PUBLIC_URL&gt;/saml/meta</code>.</li>
+<li><code>SAML_ID_FIELD</code> names the attribute that an account is bound to. Decide before people sign in, because a later change makes everybody a stranger.</li>
+<li>An identity provider that encrypts its answers, as Shibboleth does by default, also needs a key pair that you make for Aldine: <code>SAML_DECRYPTION_PVK</code> and <code>SAML_DECRYPTION_CERT</code>.</li>
+<li>Keycloak also speaks <a href="#keycloak">OpenID Connect</a>, which is less work.</li>
+</ul>
+<p>The full guide is <a href="https://github.com/trahloff/Aldine/blob/main/docs/SAML.md">docs/SAML.md</a>: every setting, notes for Shibboleth, DFN-AAI, Keycloak and ADFS (not tested against a real ADFS), and a table from the settings of Overleaf Server Pro to Aldine's.</p>
+
+<h2 id="ldap">LDAP and Active Directory</h2>
+<p>Since 1.29, people can sign in with the username and password of your directory. OpenLDAP and Active Directory work, and so should any other LDAP v3 directory that has a stable ID on its entries. Aldine asks the directory whether the password is right and never stores it. If you have SAML or OpenID Connect too, prefer those: the password then never passes through Aldine. LDAP needs <code>AUTH_ENABLED=1</code> and, with a service account that may search the directory, these settings:</p>
+<pre><code>LDAP_URL=ldaps://ldap.example.org
+LDAP_BIND_DN=cn=aldine,ou=services,dc=example,dc=org
+LDAP_BIND_CREDENTIALS=&lt;password&gt;
+LDAP_SEARCH_BASE=ou=people,dc=example,dc=org</code></pre>
+<ul>
+<li>Aldine looks people up by <code>uid</code>. For Active Directory, add <code>LDAP_SEARCH_FILTER=(sAMAccountName={{username}})</code>.</li>
+<li>Aldine always checks the directory's certificate. If it comes from your own certificate authority, mount that authority's file and name it in <code>LDAP_TLS_OPTS_CA_PATH</code>.</li>
+<li>After six wrong passwords for a person within 15 minutes, Aldine stops asking the directory, so that nobody can lock others out by guessing. Set <code>LDAP_MAX_FAILURES</code> below the threshold of your directory.</li>
+</ul>
+<p>The full guide is <a href="https://github.com/trahloff/Aldine/blob/main/docs/LDAP.md">docs/LDAP.md</a>: every setting, groups, sign-in without a service account, and a table from the settings of Overleaf Server Pro to Aldine's.</p>
+
 <h2 id="oauth-providers">Google, GitHub and ORCID</h2>
 <p>Each of the three needs both its client ID and its client secret; with only one of them set, the button does not appear. Register the redirect URI from <a href="#redirect-uri">above</a> with the provider's name in it.</p>
 <div class="table-scroll">
@@ -371,7 +399,7 @@ OIDC_LABEL=Dex</code></pre>
 <li>With a verified address (or <code>OIDC_EMAIL_VERIFIED=trust</code>), the account gets that address and collaborators can invite it by email.</li>
 <li>Without one, the account has no email address. It cannot be invited by email. The first later sign-in that brings a verified address gives the account that address, unless another account already has it.</li>
 <li>After that, the address stays as it is. Aldine does not follow a change of address at the provider, because project invites and shares are matched by the address on the account.</li>
-<li>A single-sign-on login never takes over an account that already exists with the same address: not a password account, not an account from another provider, and not another OpenID Connect identity that shares the address.</li>
+<li>A single-sign-on login never takes over an account that already exists with the same address: not a password account, not an account from another provider, and not another OpenID Connect identity that shares the address. Accounts made by a <a href="https://github.com/trahloff/Aldine/blob/main/docs/OVERLEAF_MOVE.md">move from Overleaf</a> (since 1.29) are the exception: they wait for the first sign-in with their address.</li>
 </ul>
 <p>Choose <code>OIDC_EMAIL_VERIFIED=trust</code> only when users cannot set or change their own email address at the provider. Otherwise anyone who can edit their profile there can pick any address. The same applies to a provider that reports <code>email_verified: true</code> for every address, including ones users typed in themselves.</p>
 
@@ -386,12 +414,12 @@ OIDC_LABEL=Dex</code></pre>
 </ul>
 
 <h2 id="admins">Administrators</h2>
-<p><code>ALDINE_ADMIN_EMAILS</code> is a comma-separated list of addresses. A signed-in account whose email is on the list can open <code>/admin</code>: accounts, active users, projects and compile time. It shows metadata only. There is no role stored in the database; the list in the environment is the whole configuration.</p>
+<p><code>ALDINE_ADMIN_EMAILS</code> is a comma-separated list of addresses. A signed-in account whose email is on the list can open <code>/admin</code>: accounts, active users, projects and compile time. It shows metadata only. With SAML and LDAP, a group can make administrators as well (<code>SAML_ADMIN_GROUPS</code>, <code>LDAP_ADMIN_GROUPS</code>). For every other sign-in method, the list in the environment is the whole configuration.</p>
 <ul>
 <li>No compose file in the repository passes this variable through. Add it under <code>environment:</code> of the <code>app</code> service, as in the override file <a href="#pass-variables">above</a>.</li>
-<li>An account without an email address cannot be an administrator, because the match is by address.</li>
+<li>An account without an email address cannot be an administrator through this list, because the match is by address.</li>
 <li>A verified address from the provider decides who is an administrator. Create the administrator accounts (sign in once as each address on the list) before you open OpenID Connect sign-in to everyone.</li>
-<li>Making someone an administrator through a group is not supported yet.</li>
+<li>Making someone an administrator through a group is not supported yet with OpenID Connect.</li>
 </ul>
 
 <h2 id="troubleshooting">Troubleshooting</h2>
@@ -436,13 +464,13 @@ OIDC_LABEL=Dex</code></pre>
 <li><strong>On overleaf.com</strong>, Group SSO is described as "a standard SAML-based SSO integration" that the administrator of a group subscription sets up. <span class="src">(<a href="https://docs.overleaf.com/groups/overleaf-group-single-sign-on/group-sso-faqs">Overleaf docs: Group SSO FAQs</a>, checked 12 October 2026)</span></li>
 </ul>
 <p class="src">The SAML 2.0 and LDAP pages do not mention OpenID Connect, and we found no Overleaf page that documents it for either on-premises edition (checked 12 October 2026).</p>
-<p>The two products cover different protocols. Aldine documents OpenID Connect and the OAuth providers on this page, not SAML or LDAP. If your institution offers only SAML or LDAP, Server Pro is the documented fit. If it runs Keycloak, Authentik or another provider that speaks OpenID Connect, the recipes above apply. The wider comparison is on <a href="/self-hosted-overleaf/">self-hosting Overleaf (Community Edition, Server Pro) compared with Aldine</a>.</p>
+<p>Aldine has <a href="#saml">SAML 2.0</a> and <a href="#ldap">LDAP</a> too, since 1.29, next to OpenID Connect and the OAuth providers on this page, and several of them can be on at once. Most of Server Pro's SAML and LDAP settings keep their name in Aldine, without the <code>OVERLEAF_</code> in front. The wider comparison is on <a href="/self-hosted-overleaf/">self-hosting Overleaf (Community Edition, Server Pro) compared with Aldine</a>.</p>
 
 <h2 id="not-supported">What is not supported</h2>
 <ul>
-<li>SAML and LDAP.</li>
-<li>Several OpenID Connect providers at once. There is one per instance, next to Google, GitHub and ORCID.</li>
-<li>Making someone an administrator through a group.</li>
+<li>Several providers of one kind at once. There is one OpenID Connect provider, one SAML identity provider and one directory per instance, next to Google, GitHub and ORCID.</li>
+<li>The metadata of a whole SAML federation. There is no page to choose a home organisation.</li>
+<li>Making someone an administrator through a group with OpenID Connect. SAML and LDAP can.</li>
 <li>Back-channel logout: signing out at the identity provider does not end Aldine sessions on other devices.</li>
 </ul>
 <div class="cta-row">
@@ -459,7 +487,7 @@ OIDC_LABEL=Dex</code></pre>
 <h3>Can I turn passwords off and use only single sign-on?</h3>
 <p>Yes. Set <code>ALDINE_SSO_ONLY=1</code>. Registration, password sign-in, password reset and password change are then refused, and sign-in goes through the configured providers only.</p>
 <h3>Does Aldine support SAML or LDAP?</h3>
-<p>No. Aldine signs people in with OpenID Connect, Google, GitHub, ORCID or email and password. An identity provider that speaks both SAML and OpenID Connect, such as Keycloak or Authentik, can be connected over OpenID Connect.</p>
+<p>Yes, both, since 1.29. SAML 2.0 is for identity providers such as Shibboleth and Keycloak, LDAP for directories such as OpenLDAP and Active Directory. Both are off until you configure them, and both can run beside OpenID Connect, Google, GitHub, ORCID and email with password. The full guides are <a href="https://github.com/trahloff/Aldine/blob/main/docs/SAML.md">docs/SAML.md</a> and <a href="https://github.com/trahloff/Aldine/blob/main/docs/LDAP.md">docs/LDAP.md</a>.</p>
 
 <h2 id="related">Related pages</h2>
 <ul class="related">
@@ -468,6 +496,8 @@ OIDC_LABEL=Dex</code></pre>
 <li><a href="/self-hosted-overleaf/">Self-hosting Overleaf: what Community Edition includes, and an alternative</a></li>
 <li><a href="/docs/">Aldine documentation: every guide and reference</a></li>
 <li><a href="https://github.com/trahloff/Aldine/blob/main/docs/OIDC.md">OpenID Connect reference on GitHub (docs/OIDC.md)</a></li>
+<li><a href="https://github.com/trahloff/Aldine/blob/main/docs/SAML.md">SAML 2.0 reference on GitHub (docs/SAML.md)</a></li>
+<li><a href="https://github.com/trahloff/Aldine/blob/main/docs/LDAP.md">LDAP reference on GitHub (docs/LDAP.md)</a></li>
 </ul>
 </main>
 
