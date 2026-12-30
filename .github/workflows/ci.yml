@@ -111,29 +111,38 @@ jobs:
   # skipped when nothing that goes into the image or its sandbox changed.
   compiler-changes:
     name: Compiler image inputs changed
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.files.outputs.image }}
+      text: ${{ steps.files.outputs.text }}
     steps:
-      # The pull request's merge commit and its first parent, the base branch:
-      # their difference is what merging would change. No extra token scope,
+      # A pull request's merge commit, or a squashed merge on main, and its
+      # first parent: their difference is what changed. No extra token scope,
       # which release.yml and main-images.yml (calling this file) do not grant.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
       - id: files
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
+          # Everything runs for a release and for the images of main, which may
+          # hold more than one merge, and for a push of several commits.
+          if [ "$GITHUB_WORKFLOW" != CI ]; then exit 0; fi
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] && [ "$(git rev-parse --verify --quiet HEAD^1)" != "$BEFORE" ]; then exit 0; fi
           files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
           pattern='^(apps/compiler/|(deploy/)?docker-compose\.yml$|deploy/docker-compose\.smoke\.yml$|scripts/(smoke-compiler\.mjs|smoke-documents\.mjs|smoke-confinement\.mjs|check-unprivileged\.sh)$|\.github/workflows/ci\.yml$)'
           if grep -qE "$pattern" <<< "$files"; then image=true; else image=false; fi
           echo "image=$image" | tee -a "$GITHUB_OUTPUT"
+          # The website, the docs and the Markdown at the top: no browser test opens them.
+          if [ -n "$files" ] && ! grep -qvE '^(apps/site/|docs/|[^/]+\.md$)' <<< "$files"; then text=true; else text=false; fi
+          echo "text=$text" | tee -a "$GITHUB_OUTPUT"
 
   compiler-image:
     name: Compiler image typesets unprivileged (amd64)
     needs: compiler-changes
-    if: needs.compiler-changes.outputs.image == 'true'
+    if: github.event_name == 'pull_request' && needs.compiler-changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -217,6 +226,9 @@ jobs:
   # ports and data dirs never meet.
   e2e:
     name: e2e (${{ matrix.suite }})
+    needs: compiler-changes
+    # Also when that job failed: only a clear "text" skips the suites.
+    if: ${{ !cancelled() && needs.compiler-changes.outputs.text != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:

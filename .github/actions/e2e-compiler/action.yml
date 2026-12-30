@@ -41,7 +41,9 @@ runs:
           echo "::notice::$image is not published yet; the compiler runs on $repo:latest"
           image="$repo:latest"
         fi
-        docker pull --quiet "$image"
+        # A download of gigabytes that breaks off goes on where it was.
+        for wait in 5 20 60; do docker pull --quiet "$image" && break; sleep "$wait"; done
+        docker image inspect "$image" >/dev/null
         # Created by this user before docker would create it as root.
         mkdir -p "$DATA"
         # File by file, so the image's own /srv/texlive-scheme stays visible.
