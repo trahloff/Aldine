@@ -1,0 +1,15 @@
+H1: Groups
+P: A. Miller
+H2: 1 Groups
+P: The groups SU2(C), SLn(Z) and PGL(V) are none of the product ABx.
+  Formula alt=SU sub 2 open paren capital C close paren
+  Formula alt=SL sub n open paren capital Z close paren
+  Formula alt=PGL open paren capital V close paren
+  Formula alt=capital A capital B x
+H2: 2 Ranges
+P: Take i ∈ [1..n] and a[i..j], and not 1.5, a.b or 1...n. Sum over {0..2k − 1}.
+  Formula alt=i in open bracket 1 to n close bracket
+  Formula alt=a open bracket i to j close bracket
+  Formula alt=a period b
+  Formula alt=1 dot dot dot n
+  Formula alt=open brace 0 to 2 to the power k end power minus 1 close brace

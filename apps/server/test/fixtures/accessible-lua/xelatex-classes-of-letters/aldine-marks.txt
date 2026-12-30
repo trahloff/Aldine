@@ -1,0 +1,164 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/l3packages/xparse/xparse.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/l3kernel/expl3.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec-luatex.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fontenc.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.cfg
+N 11 /usr/local/texlive/2026/texmf-dist/tex/xelatex/ucharclasses/ucharclasses.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/ifxetex.sty
+E 1 V 0 1 8 16 0 document
+E 2 Y 0 1 9 0 0 H2
+E 3 P 0 1 9 0 1 
+E 4 p 0 1 9 0 1 
+E 5 y 0 1 9 0 0 
+E 6 P 0 1 10 0 1 
+E 7 p 0 1 11 0 1 
+E 8 O 0 1 11 0 1 
+B 1
+F 35 LibertinusSerif-Bold
+U 35 49 1
+n 1 9
+l -1
+g 2 35 49 18 0
+s 2 0
+U 35 72 H
+g 3 35 72 41 0
+U 35 97 a
+g 3 35 97 66 0
+U 35 121 y
+g 3 35 121 90 0
+s 4 0
+s 3
+F 26 LibertinusSerif-Regular
+U 26 84 T
+n 1 10
+g 6 26 84 53 0
+U 26 104 h
+g 6 26 104 73 0
+U 26 101 e
+g 6 26 101 70 0
+s 6 1
+g 6 26 104 73 0
+U 26 97 a
+g 6 26 97 66 0
+U 26 121 y
+g 6 26 121 90 0
+s 6 1
+U 26 105 i
+g 6 26 105 74 0
+U 26 115 s
+g 6 26 115 84 0
+s 6 1
+U 26 100 d
+g 6 26 100 69 0
+U 26 114 r
+g 6 26 114 83 0
+g 6 26 121 90 0
+U 26 46 .
+g 6 26 46 15 0
+s 6 1
+U 26 927 Ο
+g 6 26 927 842 0
+s 6 1
+U 26 967 χ
+g 6 26 967 881 0
+U 26 972 ό
+g 6 26 972 886 0
+U 26 961 ρ
+g 6 26 961 875 0
+U 26 964 τ
+g 6 26 964 878 0
+U 26 959 ο
+g 6 26 959 873 0
+U 26 962 ς
+g 6 26 962 876 0
+s 6 1
+U 26 949 ε
+g 6 26 949 863 0
+U 26 943 ί
+g 6 26 943 857 0
+U 26 957 ν
+g 6 26 957 871 0
+U 26 945 α
+g 6 26 945 859 0
+U 26 953 ι
+g 6 26 953 867 0
+s 6 1
+U 26 958 ξ
+g 6 26 958 872 0
+U 26 951 η
+g 6 26 951 865 0
+g 6 26 961 875 0
+g 6 26 972 886 0
+g 6 26 962 876 0
+g 6 26 46 15 0
+s 6 1
+U 26 77 M
+g 6 26 77 46 0
+U 26 111 o
+g 6 26 111 80 0
+g 6 26 114 83 0
+g 6 26 101 70 0
+s 6 1
+U 26 119 w
+g 6 26 119 88 0
+g 6 26 111 80 0
+g 6 26 114 83 0
+g 6 26 100 69 0
+g 6 26 115 84 0
+s 6 1
+U 26 102 f
+g 6 26 102 71 0
+g 6 26 111 80 0
+U 26 108 l
+g 6 26 108 77 0
+g 6 26 108 77 0
+g 6 26 111 80 0
+g 6 26 119 88 0
+s 6 1
+g 6 26 104 73 0
+g 6 26 101 70 0
+g 6 26 114 83 0
+g 6 26 101 70 0
+U 26 44 ,
+g 6 26 44 13 0
+s 6 1
+g 6 26 97 66 0
+U 26 110 n
+g 6 26 110 79 0
+g 6 26 100 69 0
+s 6 1
+U 26 116 t
+g 6 26 116 85 0
+g 6 26 104 73 0
+g 6 26 101 70 0
+s 6 1
+U 26 98 b
+g 6 26 98 67 0
+g 6 26 97 66 0
+g 6 26 114 83 0
+g 6 26 110 79 0
+s 6 1
+g 6 26 105 74 0
+g 6 26 115 84 0
+s 6 1
+g 6 26 102 71 0
+U 26 117 u
+g 6 26 117 86 0
+g 6 26 108 77 0
+g 6 26 108 77 0
+g 6 26 46 15 0
+s 7 0
+s 6
+s 8 0
+U 26 49 1
+n 1 11
+g 8 26 49 18 0
+s 8 0
+E 9 o 0 1 11 0 1 
+Z

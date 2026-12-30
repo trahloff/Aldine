@@ -16,4 +16,6 @@ Sect
     TR
       TH: Canoe
       TD: 3.4
+        Span alt=bold 3.4
       TD: 1.1
+        Span alt=bold 1.1

@@ -17,7 +17,7 @@ const RELATION = /^[=<>≤≥⩽⩾≠∈∉∋⊂⊆⊃⊇∼≈≡≅∀∃]$/
 const TAKES_CONDITIONS = /^([PEHI𝑃𝐸𝐻𝐼𝔼ℙ𝐄𝐏𝖤𝖯]|Pr|Prob|Var|Cov|var|cov)$/u;
 /** Signs that are no operation when nothing stands beside them. */
 /** What authors type in italics as a script, m a x, and mean as a name. */
-const NAMES_BY_LETTERS = /^(max|min|sup|inf|opt|eff|crit|tot|ext|red|reg|sym|diag|loc|new|old|rel)$/;
+const NAMES_BY_LETTERS = /^(top|alg|sep|tor|cris|perf|rig|hol|max|min|sup|inf|opt|eff|crit|tot|ext|red|reg|sym|diag|loc|new|old|rel)$/;
 /** A dummy index; a run of only these is ij or ijk, not a word. */
 const SUB_INDEX = /^[ijklmnpqrs]$/;
 /** A short subscript that is a word of the text, not a run of indices: B_in beside B_out. */
@@ -544,6 +544,9 @@ function withAngles(kids) {
     if (!isSign(list[i], '<')) continue;
     const j = list.findIndex((x, n) => n > i && signOf(x)?.text === '>');
     const held = list.slice(i + 1, j);
+    // <.,.>, the product itself with places for what it takes
+    const isOfPlaces = held.length > 0 && held.every((x) => /^[.,·⋅∙…]$/.test(x.text || '')) && held.some((x) => x.text !== ',');
+    if (isOfPlaces) { list[i].text = '⟨'; signOf(list[j]).text = '⟩'; i = j; continue; }
     const isPair = held.some((x) => x.text === ',') && (!list[j + 1] || /^[+=)\]},;.]$/.test(list[j + 1].text || ''));
     if (!isPair && !opensHere(list[i - 1])) continue;
     // i_1 < … < i_m, i_m > a
@@ -602,6 +605,15 @@ function joinCedillas(x) {
   return letter && below ? { type: 'mtext', text: (letter + below).normalize('NFC') } : x;
 }
 
+/** Whether the two digits at `i`, typed 0,1, are a list where they stand and no decimal: {0,1}, [0,5], (1,2), i = 1,2. */
+function isPairListed(kids, i) {
+  const [open, close] = [kids[i - 1]?.text, kids[i + 3]?.text];
+  if (/^[{[]$/.test(open || '') && close) return true;
+  const [first, last] = [kids[i].text, kids[i + 2].text];
+  if (open === '(' && close === ')') return last?.length === 1 && +last === +first + 1;
+  return last?.length === 1 && /^[=≠]$/.test(open || '') && /^[i-nrs]$/.test(kids[i - 2]?.text || '');
+}
+
 /** Makes one number of 16{,}384, wherever it stands; `hasDecimals`: this paper has a comma for the decimal point; `decimals`: the numbers it types so without braces. */
 function joinTyped(x, hasDecimals, decimals = new Set()) {
   if (!x) return;
@@ -611,7 +623,7 @@ function joinTyped(x, hasDecimals, decimals = new Set()) {
     // 14,2135 and the 0{,}254 of 0{,}254^{***}
     const [comma, next] = [kids[i + 1], kids[i + 2]];
     const decimal = next?.type === 'msup' ? next.base : next;
-    if (kids[i]?.type === 'mn' && comma?.text === ',' && decimal?.type === 'mn' && (kids[i + 3]?.text !== ',' || kids[i + 4]?.type !== 'mn') && kids[i - 1]?.text !== ',' && /^\d+$/.test(kids[i].text + decimal.text) && (decimals.has(`${kids[i].text},${decimal.text}`) || (comma.isInNumber && next.type === 'msup' && hasDecimals))) {
+    if (kids[i]?.type === 'mn' && comma?.text === ',' && decimal?.type === 'mn' && (kids[i + 3]?.text !== ',' || kids[i + 4]?.type !== 'mn') && kids[i - 1]?.text !== ',' && /^\d+$/.test(kids[i].text + decimal.text) && ((decimals.has(`${kids[i].text},${decimal.text}`) && !isPairListed(kids, i)) || (comma.isInNumber && next.type === 'msup' && hasDecimals))) {
       const whole = { ...decimal, text: `${kids[i].text},${decimal.text}`, said: `${kids[i].text} comma ${decimal.text}` };
       kids.splice(i, 3, next === decimal ? whole : { ...next, base: whole });
       continue;
@@ -797,6 +809,10 @@ function readRange(tree) {
   const sign = kids.findIndex((x) => x.type === 'mo');
   if (sign > 1 && /^[−-]$/.test(kids[sign].text) && [kids.slice(0, sign), kids.slice(sign + 1)].every(([n, ...unit]) => valueOf(n) >= 0 && unit.length && unit.every(isUnit))) { kids[sign].said = 'to'; return; }
   const near = kids.findLastIndex((x) => x.type === 'mo' && /^[=<>≤≥∼≈≃]$/.test(x.text));
+  // 35° − 50°, 1 − 2°: nobody reckons so with angles
+  const degrees = (x) => (x?.type === 'msup' && /^[∘°◦]$/.test(x.script?.text || '') ? x.base : null);
+  const [low, dash, high, ...more] = kids.slice(near + 1);
+  if (!more.length && degrees(high) && isLess([degrees(low) || low, dash, degrees(high)])) { dash.said = 'to'; return; }
   const isSpan = (some) => some[1]?.type === 'mo' && valueOf(some[0]) < valueOf(some[2]);
   if (near === 1 && kids.length === 3 && kids[1].text === '∼' && isSpan(kids) && valueOf(kids[2]) >= 2 * valueOf(kids[0])) { kids[1].said = 'to'; return; }
   // α = 1.60 - 3.00 has its two numbers written alike; 1 - 3 may be a result
@@ -930,6 +946,8 @@ function readBars(list, from, to, { open, before }) {
       // {∀t ∈ T : P(t)}: the event that it holds for all of them
       const isOfAll = list.slice(from, i).find((y) => y.type !== 'mspace')?.text === '∀';
       if (!isOfAll && left && (right || isBar(next(i) || {}) || isDoubleBar(next(i) || {})) && !parted && !opened && (lastTelling > i || (list.slice(from, i).some((y) => y.text === '∈') && list.slice(i + 1, to).some((y) => isBar(y) && y.role === 'rel'))) && !isOfMap(list, i, from, to) && !isTyping(list, i, from, to)) { x.said = 'such that'; parted = true; }
+      // MathCAT says "such that" for every colon in braces
+      else x.said = 'colon';
       last = x;
     } else if (left && right && !parted && !opened && beginsRestriction(list, i, from, to, braces)) {
       x.said = 'such that';
@@ -1207,8 +1225,8 @@ function tellIndices(root) {
     if (high && !high.mark && (/^[•∙]$/.test(high.text || '') || (/^m(i|sub)$/.test(high.type) && !isSpace && !/^[∑∏∐⋃⋂⨁⨂⋁⋀∫∮]$|[}\d]$/.test(textOf(x.base)) && /^[GΓH]$/.test((stem(high).text || '').normalize('NFKC'))))) high.upper = true;
     // S(V)^W, R[X]^{W_1}, (AB)^𝒟, A(R)^0 and the closure of F ∩ K in K: what stays the same under a group, or where something is done, is no power either
     if (high && !high.mark && high.raises !== 'number' && (high.text === '0' || (isLetter(high.type === 'msub' ? high.base : high) && /^\p{Lu}$/u.test(stem(high).text.normalize('NFKC')) && high.text !== 'T')) && isOfSpaces(x.base, rest)) high.upper = true;
-    // T^i_i, the trace of a tensor: no power has its own index above
-    if (high && !high.mark && isLetter(high) && isLetter(x.low) && high.text === x.low.text && isLetter(letter)) high.upper = true;
+    // T^i_i, the trace of a tensor: no power has its own index above, but for the p-th of the distance W_p
+    if (high && !high.mark && isLetter(high) && !/^[pqrs]$/.test(high.text.normalize('NFKC')) && isLetter(x.low) && high.text === x.low.text && isLetter(letter)) high.upper = true;
     // 𝕄^∞, a space of sequences; of a limit of powers it is true too
     if (high?.text === '∞' && !high.mark && letter?.type === 'mi') high.upper = true;
     if (high && !high.upper && !high.mark && isNoPower(x, high, rest)) high.upper = true;
@@ -1243,35 +1261,45 @@ function tellIndices(root) {
   if (named.size) each(root, (x) => { if (x.type === 'msup' && isLetter(x.script) && !x.script.mark && isLetter(stem(x.base)) && x.base.text !== 'e' && named.has(x.script.text) && !/^[\u{1d538}-\u{1d56b}ℂℍℕℚℝℤ]$/u.test(x.base.text)) x.script.upper = true; });
 }
 
-/** Whether something is integrated or derived in a formula. */
-const integrates = (x) => !!x && (/^[∫-∳⨋-⨜]/.test(x.text || '') || (x.type === 'mfrac' && /^[d∂]$/.test(stem(x.bottom?.kids?.[0] || x.bottom)?.text?.normalize('NFKC'))) || partsOf(x).some(integrates));
 /** A number or ∞, also with a sign. */
 const isBound = (x) => /^[+−]?([\d.,]+|∞)$/.test(textOf(x));
+/** An integral with its sign, which alone says that what stands behind has two ends: [x]_0^1 may be cut off at 0 and 1. */
+const holdsIntegral = (x) => !!x && (/^[∫-∳⨋-⨜]/.test(x.text || '') || partsOf(x).some(holdsIntegral));
+/** [u]_s^2, [A]_{ii}^p and |_V^{-1}: a power or a place, and no end. */
+const isScript = ({ low, high }) => (/^(?:[−-]1|2|p|k)$/.test(textOf(high)) && !isBound(low)) || (low.type === 'mrow' && low.kids.length === 2 && isLetter(low.kids[0]) && low.kids[0].text === low.kids[1].text);
 /**
- * Marks what brackets are taken between, [x²]₀¹: numbers, and letters where
- * something is integrated in the formula or right before it (`isSolved`). The list
+ * Marks what brackets and bars are taken between, [x²]₀¹, where something is
+ * integrated in the formula (`isSolved`). The list
  * [h_k]_{k=1}^K and the entry [G]_{m,k}^† have none there either, and the j of
  * the entry [A]_i^j is no power.
  */
-function readBounds(x, isSolved = true, isIntegrand = false) {
+function readBounds(x, isSolved = true, isIntegrand = false, before = []) {
   if (!x) return;
   const closing = x.type === 'msubsup' && (x.base?.type === 'mrow' ? x.base.kids.at(-1) : x.base)?.text;
   // (d_l)_i^M; up to where a list is counted is another matter
   if (/^[)}]$/.test(closing) && !counts(x.low) && !x.high.mark && !showsPower(x, x.high)) x.high.upper = true;
   // {x_t}_1^{W(i)}: the last of a list whose first is below
   if (closing === '}' && x.low.type === 'mn' && x.high.type === 'mrow' && !x.high.mark) x.high.upper = true;
+  if (/^[|∣]$/.test(closing || '')) x.isUnsolved = !isSolved || isScript(x);
   if (closing === ']') {
     const isEquation = (end) => !!end.kids?.some((k) => k.text === '=');
     // the square of a seminorm that is integrated, ∫[u]_s², goes nowhere from s to 2
     const isSquare = isIntegrand && x.high.text === '2' && /\p{L}/u.test(textOf(x.low));
-    x.isRange = (isSolved || (isBound(x.low) && isBound(x.high))) && !isSquare && isEquation(x.low) === isEquation(x.high) && !x.low.kids?.some((k) => k.text === ',') && (x.high.type !== 'mo' || x.high.text === '∞');
+    // b [σ_n]_k², an entry or a coefficient, but not = [u]_c²: from k to 2 nothing goes but an integral that does
+    const held = x.base?.type === 'mrow' ? x.base.kids.slice(1, -1) : before.at(-2)?.text === '[' ? before.slice(-1) : [];
+    const front = before.at(x.base?.type === 'mrow' ? -1 : -3);
+    const isPlain = held.length === 1 && !!front && front.text !== '=' && /^m(i|sub)$/.test(held[0].type) && x.high.text === '2' && x.low.type === 'mi';
+    // from x = 0 to x = 1 says it itself
+    x.isRange = ((isSolved && !isPlain && !isScript(x) && !isSquare && isEquation(x.low) === isEquation(x.high)) || (isEquation(x.low) && isEquation(x.high))) && !x.low.kids?.some((k) => k.text === ',') && (x.high.type !== 'mo' || x.high.text === '∞');
     if (x.isRange) x.high.upper = false;
     else if (!isEquation(x.low) && !x.high.mark && !showsPower(x, x.high)) x.high.upper = true;
   }
   let isInside = isIntegrand;
+  let last = [];
   const inRow = new Set(x.kids);
   for (const y of partsOf(x)) {
-    readBounds(y, isSolved, isInside);
+    readBounds(y, isSolved, isInside, inRow.has(y) ? last : []);
+    last = [...last.slice(-2), y];
     if (inRow.has(y)) isInside = /^[∫-∳⨋-⨜]/.test(stem(y)?.text || '') || (isInside && !(y.type === 'mo' && RELATION.test(y.text)));
   }
 }
@@ -1282,13 +1310,13 @@ const isNoteAtNumber = (base, high) => base?.type === 'mn' && /\.\d/.test(base.t
 const isLastOf = ({ base, low, high }) => /^[})]$/.test((base?.type === 'mrow' ? base.kids.at(-1) : base)?.text) && high?.type === 'mn' && low?.type === 'mrow' && low.kids.some((k) => k.text === '=');
 
 const textOf = (x) => (x ? (x.text || '') + partsOf(x).map(textOf).join('') : '').normalize('NFKC');
-/** The th behind a bracket, (n-1)^{th}; in italics it could be t times h, and is one only behind a step such as i+1. */
+/** The th behind a bracket, (n-1)^{th}; in italics it could be t times h, and is one only behind a step such as i+1, or where (2+ε)^{th} is all there is. */
 function tellOrdinals(x) {
   x.kids?.forEach((k, i) => {
     if (k?.type !== 'msup' || k.base?.text !== ')' || textOf(k.script) !== 'th') return;
     const from = lastBefore(x.kids, i, (y) => y?.text === '(') + 1;
     const inner = i - from > WIDEST ? '' : x.kids.slice(from, i).map(textOf).join('');
-    if (k.script.type === 'mtext' || /^\d{0,2}[a-z][+−-]\d+$/i.test(inner)) k.script.ordinal = true;
+    if (k.script.type === 'mtext' || /^\d{0,2}[a-z][+−-]\d+$/i.test(inner) || (from === 1 && i === x.kids.length - 1 && /^[2-9][+−-]\p{Ll}$/u.test(inner))) k.script.ordinal = true;
   });
   partsOf(x).forEach(tellOrdinals);
 }
@@ -1336,12 +1364,24 @@ function readTyped(x) {
   if (at > 0) kids.splice(at, 2, { ...kids[at + 1], text: `-${kids[at + 1].text.trim()}` });
 }
 
+/** √a ⇔ √b, also in two cells of a line: two amounts that go with each other. Only what is said of something can hold if and only if another does. */
+function readAmounts(kids) {
+  const flat = kids.flatMap((k) => (k?.type === 'mrow' && !k.fenced ? k.kids.flatMap((y) => (y.type === 'mrow' && !y.fenced ? y.kids : [y])) : k ? [k] : [])).filter((k) => k.type !== 'mspace' && !k.number);
+  const at = flat.findIndex((k) => k.type === 'mo' && /^[⇔⟺]$/.test(k.text));
+  if (at < 1 || flat[at].said || flat.length > WIDEST) return;
+  const isAmount = (side) => /^m(sqrt|frac|n)$/.test(stem(side[0])?.type) && side.every((y) => y.type !== 'mtext' && (y.type !== 'mo' || /^[()+−\-·⋅/,.\u2061\u2062]$/.test(y.text)));
+  // (1 ⇔ 2): the numbers of two statements
+  const isNumbered = (side) => side.length === 1 && side[0].type === 'mn' && /^\d+$/.test(side[0].text);
+  if (!(isNumbered(flat.slice(0, at)) && isNumbered(flat.slice(at + 1))) && isAmount(flat.slice(0, at)) && isAmount(flat.slice(at + 1))) flat[at].said = 'double arrow';
+}
+
 /** Whether something is a rule of a calculus: what is given above what follows. */
 const isRule = (x) => x?.type === 'mtable' && !x.lines && x.rows.length > 1 && x.rows.every((r) => r.length === 1 && r[0]);
 /** Marks signs below `x`, which stands behind `before`; `open`: the bracket around it, when it holds nothing else. */
 function interpret(x, before, open = null) {
   if (!x) return x;
-  if (x.kids) { readQuotes(x); readTyped(x); }
+  if (x.kids) { readQuotes(x); readTyped(x); readAmounts(x.kids); }
+  for (const row of x.rows || []) readAmounts(row);
   // n!! is no (n!)!
   x.kids?.forEach((k, i) => { if (k?.text === '!' && k.type === 'mo' && x.kids[i + 1]?.type === 'mo' && x.kids[i + 1].text === '!' && x.kids[i + 2]?.text !== '!' && isOperand(x.kids[i - 1]) && x.kids[i - 1].text !== '!') { x.kids.splice(i, 2, { ...k, text: '!!', said: 'double factorial', called: 'double factorial' }); } });
   for (const key of BASES) interpret(x[key], key === 'base' ? before : undefined);
@@ -1363,6 +1403,15 @@ function interpret(x, before, open = null) {
     sign?.kids?.forEach((k, i) => { if (k.text === '⊥' && !sign.kids.some((y) => y.text === '⊤') && [sign.kids[i - 1], sign.kids[i + 1]].every((y) => !y || y.text === ',' || y.type === 'mn' || y.type === 'mi')) k.said = ALONE['⊥']; });
     // m_{a/b} is that of a or of b, no quotient
     if (sign && sign !== x.high && x.type !== 'msup' && sign.kids?.length === 3 && isLetter(sign.kids[0]) && sign.kids[1].text === '/' && isLetter(sign.kids[2])) sign.kids[1].said = 'slash';
+    // P_{in, a/b} too, and P_{in, ∘, b} has a circle among its places
+    if (sign?.kids && sign !== x.high && x.type !== 'msup') {
+      const parts = sign.kids.filter((k) => k.type !== 'mspace');
+      const isEnd = (k, isBehind) => !k || k.text === ',' || (k.type === 'mtext' && (isBehind ? /^\s*,/ : /,\s*$/).test(k.text));
+      parts.forEach((k, i) => {
+        if (k.type !== 'mo' || k.said || !/^[/∘]$/.test(k.text)) return;
+        if (k.text === '∘' ? isEnd(parts[i - 1]) && isEnd(parts[i + 1], true) : isLetter(parts[i - 1]) && isLetter(parts[i + 1]) && isEnd(parts[i - 2]) && isEnd(parts[i + 2], true)) k.said = k.text === '/' ? 'slash' : 'circle';
+      });
+    }
     asMark(sign);
     if (isTypedWord(sign)) sign.isWord = true;
     // 1PN is an order, no "1 peta-newton"
@@ -1405,6 +1454,10 @@ function interpret(x, before, open = null) {
   if (x.type === 'msubsup' && x.base?.type === 'mo' && /^[□⊠⊡⊞]$/.test(x.base.text) && x.low.kids?.some((k) => k.text === '=')) x.type = 'munderover';
   // rows of a matrix with nothing in them are the space of \\ \\
   if (x.type === 'mtable' && x.rows.length > 2) { const holds = (c) => !!c && textOf(c).trim() !== ''; const full = x.rows.filter((r) => r.some(holds)); if (full.length < x.rows.length && full.length > 1 && full.every((r) => r.every(holds))) x.rows = full; }
+  // {- \atop 0,…,0}, the two rows of a Meijer G-function: a dash for the empty one, no minus whose number is missing
+  const column = x.type === 'mfrac' && !x.bar ? [x.top, x.bottom] : x.type === 'mtable' && x.rows.length === 2 && x.rows.every((r) => r.length === 1) ? x.rows.map(([c]) => c) : [];
+  const alone = column.map((y) => { while (y?.type === 'mrow') { const kids = y.kids.filter((k) => k.type !== 'mspace' && (k.type !== 'mtext' || k.text.trim())); if (kids.length !== 1) break; [y] = kids; } return y; });
+  if (alone.length && !alone.some((y) => y?.text === '+')) for (const y of alone) if (y?.type === 'mo' && y.text === '−' && !y.said) y.said = 'dash';
   // Σ_{i=1}^n typed as a letter
   if (/^msu(b|bsup)$/.test(x.type) && x.base?.type === 'mi' && x.base.text === 'Σ' && (x.script || x.low).kids?.some((k) => /^[=≤<∈⩽]$/.test(k.text || ''))) x.base.said = 'the sum';
   // 2-silt: the hyphen of a name is no minus
@@ -1442,8 +1495,10 @@ function interpret(x, before, open = null) {
   };
   x.kids = joined(x.kids, (k, i) => {
     const [one, two, three] = [k, x.kids[i + 1], x.kids[i + 2]].map((y) => (y?.type === 'mo' ? y.text : ''));
-    const sign = one === ':' && two === ':' && three === '=' ? '⩴' : one === ':' && two === '=' && !isOrderEnd(i) ? '≔' : one === '=' && two === ':' && !isOrdered(x.kids.slice(i + 2)) ? '≕' : '';
+    const sign = one === ':' && two === ':' && three === '=' ? '⩴' : one === ':' && two === '=' && !isOrderEnd(i) ? '≔' : one === '=' && two === ':' && !(x.kids[i - 1]?.text === ':' && isOrderEnd(i - 1)) && !isOrdered(x.kids.slice(i + 2)) ? '≕' : '';
     if (sign) return [sign === '⩴' ? 3 : 2, { ...x.kids[i + 1], text: sign }];
+    // [1..n], and no 1…n
+    if (one === '.' && two === '.' && three !== '.' && x.kids[i - 1]?.text !== '.' && isOperand(x.kids[i - 1]) && isOperand(x.kids[i + 2])) return [2, { type: 'mo', text: '‥', said: [x.kids[i - 1], x.kids[i + 2]].every((k) => k.type === 'msub') ? 'dot dot' : 'to' }];
     // a << b
     return /^[<>]$/.test(one) && one === two && one !== three ? [2, { ...k, text: one === '<' ? '≪' : '≫' }] : null;
   });
@@ -1491,10 +1546,13 @@ function interpret(x, before, open = null) {
     if (k.text === '/' && !k.said && [kids[i - 1], kids[i + 1]].every((y) => /^msub(sup)?$/.test(y?.type) && y.base?.type === 'mn' && (y.low || y.script).type === 'mn')) k.said = 'slash';
     // S(A, −) and L(− | −): the place of an argument
     if (k.text === '−' && k.type === 'mo' && isPlace(kids, i) && !isInSignature(kids, i)) k.said = 'dash';
+    // |−| of what stands in the place, and the hyphen of 𝒱-Cat
+    if (k.text === '−' && k.type === 'mo' && !k.said && [1, -1].every((step) => /^[|∣]$/.test(kids[i + step]?.text || '') && !isOperand(kids[i + 2 * step]) && !CLOSE.test(kids[i + 2 * step]?.text || '') && !(step > 0 && OPEN.test(kids[i + 2]?.text || '')))) k.said = 'dash';
+    if (k.text === '−' && k.role === 'ord' && !k.said && [kids[i - 1], kids[i + 1]].every((y) => stem(y)?.type === 'mi') && [kids[i - 1], kids[i + 1]].some((y) => stem(y).upright && !stem(y).operator && /^\p{L}{3,}$/u.test(stem(y).text))) k.said = 'dash';
     // fit/record in the words at an arrow is no quotient
     if (k.text === '/' && [kids[i - 1], kids[i + 1]].every((y) => (y?.type === 'mtext' || (y?.type === 'mi' && y.upright && !y.operator)) && /\p{Ll}{3}$/u.test(y.text.trim())) && !kids.some((y) => /^[=≤≥<>]$/.test(y.text || ''))) k.said = 'slash';
     // {λ_n}_{n∈ℕ} ⊂ X: "for n in N is a subset of X" would be said of N
-    if (/^msub(sup)?$/.test(k.type) && kids[i + 1]?.type === 'mo' && (RELATION.test(kids[i + 1].text) || /^[→⟶⊊⊄]$/.test(kids[i + 1].text))) k.isRelated = true;
+    if (/^msub(sup)?$/.test(k.type) && kids[i + 1]?.type === 'mo' && (RELATION.test(kids[i + 1].text) || /^[→⟶⊊⊄←⟵≔]$/.test(kids[i + 1].text))) k.isRelated = true;
     // P ∈ e°: the interior of an edge
     if (/^msu(p|bsup)$/.test(k.type) && (k.script || k.high).text === '∘' && (/^[∈∉⊂⊆]$/.test(kids[i - 1]?.text || '') || /^[∈∉⊂⊆(]$/.test(kids[i + 1]?.text || ''))) (k.script || k.high).isInterior = true;
     // dd^c, where a c is no number
@@ -1504,6 +1562,10 @@ function interpret(x, before, open = null) {
     // nor 16 in 12C(α,γ)16O
     if (k.type === 'msup' && k.script.type === 'mn' && kids[i + 1]?.upright && isSubstance(kids[i + 1]) && endsPair(kids, i)) k.script.upper = true;
     // a product of its own, α ∧^{BV} β
+    // 22–25, a dash typed as text: nobody reckons with one
+    if (k.type === 'mtext' && /^\s*–\s*$/.test(k.text) && kids[i - 1]?.type === 'mn' && kids[i + 1]?.type === 'mn' && valueOf(kids[i - 1]) < valueOf(kids[i + 1])) kids[i] = k = { type: 'mo', text: '–', said: 'to', called: 'to' };
+    // −^♭ and −_+ for what they are given: a minus has no index
+    if (/^m(sub|sup|subsup)$/.test(k.type) && k.base?.type === 'mo' && /^[−-]$/.test(k.base.text) && !k.base.said && !(isOperand(kids[i - 1]) && startsOperand(kids[i + 1]))) k.base.said = k.base.called = 'dash';
     if (/^m(sub|sup|subsup)$/.test(k.type) && i && JOINS.test(k.base?.text) && !isLogic(i)) { k.base.said = k.base.called = k.base.text === '∧' ? 'wedge' : 'vee'; if (k.type === 'msup') k.script.upper = true; }
     // ⋀ of forms or of the parts of a lattice joins no statements
     const big = /^m(sub|sup|subsup|under|over|underover)$/.test(k.type) ? k.base : k;
@@ -1527,6 +1589,8 @@ function interpret(x, before, open = null) {
     else if (k.text === '/' && !k.said && kids[i - 1]?.text === ']' && kids[i + 1]?.text === '[') k.said = 'slash';
     else if (k.text === '/' && (!isOperand(kids[i - 1]) || [i - 2, i + 2].some((n) => kids[n]?.text === '/') || /^[−+±]$/.test(kids[i + 1]?.text || ''))) k.said = 'slash';
     else if (k.text === '⇌' && (hasSubstance ??= holdsSubstance(kids))) k.said = 'in equilibrium with';
+    // f ∈ [5−25]: nothing is in a bracket of one number
+    else if (/^[−-]$/.test(k.text) && !k.said && kids[i - 3]?.text === '∈' && kids[i - 2].text === '[' && (kids[i + 2]?.base || kids[i + 2])?.text === ']' && valueOf(kids[i - 1]) < valueOf(kids[i + 1])) k.said = 'to';
     // the place of an argument
     else if (/^[·⋅∙]$/.test(k.text) && !between && k.said !== 'times') k.said = ALONE[k.text];
     // A | !ψ of a grammar, but |G|!
@@ -1541,6 +1605,18 @@ function interpret(x, before, open = null) {
     else if (JOINS.test(k.text) && !isLogic(i)) k.said = k.text === '∧' ? 'wedge' : 'vee';
   });
   // 3 μm is no product of a length and a number, nor are 40 μW/μm² and 3 W/μm
+  // 10 min^{-1}
+  kids.forEach((k, i) => {
+    if (k.type !== 'msup' || k.said || !/^min$/.test(k.base?.text || '') || !k.base.upright || !/^[−-]1$/.test(textOf(k.script))) return;
+    const last = kids[i - 1]?.type === 'mspace' ? kids[i - 2] : kids[i - 1];
+    if (!last || isNumber(last) || last.type === 'mtext' || (stem(last)?.type === 'mi' && stem(last).upright && !stem(last).operator)) k.said = 'per minute';
+  });
+  // {\rm{\mu s}}, a group of its own
+  kids.forEach((k, i) => {
+    if (k.type !== 'mrow' || k.fenced) return;
+    const [mu, unit, more] = k.kids.filter((y) => y.type !== 'mspace');
+    if (!more && mu?.type === 'mi' && /^[μµ]$/.test(mu.text) && unit?.type === 'mi' && unit.upright && /^(m|s|g|A|V|W|L|l|J|F|Pa|Hz)$/.test(unit.text)) kids[i] = { type: 'mi', text: `µ${unit.text}`, upright: true };
+  });
   for (let i = 1; i < kids.length - 1; i++) {
     if (kids[i].type !== 'mi' || !/^[μµ]$/.test(kids[i].text)) continue;
     const before = (k) => lastBefore(kids, k, (y) => y.type !== 'mspace');
@@ -1551,7 +1627,9 @@ function interpret(x, before, open = null) {
     const isFactor = /^m(i|sub|sup|subsup)$/.test(next?.type) && !/^(m|s|g|A|V|W|K|L|l|cm|mm|kg|mol|h|min|d|yr|Hz|Pa)$/.test(stem(next)?.text || '');
     if (isFactor) continue;
     const isBehindUnit = /^[/·⋅]$/.test(kids[number]?.text || '') && isUnit(kids[before(number)]) && kids[before(number)].text !== '%';
-    if ((isNumber(kids[number]) || isBehindUnit) && ((letter?.type === 'mi' && letter.upright) || letter?.type === 'mtext') && /^\s*(m|s|g|A|V|W|K|G|T|J|F|L|Jy|Pa|Hz|rad|as|mol|eV)\s*$/.test(letter.text)) {
+    // (0-250) μs
+    const isBehindSpan = kids[number]?.text === ')' && kids[number - 1]?.type === 'mn' && kids.slice(0, number).findLast((k) => /^[([]$/.test(k.text || '') || !(k.type === 'mn' || k.type === 'mspace' || /^[−–-]$/.test(k.text || '')))?.text === '(';
+    if ((isNumber(kids[number]) || isBehindUnit || isBehindSpan) && ((letter?.type === 'mi' && letter.upright) || letter?.type === 'mtext') && /^\s*(m|s|g|A|V|W|K|G|T|J|F|L|Jy|Pa|Hz|rad|as|mol|eV)\s*$/.test(letter.text)) {
       const whole = { type: 'mi', text: `µ${letter.text.trim()}`, upright: true };
       kids.splice(i, kids.indexOf(unit) - i + 1, letter === unit ? whole : { ...unit, base: whole });
     }
@@ -1561,7 +1639,8 @@ function interpret(x, before, open = null) {
     if (!(k.type === 'mtext' || (k.type === 'mi' && k.upright)) || !/^\s*[AFGHJKNTVW]\s*$/.test(k.text)) return;
     let at = i - 1;
     while (at >= 0 && (kids[at].type === 'mspace' || /^[μµ]$/.test(kids[at].text || ''))) at--;
-    if (isNumber(kids[at])) k.isUnit = true;
+    // 2 J(𝐅) is a function twice
+    if (isNumber(kids[at]) && !(kids[i + 1]?.text === '(' && k.isNoUnit)) k.isUnit = true;
   });
   const groups = [{ open, from: 0, before: open ? before : undefined }];
   let isIndependent = false;
@@ -1727,6 +1806,20 @@ function primeSums(kids) {
   }
 }
 
+/**
+ * L_0{_y}: the index hangs on what stands before it. With a base of nothing it
+ * is heard as one before what follows, as the 2 of {}_2F is.
+ */
+function joinEmptyScripts(kids) {
+  for (let i = 1; i < kids.length; i++) {
+    const [before, x] = [kids[i - 1], kids[i]];
+    if (x?.type !== 'msub' || !isNothing(x.base) || x.said || before?.type !== 'msub' || isNothing(before.base) || before.said || before.base.type !== 'mi') continue;
+    const next = kids[i + 1]?.type === 'mspace' ? kids[i + 2] : kids[i + 1];
+    if (next && next.type !== 'mo') continue;
+    kids.splice(--i, 2, { ...x, base: before });
+  }
+}
+
 /** 15cm \\times 15cm: a size, and no product of 15, c and m. */
 function joinSizes(kids) {
   const isLength = (i) => kids[i]?.type === 'mn' && kids[i + 1]?.type === 'mi' && kids[i + 2]?.text === 'm' && kids[i + 2].type === 'mi' && /^[cmkn]$/.test(kids[i + 1].text);
@@ -1803,6 +1896,7 @@ function mendTyped(x, isMatrix = false) {
   joinRoman(kids);
   joinColumns(kids);
   primeSums(kids);
+  joinEmptyScripts(kids);
   // \\le‑0.15 with the hyphen that never breaks: a screen reader keeps a hyphen to itself
   kids.forEach((k, i) => { if (/^(mtext|mo)$/.test(k?.type) && /^[-\u2010\u2011]$/.test((k.text || '').trim()) && kids[i + 1]?.type === 'mn' && /^[=<>≤≥⩽⩾≈∼([,]$/.test(kids[i - 1]?.text || '')) kids[i] = { type: 'mo', text: '−', role: 'ord' }; });
   kids.forEach((k, i) => { if (k?.type === 'mtable') kids[i] = asLimit(k) || k; });
@@ -1846,7 +1940,7 @@ function interpretWhole(x, before, open) {
   tellIndices(x);
   tellOrdinals(x);
   freeBars(x);
-  readBounds(x, integrates(x));
+  readBounds(x, holdsIntegral(x));
   interpret(x, before, open);
   // of an exponent, x^{17/30}, there is no second value
   const ofExponents = (y) => { const own = (y.type === 'msup' ? y.script : y.high)?.kids; if (own?.length === 3 && own[1].text === '/' && own[1].said === 'slash' && own[0].type === 'mn' && own[2].type === 'mn') delete own[1].said; partsOf(y).forEach(ofExponents); };
@@ -1855,4 +1949,4 @@ function interpretWhole(x, before, open) {
   return x;
 }
 
-module.exports = { joinIid, joinCedillas, COUNTED, holdsSubstance, ELEMENTS, takesPowers, isOfSpace, interpret: interpretWhole, integrates, readBounds, knowIndices: (set) => { known = set; }, knowNotedNumbers: (is) => { hasNotedNumbers = is; }, lookForLogic, asMark, joinTyped, joinThousands, keepNamesWhole, readRange, readScripts, readRootUnits, readSpans, unitOverPoint };
+module.exports = { joinIid, joinCedillas, COUNTED, holdsSubstance, ELEMENTS, takesPowers, isOfSpace, interpret: interpretWhole, knowIndices: (set) => { known = set; }, knowNotedNumbers: (is) => { hasNotedNumbers = is; }, lookForLogic, asMark, joinTyped, joinThousands, keepNamesWhole, readRange, readScripts, readRootUnits, readSpans, unitOverPoint };

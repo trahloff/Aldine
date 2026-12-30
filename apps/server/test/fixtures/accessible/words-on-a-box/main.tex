@@ -1,0 +1,23 @@
+\documentclass{article}
+\usepackage{tikz,hyperref}
+\usetikzlibrary{positioning}
+\hypersetup{pdflang=en-US}
+\title{Words on a box}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\begin{figure}[h]\centering
+\begin{tikzpicture}[stage/.style={draw,rounded corners,minimum width=22mm},node distance=4mm]
+\node[stage] (sow) {1. sow};
+\node[stage, below=of sow] (reap) {2. reap};
+\node[stage, below=of reap] (mill) {3. mill};
+\node[stage, below=8mm of mill] (bake) {5. bake};
+\node[stage, dashed, right=9mm of mill] (sieve) {4. sieve};
+\draw[->] (sow) -- (reap); \draw[->] (reap) -- (mill); \draw[->] (mill) -- (bake);
+\draw[->,dashed] (mill.east) -- (sieve.west);
+\node[font=\tiny\bfseries, above right=0mm and 0.5mm of sieve.north west] {if wanted};
+\end{tikzpicture}
+\caption{From the field to the loaf.}
+\end{figure}
+\end{document}

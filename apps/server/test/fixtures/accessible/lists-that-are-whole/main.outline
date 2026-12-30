@@ -1,0 +1,13 @@
+H1: 1 Plots
+Sect
+  Figure alt=Figure 1: drawing with x axis: Days, numbers 0 to 3; y axis: Load, numbers 0 to 8; coloured area and lines; no description by the author yet
+  Caption: Figure 1: One line is typed, three come from a command.
+Sect
+  Figure alt=Figure 2: drawing with x axis: numbers 0 to 3; y axis: numbers 0 to 8; 2 lines; no description by the author yet
+  Caption: Figure 2: Two lines.
+Sect
+  Figure alt=Figure 3: drawing with the labels barn, well, mill, inn, farm, church; line from barn to church; other lines are not told; no description by the author yet
+  Caption: Figure 3: A road with six places.
+Sect
+  Figure alt=Figure 4: drawing with the labels barn, mill, farm, church; line from barn to church through mill, farm; other lines are not told; no description by the author yet
+  Caption: Figure 4: A road with four places.

@@ -1,0 +1,17 @@
+H1: Other sums
+P: A. Miller
+H2: 1 Tropical sums
+P: In the tropical semiring a ⊕ b is the maximum, and ⨁︁ i ai and a ⊕k b are as well. The join x ∨ y and the meet
+  Formula alt=a circled plus b
+  Formula alt=the circled plus over i of a sub i
+  Formula alt=a circled plus sub k b
+  Formula alt=x vee y
+  Formula alt=x wedge y
+  Formula alt=x is less than or equal to y wedge z is less than or equal to w
+  Formula alt=x in capital A and y in capital B
+H2: 2 Proofs
+P: In this logic ϕ ⊣⊢ ψ is short for two proofs, and L ⊣ R is an adjunction. A number a | b divides it, and {a | 
+  Formula alt=phi derives and is derived from psi
+  Formula alt=capital L is left adjoint to capital R
+  Formula alt=a divides b
+  Formula alt=open brace a such that a is less than b close brace

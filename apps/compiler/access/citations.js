@@ -87,7 +87,8 @@ function nameCitations(doc, source) {
         continue;
       }
       if (/^(Link|Span|Reference|Note|Lbl|Code|Figure)$/.test(x.role)) { if (/^(Link|Span|Code)$/.test(x.role) && first && !isRaised(first, base)) { words = textOf(x).slice(-40); base = textPieces(x).at(-1); } continue; }
-      visit(x.kids);
+      // the 2 of m c² is no source, also where the line has a \cite before the formula
+      if (x.role !== 'Formula') visit(x.kids);
       base = null;
       words = '';
     }

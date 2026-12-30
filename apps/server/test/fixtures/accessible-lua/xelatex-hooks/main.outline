@@ -1,0 +1,22 @@
+H1: 1 Grain
+P: The map X ↪→ Y and its partner Z ←↩ W, so a ↔ b and c ↗ d.
+  Formula alt=capital X embeds into capital Y
+  Formula alt=capital Z left arrow with hook capital W
+  Formula alt=a left right arrow b
+  Formula alt=c up right arrow d
+L
+  LI
+    Lbl: ↪→
+      Formula alt=right arrow with hook
+    LBody
+      P: The mill grinds.
+  LI
+    Lbl: ▶
+      Formula alt=black right triangle
+    LBody
+      P: The cart waits.
+  LI
+    Lbl: ♠
+      Formula alt=spades
+    LBody
+      P: The hay is dry, © the miller.

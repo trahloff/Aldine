@@ -1,0 +1,46 @@
+\documentclass{article}\usepackage{booktabs}
+% The name of a group stands in its last row or in the middle: the rows above it were heard under the group before
+\begin{document}\section{Groups}
+\begin{table}[h]\caption{one row first, rules}\centering\begin{tabular}{llr}\toprule Farm & Kind & Weight \\ \midrule
+North & Oats & 1 \\ \midrule & Hay & 2 \\ South & Rye & 3 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[h]\caption{one row first, gaps}\centering\begin{tabular}{llr}\toprule Farm & Kind & Weight \\ \midrule
+North & Oats & 1 \\[2ex] & Hay & 2 \\ South & Rye & 3 \\[2ex] & Hay & 4 \\ & Hay & 5 \\ East & Rye & 6 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[h]\caption{one row first, nothing}\centering\begin{tabular}{llr}\toprule Farm & Kind & Weight \\ \midrule
+North & Oats & 1 \\ & Hay & 2 \\ South & Rye & 3 \\ & Hay & 4 \\ & Hay & 5 \\ East & Rye & 6 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[h]\caption{middle, nothing}\centering\begin{tabular}{llr}\toprule Farm & Kind & Weight \\ \midrule
+& Oats & 1 \\ North & Hay & 2 \\ & Rye & 3 \\ & Hay & 4 \\ South & Rye & 5 \\ & Oats & 6 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[h]\caption{middle, gaps}\centering\begin{tabular}{llr}\toprule Farm & Kind & Weight \\ \midrule
+& Oats & 1 \\ North & Hay & 2 \\ & Rye & 3 \\ \addlinespace & Hay & 4 \\ South & Rye & 5 \\ & Oats & 6 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[h]\caption{middle, cmidrule}\centering\begin{tabular}{llr}\toprule Farm & Kind & Weight \\ \midrule
+& Oats & 1 \\ North & Hay & 2 \\ & Rye & 3 \\ \cmidrule{1-3} & Hay & 4 \\ South & Rye & 5 \\ & Oats & 6 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[h]\caption{label last, cline of rest}\centering\begin{tabular}{llr}\toprule Farm & Kind & Weight \\ \midrule
+& Oats & 1 \\ \cline{2-3} & Hay & 2 \\ \cline{2-3} North & Rye & 3 \\ \hline & Hay & 4 \\ \cline{2-3} South & Oats & 6 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[h]\caption{first with rules}\centering\begin{tabular}{llr}\toprule Farm & Kind & Weight \\ \midrule
+North & Oats & 1 \\ & Hay & 2 \\ \midrule South & Rye & 3 \\ & Hay & 4 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[h]\caption{multicol label row last}\centering\begin{tabular}{llr}\toprule Farm & Kind & Weight \\ \midrule
+North & Oats & 1 \\ & Hay & 2 \\ & Rye & 3 \\ \midrule & Hay & 4 \\ & Rye & 5 \\ South & Oats & 6 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[h]\centering
+\begin{tabular}{llll}
+\hline
+Case & What is weighed & Dry part & Wet part \\ \hline
+1 & every bale & $g_i = 1$ & $P(b_{hi}, s_{hi}^2)$ \\
+1a & every bale & $g_i = 1$ & $P(b_{hi}, s_{hi}^2)$ \\
+ & with five times more & & \\
+ & weighed barns & & \\
+2 & the bales of a village & $g_i \sim P(1, 1^2)$ & $P(b_{hi}, s_{hi}^2)$ \\
+ & and its barns & $k_i \sim P(\log(1.5), 0.25^2)$ & \\
+3 & the wet bales & $g_i = 1$ & with mean $b_{hi}$, \\
+ & & & and spread $s_{hi}^2$ \\ \hline
+\end{tabular}
+\caption{How the bales are weighed.}
+\end{table}
+\end{document}

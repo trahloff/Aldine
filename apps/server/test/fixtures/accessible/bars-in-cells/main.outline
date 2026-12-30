@@ -1,0 +1,8 @@
+H1: 1 Hay
+P: ¯1 → 1 ¯2 → 2 ¯3 → 3 ¯4 → 4 ¯5 → 5 ¯6 → 6 1 → 1 2 → 2 3 → 3 4 → 4 a + b = 1 c − d = 2 {︃ u + v = 1 u − v = 2 {
+  Formula alt=a table of 2 rows; row 1: 1 bar to 1 underlined, 2 bar to 2 underlined, 3 bar to 3 underlined; row 2: 4 bar to 4 underlined, 5 bar to 5 underlined, 6 bar to 6 underlined; end table
+  Formula alt=1 bar to 1 underlined, 2 bar to 2 underlined; 3 bar to 3 underlined, 4 bar to 4 underlined
+  Formula alt=open brace a underlined plus b bar equals 1; c underlined minus d bar equals 2; end brace
+  Formula alt=open brace u underlined plus v bar equals 1; u bar minus v underlined equals 2
+  Formula alt=open brace the fraction partial u over partial t end fraction minus u bar equals a over b; the fraction partial v over partial t end fraction plus v underlined equals c over d; end brace, equation (1)
+  Formula alt=a table of 2 rows; row 1: 1, 2; row 2: 3, 4; end table; next, a diagram of boxes; row 1: 1, 2; row 2: 3; end diagram

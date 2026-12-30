@@ -10,11 +10,13 @@ Sect
     TR
       TH: Upper
       TD: 4
+        Span alt=underlined 4
       TD: 2
     TR
       TH: Lower
       TD: 1
       TD: 3
+        Span alt=underlined 3
 Sect
   Caption: Table 2: Rolls
   Table
@@ -25,8 +27,10 @@ Sect
     TR
       TH: Upper
       TD: 5
+        Span alt=underlined 5
       TD: 2
     TR
       TH: Lower
       TD: 1
       TD: 6
+        Span alt=underlined 6

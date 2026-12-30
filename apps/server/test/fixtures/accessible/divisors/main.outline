@@ -1,0 +1,24 @@
+H1: Divisors
+P: A. Miller
+H2: 1 Sums over divisors
+P: The sum over the divisors of n is σ(n) = ∑︁ d|n d, and ∑︁ d|n µ(d) = 0 for n > 1. A prime p divides n if p | n
+  Formula alt=n
+  Formula alt=sigma open paren n close paren equals the sum over d divides n of d
+  Formula alt=the sum over d divides n of mu open paren d close paren equals 0
+  Formula alt=n is greater than 1
+  Formula alt=p
+  Formula alt=n
+  Formula alt=p divides n
+  Formula alt=p divides n
+  Formula alt=p divides vertical bar capital C open paren k close paren vertical bar
+  Formula alt=p divides a sub capital C open paren k close paren
+  Formula alt=p does not divide q
+  Formula alt=d open paren n close paren
+  Formula alt=p vertical bar capital C open paren k close paren vertical bar
+  Formula alt=f equals capital O open paren g close paren
+  Formula alt=f is at most a constant times g
+  Formula alt=capital C
+  Formula alt=vertical bar f open paren x close paren vertical bar is less than or equal to capital C vertical bar g open paren x close paren vertical bar
+  Formula alt=the sum over n is less than or equal to x of d open paren n close paren is at most a constant times x log x
+  Formula alt=capital J
+  Formula alt=2 capital J open paren q close paren

@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { placeOf, readAs, unescape, utf8 } = require('./record.js');
 const { typedFormula } = require('./typedmath.js');
+const { namesIn } = require('./names.js');
 
 /** Files TeX or a class author wrote, where nobody looks for a paper's own title or captions. */
 const GENERATED = /\.(aux|toc|bbl|out|cls|sty|lof|lot)$/;
@@ -278,10 +279,15 @@ class Source {
   }
 
   /** What is typed in the formulas of the paper and, unless `isAll` is false, in its definitions, one after the other. */
-  * partsInFormulas(isAll = true) {
+  * partsInFormulas(isAll = true, isOfText = false) {
     const MATH = /\\begin\s*\{(equation|align|gather|multline|eqnarray|displaymath|math|flalign|alignat)\*?\}.*?\\end\s*\{\1\*?\}|\$\$.*?\$\$|\\\[.*?\\\]|\\\(.*?\\\)|(?<!\\)\$(?:[^$\n]|\n(?![ \t]*\n))*\$/gs;
     // a formula ends with its paragraph: one $ too few, as behind a % the author forgot to escape, must not turn the rest of the paper inside out
-    for (const file of this.own()) for (const [part] of this.lines(file).map(withoutComment).join('\n').matchAll(MATH)) yield part;
+    // `isOfText`: without the sources a paper names
+    for (const file of this.own()) {
+      if (isOfText && /\.bbl$/i.test(this.files[file] || '')) continue;
+      const text = this.lines(file).map(withoutComment).join('\n');
+      for (const [part] of (isOfText ? text.replace(/\\begin\s*\{thebibliography\}.*/s, '') : text).matchAll(MATH)) yield part;
+    }
     if (isAll) for (const { body, end = '' } of this.definitions().values()) { yield body; yield end; }
   }
 
@@ -304,11 +310,20 @@ class Source {
     return this.inBold;
   }
 
-  /** The decimals typed with a comma and no braces, 14,2135: none unless there are three, and far more than with a point; the pairs in brackets are lists. */
+  /**
+   * The decimals typed with a comma and no braces, 14,2135: far more than with
+   * a point, and three, or fewer of which one can be nothing else. The pairs
+   * in brackets are lists, and so are the values of a counter, i=1,2.
+   */
   decimals() {
-    const parts = [...this.partsInFormulas(false)].join('\n').replace(/[([{]\s*-?\d+(?:,\d+)+\s*[)\]}]/g, ' ').replace(/_\s*\{[^{}]*\}/g, ' ');
-    const found = [...parts.matchAll(/(?<![\d,.}])\d+,\d+(?![\d.]|\s*,\s*\d|,\S)/g)].map((m) => m[0]);
-    return new Set(found.length > 2 && found.length > 3 * (parts.match(/(?<![\d.])\d+\.\d/g) || []).length ? found : []);
+    const parts = [...this.partsInFormulas(false)].join('\n').replace(/[([{]\s*-?\d+(?:,\d+)+\s*(?:\\(?:right|[bB]igg?r?)\s*)?\\?[)\]}]/g, ' ').replace(/_\s*\{[^{}]*\}/g, ' ');
+    const found = [...parts.matchAll(/(?<![\d,.}]|(?<![A-Za-z])[i-nrs]\s*(?:=|\\neq?)\s*)\d+,\d+(?![\d.]|\s*,\s*\d|,\S)/g)];
+    // 6,62 and 0,05, a number with its power of ten or its error, and one that is all of the formula but its sign
+    const isSure = ({ 0: number, index }) => /^(?:0,\d\d+|\d,\d*[1-9])$/.test(number) && number.length > 3
+      || /^\s*(?:\\,|~)?\s*(?:\\times|\\cdot|\\pm|\\%)/.test(parts.slice(index + number.length))
+      || (/(?:^|\n)\$?\s*(?:[-+]|\\pm|\\approx|\\sim)\s*$/.test(parts.slice(0, index)) && /^\s*\$?(?:\n|$)/.test(parts.slice(index + number.length)));
+    const isEnough = found.length > 2 || found.some(isSure);
+    return new Set(isEnough && found.length > 3 * (parts.match(/(?<![\d.])\d+\.\d/g) || []).length ? found.map((m) => m[0]) : []);
   }
 
   /** Whether the paper types a comma for the decimal point: 0{,}084 or 2{,}5, and hardly ever 0.5 or 1{,}250{,}000. */
@@ -349,8 +364,11 @@ class Source {
     this.functions = new Set();
     const SCRIPTS = '(?:\\s*[_^]\\s*(?:\\{(?:[^{}]|\\{[^{}]*\\})*\\}|\\\\[A-Za-z]+|[^\\s\\\\{}]))*';
     const CALL = new RegExp(`(?<![A-Za-z\\\\])([A-Za-z]{3,})${SCRIPTS}\\s*(?:\\\\(?:left|[bB]igg?l?)\\s*)?\\(`, 'g');
+    // del(h) beside add(h), again and again with one argument
+    const calls = new Map();
     for (const part of this.partsInFormulas()) {
       for (const m of part.matchAll(CALL)) {
+        if (/^(?=.*[aeiou])(?=.*[^aeiou])[a-z]{3,}$/.test(m[1]) && calls.set(m[1], (calls.get(m[1]) || 0) + 1).get(m[1]) > 3) this.functions.add(m[1]);
         let depth = 1;
         const end = Math.min(part.length, m.index + m[0].length + 400);
         for (let i = m.index + m[0].length; i < end && depth > 0; i++) {
@@ -400,6 +418,8 @@ class Source {
     for (const [, sign, word] of parts.matchAll(/(?:([_^]\s*\{\s*)|(?<![A-Za-z\\{]))([A-Za-z][a-z]{2})(?![A-Za-z])/g)) runs.set(word, (runs.get(word) || 0) + (sign ? 2 : 1));
     for (const [word, n] of runs) if (n > 1 && [...word].some((c) => !counts.has(c)) && this.beginsWords(word.toLowerCase()) && !isOneOfMany(word)) this.indices.add(word);
     for (const words of beside.values()) if ([...words].filter((w) => w.length > 3 && this.isWord(w)).length > 1) for (const w of words) if ([...w].some((c) => !counts.has(c))) this.indices.add(w);
+    // E_{fin} beside E_{final}
+    for (const word of typed) if (!this.indices.has(word) && [...typed].some((w) => w.length > word.length + 1 && w.startsWith(word) && this.indices.has(w) && w.length > 4)) this.indices.add(word);
     return this.indices;
   }
 
@@ -443,15 +463,21 @@ class Source {
     return (this.namesIndexed ??= [...new Set([...this.partsInFormulas()].join('\n').match(/(?<![A-Za-z\\])[A-Z]{2}\s*[_^]/g) || [])]);
   }
 
+  /** loc and switch of Place(obj, loc) and Toggle(switch): what a function with a name of its own is given has a name as well, with its index box_{big}. */
+  argumentsOfNames() {
+    return (this.namedArguments ??= new Set([...[...this.partsInFormulas()].join('\n').matchAll(/(?<![A-Za-z\\])[A-Z][a-z]{2,}[A-Za-z]*\s*\(([^()=+*\\$]{3,60})\)/g)].flatMap((m) => m[1].split(',')).flatMap((x) => /^\s*([a-z]{3,})\s*(?:_\s*\{?\s*([a-z]{3,})\s*\}?)?\s*$/.exec(x)?.slice(1).filter(Boolean) || []).filter((w) => /[aeiou]/.test(w) && /[^aeiou]/.test(w))));
+  }
+
   /** Whether letters typed in a formula are a word: they are the name of a function, the text knows it or a longer one that begins with it (const), or it is written LikeThis. */
   isWord(word) {
     if (word === 'th') return (this.indices ?? this.wordsInIndices()).has(word);
     // DR_{x} and Q^{def}, which the paper has as \\text{DR} and \\mathrm{def} too; by themselves they are D times R, and the places d, e and f
-    const isUpright = () => (this.upright ??= new Set([...[...this.partsInFormulas()].join('\n').matchAll(/\\(?:text|textrm|textnormal|mathrm|operatorname)\*?\s*\{\s*([A-Za-z]{2,})\s*\}/g)].map((m) => m[1]))).has(word);
+    const isUpright = () => this.isSetApart(word);
     // an upright IX is a Roman number, whatever the paper has I times X for
+    if (this.namesGiven().has(word)) return true;
     if (/^[A-Z]{2}$/.test(word)) return !/^[IVX]+$/.test(word) && isUpright();
     if (word.length < 3 || ([...word].every((c, i) => !i || c.charCodeAt() === word.charCodeAt(i - 1) + 1) && !isUpright())) return false;
-    if (/^(arg(max|min)|tfidf)$/.test(word) || isLikeAWord(word) || this.namesOfFunctions().has(word) || (this.indices ?? this.wordsInIndices()).has(word)) return true;
+    if (/^(arg(max|min)|tfidf)$/.test(word) || this.argumentsOfNames().has(word) || isLikeAWord(word) || this.namesOfFunctions().has(word) || (this.indices ?? this.wordsInIndices()).has(word)) return true;
     const words = this.words();
     if (word === 'sum' && words.has(word)) return true;
     // 2iGM beside the IGM of the text is a product
@@ -460,7 +486,36 @@ class Source {
     const knows = (w) => words.has(w) || (w.length > 3 && !!this.inOrder[this.firstFrom(w)]?.startsWith(w));
     if (knows(word.toLowerCase())) return true;
     const parts = word.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g);
+    // totalScore, of whatever words
+    if (/^[a-z]{4,}([A-Z][a-z]{3,})+$/.test(word)) return true;
     return /^[A-Z]/.test(word) && parts.length > 1 && (parts.every((p) => /^[A-Z][a-z]{2,}$/.test(p)) || parts.some((p) => p.length > 3 && knows(p.toLowerCase())));
+  }
+
+  /** The lines of a file without the author's comments. */
+  plainLines(file) { return this.lines(file).map(withoutComment); }
+
+  /** Letters typed as a product that are one name, by what shows it: see names.js. */
+  namesGiven() { return (this.given ??= namesIn(this)).names; }
+
+  /** Where such a name is one: false for everywhere, 'index' for
+   * an index alone, 'words' also with an index or an argument of its own: \phi_{GR} is one, and |GR| is G times R. */
+  isNameBelow(name) { return (this.namesGiven().has(name) && this.given.below.get(name)) || false; }
+
+  /** Whether letters are set upright or as one word somewhere in a formula. */
+  isSetApart(word) {
+    this.upright ??= new Set([...[...this.partsInFormulas()].join('\n').matchAll(/\\(?:text|textrm|textnormal|mathrm|operatorname)\*?\s*\{\s*([A-Za-z]{2,})\s*\}/g)].map((m) => m[1]));
+    return this.upright.has(word);
+  }
+
+  /** Whether an index is letters that count though they spell a word: C_{lim} beside C_{ilm}. */
+  isOfPlaces(word) {
+    this.placed ??= new Map();
+    if (!this.placed.has(word)) {
+      const same = (w) => [...w].sort().join('');
+      this.others ??= new Set([...[...this.partsInFormulas()].join('\n').matchAll(/[_^]\s*\{\s*([a-z]{3,5})\s*\}/g)].map((m) => m[1]));
+      this.placed.set(word, new Set(word).size === word.length && [...this.others].some((w) => w !== word && same(w) === same(word) && !this.isWord(w)) && this.countsByLetters(word));
+    }
+    return this.placed.get(word);
   }
 
   /** Whether two small letters are a name the paper sets as a word elsewhere, \mathit{op}; not dx, and not i and j. */
@@ -521,6 +576,15 @@ class Source {
       }
     }
     return null;
+  }
+
+  /** The line nearest to an event that has `sign` typed as it is, as { file, line }: LuaTeX tells only where a paragraph or a display ends. The event where none has it nearby. */
+  typedNear(sign, event) {
+    if (!sign || !event) return event;
+    const lines = this.lines(event.file);
+    const bytes = Buffer.from(sign, 'utf8').toString('latin1');
+    for (let far = 0; far < 60; far++) for (const line of [event.line - far, event.line + far]) if (line > 0 && lines[line]?.includes(bytes) && withoutComment(lines[line]).includes(bytes)) return { file: event.file, line };
+    return event;
   }
 
   /** The file that has \UseRawInputEncoding, after which the bytes of a letter reach the font one by one; or null. */

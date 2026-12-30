@@ -25,6 +25,9 @@ module.exports = {
   page: { contents: 'Indice', skip: 'Vai al testo', notes: 'Note', note: 'Nota', back: 'Torna al testo', cited: (i, n) => `Torna alla citazione ${i} di ${n}`, formula: 'Formula', code: 'Codice', table: 'Tabella', description: 'Descrizione dell’immagine', untitled: 'Senza titolo', field: 'Campo', linkTo: 'Collegamento a', link: 'Collegamento', here: 'destinazione in questo documento' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'freccia', line: 'linea', from: 'da', and: 'e', dashed: 'tratteggiata', dotted: 'a puntini', hooked: 'con uncino', 'two-headed': 'a due punte', tailed: 'con coda', double: 'doppia', 'two-way': 'nei due sensi', wavy: 'ondulata', 'maps-to': 'con barra' },
+  isAboveOf: true,
+  tends: 'tende a',
+  saysTimes: true,
   limits: { and: 'e', over: 'su', from: 'da', to: 'a', as: 'per', goesTo: 'che tende a', above: 'sopra a' },
   /** Behind how often a label stands there: (3 times). */
   times: 'volte',
@@ -75,6 +78,9 @@ is similar to|simile a
 is similar or equal to|simile o uguale a
 is congruent to|congruente a
 is isomorphic to|isomorfo a
+is left adjoint to|aggiunto sinistro di
+derives and is|dimostra ed è
+derived from|dimostrato da
 is proportional to|proporzionale a
 is asymptotically equal to|asintoticamente uguale a
 is asymptotically equivalent to|asintoticamente equivalente a
@@ -285,7 +291,7 @@ is strictly implied by|implicato strettamente da
 linear implication|implicazione lineare
 complement|complemento
 to|verso
-goes to|tende a
+goes to|va a
 leads to|porta a
 maps to|viene mandato in
 maps from|è immagine di
@@ -577,6 +583,8 @@ below|sotto
 with|con
 with dot above|con punto sopra
 with arrow above|con freccia sopra
+with left arrow above|con una freccia verso sinistra sopra
+with left right arrow above|con freccia a sinistra e a destra sopra
 with diaeresis|con dieresi
 with acute accent|con accento acuto
 with grave accent|con accento grave
@@ -606,6 +614,8 @@ blank|vuoto
 cases|casi
 case|caso
 end cases|fine casi
+per minute|al minuto
+end brace|fine graffa
 a diagram of boxes|diagramma di caselle
 a diagram of|diagramma di
 end diagram|fine diagramma
@@ -662,6 +672,8 @@ white bar|barra bianca
 right turnstile|tornello destro
 left tack|puntina sinistra
 barred turnstile|tornello con barra
+Lie derivative|derivata di Lie
+pound sign|segno di sterlina
 double down tack|doppia puntina in giù
 left double tack|doppia puntina sinistra
 double vertical bar double right turnstile|doppia barra verticale con doppio tornello destro
@@ -669,6 +681,7 @@ triple vertical bar right turnstile|tripla barra verticale con tornello destro
 negated double vertical bar double right turnstile|doppia barra verticale con doppio tornello destro negato
 intercal|intercal
 dot dot dot|puntini di sospensione
+dot dot|punto punto
 vertical dots|puntini verticali
 diagonal dots|puntini in diagonale
 rising diagonal dots|puntini in diagonale ascendente
@@ -693,6 +706,7 @@ dollars|dollari
 euro|euro
 yen|yen
 triangle|triangolo
+small|piccola
 small triangle|triangolo piccolo
 left triangle|triangolo a sinistra
 right triangle|triangolo a destra
@@ -937,6 +951,7 @@ boxed text|testo incorniciato
 much-less-than sign|segno molto minore
 much-greater-than sign|segno molto maggiore
 back to|torna a
+all bold|tutto in grassetto
 the same author|stesso autore
 reference|riferimento
 references|riferimenti

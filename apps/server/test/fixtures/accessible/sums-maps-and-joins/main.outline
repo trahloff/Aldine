@@ -1,0 +1,55 @@
+H1: Sums and maps
+P: A. Miller
+H2: 1 Spaces
+P: The space splits as V ⊕ W and ⨁︁ i Vi, with V ⊕k W. We have p ∤ q, and a ∤ b.
+  Formula alt=capital V direct sum capital W
+  Formula alt=the direct sum over i of capital V sub i
+  Formula alt=capital V direct sum sub k capital W
+  Formula alt=p does not divide q
+  Formula alt=a does not divide b
+H2: 2 Means
+P: The mean is Ex∼p[x], or Ex∼pf(x), and × i Xi is one of many, as is ∗ i Gi. But X × Z Y is of two. Another is x
+  Formula alt=blackboard capital E sub x is distributed as p end sub open bracket x close bracket
+  Formula alt=the blackboard capital E over x is distributed as p of f open paren x close paren
+  Formula alt=the times over i of capital X sub i
+  Formula alt=the star over i of capital G sub i
+  Formula alt=capital X times with capital Z below capital Y
+  Formula alt=the capital E over x is distributed as p of open bracket x close bracket plus the blackboard capital E over x is distributed as p; y is distributed as q of open bracket x y close bracket plus the times from i equals 1 to n of capital X sub i.
+  Formula alt=the capital E over theta of open bracket x close bracket
+  Formula alt=capital E with n times m below
+H2: 3 Signs
+P: We write ϕ ⊣⊢ ψ. The group is ⟨aibj | 1 ≤ i < j⟩. The product runs over D1..Dk, and i ∈ [1..n]. The maps id : 
+  Formula alt=phi left tack turnstile psi
+  Formula alt=open angle bracket a sub i b sub j vertical bar 1 is less than or equal to i is less than j close angle bracket
+  Formula alt=capital D sub 1 dot dot capital D sub k
+  Formula alt=i in open bracket 1 to n close bracket
+  Formula alt=id colon capital G to capital G
+  Formula alt=open paren s circle sign d close paren colon capital D to capital G
+  Formula alt=f colon capital G to 0
+  Formula alt=u colon x to 0
+  Formula alt=sub 3 capital X
+  Formula alt=sub 3
+  Formula alt=sub 4
+  Formula alt=script capital V diag open paren a close paren
+  Formula alt=capital V diag open paren b close paren
+  Formula alt=script capital V diag open paren a close paren
+  Formula alt=id colon capital G to capital G
+  Formula alt=h colon capital X sub n to capital X as n goes to infinity
+H2: 4 Logs
+P: It takes logK m steps, log2 m words and logK+1 m passes.
+  Formula alt=log superscript capital K end superscript m
+  Formula alt=log squared m
+  Formula alt=log to the power capital K plus 1 end power m
+H2: 5 Joins
+P: The step holds if the condition x > 0 ∧ y > 0 holds, and the clause p ∨ q. It satisfies x = 1 ∧ y = 2. The pro
+  Formula alt=x is greater than 0 and y is greater than 0
+  Formula alt=p or q
+  Formula alt=x equals 1 and y equals 2
+  Formula alt=capital X sub t wedge capital T end sub equals 0
+  Formula alt=capital A and capital B
+  Formula alt=x sub 1 or x bar sub 2 or x sub 3
+H2: 6 Series
+P: The sum ∑︁n i=1 aixi is a polynomial, as is ∑︁ j cjtj. A vector is ∑︁ i viei.
+  Formula alt=the sum from i equals 1 to n of a sub i x to the i
+  Formula alt=the sum over j of c sub j t to the j
+  Formula alt=the sum over i of v sub i e superscript i

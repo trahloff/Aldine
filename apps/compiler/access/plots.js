@@ -173,11 +173,14 @@ function nameAxes(own, text, isGroup, source) {
   const bars = typedAt(text, 'colorbar style');
   const [ofPlot, inBars] = [bars.reduceRight((t, b) => t.slice(0, b.from) + t.slice(b.to), text), bars.map((b) => b.value).join('\n')];
   for (const key of ['ylabel', 'xlabel', 'title']) for (const typed of typedValues(inBars, key)) find(typed, 'colour bar');
+  let all = null;
+  const here = () => (all ??= letters(text.replace(/\\([A-Za-z]+)/g, (_, name) => SIGNS[name] || ' ')));
   for (const [key, role] of KEYS) {
     const local = typedValues(ofPlot, key);
     if (local.map((typed) => find(typed, role)).some(Boolean) || local.length) continue;
     const others = KEYS.filter(([k]) => k !== key).map(([k]) => typedAnywhere(source, k));
-    for (const [want, typed] of typedAnywhere(source, key)) if (!others.some((o) => o.has(want))) find(typed, role, true);
+    // what is typed here for something else, a bar called Rye, is no title because another plot has that one
+    for (const [want, typed] of typedAnywhere(source, key)) if (!others.some((o) => o.has(want)) && !(want && here().includes(want))) find(typed, role, true);
   }
   for (const [axis, ...keys] of [['x', 'xticklabels', 'symbolic x coords'], ['y', 'yticklabels', 'symbolic y coords']]) {
     const names = new Set(keys.flatMap((key) => typedValues(ofPlot, key)).flatMap(entriesOf).map((t) => lettersTyped(t, source).want).filter(Boolean));
@@ -240,6 +243,19 @@ function isOutside(points, options) {
   return !!points?.length && ['x', 'y'].some((axis, n) => { const at = points.map((p) => Number(p[n])); return at.every((v) => v < limit(`${axis}min`)) || at.every((v) => v > limit(`${axis}max`)); });
 }
 
+/** What may be typed in an axis beside its plots and is none itself: only then is the number of its plots what one sees. */
+const NO_PLOT = /^(?:begin|end|addplot|addlegendentry|addlegendentryexpanded|addlegendimage|legend|node|closedcycle|pgfplotsset|label|small|tiny|footnotesize|scriptsize|large|centering|color|linewidth|textwidth|columnwidth|relax)$/;
+/** Whether an axis holds nothing that draws but the plots that are told; what stands in braces and brackets are words and options. */
+function isAllOf(text) {
+  let depth = 0;
+  for (const m of text.matchAll(/\\([A-Za-z@]+|[^A-Za-z@])|[{}[\]]/g)) {
+    if (/^[{[]$/.test(m[0])) depth++;
+    else if (/^[}\]]$/.test(m[0])) depth--;
+    else if (!depth && /^[A-Za-z@]/.test(m[1]) && !NO_PLOT.test(m[1])) return false;
+  }
+  return true;
+}
+
 /** What is plotted in an axis, as typed: lines, bars or points, with their values where they are few. */
 function plotted(text, ofGroup, own, builder) {
   const legend = own.filter((x) => x.role === 'legend');
@@ -256,6 +272,7 @@ function plotted(text, ofGroup, own, builder) {
   const ofAxis = `${ofGroup},${start > 0 ? text.slice(open + 1, start) : ''}`;
   const plots = [];
   const seen = new Set();
+  let isAll = isAllOf(text);
   // what the entries of the legend are for, in their order: each plot that is not forgotten, and each image typed for them alone
   const items = [...text.matchAll(/\\addlegendimage(?![A-Za-z])/g)].map((m) => ({ index: m.index }));
   for (const m of text.matchAll(/\\addplot(3)?\s*\+?\s*/g)) {
@@ -278,6 +295,9 @@ function plotted(text, ofGroup, own, builder) {
     seen.add(same);
     const look = options.replace(/(?:^|,)\s*(?:domain|samples|forget plot)\b(?:\s*=[^,]*)?/g, '').replace(/\s/g, '');
     const isPiece = !points && plots.some((p) => !p.points && p.look === look && p.isPart && options !== p.options);
+    // what is not known is seen all the same
+    if (!kind && !/draw\s*=\s*none|draw opacity\s*=\s*0(?![.\d])/.test(options)) isAll = false;
+    if (isOther && /graphics/.test(rest.slice(0, 40))) isAll = false;
     if (kind && !isOther && !isOutside(points, ofAxis)) plots.push(Object.assign(plot, { look, options, isPiece, isPart: /(?:^|,)\s*domain\s*=/.test(options), kind, points }));
   }
   if (!plots.length) return '';
@@ -321,7 +341,7 @@ function plotted(text, ofGroup, own, builder) {
   if (said.filter((x) => x.text).length > MOST_PLOTS) for (const x of said) delete x.text;
   const others = Map.groupBy(said.filter((x) => !x.text), (x) => x.kind);
   const many = (kind, n, isSure) => (/s$|area$|mesh$/.test(kind) ? kind : !isSure ? `${said.some((x) => x.text?.startsWith(kind)) ? 'other ' : ''}${kind}s` : `${n} ${said.some((x) => x.text?.startsWith(kind)) ? 'other ' : ''}${kind}${n > 1 ? 's' : ''}`);
-  return [...said.filter((x) => x.text).map((x) => x.text), [...others].map(([kind, l]) => many(kind, l.length, !l.some((x) => x.isPiece))).join(' and ')].filter(Boolean).join('; ');
+  return [...said.filter((x) => x.text).map((x) => x.text), [...others].map(([kind, l]) => many(kind, l.length, isAll && !l.some((x) => x.isPiece))).join(' and ')].filter(Boolean).join('; ');
 }
 
 /**

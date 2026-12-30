@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,stackengine,mathtools,accents}
+\newcommand{\under}[2]{\mathrel{\mathop{#1}\limits_{#2}}}
+\newcommand{\hand}[2]{\begin{array}{c}#1\\[-1ex] \scriptstyle #2\end{array}}
+\newcommand{\vb}[2]{\vtop{\hbox{$#1$}\hbox{$\scriptstyle #2$}}}
+\newcommand{\sth}[2]{{#1 \atop #2}}
+% A letter with something below it was told as a fraction: "the capital A over x of"
+\begin{document}
+\section{Below}
+We write $\underset{x}{A}$, $\underset{n\to\infty}{\to}$, $\underset{x\in X}{\arg\max} f(x)$, $\sth{A}{x}$, $\hand{A}{x}$, $\vb{A}{x}$, $\stackunder{$A$}{$x$}$, $\stackrel{x}{A}$, $\overset{x}{A}$, $\underset{\text{loss}}{L}$.
+\[ \sum_{\substack{i<n \\ i \ne k}} a_i + \sum_{i<n \atop i \ne k} a_i, \quad \under{=}{x}, \quad \underset{\text{(a)}}{A+B}, \quad \binom{n}{k}, \quad {n \atop k}, \quad {n \brace k}, \quad \genfrac{}{}{0pt}{}{A}{x}, \quad \genfrac{}{}{0pt}{1}{\text{first}}{\text{second}} \]
+\[ \underset{(1)}{\underbrace{a+b}} \quad \begin{matrix} A \\ x \end{matrix} \quad \underaccent{\bar}{A} \quad \mathop{A}_x \quad \underset{x}{\mathrm{min}}\; y \quad \mathop{\mathrm{ext}}_{x} F \quad \substack{A\\ x} \]
+\end{document}

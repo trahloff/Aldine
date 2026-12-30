@@ -13,7 +13,7 @@ P: A bend is bendF(x) = BendF(2x), a share is 1 n#{i : xi = 1}, and it holds for
   Formula alt=bend sub capital F open paren x close paren equals capital Bend sub capital F open paren 2 x close paren
   Formula alt=the fraction 1 over n end fraction hash open brace i such that x sub i equals 1 close brace
   Formula alt=k equals 1 to 3
-  Formula alt=open brace 1 dot dot 3 close brace
+  Formula alt=open brace 1 to 3 close brace
   Formula alt=omega open paren phi close paren box phi
   Formula alt=variant kappa sub epsilon
   Formula alt=kappa

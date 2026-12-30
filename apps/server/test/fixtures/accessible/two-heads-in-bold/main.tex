@@ -1,0 +1,16 @@
+\documentclass{article}
+% Two rows of names in bold over a row of words each
+\begin{document}
+Table~\ref{t} tells the four cases of the rain.
+\begin{table}[h]
+\centering
+\caption{The four cases}\label{t}
+\begin{tabular}{|c|c|}
+\hline
+\textbf{True positive} & \textbf{False positive}\\ \hline
+rain came and was told & no rain came and it was told\\ \hline
+\textbf{False negative} & \textbf{True negative}\\ \hline
+rain came and was not told & no rain came and none was told\\ \hline
+\end{tabular}
+\end{table}
+\end{document}

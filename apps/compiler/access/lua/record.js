@@ -612,9 +612,14 @@ function leftBehind(pieces, next, drawn, shown) {
   return pieces.filter((x) => !isPicture(x) || !(hasAll || shown.has(x)));
 }
 
-/** An emoji the PDF has no character of is a picture there: makes it one of the run too. Returns the record's lines that tell each. */
+/**
+ * An emoji the PDF has no character of is a picture there: makes it one of the
+ * run too. Returns the record's lines that tell each. The fonts of TeX, with
+ * 256 characters at most, have no emoji, but arrows and signs Unicode counts
+ * among them (\hookrightarrow).
+ */
 function emojiAsPictures(pages, inPdf) {
-  const isEmoji = (x) => x.kind === 'G' && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(x.text ?? x.meaning ?? '');
+  const isEmoji = (x) => x.kind === 'G' && x.char > 255 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(x.text ?? x.meaning ?? '');
   if (!pages.some((page) => page.some(isEmoji))) return [];
   const drawn = new Set(inPdf.flat().map((g) => g.meaning));
   const all = [];

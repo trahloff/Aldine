@@ -1,0 +1,15 @@
+H1: Frames and sources
+P: Anna Miller
+P: May 2030
+H2: 1 A frame
+P: The frame shows what the mill was asked [1].
+  Link: 1
+P: An example of a question
+P: What can be added to the flour? The bread is to be kept for a week.
+P: And here the text goes on.
+H2: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: Anna Miller. All about mills. Oldtown: Mill Press, 2029.

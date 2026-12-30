@@ -1,0 +1,18 @@
+H1: 1 Beete
+P: Der Raum ist die direkte Summe der beiden Unterräume, also U ⊕ W = V. Die Ernte wiegt 3,5 Pfund. x2 ≥ √ y (1)
+  Formula alt=groß U direkte Summe groß W gleich groß V
+  Formula alt=x Quadrat größer oder gleich Wurzel aus y, Gleichung (1)
+Table
+  TR
+    TH: Beet
+    TH: Ernte
+  TR
+    TH: Rosen
+    TD: x ≤ 3
+      Formula alt=x kleiner oder gleich 3
+  TR
+    TH: Nelken
+    TD: a b
+      Formula alt=a durch b
+P lang=es-ES: El huerto es una suma directa de dos partes, y se tiene a ≥ b para todo el verano.
+  Formula alt=a mayor o igual que b

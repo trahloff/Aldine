@@ -6,17 +6,19 @@
 const { asTypeset, argumentsFrom, argumentsInText, plain, letters, withoutComment, CAPTION_WORDS } = require('./source.js');
 const { DrawnCalls } = require('./drawncalls.js');
 const { LINK_ENDS, IN_LINE, utf8, inOutput, placeOf } = require('./record.js');
-const { areLines, drawsSign, inFrame, isBlankSpace, isUnderscore, MathList, raiseTyped, row, rulesIn } = require('./mathlist.js');
+const { areLines, drawsSign, holdsSquares, inFrame, isBlankSpace, isUnderscore, MathList, raiseTyped, row, rulesIn } = require('./mathlist.js');
 const { mathml } = require('./mathml.js');
 const { loneArrow, describeDiagram, arrowsOfCd } = require('./diagram.js');
 const { typedFormula } = require('./typed.js');
 const { isCite } = require('./citations.js');
 /** What diagram() gives for an arrow alone. */
 const ARROW = /^[=\u2190-\u21ff]$/;
-const { isOrdinal, lookForDots, speech, tellApart, tellBold, tellSans, wordOf } = require('./speech.js');
+const { boxOf, derivationsOf } = require('./derivations.js');
+const { markFractions, standing } = require('./inference.js');
+const { startsFormula, isOrdinal, isRule, lookForDots, speech, tellApart, tellBold, tellSans, wordOf } = require('./speech.js');
 const { circled, STROKES, XY_FONT } = require('./mathchars.js');
 const { tagOf } = require('./languages.js');
-const { interpret, integrates, readBounds, knowIndices, knowNotedNumbers, asMark, joinCedillas, joinIid, joinTyped, joinThousands, keepNamesWhole, lookForLogic, readRange, readScripts, readRootUnits, readSpans } = require('./meaning.js');
+const { interpret, knowIndices, knowNotedNumbers, asMark, joinCedillas, joinIid, joinTyped, joinThousands, keepNamesWhole, lookForLogic, readRange, readScripts, readRootUnits, readSpans } = require('./meaning.js');
 const { clarify } = require('./clarify.js');
 const { isText, isImage, element, block, leaf, isInline, piecesOf, textPieces, firstText, lastText, wordsOf, textOf, find } = require('./elements.js');
 const tables = require('./tables.js');
@@ -151,6 +153,8 @@ function numberIn(node) {
   return null;
 }
 
+/** More letters than this in an array of words, and nobody follows it as one formula. */
+const MOST_IN_ARRAY = 150;
 const NUMBER = /^(\([A-Z]?\.?\d+(\.\d+)*[a-z′]?\)|\[\d+(\.\d+)*\])$/;
 /** The numbers a box holds, each on a line of its own: { text, y, size }. */
 function numbersIn(pieces) {
@@ -208,6 +212,32 @@ function numberBehind(rows) {
   if (rows.length < 2 || rows.some((r) => r.length !== 1)) return rows;
   const first = without(rows[0][0]);
   return number ? [[first], ...rows.slice(1, -1), [{ type: 'mrow', kids: [rows.at(-1)[0], numbered(number)].filter(Boolean) }]] : rows;
+}
+/** \textbf{r'} in a formula: a letter and the apostrophe of a text, which is its prime there. */
+function tellTypedPrimes(x) {
+  if (!x) return;
+  const [, letter, primes] = (x.type === 'mtext' && /^\s*(\p{L})([’']{1,3})\s*$/u.exec(x.text)) || [];
+  if (letter) {
+    const said = x.isInBold && { said: `bold ${/\p{Lu}/u.test(letter) ? 'capital ' : ''}${letter}` };
+    Object.assign(x, { type: 'msup', base: { type: 'mi', text: letter, upright: true, ...said }, script: { type: 'mo', text: '′″‴'[primes.length - 1] } });
+    delete x.text;
+    delete x.isInBold;
+    return;
+  }
+  for (const y of [...['base', 'script', 'low', 'high', 'top', 'bottom', 'to'].map((k) => x[k]), ...(x.kids || []), ...(x.rows || []).flat()]) tellTypedPrimes(y);
+}
+/** Two systems or tables beside each other: between them is more than a comma, or c = d and e = f are one. */
+function partTables(x) {
+  const isTable = (y) => y?.type === 'mtable' || (y?.type === 'mrow' && !y.fenced && !y.named && y.kids.filter((k) => k.type !== 'mspace').length === 1 && isTable(y.kids.find((k) => k.type !== 'mspace')));
+  if (x.type === 'mrow') {
+    for (let i = x.kids.length - 1; i > 0; i--) {
+      if (!isTable(x.kids[i])) continue;
+      let before = i - 1;
+      while (before >= 0 && (x.kids[before].type === 'mspace' || (x.kids[before].type === 'mtext' && !x.kids[before].text.trim()))) before--;
+      if (isTable(x.kids[before])) x.kids.splice(before + 1, i - before - 1, { type: 'mspace', said: '; next,' });
+    }
+  }
+  for (const y of [...(x.kids || []), ...(x.rows || []).flat(), x.base, x.top, x.bottom]) if (y) partTables(y);
 }
 /** Says of `names` that they are bold where they are. */
 function tellBoldNames(x, names) {
@@ -269,7 +299,7 @@ function turnedIn(list, pieces, listAt) {
   const text = pieces.filter((p) => p.kind === 'G' && p.frame);
   if (!list || !text.some(angleOf)) return null;
   const all = text.map(angleOf);
-  const own = text[0].follows?.frame ? angleOf(text[0].follows) : all.includes(0) ? 0 : all[0];
+  const own = text[0].follows?.frame && !text.includes(text[0].follows) ? angleOf(text[0].follows) : all.includes(0) ? 0 : all[0];
   // where letters are turned with the signs all of it is, \rotatebox{90}{$a \to b$}
   const letters = new Set(text.flatMap((p, i) => (/[\p{L}\p{N}]/u.test(p.text || '') ? [all[i]] : [])));
   const onPage = new Map();
@@ -296,12 +326,11 @@ class Builder {
     knowIndices(source.indexed());
     knowNotedNumbers(source.hasNotedNumbers());
     /** Whether the formula before the next one has an integral. */
-    this.wasIntegral = false;
     Object.assign(this, { record, tree, placed, source, notes, wordsOfForm });
     this.calls = new DrawnCalls(source, (name) => DRAWING.test(name));
     /** The events of drawings shown where they were not made. */
     this.copied = new Set();
-    this.math = new MathList({ isWord: (word) => source.isWord(word), hasWord: (word) => source.words().has(word), isShortName: (word) => source.isShortName(word), typesPart: (name) => source.types(name), hasSpheres: ['sphere', 'spheres'].some((word) => source.words().has(word)), hasUnits: ['siunitx', 'SIunits', 'siunits', 'units', 'physunits', 'unitsdef'].some((name) => source.uses(name)), isSans: source.uses('sfmath'), fonts: record.fonts, told: (f, c) => record.meanings.get(`${f} ${c}`), meaning: placed.meaning, formula: (t) => this.nestedFormula(t), formulas: record.formulas });
+    this.math = new MathList({ isWord: (word) => source.isWord(word), hasWord: (word) => source.words().has(word), isShortName: (word) => source.isShortName(word), isOfPlaces: (word) => source.isOfPlaces(word), isNameBelow: (word) => source.isNameBelow(word), isGiven: (word) => source.namesGiven().get(word) === 'given', typesPart: (name) => source.types(name), hasSpheres: ['sphere', 'spheres'].some((word) => source.words().has(word)), hasUnits: ['siunitx', 'SIunits', 'siunits', 'units', 'physunits', 'unitsdef'].some((name) => source.uses(name)), isSans: source.uses('sfmath'), fonts: record.fonts, told: (f, c) => record.meanings.get(`${f} ${c}`), meaning: placed.meaning, formula: (t) => this.nestedFormula(t), formulas: record.formulas });
     const letters = new Map();
     for (const p of placed.pieces) if (isText(p)) for (const c of p.text) letters.set(c, (letters.get(c) || 0) + 1);
     tellApart((c) => letters.get(c) || 0);
@@ -312,6 +341,7 @@ class Builder {
     tellSans(this.math.inTwoFaces(formulas));
     tellBold(source.saysBold() ? { has: () => true } : this.math.notInBold(formulas));
     this.math.twoScripts = this.math.inTwoScripts(formulas);
+    this.math.twoWeights = this.math.inTwoWeights(formulas);
     lookForLogic(letters);
     lookForDots([...letters.keys()].some((c) => /[˙\u0307]/.test(c.normalize('NFD'))) && (letters.has('·') || letters.has('⋅')));
     /** Characters of formulas nobody can name: "font code" -> where the last one is. */
@@ -526,6 +556,8 @@ class Builder {
 
   /** What a node holds: leaves and elements, in order, and { item } where an \item was called. */
   parts(node) {
+    const derived = this.derivations(node);
+    if (derived) return derived;
     const out = [];
     const margin = this.marginal(node);
     if (node.kind === 'C') this.joinDecimals(node);
@@ -548,7 +580,8 @@ class Builder {
         switch (x.kind) {
           case 'X':
             if (callOf(x) === 'I' || (callOf(x) === 'B' && this.isItem(x.from))) out.push({ item: true });
-            else if (callOf(x) === 'L') {
+            // biblatex names the publishers of a source with \list{publisher}
+            else if (callOf(x) === 'L' && !(/\.bbl$/.test(x.event.file || '') && /^\s*\\list\{/.test(this.source.lines(x.event.file)[x.event.line] || ''))) {
               // an \item before the list begins is one of its heading, which memoir sets with \flushright
               if (!node.isList) for (let i = out.length - 1; i >= 0; i--) if (out[i].item) out.splice(i, 1);
               node.isList = true;
@@ -557,11 +590,19 @@ class Builder {
             break;
           case 'XY': append(out, [...this.xyDiagram(x), ...this.loose(x.rest)]); break;
           case 'O': append(out, this.sheet(x)); break;
-          case 'M': case 'Q': append(out, x.kind === 'M' && this.isAddress(x) ? [leaf(this.under(x).sort((a, b) => a.order - b.order))] : this.isTransparent(x) ? this.parts(x) : this.formula(x)); joinSquare(out); break;
-          case 'D': append(out, (this.isTransparent(x) && !x.seq.some((y) => y.kind === 'A')) ? this.parts(x) : this.isPictures(x) ? this.numberLast(this.picturesOf(x)) : this.formula(x)); break;
+          case 'M': case 'Q': {
+            const typed = x.kind === 'M' && this.onlyAlignment(x);
+            const rule = typed && this.ruleInRows(typed);
+            if (rule) { append(out, rule); break; }
+            append(out, x.kind === 'M' && isBlankSpace(x.list) && !/\$$/.test(this.source.before(x.event, 1)) && this.isInWords(this.under(x)[0] || {}, node) ? [this.blank(this.under(x))] : x.kind === 'M' && this.isAddress(x) ? [leaf(this.under(x).sort((a, b) => a.order - b.order))] : this.isTransparent(x) ? this.parts(x) : (x.kind === 'M' && this.isAloneInParagraph(x) && (this.isGrid(x) ? this.parts(x) : this.rulesOf(x))) || this.formula(x));
+            joinSquare(out);
+            joinLogo(out);
+            break;
+          }
+          case 'D': append(out, (this.isTransparent(x) && !x.seq.some((y) => y.kind === 'A')) ? this.parts(x) : this.isPictures(x) ? this.numberLast(this.picturesOf(x)) : this.isGrid(x) ? this.numberLast(this.parts(x)).map((k) => (NUMBER.test((k.pieces ? wordsOf(k.pieces.filter(isText)) : textOf(k)).trim()) ? block('P', k.pieces ? [k] : k.kids, { isNumber: true }) : k)) : this.rulesOf(x) || this.formula(x)); break;
           case 'I': append(out, this.insertion(x)); break;
           case 'P': append(out, this.diagramAlone(x) || this.blocks(this.parts(x))); break;
-          case 'A': append(out, this.boxes(x) || tables.table(this, x)); break;
+          case 'A': append(out, this.boxes(x) || this.ruleInRows(x) || tables.table(this, x)); break;
           case 'V': append(out, isDocument(x) ? this.parts(x) : this.environment(x)); break;
           case 'Y': append(out, this.region(x)); break;
           default: append(out, this.parts(x));
@@ -573,7 +614,7 @@ class Builder {
 
   /** Makes one formula of a number whose two parts dcolumn sets apart, to put the decimal points of a column under each other. */
   joinDecimals(cell) {
-    const shown = cell.seq.filter((x) => x.kind !== 'X' && (typeof x === 'number' ? this.made(x) : this.under(x)).some(isText));
+    const shown = cell.seq.filter((x) => x.kind !== 'X' && (typeof x === 'number' ? this.made(x) : x.seq ? this.under(x) : []).some(isText));
     const [a, b] = shown;
     if (shown.length !== 2 || ![a, b].every((x) => x.kind === 'M' && x.list)) return;
     const [left, right] = [a, b].map((x) => wordsOf(this.under(x)).replace(/\s/g, ''));
@@ -697,9 +738,41 @@ class Builder {
     for (let n = this.tree.at[p.moment]; n; n = n.up) {
       // the frame around an entry of a diagram ends nothing
       if (n.kind === 'V' && /^ytableau/.test(n.text)) return false;
-      if (n.kind === 'V' && /proof/i.test(n.text)) return true;
+      // nor does a small diagram of one box that is typed there
+      if (n.kind === 'V' && /proof/i.test(n.text)) return !/\\(?:ydiagram|yng|young|ytableaushort)(?![A-Za-z])/.test(this.source.lines(this.event(p.moment)?.file)?.slice(this.event(p.moment).line, (this.event(p.moment + 1)?.line ?? this.event(p.moment).line) + 1).join(' ') || '');
     }
     return false;
+  }
+
+  /** A line to write on, for what was left out. */
+  blank(pieces) {
+    for (const p of pieces) p.key = true;
+    return element('Span', [leaf(pieces)], { alt: 'blank', language: 'en-US' });
+  }
+  /** Whether a line stands beside words of its paragraph. */
+  isInWords(line, node) {
+    const { stream, box } = line.kind === 'R' ? line : {};
+    let around = node || this.tree.at[line.moment];
+    while (around && around.kind !== 'P') around = around.up;
+    return !!around && !!box && this.under(around).some((p) => isText(p) && /[\p{L}\p{N}]/u.test(p.text) && p.stream === stream && p.py > box[1] - 0.2 * p.size && p.py < box[1] + 0.5 * p.size);
+  }
+  /** The lines from `i` on that are one to write on, \rule{2cm}{0.4pt} or \_\_\_\_ in a sentence; else null. */
+  blankAt(pieces, i) {
+    const isFlat = (p) => p?.kind === 'R' && !p.key && !!p.box && p.box[3] - p.box[1] < 1.2;
+    const [one] = pieces.slice(i);
+    if (!isFlat(one) || !this.isInWords(one)) return null;
+    const line = [one];
+    while (isFlat(pieces[i + line.length]) && pieces[i + line.length].stream === one.stream && Math.abs(pieces[i + line.length].box[1] - one.box[1]) < 0.1 && pieces[i + line.length].box[0] - line.at(-1).box[2] < 2) line.push(pieces[i + line.length]);
+    const width = line.at(-1).box[2] - one.box[0];
+    if (width < (line.length > 1 ? 12 : 20) || width > 300 || line.length === 2) return null;
+    // nor is it the line below a word, or a side of a frame
+    const isOver = (p) => (isText(p) && p.text ? p.stream === one.stream && p.px < line.at(-1).box[2] - 1 && p.px2 > one.box[0] + 1 && p.py > one.box[1] - 1 && p.py < one.box[1] + p.size
+      : p.kind === 'R' && !line.includes(p) && !!p.box && p.stream === one.stream && p.box[3] - p.box[1] > 2 && p.box[0] < line.at(-1).box[2] + 1 && p.box[2] > one.box[0] - 1 && p.box[1] < one.box[1] + 1 && p.box[3] > one.box[1] - 1);
+    if (this.under(this.tree.at[one.moment]).some(isOver)) return null;
+    const { file, line: at } = this.event(one.moment) || {};
+    const { line: to } = this.event(one.moment + 1) || {};
+    const typed = (this.source.lines(file) || []).slice(at, (to ?? at) + 1).join('\n');
+    return (line.length === 1 ? /\\rule\s*\{|\\hrulefill/ : /(?:\\_\s*(?:\{\})?){3}/).test(typed) ? line : null;
   }
 
   /** Pieces that belong to no inner node: text, and images. */
@@ -720,10 +793,12 @@ class Builder {
         flush();
         out.push(element('Span', [leaf(box)], { alt: this.isInProof(p) ? 'end of proof' : 'square', language: 'en-US', isSquare: true }));
       }
+      const line = p.kind === 'R' && !p.key && this.blankAt(pieces, pieces.indexOf(p));
+      if (line) { flush(); out.push(this.blank(line)); }
       if (p.kind === 'R' && p.box && !p.key && !p.isUnderscore) {
-        const line = dashes(pieces, pieces.indexOf(p));
-        const key = nameOfKey(line, this.wordsBeside(p));
-        if (key && !this.isPartOfGround(line)) { for (const q of line) q.key = true; flush(); out.push(element('Span', [leaf(line)], { alt: key, key: { event: null, nth: 1 } })); }
+        const strokes = dashes(pieces, pieces.indexOf(p));
+        const key = nameOfKey(strokes, this.wordsBeside(p));
+        if (key && !this.isPartOfGround(strokes)) { for (const q of strokes) q.key = true; flush(); out.push(element('Span', [leaf(strokes)], { alt: key, key: { event: null, nth: 1 } })); }
       }
       if (!isImage(p)) continue;
       flush();
@@ -1222,9 +1297,18 @@ class Builder {
     let n = node.up;
     while (n && !n.isList && 'VP'.includes(n.kind) && !(n.kind === 'V' && LIST.test(n.text))) n = n.up;
     // an environment of the author's own that begins with an \item
-    const first = node.seq.find((x) => typeof x === 'object' || this.made(x).some(isText));
-    if (n?.isList && first?.kind === 'X' && callOf(first) === 'I' && this.source.own().some((file) => this.source.lines(file).some((l) => l.includes(`environment{${node.text}}`)))) return true;
-    return !!n?.isList && !n.seq.slice(0, n.seq.findIndex((x) => x.from >= node.from)).some((x) => x.kind === 'X' && callOf(x) === 'I');
+    const opening = node.seq.find((x) => typeof x === 'object' || this.made(x).some(isText));
+    if (n?.isList && opening?.kind === 'X' && callOf(opening) === 'I' && this.source.own().some((file) => this.source.lines(file).some((l) => l.includes(`environment{${node.text}}`)))) return true;
+    if (!n?.isList) return false;
+    const before = n.seq.slice(0, n.seq.findIndex((x) => x.from >= node.from));
+    // \list without its environment ends where nobody tells: no text stands between it and its first \item
+    const since = before.slice(before.findLastIndex((x) => x.kind === 'X' && callOf(x) === 'L') + 1);
+    const isItem = (x) => x.kind === 'X' && callOf(x) === 'I';
+    const holdsText = (x) => (typeof x === 'number' ? this.made(x) : x.seq ? this.under(x) : []).some(isText);
+    if (!before.some(isItem) && !since.some(holdsText)) return true;
+    // two minipages beside each other, right behind the list's own begin or an empty \item[]: the items of the second go on after those of the first
+    const first = since.findIndex((x) => x.kind === 'V' && x.text === node.text && x !== node);
+    return first >= 0 && /^(minipage|column)$/.test(node.text) && !since.slice(0, first).some(holdsText) && before.slice(0, before.length - since.length + first).filter(isItem).length < 2 && !since.slice(first).some(isItem);
   }
 
   /**
@@ -1698,9 +1782,12 @@ class Builder {
     joinIid(tree);
     this.hasChemistry ??= ['mhchem', 'chemformula', 'chemmacros'].some((name) => this.source.uses(name));
     keepNamesWhole(tree, this.hasChemistry, this.math.hasUnits);
+    tellTypedPrimes(tree);
     if (this.source.namesInBold().size) tellBoldNames(tree, this.source.namesInBold());
     readScripts(tree, this.math.letters);
     readRootUnits(tree);
+    if (tree) markFractions(tree);
+    if (tree) partTables(tree);
   }
 
   /** The same for what stands at an arrow of a diagram. */
@@ -1934,9 +2021,74 @@ class Builder {
   isCalculation(node) {
     const rows = find(node, 'A')?.seq.filter((r) => r.kind === 'R').map((r) => r.seq.filter((c) => c.kind === 'C').map((c) => wordsOf(this.under(c)).trim())).filter((r) => r.some(Boolean)) || [];
     const signs = (j) => rows.map((r) => r[j] || '').filter(Boolean);
+    // A ⇒ B over ⇓ and ⇓ is a square of arrows, whose lines go on downwards
+    if (rows.some((r) => { const own = r.filter(Boolean); return own.length > 1 && own.every((s) => /^[↓↑⇓⇑↕⇕]$/.test(s)); })) return false;
     return rows.length > 1 && rows[0].some((_, j) => j > 0 && signs(j).length > 1 && signs(j).length > 0.6 * rows.length && signs(j).every((s) => RELATION_ALONE.test(s)) && signs(j + 1).length > 1);
 
     function find(n, kind) { for (const x of n.seq) if (x.seq) { if (x.kind === kind) return x; const y = find(x, kind); if (y) return y; } return null; }
+  }
+
+  /** The parts of a paragraph or a cell in which bussproofs or semantic have drawn derivations: these as formulas, and what stands beside them; null for others. */
+  derivations(node) {
+    // the first of a line is made before the paragraph begins
+    const isAround = node.kind === 'V' && /^(?:center|prooftree|flushleft|flushright|quote|minipage)$/.test(node.text);
+    if (!(isAround || 'PC'.includes(node.kind)) || !(this.source.uses('bussproofs') || this.source.uses('semantic')) || !node.event) return null;
+    const isLine = (p) => p.kind === 'R' && !!p.box && p.box[3] - p.box[1] < 1.5 && p.box[2] - p.box[0] > 3;
+    const holdsTable = (n) => n.seq.some((x) => x.seq && ((x.kind === 'A' && x.seq.flatMap((r) => (r.seq || []).filter((c) => c.kind === 'C' && this.under(c).some(isText))).length > 1) || holdsTable(x)));
+    if (!(isAround ? node.seq.flatMap((x) => (typeof x === 'number' ? this.made(x) : [])) : this.under(node)).some(isLine) || holdsTable(node)) return null;
+    const first = (node.up?.kind === 'V' && this.event(node.up.from)) || node.event;
+    const typed = this.source.lines(first.file).slice(first.line, (this.event(node.to)?.line ?? first.line) + 1).join('\n');
+    if (!/\\(?:DisplayProof|(?:Unary|Binary|Trinary|Quaternary|Quinary)Inf|[UBT]IC|inference)(?![a-z])|\{prooftree\}/.test(typed)) return null;
+    // the formulas, and the words between them
+    const units = [];
+    const lines = [];
+    const isShown = (p) => isText(p) && !!p.text;
+    const holdsFormula = (y) => y.seq.some((z) => z.seq && ((z.kind === 'M' && this.under(z).some(isShown)) || holdsFormula(z)));
+    const visit = (n) => {
+      let words = [];
+      const end = () => { const box = boxOf(words); if (box) units.push({ ...box, pieces: words, tree: { type: 'mtext', text: wordsOf(words).trim() } }); words = []; };
+      for (const x of n.seq) {
+        if (typeof x === 'number') {
+          append(lines, this.made(x).filter(isLine));
+          for (const p of this.made(x).filter(isShown)) {
+            const last = words.at(-1);
+            if (last && (Math.abs(last.py - p.py) > 2 || p.px - last.px2 > 0.8 * p.size)) end();
+            words.push(p);
+          }
+        } else if (x.seq) {
+          end();
+          const own = this.under(x).filter(isShown);
+          if (x.kind !== 'M' || !own.length || holdsFormula(x)) { visit(x); continue; }
+          const [formula] = this.formula(x);
+          units.push({ ...boxOf(own), pieces: own, tree: formula?.tree || { type: 'mtext', text: wordsOf(own).trim() }, element: formula });
+        }
+      }
+      end();
+    };
+    visit(node);
+    if (!lines.length) return null;
+    const [{ stream }] = lines;
+    const found = derivationsOf(units.filter((u) => u.stream === stream), lines.filter((p) => p.stream === stream).map((p) => ({ x0: p.box[0], x1: p.box[2], y: p.box[1], piece: p })));
+    if (!found.length) return null;
+    const inside = new Map(found.flatMap((d) => d.units.map((u) => [u, d])));
+    const told = new Set();
+    const out = [];
+    for (const u of units) {
+      const d = inside.get(u);
+      if (!d) { out.push(u.element?.tree ? u.element : leaf(u.pieces)); continue; }
+      if (told.has(d)) continue;
+      told.add(d);
+      const own = [...d.units.flatMap((y) => y.pieces), ...d.lines.map((y) => y.piece)].sort((a, b) => a.order - b.order);
+      out.push(element('Formula', [leaf(own)], { alt: speech(d.tree), mathml: mathml(d.tree, false), tree: d.tree, tex: '', figure: node }));
+    }
+    return out;
+  }
+
+  /** Whether a formula is a rule of inference that \infer or \inference draws. */
+  drawsRule(node) {
+    if (!/"t":"rule"/.test(JSON.stringify(node.list)) || !/\\(?:infer|deduce|inference|prftree|prfsummary)(?![A-Za-z])/.test(this.source.lines(node.event.file).slice(node.event.line, (this.event(node.to)?.line ?? node.event.line) + 1).join('\n'))) return false;
+    const rules = (x) => !!x && typeof x === 'object' && ((x.type === 'mfrac' && !!x.isInference) || Object.values(x).some((y) => (Array.isArray(y) ? y.flat().some(rules) : rules(y))));
+    return rules(row(this.math.list(node.list)));
   }
 
   isTransparent(node) {
@@ -1944,9 +2096,11 @@ class Builder {
     const atoms = node.list.filter((x) => !SPACING.has(x.t));
     if (!atoms.length) return true;
     const [one] = atoms;
-    if (this.isBoxes(node)) return false;
+    if (this.isBoxes(node) || holdsSquares(node.list)) return false;
     // \boxed
     if (atoms.length === 1 && one.n?.x && inFrame(one.n.x) && JSON.stringify(one).includes('"$"')) return false;
+    // $\infer{A}{B}$: the line parts what is given from what follows
+    if (atoms.length === 1 && this.drawsRule(node)) return false;
     // $\begin{matrix} … \end{matrix}$
     if (atoms.length === 1 && (one.t === 'vc' || one.n?.x) && this.isCalculation(node)) return false;
     if (one.t === 'vc' && node.seq.some((x) => x.kind === 'V' && /matrix\*?$|^(aligned|gathered|alignedat|split)$/.test(x.text))) return false;
@@ -1965,6 +2119,9 @@ class Builder {
     // 1$^{\mathrm{st}}$
     if (atoms.length === 1 && onlyScripts && !one.b && /^(st|nd|rd|th)$/.test(wordsOf(this.under(node))) && /\d\s*$/.test(this.source.before(node.event, 1 + node.event.column).replace(/\$[^$]*$/, ''))) return true;
     const isText = atoms.every((x) => (x.b ? !!x.b.x : true) && raised(x.u));
+    // \emph{n\({}_{\mbox{s}}\)-fold}: of a formula in an argument TeX tells where the argument ends
+    const isIndex = () => atoms.length === 1 && !!one.b && !one.u && ((line) => /(\$|\\\()\s*(\{\s*\})?\s*_/.test(line) && !/\\textsubscript/.test(line))(this.source.lines(node.event.file)[node.event.line] || '');
+    if (onlyScripts && isText && !typed && isIndex()) return false;
     return onlyScripts && !(atoms.length === 1 && (this.isPower(node) || this.isTypedBehindWord(node))) && ((isText && !typed) || this.isAuthorMark(node, atoms));
   }
 
@@ -2008,14 +2165,48 @@ class Builder {
     return AUTHOR_MARKS.test(wordsOf(this.under(node).filter(isText)));
   }
 
-  /** An alignment of nothing but empty boxes with frames, as ytableau sets a Young diagram outside a formula; else null. */
+  /** An alignment of nothing but boxes with frames, as ytableau sets a Young diagram outside a formula, with or without entries; else null. */
   boxes(node) {
     const pieces = this.under(node);
-    if (pieces.some((p) => p.kind !== 'R' && p.kind !== 'S') || pieces.filter((p) => p.kind === 'R').length < 4) return null;
-    const rows = node.seq.filter((x) => x.kind === 'R').map((r) => r.seq.filter((x) => x.kind === 'C').map((c) => (this.under(c).filter((p) => p.kind === 'R').length > 3 ? { type: 'mo', text: '□' } : null)));
+    if (pieces.filter((p) => p.kind === 'R').length < 4) return null;
+    let up = node.up;
+    while (up && up.kind !== 'V') up = up.up;
+    const isTableau = /^ytableau/.test(up?.text || '');
+    if (!isTableau && pieces.some((p) => p.kind !== 'R' && p.kind !== 'S')) return null;
+    const isFramed = (c) => this.under(c).filter((p) => p.kind === 'R').length > 3;
+    const lists = (n) => [...(n.list ? [n.list] : []), ...(n.list ? [] : (n.seq || []).flatMap((x) => (x.seq ? lists(x) : [])))];
+    const entryOf = (c) => {
+      const words = wordsOf(this.under(c).filter(isText)).trim();
+      if (!words) return isFramed(c) ? { type: 'mo', text: '□' } : null;
+      const tree = row(lists(c).map((list) => row(this.math.list(list))).filter((x) => wordsIn(x)));
+      return wordsIn(tree) ? tree : { type: 'mtext', text: words };
+    };
+    this.math.display = false;
+    const rows = node.seq.filter((x) => x.kind === 'R').map((r) => r.seq.filter((x) => x.kind === 'C').map(entryOf));
     if (!rows.flat().some(Boolean)) return null;
-    const tree = { type: 'mtable', rows };
-    return [element('Formula', [leaf(pieces)], { alt: speech(tree), mathml: mathml(tree, false), tex: '', display: false })];
+    const tree = { type: 'mtable', rows, ...(pieces.some((p) => isText(p) && p.text) && { boxed: true }) };
+    return [element('Formula', [leaf(pieces)], { alt: speech(tree), mathml: mathml(tree, false), tex: '', tree, display: false })];
+  }
+
+  /** A rule of inference typed as rows with one line between them, where something is proved above and below it; null for others. */
+  ruleInRows(node) {
+    const pieces = this.under(node);
+    const lines = pieces.filter((p) => p.kind === 'R' && p.box);
+    if (lines.length !== 1 || !lines[0].box || lines[0].box[2] - lines[0].box[0] < 3 * (lines[0].box[3] - lines[0].box[1])) return null;
+    const rows = node.seq.filter((x) => x.kind === 'R').map((r) => r.seq.filter((c) => c.kind === 'C' && this.under(c).some((p) => isText(p) && p.text)));
+    const placed = (r) => r.flatMap((c) => this.under(c)).filter((p) => isText(p) && p.text && p.py !== undefined);
+    const full = rows.filter((r) => r.length && placed(r).length);
+    if (full.length < 2 || full.some((r) => r.length > 1)) return null;
+    const y = lines[0].box[1];
+    const [above, below] = [full.filter((r) => minOf(placed(r).map((p) => p.py)) > y), full.filter((r) => maxOf(placed(r).map((p) => p.py)) < y)];
+    if (!above.length || below.length !== 1 || above.length + 1 !== full.length || ![above, below].every((part) => part.some((r) => /[⊢⊨⊩]/.test(wordsOf(placed(r)))))) return null;
+    const lists = (n) => [...(n.list ? [n.list] : []), ...(n.list ? [] : (n.seq || []).flatMap((x) => (x.seq ? lists(x) : [])))];
+    const treeOf = (r) => { const own = lists(r[0]); return own.length ? row(own.map((list) => row(this.math.list(list)))) : { type: 'mtext', text: wordsOf(placed(r)).trim() }; };
+    this.math.display = false;
+    const top = above.flatMap((r, i) => [...(i ? [{ type: 'mspace' }] : []), treeOf(r)]);
+    const tree = { type: 'mfrac', top: row(top), bottom: treeOf(below[0]), bar: true, isInference: true };
+    this.keepWhole(tree);
+    return [element('Formula', [leaf(pieces)], { alt: speech(tree), mathml: mathml(tree, false), tex: '', tree, display: false })];
   }
 
   /** Whether nothing but empty boxes with frames is in a formula: a Young diagram. */
@@ -2109,14 +2300,99 @@ class Builder {
     const words = wordsOf(letters).replace(/\s/g, '');
     if (!words || NUMBER.test(words)) return this.shows(pieces);
     const images = pieces.filter((p) => isImage(p) && p.box);
-    const isInDrawing = (n) => !!n && n !== node && ((n.kind === 'V' && DRAWING.test(n.text)) || isInDrawing(n.up));
-    return images.length > 0 && !letters.some((p) => /\p{Sm}/u.test(p.text) && images.some(({ stream, box }) => p.stream === stream && p.py > box[1] - p.size && p.py < box[3]) && !isInDrawing(this.tree.at[p.moment]));
+    const drawingOf = (n) => (!n || n === node ? null : (n.kind === 'V' && DRAWING.test(n.text) && n) || drawingOf(n.up));
+    // a shaded ball is as an image is, and the drawing around it reaches further
+    const boxOf = (p) => { const drawing = drawingOf(this.tree.at[p.moment]); return drawing ? boxAround(this.under(drawing).filter((q) => q.box && q.stream === p.stream).map((q) => q.box)) : p.box; };
+    const boxes = images.map((p) => ({ stream: p.stream, box: boxOf(p) }));
+    return images.length > 0 && !letters.some((p) => /\p{Sm}/u.test(p.text) && boxes.some(({ stream, box }) => p.stream === stream && p.py > box[1] - p.size && p.py < box[3]) && !drawingOf(this.tree.at[p.moment]));
   }
   /** The parts of a display that shows only pictures: each cell of its alignment is one by itself, not one of a table. */
   picturesOf(node) {
     const alignment = node.seq.find((x) => x.kind === 'A' && this.under(x).length === this.under(node).length);
     if (!alignment) return this.parts(node);
     return alignment.seq.filter((r) => r.kind === 'R').flatMap((r) => r.seq.filter((c) => c.kind === 'C')).filter((c) => this.under(c).length).flatMap((c) => this.parts(c));
+  }
+  /** Whether a formula has a paragraph to itself, as a display that was typed as $…$ in the middle of a line. */
+  isAloneInParagraph(node) {
+    let around = node.up;
+    while (around && around.kind !== 'P') around = around.up;
+    const count = (n) => this.under(n).filter((p) => isText(p) && p.text).length;
+    return !!around && count(around) === count(node);
+  }
+  /** The alignment of a display that holds nothing else but its number. */
+  onlyAlignment(node) {
+    const alignment = node.seq.find((x) => x.kind === 'A' && this.under(x).some(isText)) || node.seq.flatMap((x) => (x.seq && 'VMD'.includes(x.kind) ? [this.onlyAlignment(x)] : [])).find(Boolean);
+    if (!alignment) return null;
+    const own = new Set(this.under(alignment));
+    const others = wordsOf(this.under(node).filter((p) => isText(p) && !own.has(p))).replace(/\s/g, '');
+    return !others || NUMBER.test(others) ? alignment : null;
+  }
+  /**
+   * Whether a display is a table that was typed as an array: rows of values
+   * under a head with a line below it. In one breath nobody can follow it.
+   */
+  isGrid(node) {
+    const alignment = this.onlyAlignment(node);
+    // lines set below each other at a sign, which the author says are lines
+    const isOfLines = (n) => n?.kind === 'V' && /^(?:align|alignat|flalign|aligned|alignedat|eqnarray|gather|gathered|split|multline|IEEEeqnarray)\*?$/.test(n.text);
+    for (let n = alignment; n && n.kind !== 'P'; n = n.up) if (isOfLines(n)) return false;
+    const rows = (alignment?.seq || []).filter((r) => r.kind === 'R').map((r) => r.seq.filter((c) => c.kind === 'C').map((c) => this.under(c).filter((p) => isText(p) && p.text)));
+    const full = rows.filter((r) => r.filter((c) => c.length).length > 1);
+    if (full.length < 4 || full.length < rows.filter((r) => r.some((c) => c.length)).length - 1) return false;
+    const placed = (r) => r.flat().filter((p) => p.y !== undefined);
+    const [head, first] = full.map(placed);
+    if (!head.length || !first.length) return false;
+    const lines = this.under(alignment).filter((p) => p.kind === 'R' && p.box && p.box[2] - p.box[0] > 3 * (p.box[3] - p.box[1]));
+    const [low, high] = [maxOf(first.map((p) => p.py)), minOf(head.map((p) => p.py))];
+    // = in front of a cell continues what the cell before it says: a system of equations, where the bar of a root is no line
+    if (full.filter((r) => r.some((c) => /^[=<>≤≥≈∼:≔→↦⟶⟼⇒⟹⇔←∈⊂⊆]/.test(wordsOf(c).trim()))).length > full.length / 2) return false;
+    const between = lines.filter((p) => p.stream === head[0].stream && p.box[1] > low && p.box[3] < high + 1);
+    const texts = full.flatMap(placed).filter((p) => p.px !== undefined);
+    const width = maxOf(texts.map((p) => p.px2 ?? p.px)) - minOf(texts.map((p) => p.px));
+    if (between.reduce((sum, p) => sum + p.box[2] - p.box[0], 0) > 0.6 * width) return true;
+    // without a line only a large one, whose cells are values and no parts of a calculation
+    const cells = full.flat().filter((c) => c.length).map((c) => wordsOf(c).replace(/\s/g, ''));
+    if (full.length > 7 && full.every((r) => r.length > 3) && cells.filter((c) => c.length < 7 && !/[=<>≤≥+]/.test(c)).length > 0.9 * cells.length) return true;
+    // or one of words, as long as a paragraph
+    return cells.join('').length > MOST_IN_ARRAY && cells.filter((c) => /\p{L}{4}/u.test(c) && !/[=<>≤≥+]/.test(c)).length > 0.7 * cells.length;
+  }
+  /** The rules of inference of a display, each by itself in the order of the page, with its name; null for other displays. */
+  rulesOf(node) {
+    const textOfPart = (x) => (typeof x === 'number' ? this.made(x) : x.seq ? this.under(x) : []).filter((p) => isText(p) && p.text);
+    const lists = (n) => [...(n.list ? [n.list] : []), ...(n.list ? [] : (n.seq || []).flatMap((x) => (x.seq ? lists(x) : [])))];
+    const isLine = (n) => lists(n).some((list) => /"t":"(?:frac|rule)"/.test(JSON.stringify(list)));
+    let around = this.onlyAlignment(node) || node;
+    for (let own; (own = around.seq.filter((x) => textOfPart(x).length)).length === 1 && own[0].seq && 'PMV'.includes(own[0].kind);) [around] = own;
+    // LuaTeX tells what is in the boxes of a rule before the rule itself, beside it: back into it
+    const whole = [];
+    if (around.kind !== 'A') for (const x of around.seq) {
+      const inner = x.kind === 'M' && isLine(x) ? [...JSON.stringify(x.list).matchAll(/"t":"\$"[^{}]*"n":(\d+)/g)].map((m) => +m[1]) : [];
+      const from = whole.findIndex((y) => y.kind === 'M' && inner.includes(y.from));
+      const own = from < 0 ? [] : whole.splice(from);
+      whole.push(own.length ? { ...x, seq: [...own, ...x.seq] } : x);
+    }
+    const parts = (around.kind === 'A' ? around.seq.filter((r) => r.kind === 'R').flatMap((r) => r.seq.filter((c) => c.kind === 'C')) : whole).filter((x) => textOfPart(x).length);
+    const rules = parts.filter((x) => x.seq && 'CM'.includes(x.kind) && isLine(x));
+    if (rules.length < 2 || rules.length < 0.4 * parts.length) return null;
+    if (!rules.flatMap(lists).flatMap((list) => standing(row(this.math.list(list)))).some(isRule)) return null;
+    // a name stands beside its rule or above it, wherever TeX has made it
+    const boxes = new Map(parts.map((x) => { const own = textOfPart(x).filter((p) => p.py !== undefined); return [x, own.length ? { stream: own[0].stream, x0: minOf(own.map((p) => p.px)), x1: maxOf(own.map((p) => p.px2 ?? p.px)), y0: minOf(own.map((p) => p.py)), y1: maxOf(own.map((p) => p.py)) } : null]; }));
+    const far = (x, y) => { const [a, b] = [boxes.get(x), boxes.get(y)]; return !a || !b || a.stream !== b.stream ? Infinity : Math.max(0, a.x0 - b.x1, b.x0 - a.x1) + Math.max(0, a.y0 - b.y1, b.y0 - a.y1); };
+    const named = new Map(rules.map((x) => [x, []]));
+    for (const x of parts) if (!named.has(x)) named.get(rules.reduce((a, b) => (far(x, b) < far(x, a) ? b : a))).push(x);
+    const kidsOf = (x) => (typeof x === 'number' ? this.loose(this.made(x)) : x.kind === 'M' ? this.formula(x) : this.parts(x));
+    return rules.map((x) => {
+      const inside = JSON.stringify(lists(x));
+      const isSaid = (y) => typeof y !== 'number' && y.kind === 'M' && new RegExp(`"t":"\\$"[^{}]*"n":${y.from}\\b`).test(inside);
+      const names = named.get(x).filter((y) => !isSaid(y)).flatMap(kidsOf);
+      const kids = kidsOf(x);
+      const own = kids.find((k) => k.role === 'Formula');
+      for (const k of kids) if (k.role === 'Formula') k.figure = node;
+      // a name that is part of the rule's own list was said with it
+      if (own) for (const y of named.get(x).filter(isSaid)) own.kids.push(leaf(this.under(y)));
+      const isAbove = named.get(x).every((y) => boxes.get(y)?.y0 > boxes.get(x)?.y1 - 1);
+      return block('P', isAbove ? [...names, ...kids] : [...kids, ...names], { isAfloat: true });
+    });
   }
   /** Whether a formula's pieces show something that is no letter. */
   shows(pieces) { return pieces.some(isImage) || isDrawn(pieces.filter((p) => p.kind === 'W'), pieces.find((p) => p.kind === 'G')?.size || 10); }
@@ -2204,14 +2480,20 @@ class Builder {
     this.math.crossed = 0;
     const end = this.event(node.to) || node.event;
     const tex = utf8(this.source.between(node.event, end));
-    const inArgument = end.file === node.event.file && end.line === node.event.line && end.column === node.event.column;
+    // \ForAll{$x \in new\_s}$ is closed behind the argument
+    const inArgument = end.file === node.event.file && end.line === node.event.line && (end.column === node.event.column || /^\s*\}\s*\$?$/.test(tex));
     // LuaTeX and XeTeX tell lines alone: of the last one, all is taken
     const toItsEnd = !end.column && end.line > node.event.line && end.file === node.event.file ? `${tex}\n${utf8(this.source.lines(end.file)[end.line] || '')}` : tex;
     this.math.typed = inArgument ? this.source.wordsInFormulas() : toItsEnd.replace(/\\[A-Za-z@]+/g, ' ').replace(/(?<=\(\s*mod)(?=[A-Z])/g, ' ').match(/[A-Za-z]{3,}|(?<=_\s*\{\s*)th(?=\s*\})/g) || []; // (modF_i), K_{th}
     // 186\ ms, but not 3ms
     if (/\d\s*(?:\\[ ,;:]|~)\s*ms(?![A-Za-z])/.test(toItsEnd)) this.math.typed.push('ms');
+    const energy = /\d\s*(?:\\[ ,;:]|~|\\text\s*\{\s*\})*\s*([kMGTm]?eV)(?![A-Za-z])/.exec(toItsEnd)?.[1];
+    if (energy) this.math.typed.push(energy);
     // DR_{all}, a name where the paper has it upright elsewhere
     this.math.typed = [...this.math.typed, ...(inArgument ? this.source.namesWithIndex() : [toItsEnd]).flatMap((x) => x.match(/(?<![A-Za-z\\])[A-Z]{2}(?=\s*[_^])/g) || []).filter((name) => this.source.isWord(name))];
+    // TP / (TP + FP), \rho_{DE}: names of two letters, where the paper shows that they are some
+    const given = this.source.namesGiven();
+    if (given.size) this.math.typed = [...this.math.typed, ...(inArgument ? [...given.keys()] : toItsEnd.replace(/\\[A-Za-z@]+/g, ' ').match(/(?<![A-Za-z])[A-Za-z]{2}(?![A-Za-z])/g) || []).filter((name) => name.length === 2 && given.has(name))];
     // of $\Normi$ TeX tells only what stands behind the command
     if (!inArgument) this.math.typed = [...this.math.typed, ...this.source.wordsInDefinitions()];
     // a stroke typed by mistake, for which the font has no sign, prints nothing; of a letter or a unit that is missing on the page the listener must know. Told only by a font that has signs here
@@ -2257,7 +2539,7 @@ class Builder {
       const signs = pieces.sort((a, b) => a.order - b.order);
       // $11,439$ in a Portuguese text: what follows the comma are decimals
       const typed = inArgument ? signs.filter(isText).map((p) => p.text).join('') : tex.trim();
-      const hasDecimals = /^\$?\d+,\d+\$?$/.test(typed) && (!inArgument || [...this.source.partsInFormulas()].includes(`$${typed}$`)) && !/^en/.test(tagOf(this.language) || 'en');
+      const hasDecimals = /^\$?\s*[-+]?\s*\d+,\d+\s*\$?$/.test(typed) && (!inArgument || [...this.source.partsInFormulas()].includes(`$${typed}$`)) && !/^en/.test(tagOf(this.language) || 'en');
       if (hasDecimals || [tree, ...(tree.kids || [])].some((k) => k.type === 'mn' && k.text.includes(','))) signs.filter(isText).forEach((p, i) => { if (i && !p.newline) p.space = false; });
       // the comma has a thin space behind it, which some readers take for a blank
       const digits = signs.filter(isText);
@@ -2286,9 +2568,9 @@ class Builder {
     const stop = !display && !drawn && /^[,.;]$/.test(tree?.kids?.at(-1)?.text || '') && tree.type === 'mrow' && !tree.fenced && tree.kids.length > 1 && tree.kids.at(-1).type === 'mo' ? pieces.findLast(isText) : null;
     const isApart = !!stop && stop.text === tree.kids.at(-1).text;
     if (isApart) tree = { ...tree, kids: tree.kids.slice(0, -1) };
+    // \reflectbox{$\vec{…}$}: the arrow runs to the left on the page
+    if (this.math.shown?.isTurned) (function turn(x) { if (!x || typeof x !== 'object') return; if (x.accent && /^[→⟶\u20d7⃗]$/.test(x.script?.text || '')) x.script.text = '←'; for (const y of [x.base, x.script, x.low, x.high, x.top, x.bottom, ...(x.kids || []), ...(x.rows || []).flat()]) turn(y); })(tree);
     clarify(interpret(tree));
-    if (this.wasIntegral) readBounds(tree);
-    this.wasIntegral = integrates(tree);
     readSpans(tree);
     if (!display) readRange(tree);
     if (!display && this.isPairOfAxes(tree, pieces)) for (const k of tree.kids) if (k.text === '−') k.said = 'dash';
@@ -2621,7 +2903,10 @@ class Builder {
     // a bar set before its letter: where one line is not above the letter behind it, none is taken for such a bar
     const before = inOrder.flatMap((p, i) => { const g = inOrder[i + 1]; return p.kind === 'R' && g?.kind === 'G' && g.stream === p.stream && g.px < p.box[2] && g.px2 > p.box[0] ? [{ p, isAbove: p.box[1] > g.py + 0.3 * g.size && p.box[1] < g.py + 1.5 * g.size }] : []; });
     const bars = before.every((x) => x.isAbove) ? before.map((x) => x.p) : [];
-    if (!seen.length) return { lines, rules: [], signs, bars };
+    // a glyph that ends to the left of where it begins is turned over
+    const arrows = pieces.filter((p) => p.kind === 'G' && /^[→⟶\u20d7]$/.test(p.text || '') && p.px !== undefined);
+    const isTurned = arrows.length > 0 && arrows.every((p) => p.px2 < p.px);
+    if (!seen.length) return { lines, rules: [], signs, bars, isTurned };
     let known = 0;
     let alone = 0;
     const visit = (x) => {
@@ -2633,7 +2918,7 @@ class Builder {
     visit(formulas);
     const rules = seen.slice(0, Math.max(0, seen.length - known));
     // one more than is seen is a strut, and nobody can say which
-    return { lines, rules: rules.length < alone ? [] : rules.map((p) => ({ piece: p, box: p.box, size })), signs, bars };
+    return { lines, rules: rules.length < alone ? [] : rules.map((p) => ({ piece: p, box: p.box, size })), signs, bars, isTurned };
   }
 
   /**
@@ -2806,7 +3091,8 @@ class Builder {
       if (cells.length) rows.push(cells);
     }
     if (!rows.length) return null;
-    return rows.length === 1 ? { type: 'mrow', kids: rows[0].filter(Boolean) } : { type: 'mtable', rows, lines: true };
+    // a &= b & c &= d: two equations with a gap between them
+    return rows.length === 1 ? { type: 'mrow', kids: rows[0].flatMap((x, i) => [...(startsFormula(rows[0], i) ? [{ type: 'mspace' }] : []), ...(x ? [x] : [])]) } : { type: 'mtable', rows, lines: true };
   }
 }
 
@@ -2914,8 +3200,11 @@ function isArgument(pieces, source) {
   return !!words && !/item$/.test(before) && isTextOf(words, letters(wordsOf(pieces)));
 }
 
-/** A line without what stands in the arguments of commands, which pdfTeX has read as one before it comes to a formula there; one may go on in the next line. */
-const outsideArguments = (line) => line.replace(/\\[A-Za-z]+\*?\s*(?:\[[^\]]*\]\s*)?(?:\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}\s*)*(?:\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*(?:\}|$))/g, ' ');
+/**
+ * A line without what stands in the arguments of commands, which pdfTeX has read as one before it comes to a formula there; one may go on in the next line.
+ * An argument that ends in a formula stays: pdfTeX sees that one before the brace.
+ */
+const outsideArguments = (line) => line.replace(/\\[A-Za-z]+\*?\s*(?:\[[^\]]*\]\s*)?(?:\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}\s*)*(?:\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*(?:\}|$))/g, (given) => (given.endsWith('$}') ? given : ' '));
 
 const ARGUMENT_OF_ITEM = /\\item\s*\[(?:[^[\]{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})+\]\s*$/;
 /** Whether all of `x` is made where \item is read, or its label behind it. */
@@ -2979,6 +3268,15 @@ function joinSquare(list) {
   if (!first || !second || Math.abs(first.x - second.x) > 0.1 * first.size || Math.abs(first.y - second.y) > 0.1 * first.size) return;
   const square = { type: 'mo', text: '□' };
   list.splice(-2, 2, element('Formula', [leaf([...piecesOf(a), ...piecesOf(b)])], { alt: speech(square), tree: square, mathml: mathml(square, false), tex: b.tex, typed: b.typed, display: false }));
+}
+
+/** The small A over the foot of the L in the name LaTeX, which aastex sets as a formula. */
+function joinLogo(list) {
+  const [before, a] = list.slice(-2);
+  if (a?.alt !== 'capital A' || !before?.pieces || a.tree?.type !== 'mi') return;
+  const [l, small] = [before.pieces.findLast(isText), piecesOf(a).find(isText)];
+  if (l?.text !== 'L' || !small || small.size > 0.9 * l.size || small.y - l.y < 0.1 * l.size || small.x - l.x > 0.55 * l.size || small.x < l.x) return;
+  list.splice(-1, 1, leaf(piecesOf(a)));
 }
 
 /** What enumitem sets between the items of a list in the line, "; and", comes with the call of the next one: it belongs to the one before. */

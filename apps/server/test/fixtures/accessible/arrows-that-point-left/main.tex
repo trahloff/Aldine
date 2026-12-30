@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage{amsmath,graphicx}
+% \cev, a \vec in a mirror, was told as \vec; "x left arrow" for \overleftarrow could be an assignment
+\newcommand{\cev}[1]{\reflectbox{$\vec{\reflectbox{$#1$}}$}}
+\begin{document}
+\section{Ways}
+The way there is $\vec{x}$ and the way back is $\cev{x}$. On day $t$ it is $\cev{W}_t$.
+From barn to field it is $\overrightarrow{BF}$, back it is $\overleftarrow{BF}$, both are $\overleftrightarrow{BF}$.
+Then $x \leftarrow y$.
+\end{document}

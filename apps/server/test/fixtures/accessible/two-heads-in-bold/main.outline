@@ -1,0 +1,16 @@
+P: Table 1 tells the four cases of the rain.
+Sect
+  Caption: Table 1: The four cases
+  Table
+    TR
+      TH: True positive
+      TH: False positive
+    TR
+      TD: rain came and was told
+      TD: no rain came and it was told
+    TR
+      TH: False negative
+      TH: True negative
+    TR
+      TD: rain came and was not told
+      TD: no rain came and none was told

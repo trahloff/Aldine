@@ -1,6 +1,6 @@
 H1: 1 Norms and compact sets
 P: For all η ∈ K and a ∈ K we have (1) q+ (︃ 1 N + ||η(t, x)||ℓ1 )︃ ≤ sup x (︁ 1 + ||η(t, x)||p ℓ1 )︁ . And ⃓ ⃓ E
-  Formula alt=bold eta in script capital K
+  Formula alt=bold eta in bold script capital K
   Formula alt=a in script capital K
   Formula alt=q sub plus open paren the fraction 1 over capital N end fraction plus double vertical bar eta open paren t comma x close paren double vertical bar sub ell sub 1 end sub close paren is less than or equal to the sup over x of open paren 1 plus double vertical bar eta open paren t comma x close paren double vertical bar sub ell sub 1 end sub to the p close paren. equation (1)
   Formula alt=capital E open bracket vertical bar capital S open paren n plus 1 close paren vertical bar given capital F sub n close bracket

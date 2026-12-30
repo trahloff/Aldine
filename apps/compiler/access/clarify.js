@@ -206,6 +206,8 @@ function clarify(tree) {
     if (x.type === 'mtable' && !x.lines && areLines(x.rows)) x.lines = true;
     const high = highOf(x);
     if (x.turned) x.said = turnedWord(x);
+    // \rlap{$\sqcap$}\sqcup: an open square, the one over the other
+    if (x.kids?.length === 2 && isSign(x.kids[0], '⊓') && isSign(x.kids[1], '⊔')) x.kids.splice(0, 2, { type: 'mo', text: '□' });
     if (SCRIPTED.test(x.type) && !isNothing(x.base)) nameRelation(x);
     // ≡_T is one of several relations
     if (/^msub(sup)?$/.test(x.type) && isSign(x.base, '≡≢') && !x.base.said) x.base.said = x.base.text === '≢' ? 'is not equivalent to' : 'is equivalent to';
@@ -221,6 +223,11 @@ function clarify(tree) {
       readNorm(x.kids, k);
       readName(k, x.kids[i + 1]);
     });
+    // ∫_{max_t}^∞, 1/max_t^{2s} and max_t ≔ max(t, 1): there is nothing to take the maximum of, it is a quantity called so
+    const lastOf = (y) => (y?.kids && y.type === 'mrow' ? lastOf(y.kids.findLast((k) => k.type !== 'mspace')) : y);
+    const isMaximum = (y) => /^msub(sup)?$/.test(y?.type) && y.base.type === 'mi' && /^(max|min|sup|inf)$/.test(y.base.text);
+    for (const y of x.type === 'mfrac' ? [x.top, x.bottom] : SCRIPTED.test(x.type) ? [lowOf(x), high] : []) if (isMaximum(lastOf(y))) lastOf(y).base.isQuantity = true;
+    (x.kids || []).forEach((k, i) => { if (isMaximum(k) && isSign(x.kids.slice(i + 1).find((y) => y.type !== 'mspace'), '≡≔')) k.base.isQuantity = true; });
     let isPartial = false;
     if (x.type === 'mfrac') each(x.bottom, (y) => { if (y.text === '∂') isPartial = true; });
     for (const y of partsOf(x)) visit(y, x.type === 'mfrac' ? isPartial : inDerivative);

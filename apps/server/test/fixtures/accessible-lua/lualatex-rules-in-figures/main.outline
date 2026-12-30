@@ -1,0 +1,22 @@
+H1: 1 Rules of the mill
+Sect
+  P: Name x : τ ∈ Γ Γ ⊢ x : τ
+    Formula alt=the rule x colon tau in capital gamma gives capital gamma proves x colon tau end rule
+  P: Unit hay ok
+    Formula alt=the rule without premise gives hay ok end rule
+  P: Fresh Γ ok x new Γ, x : τ ok
+    Formula alt=the rule x new, capital gamma ok gives capital gamma comma x colon tau ok end rule
+  Caption: Figure 1: Rules of names.
+Sect
+  P: e ⇓n v f e ⇓n+1 v (Step)
+    Formula alt=the rule e double down arrow superscript n v gives f e double down arrow superscript n plus 1 end superscript v end rule (Step)
+  P: hay dry (Dry)
+    Formula alt=the rule without premise gives hay dry end rule (Dry)
+  P: Γ ⊢Σ a : A Γ ⊢Σ (a, a) : A × A (Mix)
+    Formula alt=the rule capital gamma proves sub capital sigma a colon capital A gives capital gamma proves sub capital sigma open paren a comma a close paren colon capital A times capital A end rule (Mix)
+  P: hay dry bale dry (Bale)
+    Formula alt=the rule hay dry gives bale dry end rule (Bale)
+  Caption: Figure 2: Rules of hay.
+P: The share a b is no rule, nor is one here: p = a + b c a b c d
+  Formula alt=a over b
+  Formula alt=p equals the fraction a plus b over c end fraction, a over b c over d

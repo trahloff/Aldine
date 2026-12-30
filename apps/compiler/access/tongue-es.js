@@ -26,6 +26,12 @@ module.exports = {
   page: { contents: 'Índice', skip: 'Saltar al texto', notes: 'Notas', note: 'Nota', back: 'Volver al texto', cited: (i, n) => `Volver a la cita ${i} de ${n}`, formula: 'Fórmula', code: 'Código', table: 'Tabla', description: 'Descripción de la imagen', untitled: 'Sin título', field: 'Campo', linkTo: 'Enlace a', link: 'Enlace', here: 'destino en este documento' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'flecha', line: 'línea', from: 'de', and: 'y', dashed: 'discontinua', dotted: 'de puntos', hooked: 'con gancho', 'two-headed': 'de dos puntas', tailed: 'con cola', double: 'doble', 'two-way': 'en ambos sentidos', wavy: 'ondulada', 'maps-to': 'con barra' },
+  tellsBoldDigits: true,
+  /** What MathCAT has the name of another sign for, or none: tongue.js. */
+  misnamed: { letters: /[ℬℰℱℋℐℒℳℛℊℯℴℓ\u{1D49C}-\u{1D503}\u{1D6A8}-\u{1D6E1}\u{1D71C}-\u{1D755}ℍℙ\u{1D538}-\u{1D56B}\u{1D7D8}-\u{1D7E1}∇𝛁]/u, signs: /[∇⇔⟺↦⊤⨁⨂⪯⪰†‡★♯♭♮⌊⌋⌈⌉⟨⟩˙¨]/u, isOver: true, isLimit: true },
+  tends: 'tiende a',
+  saysTimes: true,
+  namesSlash: true,
   limits: { and: 'y', over: 'sobre', from: 'desde', to: 'hasta', as: 'cuando', goesTo: 'tiende a', above: 'encima de' },
   /** Behind how often a label stands there: (3 times). */
   times: 'veces',
@@ -76,6 +82,9 @@ is similar to|semejante a
 is similar or equal to|semejante o igual a
 is congruent to|congruente con
 is isomorphic to|isomorfo a
+is left adjoint to|adjunto a la izquierda de
+derives and is|demuestra y es
+derived from|demostrado por
 is proportional to|proporcional a
 is asymptotically equal to|asintóticamente igual a
 is asymptotically equivalent to|asintóticamente equivalente a
@@ -286,7 +295,7 @@ is strictly implied by|está implicado estrictamente por
 linear implication|implicación lineal
 complement|complemento
 to|hacia
-goes to|tiende a
+goes to|va a
 leads to|lleva a
 maps to|se aplica en
 maps from|es imagen de
@@ -578,6 +587,8 @@ below|debajo
 with|con
 with dot above|con punto encima
 with arrow above|con flecha encima
+with left arrow above|con una flecha hacia la izquierda encima
+with left right arrow above|con flecha hacia la izquierda y la derecha encima
 with diaeresis|con diéresis
 with acute accent|con acento agudo
 with grave accent|con acento grave
@@ -607,6 +618,8 @@ blank|vacío
 cases|casos
 case|caso
 end cases|fin casos
+per minute|por minuto
+end brace|fin llave
 a diagram of boxes|diagrama de casillas
 a diagram of|diagrama de
 end diagram|fin diagrama
@@ -663,6 +676,8 @@ white bar|barra blanca
 right turnstile|torniquete derecho
 left tack|tachuela izquierda
 barred turnstile|torniquete con barra
+Lie derivative|derivada de Lie
+pound sign|signo de libra
 double down tack|doble tachuela hacia abajo
 left double tack|doble tachuela izquierda
 double vertical bar double right turnstile|doble barra vertical con doble torniquete derecho
@@ -670,6 +685,7 @@ triple vertical bar right turnstile|triple barra vertical con torniquete derecho
 negated double vertical bar double right turnstile|doble barra vertical con doble torniquete derecho negado
 intercal|intercal
 dot dot dot|puntos suspensivos
+dot dot|punto punto
 vertical dots|puntos verticales
 diagonal dots|puntos en diagonal
 rising diagonal dots|puntos en diagonal ascendente
@@ -694,6 +710,7 @@ dollars|dólares
 euro|euro
 yen|yen
 triangle|triángulo
+small|pequeña
 small triangle|triángulo pequeño
 left triangle|triángulo hacia la izquierda
 right triangle|triángulo hacia la derecha
@@ -938,6 +955,7 @@ boxed text|texto enmarcado
 much-less-than sign|signo mucho menor
 much-greater-than sign|signo mucho mayor
 back to|volver a
+all bold|todo en negrita
 the same author|mismo autor
 reference|referencia
 references|referencias

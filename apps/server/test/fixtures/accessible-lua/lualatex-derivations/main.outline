@@ -1,0 +1,32 @@
+H1: 1 Rules
+Sect
+  P: Γ ⊢ A Γ ⊢ B ∧I Γ ⊢ A ∧ B
+    Formula alt=the rule capital gamma proves capital A, capital gamma proves capital B gives capital gamma proves capital A and capital B end rule, and capital I
+  P: A A ∨ B (ax) A ⊢ A
+    Formula alt=the rule capital A gives capital A or capital B end rule
+    Formula alt=the rule without premise gives capital A turnstile capital A end rule, (ax)
+  Caption: Figure 1: With bussproofs.
+Sect
+  Table
+    TR
+      TH: ∧I A ∧ B A B
+        Formula alt=the rule capital A, capital B gives capital A and capital B end rule and capital I
+      TD: A A ∧ B
+        Formula alt=the rule capital A and capital B gives capital A end rule
+    TR
+      TH: A B C (cut)
+        Formula alt=the rule capital A, capital B gives capital C end rule
+      TD: Weak Γ ⊢ A Γ, B ⊢ A
+        Formula alt=the rule capital gamma proves capital A gives capital gamma comma capital B proves capital A end rule, Weak
+  Caption: Figure 2: In a table.
+Sect
+  Figure alt=Figure 3: drawing with 2 labels: the rule capital gamma proves capital A gives capital gamma proves capital A or capital B end rule, the rule capital A, capital B gives capital C end rule; no description by the author yet
+  Caption: Figure 3: In a drawing.
+Sect
+  P: e1 ⇓ v1 e2 ⇓ v2 e1 + e2 ⇓ v hay is dry hay is sold (Sell)
+    Formula alt=e sub 1 double down arrow v sub 1
+    Formula alt=e sub 2 double down arrow v sub 2
+    Formula alt=e sub 1 plus e sub 2 double down arrow v
+  Caption: Figure 4: Made of tables.
+P: A B C D E F
+  Formula alt=the rule the rule capital A, capital B gives capital C end rule, the rule capital D gives capital E end rule gives capital F end rule

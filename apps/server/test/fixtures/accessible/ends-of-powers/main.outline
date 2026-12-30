@@ -1,0 +1,34 @@
+H1: Ends of powers, signs in cells
+P: Anna Miller
+P: May 2030
+H2: Powers
+P: The mill grinds at most 2−i(r − 1) sacks in step i, and 2n(r + 1) in all, or 32(r + 1). In each step the numbe
+  Formula alt=2 to the power minus i end power open paren r minus 1 close paren
+  Formula alt=i
+  Formula alt=2 to the power n end power open paren r plus 1 close paren
+  Formula alt=3 squared open paren r plus 1 close paren
+Sect
+  Table
+    TR
+      TH: Row
+      TH: A
+      TH: B
+      TH: C
+    TR
+      TH: 1
+      TD: √ 2
+        Formula alt=the square root of 2
+      TD: - √ 2
+        Formula alt=minus the square root of 2
+      TD: − √ 2
+        Formula alt=minus the square root of 2
+    TR
+      TH: 2
+      TD: -1
+      TD: –
+      TD: -1 3
+        Formula alt=minus 1 over 3
+  Caption: Table 1: Values of three mills.
+H2: More about the mill
+H2: Thanks to all
+P: The mill is thanked by all who eat its bread.

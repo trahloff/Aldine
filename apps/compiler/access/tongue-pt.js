@@ -26,6 +26,12 @@ module.exports = {
   page: { contents: 'Conteúdo', skip: 'Ir para o texto', notes: 'Notas', note: 'Nota', back: 'Voltar ao texto', cited: (i, n) => `Voltar à citação ${i} de ${n}`, formula: 'Fórmula', code: 'Código', table: 'Tabela', description: 'Descrição da imagem', untitled: 'Sem título', field: 'Campo', linkTo: 'Ligação para', link: 'Ligação', here: 'destino neste documento' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'seta', line: 'linha', from: 'de', and: 'e', dashed: 'tracejada', dotted: 'pontilhada', hooked: 'com gancho', 'two-headed': 'de duas pontas', tailed: 'com cauda', double: 'dupla', 'two-way': 'nos dois sentidos', wavy: 'ondulada', 'maps-to': 'com barra' },
+  /** What MathCAT has the name of another sign for, or none: tongue.js. */
+  misnamed: { letters: /[ℑ]/u, signs: /[⨁⨂¨]/u, isOver: false },
+  tends: 'tende a',
+  saysTimes: true,
+  namesSlash: true,
+  dropsBrackets: true,
   limits: { and: 'e', over: 'sobre', from: 'de', to: 'até', as: 'quando', goesTo: 'tende a', above: 'acima de' },
   /** Behind how often a label stands there: (3 times). */
   times: 'vezes',
@@ -76,6 +82,9 @@ is similar to|semelhante a
 is similar or equal to|semelhante ou igual a
 is congruent to|congruente a
 is isomorphic to|isomorfo a
+is left adjoint to|adjunto à esquerda de
+derives and is|prova e é
+derived from|provado por
 is proportional to|proporcional a
 is asymptotically equal to|assintoticamente igual a
 is asymptotically equivalent to|assintoticamente equivalente a
@@ -286,7 +295,7 @@ is strictly implied by|implicado estritamente por
 linear implication|implicação linear
 complement|complemento
 to|para
-goes to|tende a
+goes to|vai para
 leads to|leva a
 maps to|é levado em
 maps from|é imagem de
@@ -578,6 +587,8 @@ below|abaixo
 with|com
 with dot above|com ponto acima
 with arrow above|com seta acima
+with left arrow above|com uma seta para a esquerda acima
+with left right arrow above|com seta para a esquerda e a direita acima
 with diaeresis|com trema
 with acute accent|com acento agudo
 with grave accent|com acento grave
@@ -607,6 +618,8 @@ blank|vazio
 cases|casos
 case|caso
 end cases|fim casos
+per minute|por minuto
+end brace|fim chave
 a diagram of boxes|diagrama de caixas
 a diagram of|diagrama de
 end diagram|fim diagrama
@@ -663,6 +676,8 @@ white bar|barra branca
 right turnstile|catraca à direita
 left tack|tachinha à esquerda
 barred turnstile|catraca com barra
+Lie derivative|derivada de Lie
+pound sign|sinal de libra
 double down tack|tachinha dupla para baixo
 left double tack|tachinha dupla à esquerda
 double vertical bar double right turnstile|barra vertical dupla com catraca dupla à direita
@@ -670,6 +685,7 @@ triple vertical bar right turnstile|barra vertical tripla com catraca à direita
 negated double vertical bar double right turnstile|barra vertical dupla com catraca dupla à direita negada
 intercal|intercal
 dot dot dot|reticências
+dot dot|ponto ponto
 vertical dots|pontos verticais
 diagonal dots|pontos em diagonal
 rising diagonal dots|pontos em diagonal ascendente
@@ -694,6 +710,7 @@ dollars|dólares
 euro|euro
 yen|iene
 triangle|triângulo
+small|pequeno
 small triangle|triângulo pequeno
 left triangle|triângulo para a esquerda
 right triangle|triângulo para a direita
@@ -938,6 +955,7 @@ boxed text|texto emoldurado
 much-less-than sign|sinal de muito menor
 much-greater-than sign|sinal de muito maior
 back to|voltar a
+all bold|tudo em negrito
 the same author|mesmo autor
 reference|referência
 references|referências

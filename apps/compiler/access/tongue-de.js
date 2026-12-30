@@ -30,6 +30,10 @@ module.exports = {
   page: { contents: 'Inhalt', skip: 'Zum Text springen', notes: 'Anmerkungen', note: 'Anmerkung', back: 'Zurück zum Text', cited: (i, n) => `Zurück zur Zitatstelle ${i} von ${n}`, formula: 'Formel', code: 'Code', table: 'Tabelle', description: 'Beschreibung des Bildes', untitled: 'Ohne Titel', field: 'Feld', linkTo: 'Link zu', link: 'Link', here: 'Ziel in diesem Dokument' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'Pfeil', line: 'Linie', from: 'von', and: 'und', dashed: 'gestrichelt', dotted: 'gepunktet', hooked: 'mit Haken', 'two-headed': 'mit zwei Spitzen', tailed: 'mit Schaft', double: 'doppelt', 'two-way': 'in beide Richtungen', wavy: 'gewellt', 'maps-to': 'mit Querstrich' },
+  /** What MathCAT has the name of another sign for, or none: tongue.js. */
+  misnamed: { letters: /[ℬℰℱℋℐℒℳℛℊℯℴℓ\u{1D49C}-\u{1D503}\u{1D400}-\u{1D433}\u{1D468}-\u{1D49B}\u{1D6A8}-\u{1D6E1}\u{1D71C}-\u{1D755}ℍℙ\u{1D538}-\u{1D56B}\u{1D7D8}-\u{1D7E1}]/u, signs: /[⊤⨁⨂⪯⪰↦⟨⟩¨]/u, isOver: true },
+  tends: 'geht gegen',
+  saysTimes: true,
   limits: { and: 'und', over: 'über', from: 'von', to: 'bis', as: 'für', goesTo: 'gegen', above: 'oberhalb von' },
   /** Behind how often a label stands there: (3 times). */
   times: 'mal',
@@ -82,6 +86,9 @@ is similar to|ähnlich zu
 is similar or equal to|ähnlich oder gleich
 is congruent to|kongruent zu
 is isomorphic to|isomorph zu
+is left adjoint to|linksadjungiert zu
+derives and is|leitet ab und ist
+derived from|abgeleitet aus
 is proportional to|proportional zu
 is asymptotically equal to|asymptotisch gleich
 is asymptotically equivalent to|asymptotisch äquivalent zu
@@ -292,7 +299,7 @@ is strictly implied by|wird strikt impliziert von
 linear implication|lineare Implikation
 complement|Komplement
 to|nach
-goes to|geht gegen
+goes to|geht zu
 leads to|führt zu
 maps to|wird abgebildet auf
 maps from|ist Bild von
@@ -584,6 +591,8 @@ below|darunter
 with|mit
 with dot above|mit Punkt darüber
 with arrow above|mit Pfeil darüber
+with left arrow above|mit Pfeil nach links darüber
+with left right arrow above|mit Pfeil nach links und rechts darüber
 with diaeresis|mit Trema
 with acute accent|mit Akut
 with grave accent|mit Gravis
@@ -613,6 +622,8 @@ blank|leer
 cases|Fälle
 case|Fall
 end cases|Ende Fälle
+per minute|pro Minute
+end brace|Ende Klammer
 a diagram of boxes|Diagramm aus Kästchen
 a diagram of|Diagramm mit
 end diagram|Ende Diagramm
@@ -669,6 +680,8 @@ white bar|weißer Balken
 right turnstile|Turnstile nach rechts
 left tack|Reißnagel nach links
 barred turnstile|gestrichenes Turnstile
+Lie derivative|Lie-Ableitung
+pound sign|Pfundzeichen
 double down tack|doppelter Reißnagel nach unten
 left double tack|doppelter Reißnagel nach links
 double vertical bar double right turnstile|doppelter senkrechter Strich mit doppeltem Turnstile
@@ -676,6 +689,7 @@ triple vertical bar right turnstile|dreifacher senkrechter Strich mit Turnstile
 negated double vertical bar double right turnstile|verneinter doppelter senkrechter Strich mit doppeltem Turnstile
 intercal|Intercal
 dot dot dot|Punkt Punkt Punkt
+dot dot|Punkt Punkt
 vertical dots|senkrechte Punkte
 diagonal dots|diagonale Punkte
 rising diagonal dots|ansteigende diagonale Punkte
@@ -700,6 +714,7 @@ dollars|Dollar
 euro|Euro
 yen|Yen
 triangle|Dreieck
+small|klein
 small triangle|kleines Dreieck
 left triangle|Dreieck nach links
 right triangle|Dreieck nach rechts
@@ -944,6 +959,7 @@ boxed text|eingerahmter Text
 much-less-than sign|Zeichen für viel kleiner
 much-greater-than sign|Zeichen für viel größer
 back to|zurück zu
+all bold|alles fett
 the same author|dieselbe Person
 reference|Quelle
 references|Quellen

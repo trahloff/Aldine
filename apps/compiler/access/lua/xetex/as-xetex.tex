@@ -72,13 +72,14 @@
 \let\XeTeXdefaultencoding\XeTeXinputencoding
 \newcount\a@number\newtoks\a@tokens
 \protected\def\XeTeXcharclass{\afterassignment\a@class\a@number=}
-\def\a@class{\a@number=}
+\def\a@class{\a@number}
 \protected\def\XeTeXinterchartoks{\afterassignment\a@between\a@number=}
-\def\a@between{\afterassignment\a@betweentokens\a@number=}
+\def\a@between{\afterassignment\a@betweentokens\a@number}
 \def\a@betweentokens{\a@tokens}
-\newcount\a@classes\a@classes=4
+% under the name that LaTeX gives it: ucharclasses counts to it
+\newcount\xe@alloc@intercharclass\xe@alloc@intercharclass=4
 \chardef\e@alloc@intercharclass@top=4095
-\def\newXeTeXintercharclass#1{\global\advance\a@classes\@ne\global\chardef#1=\a@classes}
+\def\newXeTeXintercharclass#1{\global\advance\xe@alloc@intercharclass\@ne\global\chardef#1=\xe@alloc@intercharclass}
 
 % \bm draws a letter that has no bold font three times, but not where the engine
 % gives the number of a letter as LuaTeX does

@@ -1,0 +1,31 @@
+\documentclass{amsart}
+\usepackage[T1]{fontenc}
+\usepackage[english,french]{babel}
+\usepackage[hidelinks]{hyperref}
+% A French paper with its translation behind it: the formulas are told in the
+% language of the passage, also beside a link and alone in the cell of a table;
+% what amsart sets in English is marked so
+\begin{document}
+\title{Combien de foins dans la grange}
+\author{Anne Avoine}
+\subjclass[2020]{05A10, 11C99}
+\keywords{hay, barns and the choice of carts}
+\maketitle
+\begin{center}
+\textit{\large How much hay and (or) straw: a historical and\\ epistemological approach}
+\end{center}
+\section{Le foin}\label{f}
+On choisit $k$ des $n$ charrettes de ${n \choose k}$ fa\c{c}ons, et ${n-i \choose k+1}$ si la pluie revient, avec $x\in\{0,1\}$ et un poids de $1.57$ tonnes, comme on le montre dans la section~\ref{f} pour les granges de la vall\'ee. Le produit de deux granges est la forme $(s,<..>)$, la connexion $\nabla$ donne $\nabla s=0$, et la perte va de $10^{-2}-10$. L'ordre des granges est tel que $a\leq b\rightarrow c\leq a$.
+
+\selectlanguage{english}
+\section{The hay}
+The \emph{\foreignlanguage{french}{foin de la grange}} is dry. We choose the carts in ${n \choose k}$ ways, as is told in section~\ref{f} for the barns of the valley, and we set $u_1=0$ where the rain comes back before the hay is dry.
+
+\begin{tabular}{|c|c|c|}
+\hline
+$I$ & $\{2,3\}$ & $\{0,1,2\}$ \\ \hline
+$u_I$ & 10 & 75 \\ \hline
+$v_I$ & 14 & 42 \\ \hline
+\end{tabular}
+
+\end{document}

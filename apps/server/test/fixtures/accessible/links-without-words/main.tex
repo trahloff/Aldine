@@ -1,0 +1,39 @@
+\documentclass{article}
+\usepackage{longtable,fancyhdr,lastpage,hyperref}
+\hypersetup{pdflang=en-US}
+\title{Links that nobody hears words of}
+\author{Anna Miller}
+\date{May 2030}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Mills}
+\rhead{\hyperlink{places}{Back to the places}}
+\cfoot{Page \thepage\ of \pageref{LastPage}}
+\setcounter{tocdepth}{1}
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+\tableofcontents
+
+\section{The mills}
+\label{sec:mills}
+\hypertarget{places}{}
+The mills by the river are in Table~\ref{tab:mills}, and Section~\ref{sec:wheels} tells of their wheels.
+
+\begin{longtable}{lr}
+\caption{Mills and their sacks.}\label{tab:mills}\\
+Mill & Sacks\\ \hline
+\endfirsthead
+\multicolumn{2}{l}{Table~\ref{tab:mills}, continued}\\
+Mill & Sacks\\ \hline
+\endhead
+Upper mill & 11\\
+Lower mill & 12\\ \pagebreak
+Old mill & 13\\
+New mill & 14\\
+\end{longtable}
+
+\section{The wheels of Section~\ref{sec:mills}}
+\label{sec:wheels}
+Each wheel has twelve spokes.
+\end{document}

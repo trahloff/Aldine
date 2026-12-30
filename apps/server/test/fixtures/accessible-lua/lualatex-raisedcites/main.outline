@@ -6,11 +6,15 @@ P: Dry carts weigh 5 kg 1, and the wet ones are at x2 in the yard.
 P: A cart holds 30 kg 1;2 of hay.
 P: It is 3 m2 large.
   Formula alt=superscript 2
+P: The force of the wind is told by others 2, E = mc2.
+  Span lang=en-US alt=reference 2
+  Formula alt=capital E equals m c squared.
 Sect
   Table
     TR
       TH: Dry
       TD: 45 kg1
+        Formula alt=superscript 1
     TR
       TH: Wet
       TD: 50 kg1

@@ -17,9 +17,9 @@ P: The mill is (︁)︁(︁)︁ H = B C⊤ B C⊤⊤ , which is no BC⊤, nor (B
   Formula alt=open bracket capital A, capital B close bracket
 H2: 3 Stars
 P: The turned mill is A∗ and (AB)∗. The best one is W⋆ = minW ∥WC − X∥, so X = W⋆C and a∗ i, b⋆ i.
-  Formula alt=capital A asterisk
-  Formula alt=open paren capital A capital B close paren asterisk
+  Formula alt=capital A superscript asterisk
+  Formula alt=open paren capital A capital B close paren superscript asterisk
   Formula alt=capital W star equals the min over capital W of double vertical bar capital W capital C minus capital X double vertical bar
   Formula alt=capital X equals capital W star capital C
-  Formula alt=a asterisk sub i
+  Formula alt=a superscript asterisk sub i
   Formula alt=b star sub i

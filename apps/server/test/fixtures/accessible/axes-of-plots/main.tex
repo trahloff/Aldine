@@ -43,4 +43,9 @@ The plots have axes with names, and some have none.
 \end{tikzpicture}
 \caption{An axis without a name.}
 \end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{axis}[width=6cm,title={Pumpkin},xlabel={Turnip},ylabel={Weeks}] \addplot[blue] coordinates {(1,2) (2,4)}; \end{axis}\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}[width=6cm,ybar,ylabel={Crates},symbolic x coords={Pumpkin,Turnip,Leek},xtick=data,enlarge x limits=.3] \addplot coordinates {(Pumpkin,2) (Turnip,4) (Leek,3)}; \end{axis}\end{tikzpicture}
+\caption{What is the title of one plot is a bar of the other.}
+\end{figure}
 \end{document}

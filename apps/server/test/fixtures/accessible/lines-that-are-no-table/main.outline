@@ -26,9 +26,9 @@ P: Vectors and matrices are denoted by x and X, scalars by x; wk and Q are two. 
   Formula alt=bold v sub TBS
   Formula alt=bold capital A bold capital B
   Formula alt=u star sub k
-  Formula alt=u asterisk sub k
+  Formula alt=u superscript asterisk sub k
   Formula alt=w star
-  Formula alt=h asterisk
+  Formula alt=h superscript asterisk
   Formula alt=double vertical bar capital D open paren capital E sub x open paren x close paren close paren minus capital T open paren s close paren double vertical bar is less than or equal to; capital L double vertical bar capital E sub x open paren x close paren minus capital T open paren s close paren double vertical bar plus epsilon sub capital T, equation (1)
   Formula alt=psi equals min open brace a plus b comma, c close brace plus the sum over i of x sub i
 Sect

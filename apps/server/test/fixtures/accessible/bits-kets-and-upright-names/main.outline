@@ -2,8 +2,8 @@ H1: 1 Mills
 P: The bits are vi = ui ⊕ g1ui−1 ⊕ · · · ⊕ gm−1ui−m+1 ⊕ ui−m and x ⊕ · · · ⊕ y, the vector spaces V1 ⊕ · · · ⊕ Vn
   Formula alt=v sub i equals u sub i circled plus g sub 1 u sub i minus 1 end sub circled plus dot dot dot circled plus g sub m minus 1 end sub u sub i minus m plus 1 end sub circled plus u sub i minus m end sub
   Formula alt=x circled plus dot dot dot circled plus y
-  Formula alt=capital V sub 1 direct sum dot dot dot direct sum capital V sub n
-  Formula alt=the direct sum over i of capital V sub i
+  Formula alt=capital V sub 1 circled plus dot dot dot circled plus capital V sub n
+  Formula alt=the circled plus over i of capital V sub i
 P: The wheel moves by a|1⟩⟨2| + b|2⟩⟨3| − c|3⟩⟨4|, with ⟨ψ|A + B|ϕ⟩, ⟨ψ| − ∆|ψ⟩ and |1⟩⟨1| − |2⟩⟨2|.
   Formula alt=a ket 1 bra 2 plus b ket 2 bra 3 minus c ket 3 bra 4
   Formula alt=open angle bracket psi vertical bar capital A plus capital B vertical bar phi close angle bracket

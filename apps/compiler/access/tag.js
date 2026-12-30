@@ -24,7 +24,7 @@ const { Typed } = require('./titles.js');
 const { StructureWriter } = require('./structure.js');
 const { describe } = require('./metadata.js');
 const { nameCitations } = require('./citations.js');
-const { mathml } = require('./mathml.js');
+const { asConnection, mathml } = require('./mathml.js');
 const { speech } = require('./speech.js');
 const { tellInTongues, pageWords } = require('./tongue.js');
 const { areNear, languageByLetters, languageOf, languageName, tagOf, languageByWords, isEnglish, outweighs } = require('./languages.js');
@@ -32,6 +32,9 @@ const { Passages, markLanguages, markTitles } = require('./passages.js');
 const { wordsOfForm } = require('./included.js');
 const { mathChar } = require('./mathchars.js');
 const { isText, isImage, piecesOf, firstText, wordsOf, textOf, each, isInline } = require('./elements.js');
+
+/** What ∇ is in a paper on geometry, in the languages told. */
+const CONNECTION = ['covariant deriv', 'dérivée covariante', 'kovariante ableitung', 'derivada covariante', 'derivata covariante', 'affine connection', 'the connection', 'connexion', 'zusammenhang auf', 'conexión', 'conexão', 'connessione'];
 
 /** Signs that fonts lack, [{ name, what, times }], as one sentence: { text, isOne, times }, `times` as words for its end. */
 function lackedBy(list) {
@@ -205,6 +208,7 @@ function tag(given) {
   new Typed(source).tell(formulas);
   // all rules and checks have read what is told in English
   if (given.told !== 'en') tellInTongues(doc, language.tag, { speech, mathml }, given.onMissing);
+  if (CONNECTION.some((word) => source.hasWords(word))) for (const x of formulas) if (x.mathml) x.mathml = asConnection(x.mathml);
   const structure = new StructureWriter(pdf, placed.pages, given.told === 'en' ? undefined : pageWords(language.tag));
   structure.document(doc, links);
   if (language.from === 'default' && builder.language) notes.push({ kind: 'language', text: `The language "${builder.language.slice(0, 40)}" is not known here, so the PDF says English` });
@@ -238,7 +242,7 @@ function tag(given) {
   const [shown] = empty.values();
   if (shown) {
     const { text, times } = lackedBy([...empty.values()].map((e) => ({ ...e, name: baseName(e.p.pdfFont.dict), what: e.p.text && e.p.text !== '\ufffd' ? `"${e.p.text.slice(0, 20)}"` : 'one of the characters' })));
-    notes.push({ kind: 'glyph', text: `${text}, so the page shows an empty box or nothing${times}`, event: shown.p, page: shown.page });
+    notes.push({ kind: 'glyph', text: `${text}, so the page shows an empty box or nothing${times}`, event: source.typedNear(shown.p.text, shown.p), page: shown.page });
   }
 
   // Characters a font has no glyph for. LuaTeX's record names them; pdfTeX tells only its log, given.missing, and
@@ -261,7 +265,7 @@ function tag(given) {
     const raw = record.engine === 'pdftex' && source.rawInput();
     const cause = isOld ? '. XeLaTeX and LuaLaTeX need package fontspec for the letters of other languages, not \\usepackage[T1]{…}'
       : raw ? `. LaTeX does not read this source as UTF-8, because of \\UseRawInputEncoding in ${raw}. Take that out` : '';
-    notes.push({ kind: 'glyph', text: `${text}, so ${isOne ? 'it is' : 'they are'} missing from the page${times}${beside}${cause}`, event: gone.event || at });
+    notes.push({ kind: 'glyph', text: `${text}, so ${isOne ? 'it is' : 'they are'} missing from the page${times}${beside}${cause}`, event: source.typedNear(gone.raw, gone.event) || at });
   }
 
   const pageOfPiece = (p) => placed.pages.indexOf(p.stream.page) + 1;

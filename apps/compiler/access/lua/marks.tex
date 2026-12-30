@@ -184,8 +184,12 @@
 
 % \tikz and its like draw without an environment, also in a box kept before the document begins
 \def\a@drawn{\@ifundefined{pgfpicture}{}{\let\a@pgfpicture\pgfpicture\let\a@endpgfpicture\endpgfpicture
-  \def\pgfpicture{\a@et{V}{pgfpicture}\a@pgfpicture}\def\endpgfpicture{\a@endpgfpicture\a@e{v}}}}
+  \def\pgfpicture{\a@et{V}{pgfpicture}\a@pgfpicture}\def\endpgfpicture{\a@endpgfpicture\a@e{v}}}%
+  % what its literals paint, which the engine does not tell of a finished page
+  \@ifundefined{pgfsys@invoke}{}{\let\a@pgfinvoke\pgfsys@invoke\def\pgfsys@invoke##1{\a@pgfinvoke{##1}\a@paints{##1}}}%
+  \@ifundefined{pgfsys@color@unstacked}{}{\let\a@pgfunstacked\pgfsys@color@unstacked\def\pgfsys@color@unstacked##1{\a@pgfunstacked{##1}\a@paints{}}}}
 \AddToHook{package/pgfcore/after}[aldine]{\a@drawn}
+\AddToHook{package/pict2e/after}[aldine]{\@ifundefined{pIIe@code}{}{\let\a@pIIecode\pIIe@code\def\pIIe@code#1{\a@pIIecode{#1}\a@paints{#1}}}}
 
 % tables: the engine tells where cells and rows end (marks.lua); what it cannot
 % tell is which rules and which columns belong together

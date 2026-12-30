@@ -1,0 +1,30 @@
+\documentclass{article}
+\usepackage{amsthm,amssymb}
+% The list ended behind the first minipage, and the items of the second were paragraphs of its last item
+\begin{document}
+\section{Chores}
+The chores of the day are these:
+\begin{enumerate}
+\begin{minipage}{0.45\linewidth}
+\item Feed the goats.
+\item Turn the hay.
+\item Mend the gate.
+\end{minipage}\hfill
+\begin{minipage}{0.45\linewidth}
+\item Sweep the barn.
+\item Count the bales.
+\item Lock the shed.
+\end{minipage}
+\end{enumerate}
+Then comes the evening.
+\begin{itemize}
+\item[] \begin{minipage}[t]{0.45\linewidth}
+\item One goat.
+\item Two goats.
+\end{minipage}
+\begin{minipage}[t]{0.45\linewidth}
+\item Three goats.
+\item Four goats.
+\end{minipage}
+\end{itemize}
+\end{document}

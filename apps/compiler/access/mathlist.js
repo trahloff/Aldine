@@ -13,8 +13,8 @@
  *   { type: 'menclose', notation, base, to? }              crossed out; `to`: the value it becomes
  *   { type: 'mtable', rows: [[cell or null]], lines? }   lines: rows of one display, no table
  */
-const { circled, CIRCLE, inAlphabet, mathChar, accentOf, unicodeChar, accentedLetter, faceOf, hasKnownFace, STROKES } = require('./mathchars.js');
-const { isJoint, wordOf } = require('./speech.js');
+const { circled, CIRCLE, inAlphabet, mathChar, accentOf, unicodeChar, accentedLetter, faceOf, hasKnownFace, STROKES, BOLD_ELL, plainLetter } = require('./mathchars.js');
+const { isJoint, microOf, wordOf } = require('./speech.js');
 const { replace } = require('./lists.js');
 const { ELEMENTS } = require('./meaning.js');
 
@@ -57,9 +57,13 @@ const BETWEEN_WORDS = 200000;
 /** Several blanks in a row as wide as a quad. */
 const QUAD = 640000;
 /** Words of two letters that are the bold keywords of a language, no two vectors: \mathbf{in}. */
+/** What is done to the one thing behind it: a letter before it is no part of its name. */
+const FUNCTIONS_OF_ONE = /^(?:diag|tr|det|vec|span|rank|sgn|sign|softmax|sigmoid|relu|exp|log|ln|sin|cos|tan|sinh|cosh|tanh|arg|max|min|sup|inf|lim|dim|deg|ker|im|if|in|is|of|or|and|for|with|on|to|as|so)$/;
 const KEYWORDS = /^(if|in|do|of|or|fn|fi|[Ii]d|to|as|is|op|ok)$/;
 /** Names of two letters, a word that a paper with them has, and whether they stand before brackets. */
 const SHORT_NAMES = [['Pr', ['probability', 'probabilities'], true], ['tr', ['trace', 'traces'], true], ['Tr', ['trace', 'traces'], true], ['Re', ['reynolds'], false], ['Pr', ['prandtl'], false], ['Ra', ['rayleigh'], false], ['Nu', ['nusselt'], false], ['Ma', ['mach'], false], ['We', ['weber'], false], ['Pe', ['peclet', 'péclet'], false]];
+/** Bold fonts of script and fraktur letters. */
+const BOLD_LETTERS = /^(?:eufb|eusb|cmbsy|lmbsy|boondox-\w-b|.*(?:cal|frak|scr)-?b(?:old)?\d*$)/i;
 /** The fonts of newtxmath and newpxmath that have \mathfrak among other letters. */
 const FRAKTUR = /^(ntx|zpl)b?mia/i;
 /** What only moves the things around it. */
@@ -569,6 +573,14 @@ function lapped(list) {
 /** Whether a rule by itself stands for a sign between two letters. */
 const drawsSign = (x) => /^(bin|rel)$/.test(x?.t) && x.n?.m?.length === 1 && x.n.m[0].t === 'rule';
 const rulesIn = (list) => list.reduce((n, x) => n + (x.t === 'rule' ? 1 : x.l ? rulesIn(x.l) : 0), 0);
+/** Whether a box has a frame around one thing: two lines above and below it, and in them a box with two lines beside it, as ytableau and \fbox set them. The lines of fractions, roots, bars and words underlined are none, however many a cell has. */
+const isFramed = (x) => {
+  const drawn = (x.l || []).filter((y) => !SPACING.has(y.t));
+  const boxes = drawn.filter((y) => y.l);
+  const edges = (y) => (y.l || []).filter((z) => z.t === 'rule').length;
+  if (edges(x) === 2) return boxes.length === 1 && boxes[0].t !== x.t && edges(boxes[0]) === 2;
+  return !edges(x) && drawn.length === 1 && boxes.length === 1 && isFramed(boxes[0]);
+};
 /** An empty box with a frame, one place of a Young diagram. */
 const place = () => ({ type: 'mo', text: '□' });
 
@@ -579,6 +591,16 @@ function placesIn(list) {
   if (!inside || inside.length < 3 || inside.length % 2 === 0) return 0;
   return inside.every((x, i) => (i % 2 ? x.t === 'hb' && x.l.every((y) => SPACING.has(y.t)) : x.t === 'rule')) ? (inside.length - 1) / 2 : 0;
 }
+
+/** What stands in the squares of one row, set side by side in the same way with lines all around (\young): their boxes, for two squares or more; else null. No row of an array, whose cells have glue of their own (12, \tabskip). */
+function squaresIn(list) {
+  const drawn = list.filter((x) => !SPACING.has(x.t));
+  if (drawn.length !== 3 || drawn[0].t !== 'rule' || drawn[2].t !== 'rule' || drawn[1].t !== 'hb' || drawn[1].l.some((x) => x.s === 12)) return null;
+  const inside = drawn[1].l.filter((x) => !SPACING.has(x.t));
+  return inside.length > 2 && inside.length % 2 && inside.every((x, i) => (i % 2 ? x.t === 'hb' : x.t === 'rule')) ? inside.filter((_, i) => i % 2) : null;
+}
+/** Whether a formula holds a drawing of squares with something in them. */
+const holdsSquares = (list) => list.some((x) => (x.t === 'vb' && squaresIn(x.l)?.length > 1 && squaresIn(x.l).some((b) => b.l.some((y) => !SPACING.has(y.t)))) || [x.l, x.n?.x, x.n?.m].some((l) => l && holdsSquares(l)));
 
 /** \rightskip, which ends each line of a paragraph, and \parfillskip before it in the last. */
 const RIGHT_SKIP = 9;
@@ -740,7 +762,7 @@ const whole = (text) => { const [a, b, more] = text; return (b && !more && (acce
 /** Whether a font of script letters is that of \\mathcal, and none of a \\mathscr. */
 const isCalligraphic = (font = '') => /^(cmsy|cmbsy|lmb?sy|oasy|(ntx|zpl|tx|px|jkp)sy)/i.test(font);
 
-const isBoldLetter = (text) => /^[\u{1d400}-\u{1d433}\u{1d468}-\u{1d49b}\u{1d5d4}-\u{1d607}\u{1d63c}-\u{1d66f}\u{1d6a8}-\u{1d6e1}\u{1d71c}-\u{1d7c9}]$/u.test(text || '');
+const isBoldLetter = (text) => text === BOLD_ELL || /^[\u{1d400}-\u{1d433}\u{1d468}-\u{1d49b}\u{1d5d4}-\u{1d607}\u{1d63c}-\u{1d66f}\u{1d6a8}-\u{1d6e1}\u{1d71c}-\u{1d7c9}]$/u.test(text || '');
 
 /** A bracket drawn of a line between two short strokes. */
 function isBracket(x) {
@@ -755,8 +777,8 @@ class MathList {
    * character means; `meaning(font, code)`: the same, or what the PDF says;
    * `formula(moment)`: the element of a formula inside a box.
    */
-  constructor({ fonts, told, meaning, formula, formulas = [], isWord = () => false, hasWord = () => false, isShortName = () => false, typesPart = () => true, hasUnits = false, hasSpheres = false, isSans = false }) {
-    Object.assign(this, { fonts, told, meaning, formula, isWord, hasWord, isShortName, typesPart, hasUnits });
+  constructor({ fonts, told, meaning, formula, formulas = [], isWord = () => false, hasWord = () => false, isShortName = () => false, isOfPlaces = () => false, isNameBelow = () => false, isGiven = () => false, typesPart = () => true, hasUnits = false, hasSpheres = false, isSans = false }) {
+    Object.assign(this, { fonts, told, meaning, formula, isWord, hasWord, isShortName, isOfPlaces, isNameBelow, isGiven, typesPart, hasUnits });
     // a text italic font marks a word only where the paper sets its other variables in a math font: not in one (sfmath) whose every letter is a text font
     this.hasMathItalic = Object.values(fonts || {}).some((f) => faceOf(f) === 'it');
     // runs of letters in the source of the formula at hand
@@ -826,8 +848,8 @@ class MathList {
       } else if (x.c !== undefined && x.f !== undefined) {
         const { text } = this.char(x);
         // ϕ is the other form of φ
-        if (text && (text.normalize('NFKC') === text || /^[ϑϒϕϖϰϱϵϴ]$/.test(text))) letters.add(text.normalize('NFKC'));
-        else if (isBoldLetter(text)) bold.add(text.normalize('NFKC'));
+        if (text && (text === 'ℓ' || text.normalize('NFKC') === text || /^[ϑϒϕϖϰϱϵϴ]$/.test(text))) letters.add(plainLetter(text));
+        else if (isBoldLetter(text)) bold.add(plainLetter(text));
       } else Object.values(x).forEach(visit);
     };
     visit(formulas);
@@ -842,6 +864,19 @@ class MathList {
       if (x.c === undefined || x.f === undefined) { Object.values(x).forEach(visit); return; }
       const { text, face } = this.char(x);
       if (face === 'cal' && /^\p{L}$/u.test(text)) found[isCalligraphic(this.fonts[x.f])].add(text);
+    };
+    visit(formulas);
+    return new Set([...found.true].filter((c) => found.false.has(c)));
+  }
+
+  /** The fraktur and script letters of all formulas that stand in bold and not in bold as well. */
+  inTwoWeights(formulas) {
+    const found = { true: new Set(), false: new Set() };
+    const visit = (x) => {
+      if (!x || typeof x !== 'object') return;
+      if (x.c === undefined || x.f === undefined) { Object.values(x).forEach(visit); return; }
+      const { text, face } = this.char(x);
+      if (/^(cal|frak)$/.test(face) && /^\p{L}$/u.test(text)) found[BOLD_LETTERS.test(this.fonts[x.f] || '')].add(text);
     };
     visit(formulas);
     return new Set([...found.true].filter((c) => found.false.has(c)));
@@ -922,7 +957,7 @@ class MathList {
     const isTypedLetter = char.c === (text === 'ℜ' ? 0x52 : 0x49) || (char.c > 0xff && !this.typesPart(text === 'ℜ' ? 'Re' : 'Im'));
     if (/^[ℜℑ]$/.test(text) && face !== 'frak' && !isTypedLetter && !FRAKTUR.test(this.fonts[char.f])) return { type: 'mi', text, isPartOf: text === 'ℜ' ? 'the real part of' : 'the imaginary part of' };
     const strangeFont = /^[A-Z]$/.test(text) && this.fonts[char.f] && !hasKnownFace(this.fonts[char.f]) ? this.fonts[char.f] : undefined;
-    if (/^\p{L}\p{M}?$/u.test(text) || /^[∞∅ℏ∂∇]$/u.test(text)) return { type: 'mi', text, upright: face === 'rm', face: typeOf({ k }, face), ...(strangeFont && { strangeFont }), ...(face === 'cal' && this.twoScripts?.has(text) && isCalligraphic(this.fonts[char.f]) && { said: `calligraphic ${wordOf(text).replace(/^script /, '')}` }) };
+    if (/^\p{L}\p{M}?$/u.test(text) || /^[∞∅ℏ∂∇]$/u.test(text)) return { type: 'mi', text, upright: face === 'rm', face: typeOf({ k }, face), ...(strangeFont && { strangeFont }), ...(this.twoWeights?.has(text) && /^(cal|frak)$/.test(face) && BOLD_LETTERS.test(this.fonts[char.f] || '') && { said: `bold ${wordOf(text)}` }), ...(face === 'cal' && this.twoScripts?.has(text) && isCalligraphic(this.fonts[char.f]) && { said: `calligraphic ${wordOf(text).replace(/^script /, '')}` }) };
     if (/^\p{L}+( \p{L}+)*$/u.test(text)) return { type: 'mi', text, upright: true };
     return { type: 'mo', text };
   }
@@ -1025,7 +1060,8 @@ class MathList {
     if (inside.length === 3 && inside[1].t === 'kern' && inside[1].w < -65536 && inside[0].c !== undefined && inside[2].c !== undefined && this.char(inside[0]).text === '1' && /^[1l]$/.test(this.char(inside[2]).text)) return { type: 'mi', text: '𝟙', upright: true };
     // \textbf{1}, a vector of ones, is another sign than 1, and \textbf{A} a vector
     // behind which \textbf leaves an empty kern in \text
-    const only = inside.filter((x) => x.t !== 'kern' || x.w);
+    // and \textit{X} one as wide as the letter leans
+    const only = inside.filter((x) => x.t !== 'kern' || x.w > 131072 || x.w < 0);
     if (only.length === 1 && only[0].c !== undefined && /^[\p{Nd}\p{L}]$/u.test(asText(this.char(only[0]).text)) && this.char(only[0]).face === 'bf') return this.atom(only[0], 'ord');
     return row(this.words(list.length === 1 && list[0].t === 'hb' ? list[0].l : list));
   }
@@ -1069,11 +1105,22 @@ class MathList {
     return { type: 'menclose', notation: [...new Set(slopes.filter(Boolean).flatMap((s) => s.split(' ')))].join(' ') || 'updiagonalstrike', base, to };
   }
 
+  /** Rows of squares with letters or numbers in them, a tableau; else null. */
+  squares(boxes) {
+    const rows = boxes.map((b) => (b.t === 'vb' ? squaresIn(b.l) : null));
+    if (!rows.every(Boolean) || !rows.some((r) => r.length > 1)) return null;
+    const told = rows.map((r) => r.map((b) => this.box([b])));
+    if (told.flat().every(isEmpty)) return null;
+    return { type: 'mtable', rows: told.map((r) => r.map((x) => (isEmpty(x) ? place() : x))), isOfSquares: true };
+  }
+
   /** A box of rows: a matrix, cases, or one sign above another. */
   stack(list) {
     const boxes = list.filter((x) => x.t === 'hb' || x.t === 'vb' || x.t === 'said');
     // the long equal sign of amscd
     if (this.isCd && !boxes.length && list.filter((x) => x.t === 'rule').length === 2) return { type: 'mo', text: '=', role: 'rel' };
+    const squares = this.squares(boxes.length === 1 && boxes[0].t === 'hb' ? [{ t: 'vb', l: list }] : boxes);
+    if (squares) return squares;
     if (boxes.length === 1 && boxes[0].t === 'vb') return this.stack(boxes[0].l);
     const paragraph = linesOf(boxes);
     if (paragraph) return row(this.words(paragraph));
@@ -1086,10 +1133,11 @@ class MathList {
     // glue of kind 12 (\tabskip) lies between an alignment's cells
     const cells = boxes.some((b) => b.t === 'hb' && b.l.some((x) => x.t === 'sp' && x.s === 12));
     const rows = [];
+    let areFramed = cells;
     for (const b of boxes) {
       const places = b.t === 'vb' ? placesIn(b.l) : 0;
       if (places) { rows.push(Array.from({ length: places }, place)); continue; }
-      const r = cells && b.l ? b.l.filter((x) => x.t === 'hb' || x.t === 'vb' || x.t === 'said').map((x) => { const inside = this.box([x]); return isEmpty(inside) && rulesIn(x.l || []) > 3 ? place() : inside; }) : [this.box([b])];
+      const r = cells && b.l ? b.l.filter((x) => x.t === 'hb' || x.t === 'vb' || x.t === 'said').map((x) => { const inside = this.box([x]); const hasFrame = isFramed(x); if (!isEmpty(inside) && !hasFrame) areFramed = false; return isEmpty(inside) && hasFrame ? place() : inside; }) : [this.box([b])];
       if (!r.every(isEmpty)) rows.push(r);
     }
     if (!rows.length) return null;
@@ -1104,7 +1152,7 @@ class MathList {
       return isBelow && /^[¯\u0304]$/.test(one?.text || '') ? { ...one, isBelow } : one;
     }
     if (rows.length === 3 && rows.every((r) => r.length === 1 && isDot(r[0]))) return { type: 'mo', text: '⋮' };
-    return (rows.length === 2 && rows.every((r) => r.length === 1) && this.pile(rows[0][0], rows[1][0])) || { type: 'mtable', rows: this.withoutGaps(rows) };
+    return (rows.length === 2 && rows.every((r) => r.length === 1) && this.pile(rows[0][0], rows[1][0])) || { type: 'mtable', rows: this.withoutGaps(rows), ...(areFramed && { boxed: true }) };
   }
 
   /**
@@ -1194,9 +1242,22 @@ class MathList {
 
   /** Joins the letters of a name in script, \mathcal{Rem}_k: a capital and small letters behind it are no product. */
   scriptWords(out) {
-    const letter = (x) => (x?.type === 'mi' && x.face === 'cal' ? x.text.normalize('NFKC') : '');
+    let face = '';
+    const letter = (x) => (x?.type === 'mi' && /^(cal|frak)$/.test(x.face) && (!face || x.face === face) ? x.text.normalize('NFKC') : '');
+    // \mathcal{C}\mathit{at}, and no \mathcal{V}\mathrm{diag}(a)
+    for (let i = 0; i + 1 < out.length; i++) if (out[i].face === 'cal' && /^[A-Z]$/.test(letter(out[i])) && out[i + 1].type === 'mi' && out[i + 1].upright && !out[i + 1].operator && !out[i + 1].parted && !out[i].blankBehind && /^[a-z]{2,}$/.test(out[i + 1].text) && !FUNCTIONS_OF_ONE.test(out[i + 1].text)) out.splice(i, 2, { ...out[i], text: out[i].text + out[i + 1].text });
     for (let i = 0; i < out.length; i++) {
+      face = '';
       if (!/^[A-Z]$/.test(letter(out[i]))) continue;
+      face = out[i].face;
+      // {\cal P}ath
+      let tail = '';
+      if (face === 'cal') while (out[i + 1 + tail.length]?.type === 'mi' && out[i + 1 + tail.length].face === 'it' && !out[i + 1 + tail.length].parted && /^[a-z]$/.test(asText(out[i + 1 + tail.length].text))) tail += asText(out[i + 1 + tail.length].text);
+      if (tail.length > 1 && !out[i].blankBehind && this.typed.includes(tail) && this.hasWord((letter(out[i]) + tail).toLowerCase()) && !/^m(sub|sup)/.test(out[i + 1 + tail.length]?.type)) { out.splice(i, tail.length + 1, { ...out[i], text: out[i].text + tail }); continue; }
+      // \mathcal{RMS}(x), typed as one: a call, or a name of the text
+      let [run, to] = ['', i];
+      while (/^[A-Z]$/.test(letter(out[to]))) run += letter(out[to++]);
+      if (run.length > 2 && !/^m(sub|sup)/.test(out[to]?.type) && this.typed.includes(run) && [...run].some((c, k) => k && c.charCodeAt() !== run.charCodeAt(k - 1) + 1) && (this.hasWord(run.toLowerCase()) || /^[([{]$/.test((out[to]?.type === 'mrow' ? out[to].kids[0] : out[to])?.text || ''))) { out.splice(i, run.length, { type: 'mi', text: run, upright: true }); continue; }
       let end = i + 1;
       while (/^[a-z]$/.test(letter(out[end]))) end++;
       const last = /^m(sub|sup|subsup)$/.test(out[end]?.type) && /^[a-z]$/.test(letter(out[end].base)) ? out[end] : null;
@@ -1211,12 +1272,32 @@ class MathList {
   /** Joins the letters of a short name the paper has in its text, \\mathbf{g_{SAT}}: three matrices S, A and T would be no word there. */
   boldWords(out) {
     const letter = (x) => (x?.type === 'mi' && x.face === 'bf' && !x.operator ? x.text.normalize('NFKC') : '');
+    // \mathbf{SU}_2 and \mathbf{SL}(n), \mathbf{PGL}_n: the groups, whose index hangs on the last letter
+    for (let i = 0; i + 1 < out.length; i++) {
+      let name = '';
+      let end = i;
+      while (/^[A-Z]$/.test(letter(out[end])) && end - i < 3) name += letter(out[end++]);
+      const last = /^m(sub|subsup)$/.test(out[end]?.type) && /^[A-Z]$/.test(letter(out[end].base)) ? out[end] : null;
+      if (last) name += letter(last.base);
+      if (!/^(?:P?[GS]L|P?SU|P?SO|P?GU)$/.test(name) || (!last && out[end]?.text !== '(' && !(i === 0 && end === out.length))) continue;
+      const whole = { type: 'mi', text: name, upright: true };
+      out.splice(i, end - i + (last ? 1 : 0), last ? Object.assign(last, { base: whole }) : whole);
+    }
+    // {\bf ct}_i, also with the index at its last letter and in bold italics
+    const isOnCiphers = ['ciphertext', 'ciphertexts', 'encryption', 'encrypted', 'encrypt', 'decryption', 'decrypt'].some((w) => this.hasWord(w));
+    const boldLetter = (x) => (x?.type === 'mi' && !x.operator && (/^b[fi]$/.test(x.face || '') || /^[\u{1d400}-\u{1d433}\u{1d468}-\u{1d49b}\u{1d5d4}-\u{1d607}\u{1d63c}-\u{1d66f}]$/u.test(x.text)) ? x.text.normalize('NFKC') : '');
+    if (isOnCiphers) for (let i = 0; i + 1 < out.length; i++) {
+      const next = out[i + 1];
+      if (boldLetter(out[i]) !== 'c' || /^[a-z]$/.test(boldLetter(out[i - 1])) || (boldLetter(next) || (/^m(sub|sup|subsup)$/.test(next.type) && boldLetter(next.base))) !== 't' || /^[a-z]$/.test(boldLetter(out[i + 2]))) continue;
+      const whole = { type: 'mi', text: 'ct', upright: true };
+      out.splice(i, 2, boldLetter(next) ? whole : Object.assign(next, { base: whole }));
+    }
     for (let i = 0; i < out.length; i++) {
       let run = '';
       while (/^[A-Z]$/.test(letter(out[i + run.length]))) run += letter(out[i + run.length]);
       // f_\mathbf{S,cal}: a comma parts the word from the vector
       if (!run) while (/^[a-z]$/.test(letter(out[i + run.length]))) run += letter(out[i + run.length]);
-      if (run.length > 2 && this.isWord(run)) out.splice(i, run.length, { type: 'mi', text: run, upright: true });
+      if (((run.length > 2 || (run.length === 2 && /^[a-z]+$/.test(run) && this.typed.includes(run))) && this.isWord(run))) out.splice(i, run.length, { type: 'mi', text: run, upright: true });
       else i += Math.max(run.length - 1, 0);
     }
   }
@@ -1237,6 +1318,8 @@ class MathList {
     const isCall = /^[([{]$/.test(asText((next?.type === 'mrow' ? next.kids[0] : next)?.text || ''));
     const known = SHORT_NAMES.find(([name, word, ofCall]) => run === name && isCall === ofCall && (word.some((w) => this.hasWord(w)) || (/^tr$/i.test(run) && [next, ...more].some(holdsMatrix))));
     if (known) return known[0];
+    // Tr[ρU], of a state
+    if (run === 'Tr' && isCall && /^[ρϱ]$/.test(((next.type === 'mrow' ? next.kids[1] : more[0])?.base || (next.type === 'mrow' ? next.kids[1] : more[0]))?.text?.normalize('NFKC') || '') && ['quantum', 'qubit', 'qubits'].some((w) => this.hasWord(w))) return run;
     // Tr\,J, and op beside \mathit{op}
     if (/^tr$/i.test(run) && ['trace', 'traces'].some((w) => this.hasWord(w)) && next?.type !== 'mo' && /^\p{Lu}$/u.test((next?.base || next)?.text?.normalize('NFKC') || '')) return run;
     return this.isShortName(run) ? run : undefined;
@@ -1270,10 +1353,30 @@ class MathList {
     for (const { i, end, word } of runs.reverse()) out.splice(i, end - i + 1, { type: 'mi', text: word, upright: true });
   }
 
+  /** \mathtt{IsOpen}, a name in a typewriter's letters: its capitals have characters of their own there, and the rest has not. */
+  typewriterNames(out) {
+    const plain = (x) => (x?.type === 'mi' && !x.operator && !x.said && (x.face === 'tt' || (x.upright && /^[a-z]+$/.test(x.text))) ? x.text.normalize('NFKC') : '');
+    for (let i = 0; i < out.length; i++) {
+      if (out[i].face !== 'tt' || !/^[A-Z]$/.test(plain(out[i]))) continue;
+      let end = i + 1;
+      while (plain(out[end]) && !out[end].parted && !out[end - 1].blankBehind) end++;
+      const word = out.slice(i, end).map(plain).join('');
+      if (/^(?:[A-Z][a-z]+)+$/.test(word) && word.length > 3) out.splice(i, end - i, { type: 'mi', text: word, upright: true });
+    }
+  }
+
   /** Joins the letters of a word that is typed as a formula, $BoatShare_i$: to TeX they are a product. */
   typedWords(out) {
     const letter = (x) => (x?.type === 'mi' && (x.face === 'it' || (x.face === 'ti' && this.hasMathItalic)) && !x.operator && /^[A-Za-z]$/.test(asText(x.text)) ? asText(x.text) : '');
     this.boldWords(out);
+    this.typewriterNames(out);
+    // i = j ~~or~~ (i, j) ∈ E, typed with blanks of its own
+    for (let i = 1; i + 2 < out.length; i++) if (letter(out[i]) === 'o' && letter(out[i + 1]) === 'r' && (out[i - 1].blankBehind || out[i - 1].type === 'mspace') && (out[i + 1].blankBehind || out[i + 2].type === 'mspace')) out.splice(i, 2, { type: 'mtext', text: ' or ' });
+    // \micro\metre of siunitx, whose µ is a letter of the text
+    for (let i = 0; i + 1 < out.length; i++) if (/^[μµ]$/.test(out[i].type === 'mtext' || out[i].upright ? out[i].text?.trim() : '') && /^(?:mi|msup)$/.test(out[i + 1].type) && !out[i + 1].parted) {
+      const unit = out[i + 1].base || out[i + 1];
+      if (unit.upright && microOf(asText(unit.text))) { unit.text = `µ${asText(unit.text)}`; out.splice(i, 1); }
+    }
     // an underscore of the font, where others draw a line
     out.forEach((x, i) => { if (/^m(o|text)$/.test(x.type) && x.text?.trim() === '_' && !x.accent && [out[i - 1], out[i + 1]].some((y) => letter(y) || y?.type === 'mi')) out[i] = { type: 'mi', text: '_', said: 'underscore', upright: true }; });
     for (let i = 0; i < out.length; i++) {
@@ -1303,7 +1406,7 @@ class MathList {
         scripted = null;
       }
       // 69 \ sec
-      const isTime = (w) => w === run && /^(ms|sec|min|msec|hrs|days?|years?)$/.test(w) && out.slice(0, i).findLast((x) => x.type !== 'mspace')?.type === 'mn';
+      const isTime = (w) => w === run && /^(ms|sec|min|msec|hrs|days?|years?|[kMGTm]?eV)$/.test(w) && out.slice(0, i).findLast((x) => x.type !== 'mspace' && !(x.type === 'mtext' && !x.text.trim()))?.type === 'mn';
       // E c~cos(\alpha)
       const isCalled = (w, k) => k + w.length === run.length && out[i + run.length]?.text === '(' && /^(sin|cos|tan|log|exp)$/.test(w);
       // Auth\_Scopes, Policy.Allowed and Payload are names of a program; A dx dy is a product
@@ -1320,11 +1423,14 @@ class MathList {
       if (/^(mm|cm|km|kg)$/.test(run) && !scripted && ahead?.type === 'mn' && (run === 'mm' || this.hasWord(run)) && (!behind || behind.type === 'mo' || behind.type === 'mspace') && !/^[([]$/.test(behind?.text || '')) { out.splice(i, 2, { type: 'mi', text: run, upright: true }); continue; }
       // arg\\ min, and w sin θ typed wsin\\theta
       const isArg = /^arg(?:min|max)$/.test(run);
+      // GR of \phi_{GR} is no name in |GR|, and TP is one in TP_2
+      const isNameHere = (w, k) => { const place = w.length === 2 && !this.inScript && this.isNameBelow(w); return !place || (place === 'words' && k + w.length === run.length && (!!scripted || /^[([]$/.test((behind?.type === 'mrow' ? behind.kids[0] : behind)?.text || ''))); };
       const angle = !scripted && /^[A-Za-z]?(sin|cos|tan)$/.exec(run)?.[1];
       if (angle && this.typed.includes(run) && /^[α-ωϑϕϵ]$/u.test((behind?.type === 'mi' && !behind.upright ? behind.text : '').normalize('NFKC'))) { out.splice(i + run.length - 3, 3, { type: 'mi', text: angle, upright: true, operator: true }); continue; }
       for (let k = 0; k < run.length; k++) {
         // what is typed apart is no word; three letters are one only by themselves
-        const word = this.typed.filter((w) => run.startsWith(w, k) && (w.length > 3 || w === run || isArg || NAMES.test(w) || isCalled(w, k))).sort((a, b) => b.length - a.length).find((w) => LABELS.test(w) || NAMES.test(w) || (w === 'acc' && out[i + run.length]?.text === '(') || this.isWord(w) || (isName && w === run) || (w.length >= 3 && inTextFont(w, k)) || isTime(w));
+        // e^{itf_j(y)} is of i, t and f
+        const word = this.typed.filter((w) => !(this.isPhase && /^i[a-z]{2}$/.test(w)) && run.startsWith(w, k) && isNameHere(w, k) && (w.length > 3 || w === run || (w.length === 3 && this.isGiven(w)) || isArg || NAMES.test(w) || isCalled(w, k))).sort((a, b) => b.length - a.length).find((w) => (LABELS.test(w) && !(w === run && this.isOfPlaces(w))) || NAMES.test(w) || (w === 'acc' && out[i + run.length]?.text === '(') || this.isWord(w) || (isName && w === run) || (w.length >= 3 && inTextFont(w, k)) || isTime(w));
         if (!word) continue;
         const whole = { type: 'mi', text: word, upright: true };
         const ends = scripted && k + word.length === run.length;
@@ -1413,7 +1519,7 @@ class MathList {
     const tightened = [];
     const add = (x) => this.append(out, x);
     const fence = (n, none = '') => ({ type: 'mo', text: n ? this.delimiter(n) : none, fence: true });
-    const { display } = this;
+    const { display, isSmaller } = this;
     // dots in boxes of their own stand at different heights
     const dots = list.filter((x) => x.n?.c !== undefined).length > 2 ? joinDots : (l) => l;
     const typed = (l, bars) => this.scriptWords(this.typedWords(joinAbbreviations(joinInitials(bars(withUncertainty(dots(joinPairs(l))))))));
@@ -1468,7 +1574,7 @@ class MathList {
           else if (x.w > 0) { thin = true; if (gap > BETWEEN_WORDS && x.s !== 98 && out.at(-1)) out.at(-1).blankBehind = true; }
           if (x.w > 0 && this.endsNumber(out, items, k)) out.at(-1).ended = true;
           break;
-        case 'style': this.display = x.s === 0; break;
+        case 'style': this.display = x.s === 0; this.isSmaller = x.s >= 2 && !this.inScript; break;
         case 'kern': back += Math.min(x.w || 0, 0); nudge += Math.max(x.w || 0, 0); break;
         case 'rule': case 'disc': case '$': case 'lit': break;
         case 'said': add(x.tree || (x.sign ? { type: 'mo', text: x.sign, role: 'rel' } : { type: 'mtext', text: x.text })); break;
@@ -1519,6 +1625,8 @@ class MathList {
       }
       if (isDash) Object.assign(dashes, { n: 1, end: out.length });
       if (x.t === 'kern') continue;
+      // {\scriptstyle\mathcal{O}}(n), the little o of some
+      if (this.isSmaller && out[known]?.type === 'mi' && out[known].face === 'cal') out[known].isSmall = true;
       if (out.length > known) {
         // the thin space of "x\,\text{as}" is that between two words
         if (thin && known && isWords(out[known])) out[known].text = ` ${out[known].text.trimStart()}`;
@@ -1532,17 +1640,18 @@ class MathList {
       back = 0;
     }
     this.display = display;
+    this.isSmaller = isSmaller;
     // such a gap tells something only between two things that would be a product
     const isFactor = (x) => !!x && !['mo', 'mtext', 'mspace'].includes(x.type) && !x.operator && !(x.type === 'mi' && [...x.text].length > 1);
     return typed(out.filter((x, i) => !x.isGap || (isFactor(out[i - 1]) && isFactor(out[i + 1]))), joinBars);
   }
 
   /** A field TeX sets in a smaller style: a script or a part of a fraction. */
-  smaller(f) {
-    const { display } = this;
-    this.display = false;
+  smaller(f, isScript = this.inScript) {
+    const { display, inScript } = this;
+    Object.assign(this, { display: false, inScript: isScript });
     const out = this.field(f);
-    this.display = display;
+    Object.assign(this, { display, inScript });
     return out;
   }
 
@@ -1556,7 +1665,11 @@ class MathList {
         const degree = this.field(x.g);
         return isEmpty(degree) ? { type: 'msqrt', base: base() } : { type: 'mroot', base: base(), script: degree };
       }
-      case 'acc': return { type: 'mover', base: base(), script: over(this.accent(x.a)), accent: true };
+      case 'acc': {
+        const text = this.accent(x.a);
+        // \reflectbox{$\vec{…}$}, the \cev of many papers
+        return { type: 'mover', base: base(), script: over(/^[→⃗⟶]$/.test(text) && this.turned?.get(x.a) === 180 ? '←' : text), accent: true };
+      }
       case 'over': return { type: 'mover', base: base(), script: over('¯'), accent: true };
       case 'under': return isBlankSpace([x]) ? { type: 'mi', text: '_', said: 'blank', upright: true } : { type: 'munder', base: base(), script: over('_'), accent: true };
       default:
@@ -1608,7 +1721,11 @@ class MathList {
       return;
     }
     // package hepnames gives every particle an index and an exponent, often without anything in them
-    const [high, low] = [x.u, x.b].map((f) => hyphenated(this.smaller(f))).map((script) => (isBlank(script) ? null : script)).map((script, i) => (!i && script?.type === 'msup' && isLoose(script) ? script.script : script)).map((script, i) => (i ? script : powerIn(script)));
+    // T^{op}, the opposite, typed as o times p
+    const asOpposite = (script) => (script?.type === 'mrow' && script.kids.length === 2 && ['o', 'p'].every((c, n) => script.kids[n].type === 'mi' && script.kids[n].text.normalize('NFKC') === c) ? { type: 'mi', text: 'op', upright: true } : script);
+    const { isPhase } = this;
+    const fields = [x.u, x.b].map((f, n) => { this.isPhase = !n && base?.type === 'mi' && /^[e𝑒]$/u.test(base.text); const y = this.smaller(f, true); this.isPhase = isPhase; return y; });
+    const [high, low] = fields.map((y) => asOpposite(hyphenated(y))).map((script) => (isBlank(script) ? null : script)).map((script, i) => (!i && script?.type === 'msup' && isLoose(script) ? script.script : script)).map((script, i) => (i ? script : powerIn(script)));
     if (high?.type === 'mn' && /^\d{2}$/.test(high.text) && this.tensors.has(keyOf(x.n)) && base?.type !== 'mn') high.upper = 'digits';
     if (high && this.raised.has(letterOf(x.n))) high.raises = this.raised.get(letterOf(x.n));
     // amsmath sets \iint from single signs
@@ -1647,7 +1764,7 @@ class MathList {
     if (signOf(base) === '=' && !low && x.t === 'op' && /^[.˙]$/.test(high.text)) { this.append(out, { type: 'mo', text: '≐', role: 'rel' }); return; }
     const above = limits && (high && !low ? signOf(high) + signOf(base) : low && !high ? signOf(base) + signOf(low) : '');
     if (/^[<>]∼$/.test(above || '')) { this.append(out, { type: 'mo', text: PILES[above], role: 'rel' }); return; }
-    if (base.type === 'mn') this.wholeNumber(out, base);
+    if (base.type === 'mn' && !(/^[𝟎𝟏]$/u.test(base.text) && /^\d+$/.test(out.at(-1)?.text || ''))) this.wholeNumber(out, base);
     const start = out[out.length - 1];
     if (!limits && !parted && isUpright(base) && isUpright(start) && UNIT.test(start.text + base.text)) { base.text = start.text + base.text; parted = start.parted; out.pop(); }
     // the index of a word stands at its last letter: \mathrm{MoSi_2} is Mo and Si with a 2, {\rm id}_X a name
@@ -1696,7 +1813,7 @@ class MathList {
     if (last?.type === 'mn' && !parted && !this.hasUnits && x.type === 'mi' && x.upright && /^[A-Za-z]$/.test(x.text)) x.isNoUnit = true;
     // \aligned and its like: lines of a display, no table, also behind the brace of a system; a matrix stands in brackets
     if (x.type === 'mtable' && !x.lines && !/^[([⟨⌈⌊|‖∣∥⟦]$/.test(last?.text || '')) {
-      if (x.rows.length === 1 && last?.text !== '{') { for (const cell of x.rows[0]) if (cell) this.append(out, cell); return; }
+      if (x.rows.length === 1 && !x.isOfSquares && last?.text !== '{') { for (const cell of x.rows[0]) if (cell) this.append(out, cell); return; }
       if (areLines(x.rows)) x = { ...x, lines: true };
     }
     const letter = last?.type === 'mtext' && x.type === 'mi' && accentedLetter(last.text, x.text);
@@ -1716,6 +1833,8 @@ class MathList {
       x = { type: 'mo', text: x.kids[0].text === '.' ? '…' : '⋯' };
     }
     if (x.type === 'mn') {
+      // 4\,{\bf 1}_A is four times the bold one
+      if (last?.type === 'mn' && /^[𝟎𝟏]$/u.test(x.text) && /^\d+$/.test(last.text)) { out.push(x); return; }
       if ((last?.type === 'mn' && !last.ended) || isNumbered(last)) { last.text += x.text; return; }
       // k = 1..3 has no 0.3
       if (isMark(last, '.') && isMark(out[out.length - 2], '.')) {
@@ -1740,4 +1859,4 @@ class MathList {
   }
 }
 
-module.exports = { areLines, drawsSign, inFrame, isBlankSpace, isUnderscore, MathList, raiseTyped, row, rulesIn };
+module.exports = { areLines, drawsSign, holdsSquares, inFrame, isBlankSpace, isUnderscore, MathList, raiseTyped, row, rulesIn };

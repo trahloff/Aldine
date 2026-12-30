@@ -47,8 +47,8 @@ P: We write x = (t, ) and ti, = f(x) and , H = g(x). Here indicates what is left
   Formula alt=x equals open paren t comma blank close paren
   Formula alt=t sub i comma blank equals f open paren x close paren
   Formula alt=blank comma capital H equals g open paren x close paren
-  Formula alt=blank
-  Formula alt=blank
+  Span lang=en-US alt=blank
+  Span lang=en-US alt=blank
   Formula alt=iota sub minus end sub sigma colon capital T capital M to wedge superscript r capital T star capital M
   Formula alt=open bracket dash comma dash close bracket
   Formula alt=open brace iota comma iota sub minus end sub sigma close brace

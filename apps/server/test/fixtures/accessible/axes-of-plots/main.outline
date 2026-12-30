@@ -12,3 +12,7 @@ Sect
 Sect
   Figure alt=Figure 4: drawing with x axis: numbers 1 to 3; line, values 1, 4, 2 at 1, 2, 3; the label xlabel; no description by the author yet
   Caption: Figure 4: An axis without a name.
+Sect
+  Figure alt=Figure 5, part 1 of 2: drawing with title: Pumpkin; x axis: Turnip, numbers 1 to 2; y axis: Weeks, numbers 2 to 4; line, values 2, 4 at 1, 2; no description by the author yet
+  Figure alt=Figure 5, part 2 of 2: drawing with x axis: names Pumpkin, Turnip, Leek; y axis: Crates, numbers 2 to 4; bars, values 2, 4, 3 at Pumpkin, Turnip, Leek; no description by the author yet
+  Caption: Figure 5: What is the title of one plot is a bar of the other.

@@ -1,0 +1,23 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage{hyperref}
+\title{Drei Mühlen}
+\author{Anna Müller}
+\date{Mai 2030}
+\begin{document}
+\maketitle
+Die Tabelle nennt, wie viel jede Mühle in einer Stunde mahlt.
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\hline
+Mühle & Roggen & Hafer & Mais\\ \hline
+Alte Mühle & 2,4 & \textbf{3,1} & 1,1\\
+Neue Mühle & \textbf{2,9} & 1,5 & 1,0\\
+Dritte Mühle & 1,2 & $\mathbf{3{,}1}$ & 0,9\\
+\textbf{Mühle mit der Glocke} & \textbf{3,0} & \textbf{3,2} & \textbf{1,4}\\ \hline
+\end{tabular}
+\caption{Säcke in der Stunde; der beste Wert jeder Spalte steht in \textbf{fett}.}
+\end{table}
+\end{document}
