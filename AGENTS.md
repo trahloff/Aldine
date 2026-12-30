@@ -70,6 +70,9 @@ as the runner's uid, the suite's data dir at the same absolute path
 (`.github/actions/e2e-compiler`). Its scheme is medium, which has biblatex, so
 no suite needs the `-full` image. A failed suite uploads its HTML report and
 traces as the `playwright-<suite>` artifact.
+A change to `apps/site`, `docs` and the Markdown at the top alone skips the
+suites, and builds no images once merged. A merge of anything else runs all of
+`ci.yml` once, in `main-images.yml`; a release does too.
 
 ## Conventions
 

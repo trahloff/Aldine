@@ -2,7 +2,7 @@
 
 **Write LaTeX together. Fast, versioned, yours.**
 
-[![CI](https://github.com/trahloff/Aldine/actions/workflows/ci.yml/badge.svg)](https://github.com/trahloff/Aldine/actions/workflows/ci.yml)
+[![Tests and images of main](https://github.com/trahloff/Aldine/actions/workflows/main-images.yml/badge.svg)](https://github.com/trahloff/Aldine/actions/workflows/main-images.yml)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25073516.svg)](https://doi.org/10.5281/zenodo.25073516)
 

@@ -16,9 +16,12 @@ name: Main images
 # A deploy/hetzner box whose .env says ALDINE_VERSION=main pulls `main` within
 # ten minutes (follow-main.sh). Only the newest pending commit runs: a push
 # while one run is busy replaces any run still waiting.
+#
+# The website, the docs and the Markdown at the top are in no image.
 on:
   push:
     branches: [main]
+    paths-ignore: ['apps/site/**', 'docs/**', '*.md']
   workflow_dispatch:
 
 permissions:
