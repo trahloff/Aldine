@@ -71,8 +71,8 @@ as the runner's uid, the suite's data dir at the same absolute path
 no suite needs the `-full` image. A failed suite uploads its HTML report and
 traces as the `playwright-<suite>` artifact.
 A change to `apps/site`, `docs` and the Markdown at the top alone skips the
-suites, on its pull request and on `main`; releases and the images of `main`
-always run them.
+suites, and builds no images once merged. A merge of anything else runs all of
+`ci.yml` once, in `main-images.yml`; a release does too.
 
 ## Conventions
 

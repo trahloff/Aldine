@@ -1,19 +1,61 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
-  # release.yml runs this suite on the tagged commit before building images:
-  # a tag push does not trigger the push/pull_request events above.
+  # main-images.yml runs this suite on every merge, release.yml on the tagged
+  # commit, each before it builds images. A push trigger here would run it
+  # a second time on the same commit.
   workflow_call:
 
 permissions:
   contents: read
 
 jobs:
+  # The check that branch protection asks for. It always runs: GitHub takes a
+  # skipped check for a passed one.
   check:
     name: Typecheck, build & integration tests
+    needs: [build, server-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Both passed
+        run: '[ "$BUILD" = success ] && [ "$SERVER_TESTS" = success ]'
+        env:
+          BUILD: ${{ needs.build.result }}
+          SERVER_TESTS: ${{ needs.server-tests.result }}
+
+  server-tests:
+    name: Server tests (${{ matrix.part }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Configure git identity (for the tests' git ops)
+        run: |
+          git config --global user.email ci@aldine.local
+          git config --global user.name aldine-ci
+          git config --global init.defaultBranch main
+      - name: Build web
+        run: npm run build -w apps/web
+      # The typeset-PDF check compares Ghostscript renders (apps/compiler/pdfcheck.js);
+      # without gs its tests check drawing attributes only.
+      - name: Ghostscript for the typeset-PDF check tests
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ghostscript
+      - name: Server unit tests
+        run: npm run test:unit -w apps/server -- --shard=${{ matrix.part }}/4
+
+  build:
+    name: Typecheck, build and sync tests
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -72,12 +114,6 @@ jobs:
       # copy into a paper, and the gallery shows a licence on every tile.
       - name: Template licence gate
         run: npm run templates:check
-      # The typeset-PDF check compares Ghostscript renders (apps/compiler/pdfcheck.js);
-      # without gs its tests check drawing attributes only.
-      - name: Ghostscript for the typeset-PDF check tests
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ghostscript
-      - name: Server unit tests
-        run: npm run test:unit -w apps/server
       - name: Web unit tests
         run: npm run test -w apps/web
       # package.json versions, the compose default, the README block, the
@@ -111,38 +147,34 @@ jobs:
   # skipped when nothing that goes into the image or its sandbox changed.
   compiler-changes:
     name: Compiler image inputs changed
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.files.outputs.image }}
       text: ${{ steps.files.outputs.text }}
     steps:
-      # A pull request's merge commit, or a squashed merge on main, and its
-      # first parent: their difference is what changed. No extra token scope,
+      # The pull request's merge commit and its first parent, the base branch:
+      # their difference is what merging would change. No extra token scope,
       # which release.yml and main-images.yml (calling this file) do not grant.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
       - id: files
-        env:
-          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          # Everything runs for a release and for the images of main, which may
-          # hold more than one merge, and for a push of several commits.
-          if [ "$GITHUB_WORKFLOW" != CI ]; then exit 0; fi
-          if [ "$GITHUB_EVENT_NAME" != pull_request ] && [ "$(git rev-parse --verify --quiet HEAD^1)" != "$BEFORE" ]; then exit 0; fi
           files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
           pattern='^(apps/compiler/|(deploy/)?docker-compose\.yml$|deploy/docker-compose\.smoke\.yml$|scripts/(smoke-compiler\.mjs|smoke-documents\.mjs|smoke-confinement\.mjs|check-unprivileged\.sh)$|\.github/workflows/ci\.yml$)'
           if grep -qE "$pattern" <<< "$files"; then image=true; else image=false; fi
           echo "image=$image" | tee -a "$GITHUB_OUTPUT"
-          # The website, the docs and the Markdown at the top: no browser test opens them.
+          # The website, the docs and the Markdown at the top: no browser test
+          # opens them. main-images.yml names the same files.
           if [ -n "$files" ] && ! grep -qvE '^(apps/site/|docs/|[^/]+\.md$)' <<< "$files"; then text=true; else text=false; fi
           echo "text=$text" | tee -a "$GITHUB_OUTPUT"
 
   compiler-image:
     name: Compiler image typesets unprivileged (amd64)
     needs: compiler-changes
-    if: github.event_name == 'pull_request' && needs.compiler-changes.outputs.image == 'true'
+    if: needs.compiler-changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -227,7 +259,7 @@ jobs:
   e2e:
     name: e2e (${{ matrix.suite }})
     needs: compiler-changes
-    # Also when that job failed: only a clear "text" skips the suites.
+    # That job is skipped where this file is called, and everything runs there.
     if: ${{ !cancelled() && needs.compiler-changes.outputs.text != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
