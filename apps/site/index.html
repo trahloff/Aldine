@@ -68,7 +68,7 @@
                         "applicationSubCategory": "Collaborative LaTeX editor",
                         "operatingSystem": "Linux (Docker)",
                         "softwareVersion": "1.29.0",
-                        "dateModified": "2026-12-28",
+                        "dateModified": "2026-12-30",
                         "releaseNotes": "https://github.com/trahloff/Aldine/blob/main/CHANGELOG.md",
                         "downloadUrl": "https://github.com/trahloff/Aldine",
                         "softwareHelp": {
@@ -93,7 +93,7 @@
                             "GitHub, GitLab, Gitea and Forgejo sync",
                             "Zotero sync",
                             "Sandboxed TeX Live compiles",
-                            "Sign-in with OIDC, ORCID, Google or GitHub",
+                            "Sign-in with OIDC, SAML, LDAP, ORCID, Google or GitHub",
                             "MCP server for Claude"
                         ],
                         "screenshot": "https://aldine.dev/assets/visual-dark.png",
@@ -134,7 +134,7 @@
                                 "name": "Can I import my Overleaf projects?",
                                 "acceptedAnswer": {
                                     "@type": "Answer",
-                                    "text": "Yes. Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. The root file is detected and the first typeset runs automatically."
+                                    "text": "Yes. Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. The root file is detected and the first typeset runs automatically. Since 1.29, an administrator can also move a whole self-hosted Overleaf with one command, people and history included."
                                 }
                             },
                             {
@@ -150,7 +150,7 @@
                                 "name": "Does it support single sign-on?",
                                 "acceptedAnswer": {
                                     "@type": "Answer",
-                                    "text": "Yes. With AUTH_ENABLED=1, people sign in with Google, GitHub, ORCID or your own OpenID Connect provider (Keycloak, Authentik, Authelia, Pocket ID), or with email and password. ALDINE_SSO_ONLY=1 disables passwords. Setup is in the OIDC guide."
+                                    "text": "Yes. With AUTH_ENABLED=1, people sign in with Google, GitHub, ORCID or your own OpenID Connect provider (Keycloak, Authentik, Authelia, Pocket ID), with SAML 2.0 or LDAP (both since 1.29), or with email and password. ALDINE_SSO_ONLY=1 disables passwords. Setup is in the OIDC guide, the SAML guide and the LDAP guide."
                                 }
                             },
                             {
@@ -777,13 +777,11 @@
                         <h3>Sign-in with your identity provider</h3>
                         <p>
                             Off by default for single use. Turn it on for
-                            email and password, Google, GitHub, ORCID, or
-                            your own OpenID Connect provider: Keycloak,
-                            Authentik, Authelia, Pocket ID.
-                            <a
-                                href="https://github.com/trahloff/Aldine/blob/main/docs/OIDC.md"
-                                >OIDC setup</a
-                            >.
+                            email and password, Google, GitHub, ORCID,
+                            your own OpenID Connect provider (Keycloak,
+                            Authentik, Authelia, Pocket ID) or, since 1.29,
+                            SAML 2.0 and LDAP.
+                            <a href="/sso/">Sign-in setup</a>.
                         </p>
                     </div>
                     <!-- ten cells leave one in the last row; this one takes the other two columns -->
@@ -986,7 +984,7 @@
                 </p>
                 <h3>Can I import my Overleaf projects?</h3>
                 <p>
-                    Yes. Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. The root file is detected and the first typeset runs automatically.
+                    Yes. Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. The root file is detected and the first typeset runs automatically. Since 1.29, an administrator can also move a whole self-hosted Overleaf with one command, people and history included.
                 </p>
                 <h3>Does it have track changes?</h3>
                 <p>
@@ -994,7 +992,7 @@
                 </p>
                 <h3>Does it support single sign-on?</h3>
                 <p>
-                    Yes. With <code>AUTH_ENABLED=1</code>, people sign in with Google, GitHub, ORCID or your own OpenID Connect provider (Keycloak, Authentik, Authelia, Pocket ID), or with email and password. <code>ALDINE_SSO_ONLY=1</code> disables passwords. Setup is in the <a href="https://github.com/trahloff/Aldine/blob/main/docs/OIDC.md">OIDC guide</a>.
+                    Yes. With <code>AUTH_ENABLED=1</code>, people sign in with Google, GitHub, ORCID or your own OpenID Connect provider (Keycloak, Authentik, Authelia, Pocket ID), with SAML 2.0 or LDAP (both since 1.29), or with email and password. <code>ALDINE_SSO_ONLY=1</code> disables passwords. Setup is in the <a href="https://github.com/trahloff/Aldine/blob/main/docs/OIDC.md">OIDC guide</a>, the <a href="https://github.com/trahloff/Aldine/blob/main/docs/SAML.md">SAML guide</a> and the <a href="https://github.com/trahloff/Aldine/blob/main/docs/LDAP.md">LDAP guide</a>.
                 </p>
                 <h3>Can Claude edit and compile my LaTeX project?</h3>
                 <p>

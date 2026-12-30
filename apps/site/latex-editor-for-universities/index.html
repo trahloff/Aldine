@@ -37,7 +37,7 @@
       "mainEntityOfPage": "https://aldine.dev/latex-editor-for-universities/",
       "inLanguage": "en",
       "datePublished": "2026-12-20",
-      "dateModified": "2026-12-20",
+      "dateModified": "2026-12-30",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -98,7 +98,7 @@
           "name": "Does Aldine support SAML or LDAP?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. Aldine documents OpenID Connect (for example Keycloak, Authentik, Authelia or Pocket ID), Google, GitHub and ORCID sign-in, and email with password. If your institution only offers SAML or LDAP, Overleaf Server Pro is the documented fit."
+            "text": "Yes, both, since 1.29: SAML 2.0 for identity providers such as Shibboleth and Keycloak, and LDAP for directories such as OpenLDAP and Active Directory. Aldine also has OpenID Connect (for example Keycloak, Authentik, Authelia or Pocket ID), Google, GitHub and ORCID sign-in, and email with password. There is one SAML identity provider and one directory per instance."
           }
         },
         {
@@ -146,7 +146,7 @@
 <ul>
 <li><strong>Overleaf in the cloud, paid by the institution.</strong> Overleaf Commons "allows universities and organizations to provide access to Overleaf premium features across an entire campus or company, or to specific groups." Members join with their institutional email address and reconfirm their affiliation periodically. <span class="src">(<a href="https://docs.overleaf.com/commons/intro-to-overleaf-commons">Overleaf docs: intro to Overleaf Commons</a>, as of November 2026)</span> <span class="src">(<a href="https://docs.overleaf.com/subscriptions-payments-and-billing/commons-subscription">Overleaf docs: Commons subscription</a>, as of November 2026)</span> Nothing to operate; the data is on Overleaf's servers.</li>
 <li><strong>Overleaf on your own server.</strong> Community Edition is open source (AGPL-3.0) and free to use. Server Pro is licensed separately by Overleaf and adds commenting, track changes, git integration, SAML and LDAP sign-in, sandboxed compiles and support from Overleaf. <span class="src">(<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Server Pro vs. Community Edition</a>, as of October 2026)</span></li>
-<li><strong>Aldine on your own server.</strong> An open-source (AGPL-3.0) collaborative LaTeX editor in two Docker containers, with review comments, git, OpenID Connect sign-in and isolated compiles in the free install. It is young: the first release was in July 2026 and 1.0 came in October 2026.</li>
+<li><strong>Aldine on your own server.</strong> An open-source (AGPL-3.0) collaborative LaTeX editor in two Docker containers, with review comments, git, single sign-on and isolated compiles in the free install. It is young: the first release was in July 2026 and 1.0 came in October 2026.</li>
 </ul>
 <p>The rest of this page goes through what IT usually asks, in order.</p>
 
@@ -155,7 +155,7 @@
 <table>
 <thead><tr><th scope="col">Question</th><th scope="col">Aldine</th><th scope="col">Overleaf Community Edition</th><th scope="col">Overleaf Server Pro</th></tr></thead>
 <tbody>
-<tr><th scope="row">Sign-in</th><td>OpenID Connect, Google, GitHub, ORCID, or email and password; passwords can be switched off and sign-in limited to named groups</td><td>No single sign-on (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>SAML 2 and LDAP (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
+<tr><th scope="row">Sign-in</th><td>OpenID Connect, SAML 2.0 and LDAP (both since 1.29), Google, GitHub, ORCID, or email and password; passwords can be switched off and sign-in limited to named groups</td><td>No single sign-on (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>SAML 2 and LDAP (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
 <tr><th scope="row">Users isolated from each other</th><td>Compiles run in a separate container with no network egress, all Linux capabilities dropped and restricted shell-escape</td><td>No sandboxed compiles; "intended for use in environments where all users are trusted" (<a href="https://github.com/overleaf/overleaf">source</a>)</td><td>Sandboxed compiles (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
 <tr><th scope="row">Where the data lives</th><td>Your server: projects are git repositories on a Docker volume, metadata in one SQLite file (Postgres optional)</td><td>Your server, with MongoDB and Redis</td><td>Your server, with MongoDB and Redis</td></tr>
 <tr><th scope="row">Review</th><td>Threaded comments with suggested edits; no keystroke-level track changes</td><td>No commenting or track changes (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>Commenting and real-time track changes (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
@@ -172,13 +172,13 @@
 <p>For a small group of colleagues who need the editor and full project history, that can be enough. Once students, guests or another department share the server, or once the group wants comments, git or single sign-on, it is Server Pro or another editor. More detail is on <a href="/self-hosted-overleaf/">self-hosting Overleaf compared</a>.</p>
 
 <h2 id="sign-in">Sign-in with the university's identity provider</h2>
-<p>Aldine signs people in through OpenID Connect (Keycloak, Authentik, Authelia and Pocket ID are documented), and through Google, GitHub, ORCID, or email and password. Three settings matter for an institution:</p>
+<p>Aldine signs people in through OpenID Connect (Keycloak, Authentik, Authelia and Pocket ID are documented), through SAML 2.0 or LDAP (both since 1.29), and through Google, GitHub, ORCID, or email and password. Three settings matter for an institution:</p>
 <ul>
 <li><code>ALDINE_SSO_ONLY=1</code> switches passwords off, so every account comes from the identity provider.</li>
-<li><code>OIDC_ALLOWED_GROUPS</code> limits sign-in to members of named groups, for example one lab or one department.</li>
+<li><code>OIDC_ALLOWED_GROUPS</code> limits sign-in to members of named groups, for example one lab or one department. For SAML and LDAP it is <code>SAML_ALLOWED_GROUPS</code> and <code>LDAP_ALLOWED_GROUPS</code>.</li>
 <li><code>ALDINE_SIGNUP=approval</code> holds every new account until an administrator approves it, unless a project invitation is for that person's proven address.</li>
 </ul>
-<p>If your identity provider only speaks SAML or LDAP, Aldine does not document a route; Overleaf Server Pro does. The settings are on <a href="/sso/">single sign-on for a self-hosted LaTeX editor</a>.</p>
+<p>SAML 2.0 is for identity providers such as Shibboleth; LDAP is for OpenLDAP and Active Directory. If you have both, prefer SAML: the password then never passes through Aldine. One Aldine takes one SAML identity provider and one directory. The settings are on <a href="/sso/">single sign-on for a self-hosted LaTeX editor</a>.</p>
 
 <h2 id="data">Data, privacy and administration</h2>
 <ul>
@@ -206,10 +206,19 @@
 <li><strong>No collaborator limit.</strong> Aldine does not cap how many people work on a project.</li>
 </ul>
 
+<h2 id="moving">Moving from an Overleaf you already run</h2>
+<p>Since 1.29, one command moves a whole self-hosted Overleaf to Aldine. Run it as a dry run first: that changes nothing and says what would move and what cannot. Overleaf is only read: the importer works from a dump of its database and its data folder. The dry run works while Overleaf is running; for the real move you stop it.</p>
+<ul>
+<li><strong>What comes over.</strong> People, their rights, files, history, comments and tracked changes.</li>
+<li><strong>What does not.</strong> Passwords, so set up your single sign-on or email first. Project chat is not in Aldine afterwards; it is written to a file for each project.</li>
+<li><strong>Where it was tested.</strong> With Community Edition, in five versions from 3.5.13 to 6.4. It has not been tried with a real Server Pro. From versions before 3.5 the history does not come over.</li>
+</ul>
+<p>The steps and the full list of what stays behind are in <a href="https://github.com/trahloff/Aldine/blob/main/docs/OVERLEAF_MOVE.md">docs/OVERLEAF_MOVE.md</a>.</p>
+
 <h2 id="limits">Where Aldine is the wrong choice</h2>
 <ul>
 <li><strong>Nobody to run it.</strong> There is no hosted service and no paid support. If no one in the group or in IT will operate a server, Overleaf in the cloud or Overleaf Commons is the simpler route.</li>
-<li><strong>SAML or LDAP only.</strong> Server Pro documents both; Aldine does not.</li>
+<li><strong>Sign-in for a whole SAML federation.</strong> One Aldine takes one SAML identity provider. There is no page where people from several universities choose their own.</li>
 <li><strong>Keystroke-level track changes.</strong> Server Pro has them; Aldine has comments with suggested edits.</li>
 <li><strong>A long track record.</strong> Overleaf dates from 2011; Aldine reached 1.0 in October 2026.</li>
 <li><strong>A whole campus on one cluster.</strong> Aldine supports one app node, scaled vertically.</li>
@@ -226,7 +235,7 @@
 <h3>Can a university run its own collaborative LaTeX editor?</h3>
 <p>Yes. Overleaf offers Community Edition and the separately licensed Server Pro for self-hosting, and open-source editors such as Aldine run on a university server in Docker containers. The main questions are sign-in, compile isolation, backups and who operates the server.</p>
 <h3>Does Aldine support SAML or LDAP?</h3>
-<p>No. Aldine documents OpenID Connect (for example Keycloak, Authentik, Authelia or Pocket ID), Google, GitHub and ORCID sign-in, and email with password. If your institution only offers SAML or LDAP, Overleaf Server Pro is the documented fit.</p>
+<p>Yes, both, since 1.29: SAML 2.0 for identity providers such as Shibboleth and Keycloak, and LDAP for directories such as OpenLDAP and Active Directory. Aldine also has OpenID Connect (for example Keycloak, Authentik, Authelia or Pocket ID), Google, GitHub and ORCID sign-in, and email with password. There is one SAML identity provider and one directory per instance.</p>
 <h3>What does it cost?</h3>
 <p>Aldine is free under AGPL-3.0, with no per-seat price and no paid plan; the cost is the server and the time to run it. Overleaf Community Edition is free to use; for Server Pro and Overleaf Commons, Overleaf points institutions to its sales team.</p>
 <h3>How many users can one server handle?</h3>

@@ -37,7 +37,7 @@
       "mainEntityOfPage": "https://aldine.dev/collaborative-latex-editor/",
       "inLanguage": "en",
       "datePublished": "2026-11-24",
-      "dateModified": "2026-12-20",
+      "dateModified": "2026-12-30",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -165,7 +165,7 @@
 <tr><th scope="row">CoCalc</th><td>Hosted; CoCalc Plus and Star run on your own machine</td><td>Yes</td><td>Line-anchored discussions; see the note below</td><td>TimeTravel history; git in a terminal</td><td>Not documented</td><td>Not documented for the hosted service</td><td>Free tier, memberships, team seats; Star free of charge</td></tr>
 <tr><th scope="row">TeXlyre</th><td>In the browser; you can host your own copy</td><td>Yes, peer to peer</td><td>Inline comments and tracked changes</td><td>Optional backup to GitHub, GitLab, Gitea, Forgejo</td><td>Zotero, OpenAlex</td><td>No account system described</td><td>Open source, AGPL-3.0; no pricing stated</td></tr>
 <tr><th scope="row">Papeeria</th><td>Hosted</td><td>Yes, no collaborator count limit</td><td>Discussions in the margin</td><td>Per-file history (24 hours free, 30 days paid); git sync, private repositories on the paid plan</td><td>Mendeley on the paid plan</td><td>Not documented</td><td>Free plan with one active private project; and a paid plan</td></tr>
-<tr><th scope="row">Aldine</th><td>Your server only</td><td>Yes</td><td>Review comments with suggested edits</td><td>Every project is a git repository, with branches</td><td>Zotero, whole library or one collection</td><td>OpenID Connect, Google, GitHub, ORCID, or email</td><td>Free, AGPL-3.0; no paid plan</td></tr>
+<tr><th scope="row">Aldine</th><td>Your server only</td><td>Yes</td><td>Review comments with suggested edits</td><td>Every project is a git repository, with branches</td><td>Zotero, whole library or one collection</td><td>OpenID Connect, SAML 2.0 and LDAP (both since 1.29), Google, GitHub, ORCID, or email</td><td>Free, AGPL-3.0; no paid plan</td></tr>
 <tr><th scope="row">git + VS Code + LaTeX Workshop</th><td>Each author's machine plus a git remote</td><td>Not part of LaTeX Workshop</td><td>Through your git host</td><td>It is git</td><td>Not built in; completes keys from your .bib</td><td>Your git host's</td><td>Free tools</td></tr>
 </tbody>
 </table>
@@ -208,7 +208,7 @@
 
 <h2 id="sign-in">Sign-in and SSO</h2>
 <p>Universities often want people to log in with their institutional account, and IT departments may require it. On overleaf.com the Organizations plan lists "SAML SSO (single sign-on)". <span class="src">(<a href="https://www.overleaf.com/user/subscription/plans">Overleaf plans</a>, as of November 2026)</span> Separately, institutional SSO is "offered by some Overleaf Commons subscribers" and "is implemented using the SAML2 standard". <span class="src">(<a href="https://docs.overleaf.com/accounts-and-security/email-address-and-login-options/logging-in-with-institutional-sso">Overleaf docs: institutional SSO</a>, as of November 2026)</span> For self-hosting, Server Pro has "Single sign-on (SSO) via SAML 2 and LDAP"; Community Edition does not. <span class="src">(<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Server Pro vs. Community Edition</a>, as of November 2026)</span></p>
-<p>TeXlyre's README describes no account system; projects are shared peer to peer. <span class="src">(<a href="https://github.com/TeXlyre/texlyre">TeXlyre README</a>, as of November 2026)</span> We did not find SSO documented on the CoCalc or Papeeria pages we checked. Our <a href="/sso/">single sign-on page</a> covers OpenID Connect for a self-hosted editor.</p>
+<p>TeXlyre's README describes no account system; projects are shared peer to peer. <span class="src">(<a href="https://github.com/TeXlyre/texlyre">TeXlyre README</a>, as of November 2026)</span> We did not find SSO documented on the CoCalc or Papeeria pages we checked. Our <a href="/sso/">single sign-on page</a> covers OpenID Connect, SAML 2.0 and LDAP for a self-hosted editor.</p>
 
 <h2 id="cost">Cost model</h2>
 <p>Overleaf has a free plan and paid Student, Standard and Pro plans, billed yearly or monthly, plus an Organizations plan through its sales team. <span class="src">(<a href="https://www.overleaf.com/user/subscription/plans">Overleaf plans</a>, as of November 2026)</span> Prices vary by region and change over time, so take them from Overleaf's plans page, not from us.</p>
@@ -229,7 +229,7 @@
 <li><strong>Git underneath.</strong> Every project is a real git repository with branches you create and merge in the UI, and push and pull to GitHub, GitLab, Gitea or Forgejo. A co-author can clone it and keep using VS Code; their commits come back with one Pull.</li>
 <li><strong>Zotero</strong> for a whole library or one collection, personal or group, with no premium tier.</li>
 <li><strong>Compiles</strong> in a sandboxed TeX Live container with no network access. The timeout is yours to set (<code>COMPILE_TIMEOUT_MS</code>, 120 seconds by default).</li>
-<li><strong>Sign-in</strong> with your own OpenID Connect provider, Google, GitHub, ORCID, or email and password.</li>
+<li><strong>Sign-in</strong> with your own OpenID Connect provider, SAML 2.0 or LDAP (both since 1.29), Google, GitHub, ORCID, or email and password.</li>
 <li><strong>Cost:</strong> free to self-host, with no paid plan.</li>
 </ul>
 <p>The limits are real. Aldine is self-hosted only (there is no hosted service today), so someone in the group has to run it. It is young: first release in July 2026, 1.0 in October 2026. It has review comments with suggested edits but no keystroke-level track changes, and one app node is the supported topology. The <a href="/self-hosting/#other-limits">self-hosting guide lists them all</a> and walks through the install. If your group wants an AI assistant in the loop, the optional <a href="/latex-mcp/">MCP server for Claude</a> is described separately.</p>

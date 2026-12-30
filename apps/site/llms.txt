@@ -20,15 +20,20 @@ Key facts:
   self-hosted), Gitea and Forgejo (Codeberg included), and open a pull or
   merge request from the editor.
 - Sign-in (optional, `AUTH_ENABLED=1`): email and password, Google, GitHub,
-  ORCID, or your own OpenID Connect provider (Keycloak, Authentik, Authelia,
-  Pocket ID). `ALDINE_SSO_ONLY=1` disables passwords.
+  ORCID, your own OpenID Connect provider (Keycloak, Authentik, Authelia,
+  Pocket ID), and since 1.29 SAML 2.0 (Shibboleth, Keycloak) and LDAP or
+  Active Directory. `ALDINE_SSO_ONLY=1` disables passwords.
 - Zotero: link My Library or a group library, whole or a single collection;
   the project's `.bib`
   stays in sync with a version-aware refresh; cite from a search panel or
   `\cite{` autocomplete.
 - Migrating from Overleaf: download the project as a ZIP and drop it on the
   home screen; the root file is detected and the first typeset runs
-  automatically.
+  automatically. Since 1.29 one command moves a whole self-hosted Overleaf:
+  people, rights, files, history, comments and tracked changes. It can run
+  as a dry run first, and Overleaf is only read. Passwords and project chat do
+  not come over. Tested with Community Edition, not with a real Server Pro.
+  https://github.com/trahloff/Aldine/blob/main/docs/OVERLEAF_MOVE.md
 - The compiler runs latexmk in a sandbox: no network egress, dropped capabilities,
   restricted shell-escape.
 - Storage is plain files plus per-project git repos; Postgres is optional
@@ -83,8 +88,8 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
   choose.
   Source: https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero
 - Where Overleaf is the better choice: it dates from 2011, hosts a public
-  template gallery, and Server Pro has real-time track changes, SAML and
-  LDAP, and vendor support.
+  template gallery, and Server Pro has real-time track changes and vendor
+  support.
   Sources: https://www.overleaf.com/about ,
   https://www.overleaf.com/latex/templates ,
   https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition
@@ -103,11 +108,13 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
   self-host under AGPL-3.0 and the number of collaborators is not limited.
   There is no paid plan and no hosted service today.
 - Can I import my Overleaf projects? Yes, from the ZIP that Overleaf lets you
-  download.
+  download. Since 1.29 an administrator can also move a whole self-hosted
+  Overleaf with one command.
 - Does it have track changes? Not at keystroke level. It has review comments
   with suggested edits that the author accepts with one click.
-- Does it support single sign-on? Yes: Google, GitHub, ORCID or your own
-  OpenID Connect provider, with `AUTH_ENABLED=1`.
+- Does it support single sign-on? Yes: Google, GitHub, ORCID, your own
+  OpenID Connect provider and, since 1.29, SAML 2.0 and LDAP, with
+  `AUTH_ENABLED=1`.
 - Is there an MCP server for Overleaf or another LaTeX editor that Claude can
   use? Aldine has one built in. We found no official Overleaf MCP server
   (checked 12 October 2026); community bridges are listed with sources at
@@ -124,7 +131,7 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
 ## Pages
 
 - [Overleaf alternatives you can self-host, compared](https://aldine.dev/overleaf-alternatives/): Overleaf Community Edition, Server Pro, Aldine, TeXlyre, CoCalc and git with VS Code, sourced and dated
-- [Self-hosting Overleaf: what Community Edition includes, and an alternative](https://aldine.dev/self-hosted-overleaf/): Community Edition vs Server Pro vs Aldine, single sign-on, moving a project across
+- [Self-hosting Overleaf: what Community Edition includes, and an alternative](https://aldine.dev/self-hosted-overleaf/): Community Edition vs Server Pro vs Aldine, single sign-on, moving a project or the whole server across
 - [Self-hosted LaTeX editor for research groups and university IT](https://aldine.dev/latex-editor-for-universities/): what IT asks (sign-in, data location, compile isolation, sizing, backups, cost, support) for Aldine, Overleaf Community Edition, Server Pro and Commons
 - [Using git and GitHub with Overleaf, and what a git-native LaTeX editor looks like](https://aldine.dev/overleaf-git/): Overleaf's git integration and GitHub sync, and git in Aldine
 - [Connect Claude to a LaTeX project over MCP](https://aldine.dev/latex-mcp/): Aldine's built-in MCP server, setup in three steps, how Claude fixes compile errors, the tools, the demo connector, other LaTeX MCP servers
@@ -132,7 +139,7 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
 - [Using Zotero with LaTeX: three ways to keep references in sync](https://aldine.dev/zotero-latex/): Overleaf's integration, Better BibTeX auto-export, Zotero in Aldine
 - [Overleaf compile timeout: plan limits and how to fix it](https://aldine.dev/overleaf-compile-timeout/): the limit on each Overleaf plan, the fixes from Overleaf's documentation, and how a self-hosted editor sets the limit
 - [Is Overleaf free? Free plan limits](https://aldine.dev/overleaf-free-plan/): what Overleaf's free plan includes and what is paid, as of 12 October 2026, and when a self-hosted editor fits
-- [Single sign-on for a self-hosted LaTeX editor](https://aldine.dev/sso/): sign-in methods, OpenID Connect settings, provider notes
+- [Single sign-on for a self-hosted LaTeX editor](https://aldine.dev/sso/): sign-in methods, OpenID Connect, SAML 2.0 and LDAP settings, provider notes
 - [Collaborative LaTeX editors: how to choose one](https://aldine.dev/collaborative-latex-editor/): criteria for a research group (real-time editing, review, git, references, compile limits, hosting, SSO, cost) and which tools offer each, cloud and self-hosted
 - [Overleaf GitHub sync: setup, limits and a git-native route](https://aldine.dev/overleaf-github/): linking a project to GitHub step by step, push, pull and conflicts, size limits, GitLab, the source ZIP route
 - [Clone an Overleaf project with git](https://aldine.dev/overleaf-git-clone/): project URL, username git and an authentication token, credential helpers, unsupported git features, common errors
@@ -153,6 +160,9 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
 - [Contributing](https://raw.githubusercontent.com/trahloff/Aldine/main/.github/CONTRIBUTING.md): dev setup, workspace layout, test commands
 - [MCP server / Agent API](https://raw.githubusercontent.com/trahloff/Aldine/main/docs/AGENT_API.md): connecting Claude over MCP, the tools, reachability, attribution and review, security model
 - [OIDC sign-in](https://raw.githubusercontent.com/trahloff/Aldine/main/docs/OIDC.md): OpenID Connect setup with Keycloak, Authentik, Authelia, Dex; settings, access control, troubleshooting
+- [SAML sign-in](https://raw.githubusercontent.com/trahloff/Aldine/main/docs/SAML.md): SAML 2.0 with Shibboleth, DFN-AAI, Keycloak, ADFS; settings, moving from Overleaf Server Pro's settings, troubleshooting
+- [LDAP sign-in](https://raw.githubusercontent.com/trahloff/Aldine/main/docs/LDAP.md): LDAP and Active Directory; settings, groups, lock-outs, moving from Overleaf Server Pro's settings
+- [Move from Overleaf](https://raw.githubusercontent.com/trahloff/Aldine/main/docs/OVERLEAF_MOVE.md): moving a whole self-hosted Overleaf to Aldine, what comes over and what does not
 - [Agent guide](https://raw.githubusercontent.com/trahloff/Aldine/main/AGENTS.md): repo conventions for AI coding agents
 
 ## Optional

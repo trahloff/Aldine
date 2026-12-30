@@ -37,7 +37,7 @@
       "mainEntityOfPage": "https://aldine.dev/overleaf-toolkit/",
       "inLanguage": "en",
       "datePublished": "2026-11-24",
-      "dateModified": "2026-11-24",
+      "dateModified": "2026-12-30",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -254,6 +254,9 @@ bin/docker-compose start sharelatex</code></pre>
 <li><strong>Compile isolation.</strong> Always on: the compiler has no internet access, drops all Linux capabilities and is limited in memory and processes.</li>
 </ul>
 <p>The limits are those of a young project. The first release was in July 2026 and 1.0 in October 2026. Aldine is self-hosted only, supports one app node, and has review comments with suggested edits rather than keystroke-level track changes. The rest is in the <a href="/self-hosting/#other-limits">list of limits</a>.</p>
+<h3 id="moving">Moving a Toolkit install to Aldine</h3>
+<p>Since 1.29, one command moves a whole self-hosted Overleaf to Aldine: people, their rights, files, history, comments and tracked changes. Run it as a dry run first: that changes nothing and says what would move and what cannot. Overleaf is only read: the importer works from a dump of MongoDB and the Toolkit's <code>data/overleaf</code> folder. The dry run works while Overleaf is running; for the real move you stop it.</p>
+<p>Passwords and project chat do not come over. People sign in with your single sign-on or set a new password, and the chat is written to a file for each project. The move was tested with five versions of Community Edition from 3.5.13 to 6.4, not with a real Server Pro, and from versions before 3.5 the history does not come over. The steps and the full list of what stays behind are in <a href="https://github.com/trahloff/Aldine/blob/main/docs/OVERLEAF_MOVE.md">docs/OVERLEAF_MOVE.md</a>.</p>
 <div class="cta-row">
 <a class="btn btn--primary" href="https://demo.aldine.dev">Try the live demo</a>
 <a class="btn" href="https://github.com/trahloff/Aldine">View source on GitHub</a>
@@ -264,7 +267,7 @@ bin/docker-compose start sharelatex</code></pre>
 <ul>
 <li><strong>Your users know Overleaf</strong> and you want the same editor on your own hardware.</li>
 <li><strong>You may need Server Pro later.</strong> The Toolkit runs both editions, and switching is one setting once you have a licence. <span class="src">(<a href="https://docs.overleaf.com/on-premises/installation/using-the-toolkit/4.-choose-community-edition-or-server-pro">Overleaf docs: choose Community Edition or Server Pro</a>, as of November 2026)</span></li>
-<li><strong>You need SAML or LDAP sign-in, or vendor support.</strong> Server Pro documents both, and Aldine offers neither SAML nor LDAP.</li>
+<li><strong>You need vendor support.</strong> Server Pro comes with support from Overleaf. Aldine has no paid support.</li>
 <li><strong>You want a long track record.</strong> Overleaf dates from 2011 <span class="src">(<a href="https://www.overleaf.com/about">Overleaf: about</a>, as of November 2026)</span>; Aldine's first release was in July 2026.</li>
 </ul>
 

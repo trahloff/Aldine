@@ -585,6 +585,5 @@ with it.
 | `[aldine] OIDC sign-in is off: OIDC_CLIENT_ID is not set` in the boot log | Some `OIDC_*` variables are set but not both required ones. Check the spelling. |
 | The IdP reports `redirect_uri` mismatch | The redirect URI at the IdP differs from `<ALDINE_PUBLIC_URL>/api/auth/oauth/oidc/callback` (check the path prefix and trailing slashes). |
 
-Not supported yet: several OIDC providers at once, making someone an
-administrator through a group, and signing out of the IdP when signing out of
-Aldine.
+Not supported yet: several OIDC providers at once, and making someone an
+administrator through a group.
