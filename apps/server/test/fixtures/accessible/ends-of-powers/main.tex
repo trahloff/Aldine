@@ -1,0 +1,32 @@
+\documentclass{article}
+\usepackage{amsmath,array,hyperref}
+\hypersetup{pdflang=en-US}
+\makeatletter
+\newcommand{\ownsection}{\@startsection{section}{1}{0pt}{-3.5ex}{2.3ex}{\normalfont\Large\bfseries}}
+\makeatother
+\newenvironment{moreinfo}{\ownsection*{More about the mill}}{}
+\title{Ends of powers, signs in cells}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\section*{Powers}
+The mill grinds at most $2^{-i}(r-1)$ sacks in step $i$, and $2^{n}(r+1)$ in all, or $3^{2}(r+1)$.
+In each step the number is halved.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{c|ccc}
+Row & A & B & C\\ \hline
+1 & $\sqrt{2}$ & -$\sqrt{2}$ & $-\sqrt{2}$\\
+2 & -1 & -- & -$\frac{1}{3}$\\
+\end{tabular}
+\caption{Values of three mills.}
+\end{table}
+
+\begin{moreinfo}
+\end{moreinfo}
+
+\section*{Thanks to all}
+The mill is thanked by all who eat its bread.
+\end{document}

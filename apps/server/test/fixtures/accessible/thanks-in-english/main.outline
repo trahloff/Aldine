@@ -1,0 +1,31 @@
+H1: Il fieno della valle
+P: Il fieno della valle è secco e i contadini lo portano nei granai prima che la pioggia torni, come si faceva ne
+  Reference
+Note: 1 È noto che la pioggia torna sempre due giorni dopo la luna nuova.
+  Lbl: 1
+  P: È noto che la pioggia torna sempre due giorni dopo la luna nuova.
+P: La misura del campo è (1) a1 = v t = b0 − b0 c → a2 − a1 = b0(c − 1) e il peso del carro è (2) x = x′ + x0 = x
+  Formula alt=a pedice 1 uguale a v t uguale a b pedice 0 meno frazione b pedice 0 fratto c fine frazione freccia a destra a pedice 2 meno a pedice 1 uguale a b pedice 0 parentesi aperta c meno 1 parentesi chiusa, equazione (1)
+  Formula alt=x uguale a x primo più x pedice 0 uguale a x primo più v t freccia a destra x primo uguale a x meno v t. equazione (2)
+  Formula alt=f parentesi aperta x parentesi chiusa uguale, con punto esclamativo sopra, g pedice meno parentesi aperta x parentesi chiusa
+  Formula alt=tangente teta uguale a L maiuscola pedice 0 pedice y barra obliqua L maiuscola pedice 0 pedice x
+  Formula alt=D maiuscola pedice x uguale a L maiuscola pedice 0 pedice x fratto c
+  Formula alt=C maiuscola calligrafica pedice 0 definito come disegno senza descrizione
+P lang=en-US: if count of “1”s in the barn higher or equal than majority then
+P: I granai sono k ∈ {0, 1, 2, 3}, il fieno pesa 1.57% in più e la proiezione X × Gd(Kn) → X sceglie il carro.
+  Formula alt=k in graffa aperta 0, virgola, 1, virgola, 2, virgola, 3 graffa chiusa
+  Formula alt=1.57 per cento
+  Formula alt=X maiuscola per G maiuscola pedice d parentesi aperta K maiuscola apice n parentesi chiusa verso X maiuscola
+H1: Ringraziamenti
+P lang=en-US: We acknowledge the financial support provided by the Consiglio della Valle del Fieno e delle Acque (CVFA) and 
+P lang=en-US: This paper, written in Italian, appeared in Annali della Valle del Fieno. Teoria dei carri. Fascicolo 94, 1997
+H1: Riferimenti bibliografici
+L
+  LI
+    Lbl: [1]
+    LBody
+      P lang=en-US: Oar, A., Reed, B. e Moss, C. (2016). Equality of Hay in Shallow Learning. In Proceedings of the 29th Conferenc
+  LI
+    Lbl: [2]
+    LBody
+      P: Moss, C. (2011). I carri del Nord. Casa del Libro, Aosta.

@@ -1,0 +1,33 @@
+H1: Categories
+P: A. Miller
+H2: 1 Names
+P: Every C ∈ VCat and ∞CatCat → ∞Cat is a V−Cat. The large one is ∞Cat, or Cat, with its opposite Cop and D1 op. 
+  Formula alt=script capital C in left sub script capital V Cat
+  Formula alt=left sub infinity Cat end sub Cat to infinity Cat
+  Formula alt=script capital V dash Cat
+  Formula alt=infinity script Cat
+  Formula alt=fraktur Cat
+  Formula alt=script capital C superscript op
+  Formula alt=blackboard capital D superscript 1 o p end superscript
+  Formula alt=vertical bar dash vertical bar colon script capital P open paren capital delta close paren to infinity Cat
+H2: 2 Maps
+P: There are maps π0(X) → π0(Y), X → X′, τ≤nX → τ≤n−1X, C/X → C, limn≥0 Yn → Ym and g : ϕ(B) → ϕ(A). But F(Xn) → 
+  Formula alt=pi sub 0 open paren capital X close paren to pi sub 0 open paren capital Y close paren
+  Formula alt=capital X to capital X prime
+  Formula alt=tau sub is less than or equal to n end sub capital X to tau sub is less than or equal to n minus 1 end sub capital X
+  Formula alt=script capital C sub slash capital X end sub to script capital C
+  Formula alt=the limit over n is greater than or equal to 0 of capital Y sub n to capital Y sub m
+  Formula alt=g colon phi open paren capital B close paren to phi open paren capital A close paren
+  Formula alt=capital F open paren capital X sub n close paren to capital F open paren capital X close paren
+  Formula alt=u sub k goes to u
+  Formula alt=x goes to minus infinity
+H2: 3 Pullbacks
+P: We write X⃗× Z Y or × ⃗ Y Z X, and X × Z Y, over CX//Y. W X =⇒ Y ∆n
+  Formula alt=capital X times with arrow above with capital Z below capital Y
+  Formula alt=capital Y times with left arrow above with capital Z below capital X
+  Formula alt=capital X times with capital Z below capital Y
+  Formula alt=script capital C sub capital X slash slash capital Y end sub
+  Formula alt=a diagram of 3 rows; row 1: empty, capital W, empty; row 2: capital X, double arrow, capital Y; row 3: empty, blackboard capital delta superscript n, empty; arrow from capital W to capital X; arrow from capital W to capital Y; arrow from capital X to blackboard capital delta superscript n; arrow from capital Y to blackboard capital delta superscript n; end diagram
+H2: 4 Fields
+P: The energy is T = ∇µϕa∇νϕa + L.
+  Formula alt=capital T equals nabla sub mu phi superscript a end superscript nabla sub nu phi superscript a end superscript plus capital L

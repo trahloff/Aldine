@@ -1,0 +1,23 @@
+H1: 1 Names
+P: A First A ∨ B C Second C ∨ D Third (A ∨ B) ∧ (C ∨ D) Fourth again E
+  Formula alt=the rule the rule the rule capital A gives capital A or capital B end rule, First, the rule capital C gives capital C or capital D end rule, Second gives open paren capital A or capital B close paren and open paren capital C or capital D close paren end rule, Third gives capital E end rule, Fourth again
+P: A (one) B C (two) D B ∧ D
+  Formula alt=the rule the rule capital A gives capital B end rule, (one), the rule capital C gives capital D end rule, (two) gives capital B and capital D end rule
+Sect
+  Caption: Table 1: The rules
+  P: A ⊢ B Left A ⊢ B ∨ C
+    Formula alt=the rule capital A proves capital B gives capital A proves capital B or capital C end rule, Left
+  P: A ⊢ C Right A ⊢ B ∨ C
+    Formula alt=the rule capital A proves capital C gives capital A proves capital B or capital C end rule, Right
+  P: A ⊢ B B ⊢ C Cut A ⊢ C
+    Formula alt=the rule capital A proves capital B, capital B proves capital C gives capital A proves capital C end rule, Cut
+  P: A ⊢ B Weak A, C ⊢ B A, A ⊢ B Twice A ⊢ B
+    Formula alt=the rule capital A proves capital B gives capital A comma capital C proves capital B end rule, Weak
+    Formula alt=the rule capital A comma capital A proves capital B gives capital A proves capital B end rule, Twice
+Sect
+  P: A ⊢ B Left A ⊢ B ∨ C A ⊢ C Right A ⊢ B ∨ C
+    Formula alt=the rule capital A proves capital B gives capital A proves capital B or capital C end rule, Left
+    Formula alt=the rule capital A proves capital C gives capital A proves capital B or capital C end rule, Right
+  Caption: Figure 1: Two rules
+P: A ... B C ... D Join B ∧ D
+  Formula alt=the rule capital A vertical dots capital B, capital C vertical dots capital D gives capital B and capital D end rule, Join

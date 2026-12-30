@@ -1,0 +1,33 @@
+H1: No powers
+P: A. Miller
+H2: 1 Frames
+P: The form is θa ∧ θb with ωabθb = 0, and the norm is ∥u∥H−1(D).
+  Formula alt=theta superscript a wedge theta superscript b
+  Formula alt=omega sub a b end sub theta superscript b equals 0
+  Formula alt=double vertical bar u double vertical bar sub capital H superscript minus 1 open paren capital D close paren end sub
+H2: 2 Players
+P: The others play a−i against ai, and the reward under a policy is rπ(s, a). The second of them is f2 T, beside 
+  Formula alt=a superscript minus i
+  Formula alt=a sub i
+  Formula alt=r superscript pi open paren s comma a close paren
+  Formula alt=f sub capital T superscript 2
+  Formula alt=f sub capital T superscript 1
+  Formula alt=f sub capital T superscript k
+  Formula alt=sigma superscript 13
+  Formula alt=sigma superscript mu nu end superscript
+  Formula alt=open paren capital A close paren superscript p q end superscript
+  Formula alt=capital T sub p q end sub
+  Formula alt=0 superscript II
+  Formula alt=1 superscript script capital M
+H2: 3 Capitals
+P: What stays the same is MG, and (1 − p)N, 2N, eN, RN and {0, 1}N are powers, as are x2, 3y3 and (n/2)N. We have
+  Formula alt=capital M superscript capital G
+  Formula alt=open paren 1 minus p close paren to the capital N
+  Formula alt=2 to the capital N
+  Formula alt=e to the capital N
+  Formula alt=blackboard capital R to the capital N
+  Formula alt=open brace 0 comma 1 close brace to the capital N
+  Formula alt=x squared
+  Formula alt=3 y cubed
+  Formula alt=open paren n over 2 close paren to the capital N
+  Formula alt=f open paren capital X close paren superscript capital H

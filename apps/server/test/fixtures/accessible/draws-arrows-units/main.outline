@@ -11,10 +11,10 @@ P: ε ∼ (0, σ2I) and αj ∼ (0, Λ), but P(s) ∼ s−τ.
   Formula alt=capital P open paren s close paren tilde sign s to the minus tau
 P: N → ∞ and x → x0 and n → n + 1 and p → −p and T → T0 and xn → x and f(x) → 0 and ε → 0, n → ∞.
   Formula alt=capital N goes to infinity
-  Formula alt=x goes to x sub 0
-  Formula alt=n goes to n plus 1
-  Formula alt=p goes to minus p
-  Formula alt=capital T goes to capital T sub 0
+  Formula alt=x to x sub 0
+  Formula alt=n to n plus 1
+  Formula alt=p to minus p
+  Formula alt=capital T to capital T sub 0
   Formula alt=x sub n goes to x
   Formula alt=f open paren x close paren goes to 0
   Formula alt=epsilon goes to 0 comma n goes to infinity

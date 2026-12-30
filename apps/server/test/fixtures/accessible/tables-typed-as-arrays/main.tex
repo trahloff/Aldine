@@ -1,0 +1,60 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb}
+% A table typed as an array was one formula, read in one breath
+\begin{document}
+\section{Loads}
+How many bales there are:
+\begin{equation}
+\begin{array}{c|cccccccc}
+\times & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\ \hline
+1 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
+2 & 2 & 4 & 6 & 8 & 10 & 12 & 14 & 16 \\
+3 & 3 & 6 & 9 & 12 & 15 & 18 & 21 & 24 \\
+4 & 4 & 8 & 12 & 16 & 20 & 24 & 28 & 32 \\
+5 & 5 & 10 & 15 & 20 & 25 & 30 & 35 & 40 \\
+6 & 6 & 12 & 18 & 24 & 30 & 36 & 42 & 48 \\
+7 & 7 & 14 & 21 & 28 & 35 & 42 & 49 & 56 \\
+8 & 8 & 16 & 24 & 32 & 40 & 48 & 56 & 64 \\
+\end{array}
+\end{equation}
+\begin{table}[h]\centering
+$\begin{array}{|c|c|c|}
+\hline p & q & p \wedge q \\ \hline
+T & T & T \\ T & F & F \\ F & T & F \\ F & F & F \\ \hline
+\end{array}$
+\caption{Dry and sold.}
+\end{table}
+What the marks mean:
+\[
+\begin{array}{ll}
+\text{one stroke} & \text{the bale was weighed when it came} \\
+\text{two strokes} & \text{the bale was weighed when it left} \\
+\text{a ring} & \text{the bale was too wet to be stored} \\
+\text{a cross} & \text{the bale was sold before it was dry} \\
+\text{a dot} & \text{nobody knows where the bale is now}
+\end{array}
+\]
+A matrix stays one, and so does a calculation:
+\[ \left(\begin{array}{cc|c} 1 & 2 & 3 \\ \hline 4 & 5 & 6 \\ 7 & 8 & 9 \\ 1 & 1 & 1 \end{array}\right)
+\qquad \begin{array}{r} 123 \\ 45 \\ 6 \\ \hline 174 \end{array} \]
+\[ \begin{array}{rcl} x &=& a+b \\ &=& c + d \\ &=& e \\ &=& f \\ &=& g \end{array} \]
+So does a system, whose roots draw lines as well:
+\[
+\begin{array}{ll}
+u_{t} &= r u_{t}\,h + \sqrt{v_{t}^{(1)}}\,u_{t}\,p_{t}^{(1)} + \sqrt{v_{t}^{(2)}}\,u_{t}\,p_{t}^{(2)}, \\
+v_{t}^{(1)} &= k_1 (m_1 - v_{t}^{(1)})\,h + g_1 \sqrt{v_{t}^{(1)}}\,p_{t}^{(3)}, \\
+v_{t}^{(2)} &= k_2 (m_2 - v_{t}^{(2)})\,h + g_2 \sqrt{v_{t}^{(2)}}\,p_{t}^{(4)}, \\
+w_{t} &= \sqrt{v_{t}^{(1)}} + \sqrt{v_{t}^{(2)}}
+\end{array}
+\]
+And lines set below each other at an arrow, however long:
+\begin{align*}
+\text{weighing} &\to \text{weigh each bale of the barn in spring and in autumn} \\
+\text{counting} &\to \text{count each bale of the barn in spring and in autumn} \\
+\text{sorting} &\to \text{sort each bale of the barn by its load and by its place} \\
+\text{moving} &\to \text{move each bale to the barn that is dry in every year} \\
+\text{selling} &\to \text{sell each bale of the barn of the year before the last} \\
+\text{burning} &\to \text{burn each bale of the barn that is wet in every year} \\
+ & \text{keeping } \to \text{keep each bale of the barn that is dry in every year}
+\end{align*}
+\end{document}

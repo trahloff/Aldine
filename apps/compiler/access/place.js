@@ -877,8 +877,9 @@ function findOverprints(pieces) {
   for (const p of pieces) {
     if (!isText(p) || p.x === undefined) continue;
     const near = 0.12 * p.size;
-    if (last.some((q) => !(q.reads && p.reads && q.text !== p.text) && q.code === p.code && q.font === p.font && q.moment === p.moment && Math.abs(q.x - p.x) < near && Math.abs(q.y - p.y) < near)) p.repeated = p.isOverprint = true;
-    else if (last.push(p) > OVERPRINTED) last.shift();
+    const { code, font, moment, x, y } = p;
+    if (last.some((q) => q.code === code && q.font === font && q.moment === moment && Math.abs(q.x - x) < near && Math.abs(q.y - y) < near && !(q.p.reads && p.reads && q.p.text !== p.text))) p.repeated = p.isOverprint = true;
+    else if (last.push({ p, code, font, moment, x, y }) > OVERPRINTED) last.shift();
   }
 }
 

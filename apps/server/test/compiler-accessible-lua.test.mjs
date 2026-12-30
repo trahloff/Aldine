@@ -64,7 +64,7 @@ eq(alts.filter((a) => a === 'a plus b').length, 3, 'a formula in a box shown thr
 eq(alts.slice(-5, -1).map((a) => a.match(/\(\d\)/g)?.join('')), ['(1)', '(7)', '(2)(3)', '(4)'], 'numbers of equation, \\eqno, align and multline');
 
 eq(made['xelatex-signs'].report.notes.filter((n) => n.kind === 'glyph').map((n) => [n.text, n.line]), [['The font t1xb does not have "—", the font t1xr does not have "—", "“", "”" and "–", so they are missing from the page (6 times), first between "mill" and "or"', 7]], 'the signs its fonts lack are one note');
-eq(made['lualatex-boxes'].report.notes.filter((n) => n.kind === 'glyph').map((n) => [n.text, n.line]), [['The font TeXGyrePagella-Regular does not have "ඞ", so the page shows an empty box or nothing', 34], ['The font ptmr8t does not have "ṣ", so it is missing from the page (2 times)', 34]], 'characters that are not on the page are reported');
+eq(made['lualatex-boxes'].report.notes.filter((n) => n.kind === 'glyph').map((n) => [n.text, n.line]), [['The font TeXGyrePagella-Regular does not have "ඞ", so the page shows an empty box or nothing', 37], ['The font ptmr8t does not have "ṣ", so it is missing from the page (2 times)', 36]], 'characters that are not on the page are reported, with the line that has them');
 
 // ---- a marked run with errors: the ordinary one had none ----
 {

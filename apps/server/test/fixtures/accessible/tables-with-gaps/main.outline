@@ -1,6 +1,42 @@
 H1: 1 Mills
-P: The ratios of the wheels are l\k 2 3 4 5 6 2 3 2 8 17 11 25 19 31 23 47 35 9 51 41 and a wheel turns as 1, x >
-  Formula alt=a table of 4 rows; row 1: l backslash k, 2, 3, 4, 5, 6; row 2: 2, 3 over 2; row 3: 8, 17 over 11, 25 over 19, 31 over 23, blank, 47 over 35; row 4: 9, blank, blank, 51 over 41; end table
+P: The ratios of the wheels are
+Table
+  TR
+    TH: l\k
+      Formula alt=l backslash k
+    TH: 2
+    TH: 3
+    TH: 4
+    TH: 5
+    TH: 6
+  TR
+    TH: 2
+    TD: 3 2
+      Formula alt=3 over 2
+    TD: 
+    TD: 
+    TD: 
+    TD: 
+  TR
+    TH: 8
+    TD: 17 11
+      Formula alt=17 over 11
+    TD: 25 19
+      Formula alt=25 over 19
+    TD: 31 23
+      Formula alt=31 over 23
+    TD: 
+    TD: 47 35
+      Formula alt=47 over 35
+  TR
+    TH: 9
+    TD: 
+    TD: 
+    TD: 51 41
+      Formula alt=51 over 41
+    TD: 
+    TD: 
+P: and a wheel turns as 1, x > 0 0, x < 0 1 1 1 f(x) = ⎧ ⎪⎨ ⎪⎩ ⎛ ⎝ ⎞ ⎠ . The parts are 1K G j 1 1RH1 and {f : A →
   Formula alt=f open paren x close paren equals 2 cases; case 1: 1, if x is greater than 0; case 2: 0, if x is less than 0; end cases, open paren a table of 3 rows; row 1: 1, blank, blank; row 2: blank, 1, blank; row 3: blank, blank, 1; end table close paren.
   Formula alt=a diagram of 2 rows; row 1: 1, capital K, capital G, 1; row 2: 1, capital R, capital H, 1; arrow from 1 in row 1 column 1 to capital K; hooked arrow from capital K to capital R; arrow from capital K to capital G; arrow from capital G to 1 in row 1 column 4; hooked arrow from capital G to capital H, labelled j; arrow from 1 in row 2 column 1 to capital R; arrow from capital R to capital H; arrow from capital H to 1 in row 2 column 4; end diagram
   Formula alt=open brace f colon capital A to capital B such that f open paren 1 close paren equals 1 close brace comma, open brace f colon capital A to capital B such that f turns close brace.

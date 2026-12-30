@@ -1,0 +1,35 @@
+H1: 1 Rules
+Sect
+  P: A ⊢ B Left A ⊢ B ∨ C
+    Formula alt=the rule capital A proves capital B gives capital A proves capital B or capital C end rule, Left
+  P: A ⊢ C Right A ⊢ B ∨ C
+    Formula alt=the rule capital A proves capital C gives capital A proves capital B or capital C end rule, Right
+  P: A ⊢ B B ⊢ C Cut A ⊢ C
+    Formula alt=the rule capital A proves capital B, capital B proves capital C gives capital A proves capital C end rule, Cut
+  Caption: Figure 1: Short names
+Sect
+  P: Left A ⊢ B A ⊢ B ∨ C
+    Formula alt=the rule capital A proves capital B gives capital A proves capital B or capital C end rule, Left
+  P: Right A ⊢ C A ⊢ B ∨ C
+    Formula alt=the rule capital A proves capital C gives capital A proves capital B or capital C end rule, Right
+  P: Cut A ⊢ B B ⊢ C A ⊢ C
+    Formula alt=the rule capital A proves capital B, capital B proves capital C gives capital A proves capital C end rule, Cut
+  Caption: Figure 2: Of semantic
+Sect
+  P: A ⊢ B A ⊢ B ∨ C (Left)
+    Formula alt=the rule capital A proves capital B gives capital A proves capital B or capital C end rule
+  P: A ⊢ C A ⊢ B ∨ C (Right)
+    Formula alt=the rule capital A proves capital C gives capital A proves capital B or capital C end rule
+  P: A ⊢ B B ⊢ C A ⊢ C (Cut)
+    Formula alt=the rule capital A proves capital B, capital B proves capital C gives capital A proves capital C end rule
+  Caption: Figure 3: As arrays
+Sect
+  P: Rules of the barn
+  P: A ⊢ B Left A ⊢ B ∨ C
+    Formula alt=the rule capital A proves capital B gives capital A proves capital B or capital C end rule, Left
+  P: A ⊢ C Right A ⊢ B ∨ C
+    Formula alt=the rule capital A proves capital C gives capital A proves capital B or capital C end rule, Right
+  P: A ⊢ B B ⊢ C Cut A ⊢ C A One B
+    Formula alt=the rule capital A proves capital B, capital B proves capital C gives capital A proves capital C end rule, Cut
+    Formula alt=the rule capital A gives capital B end rule, One
+  Caption: Figure 4: With lines

@@ -1,0 +1,22 @@
+\documentclass{article}
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,graphicx}
+\usepackage[all]{xy}
+\DeclareFontFamily{U}{bbold}{}
+\DeclareFontShape{U}{bbold}{m}{n}{<5><6><7><8><9><10><12>gen*bbold <10.95>bbold10 <14.4>bbold12}{}
+\DeclareSymbolFont{bbold}{U}{bbold}{m}{n}
+\DeclareMathSymbol\bDelta\mathord{bbold}{"01}
+\newcommand{\cev}[1]{\reflectbox{\ensuremath{\vec{\reflectbox{\ensuremath{#1}}}}}}
+\newcommand{\Cat}{\mathrm{Cat}}
+\title{Categories}\author{A. Miller}\date{}
+\begin{document}\maketitle
+\section{Names}
+Every $\mathcal{C} \in {_{\mathcal{V}}\Cat}$ and ${_{\infty\Cat}\Cat} \to \infty\Cat$ is a $\mathcal{V}\mathrm{-}\Cat$. The large one is $\infty\mathcal{C}\mathit{at}$, or $\mathfrak{Cat}$, with its opposite $\mathcal{C}^{op}$ and $\mathbb{D}^{1\,op}$. The realization is $|-| : \mathcal{P}(\Delta) \to \infty\Cat$.
+\section{Maps}
+There are maps $\pi_0(X) \to \pi_0(Y)$, $X \to X'$, $\tau_{\leq n}X \to \tau_{\leq n-1}X$, $\mathcal{C}_{/X} \to \mathcal{C}$, $\lim_{n \geq 0} Y_n \to Y_m$ and $g : \phi(B) \to \phi(A)$. But $F(X_n) \to F(X)$ and $u_k \to u$, and $x \to -\infty$.
+\section{Pullbacks}
+We write $X\underset{Z}{\vec{\times}} Y$ or $Y\underset{Z}{\cev{\times}} X$, and $X \underset{Z}{\times} Y$, over $\mathcal{C}_{X//Y}$.
+\[ \xymatrix{ & W \ar[ld]\ar[rd] & \\ X\ar[rd] & \Longrightarrow & Y\ar[ld] \\ & \bDelta^n & } \]
+\section{Fields}
+The energy is $T = \nabla_\mu \phi^a \nabla_\nu \phi^a + L$.
+\end{document}

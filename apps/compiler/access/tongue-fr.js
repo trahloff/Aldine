@@ -27,6 +27,10 @@ module.exports = {
   page: { contents: 'Table des matières', skip: 'Aller au texte', notes: 'Notes', note: 'Note', back: 'Retour au texte', cited: (i, n) => `Retour à la citation ${i} sur ${n}`, formula: 'Formule', code: 'Code', table: 'Tableau', description: 'Description de l’image', untitled: 'Sans titre', field: 'Champ', linkTo: 'Lien vers', link: 'Lien', here: 'destination dans ce document' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'flèche', line: 'ligne', from: 'de', and: 'et', dashed: 'pointillée', dotted: 'en points', hooked: 'à crochet', 'two-headed': 'à deux pointes', tailed: 'à queue', double: 'double', 'two-way': 'à double sens', wavy: 'ondulée', 'maps-to': 'à talon' },
+  /** What MathCAT has the name of another sign for, or none: tongue.js. */
+  misnamed: { letters: /[ℑ]/u, signs: /[⊤⨁⨂↦¨]/u, isOver: false },
+  tends: 'tend vers',
+  saysTimes: true,
   limits: { and: 'et', over: 'sur', from: 'de', to: 'à', as: 'quand', goesTo: 'tend vers', above: 'au-dessus de' },
   /** Behind how often a label stands there: (3 times). */
   times: 'fois',
@@ -79,6 +83,9 @@ is similar to|semblable à
 is similar or equal to|semblable ou égal à
 is congruent to|congru à
 is isomorphic to|isomorphe à
+is left adjoint to|adjoint à gauche de
+derives and is|prouve et est
+derived from|prouvé par
 is proportional to|proportionnel à
 is asymptotically equal to|asymptotiquement égal à
 is asymptotically equivalent to|asymptotiquement équivalent à
@@ -289,7 +296,7 @@ is strictly implied by|est strictement impliqué par
 linear implication|implication linéaire
 complement|complément
 to|vers
-goes to|tend vers
+goes to|va vers
 leads to|mène à
 maps to|a pour image
 maps from|est l'image de
@@ -573,7 +580,7 @@ end boxed|fin encadré
 crossed out|barré
 end crossed out|fin barré
 becomes|devient
-the part|partie
+the part|la partie
 end part|fin partie
 labelled|avec l'étiquette
 above|au-dessus
@@ -581,6 +588,8 @@ below|au-dessous
 with|avec
 with dot above|avec point au-dessus
 with arrow above|avec flèche au-dessus
+with left arrow above|avec une flèche vers la gauche au-dessus
+with left right arrow above|avec flèche vers la gauche et la droite au-dessus
 with diaeresis|avec tréma
 with acute accent|avec accent aigu
 with grave accent|avec accent grave
@@ -610,6 +619,8 @@ blank|vide
 cases|cas
 case|cas
 end cases|fin cas
+per minute|par minute
+end brace|fin accolade
 a diagram of boxes|diagramme de cases
 a diagram of|diagramme de
 end diagram|fin diagramme
@@ -666,6 +677,8 @@ white bar|barre blanche
 right turnstile|taquet droit
 left tack|taquet gauche
 barred turnstile|taquet barré
+Lie derivative|dérivée de Lie
+pound sign|signe livre
 double down tack|double taquet vers le bas
 left double tack|double taquet gauche
 double vertical bar double right turnstile|double barre verticale à double taquet droit
@@ -673,6 +686,7 @@ triple vertical bar right turnstile|triple barre verticale à taquet droit
 negated double vertical bar double right turnstile|double barre verticale à double taquet droit niée
 intercal|intercalaire
 dot dot dot|points de suspension
+dot dot|point point
 vertical dots|points verticaux
 diagonal dots|points en diagonale
 rising diagonal dots|points en diagonale montante
@@ -697,6 +711,7 @@ dollars|dollars
 euro|euro
 yen|yen
 triangle|triangle
+small|petit
 small triangle|petit triangle
 left triangle|triangle vers la gauche
 right triangle|triangle vers la droite
@@ -941,6 +956,7 @@ boxed text|texte encadré
 much-less-than sign|signe très inférieur
 much-greater-than sign|signe très supérieur
 back to|retour à
+all bold|tout en gras
 the same author|même auteur
 reference|référence
 references|références

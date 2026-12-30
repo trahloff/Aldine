@@ -1,0 +1,36 @@
+H1: Drei Mühlen
+P: Anna Müller
+P: Mai 2030
+P: Die Tabelle nennt, wie viel jede Mühle in einer Stunde mahlt.
+Sect
+  Table
+    TR
+      TH: Mühle
+      TH: Roggen
+      TH: Hafer
+      TH: Mais
+    TR
+      TH: Alte Mühle
+      TD: 2,4
+      TD: 3,1
+        Span alt=fett 3,1
+      TD: 1,1
+    TR
+      TH: Neue Mühle
+      TD: 2,9
+        Span alt=fett 2,9
+      TD: 1,5
+      TD: 1,0
+    TR
+      TH: Dritte Mühle
+      TD: 1,2
+      TD: 3,1
+        Span alt=fett 3,1
+      TD: 0,9
+    TR
+      TH: Mühle mit der Glocke
+        Span alt=alles fett: Mühle mit der Glocke
+      TD: 3,0
+      TD: 3,2
+      TD: 1,4
+  Caption: Tabelle 1: Säcke in der Stunde; der beste Wert jeder Spalte steht in fett.

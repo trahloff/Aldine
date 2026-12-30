@@ -1,0 +1,88 @@
+\documentclass{article}
+\usepackage{booktabs,amsmath}
+% Marks of notes that are typed by hand called nothing: "1 August was too wet"
+\begin{document}
+\section{First}
+\begin{table}[h]\centering
+\caption{Loads}
+\begin{tabular}{lr}
+\toprule Kind & Weight \\ \midrule
+Dry (August excluded)\textsuperscript{1} & 5 \\
+Wet\textsuperscript{2} & 9 \\
+\bottomrule
+\end{tabular}
+
+\textsuperscript{1} August was too wet.\\
+\textsuperscript{2} By a guess.
+\end{table}
+
+\begin{table}[h]\centering
+\caption{Loads again}
+\begin{tabular}{lr}
+\toprule Kind & Weight$^a$ \\ \midrule
+Dry$^{*}$ & 5$^b$ \\
+\bottomrule
+\end{tabular}
+
+{\footnotesize $^a$ In kilograms. $^b$ By a guess. $^{*}$ Of grass.}
+\end{table}
+
+Before a table in the text.
+
+\begin{tabular}{lr}
+Kind & Weight \\ \hline
+Dry\textsuperscript{1} & 5 \\
+\end{tabular}
+
+\textsuperscript{1} March was dry.
+
+The hay\textsuperscript{1} is dry, and more words follow here.
+
+\textsuperscript{1} In most years.
+
+More words. The area is 5 m\textsuperscript{2} and so on.
+
+\begin{table}[h]\centering
+\caption{A note called for twice}
+\begin{tabular}{lrr}
+\toprule Farm & Oats & Rye \\ \midrule
+Hilltop & 5 & none\textsuperscript{1} \\
+Brook & 9 & none\textsuperscript{1} \\
+\bottomrule
+\end{tabular}
+
+\textsuperscript{1} The field was under water.
+\end{table}
+
+\begin{table}[h]\centering
+\caption{The same mark in the next table}
+\begin{tabular}{lr}
+\toprule Farm & Price \\ \midrule
+Hilltop & 5\textsuperscript{1} \\
+\bottomrule
+\end{tabular}
+
+\textsuperscript{1} Only what was sold in spring.
+\end{table}
+\begin{table}[h]\centering
+\caption{Three signs in one paragraph}
+\begin{tabular}{lr}
+\toprule Kind & Weight \\ \midrule
+Dry$^{*}$ & 5 \\
+Wet$^{\dagger}$ & 9$^{\ddagger}$ \\
+\bottomrule
+\end{tabular}
+
+\footnotesize $^{*}$ Weighed in August. $^{\dagger}$ By a guess $^{\ddagger}$ After the rain.
+\end{table}
+\begin{table}[h]\centering
+\caption{The same with commas}
+\begin{tabular}{lr}
+\toprule Kind & Weight \\ \midrule
+Dry\textsuperscript{*} & 5 \\
+Wet\textsuperscript{\dag} & 9\textsuperscript{\ddag} \\
+\bottomrule
+\end{tabular}
+\\[2pt] \textsuperscript{*} Weighed in August, \textsuperscript{\dag} by a guess, \textsuperscript{\ddag} after the rain.
+\end{table}
+\end{document}

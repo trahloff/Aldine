@@ -1,0 +1,24 @@
+H1: 1 Beside each other
+P: a = b c = d e = f g = h a = b c = d e = f g = h a = b c = d e = f g = h a = b c = d e = f g = h 1 2 3 4 5 6 7 
+  Formula alt=a equals b; c equals d; next, e equals f; g equals h
+  Formula alt=a equals b; c equals d; next, e equals f; g equals h
+  Formula alt=a equals b; c equals d; next, e equals f; g equals h
+  Formula alt=a equals b; c equals d; next, e equals f; g equals h
+  Formula alt=a table of 3 rows; row 1: 1, 2, 3; row 2: 4, 5, 6; row 3: 7, 8, 9; end table; next, a table of 3 rows; row 1: a, b, c; row 2: d, e, f; row 3: g, h, i; end table
+  Formula alt=a table of 3 rows; row 1: 1, 2, 3; row 2: 4, 5, 6; row 3: 7, 8, 9; end table; next, e equals f; g equals h, x equals 1
+  Formula alt=a table of 2 rows; row 1: 1, 2; row 2: 3, 4; end table; next, a table of 2 rows; row 1: a, b; row 2: c, d; end table
+  Formula alt=open paren a table of 2 rows; row 1: 1, 2; row 2: 3, 4; end table close paren open paren a table of 2 rows; row 1: a, b; row 2: c, d; end table close paren
+Table
+  TR
+    TD: 1
+    TD: 2
+  TR
+    TD: 3
+    TD: 4
+Table
+  TR
+    TD: 5
+    TD: 6
+  TR
+    TD: 7
+    TD: 8

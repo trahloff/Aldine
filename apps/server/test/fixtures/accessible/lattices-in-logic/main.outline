@@ -1,10 +1,10 @@
 P: A baker who says φ ∧ ψ and ¬p says p ∨ q, X1 ∨ ¬Y and x = 1 ∧ y = 2, x ≤ y ∧ y ≤ x, and ∀x1∀x2( ⋀︁ i<j xi ̸= x
-  Formula alt=phi and psi
+  Formula alt=phi wedge psi
   Formula alt=not p
-  Formula alt=p or q
-  Formula alt=capital X sub 1 or not capital Y
+  Formula alt=p vee q
+  Formula alt=capital X sub 1 vee not capital Y
   Formula alt=x equals 1 and y equals 2
-  Formula alt=x is less than or equal to y and y is less than or equal to x
+  Formula alt=x is less than or equal to y wedge y is less than or equal to x
   Formula alt=for all x sub 1 for all x sub 2 open paren the and over i is less than j of x sub i is not equal to x sub j close paren
   Formula alt=open paren capital L comma wedge comma vee close paren
   Formula alt=x wedge y is less than or equal to z

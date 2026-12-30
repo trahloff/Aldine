@@ -1,0 +1,16 @@
+H1: Squares of letters
+P: Anna Miller
+P: May 2030
+P: Let p q m n be part of a filling whose row ends at p q . The square a b c d has two rows, and so has 1 2 3. Th
+  Formula alt=a diagram of boxes; row 1: p, q; row 2: m, n; end diagram
+  Formula alt=a diagram of boxes; row 1: p, q; end diagram
+  Formula alt=a
+  Formula alt=b
+  Formula alt=c
+  Formula alt=d
+  Formula alt=a diagram of boxes; row 1: 1, 2; row 2: 3; end diagram
+  Formula alt=a diagram of boxes; 2 rows of 2, 1; end diagram
+  Formula alt=1 plus 2
+  Formula alt=lambda equals open paren 4 superscript 2 close paren
+  Formula alt=mu equals open paren 4 superscript 2 comma 1 superscript 3 close paren
+  Formula alt=4 squared equals 16

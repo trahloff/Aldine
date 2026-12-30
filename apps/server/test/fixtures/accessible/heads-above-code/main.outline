@@ -1,0 +1,28 @@
+H1: What the mill is told
+P: Anna Miller
+P: May 2030
+H2: 1 Orders
+P: The orders to the mill are kept as they were given, and nobody has changed a word of them since the day they c
+H3: Orders passed on
+H4: First kind
+P: open the gate
+  Code: open the gate
+P: turn the stone
+  Code: turn the stone
+H4: Second Kind
+P: close the gate
+  Code: close the gate
+H4: Night
+P: let the stone rest
+  Code: let the stone rest
+P: The night is long, and the mill stands still in it, as the miller and all those who work with her have to slee
+P: Main point:
+L
+  LI
+    Lbl: •
+    LBody
+      P: Water comes first.
+  LI
+    Lbl: •
+    LBody
+      P: Flour comes last.

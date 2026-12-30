@@ -258,7 +258,8 @@ class Page {
         case 'Link': html += this.link(x, state); break;
         case 'Code': html += this.blank(x, state) + `<code>${this.inline(x.kids, { ...state, begun: false, code: true })}</code>`; break;
         case 'Span':
-          if (x.alt) { html += `${state.begun ? ' ' : ''}<span class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</span>`; state.begun = true; state.space = false; } else html += this.inline(x.kids, state);
+          // the page shows it bold
+          if (x.alt && !x.isNumberInLook) { html += `${state.begun ? ' ' : ''}<span class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</span>`; state.begun = true; state.space = false; } else html += this.inline(x.kids, state);
           break;
         default: html += this.inline(x.kids, state);
       }
@@ -399,7 +400,7 @@ class Page {
       case 'Sect': return x.float ? this.float(x) : this.blocks(x.kids);
       case 'Note': this.note(x); return '';
       case 'TOC': return '';
-      case 'Span': return x.alt ? `<p class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</p>` : this.blocks(x.kids);
+      case 'Span': return x.alt && !x.isNumberInLook ? `<p class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</p>` : this.blocks(x.kids);
       default: return /^H\d$/.test(x.role) ? this.heading(x) : this.blocks(x.kids);
     }
   }

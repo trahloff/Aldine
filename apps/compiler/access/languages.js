@@ -68,6 +68,13 @@ function sharesOf(words) {
     .sort((a, b) => b.share - a.share);
 }
 
+/** The one language that has a small word, by word; null for one that several have. */
+const ONLY = new Map();
+const onlyIn = (w) => {
+  if (!ONLY.size) for (const [tag, list] of ALL_WORDS) for (const word of list) ONLY.set(word, ONLY.has(word) ? null : tag);
+  return ONLY.get(w);
+};
+
 /** Portuguese as it is written in Brazil or in Portugal, by the words that differ; "pt" where they do not tell. */
 const BRAZIL = /(?<!\p{L})(?:você|vocês|equipes?|usuári[oa]s?|registros?|gerenciamentos?|planejamentos?|trens?|ônibus|celular(?:es)?|contatos?|fatos?|\p{L}*[êô][mn][aeiou]\p{L}*|(?:está|estão|estava|estavam|estamos)\s+\p{L}+ndo)(?!\p{L})/giu;
 const PORTUGAL = /(?<!\p{L})(?:equipas?|utilizador(?:es)?|registos?|planeamentos?|comboios?|autocarros?|telemóve(?:l|is)|ficheiros?|ecrãs?|contactos?|factos?|\p{L}*[éó][mn][aeiou]\p{L}*|(?:está|estão|estava|estavam|estamos)\s+a\s+\p{L}+[aei]r)(?!\p{L})/giu;
@@ -105,8 +112,8 @@ const YEAR = /(?<!\d)(?:1[6-9]|20)\d\d(?!\d)/;
  */
 function otherLanguage(text, own, of = '') {
   const said = text.normalize('NFC');
-  const words = said.toLowerCase().match(/\p{L}+/gu) || [];
   const isTitle = of === 'heading' || (of === 'list' && YEAR.test(said));
+  const words = (of === 'list' ? said.replace(BETWEEN_NAMES, (word) => (word === 'and' ? word : ' ')) : said).toLowerCase().match(/\p{L}+/gu) || [];
   if (words.length < (isTitle ? 10 : 15)) return null;
   const [first, second] = sharesOf(words);
   if (areNear(first.tag.split('-')[0], own.split('-')[0].toLowerCase()) || first.kinds < 3 || hasOthersLetters(said, first.tag)) return null;
@@ -129,7 +136,7 @@ function otherLanguage(text, own, of = '') {
 }
 /** More small words, for a title or a sentence that has few. */
 const MORE_WORDS = {
-  'en-US': 'a an on from at it its i my our their his was were has have had not but these those some all any between two three new using toward towards via into over under about without within which who what how when where why or can did does more most through during against both',
+  'en-US': 'a an on from at it its i my our their his was were has have had not but these those some all any between two three new using toward towards via into over under about without within which who what how when where why or can did does more most through during against both if than then else until while each',
   'de-DE': 'ein eines einer einem wie aus bei nach über unter zwischen oder durch gegen am zum zur als auch hat werden wurde sind für vom ihre seine neue zwei',
   'fr-FR': 'de la à aux sous sans entre par avec son sa ses leur leurs ou où comme deux vers contre il ils elle nous sont ont été être plus même ces on or',
   'es-ES': 'de la a al e o sobre entre su sus desde hasta sin más esta este estos son fue han ser también dos unos unas muy ya y',
@@ -139,10 +146,32 @@ const MORE_WORDS = {
   'pl-PL': 'w i z o po za przed między pod ich jego a u',
   'cs-CZ': 'v k o od po za mezi pod jeho a i u s z do na',
 };
+/** Words of a line that thanks somebody or tells of a paper, where names fill the rest. */
+const THANKS = new Set('thank thanks thankful grateful gratefully acknowledge acknowledges acknowledged acknowledgements supported funded funding grant grants work paper written appeared published cited translation book author authors'.split(' '));
 const ALL_WORDS = LISTS.map(([tag, list]) => [tag, new Set([...list, ...(MORE_WORDS[tag] || '').split(' ')])]);
+/** Names of more than one word, with what joins them, and what is quoted: "the Conselho de Ann e Ben" */
+const NAMED = /(?:(?<=[\p{L}\p{N},;)\]”"»]\s)|(?<=[.:?!]\s))\p{Lu}(?:\.|[\p{L}\p{M}’'-]*)(?:,?\s+(?:(?:d[aeio]s?|du|des|degli|dei|del|dell[ae]|la|le|les|e|et|y|und|and|von|van|der|den|zu|zur|para|pour|per|of|the|for|al?|ao?s?|in|en|em)\s+){0,2}\p{Lu}(?:\.|[\p{L}\p{M}’'-]*))+|[“„«"][^”“»"]{3,200}[”“»"]/gu;
 const INITIAL = /(?<!\p{L})\p{Lu}\./gu;
 /** "Ann Oar y Ben Reed": the word between two names is of the paper, not of the title. */
 const BETWEEN_NAMES = /(?<=\p{Lu}[\p{L}.’'-]*[,.]?\s+)(?:y|e|et|und|and|en|i|a|och|og)(?=\s+\p{Lu})/gu;
+
+/** What Latin shares with the small words of the others, and what is of Latin alone. */
+const LATIN_TOO = new Set('a ab ad an at de e est et ex hic i ii iii in is me nec non per post pro se si sub te tu ut v vi via'.split(' '));
+const LATIN_ONLY = new Set('ac agitur atque auctore autem cuius cujus cum eius ejus enim hoc nunc qua quae quam quibus quo quod regiis sed seu sive sunt typis ubi usui usum vel'.split(' '));
+/** Endings of its cases, by kind: physicae, terrarum, rebus, regiis, experimentis, physicam, spatium. */
+const LATIN_ENDINGS = [/.{3}ae$/, /.{2}[ao]rum$/, /.{3}[ei]bus$/, /iis$/, /.{4}(?:[ntd]t|[nr]d|c)is$/, /.{3}[ae]m$/, /.{4}um$/];
+/**
+ * Whether eight words and more are Latin beyond doubt: a quarter of them have
+ * its endings, of two kinds, or are of Latin alone, and none is a small word of
+ * another language. Names of species have one kind of ending.
+ */
+function isLatin(text) {
+  const words = text.normalize('NFC').replace(INITIAL, ' ').toLowerCase().match(/\p{L}+/gu) || [];
+  if (words.length < 8 || /[^a-zæœ]/.test(words.join('')) || words.some((w) => !LATIN_TOO.has(w) && ALL_WORDS.some(([, list]) => list.has(w)))) return false;
+  const kindOf = (w) => (LATIN_ONLY.has(w) ? 'word' : LATIN_ENDINGS.findIndex((ending) => ending.test(w)));
+  const hits = new Set(words.filter((w) => kindOf(w) !== -1));
+  return hits.size > 2 && words.filter((w) => hits.has(w)).length >= words.length / 4 && new Set([...hits].map(kindOf)).size > 1;
+}
 
 /**
  * The language of a title or of a sentence of few words, else null: its small
@@ -150,12 +179,31 @@ const BETWEEN_NAMES = /(?<=\p{Lu}[\p{L}.’'-]*[,.]?\s+)(?:y|e|et|und|and|en|i|a
  * how many kinds of them.
  */
 function languageOfFew(text, own, needed = 3) {
+  if (own.split('-')[0] !== 'la' && isLatin(text)) return 'la';
   const said = text.normalize('NFC');
+  const all = ofFew(said, own, needed);
+  if (all || needed < 3) return all;
+  const unnamed = said.replace(NAMED, ' ');
+  // "This paper appeared in Annales. Théorie des nombres.": the first sentence, where what follows has next to nothing of the document's own
+  const first = /^.{20,}?\p{Ll}?[.](?=\s)/su.exec(unnamed)?.[0];
+  return titleOf(said, own) || titleOf(unnamed, own) || ofFew(unnamed, own, needed) || (first && kindsOf(unnamed.slice(first.length), own) < 2 ? ofFew(first, own, needed) : null);
+}
+/** English for a title of eight words and more that has three of its small words, also those others share, and none of `own`: no title of the other languages goes that far without one. */
+function titleOf(said, own) {
+  const [en, list] = ['en', own.split('-')[0]].map((l) => ALL_WORDS.find(([tag]) => tag.split('-')[0] === l)?.[1]);
   const words = said.replace(BETWEEN_NAMES, ' ').replace(INITIAL, ' ').toLowerCase().match(/\p{L}+/gu) || [];
+  if (!list || list === en || words.length < 8 || words.some((w) => list.has(w) && !en.has(w)) || hasOthersLetters(said, 'en-US')) return null;
+  const kinds = (of) => new Set(words.filter((w) => of.has(w))).size;
+  const isOnlyIts = (w) => en.has(w) && ALL_WORDS.every(([, other]) => other === en || !other.has(w));
+  return kinds(en) > 2 && words.some(isOnlyIts) && ALL_WORDS.every(([, other]) => other === en || kinds(other) < kinds(en)) ? 'en-US' : null;
+}
+const kindsOf = (text, tag) => { const list = ALL_WORDS.find(([name]) => name.split('-')[0] === tag.split('-')[0])?.[1]; return new Set((text.toLowerCase().match(/\p{L}+/gu) || []).filter((w) => list?.has(w))).size; };
+function ofFew(said, own, needed) {
+  const words = said.replace(BETWEEN_NAMES, ' ').replace(INITIAL, ' ').replace(/(?<=[”"’'])s(?!\p{L})/gu, ' ').toLowerCase().match(/\p{L}+/gu) || [];
   const isOwn = ([tag]) => tag.split('-')[0] === own.split('-')[0];
   const ownList = ALL_WORDS.find(isOwn)?.[1];
   if (words.length < 5 || (!ownList && !isInOtherLetters(own))) return null;
-  const found = ALL_WORDS.filter((x) => !isOwn(x)).map(([tag, list]) => { const hits = words.filter((w) => list.has(w) && !ALL_WORDS.some(([other, more]) => other !== tag && more.has(w))); return { tag, hits: hits.length, kinds: new Set(hits).size }; }).sort((a, b) => b.hits - a.hits);
+  const found = ALL_WORDS.filter((x) => !isOwn(x)).map(([tag]) => { const hits = words.filter((w) => (tag === 'en-US' && THANKS.has(w)) || onlyIn(w) === tag); return { tag, hits: hits.length, kinds: new Set(hits).size }; }).sort((a, b) => b.hits - a.hits);
   const [first, second] = found;
   const list = ALL_WORDS.find(([tag]) => tag === first.tag)[1];
   if (first.kinds < needed || first.hits < words.length / 10 || first.hits <= 3 * second.hits || areNear(first.tag.split('-')[0], own.split('-')[0].toLowerCase())) return null;

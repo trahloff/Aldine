@@ -1,0 +1,7 @@
+H1: Types
+P: A. Miller
+P: We have τ ∨ τ′ ∈ M(k) and σ′ ∧ σ = σ′ ∈ M(k′), ρ ∨ ρ′ ∈ M(k) or π′ ∧ π = π′, x ∈ A ∧ y ∈ B and x = y. Then α ∨
+  Formula alt=tau vee tau prime in capital M open paren k close paren and sigma prime wedge sigma equals sigma prime in capital M open paren k prime close paren,
+  Formula alt=rho vee rho prime in capital M open paren k close paren, or, pi prime wedge pi equals pi prime comma, x in capital A and y in capital B and x equals y.
+  Formula alt=alpha vee beta in capital M comma alpha wedge beta equals 1
+  Formula alt=p and open paren q or r close paren turnstile open paren p and q close paren or open paren p and r close paren

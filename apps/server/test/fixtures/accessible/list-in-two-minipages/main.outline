@@ -1,0 +1,45 @@
+H1: 1 Chores
+P: The chores of the day are these:
+L
+  LI
+    Lbl: 1.
+    LBody
+      P: Feed the goats.
+  LI
+    Lbl: 2.
+    LBody
+      P: Turn the hay.
+  LI
+    Lbl: 3.
+    LBody
+      P: Mend the gate.
+  LI
+    Lbl: 4.
+    LBody
+      P: Sweep the barn.
+  LI
+    Lbl: 5.
+    LBody
+      P: Count the bales.
+  LI
+    Lbl: 6.
+    LBody
+      P: Lock the shed.
+P: Then comes the evening.
+L
+  LI
+    Lbl: •
+    LBody
+      P: One goat.
+  LI
+    Lbl: •
+    LBody
+      P: Two goats.
+  LI
+    Lbl: •
+    LBody
+      P: Three goats.
+  LI
+    Lbl: •
+    LBody
+      P: Four goats.

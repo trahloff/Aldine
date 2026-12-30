@@ -1,0 +1,20 @@
+H1: 1 Mengen
+P: Die Summe a + b = wenig ist klein, und the sum c + d of both is not, wie u + v zeigt. Es bleibt the map f = g 
+  Formula alt=a plus b gleich wenig
+  Span lang=en-US: the sum
+  Formula lang=en-US alt=c plus d
+  Span lang=en-US: of both is not,
+  Formula alt=u plus v
+  Span lang=en-US: the map
+  Formula lang=en-US alt=f equals g
+  Formula alt=k plus l
+  Formula alt=x Quadrat gleich 4
+Table
+  TR
+    TH: Zahl
+    TD: n = 2
+      Formula alt=n gleich 2
+  TR
+    TH lang=en-US: number
+    TD: m = 3
+      Formula lang=en-US alt=m equals 3

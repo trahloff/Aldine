@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{amsmath}
+% "c equals d e equals f": two systems beside each other were heard as one
+\begin{document}
+\section{Beside each other}
+\[ \begin{array}{ll} a &= b \\ c &= d \end{array} \qquad \begin{array}{ll} e &= f \\ g &= h \end{array} \]
+\[ \begin{array}{ll} a &= b \\ c &= d \end{array} \begin{array}{ll} e &= f \\ g &= h \end{array} \]
+\[ \begin{aligned} a &= b \\ c &= d \end{aligned} \begin{aligned} e &= f \\ g &= h \end{aligned} \]
+\[ \begin{array}{l} a = b \\ c = d \end{array} \begin{array}{l} e = f \\ g = h \end{array} \]
+\[ \begin{array}{ccc} 1 & 2 & 3 \\ 4 & 5 & 6 \\ 7 & 8 & 9 \end{array} \begin{array}{ccc} a & b & c \\ d & e & f \\ g & h & i \end{array} \]
+\[ \begin{array}{ccc} 1 & 2 & 3 \\ 4 & 5 & 6 \\ 7 & 8 & 9 \end{array} \quad \begin{array}{ll} e &= f \\ g &= h \end{array} \quad x = 1 \]
+\[ \begin{matrix} 1 & 2 \\ 3 & 4 \end{matrix} \begin{matrix} a & b \\ c & d \end{matrix} \]
+\[ \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix} \begin{pmatrix} a & b \\ c & d \end{pmatrix} \]
+\begin{tabular}{c} $\begin{array}{cc} 1 & 2 \\ 3 & 4 \end{array}$ $\begin{array}{cc} 5 & 6 \\ 7 & 8 \end{array}$ \end{tabular}
+\end{document}

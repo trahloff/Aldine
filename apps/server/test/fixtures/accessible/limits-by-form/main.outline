@@ -1,0 +1,29 @@
+H1: Limits by their form
+P: A. Miller
+H2: 1 Convergence
+P: We have xk → x, Uσ(x) → U(x), cn r,s → cr,s and Taq → q. The rate is −log vn n → λ, and ∥fn∥ → c, with Mn(ω) →
+  Formula alt=x sub k goes to x
+  Formula alt=capital U sub sigma open paren x close paren goes to capital U open paren x close paren
+  Formula alt=c sub r comma s end sub superscript n goes to c sub r comma s end sub
+  Formula alt=capital T sub a q goes to q
+  Formula alt=minus the fraction log v sub n over n end fraction goes to lambda
+  Formula alt=double vertical bar f sub n double vertical bar goes to c
+  Formula alt=capital M sub n open paren omega close paren goes to blackboard capital P open brace omega equals 1 close brace
+  Formula alt=capital F sub c goes to capital E
+  Formula alt=capital H sub c goes to capital G
+  Formula alt=capital B sub sigma goes to capital B
+  Formula alt=y prime goes to y superscript plus
+  Formula alt=vertical bar x sub n vertical bar goes to c
+  Formula alt=capital S sub n equals the sum over k of c sub k n end sub goes to c
+  Formula alt=capital B sub 1 goes to gamma over 2; capital B sub 2 goes to gamma over 3.
+H2: 2 Maps
+P: But Xn → X and Fn(X) → F(X) are maps, as are X → P(E), f : Xk → X and G/H → K. So are (X, B|X + M|X) → Z, N+ →
+  Formula alt=capital X sub n to capital X
+  Formula alt=capital F sub n open paren capital X close paren to capital F open paren capital X close paren
+  Formula alt=capital X to blackboard capital P open paren capital E close paren
+  Formula alt=f colon capital X sub k to capital X
+  Formula alt=capital G slash capital H to capital K
+  Formula alt=open paren capital X comma capital B vertical bar sub capital X plus capital M vertical bar sub capital X close paren to capital Z
+  Formula alt=blackboard capital N superscript plus to blackboard capital N superscript plus
+  Formula alt=open angle bracket the fraction minus 1 over p end fraction close angle bracket to a
+  Formula alt=for all x open bracket open paren phi open paren 0 close paren wedge psi open paren vertical bar x vertical bar close paren close paren right arrow phi open paren vertical bar x vertical bar close paren close bracket

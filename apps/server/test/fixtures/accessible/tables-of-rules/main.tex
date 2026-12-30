@@ -1,0 +1,38 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,bussproofs,semantic,array}
+\EnableBpAbbreviations
+% Rules in a table were its cells, some of them flat: none names a row
+\begin{document}
+\section{Rules}
+\begin{figure}[h]\centering
+\begin{tabular}{cc}
+\AXC{$A \vdash B$}\RL{Left}\UIC{$A \vdash B \lor C$}\DP & \AXC{$A \vdash C$}\RL{Right}\UIC{$A \vdash B \lor C$}\DP \\[3ex]
+\multicolumn{2}{c}{\AXC{$A \vdash B$}\AXC{$B \vdash C$}\RL{Cut}\BIC{$A \vdash C$}\DP}
+\end{tabular}
+\caption{Short names}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tabular}{cc}
+\inference[Left]{A \vdash B}{A \vdash B \lor C} & \inference[Right]{A \vdash C}{A \vdash B \lor C} \\[3ex]
+\multicolumn{2}{c}{\inference[Cut]{A \vdash B & B \vdash C}{A \vdash C}}
+\end{tabular}
+\caption{Of semantic}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tabular}{cc}
+$\begin{array}{c} A \vdash B \\ \hline A \vdash B \lor C \end{array}$ (Left) & $\begin{array}{c} A \vdash C \\ \hline A \vdash B \lor C \end{array}$ (Right) \\[3ex]
+\multicolumn{2}{c}{$\begin{array}{c} A \vdash B \quad B \vdash C \\ \hline A \vdash C \end{array}$ (Cut)}
+\end{tabular}
+\caption{As arrays}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tabular}{|p{4cm}|p{4cm}|}
+\hline
+\multicolumn{2}{|l|}{Rules of the barn} \\ \hline
+\AXC{$A \vdash B$}\RL{Left}\UIC{$A \vdash B \lor C$}\DP & \AXC{$A \vdash C$}\RL{Right}\UIC{$A \vdash B \lor C$}\DP \\ \hline
+\multicolumn{2}{|c|}{\AXC{$A \vdash B$}\AXC{$B \vdash C$}\RL{Cut}\BIC{$A \vdash C$}\DP
+\quad \AXC{$A$}\RL{One}\UIC{$B$}\DP} \\ \hline
+\end{tabular}
+\caption{With lines}
+\end{figure}
+\end{document}

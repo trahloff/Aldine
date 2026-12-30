@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{multirow}
+% The first column names the rows in bold, below a head of two rows
+\begin{document}
+Table~\ref{t} has a row for each size of the barn.
+\begin{table}[h]
+\caption{Hay by the size of the barn. The rows named 96, 192, 384 and 768 are sizes.}\label{t}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+ & A & B & C & D \\ \hline
+\textbf{96} & 0.6382 & 0.6391 & 0.6402 & 0.6411 \\ \hline
+\textbf{192} & 0.6412 & 0.6422 & 0.6431 & 0.6440 \\ \hline
+\textbf{384} & 0.6451 & 0.6459 & 0.6466 & 0.6473 \\ \hline
+\textbf{Pb} & 0/48 & 1/48 & 2/48 & 3/48 \\ \hline
+\end{tabular}
+\end{table}
+\end{document}

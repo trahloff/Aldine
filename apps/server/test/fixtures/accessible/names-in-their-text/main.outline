@@ -1,0 +1,61 @@
+H1: 1 The mill
+P: We encrypt the flour. The miller sends cti to the baker, who opens ct1, . . . , ctk, and ct is kept. A cipher 
+  Formula alt=ct sub i
+  Formula alt=ct sub 1 comma dot dot dot comma ct sub k
+  Formula alt=ct
+  Formula alt=NB
+  Formula alt=RK sub r
+  Formula alt=RC sub r
+  Formula alt=capital R plus capital K plus capital C
+  Formula alt=3 capital D
+  Formula alt=rho sub DE
+  Formula alt=2 capital D
+  Formula alt=capital P sub DE equals w rho sub DE
+  Formula alt=capital N goes to infinity
+  Formula alt=capital S sub NZ
+  Formula alt=delta superscript NZ equals capital Z plus capital N
+  Formula alt=vertical bar capital J close angle bracket sub coc
+  Formula alt=capital T capital G sub x
+  Formula alt=capital G
+  Formula alt=capital T
+  Formula alt=capital T capital M
+H1: 2 The wheel
+P: The Reynolds number Re of the wheel is large. The rate is f = xRe−Retr with Retr(x/K) and R = e. It has the en
+  Formula alt=Re
+  Formula alt=f equals x superscript Re minus Re sub t r end sub end superscript
+  Formula alt=Re sub t r end sub open paren x over capital K close paren
+  Formula alt=capital R equals e
+  Formula alt=capital W equals 3 meV
+  Formula alt=bold u
+  Formula alt=bold n
+  Formula alt=vertical bar p hat sub capital T comma i end sub cross n hat vertical bar
+  Formula alt=bold n cross open paren bold u vertical bar sub capital gamma cross bold n close paren
+  Formula alt=capital L to the power 1 over 2 end power
+  Formula alt=capital L is greater than 1
+  Formula alt=capital L superscript 1 over 2 end superscript
+Sect
+  Table
+    TR
+      TH: Mill
+      TH: Short (T=12, NB=3)
+      TH: Long (T=14, NB=4)
+    TR
+      TH: Upper
+      TD: 0.12
+      TD: 0.31
+    TR
+      TH: Lower
+      TD: 0.22
+      TD: 0.41
+  Caption: Table 1: Two mills with NB blocks.
+    Formula alt=NB
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: D. Oar and E. Reed, On D and E, N and Z.
+        Formula alt=capital D
+        Formula alt=capital E
+        Formula alt=capital N
+        Formula alt=capital Z

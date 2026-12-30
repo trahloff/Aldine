@@ -5,6 +5,7 @@
 local M = { levels = {} }
 
 local MOMENT = luatexbase.new_attribute 'aldine_moment'
+local PAINTED = luatexbase.new_attribute 'aldine_painted' -- how often a literal of a package paints, and one
 local UNSET = -0x7FFFFFFF
 local meanings = dofile(aldine_dir .. 'meanings.lua')
 
@@ -77,6 +78,9 @@ local open = {}      -- formulas not yet ended, innermost last
 local inside = {}    -- moment -> the formula open then
 local depth = {}     -- formula -> its nesting level
 local late = {}      -- the moment an unannounced formula ended -> that formula
+-- TeX's number of a language: that of the document, and at a moment another one
+local home
+local abroad = {}
 
 local paragraphs = {} -- the nesting levels of those not yet ended
 
@@ -89,6 +93,7 @@ local function event(code, text, arg)
   levels[moment] = tex.nest.ptr
   if code == 'm' or code == 'd' then open[#open] = nil end
   inside[moment] = open[#open]
+  if home and tex.language ~= home then abroad[moment] = tex.language end
 end
 
 -- A box that ends within a paragraph ends it too, and LaTeX runs no hook for that.
@@ -445,6 +450,7 @@ function M.use(n)
     -- what was in no formula of the box is in the one around it now
     local own = inside[m] and inside[m] > from and inside[m] <= to
     inside[m + by], late[m + by], levels[m + by] = own and inside[m] + by or open[#open], moved(late[m]), levels[moment]
+    abroad[m + by] = abroad[m]
   end
   local function move(x)
     local m = has(x, MOMENT)
@@ -634,7 +640,26 @@ end, 'aldine formulas', 1)
 
 -- ---- pages ----
 local effective = node.effective_glue
-local PAINTS = { f = true, F = true, ['f*'] = true, B = true, ['B*'] = true, b = true, ['b*'] = true, S = true, s = true, sh = true, n = true }
+local PAINTS = { f = true, F = true, ['f*'] = true, B = true, ['B*'] = true, b = true, ['b*'] = true, S = true, s = true, sh = true }
+local function painting(s)
+  local times = 0
+  if s:find '[fFbBsS]' then
+    for w in s:gmatch '%S+' do if PAINTS[w] then times = times + 1 end end
+  end
+  return times
+end
+
+-- \a@paints{...}: TikZ or pict2e has just written this literal. A drawing may
+-- have thousands, and \directlua reads its words as a program each time.
+do
+  local number = luatexbase.new_luafunction 'aldine_paints'
+  lua.get_functions_table()[number] = function()
+    local s = token.scan_argument(true)
+    local n = tex.nest.top.tail
+    if n and n.id == WHATSIT and n.subtype == LITERAL then node.set_attribute(n, PAINTED, painting(s) + 1) end
+  end
+  token.set_lua('a@paints', number, 'protected', 'global')
+end
 
 -- HarfBuzz turns some characters into some glyphs. The first glyph has their
 -- text, the others '+'; nothing where a glyph is what the font says of it.
@@ -656,8 +681,7 @@ local function typed(n)
   put('n %d %d', file, line)
 end
 
--- TeX's number of a language: that of the document, and that of the last character
-local home, spoken = nil, nil
+local spoken -- TeX's number of the language of the last character
 local heard = {}
 function M.home() home = tex.language end
 
@@ -668,8 +692,11 @@ local function glyph(n)
   end
   tell(n.font, n.char)
   typed(n)
-  if n.lang ~= spoken then
-    spoken = n.lang
+  local lang = n.lang
+  -- the letters of a formula have none, which is the number of English: they are told as the text around them
+  if lang == 0 and n.left == 0 and n.right == 0 then lang = abroad[has(n, MOMENT) or 0] or home or lang end
+  if lang ~= spoken then
+    spoken = lang
     heard[spoken] = true
     put('l %d', spoken == home and -1 or spoken)
   end
@@ -711,9 +738,9 @@ local function common(n, i, box)
   elseif i == WHATSIT and n.subtype == LITERAL then
     -- what TeX itself wrote cannot be read here: the engine answers 'data'
     local s = tostring(n.data or '')
-    local paints = s == 'data' and -1 or 0
-    for w in s:gmatch '%S+' do if PAINTS[w] then paints = paints + 1 end end
-    if paints ~= 0 then put('w %d 7 %d', has(n, MOMENT) or 0, paints) end
+    local told = has(n, PAINTED)
+    local paints = told and told - 1 or s == 'data' and -1 or painting(s)
+    if told or paints ~= 0 then put('w %d 7 %d', has(n, MOMENT) or 0, paints) end
   elseif i == WHATSIT and n.subtype == SPECIAL then
     -- a link as XeTeX's driver is told of it
     -- PSTricks: XeTeX's driver has it drawn as a picture, LuaTeX draws nothing;

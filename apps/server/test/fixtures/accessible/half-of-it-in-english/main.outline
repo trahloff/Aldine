@@ -1,0 +1,49 @@
+H1: COMBIEN DE FOINS DANS LA GRANGE
+P: ANNE AVOINE
+Note: 2020 Mathematics Subject Classification. 05A10, 11C99.
+  P lang=en-US: 2020 Mathematics Subject Classification. 05A10, 11C99.
+Note: Key words and phrases. hay, barns and the choice of carts.
+  P lang=en-US: Key words and phrases. hay, barns and the choice of carts.
+P lang=en-US: How much hay and (or) straw : a historical and
+P lang=en-US: epistemological approach
+H2: 1. Le foin
+P: On choisit k des n charrettes de (︁n k )︁ façons, et (︁n−i k+1 )︁ si la pluie revient, avec x ∈ {0, 1} et un p
+  Formula alt=k
+  Formula alt=n
+  Formula alt=k parmi n
+  Formula alt=quantité k plus 1 fin quantité parmi quantité n moins i fin quantité
+  Formula alt=x dans accolade gauche 0, virgule, 1 accolade droite
+  Link: 1
+  Formula alt=parenthèse gauche s virgule chevron gauche point point chevron droit parenthèse droite
+  Formula alt=nabla
+  Formula alt=nabla s égale 0
+  Formula alt=10 puissance moins 2 à 10
+  Formula alt=a inférieur ou égal à b flèche vers la droite c inférieur ou égal à a
+H2 lang=en-US: 2. The hay
+P: The foin de la grange is dry. We choose the carts in (︁n k )︁ ways, as is told in section 1 for the barns of t
+  Span lang=en-US: The
+  Span lang=en-US: is dry. We choose the carts in
+  Formula lang=en-US alt=n choose k
+  Span lang=en-US: ways, as is told in section
+  Link: 1
+  Span lang=en-US: for the barns of the valley, and we set
+  Formula lang=en-US alt=u sub 1 equals 0
+  Span lang=en-US: where the rain comes back before the hay is dry.
+Table
+  TR
+    TH: I
+      Formula lang=en-US alt=capital I
+    TH: {2, 3}
+      Formula lang=en-US alt=open brace 2 comma 3 close brace
+    TH: {0, 1, 2}
+      Formula lang=en-US alt=open brace 0 comma 1 comma 2 close brace
+  TR
+    TH: uI
+      Formula lang=en-US alt=u sub capital I
+    TD: 10
+    TD: 75
+  TR
+    TH: vI
+      Formula lang=en-US alt=v sub capital I
+    TD: 14
+    TD: 42

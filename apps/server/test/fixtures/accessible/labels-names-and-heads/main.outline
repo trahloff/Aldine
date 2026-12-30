@@ -1,0 +1,191 @@
+H1: 1 Labels above
+P: The coefficients b Q̂ i, b Q̂u i, bq̂ i and bq̂2 i belong to the operators of the mill, and λϕ2 c to the field
+  Formula alt=b sub i superscript capital Q hat end superscript
+  Formula alt=b sub i superscript capital Q hat sub u end superscript
+  Formula alt=b sub i superscript q hat end superscript
+  Formula alt=b sub i superscript q hat squared end superscript
+  Formula alt=lambda sub c superscript phi squared end superscript
+  Formula alt=phi squared
+  Formula alt=epsilon superscript capital A capital B capital C end superscript
+  Formula alt=epsilon squared
+  Formula alt=a sub 1 superscript minus 1 equals minus a sub 1 superscript 1
+  Formula alt=sigma sub x y end sub superscript 2 capital D end superscript equals 3
+  Formula alt=open paren 2 plus delta close paren th
+  Formula alt=capital L superscript 18 over 7 end superscript
+  Formula alt=gr open paren capital A close paren superscript i
+  Formula alt=i
+H1: 2 Names
+P: Ready ← 1, and ¬Ready stops the wheel. Then totalFlour is told, whatever it is. The RMS is that of the final f
+  Formula alt=Ready left arrow 1
+  Formula alt=not Ready
+  Formula alt=totalFlour
+  Formula alt=capital P equals the fraction TP over TP plus FP end fraction comma, capital E sub fin equals capital E sub init plus capital E sub final comma, RMS open paren x close paren equals 3.
+  Formula alt=rho
+  Formula alt=Tr open bracket rho capital U close bracket equals 1
+  Formula alt=capital C sub i l m end sub
+  Formula alt=capital C sub l i m end sub
+  Formula alt=x sub i m end sub
+  Formula alt=x sub i
+  Formula alt=x sub l
+  Formula alt=x sub m
+H1: 3 Signs
+P: f(z) z→0∼ z3, ∫︂∞ maxt g(z) dz = 2, C = bn[σn]2 k + ∫︂1 0 g(z) dz. The points PA ∼ λPA are one. The sizes Pin,
+  Formula alt=f open paren z close paren tilde sign with z goes to 0 above z cubed comma, the integral from max sub t to infinity of g open paren z close paren d z equals 2 comma, capital C equals b sub n open bracket sigma sub n close bracket sub k squared plus the integral from 0 to 1 of g open paren z close paren d z.
+  Formula alt=capital P superscript capital A tilde sign lambda capital P superscript capital A
+  Formula alt=capital P sub in, r slash m end sub
+  Formula alt=capital P sub in, circle, out end sub
+  Formula alt=f in open bracket 5 to 25 close bracket
+  Formula alt=i in open bracket 1 to 7 close bracket
+  Formula alt=the square root of a end root open paren t close paren double arrow the square root of b end root open paren t close paren, equation (1); beta equals the square root of 2 end root r, beta sub r equals the square root of 3 end root r, beta sub m equals the square root of 5 end root r, equation (2)
+  Formula alt=bold r prime equals 2 bold r, equation (3)
+  Formula alt=theta dash 2 theta
+  Formula alt=capital I dash capital V
+  Formula alt=hyphen
+  Formula alt=to
+  Formula alt=times
+  Formula alt=10 to the 4
+  Formula alt=16 cubed
+  Formula alt=times
+  Formula alt=sub s
+  Formula alt=square
+P: The vectors ⃗a, B and v turn: in the magnetic field the force (v + u) × B is one.
+  Formula alt=a vector
+  Formula alt=bold capital B
+  Formula alt=bold v
+  Formula alt=open paren bold v plus bold u close paren cross bold capital B
+H1: 4 Heads
+Table
+  TR
+    TH [2x1]: Mill
+      Formula alt=Mill
+    TH: Flour
+      Formula alt=Flour
+    TH: Grain
+      Formula alt=Grain
+  TR
+    TH: A
+      Formula alt=capital A
+    TD: ⟨ab⟩
+      Formula alt=open angle bracket a b close angle bracket
+    TD: g(x)
+      Formula alt=g open paren x close paren
+    TD: 1
+  TR
+    TH: B
+      Formula alt=capital B
+    TD: ⟨ac⟩
+      Formula alt=open angle bracket a c close angle bracket
+    TD: h(x)
+      Formula alt=h open paren x close paren
+    TD: 2
+  TR
+    TH: C
+      Formula alt=capital C
+    TD: ⟨bc⟩
+      Formula alt=open angle bracket b c close angle bracket
+    TD: k(x)
+      Formula alt=k open paren x close paren
+    TD: 3
+P: Table 1 has a second head, Table 2 rows of values between lines, Table 3 a short line, and Table 4 a second ti
+Sect
+  Table
+    TR
+      TH: Shape
+      TH: ρ(θ)
+        Formula alt=rho open paren theta close paren
+    TR
+      TH: Wheel
+      TD: 1 + cos θ
+        Formula alt=1 plus cosine theta
+    TR
+      TH: Stone
+      TD: 2 + cos θ
+        Formula alt=2 plus cosine theta
+    TR
+      TH: 
+      TH: x(θ)
+        Formula alt=x open paren theta close paren
+    TR
+      TH: Sack
+      TD: sin θ
+        Formula alt=sine theta
+    TR
+      TH: Door
+      TD: 3 sin θ
+        Formula alt=3 sine theta
+  Caption: Table 1: Shapes of the mill.
+Sect
+  Table
+    TR
+      TH: Part
+      TH: Width
+      TH: What it is
+    TR
+      TH: Early grain
+      TD: 52
+      TD: where the wheel stands
+    TR
+      TH: Later grain
+      TD: 174
+      TD: what the wheel has ground
+    TR
+      TH: Door
+      TD: 12
+      TD: how wide it is
+  Caption: Table 2: Parts of the mill.
+Sect
+  Table
+    TR
+      TH: Mill
+      TH: Flour
+      TH: Grain
+      TH: Bread
+    TR
+      TH: Upper
+      TD: 0.81
+      TD: 0.72
+      TD: 0.63
+    TR
+      TH: Lower
+      TD: 0.71
+      TD: 0.62
+      TD: 0.53
+    TR
+      TH: Outer
+      TD: 0.61
+      TD: 0.52
+      TD: 0.43
+  Caption: Table 3: Yields.
+Sect
+  Table
+    TR
+      TH: 
+      TH [2x1]: Task 1: grinding
+    TR
+      TH: Mill
+      TH: Time
+      TH: Rate
+    TR
+      TH: Upper
+      TD: 12.1
+      TD: 0.71
+    TR
+      TH: Lower
+      TD: 13.2
+      TD: 0.62
+    TR
+      TH: 
+      TH [2x1]: Task 2: baking
+    TR
+      TH: Mill
+      TH: Time
+      TH: Heat
+    TR
+      TH: Upper
+      TD: 22.1
+      TD: 0.31
+    TR
+      TH: Lower
+      TD: 23.2
+      TD: 0.42
+  Caption: Table 4: Two tasks.

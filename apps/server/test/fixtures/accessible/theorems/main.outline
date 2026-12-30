@@ -38,7 +38,7 @@ L
         Formula alt=capital H superscript i open paren capital X comma script capital O sub capital X close paren equals 0
         Formula alt=i is greater than 0
 P: In particular, lim−→ ∼=n Xn HomC(X, Y)∨.
-  Formula alt=the direct limit over n of capital X sub n is isomorphic to Hom sub script capital C open paren capital X comma capital Y close paren dual
+  Formula alt=the direct limit over n of capital X sub n is isomorphic to Hom sub script capital C open paren capital X comma capital Y close paren superscript vee
 P: Proof of ?? 1.1. (i)⇒(ii). We have − −−→ 0→ A f B ↠ C → 0 and thus i=0 i even a b c d □ (1.1) ∞∑︂ (︃ n i )︃ = 
   Link: (i)
   Formula alt=implies

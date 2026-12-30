@@ -1,0 +1,24 @@
+\documentclass{article}
+\usepackage{pgfplots,tikz}\pgfplotsset{compat=1.18}
+\newcommand{\curve}[1]{\addplot[blue,domain=0:3]{#1*x};}
+% A number or a list that leaves out what else is there sounds complete
+\begin{document}
+\section{Plots}
+\begin{figure}[h]\begin{tikzpicture}\begin{axis}[xlabel=Days,ylabel=Load]
+\addplot[surf,domain=0:1]{x}; \addplot[red,domain=0:3]{x^2}; \curve{1}\curve{2}\curve{3}
+\end{axis}\end{tikzpicture}\caption{One line is typed, three come from a command.}\end{figure}
+\begin{figure}[h]\begin{tikzpicture}\begin{axis}
+\addplot[red,domain=0:3]{x^2}; \addplot[blue,domain=0:3]{x};
+\end{axis}\end{tikzpicture}\caption{Two lines.}\end{figure}
+\begin{figure}[h]\begin{tikzpicture}
+\draw (-3,0) -- (3,0);
+\draw (-1,0) -- (-1,1); \draw (0,0) -- (0,1); \draw (1,0) -- (1,1);
+\node[below] at (-3,0) {barn}; \node[below] at (-2,0) {well}; \node[below] at (-1,0) {mill}; \node[below] at (0,0) {inn};
+\node[below] at (1,0) {farm}; \node[below] at (3,0) {church};
+\end{tikzpicture}\caption{A road with six places.}\end{figure}
+\begin{figure}[h]\begin{tikzpicture}
+\draw (-3,0) -- (3,0);
+\draw (-1,0) -- (-1,1); \draw (1,0) -- (1,1);
+\node[below] at (-3,0) {barn}; \node[below] at (-1,0) {mill}; \node[below] at (1,0) {farm}; \node[below] at (3,0) {church};
+\end{tikzpicture}\caption{A road with four places.}\end{figure}
+\end{document}

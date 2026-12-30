@@ -338,7 +338,8 @@ function loneArrow(cells, text) {
 function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isXy), labels, words }) {
   if (!arrows?.length) return null;
   // the comma behind the last cell is that of the sentence
-  const all = given.map((r) => r.map((c) => (c ? c.replace(/[.,]$/, '') : c)));
+  // a ⟹ by itself in a square is the map between two maps
+  const all = given.map((r) => r.map((c) => (c ? c.replace(/[.,]$/, '').replace(/^(?:implies|double arrow)$/, 'double arrow').replace(/^is implied by$/, 'double left arrow') : c)));
   // \\ behind the last row begins another, with nothing in it
   let rows = all.length;
   while (rows > 1 && all[rows - 1].every((c) => !c) && !arrows.some((a) => [a.from, a.to].some((end) => end.row >= rows - 1))) rows--;
@@ -354,7 +355,11 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
     const c = cells[row]?.[column];
     return c && count.get(c) === 1 ? c : `${c ? `${c} in ` : ''}row ${row + 1} column ${column + 1}`;
   };
+  // the same arrow typed twice in a cell is drawn over itself
+  const drawn = new Set();
+  const isAgain = (arrow, i) => { if (arrow.from.arrow || arrow.to.arrow || (arrow.looks || []).some((l) => /shift|bend|curve/.test(l))) return false; const key = JSON.stringify([arrow.from, arrow.to, arrow.looks, arrow.sides, names[i]]); return drawn.has(key) || !drawn.add(key); };
   const said = arrows.map((arrow, i) => {
+    if (isAgain(arrow, i)) return '';
     const looks = looksOf(arrow);
     const name = names[i];
     // the dots beside a real arrow, of which more stand to the next: they are the label of a line that is not drawn, pushed to one side

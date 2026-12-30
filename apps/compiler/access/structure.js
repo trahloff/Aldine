@@ -142,14 +142,29 @@ class StructureWriter {
     return dict({ Type: name('OBJR'), Pg: link.page.ref, Obj: link.ref });
   }
 
+  /** Whether links lead from the head or foot of page after page to one place of the document, and show nothing of their own. */
+  isOfEachPage(links) {
+    const hasFrame = ({ annotation }) => annotation.has('AP') || annotation.has('BS') || this.pdf.get((this.pdf.get(annotation.get('Border')) || [0, 0, 1])[2]) !== 0;
+    return links.length > 2 && !!links[0].target && !/^[a-z][a-z0-9+.-]*:/i.test(links[0].target) && new Set(links.map((link) => link.page)).size === links.length && !links.some(hasFrame);
+  }
+
+  /** Takes a link off its page: what is on a page has to be told, and there is nothing to tell. */
+  leaveOut(link) {
+    link.written = true;
+    const all = this.pdf.get(link.page.dict.get('Annots')) || [];
+    link.page.dict.set('Annots', all.filter((ref) => ref.num !== link.ref.num));
+  }
+
   /** Writes the document: `doc` its elements, `links` its link annotations. */
   document(doc, links) {
     const { pdf } = this;
     const root = pdf.add(null);
     const top = pdf.add(null);
     const kids = doc.map((x) => this.element(x, top)).filter(Boolean);
-    // links over nothing that was typeset as text
-    for (const link of links) if (!link.written) kids.push(this.element(element('Link', [], { links: [link] }), top));
+    // links over nothing that is told: the "of 22" at the foot of each page
+    const rest = links.filter((link) => !link.written);
+    for (const own of Map.groupBy(rest, (link) => link.target || '').values()) if (this.isOfEachPage(own)) own.forEach((link) => this.leaveOut(link));
+    for (const link of rest) if (!link.written) kids.push(this.element(element('Link', [], { links: [link] }), top));
     each(doc, (x) => {
       if (x.role !== 'Reference' || !x.written || !x.note.written) return;
       x.written.dict.set('Ref', [x.note.written.ref]);

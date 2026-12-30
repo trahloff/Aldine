@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const access = path.resolve(here, '../../compiler/access');
 const { tag } = require(path.join(access, 'tag.js'));
-const { LANGUAGES, PAGE, inTongue, intentInTongue, tellInTongues } = require(path.join(access, 'tongue.js'));
+const { LANGUAGES, PAGE, forListener, inTongue, intentInTongue, tellInTongues } = require(path.join(access, 'tongue.js'));
 const papers = path.join(here, 'fixtures/accessible');
 const TAGS = Object.keys(LANGUAGES);
 
@@ -95,7 +95,7 @@ assert.deepEqual([...without].filter((word) => !seen.has(word)), [], 'NOT_TOLD h
 
 // what each sign is called, by itself, crossed out, and above and below a letter
 const unnamed = new Set();
-const { speech } = require(path.join(access, 'speech.js'));
+const { speech, tellBold } = require(path.join(access, 'speech.js'));
 for (const [from, to] of [[0x21, 0x17f], [0x370, 0x3ff], [0x2010, 0x2bff], [0x3008, 0x301b], [0x1d400, 0x1d7ff]]) {
   for (let code = from; code <= to; code++) {
     const sign = String.fromCodePoint(code);
@@ -183,4 +183,57 @@ for (const name of ['axes-of-plots', 'trees-in-drawings', 'plots-of-authors', 'p
     if (name === 'trees-in-drawings' && l === 'de') assert.ok(formulasOf({ web }).some((x) => x.alt.startsWith('Abbildung 3: Zeichnung mit Baum: S; unter S: NP, VP; unter dem ersten NP: Det, N;')), 'the words of the author stay');
     if (name === 'links-in-drawings' && l === 'de') assert.ok(formulasOf({ web }).some((x) => x.alt.includes('Pfeil von the right line nach salt to taste, beschriftet mit arrow; Linie von salt to taste nach below;')), 'also where they are those we use ourselves');
   }
+}
+
+// what MathCAT's rules of these languages leave out, join or turn round
+assert.equal(forListener('<mn>1.57</mn><mo>%</mo>', 'de-DE', 'de-DE'), '<mn intent="_1.57">1.57</mn><mo>%</mo>', 'the point of a decimal');
+assert.equal(forListener('<mn>1,57</mn>', 'de-DE', 'de-DE'), '<mn>1,57</mn>', 'a comma of its own stays');
+assert.equal(forListener('<mn>1</mn><mo>,</mo><mn>2</mn>', null, 'es-ES'), '<mn>1</mn><mo>,</mo><mo>\u2063</mo><mn>2</mn>', 'two numbers of a list');
+assert.equal(forListener('<mn mathvariant="bold">4</mn>', 'es-ES', 'es-ES'), '<mn intent="_4-negrita">4</mn>', 'a bold digit');
+{
+  const binomial = '<mo>(</mo><mfrac linethickness="0"><mi>n</mi><mi>k</mi></mfrac><mo>)</mo>';
+  assert.match(forListener(binomial, 'fr-FR', 'fr-FR'), /^<mrow intent="_\(\$k,_parmi,\$n\)">/, 'k parmi n');
+  assert.match(forListener(binomial, null, 'fr-FR'), /^<mrow intent="_\(\$n,_choose,\$k\)">/, 'also in an English passage');
+  assert.equal(forListener(binomial, 'de-DE', 'de-DE'), binomial, 'the others have it right');
+}
+{
+  const list = (numbers, brackets = '()') => `<mo>${brackets[0]}</mo><mrow>${numbers.map((n) => `<mn>${n}</mn>`).join('<mo>,</mo>')}</mrow><mo>${brackets[1]}</mo>`;
+  assert.equal(forListener(list([1, 2, 3]), 'fr-FR', 'fr-FR'), '<mo>(</mo><mrow><mo>\u2063</mo><mn>1</mn><mo>,</mo><mo>\u2063</mo><mn>2</mn><mo>,</mo><mo>\u2063</mo><mn>3</mn></mrow><mo>)</mo>', 'three numbers are no interval');
+  assert.equal(forListener(list([1, 2], '[]'), 'fr-FR', 'fr-FR'), '<mo>[</mo><mrow><mn>1</mn><mo>,</mo><mo>\u2063</mo><mn>2</mn></mrow><mo>]</mo>', 'two may be one');
+  const nested = '<mo>(</mo><mrow><mi>r</mi><mrow><mo>(</mo><mi>k</mi><mo>)</mo></mrow></mrow><mo>)</mo>';
+  assert.equal(forListener(nested, 'pt-PT', 'pt-PT'), nested.replace('<mrow>', '<mrow><mo>\u2063</mo>'), 'the brackets of A(r(k)) in Portuguese');
+}
+{
+  const taken = '<mrow><mo>(</mo><mrow><mi>L</mi><mo>,</mo><mi>b</mi></mrow><mo>)</mo></mrow>';
+  const name = '<msub><mi>P</mi><mi>s</mi></msub>';
+  assert.equal(forListener(name + taken, 'es-ES', 'es-ES'), `${name}<mo>\u2061</mo>${taken}`, 'P_s of two things');
+  const power = '<msup><mn>10</mn><mn>2</mn></msup>';
+  assert.equal(forListener(power + taken, 'es-ES', 'es-ES'), power + taken, 'a number is no name');
+}
+// signs for which MathCAT has the name of another one: its Spanish calls ℒ "h barra L" and ℓ "grados Fahrenheit l"
+tellBold(null); // the paper told last has bold letters only, which go without the word
+for (const [sign, language, said] of [
+  ['<mi>ℒ</mi>', 'es', 'L-mayúscula-caligráfica'], ['<mi>ℓ</mi>', 'es', 'l-caligráfica'], ['<mi>𝛂</mi>', 'es', 'alfa-negrita'], ['<mi>𝛂</mi>', 'de', 'fett-Alpha'], ['<mi>𝐱</mi>', 'de', 'fett-x'], ['<mi>ℋ</mi>', 'de', 'kalligrafisch-groß-H'],
+  ['<mo>⇔</mo>', 'es', 'si-y-solo-si'], ['<mo>⌊</mo>', 'es', 'abre-parte-entera'], ['<mo>↦</mo>', 'fr', 'a-pour-image'], ['<mo>⟩</mo>', 'de', 'spitze-Klammer-zu'], ['<mo>¨</mo>', 'pt', 'dois-pontos-acima'],
+]) assert.equal(forListener(sign, language, language), sign.replace(/^<m[io]/, `$& intent="_${said}"`), `${sign} in ${language}`);
+assert.equal(forListener('<mi>ℒ</mi>', 'fr-FR', 'fr-FR'), '<mi>ℒ</mi>', 'its French has it right');
+assert.equal(forListener('<mi arg="b">ℒ</mi>', null, 'es-ES'), '<mi arg="b" intent="_L-mayúscula-caligráfica">ℒ</mi>', 'in the language of the reader, also in an English passage');
+assert.equal(forListener('<mi intent="_pérdida">ℒ</mi>', 'es-ES', 'es-ES'), '<mi intent="_pérdida">ℒ</mi>', 'what has words of its own keeps them');
+assert.equal(forListener('<mo>∇</mo><mi>f</mi>', 'es-ES', 'es-ES'), '<mrow intent="_nabla"><mo>∇</mo></mrow><mi>f</mi>', 'nabla');
+{
+  const sum = '<munder><mo>∑</mo><mi>i</mi></munder><mi>x</mi>';
+  assert.equal(forListener(sum, 'es-ES', 'es-ES'), '<munder intent="_(_la-suma-sobre,$low,_de)"><mo>∑</mo><mi arg="low">i</mi></munder><mi>x</mi>', 'a sum over i is not divided by i');
+  assert.equal(forListener(sum, 'de-DE', 'de-DE'), '<munder intent="_(_die-Summe-über,$low,_von)"><mo>∑</mo><mi arg="low">i</mi></munder><mi>x</mi>');
+  assert.equal(forListener(sum, 'fr-FR', 'fr-FR'), sum);
+  assert.equal(forListener('<munder><mi>lim</mi><mrow><mi>n</mi><mo>→</mo><mi>∞</mi></mrow></munder>', 'es-ES', 'es-ES'), '<munder><mi>lim</mi><mrow><mi>n</mi><mo intent="_tiende-a">→</mo><mi>∞</mi></mrow></munder>', 'n tiende a infinito');
+}
+{
+  const root = (inside, behind = '<mo>)</mo>') => `<msqrt><mrow>${inside}</mrow></msqrt>${behind}`;
+  const taken = '<mi>x</mi><mrow><mo>(</mo><mi>k</mi><mo>)</mo></mrow><mo>+</mo><mi>y</mi>';
+  assert.equal(forListener(root(taken), 'pt-PT', 'pt-PT'), root(taken).replace('</msqrt>', '<mo intent="_fim-raiz">\u2063</mo></msqrt>'), 'where a root ends');
+  assert.equal(forListener(root(taken, ''), 'pt-PT', 'pt-PT'), root(taken, ''), 'nothing comes behind it');
+  assert.equal(forListener(root('<mi>x</mi><mo>+</mo><mn>1</mn>'), 'pt-PT', 'pt-PT'), root('<mi>x</mi><mo>+</mo><mn>1</mn>'), 'a short one ends with the pause');
+  const one = '<msub><mn>1</mn><mi>A</mi></msub>';
+  const of = '<mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow>';
+  assert.equal(forListener(one + of, 'fr-FR', 'fr-FR'), `${one}<mo>\u2061</mo>${of}`, '1_A(x) is no product');
 }

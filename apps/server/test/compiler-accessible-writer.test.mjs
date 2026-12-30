@@ -141,10 +141,10 @@ eq([made.icons.report.named, made.icons.report.described, made.icons.report.figu
 eq(made['table-said'].report.notes.map((n) => [n.kind, n.line]), [['table', 14], ['table', 46]], 'a table whose author says what its headers are has no note; words nobody knows change nothing');
 eq(made['signs-in-pictures'].report.notes.filter((n) => n.kind === 'drawing').map((n) => [n.text.slice(0, 10), n.line]), [['3 drawings', 13]], 'a circle around one sign is told; a box, an oval and a circle with a line to it are the author\'s to explain');
 eq(made['marks-in-tables'].report.notes.map((n) => [n.kind, n.line, n.text.split(' says that ')[1].split('.')[0]]), [
-  ['advice', 7, 'bold and a line below mark the best values'], ['advice', 9, 'a colour marks something'], ['advice', 11, 'bold marks the best values'],
-], 'a caption that gives a meaning to the look of numbers is told to the author; bold boats on a red river are not');
+  ['advice', 9, 'a colour marks something'],
+], 'a caption that gives a meaning to a colour is told to the author; numbers in bold and with a line below are heard as such; bold boats on a red river are not');
 eq(made['frames-in-cells'].report.notes.filter((n) => n.kind === 'advice').map((n) => [n.kind, n.line, n.text.split('. ')[0]]), [['advice', 7, 'The text gives a meaning to frames, and a table has words in them']], 'frames that the text gives a meaning to');
-eq(made['looks-told-in-the-text'].report.notes.filter((n) => n.kind === 'advice').map((n) => [n.line, n.text.split('. ')[0]]), [[4, 'The text says of Tables 1 and 2 that a line below marks the best values']], 'and what the running text says of the look of a table, once');
+eq([made['looks-told-in-the-text'].report.notes.filter((n) => n.kind === 'advice').length, made['looks-told-in-the-text'].outline.match(/alt=underlined \d$/gm)?.length], [0, 4], 'what the running text says of the look of a table is told in it');
 {
   const { groups, figures } = made['one-for-all'].report;
   eq([groups.map((g) => [g.group, g.label, g.line, g.parts]), figures.map((f) => [f.label, f.part, f.group ?? null])], [
@@ -153,7 +153,7 @@ eq(made['looks-told-in-the-text'].report.notes.filter((n) => n.kind === 'advice'
 }
 eq(made['no-faults-to-tell'].report.notes, [], 'marks of authors put before their comma, letters \\pmb sets three times and boxes that float are no faults');
 eq([made['chapter-as-title'].report.notes, made['chapter-as-title'].report.title.from], [[], 'source'], 'the only \\chapter of a source without \\title is its title');
-eq(made['bold-of-libertine'].report.notes.map((n) => n.kind), ['advice'], 'the bold font of a class with a name of its own');
+eq([made['bold-of-libertine'].report.notes, made['bold-of-libertine'].outline.includes('alt=bold 3.4')], [[], true], 'the bold font of a class with a name of its own is heard where the caption gives it a meaning');
 eq(made['head-with-drawing'].report.notes, [], 'a sign in the head of each page is no drawing without words');
 eq(made['calculation-in-array'].report.notes.filter((n) => n.kind === 'table'), [], 'neither the lines of a calculation nor a list of names and what they mean lack a head');
 eq([made.drawnparts.report.notes, made.drawnparts.report.figures.map((f) => f.line)], [[], [22, 24, 32, 34, 36]], 'each drawing in a formula or in the text is a figure the author can describe');
@@ -212,6 +212,7 @@ eq([...made['english-half-of-a-french-paper'].outline.matchAll(/^\s*(H\d|Sect) l
 eq(made['hundred-notes-and-more'].outline.match(/^ +Lbl: \d+/gm)?.map((l) => l.trim()), ['Lbl: 99', 'Lbl: 100', 'Lbl: 101'], 'marks of three digits lead to their notes');
 eq(['superscript perp perp', 's superscript 4 minus d', 'e superscript k', 'superscript capital C union'].map((words) => made['indices-and-complements'].outline.includes(words)), [true, true, true, true], 'what stands above is no power');
 eq(['1 virgule 482', 'n indice 1, virgule, 0 fin indice'].map((words) => made['comma-of-the-decimals'].outline.includes(words)), [true, true], 'the comma of decimals and the one of indices');
+eq(['P lang=la: Horreorum', 'P lang=la: Pars altera', 'P: Avena sativa', '−3,39 gradi', '6 virgola 62', 'graffa aperta 0, virgola, 1', 'i uguale a 1, virgola, 2'].filter((words) => !made['hay-in-latin'].outline.includes(words)), [], 'Latin, plants, one decimal and the lists beside it');
 eq(made['written-in-koi8-r'].report.title.text, 'Мельницы у реки', 'a title typed in an old encoding');
 eq(made['brazilian-by-words'].report.language.tag, 'pt-BR', 'Portuguese by its words is that of Brazil where they say so');
 eq(made['drawn-in-postscript'].report.notes.filter((n) => n.kind === 'drawing').length, 1, 'drawings pdfTeX leaves out are reported');
@@ -383,6 +384,11 @@ check(!/Figure.*turn/.test(made.lists.outline) && made.lists.outline.includes('C
   eq((text.match(/\(\\003\)Tj/g) || []).length, 3, 'an address over two lines is one word: a soft hyphen stands where its line ends');
 }
 
+{
+  const pdf = new Pdf(made['links-in-feet'].pdf);
+  const names = pdf.pages().flatMap((page) => pdf.get(page.dict.get('Annots')) || []).map((x) => textOfString(pdf.get(pdf.get(x).get('Contents'))));
+  eq(names, ['Link: 1'], 'the link in the foot of each page, which nothing tells of, is left out');
+}
 {
   const pdf = new Pdf(made['links-in-formulas'].pdf);
   const names = pdf.pages().flatMap((page) => pdf.get(page.dict.get('Annots')).map((x) => pdf.get(pdf.get(x).get('Contents')).bytes.toString('latin1')));

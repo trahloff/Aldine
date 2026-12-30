@@ -1,0 +1,22 @@
+\documentclass{article}
+\usepackage[framemethod=tikz]{mdframed}
+\usepackage[backend=biber]{biblatex}
+\usepackage{hyperref}
+\hypersetup{pdflang=en-US}
+\addbibresource{mills.bib}
+\newmdenv[linewidth=1pt,frametitlerule=true]{ruledframe}
+\title{Frames and sources}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\section{A frame}
+The frame shows what the mill was asked \cite{miller}.
+
+\begin{ruledframe}[frametitle=An example of a question]
+What can be added to the flour? The bread is to be kept for a week.
+\end{ruledframe}
+
+And here the text goes on.
+\printbibliography
+\end{document}

@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{fontspec}
+\setmainfont{Libertinus Serif}
+\newfontfamily\greekface{Libertinus Sans}
+% ucharclasses gives each letter of a block its class and counts through all classes: the second run never came to an end
+\usepackage[Latin,Greek]{ucharclasses}
+\setTransitionsForGreek{\begingroup\greekface}{\endgroup}
+\begin{document}
+\section{Hay}
+The hay is dry. Ο χόρτος είναι ξηρός. More words follow here, and the barn is full.
+\end{document}

@@ -1,0 +1,40 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,bussproofs,booktabs}
+% A name beside the line of one rule was taken for what the next one is given, and dots parted a derivation
+\begin{document}
+\section{Names}
+\begin{prooftree}
+\AxiomC{$A$}
+\LeftLabel{\scriptsize First}\UnaryInfC{$A \lor B$}
+\AxiomC{$C$}
+\LeftLabel{\scriptsize Second}\UnaryInfC{$C \lor D$}
+\LeftLabel{\scriptsize Third}\BinaryInfC{$(A \lor B) \land (C \lor D)$}
+\LeftLabel{\scriptsize Fourth}\RightLabel{\scriptsize again}\UnaryInfC{$E$}
+\end{prooftree}
+\begin{prooftree}
+\AxiomC{$A$}\RightLabel{(one)}\UnaryInfC{$B$}\AxiomC{$C$}\LeftLabel{(two)}\UnaryInfC{$D$}\BinaryInfC{$B \land D$}
+\end{prooftree}
+\begin{table}[h]\centering
+\caption{The rules}
+\begin{tabular}{cc}
+\toprule
+\AxiomC{$A \vdash B$}\LeftLabel{Left}\UnaryInfC{$A \vdash B \lor C$}\DisplayProof &
+\AxiomC{$A \vdash C$}\RightLabel{Right}\UnaryInfC{$A \vdash B \lor C$}\DisplayProof \\[3ex]
+\multicolumn{2}{c}{\AxiomC{$A \vdash B$}\AxiomC{$B \vdash C$}\RightLabel{Cut}\BinaryInfC{$A \vdash C$}\DisplayProof} \\[3ex]
+\multicolumn{2}{c}{\AxiomC{$A \vdash B$}\LeftLabel{Weak}\UnaryInfC{$A, C \vdash B$}\DisplayProof \quad \AxiomC{$A, A \vdash B$}\RightLabel{Twice}\UnaryInfC{$A \vdash B$}\DisplayProof} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]
+\begin{center}
+\AxiomC{$A \vdash B$}\LeftLabel{Left}\UnaryInfC{$A \vdash B \lor C$}\DisplayProof \quad
+\AxiomC{$A \vdash C$}\LeftLabel{Right}\UnaryInfC{$A \vdash B \lor C$}\DisplayProof
+\end{center}
+\caption{Two rules}
+\end{figure}
+\begin{prooftree}
+\AxiomC{$A$}\noLine\UnaryInfC{$\vdots$}\noLine\UnaryInfC{$B$}
+\AxiomC{$C$}\noLine\UnaryInfC{$\vdots$}\noLine\UnaryInfC{$D$}
+\RightLabel{Join}\BinaryInfC{$B \land D$}
+\end{prooftree}
+\end{document}

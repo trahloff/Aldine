@@ -119,12 +119,12 @@ function scriptsOnPage(chars) {
 /** Greek letters by the names they are told with. */
 const NAMES_OF_LETTERS = new Map(Object.entries({ alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', ell: 'l', Celsius: 'C', Fahrenheit: 'F', squared: '2', cubed: '3', cube: '3' }));
 /** What the words say about the formula's build, with letters and numbers that are none of its own. */
-const FRAMEWORK = /\ba diagram of boxes;[^;]*;|\b\d+ cases(?=;)|\bcase \d+:|\bend cases\b|\ba (?:table|diagram) of (?:\d+|one) rows?\b|\b(?:is|not) a (?=(?:proper )?su[bp]|normal|partition of)|\brow \d+(?: column \d+)?:|\bWeierstrass p\b|\bexists a(?= unique\b)|(?<=\bis at (?:most|least) )a(?= constant\b)|\bturned [FG]\b|, with (?:an?|two) [a-z ]+,|(?<=\bcircled )capital S\b|-(?:th|st|nd|rd)\b|(?<=\d)(?:th|st|nd|rd)\b/g;
+const FRAMEWORK = /\ba diagram of boxes;(?: (?:one row|\d+ rows) of[^;]*;)?|\b\d+ cases(?=;)|\bcase \d+:|\bend cases\b|\ba (?:table|diagram) of (?:\d+|one) rows?\b|\b(?:is|not) a (?=(?:proper )?su[bp]|normal|partition of)|\brow \d+(?: column \d+)?:|\bWeierstrass p\b|\bexists a(?= unique\b)|(?<=\bat (?:most|least) )a(?= constant\b)|\bturned [FG]\b|, with (?:an?|two) [a-z ]+,|(?<=\bcircled )capital S\b|-(?:th|st|nd|rd)\b|(?<=\d)(?:th|st|nd|rd)\b/g;
 
 /** The T or other sign of a transposed matrix, which is told by what it means. */
 const TRANSPOSE = 'transpose';
 /** The single letters and the numbers a formula is told with, in order; the ℜ of \Re is told by what it means. */
-const saidIn = (words) => (words.replace(FRAMEWORK, ' ').replace(/\bthe real part of\b/g, 'capital R').replace(/\bthe imaginary part of\b/g, 'capital I').replace(/\binverse (?=(?:hyperbolic )?(?:co)?(?:sine|tangent)\b)/g, '1 ').match(/\d+(?:[.,]\d+)*|\.\d+|[\p{L}\p{M}]+/gu) || []).flatMap((w, i, list) => {
+const saidIn = (words) => (words.replace(FRAMEWORK, ' ').replace(/\bper minute\b/g, 'min 1').replace(/\bthe real part of\b/g, 'capital R').replace(/\bthe imaginary part of\b/g, 'capital I').replace(/\binverse (?=(?:hyperbolic )?(?:co)?(?:sine|tangent)\b)/g, '1 ').match(/\d+(?:[.,]\d+)*|\.\d+|[\p{L}\p{M}]+/gu) || []).flatMap((w, i, list) => {
   if (w === 'transpose') return [TRANSPOSE];
   const letter = NAMES_OF_LETTERS.get(w) || (/^(?:\p{L}\p{M}*|[.,\d]+)$/u.test(w) ? w : null);
   return letter ? [list[i - 1] === 'capital' ? letter.toUpperCase() : letter] : [];
@@ -530,7 +530,7 @@ function checkLooks(doc, title, note, fonts, lines) {
   const looks = new Map();
   const first = blocks.findIndex((b) => /^H/.test(b.x.role) && b.x !== title);
   const headings = blocks.filter((b) => /^H/.test(b.x.role) && b.x !== title);
-  for (const { chars } of headings) if (chars.length && !isBody(chars[0])) looks.set(lookOf(chars[0]), (looks.get(lookOf(chars[0])) || 0) + 1);
+  for (const { x, chars } of headings) if (!x.heading?.isHandmade && chars.length && !isBody(chars[0])) looks.set(lookOf(chars[0]), (looks.get(lookOf(chars[0])) || 0) + 1);
 
   for (const { x, chars } of headings) {
     if (!chars.length) continue;

@@ -123,6 +123,8 @@ class Passages {
       // TeX has read the closing brace before it sets a word of the argument
       let to = foreign !== undefined || named !== undefined ? closing(text, behind) + 1 : text.indexOf(`\\end{${environment}`, behind);
       if (to < 0) to = text.length;
+      // \\emph{\\foreignlanguage{english}{…}}: TeX has read that brace too
+      else if (foreign !== undefined || named !== undefined) while (text[to] === '}') to++;
       out.push({ from: place(behind), to: place(to), tag });
     }
     return out;
@@ -165,7 +167,7 @@ const LETTER = /[\p{L}\p{M}]/u;
 /** The names of an abstract that one language has. */
 const HEADS = { en: /^(abstract|summary|references|acknowledge?ments?)[^\p{L}]*$/iu, de: /^(zusammenfassung|kurzfassung)\W*$/i, fr: /^résumé\W*$/i, es: /^resumen\W*$/i, it: /^(sommario|riassunto)\W*$/i, pt: /^resumo\W*$/i, nl: /^samenvatting\W*$/i, pl: /^streszczenie\W*$/i, da: /^(resumé|sammenfatning)\W*$/i, sv: /^sammanfattning\W*$/i, cs: /^(abstrakt|souhrn)\W*$/i, tr: /^özet\W*$/i };
 /** How a paragraph of key words begins that one language has. */
-const KEY_WORDS = { en: /^(index terms|key ?words)(?!\p{L})/iu, de: /^(schlagw[oö]rter|schlüsselwörter|stichwörter)(?!\p{L})/iu, fr: /^mots[- ]cl[ée]s?(?!\p{L})/iu, es: /^palabras clave(?!\p{L})/iu, it: /^parole chiave(?!\p{L})/iu, pt: /^palavras[- ]chave(?!\p{L})/iu, nl: /^(trefwoorden|sleutelwoorden)(?!\p{L})/iu, pl: /^słowa kluczowe(?!\p{L})/iu, da: /^nøgleord(?!\p{L})/iu, sv: /^nyckelord(?!\p{L})/iu, cs: /^klíčová slova(?!\p{L})/iu, tr: /^anahtar (?:kelimeler|sözcükler)(?!\p{L})/iu };
+const KEY_WORDS = { en: /^(index terms|key ?words|(?:\d{4} )?mathematics subject classification)(?!\p{L})/iu, de: /^(schlagw[oö]rter|schlüsselwörter|stichwörter)(?!\p{L})/iu, fr: /^mots[- ]cl[ée]s?(?!\p{L})/iu, es: /^palabras clave(?!\p{L})/iu, it: /^parole chiave(?!\p{L})/iu, pt: /^palavras[- ]chave(?!\p{L})/iu, nl: /^(trefwoorden|sleutelwoorden)(?!\p{L})/iu, pl: /^słowa kluczowe(?!\p{L})/iu, da: /^nøgleord(?!\p{L})/iu, sv: /^nyckelord(?!\p{L})/iu, cs: /^klíčová slova(?!\p{L})/iu, tr: /^anahtar (?:kelimeler|sözcükler)(?!\p{L})/iu };
 /** Elements whose words are no language: a formula's are said by its description. */
 const NO_WORDS = new Set(['Formula', 'Figure', 'Code', 'TOC']);
 
@@ -182,6 +184,16 @@ function markLanguages(doc, passages) {
       if (p.space || !words.length) words.push({ pieces: [], language: null });
       words[words.length - 1].pieces.push(p);
     }
+    // the English half alone of \\foreignlanguage{english}{Top-Down}"=Prinzip
+    for (let i = 0; i < words.length; i++) {
+      const { pieces: own } = words[i];
+      const lettered = own.filter((p) => isText(p) && LETTER.test(p.text));
+      if (lettered.length < 2 || !own.some((p) => /[-\u2010\u2011]/.test(p.text)) || passages.languageOf(lettered[0]) === passages.languageOf(lettered.at(-1))) continue;
+      const first = passages.languageOf(lettered[0]);
+      const change = own.indexOf(lettered.find((p) => passages.languageOf(p) !== first));
+      const cut = own.slice(0, change).findLastIndex((p) => /[-\u2010\u2011]/.test(p.text)) + 1;
+      if (cut) words.splice(i, 1, { pieces: own.slice(0, cut), language: null }, { pieces: own.slice(cut), language: null });
+    }
     for (const w of words) {
       const letters = w.pieces.filter((p) => isText(p) && LETTER.test(p.text));
       w.language = letters.length ? passages.languageOf(letters[0]) || passages.byScript(letters.map((p) => p.text).join('')) : undefined;
@@ -197,13 +209,22 @@ function markLanguages(doc, passages) {
     }
     return out;
   };
+  const isLettered = (x) => !NO_WORDS.has(x.role) && (x.pieces ? x.pieces.some((p) => isText(p) && LETTER.test(p.text)) : (x.kids || []).some(isLettered));
   const visit = (x) => {
+    if (x.role === 'Formula') {
+      // the words of a formula are told in the language of the passage, also in a cell that has nothing else
+      const first = piecesOf(x).find((p) => isText(p) && p.text);
+      const language = first && passages.languageOf(first);
+      if (language) x.passage = language;
+      return;
+    }
     if (NO_WORDS.has(x.role)) return;
+    for (const k of x.kids) if (!k.pieces) visit(k);
     const kids = x.kids.map((k) => (k.pieces ? runs(k.pieces) : k));
     const flat = kids.flat();
-    const said = flat.filter((r) => !NO_WORDS.has(r.role) && (r.role || r.pieces.some((p) => isText(p) && LETTER.test(p.text))));
-    if (said[0]?.language && said.every((r) => r.language === said[0].language)) { x.language = said[0].language; return; }
-    for (const k of x.kids) if (!k.pieces) visit(k);
+    // a link to 3.2 has no language of its own
+    const said = flat.filter((r) => (r.role ? !NO_WORDS.has(r.role) && (!!r.language || isLettered(r)) : isLettered(r)));
+    if (x.kids.every((k) => k.pieces || isInline(k)) && said[0]?.language && said.every((r) => r.language === said[0].language)) { x.language = said[0].language; return; }
     if (!x.kids.every(isInline) || !flat.some((r) => r.language)) return;
     x.kids = kids.flatMap((k) => (Array.isArray(k) ? k.map((r) => (r.language ? element('Span', [leaf(r.pieces)], { language: r.language }) : leaf(r.pieces))) : [k]));
   };
@@ -223,7 +244,7 @@ function markLanguages(doc, passages) {
     if (/^(?:H\d|P)$/.test(above?.role || '') && !above.language && HEADS[tag.slice(0, 2)]?.test(textOf(above).normalize('NFC'))) above.language = tag;
   };
   doc.forEach((x, i) => paragraphs(x).forEach((p) => mark(p, i, x.role === 'L' ? 'list' : /^H/.test(x.role) ? 'heading' : '')));
-  each(doc, (x) => { if (x.role === 'Note') x.kids.filter((k) => k.role === 'P').forEach((p) => mark(p)); });
+  each(doc, (x) => { if (x.role === 'Note') x.kids.filter((k) => k.role === 'P').forEach((p) => mark(p, undefined, hasYear(textOf(p)) ? 'list' : '')); });
   markShort(doc, passages.document);
   // formulas, keys of colours and pictures without the author's words are described in English
   const describe = (x, language) => {
@@ -235,6 +256,12 @@ function markLanguages(doc, passages) {
 
 /** The words of an element, without its formulas and pictures. */
 const wordsAt = (x) => x.kids.filter((k) => !NO_WORDS.has(k.role) && k.role !== 'Note').map((k) => (k.pieces ? wordsOf(k.pieces) : k.kids ? wordsAt(k) : '')).join(' ').replace(/\s+/g, ' ').trim();
+/** The word before the last of several names. */
+const JOINED = /(?<!\p{L})(?:and|und|y|e|et|en)(?=\s+\p{Lu})/gu;
+/** A line of a program, whose "if" and "for" are of no language: X:=[seq(i)]; and apply(delta,t,s): for t */
+const PROGRAM = /:=|\p{L}\p{N}*\([^()]*\)\s*[;:]|(?<!\p{L})od\s*[;:]/u;
+/** A date as \\today gives it: (Dated: November 14, 2023). */
+const DATE = /^\(?(?:Dated: )?(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}\)?$/;
 /** From so many words on the language of a paragraph is known for its neighbours. */
 const TELLS = 15;
 
@@ -247,23 +274,31 @@ function markShort(doc, document) {
   const blocks = [];
   const collect = (x, of) => {
     if (/^(P|H\d|Caption)$/.test(x.role)) blocks.push({ x, of, words: wordsAt(x) });
+    // the key words of amsart
+    else if (x.role === 'Note') for (const k of x.kids) { if (k.role === 'P') collect(k, 'note'); }
     else if (/^(L|LI|LBody)$/.test(x.role)) for (const k of x.kids) { if (k.role) collect(k, 'list'); }
     // a table or a picture with its caption
-    else if (/^(Sect|Table)$/.test(x.role)) blocks.push({ x, of: 'float', words: wordsAt(x) });
+    else if (/^(Sect|Table)$/.test(x.role)) {
+      blocks.push({ x, of: 'float', words: wordsAt(x) });
+      // the lines of an algorithm, each by itself
+      if (x.role === 'Sect') for (const k of x.kids) if (k.role === 'L') collect(k, 'list');
+    }
   };
   for (const x of doc) collect(x, '');
   // words of the writer's own for a sign tell nothing of the text around it
   const hasLanguage = (x) => !!x.language || x.kids.some((k) => !k.alt && (k.language || (k.kids && !NO_WORDS.has(k.role) && hasLanguage(k))));
-  const isOpen = ({ x }) => !hasLanguage(x);
+  const isOpen = ({ x, words }) => !hasLanguage(x) && !PROGRAM.test(words);
   const tell = ({ x }, tag) => { x.language = tag; };
   blocks.forEach((b, i) => {
     // behind \\selectlanguage or in the group of another language: the words may know better
-    if (b.x.language && !b.x.isGuessed && b.of !== 'list' && b.of !== 'float') { const tag = b.words.split(' ').length > 7 && languageOfFew(b.words, b.x.language); if (tag) tell(b, tag); return; }
+    if (b.x.language && !b.x.isGuessed && b.of !== 'list' && b.of !== 'float') { const tag = b.words.split(' ').length > 7 && languageOfFew(b.words, b.x.language); if (tag) tell(b, tag); else if (primary(b.x.language) !== primary(document) && hasWordsOf(b.words, document, b.x.language) && !hasWordsOf(b.words, b.x.language, document)) delete b.x.language; return; }
     if (!isOpen(b)) return;
     // a sentence broken by \\\\ into two paragraphs
     // the key words have no small words: below their heading, or behind it in the same line
     const last = blocks[i - 1];
     if (/^H\d$/.test(last?.x.role || '') && b.x.role === 'P' && last.x.language && KEY_WORDS[last.x.language.slice(0, 2)]?.test(last.words) && !hasWordsOf(b.words, document, last.x.language)) { tell(b, last.x.language); return; }
+    // what the class or \\today set in English above a paper in another language
+    if (primary(document) !== 'en' && ((/^H\d$/.test(b.x.role) && /^(?:abstract|references|acknowledge?ments?|key ?words|index terms)[.:]?$/i.test(b.words)) || DATE.test(b.words))) { tell(b, 'en-US'); return; }
     const ofKeys = b.x.role === 'P' && Object.keys(KEY_WORDS).find((l) => KEY_WORDS[l].test(b.words));
     if (ofKeys && primary(document) !== ofKeys && b.words.split(' ').length > 3 && !hasWordsOf(b.words, document, ofKeys)) { tell(b, { en: 'en-US', da: 'da-DK', sv: 'sv-SE', cs: 'cs-CZ', pt: 'pt' }[ofKeys] || `${ofKeys}-${ofKeys.toUpperCase()}`); return; }
     const parts = [b];
@@ -273,12 +308,12 @@ function markShort(doc, document) {
       const tag = languageOfFew(parts.map((y) => y.words).join(' '), document);
       if (tag) { for (const y of parts) tell(y, tag); return; }
     }
-    const tag = languageOfFew(b.words, document, b.of === 'list' && hasYear(b.words) ? 2 : 3);
+    const tag = languageOfFew(b.words, document, /^(list|note)$/.test(b.of) && hasYear(b.words) ? 2 : 3);
     if (tag) tell(b, tag);
   });
   // the nearest paragraph before and behind it that tells its language: null where that is the document's
   const count = (b) => b.words.split(' ').length;
-  const tells = (b) => b.x.role === 'P' && count(b) >= TELLS && !(b.of === 'list' && hasYear(b.words));
+  const tells = (b) => b.x.role === 'P' && b.of !== 'note' && count(b) >= TELLS && !(b.of === 'list' && hasYear(b.words));
   const nearest = (list) => { let last = null; return list.map((b) => { const now = last; if (tells(b)) last = b.x.language || null; return now; }); };
   const title = blocks.find((b) => b.x.role === 'H1')?.x;
   const [above, below] = [nearest(blocks), nearest([...blocks].reverse()).reverse()];
@@ -288,8 +323,10 @@ function markShort(doc, document) {
     // the title stands before an abstract in any language: only words of its own tell
     if (b.x === title && !hasWordsOf(b.words, behind || document, document)) return;
     // a name in a line of its own is of no language
-    const isOf = (tag) => !!tag && !hasWordsOf(b.words, document, tag) && !hasOthersLetters(b.words, tag) && (b.x.role !== 'P' || hasWordsOf(b.words, tag, document));
-    if (isOf(behind) && ((!!before && primary(before) === primary(behind)) || hasWordsOf(b.words, behind, document))) tell(b, behind);
+    // nor is one with others, where the class sets "and" before the last
+    const own = b.words.replace(JOINED, ' ');
+    const isOf = (tag) => !!tag && !hasWordsOf(b.words, document, tag) && !hasOthersLetters(b.words, tag) && (b.x.role !== 'P' || hasWordsOf(own, tag, document));
+    if (isOf(behind) && ((!!before && primary(before) === primary(behind)) || hasWordsOf(own, behind, document))) tell(b, behind);
     else if (b.of === 'float' && isOf(before) && !hasWordsOf(b.words, document, before) && hasWordsOf(b.words, before, document)) tell(b, before);
   });
 }

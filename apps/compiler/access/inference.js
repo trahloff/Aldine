@@ -38,7 +38,7 @@ const derived = (list) => list.flatMap((x) => [x, ...derived(standing(x.top))]);
 function tellRules(doc, sayAnew) {
   const figures = new Map();
   const add = (key, x) => { if (!figures.has(key)) figures.set(key, []); figures.get(key).push(x); };
-  for (const block of doc) each([block], (x) => { if (x.role === 'Formula' && x.tree && x.mathml && /<mfrac/.test(x.mathml)) add(block.role === 'Sect' ? block : x, x); });
+  for (const block of doc) each([block], (x) => { if (x.role === 'Formula' && x.tree && x.mathml && /<mfrac/.test(x.mathml)) add(block.role === 'Sect' ? block : x.figure || x, x); });
   for (const formulas of figures.values()) {
     const rules = new Map(formulas.map((x) => [x, derived(standing(x.tree))]));
     const all = [...rules.values()].flat();
@@ -47,4 +47,23 @@ function tellRules(doc, sayAnew) {
   }
 }
 
-module.exports = { tellRules };
+/** Marks the fractions that a formula reckons with, q = x ∈ A over B: they are no rules, whatever stands in them. */
+function markFractions(tree) {
+  // a premise may be a rule beside statements: A → B over B, and B → C
+  const premises = (x) => {
+    if (x?.type !== 'mrow') return standing(x);
+    const parts = [[]];
+    for (const k of x.kids) if (k.type === 'mspace') parts.push([]); else parts.at(-1).push(k);
+    return [...standing(x), ...parts.filter((p) => p.length === 1).flatMap(([k]) => (k.type === 'mrow' ? premises(k) : standing(k)))];
+  };
+  const given = (x) => [x, ...premises(x.top).flatMap(given)];
+  const rules = new Set(standing(tree).flatMap(given));
+  const visit = (x) => {
+    if (!x || typeof x !== 'object') return;
+    if (isFraction(x) && !rules.has(x)) x.isPart = true;
+    for (const y of [...(x.kids || []), ...(x.rows || []).flat(), ...['base', 'script', 'low', 'high', 'top', 'bottom'].map((k) => x[k])]) visit(y);
+  };
+  visit(tree);
+}
+
+module.exports = { markFractions, standing, tellRules };

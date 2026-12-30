@@ -28,24 +28,27 @@ replace a test by someone who uses a screen reader.
 
 ## How well it reads
 
-More than half of all papers still have a place that misleads. In December 2026,
-arXiv papers that had not been used to build this were read from the first word
-to the last and held against their source:
+Many papers still have a place that misleads: about four in ten in English, and
+most in pure mathematics and in other languages. In December 2026, arXiv papers
+that had not been used to build this were read from the first word to the last
+and held against their source:
 
-- Of the last 48 papers in English from all fields, drawn by lot, 22 had
-  nothing that misleads: 16 of the first 24, 6 of the next. Every paper still
-  brings something new. With older versions it was 34 of 97, then 20 of 42.
-- Pure mathematics is the hardest: of 6 papers read last, with 8,000 formulas,
+- Of the last 24 papers in English from all fields, drawn by lot, 14 had
+  nothing that misleads. The versions before had 34 of 97, 20 of 42,
+  23 of 48 and 16 of 48. With so few papers the lot decides much.
+- Pure mathematics is the hardest: of 6 papers read apart, with 8,000 formulas,
   none was without one. There 6 in 1,000 formulas misled, before 31.
 - Of 11 more, picked because they have four tables or more, 9 had nothing.
-- Papers in other languages do worse: 5 of 18 had nothing that misleads. Of 8
+- Papers in other languages do worse: 5 of 18 had nothing that misleads. Of 16
   more, read since formulas are told in their language, none was without one.
+  In most of the last 8 it was one kind of fault, such as an English title that
+  is not marked as English.
 
 In another count of 450 papers each got its accessible PDF, and no letter was
 lost.
 
-Most kinds of fault found there have been mended since. What is left shows only
-in papers nobody has read yet, so the count goes on.
+The kinds of fault found there are mended round by round. What is left shows
+only in papers nobody has read yet, so the count goes on.
 
 Nobody who uses a screen reader every day has tested it yet. So listen to your
 formulas and tables before you share the PDF, above all where a sign means
@@ -177,8 +180,9 @@ Each entry says what you can do, and leads to the line when it is known.
 - A table whose header row was not recognised, with a link to the line. Say
   what it has in a comment line above the table: `% !header = none`,
   `% !header = first row` or `% !header = first column`.
-- A table whose caption or note says that bold, italics or a colour marks
-  something. A listener does not hear that, so say it in the text too.
+- A table whose caption or note says that italics or a colour marks something.
+  A listener does not hear that, so say it in the text too. Numbers in bold or
+  underlined are read as such, where the caption or a note says what it means.
 - A heading that was not found on the page.
 - Drawings around or over the letters of a formula or a line, which have no
   words. They are one entry with their number.

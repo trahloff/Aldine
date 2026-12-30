@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{booktabs}
+% What the text says of the look of tables was a note to the author only
+\begin{document}
+\section{Loads}
+In Tables 1 and 3 the largest load is set in bold. The smallest price in Table~2 is underlined.
+\begin{table}[h]\centering\caption{Loads of the year}
+\begin{tabular}{lrr} \toprule Farm & Oats & Rye \\ \midrule Hilltop & 5 & \textbf{7} \\ Brook & 9 & 4 \\ \bottomrule \end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Prices of the year}
+\begin{tabular}{lrr} \toprule Farm & Oats & Rye \\ \midrule Hilltop & \underline{2} & 3 \\ Brook & 6 & \textbf{4} \\ \bottomrule \end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Loads of the year before}
+\begin{tabular}{lrr} \toprule Farm & Oats & Rye \\ \midrule Hilltop & 3 & 1 \\ Brook & \textbf{8} & 2 \\ \bottomrule \end{tabular}\end{table}
+\end{document}

@@ -122,4 +122,13 @@ const book = (n) => {
 };
 isLinear('letters of a book', book, { checkPages: (placed) => checkPages(placed, new Set(placed.pieces), new Set(), () => {}) });
 
+// and a long paragraph, behind which a note may stand, without a raised mark and with one at its end
+const { block, leaf } = require(path.join(access, 'elements.js'));
+const { findTypedNotes } = require(path.join(access, 'tablenotes.js'));
+const stream = {};
+const paragraph = (n, more = []) => block('P', [leaf([...Array.from({ length: n }, (_, i) => ({ kind: 'G', text: 'x', size: 10, y: 0, stream, space: i % 6 === 5 })), ...more])]);
+const mark = { kind: 'G', text: '1', size: 7, y: 4, stream };
+isLinear('letters of a paragraph', (n) => [block('H', [], { heading: true }), paragraph(n * 2), paragraph(6)], { findTypedNotes });
+isLinear('letters before a mark', (n) => [block('H', [], { heading: true }), paragraph(n * 2, [mark]), paragraph(6)], { findTypedNotes });
+
 console.log('compiler-accessible-wide: ok');

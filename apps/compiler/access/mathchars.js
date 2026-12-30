@@ -69,8 +69,11 @@ const OLDER = {
 
 /** The Greek letters in the order of Unicode's bold ones. */
 const GREEK_ORDER = [...'ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡϴΣΤΥΦΧΨΩ αβγδεζηθικλμνξοπρςστυφχψω ϵϑϰϕϱϖ'];
+/** ℓ in bold: Unicode has it among the bold letters of a script only. */
+const BOLD_ELL = '𝓵';
 function inAlphabet(c, face) {
   const starts = ALPHABETS[face];
+  if (c === 'ℓ' && /^b[fi]$/.test(face)) return BOLD_ELL;
   // a bold μ is a vector where μ is a number
   const greek = /^b[fi]$/.test(face) ? GREEK_ORDER.indexOf(c) : -1;
   if (greek >= 0) return String.fromCodePoint(0x1d6a8 + greek);
@@ -197,4 +200,7 @@ function circled(text) {
 }
 const CIRCLE = /^[○◯\u20dd]$/;
 
-module.exports = { GREEK_ORDER, circled, CIRCLE, inAlphabet, mathChar, accentOf, unicodeChar, faceOf, hasKnownFace, accentedLetter, OLDER, ON_LETTER, DOTLESS, STROKES, XY_FONT };
+/** A letter without its face. */
+const plainLetter = (c) => (c === BOLD_ELL ? 'ℓ' : c.normalize('NFKC'));
+
+module.exports = { BOLD_ELL, plainLetter, GREEK_ORDER, circled, CIRCLE, inAlphabet, mathChar, accentOf, unicodeChar, faceOf, hasKnownFace, accentedLetter, OLDER, ON_LETTER, DOTLESS, STROKES, XY_FONT };

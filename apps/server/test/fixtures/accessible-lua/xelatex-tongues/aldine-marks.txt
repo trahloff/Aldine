@@ -1,0 +1,323 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/generic/babel/babel.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/generic/babel/locale/en/babel-english.tex
+N 6 /usr/local/texlive/2026/texmf-dist/tex/generic/babel/locale/invalid/babel-ngerman.tex
+N 7 /usr/local/texlive/2026/texmf-dist/tex/generic/babel-english/english.ldf
+N 8 /usr/local/texlive/2026/texmf-dist/tex/generic/babel-german/ngerman.ldf
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+E 1 V 0 1 6 16 0 document
+E 2 X 0 1 6 0 0 lang ngerman
+E 3 Y 0 1 7 0 0 H2
+E 4 P 0 1 7 0 1 
+E 5 p 0 1 7 0 1 
+E 6 y 0 1 7 0 0 
+E 7 X 0 1 8 0 1 lang english
+E 8 M 0 1 8 0 2 
+F 21 cmmi10
+U 21 102 f
+F 18 cmr10
+U 18 61 =
+U 21 103 g
+T 8 [{"t":"ord","s":0,"n":{"c":102,"f":21,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":18,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":103,"f":21,"k":1},"u":null,"b":null}]
+E 9 m 0 1 8 0 1 
+E 10 P 0 1 9 0 1 
+E 11 M 0 1 9 0 2 
+U 21 97 a
+U 18 43 +
+U 21 98 b
+F 15 LMRoman10-Regular
+U 15 119 w
+U 15 101 e
+U 15 110 n
+U 15 105 i
+U 15 103 g
+T 11 [{"t":"ord","s":0,"n":{"c":97,"f":21,"k":1},"u":null,"b":null},{"t":"bin","s":0,"n":{"c":43,"f":18,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":98,"f":21,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":18,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"m":[{"t":"ch","l":[{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"c":119,"f":15},{"t":"kern","w":-18350},{"c":101,"f":15},{"c":110,"f":15},{"c":105,"f":15},{"c":103,"f":15}]}]},"u":null,"b":null}]}]},"u":null,"b":null}]
+E 12 m 0 1 9 0 1 
+E 13 X 0 1 9 0 1 lang english
+E 14 M 0 1 9 0 2 
+U 21 99 c
+U 21 100 d
+T 14 [{"t":"ord","s":0,"n":{"c":99,"f":21,"k":1},"u":null,"b":null},{"t":"bin","s":0,"n":{"c":43,"f":18,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":100,"f":21,"k":1},"u":null,"b":null}]
+E 15 m 0 1 9 0 1 
+E 16 M 0 1 10 0 2 
+U 21 117 u
+U 21 118 v
+T 16 [{"t":"ord","s":0,"n":{"c":117,"f":21,"k":1},"u":null,"b":null},{"t":"bin","s":0,"n":{"c":43,"f":18,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":118,"f":21,"k":1},"u":null,"b":null}]
+E 17 m 0 1 10 0 1 
+E 18 U 6 1 10 0 1 9 1
+E 22 M 0 1 10 0 2 
+U 21 107 k
+U 21 108 l
+T 22 [{"t":"ord","s":0,"n":{"c":107,"f":21,"k":1},"u":null,"b":null},{"t":"bin","s":0,"n":{"c":43,"f":18,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":108,"f":21,"k":1},"u":null,"b":null}]
+E 23 m 0 1 10 0 1 
+E 24 V 0 1 11 0 1 equation*
+E 25 D 0 1 11 0 1 
+U 21 120 x
+U 18 50 2
+U 18 52 4
+T 25 [{"t":"ord","s":0,"n":{"c":120,"f":21,"k":1},"u":{"c":50,"f":18,"k":0},"b":null},{"t":"rel","s":0,"n":{"c":61,"f":18,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":52,"f":18,"k":0},"u":null,"b":null}]
+E 26 d 0 1 11 0 1 
+E 27 v 0 1 11 0 1 
+E 28 V 0 1 12 15 1 tabular
+E 29 - 0 1 12 0 3 
+E 30 c 0 1 13 0 6 
+E 31 M 0 1 13 0 7 
+U 21 110 n
+T 31 [{"t":"ord","s":0,"n":{"c":110,"f":21,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":18,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":50,"f":18,"k":0},"u":null,"b":null}]
+E 32 m 0 1 13 0 6 
+E 33 c 0 1 14 0 6 
+E 34 r 0 1 14 0 5 
+E 35 X 0 1 14 0 6 lang english
+E 36 c 0 1 14 0 6 
+E 37 X 0 1 14 0 6 lang english
+E 38 M 0 1 14 0 7 
+U 21 109 m
+U 18 51 3
+T 38 [{"t":"ord","s":0,"n":{"c":109,"f":21,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":18,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":51,"f":18,"k":0},"u":null,"b":null}]
+E 39 m 0 1 14 0 6 
+E 40 c 0 1 15 0 6 
+E 41 r 0 1 15 0 5 
+E 42 - 0 1 15 0 3 
+E 43 v 0 1 15 0 1 
+E 44 p 0 1 16 0 1 
+E 45 O 0 1 16 0 1 
+B 1
+F 17 LMRoman12-Bold
+U 17 49 1
+n 1 7
+l -1
+g 3 17 49 82 0
+s 3 0
+U 17 77 M
+g 4 17 77 74 0
+U 17 101 e
+g 4 17 101 50 0
+U 17 110 n
+g 4 17 110 77 0
+U 17 103 g
+g 4 17 103 59 0
+g 4 17 101 50 0
+g 4 17 110 77 0
+s 5 0
+s 4
+U 15 68 D
+n 1 9
+g 10 15 68 46 0
+g 10 15 105 66 0
+g 10 15 101 50 0
+s 10 1
+U 15 83 S
+g 10 15 83 97 0
+U 15 117 u
+g 10 15 117 109 0
+U 15 109 m
+g 10 15 109 75 0
+g 10 15 109 75 0
+g 10 15 101 50 0
+s 10 1
+g 11 21 97 97 0
+s 11 0
+g 11 18 43 43 0
+s 11 0
+g 11 21 98 98 0
+s 11 0
+g 11 18 61 61 0
+s 11 0
+g 11 15 119 114 0
+g 11 15 101 50 0
+g 11 15 110 77 0
+g 11 15 105 66 0
+g 11 15 103 59 0
+s 12 1
+g 12 15 105 66 0
+U 15 115 s
+g 12 15 115 98 0
+U 15 116 t
+g 12 15 116 105 0
+s 12 1
+U 15 107 k
+g 12 15 107 70 0
+U 15 108 l
+g 12 15 108 72 0
+g 12 15 101 50 0
+g 12 15 105 66 0
+g 12 15 110 77 0
+U 15 44 ,
+g 12 15 44 45 0
+s 12 1
+g 12 15 117 109 0
+g 12 15 110 77 0
+U 15 100 d
+g 12 15 100 47 0
+s 12 1
+l 0
+g 13 15 116 105 0
+U 15 104 h
+g 13 15 104 63 0
+g 13 15 101 50 0
+s 13 1
+g 13 15 115 98 0
+g 13 15 117 109 0
+g 13 15 109 75 0
+s 13 1
+g 14 21 99 99 0
+s 14 0
+g 14 18 43 43 0
+s 14 0
+g 14 21 100 100 0
+s 15 1
+U 15 111 o
+g 15 15 111 81 0
+U 15 102 f
+g 15 15 102 55 0
+s 15 1
+U 15 98 b
+g 15 15 98 35 0
+g 15 15 111 81 0
+g 15 15 116 105 0
+g 15 15 104 63 0
+s 15 1
+g 15 15 105 66 0
+g 15 15 115 98 0
+s 15 1
+g 15 15 110 77 0
+g 15 15 111 81 0
+g 15 15 116 105 0
+l -1
+g 15 15 44 45 0
+s 15 1
+n 1 10
+g 15 15 119 114 0
+g 15 15 105 66 0
+g 15 15 101 50 0
+s 15 1
+g 16 21 117 117 0
+s 16 0
+g 16 18 43 43 0
+s 16 0
+g 16 21 118 118 0
+s 16
+U 15 122 z
+g 17 15 122 120 0
+g 17 15 101 50 0
+g 17 15 105 66 0
+g 17 15 103 59 0
+g 17 15 116 105 0
+U 15 46 .
+g 17 15 46 88 0
+s 17 1
+U 15 69 E
+g 17 15 69 49 0
+g 17 15 115 98 0
+s 17 1
+g 17 15 98 35 0
+g 17 15 108 72 0
+g 17 15 101 50 0
+g 17 15 105 66 0
+g 17 15 98 35 0
+g 17 15 116 105 0
+s 17 1
+n 1 8
+l 0
+g 19 15 116 105 0
+g 19 15 104 63 0
+g 19 15 101 50 0
+s 19 1
+g 19 15 109 75 0
+U 15 97 a
+g 19 15 97 28 0
+U 15 112 p
+g 19 15 112 84 0
+s 19 1
+g 20 21 102 102 0
+s 20 0
+g 20 18 61 61 0
+s 20 0
+g 20 21 103 103 0
+s 21 1
+n 1 10
+l -1
+g 21 15 117 109 0
+g 21 15 110 77 0
+g 21 15 100 47 0
+s 21 1
+g 22 21 107 107 0
+s 22 0
+g 22 18 43 43 0
+s 22 0
+g 22 21 108 108 0
+g 23 15 46 88 0
+s 24 0
+s 23
+n 1 11
+g 25 21 120 120 0
+F 19 cmr7
+U 19 50 2
+g 25 19 50 50 0
+s 25 0
+g 25 18 61 61 0
+s 25 0
+g 25 18 52 52 0
+s 29 0
+s 29 0
+U 15 90 Z
+n 1 13
+g 29 15 90 119 0
+g 29 15 97 28 0
+g 29 15 104 63 0
+g 29 15 108 72 0
+s 29 0
+s 29 0
+s 30 0
+s 30 0
+g 31 21 110 110 0
+s 31 0
+g 31 18 61 61 0
+s 31 0
+g 31 18 50 50 0
+s 32 0
+s 32 0
+s 34 0
+s 34 0
+n 1 14
+l 0
+g 35 15 110 77 0
+g 35 15 117 109 0
+g 35 15 109 75 0
+g 35 15 98 35 0
+g 35 15 101 50 0
+U 15 114 r
+g 35 15 114 96 0
+s 35 0
+s 36 0
+s 36 0
+g 38 21 109 109 0
+s 38 0
+g 38 18 61 61 0
+s 38 0
+g 38 18 51 51 0
+s 39 0
+s 44 0
+s 45 0
+U 15 49 1
+n 1 16
+l -1
+g 45 15 49 82 0
+s 45 0
+E 46 o 0 1 16 0 1 
+N 15 /tmp/tmp.YXwhIn3DZL/out/main.aux
+E 47 X 0 15 5 0 0 lang ngerman
+L 0 USenglish
+L 0 usenglish
+L 0 canadian
+L 0 american
+L 0 english
+Z

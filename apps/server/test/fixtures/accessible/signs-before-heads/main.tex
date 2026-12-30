@@ -1,0 +1,28 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,amsthm}
+\newtheoremstyle{marked}{}{}{}{}{\bfseries}{.}{ }{$\blacktriangleright$ \thmname{#1}\thmnumber{ #2}}
+\theoremstyle{marked}\newtheorem{example}{Example}[section]
+\newtheorem{satz}[example]{Beispiel}
+% A sign that a class puts before "Example 1.1." made a list of the examples
+\begin{document}
+\section{Hay}
+\begin{example} A bale of five.\end{example}
+\begin{example} A bale of seven.\end{example}
+\begin{satz} Ein Ballen.\end{satz}
+
+{\small$\blacktriangleright$} \textbf{Definition 1.4.} A bale is dry.
+
+{\small$\blacktriangleright$} \textbf{Definition 1.5 (Wet).} A bale is wet.
+
+These are items:
+
+$\blacktriangleright$ \textbf{Step 1.} Cut the hay.
+
+$\blacktriangleright$ \textbf{Step 2.} Turn the hay.
+
+And these:
+
+$\bullet$ Example 1 is long.
+
+$\bullet$ Example 2 is short.
+\end{document}

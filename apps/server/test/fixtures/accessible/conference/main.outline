@@ -71,10 +71,12 @@ Sect
       TD: 3.0
       TD: ✓
       TD: 4.0
+        Span alt=bold 4.0
       TD: ✓
     TR
       TH: Ours
       TD: 5.0 (+2.0)
+        Span alt=bold 5.0
       TD: ✓
       TD: 6.0
       TD: ✓

@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{amsmath,hyperref}
+\hypersetup{pdflang=en-US}
+\title{Rows with nothing in them}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+The density is a Meijer $G$-function,
+\begin{equation}
+  f(x) = G^{3,0}_{0,3}\bigg( x^2 \; \bigg| \; {- \atop 0,\ldots,0} \bigg)
+       = G^{0,3}_{3,0}\bigg( x^{-2} \; \bigg| \; {1,\ldots,1 \atop -} \bigg) .
+\end{equation}
+The other way to type it is $G\left( x \,\middle|\, \begin{matrix} - \\ 0, -1 \end{matrix} \right)$, and the signs are $\begin{pmatrix} + \\ - \end{pmatrix}$.
+\end{document}

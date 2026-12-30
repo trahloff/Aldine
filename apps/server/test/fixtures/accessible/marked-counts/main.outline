@@ -22,5 +22,8 @@ Sect
     TR
       TH: Outer
       TD: 10 1
+        Reference
       TD: 12
-  P: 1 Counted twice.
+  Note: 1 Counted twice.
+    Lbl: 1
+    P: Counted twice.

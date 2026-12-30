@@ -1,0 +1,16 @@
+\documentclass{article}
+% The engine says that the letters of a formula are English: they are told as the text around them
+\usepackage[english,ngerman]{babel}
+\usepackage{amsmath}
+\newsavebox{\kept}
+\begin{document}
+\section{Mengen}
+\sbox{\kept}{\foreignlanguage{english}{the map $f=g$}}
+Die Summe $a+b=\text{wenig}$ ist klein, und \foreignlanguage{english}{the sum $c+d$ of both is not},
+wie $u+v$ zeigt. Es bleibt \usebox{\kept} und $k+l$.
+\[ x^2 = 4 \]
+\begin{tabular}{ll}
+Zahl & $n=2$ \\
+\foreignlanguage{english}{number} & \foreignlanguage{english}{$m=3$} \\
+\end{tabular}
+\end{document}

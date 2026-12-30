@@ -1,0 +1,34 @@
+P: Table 1 has a row for each size of the barn.
+Sect
+  Caption: Table 1: Hay by the size of the barn. The rows named 96, 192, 384 and 768 are sizes.
+  Table
+    TR
+      TH: 
+      TH: A
+      TH: B
+      TH: C
+      TH: D
+    TR
+      TH: 96
+      TD: 0.6382
+      TD: 0.6391
+      TD: 0.6402
+      TD: 0.6411
+    TR
+      TH: 192
+      TD: 0.6412
+      TD: 0.6422
+      TD: 0.6431
+      TD: 0.6440
+    TR
+      TH: 384
+      TD: 0.6451
+      TD: 0.6459
+      TD: 0.6466
+      TD: 0.6473
+    TR
+      TH: Pb
+      TD: 0/48
+      TD: 1/48
+      TD: 2/48
+      TD: 3/48

@@ -1,0 +1,25 @@
+\documentclass{article}
+% Neither first drawing has a word: which strokes are whose is seen from what each command paints
+\usepackage{tikz,pict2e}
+\begin{document}
+\color{blue}\color{red}\color{blue}\color{black}
+% !alt = A line that rises, 5 % a day.
+\begin{tikzpicture}[scale=.5]
+\draw (0,0) -- (2,1);
+\end{tikzpicture}
+% !alt = A line with weed below it.
+\begin{tikzpicture}[scale=.5]
+\draw (0,0) -- (2,1);
+\node at (1,0) {weed};
+\end{tikzpicture}
+
+The mill turns.
+
+\color{blue}\color{red}\color{blue}\color{black}
+% !alt = A line that falls.
+\begin{picture}(40,20)\put(0,20){\line(2,-1){40}}\end{picture}
+% !alt = A wheel with a spoke.
+\begin{picture}(40,20)\put(20,10){\circle{16}}\put(20,10){\line(1,0){8}}\end{picture}
+
+The mill rests.
+\end{document}

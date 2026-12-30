@@ -1,0 +1,5 @@
+H1: 1 Squares
+P: A =⇒ B ⇓ ⇓ C =⇒ D A −→ B ↓ ↑ C −→ D These are lines: a =⇒ b =⇒ c =⇒ d
+  Formula alt=a table of 3 rows; row 1: capital A, implies, capital B; row 2: double down arrow, blank, double down arrow; row 3: capital C, implies, capital D; end table
+  Formula alt=a table of 3 rows; row 1: capital A, to, capital B; row 2: down arrow, blank, up arrow; row 3: capital C, to, capital D; end table
+  Formula alt=a implies b; implies c; implies d

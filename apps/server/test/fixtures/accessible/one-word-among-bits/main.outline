@@ -1,0 +1,17 @@
+H1: One word among bits
+P: A. Miller
+H2: 1 Bits
+P: Take v = u ⊕ ∆ where ⊕ denotes the bitwise XOR shift. We have ∆C = EK(P) ⊕ EK(P ⊕ ∆P), ⊕ : M × M → M and V ⊕ W
+  Formula alt=v equals u exclusive or capital delta
+  Formula alt=exclusive or
+  Formula alt=capital delta capital C equals capital E sub capital K open paren capital P close paren exclusive or capital E sub capital K open paren capital P exclusive or capital delta capital P close paren
+  Formula alt=exclusive or colon capital M times capital M to capital M
+  Formula alt=capital V exclusive or capital W
+  Formula alt=the exclusive or over i of capital V sub i
+H2: 2 Logic
+P: The logical formula is p ∧ q. The chance is P(A ∧ B), and a ∨ b holds in xs∧t, and ∑︁ i>1∧i<5 i.
+  Formula alt=p and q
+  Formula alt=capital P open paren capital A wedge capital B close paren
+  Formula alt=a vee b
+  Formula alt=x sub s wedge t end sub
+  Formula alt=the sum over i is greater than 1 and i is less than 5 of i

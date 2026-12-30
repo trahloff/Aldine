@@ -1,0 +1,30 @@
+\documentclass{article}
+\usepackage{amsmath,mathpartir}
+\newcommand{\Rule}[3]{\dfrac{#2}{#3}\;\textsc{(#1)}}
+% LuaTeX tells what a rule holds before the rule, beside it and not in it
+\begin{document}
+\section{Rules of the mill}
+\begin{figure}[h]
+\begin{mathpar}
+\inferrule[Name]{x : \tau \in \Gamma}{\Gamma \vdash x : \tau}
+
+\inferrule[Unit]{ }{\mathsf{hay}\ \mathsf{ok}}
+
+\inferrule[Fresh]{x\ \mathsf{new} \\ \Gamma\ \mathsf{ok}}{\Gamma, x : \tau\ \mathsf{ok}}
+\end{mathpar}
+\caption{Rules of names.}
+\end{figure}
+\begin{figure}[h]
+\[
+\begin{array}{cc}
+\Rule{Step}{e \Downarrow^n v}{\mathsf{f}\,e \Downarrow^{n+1} v} &
+\Rule{Dry}{}{\mathsf{hay}\ \mathsf{dry}} \\[2ex]
+\Rule{Mix}{\Gamma \vdash_\Sigma a : A}{\Gamma \vdash_\Sigma (a,a) : A \times A} &
+\Rule{Bale}{\mathsf{hay}\ \mathsf{dry}}{\mathsf{bale}\ \mathsf{dry}}
+\end{array}
+\]
+\caption{Rules of hay.}
+\end{figure}
+The share $\frac{a}{b}$ is no rule, nor is one here:
+\[ p = \frac{a+b}{c} \qquad \begin{array}{cc} \dfrac{a}{b} & \dfrac{c}{d} \end{array} \]
+\end{document}

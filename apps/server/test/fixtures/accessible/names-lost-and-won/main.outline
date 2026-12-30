@@ -1,0 +1,39 @@
+P: The Grain number (Gr) of the wheel is large, and Grtr(ε/K) belongs to the change. By tile painting (TP) we hav
+  Formula alt=Gr
+  Formula alt=Gr sub t r end sub open paren epsilon over capital K close paren
+  Formula alt=TP sub 2
+  Formula alt=TP open paren x close paren
+  Formula alt=Sq superscript 1
+  Formula alt=Sq superscript 2 colon capital H superscript 2 to capital H superscript 4
+  Formula alt=ct sub i
+  Formula alt=ct sub i
+  Formula alt=rho sub DE
+  Formula alt=capital P sub DE
+  Formula alt=w sub SC
+  Formula alt=SC
+  Formula alt=NQ equals 3
+  Formula alt=capital C is greater than 0
+  Formula alt=capital B sub capital C capital N end sub
+  Formula alt=capital N open paren u close paren is less than or equal to capital C capital N
+  Formula alt=capital N goes to infinity
+  Formula alt=capital O open paren capital C capital N close paren
+  Formula alt=RK sub r
+Sect
+  Table
+    TR
+      TH: Index
+      TH: Dow Jones
+        Formula alt=Dow Jones
+      TH: Grain
+        Formula alt=Grain
+    TR
+      TH: Spring
+      TD: 0.12
+      TD: 0.31
+    TR
+      TH: Autumn
+      TD: 0.22
+      TD: 0.41
+  Caption: Table 1: The index Dow Jones in EM(·).
+    Formula alt=Dow Jones
+    Formula alt=capital E capital M open paren dot close paren

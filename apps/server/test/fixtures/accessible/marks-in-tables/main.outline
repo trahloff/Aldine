@@ -12,10 +12,13 @@ Sect
       TH: Barge
       TD: 1.2
       TD: 0.8
+        Span alt=underlined 0.8
     TR
       TH: Canoe
       TD: 3.4
+        Span alt=bold 3.4
       TD: 1.1
+        Span alt=bold 1.1
 Sect
   Caption: Table 2: Gains on the Red River. Green cells indicate a gain.
   Table
@@ -45,7 +48,9 @@ Sect
     TR
       TH: Kanu
       TD: 3,4
+        Span alt=bold 3,4
       TD: 1,1
+        Span alt=bold 1,1
 Sect
   Caption: Table 4: Load of the bold boats on the Red River, highest first, with those that sank in red boxes.
   Table

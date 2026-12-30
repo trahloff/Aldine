@@ -6,7 +6,7 @@
  * superscript times" without one. A leading underscore in an intent stands
  * for words to be spoken as they are.
  */
-const { isSumIn, isDividedOut, isPrimedSum: isPrimed, isBeforeSum, isRule, areErrors, isEntryOfInverse, countOf, isAdded, holdsMore, delimited, isBinomial, binomialWords, isBrokenLine, isClosedBinomial, isFactor, goesOn, isZeroOne, barOf, isLongCount, speech, wordOf, wordInFace, upperIndex, isMisnamed, isVariant, isAlwaysBold, isOpen, isOrdinal } = require('./speech.js');
+const { isSumIn, isDividedOut, isPrimedSum: isPrimed, isBeforeSum, isDoubleStruck, endsWithProduct, isRule, areErrors, isEntryOfInverse, countOf, isAdded, holdsMore, delimited, isBinomial, binomialWords, isBrokenLine, isClosedBinomial, isFactor, goesOn, isZeroOne, barOf, isLongCount, speech, wordOf, wordInFace, upperIndex, isMisnamed, isVariant, isAlwaysBold, isOpen, isOrdinal, isSigned } = require('./speech.js');
 const { takesPowers, unitOverPoint, ELEMENTS } = require('./meaning.js');
 const { DEEPEST, kept } = require('./brackets.js');
 
@@ -26,7 +26,7 @@ const IMAGE = /^[iI]m$/;
 /** What would be picohenries, weeks and astronomical units, which nobody meant. */
 const NO_UNIT = /^(pH|wk|au)$/;
 /** Signs that are no operation when they stand as a script. */
-const RAISED = { '∗': 'star', '*': 'star', '⋆': 'star', '★': 'star', '⊤': 'transpose', '⊺': 'transpose', '⊥': 'perp', '∨': 'dual', '!': 'upper shriek', '△': 'superscript triangle', '▵': 'superscript triangle', '▽': 'superscript triangle down', '◇': 'superscript diamond' };
+const RAISED = { '∗': 'star', '*': 'star', '⋆': 'star', '★': 'star', '⊤': 'transpose', '⊺': 'transpose', '⊥': 'perp', '∨': 'superscript vee', '!': 'upper shriek', '△': 'superscript triangle', '▵': 'superscript triangle', '▽': 'superscript triangle down', '◇': 'superscript diamond' };
 /** Letters that some readers take for a function wherever something follows them: hν would be "h of nu". */
 const FUNCTION_LETTER = /^[fghFGH]$/;
 /** Sums, integrals, unions and their like. */
@@ -235,7 +235,7 @@ const lastSuchThat = kept((kids) => kids.findLastIndex((k) => k.said === 'such t
 const withUnseen = (parts, isWord) => withUpperLeft(withPrices(parts)).flatMap((k, i, kids) => {
   // a bar with an index and nothing before it makes MathCAT refuse the formula
   if (SCRIPTED.has(k.type) && k.base?.type === 'mo' && /^[|∣]$/.test(k.base.text) && !k.base.said && (!i || kids[i - 1].text === '(')) k = { ...k, base: { ...k.base, said: 'vertical bar' } };
-  if (SCRIPTED.has(k.type) && highOf(k)?.upper && isBeforeSum(k, kids[i + 1], kids[i + 2])) k = { ...k, hasEnd: true };
+  if (SCRIPTED.has(k.type) && highOf(k)?.upper && (isBeforeSum(k, kids[i + 1], kids[i + 2]) || endsWithProduct(kids, i))) k = { ...k, hasEnd: true };
   const said = notBond(kids, i);
   if (k.type === 'mo' && !k.said && isJoined(kids) && /^[‖∥]$/.test(k.text)) k = { ...k, said: 'double vertical bar' };
   // {f : A → B | …}: of two signs in a set MathCAT says "such that" for both
@@ -249,7 +249,10 @@ const withUnseen = (parts, isWord) => withUpperLeft(withPrices(parts)).flatMap((
   if (i && (k.isCutOff || flagged?.isCutOff)) return [{ type: 'mo', text: '\u2063' }, x];
   if (i && flagged?.isApplied) return [{ type: 'mo', text: '\u2061' }, x];
   if (i && !isWord && isArgumentOf(kids[i - 1], k)) return [{ type: 'mo', text: '\u2061' }, x];
-  const unseen = !i || isWord ? '' : isLogarithm(kids, i) || isNextNumber(kids, i) || isPlaceOf(kids[i - 1], k) ? '\u2063' : isProduct(kids[i - 1], k) || inRun(kids, i) || isPair(kids[i - 1], k, kids[i + 1]) ? '\u2062' : isParted ? '\u2063' : '';
+  // a bracket, a sign and the next letter: x(1) … x(n) is no product with the dots, nor is (n − 1)! h! one with the sign; I m typed as letters may be an image
+  const isBehind = (n) => n >= 0 && kids[n]?.type === 'mrow' && /^[)\]}]$/.test(kids[n].kids?.at(-1)?.text || '');
+  const isBesideDots = i > 0 && ((/^[…⋯]$/.test(k.text || '') && isBehind(i - 1)) || (kids[i - 1].text === '!' && isBehind(i - 2) && k.type !== 'mo') || (kids[i - 1].text === 'I' && k.text === 'm' && k.type === 'mi') || (k.type === 'mtext' && isBehind(i - 1) && /\p{L}{2}/u.test(k.text || '')));
+  const unseen = !i || isWord ? '' : isBesideDots || isLogarithm(kids, i) || isNextNumber(kids, i) || isPlaceOf(kids[i - 1], k) ? '\u2063' : isProduct(kids[i - 1], k) || inRun(kids, i) || isPair(kids[i - 1], k, kids[i + 1]) ? '\u2062' : isParted ? '\u2063' : '';
   const isStruck = k.type === 'menclose' && k.notation !== 'box' && !k.to && !!kids[i + 1] && kids[i + 1].type !== 'mspace';
   const told = isStruck || isPlaceOf(k, kids[i + 1]) ? { ...x, hasEnd: true } : x;
   return unseen ? [{ type: 'mo', text: unseen }, told] : [told];
@@ -265,6 +268,13 @@ function readAs(type, attributes, parts, reads) {
   const intent = reads.map((r) => (r in parts ? `$${r}` : literal(r))).join(',');
   const kids = Object.entries(parts).map(([name, xml]) => (reads.includes(name) ? mark(xml, `arg="${name}"`) : xml));
   return `<${type}${attributes} intent="_(${intent})">${kids.join('')}</${type}>`;
+}
+
+/** A tableau: "a diagram of boxes, row 1, 1, 2, row 2, 3, end diagram". */
+function squares({ rows }) {
+  const isFree = (x) => x.text === '□';
+  const intent = [literal('a diagram of boxes'), ...rows.flatMap((r, i) => [literal(`row ${i + 1}`), ...r.map((x, n) => (isFree(x) ? literal('blank') : `$c${i}x${n}`))]), literal('end diagram')];
+  return `<mtable intent="_(${intent.join(',')})">${rows.map((r, i) => `<mtr>${r.map((x, n) => `<mtd>${isFree(x) ? element(x) : mark(element(x), `arg="c${i}x${n}"`)}</mtd>`).join('')}</mtr>`).join('')}</mtable>`;
 }
 
 /** A binomial with a script: MathCAT gives the power of "n choose k to the 5" to the k, and reads one with an index as a fraction. */
@@ -376,7 +386,7 @@ function withWords({ type, base, script, isMark, isRange, hasEnd, low = type ===
   const isCounted = !!low && !!high && !isRange && !/^[|∣]$/.test(base?.text) && !BIG.test(base?.text) && !base?.operator && low.type === 'mrow' && low.kids.some((k) => /^[=≥≤<>∈⩾⩽]$/.test(k.text));
   // "the interval from 0 to L, including 0 and L to the d-th power", "the set 1, …, 16 squared"
   const isHeld = !low && !!high && base?.type === 'mrow' && !base.named && !base.said && isSet(base);
-  const isNoRange = isCounted || isHeld || (!!low && !!high && !isRange && /^[\])⟩]$/.test((base?.type === 'mrow' ? base.kids.at(-1) : base)?.text || ''));
+  const isNoRange = isCounted || isHeld || (isSigned(low) && !!high && !isRange && !BIG.test(base?.text) && !base?.operator && !/^[|∣]$/.test(base?.text)) || (!!low && !!high && !isRange && /^[\])⟩]$/.test((base?.type === 'mrow' ? base.kids.at(-1) : base)?.text || ''));
   // it has a transpose for every T
   const isLetterT = !isRange && high?.type === 'mi' && high.text.normalize('NFKC') === 'T' && !BIG.test(base?.text) && !base?.operator;
   const isPlain = !!base?.kids?.[0]?.plainly;
@@ -616,7 +626,7 @@ function plainElement(x) {
   // V_tan has no tangent
   const isName = type === 'mi' && x.upright && !x.operator && /^(tg|tan|sin|cos|cot|sec|csc|det|sh|ch)$/.test(x.text);
   // readers say "the real part of" themselves
-  const said = (x.isPartOf && [...x.text].length === 1 ? '' : x.isCalled ? x.said?.replace(/ of$/, '') : x.said) || x.aloud || (x.isNoUnit && x.text) || (type === 'mi' && x.upright && IMAGE.test(x.text) && x.text) || ((isName || (type === 'mi' && NO_UNIT.test(x.text))) && x.text) || (type === 'mi' && wordInFace(x.text)) || ((MISREAD.has(x.text) || isStruckOut(x) || (UNHEARD.has(x.text) && wordOf(x.text) !== x.text)) && ['mi', 'mo'].includes(type) && wordOf(x.text));
+  const said = (x.isPartOf && [...x.text].length === 1 ? '' : x.isCalled ? x.said?.replace(/ of$/, '') : x.said) || x.aloud || (isDoubleStruck(x) && speech(x)) || (x.isNoUnit && x.text) || (type === 'mi' && x.upright && IMAGE.test(x.text) && x.text) || ((isName || (type === 'mi' && NO_UNIT.test(x.text))) && x.text) || (type === 'mi' && wordInFace(x.text)) || ((MISREAD.has(x.text) || isStruckOut(x) || (UNHEARD.has(x.text) && wordOf(x.text) !== x.text)) && ['mi', 'mo'].includes(type) && wordOf(x.text));
   const number = x.number && literal(`equation ${x.number}`);
   // an upright Ω is read as "ohms"
   const intent = said || (type === 'mi' && x.upright && x.text === 'Ω') || isMisnamed(x) || isVariant(x.text) || isAlwaysBold(x.text || '') || /^[\p{L}∂∇]\p{M}+$/u.test(x.text || '') ? ` intent="${literal(said || wordOf(x.text))}"`
@@ -648,9 +658,10 @@ function plainElement(x) {
       return x.to ? readAs('msup', '', { b: crossed, t: element(x.to) }, ['b', 'becomes', 't']) : crossed;
     }
     case 'msqrt': return `<msqrt>${element(x.base)}</msqrt>`;
-    case 'mtable': return `<mtable${x.lines ? ' intent=":lines"' : x.isMatrix ? ' intent=":matrix"' : ''}>${x.rows.map((r) => `<mtr>${r.map((c) => `<mtd>${c ? element(c) : ''}</mtd>`).join('')}</mtr>`).join('')}</mtable>`;
+    case 'mtable': if (x.isOfSquares) return squares(x); return `<mtable${x.lines ? ' intent=":lines"' : x.isMatrix ? ' intent=":matrix"' : ''}>${x.rows.map((r) => `<mtr>${r.map((c) => `<mtd>${c ? element(c) : ''}</mtd>`).join('')}</mtr>`).join('')}</mtable>`;
     case 'msub': return scripted(x) || `<msub>${heard(x.base)}${heard(x.script)}</msub>`;
     case 'msup':
+      if (x.said === 'per minute') return `<mrow intent="_per-minute"><msup><mi>min</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow>`;
       if (isNablaSquared(x)) return `<mrow intent="_nabla-squared"><msup><mo>∇</mo><mn>2</mn></msup></mrow>`;
       if (/^[′″‴]$/.test(x.script.text || '') && signIn(x.base?.kids?.[0]) === '[') return readAs('msup', '', { b: element(x.base), s: element(x.script) }, ['b', wordOf(x.script.text)]);
       // h(p)′ and h(p′) differ by their brackets, of which MathCAT says none around one letter
@@ -675,7 +686,7 @@ function plainElement(x) {
       // and one above a letter with words of its own a line
       if (/^[¯\u0304]$/.test(sign) && / intent=/.test(element(x.base))) return readAs(type, accent, { b: element(x.base), s: element(x.script) }, ['b', 'bar']);
       if (sign && x.script.said === 'with dot above' && isLetter(x.base)) return readAs(type, accent, { b: element(x.base), s: '<mo>˙</mo>' }, ['b', 'with dot above']);
-      if (sign && x.script.said === 'with arrow above') return readAs(type, accent, { b: element(x.base), s: '<mo>→</mo>' }, isLetter(x.base) ? ['b', 'with arrow above'] : ['quantity', 'b', 'end quantity', 'with arrow above']);
+      if (sign && /^with (?:left (?:right )?)?arrow above$/.test(x.script.said || '')) return readAs(type, accent, { b: element(x.base), s: /^[⃗\u20d7]$/.test(sign) ? '<mo>→</mo>' : `<mo>${sign}</mo>` }, isLetter(x.base) ? ['b', x.script.said] : ['quantity', 'b', 'end quantity', x.script.said]);
       return `<${type}${accent}>${element(x.base)}${/^[⃗\u20d7]$/.test(sign) ? '<mo>→</mo>' : element(x.script)}</${type}>`;
     }
   }
@@ -699,6 +710,10 @@ const withoutStop = (x) => {
   const n = x.kids.findLastIndex((k) => k.type !== 'mspace' && !k.number);
   return n < 1 && x.kids[n]?.type === 'mo' || n < 0 ? x : { ...x, kids: x.kids.with(n, withoutStop(x.kids[n])) };
 };
+/** ∇s where ∇ is a connection: MathCAT would say "gradient of s", also against an intent on the sign alone. */
+const asConnection = (xml) => xml.replace(/<m([io])(?: [^>]*)?>∇<\/m\1>/g, '<mrow intent="_nabla">$&</mrow>')
+  // without a separator it is "nabla times" before a bracket
+  .replace(/(∇<\/m[io]><\/mrow>)(?=<mrow><mo>[([]<)/g, '$1<mo>\u2063</mo>');
 const mathml = (y, display, x = withoutStop(y)) => `<math xmlns="http://www.w3.org/1998/Math/MathML"${display ? ' display="block"' : ''}>${endsInTable(x) ? `<mrow>${whole(x)}<mo>\u2063</mo></mrow>` : whole(x)}</math>`;
 
-module.exports = { mathml, escape, whole, apart, isGap };
+module.exports = { asConnection, mathml, escape, whole, apart, isGap };

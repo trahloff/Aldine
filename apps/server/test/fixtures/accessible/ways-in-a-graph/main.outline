@@ -9,7 +9,7 @@ P: In an oriented graph write u → v if there is an oriented edge from u to v, 
   Formula alt=v right arrow e sub 1 comma e sub 2
   Formula alt=open brace v in capital V such that v right arrow u close brace
   Formula alt=sigma colon capital E open paren capital G close paren to open brace plus 1 comma minus 1 close brace
-  Formula alt=capital V goes to capital V
+  Formula alt=capital V to capital V
   Formula alt=n goes to infinity
   Formula alt=f colon x to x squared
   Formula alt=a open paren v comma e close paren equals 2 cases; case 1: minus 1, if v right arrow e; case 2: 1, if e right arrow v; end cases

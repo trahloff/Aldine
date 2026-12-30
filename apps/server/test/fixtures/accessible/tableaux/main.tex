@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{amsmath,amsthm,ytableau}
+% One kind of drawing had three names: a table, "a table of 2 rows" and, for a
+% single box within a proof, the end of the proof
+\begin{document}
+\section{Shapes}
+\begin{proof}
+Take this one:
+\begin{center}
+\begin{ytableau} 1 & 2 & 3 \\ 4 \end{ytableau}
+\end{center}
+The shape \begin{ytableau} ~ & ~ \\ ~ \end{ytableau} is empty, and
+\[ \begin{ytableau} a & b \\ c \end{ytableau} \otimes \begin{ytableau} x \end{ytableau} \]
+is not. The box \ydiagram{1} is small, and with it all is said.
+\end{proof}
+\end{document}

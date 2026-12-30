@@ -1,0 +1,40 @@
+H1: Rows in bold
+P: Anna Miller
+P: May 2030
+Sect
+  Caption: Table 1: Sacks in an hour. The best values are in bold.
+  Table
+    TR
+      TH: Mill
+      TH: Rye
+      TH: Oats
+      TH: Bran
+      TH: Corn
+    TR
+      TH: Upper mill
+      TD: 1.2
+      TD: 1.4
+        Span alt=bold 1.4
+      TD: 12 (34)
+        Span alt=bold 12
+      TD: 10 (35)
+        Span alt=bold (35)
+    TR
+      TH: Lower mill
+      TD: 1.0 ± 0.2
+        Span alt=bold 1.0
+        Formula alt=plus or minus
+      TD: 1.5 ± 0.3
+        Formula alt=bold 1.5 plus or minus 0.3
+      TD: 11 (31)
+      TD: 2.1
+        Formula alt=bold 2.1
+    TR
+      TH: New mill
+        Span alt=all bold: New mill
+      TD: 1.3
+      TD: 1.6 ± 0.1
+        Formula alt=plus or minus
+      TD: 13 (36)
+      TD: 2.2
+        Formula alt=2.2

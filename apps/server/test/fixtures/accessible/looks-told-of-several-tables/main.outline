@@ -1,0 +1,50 @@
+H1: 1 Loads
+P: In Tables 1 and 3 the largest load is set in bold. The smallest price in Table 2 is underlined.
+Sect
+  Caption: Table 1: Loads of the year
+  Table
+    TR
+      TH: Farm
+      TH: Oats
+      TH: Rye
+    TR
+      TH: Hilltop
+      TD: 5
+      TD: 7
+        Span alt=bold 7
+    TR
+      TH: Brook
+      TD: 9
+      TD: 4
+Sect
+  Caption: Table 2: Prices of the year
+  Table
+    TR
+      TH: Farm
+      TH: Oats
+      TH: Rye
+    TR
+      TH: Hilltop
+      TD: 2
+        Span alt=underlined 2
+      TD: 3
+    TR
+      TH: Brook
+      TD: 6
+      TD: 4
+Sect
+  Caption: Table 3: Loads of the year before
+  Table
+    TR
+      TH: Farm
+      TH: Oats
+      TH: Rye
+    TR
+      TH: Hilltop
+      TD: 3
+      TD: 1
+    TR
+      TH: Brook
+      TD: 8
+        Span alt=bold 8
+      TD: 2

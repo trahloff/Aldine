@@ -191,6 +191,27 @@ for (const [address, safe] of [
     fs.writeFileSync(path.join(dir, 'main.tex'), 'One threshold, two thresholds, a third threshold; the median, the medians, no median. Bricks of kindness. $thr_1 < thr_2$, $x_{Med}$, $x_{ijk}$, $y_{jkm} z_m$, $u_{kin}$, $fxp + fxp$. Two situations with ICT, a situation without ICT, one situation of ICT: $y_{ict} = y_{it}$, $y_{sit} + z_s + w_c$\n');
     const source = new Source(dir, 'main.tex', ['', 'main.tex']);
     eq(['thr', 'Med', 'ijk', 'jkm', 'kin', 'fxp', 'ict', 'sit'].map((word) => source.isWord(word)), [true, true, false, false, false, false, false, false], 'three such words make one of the letters, unless each of them counts something');
+    // what is given a value, names of two parts, the four kinds of a test, an index that begins another, and places that spell a word
+    const paper = (name, text) => { fs.writeFileSync(path.join(dir, name), `${text}\n`); return new Source(dir, name, ['', name]); };
+    const names = paper('names.tex', 'Bricks. $Zamo \\gets 1$, $abcd = 2$, $totalFlour$, $\\frac{TP}{TP + FN}$, $PQ = R$, $E_{fin} = E_{final}$ with a final force, $C_{ilm} = C_{lim} x_{im} x_i x_l x_m$');
+    eq(['Zamo', 'abcd', 'totalFlour', 'TP', 'FN', 'PQ', 'fin'].map((word) => names.isWord(word)), [true, false, true, true, true, false, true], 'names in the italics of formulas');
+    eq(['lim', 'fin'].map((word) => names.isOfPlaces(word)), [true, false], 'an index of three places');
+    // two letters are a name where the paper calls something so, has them as an abbreviation or upright, or never has one of them apart
+    const called = paper('called.tex', 'The dark mill (DM) turns with the whole grain $m_{wg}$; the slow turning rate ($STR$) is told, $DM = 2D$, $STR = 3$.');
+    eq(['DM', 'wg', 'STR'].map((word) => [called.isWord(word), called.namesGiven().get(word)]), [[true, 'called'], [true, 'called'], [true, 'called']], 'called so');
+    const shown = paper('shown.tex', 'QX and more QX. $QX_i = Q$, $\\mathrm{Re} = 1$, $Re = R$, $H_{zo} = 2$, $pk + sk = pk$, $pk = sk$, $sk$.');
+    eq(['QX', 'Re', 'zo', 'pk', 'sk'].map((word) => shown.namesGiven().get(word)), ['prose', 'set', 'label', 'key', 'key'], 'shown elsewhere');
+    // the short form of one word or two in the same sentence or beside it, a pair, and a word that is an index
+    const near = paper('near.tex', 'The photodetector is dark. The photodetector has $I_{pd}$. The social planner is told, a social planner it is, by the social planner $W_{hx}$ and $W_{sp}$ is it. $uq = (a, b)$, $C_{mid}$, the mid of a mill. We take $the\\;first\\;mill$.');
+    eq(['pd', 'sp', 'hx', 'uq', 'mid', 'mill'].map((word) => near.namesGiven().get(word)), ['called', 'called', undefined, 'given', 'label', 'given'], 'near their words');
+    // a name of an index is none on the line, and axes, siblings and a coset are none at all
+    const places = paper('places.tex', 'General rotation (GR), general rotation (GR). $\\phi_{GR}$, $|GR|$, $G + R$, $f_{xy} = f_{xz}$, $J_V + J_{VA} + J_{AVV}$, $Hg$, $g \\in H$, $k_BT$, one BT, two BT.');
+    eq([places.isNameBelow('GR') === 'words', ...['xy', 'xz', 'VA', 'Hg', 'BT'].map((word) => places.namesGiven().has(word))], [true, false, false, false, false, false], 'by their place');
+    // a constant and a number that grows make no name; a name of the words is one with an index of its own, too
+    const again = paper('again.tex', 'For some constant $C > 0$ and $N \\to \\infty$ let $B_{CN}$ be a ball, $C$, $N$, the cold number, the cold number, $N(u) \\leq CN$. The Grain number (\\(Gr\\)) is $G r$, and $Gr_{tr}$. By tile painting (TP) we have $TP_2 = T + P$. It is $\\mathrm{Sq}^2$ and $Sq^2$ with $S$, $q$. With $\\rho_{DE}$ the dark energy, and dark energy it is. Here $SC$ denotes the number of scales, $S$, $C$. The round key $RK_r$ is $R + K$. We have $NH = 3$.');
+    eq(['CN', 'Gr', 'TP', 'Sq', 'DE', 'SC', 'RK', 'NH'].map((word) => [again.isWord(word), again.isNameBelow(word)]), [[false, false], [true, false], [true, 'words'], [true, false], [true, false], [true, false], [true, false], [true, false]], 'names lost and won');
+    const products = paper('products.tex', 'One UV, two UV. $UV = VU$, $U = V$, $g_{ab} = 1$, $T_{kq} = v_k$, $xz = 1$, $x = z$, $h_{mo} = h_{om}$, $f\\,dt = 0$, $dt = 1$, $dt$, $wq = qw$, $wq$, $wq$, $e^{ru}$');
+    eq(['UV', 'ab', 'kq', 'xz', 'mo', 'om', 'dt', 'wq', 'ru'].filter((word) => products.namesGiven().has(word)), [], 'products and places stay letters');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 

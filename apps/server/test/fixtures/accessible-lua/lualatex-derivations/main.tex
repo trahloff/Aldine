@@ -1,0 +1,36 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,bussproofs,proof,semantic,tikz}
+% As with pdfLaTeX, where TeX tells lines alone
+\begin{document}
+\section{Rules}
+\begin{figure}[h]
+\begin{prooftree}
+\AxiomC{$\Gamma \vdash A$}\AxiomC{$\Gamma \vdash B$}\RightLabel{\scriptsize$\wedge I$}\BinaryInfC{$\Gamma \vdash A \wedge B$}
+\end{prooftree}
+\begin{center}
+\AxiomC{$A$}\UnaryInfC{$A \vee B$}\DisplayProof \qquad
+\AxiomC{}\LeftLabel{(ax)}\UnaryInfC{$A \vdash A$}\DisplayProof
+\end{center}
+\caption{With bussproofs.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tabular}{cc}
+$\infer[\wedge I]{A \wedge B}{A & B}$ & $\infer{A}{A \wedge B}$ \\[2ex]
+$\dfrac{A \quad B}{C}$ (cut) & $\inference[Weak]{\Gamma \vdash A}{\Gamma, B \vdash A}$
+\end{tabular}
+\caption{In a table.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}\node (a) at (0,0) {$\dfrac{\Gamma \vdash A}{\Gamma \vdash A \vee B}$};\node (b) at (4,0) {$\inference{A & B}{C}$};\end{tikzpicture}
+\caption{In a drawing.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tabular}{c} $e_1 \Downarrow v_1$ \quad $e_2 \Downarrow v_2$ \\ \hline $e_1 + e_2 \Downarrow v$ \end{tabular}
+\qquad
+\begin{tabular}{c} hay is dry \\ \hline hay is sold \end{tabular} (Sell)
+\caption{Made of tables.}
+\end{figure}
+\begin{prooftree}
+\AxiomC{$A$}\AxiomC{$B$}\BinaryInfC{$C$}\AxiomC{$D$}\UnaryInfC{$E$}\BinaryInfC{$F$}
+\end{prooftree}
+\end{document}
