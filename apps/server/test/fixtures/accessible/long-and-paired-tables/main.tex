@@ -1,0 +1,87 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,multirow,longtable,amsmath,subcaption,graphicx,tablefootnote,siunitx,colortbl,xcolor}
+\begin{document}
+\section{Long and paired tables}
+\begin{longtable}{llrr}
+\caption{All mills of the valley.}\label{all}\\
+\toprule
+Mill & Owner & Sacks & Carts \\ \midrule
+\endfirsthead
+\multicolumn{4}{c}{\tablename\ \thetable\ -- continued from the page before} \\ \toprule
+Mill & Owner & Sacks & Carts \\ \midrule
+\endhead
+\midrule \multicolumn{4}{r}{Continued on the next page} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\multicolumn{4}{l}{\textit{North side}} \\
+Mill 1 & Oar & 11 & 1 \\ Mill 2 & Reed & 12 & 2 \\ Mill 3 & Hay & 13 & 3 \\ Mill 4 & Oar & 14 & 4 \\
+Mill 5 & Oar & 15 & 1 \\ Mill 6 & Reed & 16 & 2 \\ Mill 7 & Hay & 17 & 3 \\ Mill 8 & Oar & 18 & 4 \\
+Mill 9 & Oar & 19 & 1 \\ Mill 10 & Reed & 20 & 2 \\ Mill 11 & Hay & 21 & 3 \\ Mill 12 & Oar & 22 & 4 \\
+Mill 13 & Oar & 23 & 1 \\ Mill 14 & Reed & 24 & 2 \\ Mill 15 & Hay & 25 & 3 \\ Mill 16 & Oar & 26 & 4 \\
+Mill 17 & Oar & 27 & 1 \\ Mill 18 & Reed & 28 & 2 \\ Mill 19 & Hay & 29 & 3 \\ Mill 20 & Oar & 30 & 4 \\
+Mill 21 & Oar & 31 & 1 \\ Mill 22 & Reed & 32 & 2 \\ Mill 23 & Hay & 33 & 3 \\ Mill 24 & Oar & 34 & 4 \\
+\multicolumn{4}{l}{\textit{South side}} \\
+Mill 25 & Oar & 35 & 1 \\ Mill 26 & Reed & 36 & 2 \\ Mill 27 & Hay & 37 & 3 \\ Mill 28 & Oar & 38 & 4 \\
+Mill 29 & Oar & 39 & 1 \\ Mill 30 & Reed & 40 & 2 \\ Mill 31 & Hay & 41 & 3 \\ Mill 32 & Oar & 42 & 4 \\
+Mill 33 & Oar & 43 & 1 \\ Mill 34 & Reed & 44 & 2 \\ Mill 35 & Hay & 45 & 3 \\ Mill 36 & Oar & 46 & 4 \\
+Mill 37 & Oar & 47 & 1 \\ Mill 38 & Reed & 48 & 2 \\ Mill 39 & Hay & 49 & 3 \\ Mill 40 & Oar & 50 & 4 \\
+\end{longtable}
+
+\begin{table}[ht]
+\begin{minipage}{0.48\textwidth}\centering
+\caption{Sacks in May.}
+\begin{tabular}{lcc}\toprule Mill & Rye & Oats \\ \midrule Upper & 1 & 2 \\ Lower & 3 & 4 \\ \bottomrule\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}\centering
+\caption{Carts in June.}
+\begin{tabular}{lcc}\toprule Road & Day & Night \\ \midrule North & 5 & 6 \\ South & 7 & 8 \\ \bottomrule\end{tabular}
+\end{minipage}
+\end{table}
+
+\begin{table}[ht]
+\caption{Two parts.}
+\begin{subtable}{0.48\textwidth}\centering
+\begin{tabular}{lcc}\toprule Mill & Rye & Oats \\ \midrule Upper & 1 & 2 \\ Lower & 3 & 4 \\ \bottomrule\end{tabular}
+\caption{In spring}
+\end{subtable}\hfill
+\begin{subtable}{0.48\textwidth}\centering
+\begin{tabular}{lcc}\toprule Mill & Rye & Oats \\ \midrule Upper & 5 & 6 \\ Lower & 7 & 8 \\ \bottomrule\end{tabular}
+\caption{In autumn}
+\end{subtable}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{Halves with a gap.}
+\begin{tabular}{lcc@{\hspace{2em}}lcc}\toprule
+Mill & Rye & Oats & Mill & Rye & Oats \\ \midrule
+Upper & 1 & 2 & Old & 5 & 6 \\
+Lower & 3 & 4 & New & 7 & 8 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{Cells with formulas, citations and notes.}
+\begin{tabular}{llcc}\toprule
+Rule & Bound & Source & Time (\si{\second}) \\ \midrule
+Greedy & $O(n \log n)$ & \cite{oar} & \num{1.2e-3} \\
+Exact\tablefootnote{Only for few sacks.} & $2^{O(k)} n$ & \cite{reed}, \cite{oar} & \num{12.5} \\
+Ours & $\mathcal{O}(n)$ (Thm.~\ref{th}) & this paper & $3 \times 10^{-4}$ \\ \bottomrule
+\end{tabular}
+\end{table}
+\newtheorem{thm}{Theorem}
+\begin{thm}\label{th} It is fast. \end{thm}
+
+\begin{figure}[ht]\centering
+\begin{subfigure}{0.3\textwidth}\centering\rule{2cm}{1cm}\caption{The wheel}\label{fa}\end{subfigure}
+\begin{subfigure}{0.3\textwidth}\centering\rule{2cm}{1cm}\caption{The stone}\label{fb}\end{subfigure}
+\begin{subfigure}{0.3\textwidth}\centering\rule{2cm}{1cm}\caption{The road}\end{subfigure}
+\caption{Parts of a mill. (a) turns, (b) grinds.}\label{f}
+\end{figure}
+See Figure~\ref{fa} and Figure~\ref{f}(b).
+\begin{thebibliography}{9}
+\bibitem{oar} Ann Oar. \emph{Mills}. 1901.
+\bibitem{reed} Bo Reed. \emph{Roads}. 1902.
+\end{thebibliography}
+\end{document}

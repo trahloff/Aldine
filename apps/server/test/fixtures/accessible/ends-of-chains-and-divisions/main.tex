@@ -1,0 +1,77 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb}
+\newcommand{\pairs}[1]{\begin{itemize}#1\end{itemize}}
+\begin{document}
+\section{Chains of indices}
+\pairs{
+\item $a_i b_j$ and $a_{i b_j}$
+\item $a_i b_j = c$ and $a_{i b_j} = c$
+\item $a_i b_j^2$ and $a_{i b_j}^2$
+\item $a_i b_j x$, $a_{i b_j} x$ and $a_{i b_j x}$
+\item $u_i v_i w_i + 1$ and $u_i v_i w$
+\item $\lambda_1 x_1 + \lambda_2 x_2$ and $\lambda_1 x_1 + \lambda_2 x$
+\item $a_i b_{ij}$ and $a_{i b_i} j$
+\item $a_i \sum_k b_k$ and $a_{i \sum_k b_k}$
+\item $f_n \int_{B_{2r}} g$ and $r_i \sqrt{s} + c_k \sin x$
+\item $c_n \log n$ and $c_{n \log n}$
+\item $c_k \varphi_k(x)$ and $(a_i b_j) x$
+\item $\sum_{a_i b_j} x$, $x_{a_i b_j}$ and $e^{a_i b_j}$ keep theirs.
+}
+\section{Divisions in a script}
+\pairs{
+\item $e^{\lambda/t}$ and $e^\lambda/t$
+\item $e^{\frac{\lambda}{t}}$ and $\frac{e^\lambda}{t}$
+\item $a_{i/b}$ and $a_i/b$
+\item $a_{\frac{i}{b}}$ and $\frac{a_i}{b}$
+\item $e^{-x^2/2} y$ and $e^{(a+b)/2}$
+\item $x^{1/2}$, $x^{1/p}$, $x^{-1/p}$ and $K_{3/4}$, but $a_{1/n}$
+\item $v_{\mathrm{m/s}}$, $a_{\mathrm{in/out}}$, $b_{\text{and/or}}$ and $T_{2020/21}$ are no divisions.
+\item $x^n/n!$, $x^2/2$, $n_i/N$, $k_B T/h$, $x_1/x_2$ and $10^{38}/\mathrm{cm}^3$
+}
+\section{Fractions behind a factor}
+\pairs{
+\item $\psi \frac{u}{v}$ and $\frac{\psi u}{v}$
+\item $(x+y) \frac{s}{t}$ and $\frac{(x+y)s}{t}$
+\item $|x| \frac{a}{b}$ and $|\frac{a}{b}|$
+\item $2\pi \frac{c}{\lambda}$, $a_i \frac{u}{v}$, $\sum_k \frac{1}{k}$, $x = \frac{a}{b}$
+}
+\section{Where an end is wanted or not}
+\pairs{
+\item $10^4 \frac{\varepsilon}{D}$ and $10^{4\frac{\varepsilon}{D}}$, but $10^4\,\mathrm{K}$
+\item $10^{-4} w$ and $10^4 r_S$, but $10^6 M_\odot$, $10^3 m$, $10^2 cm$, $10^3 g/m^2$, $10^{-6}~\text{m}^2$ and $10^{-7} H/m$
+\item $\beta'_k \beta_k$, $\beta'_k x$ and $\beta_k \beta'_k x$
+\item $k_B T$ and $k_B x$, $b_\infty x$ and $L^\infty f$, $x_i \bmod n$ and $V^\lambda \bigoplus_i W_i$
+\item $\mathrm{BiCu_2PO_6}$ and $N_2O$, but $N_2 K$ and $N_2 \begin{matrix} 1 \\ 2 \end{matrix}$
+\item ${a_i} j$ and ${a_i} b_j$
+}
+\begin{align*}
+M &= \{0,1\}^n\; &( \exists i\; x_i = 0) \\
+N &= (-1)^{s}&\sum_i a_i \\
+R &= a_i & b_j x
+\end{align*}
+\section{Parts whose end is wanted}
+\pairs{
+\item $\binom n2 - e(G)$, $1 + \binom n2$ and $\binom{n}{2-e}$, but $\binom n2 = m$
+\item $(\tfrac14 \wp_i)$, $\tfrac12 \wp(z)$ and $c_1 \wp(z)$
+\item $q_0^j \cdots q_r^j x$ and $q_0^j \cdots q_r^j$
+\item $x_1 \cdots x_n y$, $x_1 x_2 \cdots x_n y$ and $x_1 \cdots x_n = y$
+\item $g_{\pm\alpha}$ and $g_\pm \alpha$
+\item $u_{+v}$ and $u_+ v$
+\item $e^+ e^- \to f^+ f^-$, $D^+ D^- u$, $a_1^+ a_2^- = 0$, $a^+ b_-$ and $a^+ b$
+\item $M_G \setminus T$, $M_{G \setminus T}$, $A^c \setminus B$, but $A_1 \setminus B$, $D_i \setminus \{0\}$ and $H \backslash G_K$
+\item $\langle x, y \rangle_- + \iota$, $u_+ - u_-$ and $u_+ = v$
+\item $10^5 \cdot 2^n$, $3^a \cdot 7^b$, but $2^2 \cdot 5$ and $\mathbf{R}^n \times \mathbf{R}^m$
+\item $\nabla_X E_i$, $\mathcal{L}_E \partial_i$, but $\nabla_\mu V_\nu$ and $\partial_i u_j$
+\item $T^+ x$, $T^+ = x$, $a_{-1}$, $a_{-k}$, $a_- k$ and $a_{-k} z$
+}
+\section{A matrix, cases and nothing behind an index}
+\newcommand{\behind}[1]{$#1 \begin{matrix} 1 \\ 2 \end{matrix}$, $#1 \begin{array}{cc} 1 & x \\ 0 & y \end{array}$, $#1 \begin{cases} 1 & x > 0 \\ 0 & x < 0 \end{cases}$, $#1 {}$, $#1 \begin{array}{c} \end{array}$ and $#1 \quad {} (x)$}
+\pairs{
+\item \behind{N_2}
+\item \behind{\mathrm{BiCu}_2}
+\item \behind{k_B}
+\item \behind{a_i b_j}
+\item \behind{10^4}
+\item \behind{e^{\lambda/t}}
+}
+\end{document}

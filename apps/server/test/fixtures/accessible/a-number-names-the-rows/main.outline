@@ -1,5 +1,6 @@
 P: A column that numbers the rows is a row header.
 Sect
+  Caption: Table 1: The number names each row.
   Table
     TR
       TH: No.
@@ -17,9 +18,9 @@ Sect
       TH: 3
       TD: Gamma
       TD: 0.9
-  Caption: Table 1: The number names each row.
 P: A column of parameter values stays data.
 Sect
+  Caption: Table 2: The parameter is a value, not a name.
   Table
     TR
       TH: λ
@@ -38,9 +39,9 @@ Sect
       TD: 0.5
       TD: 91
       TD: 0.10
-  Caption: Table 2: The parameter is a value, not a name.
 P: So does a parameter that counts.
 Sect
+  Caption: Table 3: The parameter counts and is still a value.
   Table
     TR
       TH: ξ
@@ -59,4 +60,3 @@ Sect
       TD: 3
       TD: 91
       TD: 0.10
-  Caption: Table 3: The parameter counts and is still a value.

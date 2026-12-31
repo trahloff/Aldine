@@ -19,9 +19,12 @@ P: Dans l’anneau C[z] l’idéal est I = (π), et le nombre des cailloux est (
   Formula alt=accolade gauche a plus b accolade droite x
 H2: 2 Les intervalles
 P: La mesure du mur est µ1(u, v) = mes(]0, 1[ ∩ ]u − 1, u − v[). Pour la fonction µ(., v) du jardin, la condition
-  Formula alt=mu indice 1 parenthèse gauche u virgule v parenthèse droite égale mes parenthèse gauche crochet droit 0 virgule 1 crochet gauche intersection crochet droit u moins 1 virgule u moins v crochet gauche parenthèse droite.
+  Formula alt=mu indice 1 parenthèse gauche u virgule v parenthèse droite égale mes parenthèse gauche crochet droit 0, virgule, 1 crochet gauche intersection crochet droit u moins 1 virgule u moins v crochet gauche parenthèse droite.
   Formula alt=mu parenthèse gauche point médian virgule v parenthèse droite
   Formula alt=barre verticale r barre verticale inférieur ou égal à y, équation (C majuscule, indice thêta)
+  Formula alt=crochet droit a virgule f parenthèse gauche x parenthèse droite crochet gauche
+  Formula alt=crochet droit 0 virgule g parenthèse gauche x parenthèse droite crochet gauche exposant 2
+  Formula alt=crochet droit 0, virgule, 1 crochet gauche
   Formula alt=A majuscule privé de accolade gauche 0 accolade droite
   Formula alt=A majuscule barre oblique inverse B majuscule
 Sect lang=en-US

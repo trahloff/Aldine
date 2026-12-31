@@ -1,0 +1,27 @@
+H1: 1 Sacks
+P: Lemma 1 Sacks are heavy.
+P: Proof. We weigh one.
+  Span lang=en-US alt=end of proof
+P: Lemma 2 Carts are slow.
+P: Proof. We wait for one.
+  Span lang=en-US alt=end of proof
+P: Lemma 3 Roads are long.
+P: Proof. We walk one.
+  Span lang=en-US alt=end of proof
+P: Lemma 4 Doors are low.
+P: Proof. We go through one.
+  Span lang=en-US alt=end of proof
+P: Lemma 5 Stones are hard.
+P: Proof. We turn one.
+  Span lang=en-US alt=end of proof
+P: Lemma 6 Wheels are round.
+P: Proof. We look at one.
+  Span lang=en-US alt=end of proof
+P: Lemma 7 Mills are old.
+P: Proof: We ask one. a = b + c
+  Formula alt=a equals b plus c
+  Span lang=en-US alt=end of proof
+P: Lemma 8 Bread is good.
+P: Proof: We eat one and have a = b + c.
+  Formula alt=a equals b plus c.
+  Span lang=en-US alt=end of proof

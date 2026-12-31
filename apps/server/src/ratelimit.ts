@@ -164,6 +164,45 @@ export class NoTurnError extends Error {
   constructor(readonly own: boolean) { super(own ? 'one is running already' : 'the queue is full'); }
 }
 
+export interface Place {
+  /** Asked when its turn may have come. False holds it back: it keeps its place, and the next one goes ahead. */
+  ready(): boolean;
+  /** Never rejects. */
+  run(): Promise<void>;
+}
+
+/** Work this process does one at a time and in the order it was asked for, however long that takes. */
+export class Line {
+  private running = false;
+  private waiting: Place[] = [];
+  private again: NodeJS.Timeout | undefined;
+  constructor(private retryMs = 500) {}
+  get busy(): boolean { return this.running; }
+  join(place: Place): void {
+    this.waiting.push(place);
+    this.next();
+  }
+  /** False when it does not wait (any more): what runs goes on. */
+  leave(place: Place): boolean {
+    const i = this.waiting.indexOf(place);
+    if (i >= 0) this.waiting.splice(i, 1);
+    return i >= 0;
+  }
+  private next(): void {
+    clearTimeout(this.again);
+    if (this.running) return;
+    // a copy: `ready` may take a place out
+    const place = [...this.waiting].find((p) => p.ready());
+    if (!place) {
+      if (this.waiting.length) this.again = setTimeout(() => this.next(), this.retryMs).unref();
+      return;
+    }
+    this.leave(place);
+    this.running = true;
+    void place.run().finally(() => { this.running = false; this.next(); });
+  }
+}
+
 /** Work this process does one at a time: at most `length` others wait, each for at most `waitMs`, and a client has one turn, running or waiting. */
 export class TurnQueue {
   private busy = false;

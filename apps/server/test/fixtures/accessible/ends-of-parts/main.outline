@@ -1,5 +1,6 @@
 H1: Where a Part Ends
 P: Ada Example 1
+  Span alt=mark 1
 H2: 1 Parts
 P: Sz and Sz, |0⟩′ = |0′⟩, |a⟩1 and |a1⟩, Σ+ + A, Σ++A, 87.7. a b a b c d (1) (︃ )︃ + (︃ )︃ 1 for p+3He 2 for cm3
   Formula alt=sans-serif capital S sub z
@@ -11,7 +12,7 @@ P: Sz and Sz, |0⟩′ = |0′⟩, |a⟩1 and |a1⟩, Σ+ + A, Σ++A, 87.7. a b 
   Formula alt=capital sigma superscript plus plus end superscript capital A
   Formula alt=crossed out 8 end crossed out 7.7
   Formula alt=open paren a table of 2 rows; row 1: a; row 2: b; end table close paren plus open paren a table of 2 rows; row 1: a, b; row 2: c, d; end table close paren, equation (1)
-  Formula alt=y equals 2 cases; case 1: 1, for p+ superscript 3 He; case 2: 2, for cm cubed of it; end cases, equation (2)
+  Formula alt=y equals a value in 2 cases; case 1: 1, for p+ superscript 3 He; case 2: 2, for cm cubed of it; end cases, equation (2)
   Formula alt=right arrow
   Formula alt=capital A
   Formula alt=to

@@ -1,0 +1,109 @@
+H1: Rows broken by hand
+P: Anna Miller
+P: Mill Lane 1, Bern
+Sect
+  Caption: TABLE I. What is told of each kiln.
+  Table
+    TR
+      TH: Kiln / set
+      TH: What is told
+      TH: Numbers
+    TR
+      TH [3x1]: A. Old kilns
+    TR
+      TH: Mill 7 (warm)
+      TD: Heat of the door
+      TD: Heat of all doors (e.g. Q0 ≃ 12.5± 0.4 kJ, w ≃ 0.21 ± 0.01) [1]
+        Formula alt=capital Q sub 0 is approximately equal to 12.5 plus or minus
+        Formula alt=0.4 kJ
+        Formula alt=w is approximately equal to 0.21 plus or minus 0.01
+        Link: 1
+    TR
+      TH: Long Hall (tiles floor)
+      TD: Width, by row
+      TD: Tells w = 0.7+0.1 −0.2 (only in the definition of the mill) [2] √︁ w/0.3 [3]
+        Formula alt=w equals 0.7 with plus 0.1 above and minus 0.2 below
+        Link: 2
+        Formula alt=the square root of w over 0.3 end root
+        Link: 3
+    TR
+      TH: Upper Mill
+      TD: Weight of the sacks
+      TD: Twelve sacks an hour, as is well-known [1]
+        Link: 1
+Sect
+  Caption: TABLE II. Sacks of each mill, and no row is broken.
+  Table
+    TR
+      TH: Mill
+      TH: Grain
+      TH: Sacks
+    TR
+      TH [1x2]: Upper
+      TD: Rye (dark)
+      TD: 12
+    TR
+      TD: 
+      TD: 14
+    TR
+      TH [1x2]: Lower
+      TD: Oats
+      TD: 13
+    TR
+      TD: Bran
+      TD: 15
+    TR
+      TH [1x2]: Third (new)
+      TD: [0, 1)
+      TD: –
+    TR
+      TD: (2, 3]
+      TD: 16
+Sect
+  Caption: TABLE III. Loads of two ways, each way in a row of its own.
+  Table
+    TR
+      TH: Mill
+      TH: Way
+      TH: Loads
+      TH: Of nine sacks
+    TR
+      TH [1x2]: North 1
+      TH: Way 4
+      TD: (2 + 8k)u 8k + 6 =
+        Formula alt=8 k plus 6 equals open paren bold 2 plus bold 8 bold k close paren bold u
+      TD: 2 × 27 + 36 = 90
+        Formula alt=2 times 27 plus 36 equals bold 90
+    TR
+      TH: Way 5
+      TD: (3 + 8k)u 8k + 9 =
+        Formula alt=8 k plus 9 equals open paren bold 3 plus bold 8 bold k close paren bold u
+      TD: 2 × 27 + 38 = 92
+        Formula alt=2 times 27 plus 38 equals bold 92
+    TR
+      TH [1x2]: North 2
+      TH: Way 4
+      TD: (2 + 6k)u 6k + 6 =
+        Formula alt=6 k plus 6 equals open paren bold 2 plus bold 6 bold k close paren bold u
+      TD: 2 × 21 + 36 = 78
+        Formula alt=2 times 21 plus 36 equals bold 78
+    TR
+      TH: Way 5
+      TD: (3 + 6k)u 6k + 9 =
+        Formula alt=6 k plus 9 equals open paren bold 3 plus bold 6 bold k close paren bold u
+      TD: 2 × 21 + 38 = 80
+        Formula alt=2 times 21 plus 38 equals bold 80
+P: It is known as well, and well as known, what a mill is.
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Miller, Doors (2020).
+  LI
+    Lbl: [2]
+    LBody
+      P: B. Oar, Tiles (2021).
+  LI
+    Lbl: [3]
+    LBody
+      P: C. Rye, Roots (2022).

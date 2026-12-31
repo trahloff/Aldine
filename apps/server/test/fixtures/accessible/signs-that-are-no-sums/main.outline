@@ -16,8 +16,8 @@ P: The heat H ⊃ −4 5 a x−3 has a term that fades, and A ⊃ B is said of t
 P: A tray satisfies a wish, T ⊩ φ, when it holds loaves. Haste forces bakers to run.
   Formula alt=capital T satisfies phi
 P: The bakery goes from one state to the next, X ̸⇒G Y and X ⇒G Z; and p ̸⇒ q is said of statements.
-  Formula alt=capital X double arrow with stroke sub capital G capital Y
-  Formula alt=capital X double arrow sub capital G capital Z
+  Formula alt=capital X double arrow with stroke sub capital G end sub capital Y
+  Formula alt=capital X double arrow sub capital G end sub capital Z
   Formula alt=p not implies q
 P: We knead with ←→ ∂ν AB and with ←→ D.
   Formula alt=capital A quantity partial sub nu end quantity with left right arrow above capital B
@@ -39,4 +39,4 @@ P: The operator Z is no Z, and H is a space. The rate £ug is a Lie derivative.
   Formula alt=bold fraktur capital Z
   Formula alt=fraktur capital Z
   Formula alt=fraktur capital H
-  Formula alt=Lie derivative sub u g
+  Formula alt=Lie derivative sub u end sub g

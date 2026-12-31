@@ -1,0 +1,35 @@
+\documentclass{article}
+% made up: two titles in one, notes of the template in English, an icon before an address, a caption of code with a reference in it
+\pdfinfoomitdate=1 \pdftrailerid{}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{listings,hyperref,fontawesome5}
+\date{}
+\title{Detección automática de piedras secas en los muros antiguos del norte con modelos de cálculo y jardines Médicos \newline \newline Automatic Detection of Dry Stones in the Old Walls of the North with Models of the Garden}
+\author{Una jardinera\thanks{Corresponding author.}\and Un guarda\thanks{These authors contributed equally.}\thanks{\faEnvelope[regular] \href{mailto:ana@garden.example}{ana@garden.example}}}
+\begin{document}
+\maketitle
+\begin{abstract}
+En este trabajo presentamos un método para la detección de las piedras secas en los muros del norte, y los resultados muestran que el orden de las piedras depende del agua y del viento que viene del mar.
+
+\noindent \textbf{\normalsize Abstract} \\In this work we present a method for the detection of dry stones in the walls of the north, and the results show that the order of the stones depends on the water and on the wind that comes from the sea.
+
+\end{abstract}
+\section{Piedras}
+El programa del listado \ref{lst:one} cuenta las piedras del muro.
+\begin{lstlisting}[caption={Programa que cuenta las piedras.},label=lst:one]
+for i in stones:
+  print(i)
+\end{lstlisting}
+El segundo programa ayuda a quien lee el primero.
+\begin{lstlisting}[ %
+label=lst:two,
+caption={Ejemplo de ayudas que se proponen para el programa que se muestra en el listado~\ref{lst:one}}, %
+basicstyle=\small\ttfamily,
+]
+print("count")
+print("again")
+\end{lstlisting}
+Fin.
+\end{document}

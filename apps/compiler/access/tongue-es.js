@@ -23,7 +23,7 @@ module.exports = {
   /** The article behind a word: "al límite". */
   joined: (word, noun) => (/^(?:a|de)$/.test(word) && noun.startsWith('el ') ? `${word}l${noun.slice(2)}` : null),
   /** What the web page and the links of the PDF say by themselves. */
-  page: { contents: 'Índice', skip: 'Saltar al texto', notes: 'Notas', note: 'Nota', back: 'Volver al texto', cited: (i, n) => `Volver a la cita ${i} de ${n}`, formula: 'Fórmula', code: 'Código', table: 'Tabla', description: 'Descripción de la imagen', untitled: 'Sin título', field: 'Campo', linkTo: 'Enlace a', link: 'Enlace', here: 'destino en este documento' },
+  page: { contents: 'Índice', skip: 'Saltar al texto', notes: 'Notas', note: 'Nota', mark: 'Marca', back: 'Volver al texto', cited: (i, n) => `Volver a la cita ${i} de ${n}`, formula: 'Fórmula', code: 'Código', table: 'Tabla', description: 'Descripción de la imagen', untitled: 'Sin título', field: 'Campo', linkTo: 'Enlace a', link: 'Enlace', here: 'destino en este documento' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'flecha', line: 'línea', from: 'de', and: 'y', dashed: 'discontinua', dotted: 'de puntos', hooked: 'con gancho', 'two-headed': 'de dos puntas', tailed: 'con cola', double: 'doble', 'two-way': 'en ambos sentidos', wavy: 'ondulada', 'maps-to': 'con barra' },
   tellsBoldDigits: true,
@@ -40,7 +40,7 @@ module.exports = {
   root: (degree) => `raíz ${degree}-ésima de`,
   negated: (said) => `no ${said}`,
   withoutIs: (said) => said.replace(/^(?:es|está|se) /, ''),
-  micro: (unit) => `micro${unit}`,
+  micro: (unit) => (/^metros?$/.test(unit) ? `micró${unit}` : `micro${unit}`),
   ordinal: (word) => `${word}-ésimo`,
   words: `
 equals|igual a
@@ -126,6 +126,7 @@ is distributed as, or similar to,|distribuido como, o semejante a,
 scales as|escala como
 is up to constants at most|es, salvo constantes, a lo sumo
 is up to constants at least|es, salvo constantes, al menos
+is up to constants equal to|es, salvo constantes, igual a
 is much less than|mucho menor que
 is much greater than|mucho mayor que
 much less than|mucho menor que
@@ -178,6 +179,12 @@ is finer than|más fino que
 is coarser than|más grueso que
 is finer than or equal to|más fino o igual que
 is coarser than or equal to|más grueso o igual que
+precedes, with a dot,|precede a, con un punto,
+succeeds, with a dot,|sucede a, con un punto,
+is covered by|está cubierto por
+covers|cubre a
+is strictly majorized by|está estrictamente mayorizado por
+strictly majorizes|mayoriza estrictamente a
 precedes|precede a
 succeeds|sucede a
 precedes or equals|precede o es igual a
@@ -254,8 +261,8 @@ forces|fuerza
 does not force|no fuerza
 proves|demuestra
 does not prove|no demuestra
-models|es modelo de
-does not model|no es modelo de
+models|satisface
+does not model|no satisface
 asserts|afirma
 between|entre
 in|en
@@ -282,6 +289,8 @@ square subset, not equal|subconjunto cuadrado, no igual
 square superset, not equal|superconjunto cuadrado, no igual
 union|unión
 intersection|intersección
+the union of|la unión de
+the intersection of|la intersección de
 double intersection|doble intersección
 double union|doble unión
 intersection with dot|intersección con punto
@@ -313,6 +322,7 @@ there exists a unique|existe un único
 there is no|no existe
 therefore|por lo tanto
 because|porque
+where|donde
 such that|tal que
 given|dado
 bottom|bottom
@@ -327,7 +337,14 @@ is strictly implied by|está implicado estrictamente por
 linear implication|implicación lineal
 complement|complemento
 to|hacia
+does not converge weakly to|no converge débilmente a
+does not go to|no va a
+the number of|el número de
+is of the order of|es del orden de
+goes to, as|va a, cuando
 goes to|va a
+from above|por valores superiores
+from below|por valores inferiores
 leads to|lleva a
 maps to|se aplica en
 maps from|es imagen de
@@ -348,7 +365,7 @@ up right arrow|flecha hacia arriba a la derecha
 up left arrow|flecha hacia arriba a la izquierda
 down right arrow|flecha hacia abajo a la derecha
 down left arrow|flecha hacia abajo a la izquierda
-double arrow|flecha doble
+double arrow|flecha doble hacia la derecha
 right double arrow|flecha doble hacia la derecha
 double left arrow|flecha doble hacia la izquierda
 double up arrow|flecha doble hacia arriba
@@ -466,6 +483,9 @@ tensor|tensor
 composed with|compuesto con
 concatenated with|concatenado con
 circle|círculo
+equals in distribution|igual en distribución a
+pushforward|medida imagen
+caret|acento circunflejo
 circle sign|signo de círculo
 circled dot|punto en círculo
 circled plus|más en círculo
@@ -544,6 +564,8 @@ triple dot|tres puntos encima
 four dots|cuatro puntos encima
 ring|anillo
 arc|arco
+indent|sangría
+italic|cursiva
 underlined|subrayado
 underscore|guion bajo
 with stroke|tachado
@@ -581,7 +603,11 @@ imaginary unit|unidad imaginaria
 imaginary i|i imaginaria
 the real part of|la parte real de
 the imaginary part of|la parte imaginaria de
-the sign of|el signo de
+the signum of|el signo de
+the Legendre symbol of|el símbolo de Legendre de
+the Jacobi symbol of|el símbolo de Jacobi de
+the Kronecker symbol of|el símbolo de Kronecker de
+end symbol|fin símbolo
 the transpose of|la transpuesta de
 to the power|elevado a
 end power|fin potencia
@@ -594,6 +620,12 @@ end superscript|fin superíndice
 left superscript|superíndice izquierdo
 left sub|subíndice izquierdo
 sub|subíndice
+mark|marca
+envelope|sobre
+e-mail|correo electrónico
+website|sitio web
+phone|teléfono
+open star|estrella abierta
 end sub|fin subíndice
 quantity|cantidad
 end quantity|fin cantidad
@@ -661,6 +693,7 @@ columns|columnas
 column|columna
 end table|fin tabla
 blank|vacío
+a value in|un valor en
 cases|casos
 case|caso
 end cases|fin casos
@@ -933,8 +966,12 @@ its name in the source, no description by the author yet|su nombre en la fuente,
 see the description of|véase la descripción de
 the figure before it|la figura anterior
 part|parte
+drawing with arrows|dibujo con flechas
 drawing with the labels|dibujo con las etiquetas
 drawing with the label|dibujo con la etiqueta
+with arrows|con flechas
+with the labels|con las etiquetas
+with the label|con la etiqueta
 drawing with title:|dibujo con título:
 drawing with|dibujo con
 drawing without a description|dibujo sin descripción
@@ -948,6 +985,7 @@ the label|la etiqueta
 the words|las palabras
 the word|la palabra
 different labels|etiquetas distintas
+many different labels|muchas etiquetas distintas
 title:|título:
 legend:|leyenda:
 x axis:|eje x:
@@ -1043,6 +1081,7 @@ all cyan|todo en cian
 grey|gris
 all grey|todo en gris
 shaded|sombreado
+all italic|todo en cursiva
 all shaded|todo sombreado
 olive|verde oliva
 all olive|todo en verde oliva
@@ -1085,9 +1124,11 @@ all dark turquoise|todo en turquesa oscuro
 dark yellow|amarillo oscuro
 all dark yellow|todo en amarillo oscuro
 all bold|todo en negrita
+all numbers bold|todos los números en negrita
+all numbers italic|todos los números en cursiva
 struck out|tachado
 end struck out|fin de lo tachado
-the same author|mismo autor
+the same author or authors|mismo autor o mismos autores
 reference|referencia
 references|referencias
 badge:|distintivo:
@@ -1101,6 +1142,7 @@ labels above:|etiquetas arriba:
 labels above all:|etiquetas encima de todo:
 above all:|encima de todo:
 below all:|debajo de todo:
+between them:|entre ellos:
 on the left:|a la izquierda:
 in the middle:|en el centro:
 on the right:|a la derecha:
@@ -1136,6 +1178,37 @@ loop from a label to itself|bucle de una etiqueta a sí misma
 the numbers are not told|los números no se describen
 other numbers are not told|hay otros números que no se describen
 other words are not told|hay otras palabras que no se describen
+the labels are not told|las etiquetas no se indican
+not told:|sin describir:
+other labels|otras etiquetas
+lines and arrows|líneas y flechas
+other lines and arrows|otras líneas y flechas
+arrows and other lines|flechas y otras líneas
+other arrows and other lines|otras flechas y líneas
+other signs|otros signos
+other values|otros valores
+values and error bars|valores y barras de error
+other values and error bars|otros valores y barras de error
+error bars|barras de error
+pictures|imágenes
+what is plotted|lo que está representado
+how they belong together|qué corresponde a qué
+pictures are not told|las imágenes no se describen
+panel|panel
+panels, not told apart|paneles, no descritos por separado
+coloured areas|áreas coloreadas
+coloured areas are not told|las áreas coloreadas no se describen
+how they belong together is not told|no se indica qué corresponde a qué
+in all|en total
+between the labels, not told one by one|entre las etiquetas, no descritas individualmente
+the values are not told|los valores no se indican
+other values are not told|hay otros valores que no se indican
+the values and error bars are not told|los valores y las barras de error no se indican
+other values and error bars are not told|hay otros valores y barras de error que no se indican
+error bars are not told|las barras de error no se indican
+what is plotted is not told|no se describe lo que está representado
+other labels are not told|hay otras etiquetas que no se indican
+among them|entre ellas
 the lines are not told|las líneas no se describen
 arrow is not told|flecha no se describe
 arrows are not told|flechas no se describen

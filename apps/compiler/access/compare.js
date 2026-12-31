@@ -37,7 +37,7 @@ async function* drawn(file, page, dpi = DPI) {
       while (chunk.length) {
         if (!sheet) {
           head = Buffer.concat([head, chunk]);
-          const m = /^P6\s+(?:#[^\n]*\s+)*(\d+)\s+(\d+)\s+255\s/.exec(head.latin1Slice(0, 200));
+          const m = /^P6\s+(?:#[^\n]*\n\s*)*(\d+)\s+(\d+)\s+255\s/.exec(head.latin1Slice(0, 200));
           if (!m) { if (head.length > 200) throw new Error('Ghostscript wrote no picture'); break; }
           const [width, height] = [+m[1], +m[2]];
           if (width * height > MAX_PIXELS) throw new TooLarge();

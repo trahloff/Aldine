@@ -1,0 +1,43 @@
+H1: 1 Flows
+P: Let w0 = a0 +b0 be the mass at the start, and w its size later, where ∫︁ w2 dx ≤ 4 and w2 + 1 > 0. We have ∫︁ 
+  Formula alt=w superscript 0 equals a superscript 0 plus b superscript 0
+  Formula alt=w
+  Formula alt=integral w squared d x is less than or equal to 4
+  Formula alt=w squared plus 1 is greater than 0
+  Formula alt=the integral over blackboard capital R of w superscript 0 vertical bar x vertical bar squared d x is less than infinity
+  Formula alt=w superscript 0 is greater than 0
+H1: 2 Coordinates
+P: Let (p1, p2) and (q1, q2) be coordinates of two wells. Then F(p2 + 2iq1) is a function, and so is F(p2), and F
+  Formula alt=open paren p superscript 1 comma p superscript 2 close paren
+  Formula alt=open paren q superscript 1 comma q superscript 2 close paren
+  Formula alt=capital F open paren p superscript 2 plus 2 i q superscript 1 close paren
+  Formula alt=capital F open paren p superscript 2 close paren
+  Formula alt=capital F sub capital U superscript minus capital U superscript plus end sub open paren p superscript 2 close paren equals 1
+  Formula alt=the sum over i of tau superscript delta sub k end superscript open paren x sub i minus x sub k close paren equals 1
+  Formula alt=tau superscript delta sub k end superscript open paren x close paren
+  Formula alt=delta sub k
+  Formula alt=tau superscript delta sub k end superscript asterisk u
+  Formula alt=x squared plus y squared equals 1
+H1: 3 Charges
+P: The mass is Ne,p = ee,pB me,p 2π2 , with Be,p c = m2 e,p/ee,p and Np − Ne = 0, but ef(a,b) = 2. The tensor has
+  Formula alt=capital N superscript e comma p end superscript equals the fraction e superscript e comma p end superscript capital B m sub e comma p end sub over 2 pi squared end fraction
+  Formula alt=capital B sub c superscript e comma p end superscript equals m sub e comma p end sub squared over e superscript e comma p end superscript
+  Formula alt=capital N superscript p end superscript minus capital N superscript e equals 0
+  Formula alt=e to the power f open paren a comma b close paren end power equals 2
+  Formula alt=capital T sub 4 superscript 4 equals minus capital E
+  Formula alt=capital T sub 3 superscript 3 equals capital P
+  Formula alt=capital T sub j superscript i equals minus capital omega delta sub j superscript i
+  Formula alt=x sub 1 squared plus x sub 2 squared equals 1
+H1: 4 Rounds
+P: The path is η0:T, with ηt the state and ωt the noise in round t, and P(η0:T) = P(η0) ∏︁T t=1 P(ηt | ηt−1, ωt).
+  Formula alt=eta superscript 0 colon capital T end superscript
+  Formula alt=eta superscript t
+  Formula alt=omega superscript t
+  Formula alt=t
+  Formula alt=capital P open paren eta superscript 0 colon capital T end superscript close paren equals capital P open paren eta superscript 0 close paren the product from t equals 1 to capital T of capital P open paren eta superscript t given eta superscript t minus 1 end superscript comma omega superscript t close paren
+  Formula alt=j
+  Formula alt=pi sub j superscript t
+  Formula alt=t
+  Formula alt=capital V sub j equals the sum from t equals 0 to infinity of beta superscript t end superscript pi sub j superscript t
+  Formula alt=capital W sub j equals the sum from t equals 0 to infinity of beta superscript t open paren pi sub j superscript t end superscript plus 1 close paren
+  Formula alt=beta is less than 1

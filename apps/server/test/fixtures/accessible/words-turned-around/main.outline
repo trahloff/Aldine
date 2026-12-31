@@ -1,0 +1,40 @@
+H1: 1 Words
+P: The reverse and upside-down of w is wRU. Then fn(w)RU = fn(wRU), fn(w)R = fn(wR), wU, fn(w)RU ∈ Dn, ∑︁ w qa(w)
+  Formula alt=w
+  Formula alt=w superscript capital R capital U end superscript
+  Formula alt=f sub n open paren w close paren superscript capital R capital U end superscript equals f sub n open paren w superscript capital R capital U end superscript close paren
+  Formula alt=f sub n open paren w close paren superscript capital R equals f sub n open paren w superscript capital R close paren
+  Formula alt=w superscript capital U
+  Formula alt=f sub n open paren w close paren superscript capital R capital U end superscript in script capital D sub n
+  Formula alt=the sum over w of q superscript a open paren w close paren end superscript t superscript b open paren w close paren end superscript
+  Formula alt=open paren 1 plus q close paren to the n
+  Formula alt=capital R
+  Formula alt=capital U
+  Formula alt=vertical bar w vertical bar squared
+  Formula alt=open paren x y close paren superscript capital R capital U end superscript equals y superscript capital R capital U end superscript x superscript capital R capital U end superscript
+  Formula alt=g open paren w close paren superscript capital R capital U end superscript
+  Formula alt=the sum over w of f sub n open paren w close paren superscript capital R capital U end superscript
+  Formula alt=pi open paren capital P close paren superscript capital R capital U end superscript
+  Formula alt=capital R equals 2
+  Formula alt=capital U is greater than 1
+  Formula alt=capital R is less than or equal to n
+H1: 2 Bids
+P: Let B = {b1, . . . , bK} be the grid with bj = j/K, and bjt the bid of round t. The reward is rt(bk) = (v −bk)
+  Formula alt=script capital B equals open brace b superscript 1 comma dot dot dot comma b superscript capital K close brace
+  Formula alt=b superscript j equals j over capital K
+  Formula alt=b superscript j sub t end superscript
+  Formula alt=t
+  Formula alt=r sub t open paren b superscript k close paren equals open paren v minus b superscript k close paren blackboard 1 open bracket b superscript k is greater than or equal to m sub t close bracket
+  Formula alt=blackboard capital E open bracket r close bracket equals the sum from k equals 1 to capital K of p sub k open paren v minus b superscript k close paren
+  Formula alt=the sum from k equals 1 to capital K of b superscript k end superscript p sub k
+  Formula alt=the sum from k equals 0 to capital K of b superscript k end superscript q sub k
+  Formula alt=the sum from k equals 0 to capital K minus 1 of open paren b superscript k plus 1 end superscript minus b superscript k close paren
+  Formula alt=blackboard 1 open bracket b superscript k is less than m sub tau is less than or equal to b superscript k plus 1 end superscript close bracket
+  Formula alt=capital F open paren b superscript k plus 1 end superscript close paren minus capital F open paren b superscript k close paren
+  Formula alt=v minus b superscript k plus 1 end superscript
+  Formula alt=b superscript j sub star end superscript
+  Formula alt=the fraction b superscript k plus 1 end superscript minus b superscript k over 2 end fraction
+  Formula alt=1 minus b superscript k
+  Formula alt=b superscript j sub tau end superscript is less than or equal to 1
+  Formula alt=capital O open paren the square root of b superscript k end root close paren
+  Formula alt=0 is less than or equal to b superscript k is less than or equal to 1

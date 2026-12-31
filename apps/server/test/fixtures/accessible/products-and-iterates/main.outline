@@ -1,0 +1,28 @@
+H1: 1 A metric
+P: The metric is ds2 = −A(r) dt2 + B(r) dr2 + r2 dθ2, and the error is O(r−4). We find 3r4A2 + r(r(A + B) − 4A) =
+  Formula alt=d s squared equals minus capital A open paren r close paren d t squared plus capital B open paren r close paren d r squared plus r squared d theta squared
+  Formula alt=capital O open paren r to the minus 4 close paren
+  Formula alt=3 r to the power 4 end power capital A squared plus r open paren r open paren capital A plus capital B close paren minus 4 capital A close paren equals the fraction 2 capital A over r cubed end fraction.
+  Formula alt=script capital C open paren script capital C open paren 6 script capital C squared plus 4 script capital C plus 3 close paren plus 3 close paren
+  Formula alt=iota superscript 2 open paren x close paren equals iota open paren iota open paren x close paren close paren
+  Formula alt=sigma superscript 2 equals sigma composed with sigma
+  Formula alt=iota superscript 3 open paren x close paren
+H1: 2 Samples
+P: Here sj g ∼ Pg(·|sg, ag) and 1 m ∑︁ j∈[m] V(sj ∆), ∑︁ j∈[m] bjsj ∆, ∑︁ j∈[m] cjsj g, sj ∆. The samples are dra
+  Formula alt=s sub g superscript j is distributed as capital P sub g open paren dot vertical bar s sub g comma a sub g close paren
+  Formula alt=the fraction 1 over m end fraction the sum over j in open bracket m close bracket of capital V open paren s sub capital delta superscript j close paren
+  Formula alt=the sum over j in open bracket m close bracket of b sub j end sub s sub capital delta superscript j
+  Formula alt=the sum over j in open bracket m close bracket of c sub j end sub s sub g superscript j
+  Formula alt=s sub capital delta superscript j
+  Formula alt=capital P
+H1: 3 Degrees
+P: The distance is d(A) ≡ minx∈ker A\{0} |x|. Then d1(ˆ︃LP(A, b, C)) = d2(ˆ︃LP(A, b, C)), and d2(ˆ︃LP(A, b, C)) ≥
+  Formula alt=d open paren capital A close paren is identical to the min over x in ker capital A set minus open brace 0 close brace of vertical bar x vertical bar
+  Formula alt=d sub 1 open paren quantity capital L capital P end quantity hat open paren capital A comma b comma capital C close paren close paren equals d superscript 2 open paren quantity capital L capital P end quantity hat open paren capital A comma b comma capital C close paren close paren
+  Formula alt=d superscript 2 open paren quantity capital L capital P end quantity hat open paren capital A comma b comma capital C close paren close paren is greater than or equal to n
+  Formula alt=capital O open paren d squared close paren
+  Formula alt=capital O tilde open paren d squared close paren
+  Formula alt=d sub capital Z equals d comma d sub capital X equals d squared
+  Formula alt=rho sub 1 open paren x comma y close paren
+  Formula alt=rho open paren x comma y close paren
+  Formula alt=rho squared open paren x comma y close paren

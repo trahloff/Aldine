@@ -1,11 +1,13 @@
 H1: Wind over old mills
 P: Anna Miller ∗
   Reference
+    Span alt=mark star
 P: Institute of Mills, Oldtown
 P: Ben Stone
 P: Department of Wind, Hilltown
 Note: ∗ anna@example.org
   Lbl: ∗
+    Span alt=star
   P: anna@example.org
 P: We study wind over old mills.
 H2: CONTENTS

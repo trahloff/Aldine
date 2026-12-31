@@ -24,7 +24,7 @@ module.exports = {
   /** The article behind a word: "du produit". */
   joined: (word, noun) => { const [, article, rest] = /^(les?) (.*)$/s.exec(noun) || []; const other = { 'de le': 'du', 'de les': 'des', 'à le': 'au', 'à les': 'aux' }[`${word} ${article}`]; return other && `${other} ${rest}`; },
   /** What the web page and the links of the PDF say by themselves. */
-  page: { contents: 'Table des matières', skip: 'Aller au texte', notes: 'Notes', note: 'Note', back: 'Retour au texte', cited: (i, n) => `Retour à la citation ${i} sur ${n}`, formula: 'Formule', code: 'Code', table: 'Tableau', description: 'Description de l’image', untitled: 'Sans titre', field: 'Champ', linkTo: 'Lien vers', link: 'Lien', here: 'destination dans ce document' },
+  page: { contents: 'Table des matières', skip: 'Aller au texte', notes: 'Notes', note: 'Note', mark: 'Repère', back: 'Retour au texte', cited: (i, n) => `Retour à la citation ${i} sur ${n}`, formula: 'Formule', code: 'Code', table: 'Tableau', description: 'Description de l’image', untitled: 'Sans titre', field: 'Champ', linkTo: 'Lien vers', link: 'Lien', here: 'destination dans ce document' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'flèche', line: 'ligne', from: 'de', and: 'et', dashed: 'à tirets', dotted: 'pointillée', hooked: 'à crochet', 'two-headed': 'à deux pointes', tailed: 'à queue', double: 'double', 'two-way': 'à double sens', wavy: 'ondulée', 'maps-to': 'à talon' },
   /** What MathCAT has the name of another sign for, or none: tongue.js. */
@@ -129,6 +129,7 @@ is distributed as, or similar to,|suit la loi, ou semblable à,
 scales as|varie comme
 is up to constants at most|à une constante près au plus
 is up to constants at least|à une constante près au moins
+is up to constants equal to|à une constante près égal à
 is much less than|très petit devant
 is much greater than|très grand devant
 much less than|très petit devant
@@ -181,6 +182,12 @@ is finer than|plus fin que
 is coarser than|plus grossier que
 is finer than or equal to|plus fin ou égal à
 is coarser than or equal to|plus grossier ou égal à
+precedes, with a dot,|précède, avec un point,
+succeeds, with a dot,|succède à, avec un point,
+is covered by|est couvert par
+covers|couvre
+is strictly majorized by|est strictement majorisé par
+strictly majorizes|majorise strictement
 precedes|précède
 succeeds|succède à
 precedes or equals|précède ou égale
@@ -257,8 +264,8 @@ forces|force
 does not force|ne force pas
 proves|prouve
 does not prove|ne prouve pas
-models|est un modèle de
-does not model|n'est pas un modèle de
+models|satisfait
+does not model|ne satisfait pas
 asserts|affirme
 between|entre
 in|dans
@@ -285,6 +292,8 @@ square subset, not equal|sous-ensemble carré, non égal
 square superset, not equal|sur-ensemble carré, non égal
 union|union
 intersection|intersection
+the union of|la réunion de
+the intersection of|l'intersection de
 double intersection|double intersection
 double union|double union
 intersection with dot|intersection avec point
@@ -316,6 +325,7 @@ there exists a unique|il existe un unique
 there is no|il n'existe pas de
 therefore|donc
 because|parce que
+where|où
 such that|tel que
 given|sachant
 bottom|bottom
@@ -330,7 +340,14 @@ is strictly implied by|est strictement impliqué par
 linear implication|implication linéaire
 complement|complément
 to|vers
+does not converge weakly to|ne converge pas faiblement vers
+does not go to|ne va pas vers
+the number of|le nombre de
+is of the order of|est de l'ordre de
+goes to, as|va vers, quand
 goes to|va vers
+from above|par valeurs supérieures
+from below|par valeurs inférieures
 leads to|mène à
 maps to|a pour image
 maps from|est l'image de
@@ -351,7 +368,7 @@ up right arrow|flèche vers le haut à droite
 up left arrow|flèche vers le haut à gauche
 down right arrow|flèche vers le bas à droite
 down left arrow|flèche vers le bas à gauche
-double arrow|flèche double
+double arrow|flèche double vers la droite
 right double arrow|flèche double vers la droite
 double left arrow|flèche double vers la gauche
 double up arrow|flèche double vers le haut
@@ -469,6 +486,9 @@ tensor|tensoriel
 composed with|composé avec
 concatenated with|concaténé avec
 circle|cercle
+equals in distribution|égale en loi
+pushforward|mesure image
+caret|accent circonflexe
 circle sign|signe cercle
 circled dot|point cerclé
 circled plus|plus cerclé
@@ -547,6 +567,8 @@ triple dot|trois points au-dessus
 four dots|quatre points au-dessus
 ring|rond en chef
 arc|arc
+indent|retrait
+italic|italique
 underlined|souligné
 underscore|tiret bas
 with stroke|barré
@@ -584,7 +606,11 @@ imaginary unit|unité imaginaire
 imaginary i|i imaginaire
 the real part of|la partie réelle de
 the imaginary part of|la partie imaginaire de
-the sign of|le signe de
+the signum of|le signe de
+the Legendre symbol of|le symbole de Legendre de
+the Jacobi symbol of|le symbole de Jacobi de
+the Kronecker symbol of|le symbole de Kronecker de
+end symbol|fin symbole
 the transpose of|la transposée de
 to the power|puissance
 end power|fin puissance
@@ -597,6 +623,12 @@ end superscript|fin exposant
 left superscript|exposant gauche
 left sub|indice gauche
 sub|indice
+mark|repère
+envelope|enveloppe
+e-mail|courriel
+website|site web
+phone|téléphone
+open star|étoile ouverte
 end sub|fin indice
 quantity|quantité
 end quantity|fin quantité
@@ -664,6 +696,7 @@ columns|colonnes
 column|colonne
 end table|fin tableau
 blank|vide
+a value in|une valeur en
 cases|cas
 case|cas
 end cases|fin cas
@@ -936,8 +969,12 @@ its name in the source, no description by the author yet|son nom dans la source,
 see the description of|voir la description de
 the figure before it|la figure précédente
 part|partie
+drawing with arrows|dessin avec des flèches
 drawing with the labels|dessin avec les étiquettes
 drawing with the label|dessin avec l'étiquette
+with arrows|avec des flèches
+with the labels|avec les étiquettes
+with the label|avec l'étiquette
 drawing with title:|dessin avec titre :
 drawing with|dessin avec
 drawing without a description|dessin sans description
@@ -951,6 +988,7 @@ the label|l'étiquette
 the words|les mots
 the word|le mot
 different labels|étiquettes différentes
+many different labels|de nombreuses étiquettes différentes
 title:|titre :
 legend:|légende :
 x axis:|axe x :
@@ -1046,6 +1084,7 @@ all cyan|tout en cyan
 grey|gris
 all grey|tout en gris
 shaded|grisé
+all italic|tout en italique
 all shaded|tout grisé
 olive|vert olive
 all olive|tout en vert olive
@@ -1088,9 +1127,11 @@ all dark turquoise|tout en turquoise foncé
 dark yellow|jaune foncé
 all dark yellow|tout en jaune foncé
 all bold|tout en gras
+all numbers bold|tous les nombres en gras
+all numbers italic|tous les nombres en italique
 struck out|barré
 end struck out|fin du texte barré
-the same author|même auteur
+the same author or authors|même auteur ou mêmes auteurs
 reference|référence
 references|références
 badge:|badge :
@@ -1104,6 +1145,7 @@ labels above:|étiquettes en haut :
 labels above all:|étiquettes au-dessus de tout :
 above all:|au-dessus de tout :
 below all:|au-dessous de tout :
+between them:|entre eux :
 on the left:|à gauche :
 in the middle:|au milieu :
 on the right:|à droite :
@@ -1139,6 +1181,37 @@ loop from a label to itself|boucle d'une étiquette à elle-même
 the numbers are not told|les nombres ne sont pas donnés
 other numbers are not told|d'autres nombres ne sont pas donnés
 other words are not told|d'autres mots ne sont pas donnés
+the labels are not told|les étiquettes ne sont pas données
+not told:|non décrit :
+other labels|d'autres étiquettes
+lines and arrows|lignes et flèches
+other lines and arrows|d'autres lignes et flèches
+arrows and other lines|flèches et d'autres lignes
+other arrows and other lines|d'autres flèches et lignes
+other signs|d'autres signes
+other values|d'autres valeurs
+values and error bars|valeurs et barres d'erreur
+other values and error bars|d'autres valeurs et barres d'erreur
+error bars|barres d'erreur
+pictures|images
+what is plotted|ce qui est tracé
+how they belong together|ce qui va ensemble
+pictures are not told|les images ne sont pas décrites
+panel|panneau
+panels, not told apart|panneaux, non décrits séparément
+coloured areas|surfaces colorées
+coloured areas are not told|les surfaces colorées ne sont pas décrites
+how they belong together is not told|ce qui va ensemble n'est pas indiqué
+in all|en tout
+between the labels, not told one by one|entre les étiquettes, non décrites une par une
+the values are not told|les valeurs ne sont pas données
+other values are not told|d'autres valeurs ne sont pas données
+the values and error bars are not told|les valeurs et les barres d'erreur ne sont pas données
+other values and error bars are not told|d'autres valeurs et les barres d'erreur ne sont pas données
+error bars are not told|les barres d'erreur ne sont pas données
+what is plotted is not told|ce qui est tracé n'est pas décrit
+other labels are not told|d'autres étiquettes ne sont pas données
+among them|dont
 the lines are not told|les lignes ne sont pas décrites
 arrow is not told|flèche n'est pas décrite
 arrows are not told|flèches ne sont pas décrites

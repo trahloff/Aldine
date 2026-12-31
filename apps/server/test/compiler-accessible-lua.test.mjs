@@ -50,6 +50,20 @@ const meanings = (bytes) => {
   return pdf.pages().flatMap((page) => [...(pdf.get(pdf.get(page.dict.get('Resources'))?.get('Font')) || new Map()).values()])
     .map((f) => pdf.get(pdf.get(f).get('ToUnicode'))).filter((m) => m instanceof Stream).flatMap((m) => [...readToUnicode(pdf.data(m)).values()]);
 };
+// ---- every character stands in a mark, also a blank that is not seen ----
+const { operators } = require(path.join(access, 'content.js'));
+for (const [name, { pdf: bytes }] of Object.entries(made)) {
+  const pdf = new Pdf(bytes);
+  const outside = pdf.pages().flatMap((page) => {
+    const contents = pdf.get(page.dict.get('Contents'));
+    let depth = 0;
+    return (Array.isArray(contents) ? contents : [page.dict.get('Contents')]).flatMap((ref) => [...operators(pdf.data(pdf.get(ref)))].filter(({ op }) => {
+      if (op === 'BDC' || op === 'BMC') depth++; else if (op === 'EMC') depth--;
+      return depth === 0 && (op === 'Tj' || op === 'TJ');
+    }));
+  });
+  eq(outside.length, 0, `${name}: no text outside the marks`);
+}
 const isLigature = (t) => /[\ufb00-\ufb06]/.test(t);
 const withLigature = Object.keys(made).filter((engine) => meanings(read(engine, 'main.pdf')).some(isLigature));
 check(withLigature.length > 0, 'a paper here has such a character');

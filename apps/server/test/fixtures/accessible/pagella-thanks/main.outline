@@ -1,8 +1,10 @@
 H1: A meadow by the river
 P: Bea Moor∗
   Reference
+    Span alt=mark star
 P: November 14, 2023
 Note: ∗ Mill Lane, Oakham
   Lbl: ∗
+    Span alt=star
   P: Mill Lane, Oakham
 P: The meadow is wide.

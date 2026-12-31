@@ -3,7 +3,7 @@
  * that stand in it, each label whole, its axes by their names, and how many
  * numbers there are. Nothing is said of what it shows.
  */
-const { isText, leaf, textOf, wordsOf } = require('./elements.js');
+const { isText, isImage, leaf, textOf, wordsOf } = require('./elements.js');
 const { boxAround, maxOf, minOf } = require('./lists.js');
 const { kept } = require('./brackets.js');
 const { axesIn, scalesIn, nodesAbove, bare, worth } = require('./plots.js');
@@ -52,7 +52,7 @@ function nodeOf(p, builder) {
 }
 
 /** Environments that are part of a formula. */
-const IN_FORMULA = /^([bBpvV]?matrix|smallmatrix|cases)\*?$/;
+const IN_FORMULA = /^([bBpvV]?matrix|smallmatrix|cases|gathered|aligned|split)\*?$/;
 
 /**
  * The formula in a drawing that a piece belongs to, not one that is part of
@@ -76,16 +76,20 @@ function formulaOf(p, builder) {
 /** The cell of a table with more columns that a piece stands in, within a node; null elsewhere, as in the lines of a node set one below the other. */
 function cellOf(p, builder) {
   let cell = null;
+  let found = null;
+  let first = null;
   for (const n of nodesAbove(p, builder)) {
-    if (n.kind === 'V' && DRAWN.test(n.text)) break;
-    // the matrix of a formula
-    if (n.kind === 'M' && n.list) { cell = null; continue; }
+    if (n.kind === 'V' && DRAWN.test(n.text)) return found;
+    // the matrix of a formula, whose cells may be formulas too
+    if (n.kind === 'M' && n.list) { cell = null; found = null; continue; }
+    if (found) continue;
     if (n.kind === 'A' && !(n.columns ??= maxOf(n.seq.filter((r) => r.kind === 'R').map((r) => r.seq.filter((c) => c.kind === 'C').length)))) continue;
     if (n.kind === 'C') cell ??= n;
     if (n.kind === 'A' && cell && n.columns < 2) cell = null;
-    else if (n.kind === 'A' && cell) return cell;
+    else if (n.kind === 'A' && cell) { found = cell; first ??= cell; }
   }
-  return null;
+  // Xy-pic has no environment: there the formula is what the diagram stands in
+  return first;
 }
 
 /** The letters of a drawing as lists of pieces that stand together in a line; `paragraphOf`: paragraphsIn(). */
@@ -94,11 +98,11 @@ function labelled(pieces, builder, paragraphOf = null) {
   let last = null;
   // two formulas without a word between them are two labels, as at the marks of an axis
   const areApart = (a, b) => { const [one, other] = [formulaOf(a, builder), formulaOf(b, builder)]; return !!one && !!other && one !== other; };
-  // nor are two nodes of TikZ close to each other one, 256 MB and 4 GB below an axis: each is moved to its place by itself. The letters of a word set along a path are, though each is a node
+  // nor are two nodes of TikZ close to each other one, 256 MB and 4 GB below an axis: each is moved to its place by itself. The letters of a word set along a path are, though each is a node: they are typed in one line
   const texts = pieces.filter((p) => isText(p) && p.text && p.x !== undefined);
   const areNodes = (i) => {
     const [a, b] = [texts[i - 1].frame, texts[i].frame];
-    return !!a && !!b && a !== b && [0, 1, 2, 3].every((k) => a[k] === b[k]) && (texts[i - 2]?.frame === a || texts[i + 1]?.frame === b);
+    return !!a && !!b && a !== b && [0, 1, 2, 3].every((k) => a[k] === b[k]) && (texts[i - 2]?.frame === a || texts[i + 1]?.frame === b || texts[i - 1].line !== texts[i].line);
   };
   for (const [i, p] of texts.entries()) {
     const size = Math.max(p.size, last?.size || 0);
@@ -137,7 +141,7 @@ function wordsOfLabel(label, builder, said = new Set()) {
     if (before && parts.at(-1).formula === formula && !(isFar && !formula)) parts.at(-1).pieces.push(p);
     else parts.push({ formula, pieces: [p], isFar });
   }
-  const texts = parts.map(({ pieces }) => textOf(leaf(pieces)).trim());
+  const texts = parts.map(({ pieces, formula }) => (formula ? textOf(leaf(pieces)).trim() : withLow(pieces)));
   // ∼ typed by itself before 1.08 s, or between the ends of a range
   const similar = (i) => {
     if (!/^[∼~]$/.test(texts[i]) || !/^[\p{Sc}+−-]?[\d.]/u.test(texts[i + 1] || '')) return null;
@@ -146,9 +150,19 @@ function wordsOfLabel(label, builder, said = new Set()) {
   return joined(parts.flatMap(({ formula, isFar }, i) => {
     if (formula && said.has(formula)) return [];
     if (formula) said.add(formula);
-    const words = (formula && (similar(i) || builder.sayList(formula.list))) || texts[i];
+    // of a brace over an empty place its name alone is left
+    const words = (formula && (similar(i) || builder.sayList(formula.list)?.replace(/^(?:(?:top|bottom) brace )+with (.*) (?:above|below)$/, '$1'))) || texts[i];
     return words ? [...(isFar ? [','] : []), words] : [];
   }));
+}
+
+/** The words of a label with what \\textsubscript sets below its line: U sub a. */
+function withLow(pieces) {
+  const isLow = pieces.map((p, i) => { const base = pieces.slice(0, i).findLast((q) => q.size > 1.2 * p.size); return !!base && !p.space && base.stream === p.stream && base.py - p.py > 0.05 * base.size && base.py - p.py < 0.5 * base.size && Math.abs(p.py - (pieces[i - 1].size > 1.2 * p.size ? p.py : pieces[i - 1].py)) < 0.05 * base.size; });
+  if (!isLow.some(Boolean)) return textOf(leaf(pieces)).trim();
+  const runs = [];
+  pieces.forEach((p, i) => { if (i && isLow[i] === isLow[i - 1]) runs.at(-1).push(p); else runs.push([p]); });
+  return runs.map((run) => `${isLow[pieces.indexOf(run[0])] ? 'sub ' : ''}${textOf(leaf(run)).trim()}`).join(' ').replace(/ (?=[).,;:\]])/g, '');
 }
 
 /** Whether a line of a drawing is one formula and no more; words set in one, as in the cells of tikz-cd, go on in the next line. */
@@ -207,6 +221,12 @@ function kindOf(label, builder) {
   return (/\d/.test(text) || ((LONE[text] || /[∞∅]/.test(text)) && formulaOf(label.last, builder))) ? 'sign' : null;
 }
 
+/** Words in lines one below the other, as one: where a line ends is said once, in the list of labels. */
+const inOneLine = (words) => {
+  const [, rows] = /^(?:open brace )?a table of \d+ rows; (row 1: (?:(?!table|, ).)*); end table(?: close brace)?$/.exec(words) || [];
+  return rows ? rows.replace(/(?:^|; )row \d+: /g, ' ').trim() : words;
+};
+
 /** The labels of a drawing: { pieces: lines, last, top, left, …, box, words, kind }. */
 function labelsIn(pieces, builder) {
   const paragraphOf = paragraphsIn(pieces, builder);
@@ -215,7 +235,8 @@ function labelsIn(pieces, builder) {
   let strokes = 0;
   for (const p of pieces) { if (!isText(p) && p.box) strokes++; drawn.set(p, strokes); }
   const labels = [];
-  for (const line of labelled(pieces, builder, paragraphOf)) {
+  // what a brace is called by is a label, not the brace
+  for (const line of labelled(pieces.filter((p) => !/^[⏜-⏡]$/.test(p.text || '')), builder, paragraphOf)) {
     const [first, end] = [line[0], line.at(-1)];
     const above = labels.at(-1);
     const drop = above ? above.y - first.py : 0;
@@ -243,12 +264,13 @@ function labelsIn(pieces, builder) {
     }
   }
   // they stand in a list, where a comma at their end would be one too many
-  const sayOf = kept((x) => LONE[x.text] || (x.isDots && wayOfDots(x)) || wordsOfLines(x.pieces, builder).replace(/^[-−–](?=[\d.]+$)/, 'minus ').replace(/[,;]+$/, ''));
+  // an arrow behind words leads nowhere: v_b →
+  const sayOf = kept((x) => LONE[x.text] || (x.isDots && wayOfDots(x)) || wordsOfLines(x.pieces, builder).replace(/(?<=\S) to$/, (words) => (/→$/.test(x.text) ? ' right arrow' : words)).replace(/^[-−–](?=[\d.]+$)/, 'minus ').replace(/[,;]+$/, ''));
   for (const x of labels) {
     const own = x.pieces.flat();
     x.words = () => sayOf(x);
     // of two things below each other, a name and its number, the first is what it is called
-    x.name = () => (x.pieces.length > 1 && x.pieces.every((l) => isOneFormula(l, builder) || NUMBER.test(bare(l))) ? wordsOfLines(x.pieces.slice(0, 1), builder) || sayOf(x) : sayOf(x));
+    x.name = () => inOneLine(x.pieces.length > 1 && x.pieces.every((l) => isOneFormula(l, builder) || NUMBER.test(bare(l))) ? wordsOfLines(x.pieces.slice(0, 1), builder) || sayOf(x) : sayOf(x));
     x.text = bare(own);
     x.kind = kindOf(x, builder);
     x.isDots = x.kind === 'sign' && !!DOTS[x.text];
@@ -279,10 +301,15 @@ function framesOf(pieces, boxes) {
   const frames = [];
   for (const { path } of pieces.flatMap((p) => p.shapes || [])) {
     let points = [];
+    let isAslant = false;
     for (const { op, points: own = [] } of path || []) {
-      if (op === 'm' || op === 're') points = [];
+      if (op === 'm' || op === 're') { points = []; isAslant = false; }
+      const before = points.at(-1);
       points.push(...own);
-      if ((op === 're' || op === 'h') && points.length > 1) frames.push(boxAround(points.map(([x, y]) => [x, y, x, y])));
+      // the box around a triangle holds what stands beside it
+      const [from, to] = op === 'h' ? [before, points[0]] : [before, own[0]];
+      if ((op === 'l' || op === 'h') && from && to && Math.min(Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1])) > 1) isAslant = true;
+      if ((op === 're' || op === 'h') && points.length > 1 && !isAslant) frames.push(boxAround(points.map(([x, y]) => [x, y, x, y])));
     }
   }
   if (frames.length > MOST_FRAMES) return out;
@@ -380,9 +407,12 @@ function inPanels(units, strokes) {
   // the frame of a label of one line is no drawing
   const isFrame = (s) => units.some((u) => u.box[3] - u.box[1] < 1.2 * u.size && [0, 1].every((k) => u.box[k] >= s[k] - 1 && u.box[k + 2] <= s[k + 2] + 1 && u.box[k] - s[k] < 1.5 * u.size && s[k + 2] - u.box[k + 2] < 1.5 * u.size));
   // rows of small drawings are read as rows
-  const rows = blanksIn(inner, 1, (from, to) => holds(1, from, to, 1) && strokes.some((s) => s[1] >= from && s[3] <= to && s[3] - s[1] > 8 && s[2] - s[0] > 8 && !isFrame(s)));
+  const hasName = (from, to) => units.some((u) => u.box[3] > from - 1.5 * u.size && u.box[1] < to + 1.5 * u.size);
+  const isDrawing = (from, to) => strokes.some((s) => s[1] >= from && s[3] <= to && s[3] - s[1] > 8 && s[2] - s[0] > 8 && !isFrame(s));
+  const rows = blanksIn(inner, 1, (from, to) => hasName(from, to) && isDrawing(from, to));
   // a row without a label would be missing in their number
-  const isEach = blanksIn(inner, 1, () => true).length === rows.length;
+  // and one whose only name hangs below it may be the last part of the one above
+  const isEach = blanksIn(inner, 1, () => true).length === rows.length && blanksIn(inner, 1, (from, to) => holds(1, from, to, 1) && isDrawing(from, to)).length === rows.length;
   // a drawing and its legend are no two drawings, nor is one beside two that an arrow joins
   const areAlike = (cuts, i) => {
     const at = [minOf(inner.map((b) => b[i])), ...cuts, maxOf(inner.map((b) => b[i + 2]))];
@@ -414,7 +444,10 @@ function inPanels(units, strokes) {
     const isAxis = own.some((o) => o[2] - o[0] < 6 && [s[0], s[2]].some((x) => Math.abs(x - (o[0] + o[2]) / 2) < 4) && s[1] > o[1] - 4 && s[3] < o[3] + 4);
     return !isAxis && s[3] - s[1] < 6 && s[2] - s[0] > 12 && own.length > 0 && (s[0] < minOf(own.map((o) => o[0])) - 8 || s[2] > maxOf(own.map((o) => o[2])) + 8);
   };
-  const isJoined = cuts.slice(1).some((to, n) => holds(0, cuts[n], to, 1) && !isPanel(cuts[n], to)) || strokes.some(isLoose);
+  const isBetween = cuts.slice(1).map((to, n) => !isPanel(cuts[n], to));
+  // the arrow from one to the other has a place of its own, and its words with it
+  const isClear = isBetween.length === 3 && isBetween.join() === 'false,true,false' && ends.length === 1 && !strokes.some((s) => isLoose(s) && !(s[0] >= cuts[1] - 1 && s[2] <= cuts[2] + 1));
+  const isJoined = cuts.slice(1).some((to, n) => holds(0, cuts[n], to, 1) && isBetween[n]) || strokes.some(isLoose);
   if (!ends.length) return whole(inRows(units));
   const panels = [...ends, Infinity].map(() => []);
   const across = [];
@@ -441,10 +474,13 @@ function inPanels(units, strokes) {
     const n = at(middle);
     const width = sides[n + 1] - sides[n];
     const isOverOne = Math.abs(middle - (sides[n] + sides[n + 1]) / 2) < 0.15 * width && u.box[2] - u.box[0] < 1.3 * width;
-    if (at(u.box[0]) === at(u.box[2]) || isOverOne) panels[n].push(u); else across.push(u);
+    // nor is the heading of one part, beside that of another: (b) may begin before what it names
+    const peers = units.filter((v) => v !== u && Math.abs(v.top - u.top) < 0.5 * u.size && at(v.box[0]) === at(v.box[2])).map((v) => at(v.box[0]));
+    const mine = !peers.length ? null : !peers.includes(n) ? n : !peers.includes(at(u.box[2])) ? at(u.box[2]) : null;
+    if (at(u.box[0]) === at(u.box[2]) || isOverOne) panels[n].push(u); else if (mine !== null) panels[mine].push(u); else across.push(u);
   }
   const inPart = (list, part) => inRows(list).map((u) => Object.assign(u, { part }));
-  return { list: [...inPart(across.filter((u) => u.box[1] > high && !(isLegend && last.includes(u))), -1), ...panels.flatMap((own, n) => [...inPart(between.get(n) || [], n), ...inPart(own, n)]), ...inPart(across.filter((u) => u.box[1] <= high || (isLegend && last.includes(u))), Infinity)], way: 'beside', count: areAlike(ends, 0) && !isJoined && !panels.some(isMarkedTwice) ? panels.length : 1 };
+  return { list: [...inPart(across.filter((u) => u.box[1] > high && !(isLegend && last.includes(u))), -1), ...panels.flatMap((own, n) => [...inPart(between.get(n) || [], n - 0.5), ...inPart(own, n)]), ...inPart(across.filter((u) => u.box[1] <= high || (isLegend && last.includes(u))), Infinity)], way: 'beside', count: (isClear ? Math.max(cuts[1] - left, right - cuts[2]) < 1.7 * Math.min(cuts[1] - left, right - cuts[2]) : areAlike(ends, 0) && !isJoined) && !panels.some(isMarkedTwice) ? panels.length : 1 };
 }
 
 /** Whether (a) and (b) both stand among these. */
@@ -472,12 +508,9 @@ function sayLabels(told, { way, count }) {
   const parts = Map.groupBy(told, (x) => x.part);
   const inner = [...Array(count || 0).keys()];
   if (count > 1 && count <= MOST_PARTS && inner.every((n) => parts.has(n)) && list.length > count) {
-    const nameOf = (n) => (n < 0 ? 'above all' : n === Infinity ? 'below all' : placeOfPart(n, way, count));
-    return `labels ${PLACES[way][count] ? '' : `in ${count} ${way === 'below' ? 'rows' : 'columns'}; `}${[-1, ...inner, Infinity].filter((n) => parts.has(n)).map((n) => `${nameOf(n)}: ${onceEach(parts.get(n)).join(', ')}`).join('; ')}`;
+    const nameOf = (n) => (n === -1 ? 'above all' : n === 0.5 ? 'between them' : n === Infinity ? 'below all' : placeOfPart(n, way, count));
+    return `labels ${PLACES[way][count] ? '' : `in ${count} ${way === 'below' ? 'rows' : 'columns'}; `}${[-1, 0, 0.5, ...inner.slice(1), Infinity].filter((n) => parts.has(n)).map((n) => `${nameOf(n)}: ${onceEach(parts.get(n)).join(', ')}`).join('; ')}`;
   }
-  // "Flour, fine" is one of them
-  const isMany = list.some((words) => words.includes(', '));
-  if (isMany && list.length > 1) return `${list.length} labels: ${list.join(', ')}`;
   return `the label${list.length > 1 ? 's' : ''} ${list.join(', ')}`;
 }
 
@@ -499,13 +532,16 @@ const isEven = (line) => { if (line.slice(1).every((x, n) => isTenfold(worth(x) 
 
 /** Numbers that rise or fall in a line, from which to which and in what direction. */
 function sayScales(scales) {
-  const lines = scales.map((s) => {
+  // rows of numbers from the top
+  const across = scales.filter((s) => s.isAcross).sort((a, b) => b[0].box[1] - a[0].box[1]);
+  const lines = [...across, ...scales.filter((s) => !s.isAcross)].map((s) => {
     const isDown = !s.isAcross && s.way < 0;
     const [first, end] = isDown ? [s.at(-1), s[0]] : [s[0], s.at(-1)];
     const all = isDown ? [...s].reverse() : [...s];
     // 5, 6, 7 are those from 5 to 7; what leaves some out, as 1, 5, 6, 7, is told one by one
     const isWhole = all.every((x, n) => !n || Math.abs(Math.abs(worth(x) - worth(all[n - 1])) - 1) < 1e-9 || (/10[-−–]?\d+$/.test(x.text) && isTenfold(worth(x) / worth(all[n - 1])))) || all.length > MOST_IN_LINE;
-    return `numbers ${isWhole ? `${first.words()} to ${end.words()}` : all.map((x) => x.words()).join(', ')} ${s.isAcross ? 'from left to right' : isDown ? 'from top to bottom' : 'from bottom to top'}`;
+    const [before, behind] = [s.before, s.behind].map((x) => (x ? x.words() : ''));
+    return `numbers ${before ? `${before}, ` : ''}${isWhole ? `${first.words()} to ${end.words()}` : all.map((x) => x.words()).join(', ')}${behind ? `, ${behind}` : ''} ${s.isAcross ? 'from left to right' : isDown ? 'from top to bottom' : 'from bottom to top'}`;
   });
   const times = new Map();
   for (const l of lines) times.set(l, (times.get(l) || 0) + 1);
@@ -517,7 +553,9 @@ const MOST_SCALES = 4;
 const counted = (n, what) => `${n} ${what}${n > 1 ? 's' : ''}`;
 
 /** Whether lines are drawn that go from one place to another, and not only round something or as the bar of a fraction in a label, which may be a little wider than it. */
-function hasLines(pieces, labels) {
+function hasLines(pieces, labels, fonts) {
+  // those of LaTeX's picture that go aslant are characters
+  if (pieces.some((p) => isText(p) && /^linew?\d/.test(fonts[p.font] || ''))) return true;
   const isIn = ([x, y], [x0, y0, x1, y1]) => x > x0 - 12 && x < x1 + 12 && y > y0 && y < y1;
   return pieces.some((p) => p.shapes?.some(({ op, path }) => {
     if (!/^[sS]$/.test(op) || !path?.length || path.some((x) => x.op === 'h' || x.op === 're')) return false;
@@ -545,6 +583,16 @@ function isTipOn(points, box, [a, b]) {
   return to - from > 1 && other > 1.5 && one < 0.4 * other;
 }
 
+/** The fonts Xy-pic takes its tips from. */
+const XY_TIP = /^xy(?:[ab]tip|(?:cm|eu|lu)[ab]t)/i;
+
+/** Whether a drawing is a file that Matplotlib wrote, without an arrow: its triangles are the marks of a curve. */
+function isOfMarks(labels, builder) {
+  const file = builder.event(labels[0].last.moment)?.file;
+  if (!/\.pgf$/.test(builder.source.files[file] || '')) return false;
+  return !builder.source.lines(file).some((line) => /arrow/i.test(line.replace(/%.*/, '')));
+}
+
 /** The places of the tips of arrows: small areas that are no circles or boxes, or small open strokes, each at the end of a line or upon it. */
 function tipsOn(pieces, builder) {
   const lines = [];
@@ -553,7 +601,7 @@ function tipsOn(pieces, builder) {
   const out = [];
   for (const p of pieces) {
     // Xy-pic has its tips in a font
-    if (isText(p) && /^xy[a-z]*tip/i.test(builder.record.fonts[p.font] || '')) out.push([p.px, p.py, p.px, p.py]);
+    if (isText(p) && XY_TIP.test(builder.record.fonts[p.font] || '')) out.push([p.px, p.py, p.px, p.py]);
     for (const { op, path, width = 1 } of p.shapes || []) {
       if (!path?.length) continue;
       const points = path.flatMap((x) => x.points || []);
@@ -588,14 +636,14 @@ function tipsOn(pieces, builder) {
  * stand on the page if they are few, with the numbers that are no axis's
  * scale; else how many there are. '' for a drawing without words.
  */
-function wordsOfDrawing(pieces, builder) {
+function wordsOfDrawing(pieces, builder, isPicture = false) {
   const labels = labelsIn(pieces, builder);
   const scales = scalesIn(labels);
   const own = [...axesIn(labels, scales, builder), ...treesIn(labels, builder)];
   const tips = tipsOn(pieces, builder);
   const links = own.length ? [] : linksIn(labels, builder, tips);
   // a drawing whose source is not known, as that of a macro
-  if (!own.length && !links.length && labels.length && hasLines(pieces, labels)) links.push(tips.length ? 'the lines and arrows are not told' : 'the lines are not told');
+  if (!own.length && !links.length && labels.length && hasLines(pieces, labels, builder.record.fonts)) links.push(tips.length && !labels.isWithoutHeads && !isOfMarks(labels, builder) ? 'the lines and arrows are not told' : 'the lines are not told');
   const named = labels.filter((x) => x.kind && !x.role);
   const free = named.some((x) => !x.isDots) ? named : [];
   // by their letters: a large drawing has thousands, and nobody hears them
@@ -615,23 +663,87 @@ function wordsOfDrawing(pieces, builder) {
   const hasFewLines = !grid && inLines.length <= MOST_SCALES;
   const scaled = hasFewLines ? inLines.filter((s) => !isOfMany(s)) : [];
   const inLine = new Set(scaled.flat());
+  // a row of numbers that goes on at one end or both
+  for (const s of scaled.filter((x) => x.isAcross)) {
+    for (const x of free.filter((d) => d.isDots && !inLine.has(d) && d.pieces.length === 1 && Math.abs(d.box[1] - s[0].box[1]) < 0.6 * d.size)) {
+      const [isBefore, isBehind] = [x.box[2] < s[0].box[0] && x.box[0] > s[0].box[0] - 8 * x.size && !s.before, x.box[0] > s.at(-1).box[2] && x.box[2] < s.at(-1).box[2] + 8 * x.size && !s.behind];
+      if (!isBefore && !isBehind) continue;
+      s[isBefore ? 'before' : 'behind'] = x;
+      inLine.add(x);
+    }
+  }
   // the same few again and again, as the heights of a staircase, are no names
   const areFew = numbers.length < 7 || different(numbers) > 0.6 * numbers.length;
   const areLabels = areFew && !grid && (hasFewLines || !inLines.length) && !numbers.some((x) => x.isValue) && (words > 0 || different(numbers) === numbers.length);
-  const told = [...(areLabels ? [free.filter((x) => !inLine.has(x))] : []), free.filter((x) => x.kind !== 'number'), free.filter((x) => x.kind === 'words')].find(areFewLabels) || [];
+  const told = [...(areLabels ? [free.filter((x) => !inLine.has(x))] : []), free.filter((x) => x.kind !== 'number' && !inLine.has(x)), free.filter((x) => x.kind === 'words')].find(areFewLabels) || [];
   const list = sayLabels(told, labels);
-  const rest = grid ? 0 : free.filter((x) => !told.includes(x) && !x.isDots && !inLine.has(x) && (list || x.kind !== 'words')).length;
+  const left = grid ? [] : free.filter((x) => !told.includes(x) && !x.isDots && !inLine.has(x) && (list || x.kind !== 'words'));
+  // a plus sign in a circle, or ≥ 1 at an arrow, is no number
+  const rest = left.filter((x) => x.kind !== 'sign').length;
   // those of all parts are not of the last one
   const isApart = /^labels (?:on|in|above)/.test(list);
-  const parts = [list || (words ? `${words} different labels` : ''), rest && !scaled.length ? counted(rest, 'number') : ''].filter(Boolean).join(isApart ? '; ' : ' and ');
+  // of many labels those that no line names, as the notes beside a chart
+  // where lines are told from one to the other, these name them; the name of an axis is none of these labels
+  const namesLabels = (l) => / (?:from|through) /.test(` ${l}`) && !/ at its end$| a label to itself$| not told$/.test(l);
+  const unnamed = !list && words && links.some(namesLabels) ? free.filter((x) => (x.kind === 'words' || x.isDots) && !x.isNamed) : [];
+  const areTold = unnamed.length > 0 && areFewLabels(unnamed);
+  const parts = [list || (words ? `many different labels${areTold ? `, among them: ${onceEach(unnamed).join(', ')}` : ''}` : ''), rest && !scaled.length ? counted(rest, 'number') : ''].filter(Boolean).join(isApart ? '; ' : ' and ');
   // @ and → by themselves in a list that sounds complete
-  const hasSigns = list && labels.some((x) => !x.kind && !x.role && /[^\s\p{P}⏜-⏡○●◦∘•·∙]|@|&|%|#/u.test(x.text));
+  const hasSigns = left.length > rest || (list && labels.some((x) => !x.kind && !x.role && /[^\s\p{P}⏜-⏡○●◦∘•·∙]|@|&|%|#/u.test(x.text)));
   const said = [...own, parts, grid, ...sayScales(scaled), rest && scaled.length ? counted(rest, 'other number') : ''].filter(Boolean);
   // "drawing with the lines are not told" is no sentence
-  return said.length || links.some((l) => !/ not told$/.test(l)) ? [...said, ...links, hasSigns ? 'other signs are not told' : ''].filter(Boolean).join('; ') : '';
+  if (!list && words && !links.some(namesLabels)) links.unshift('the labels are not told');
+  else if (unnamed.length && !areTold) links.push('other labels are not told');
+  if (!said.length && !own.length && pieces.some((p) => isText(p) && XY_TIP.test(builder.record.fonts[p.font] || ''))) return 'arrows';
+  // / over an arrow strikes it, and ? is a question about it
+  const hasStroke = labels.some((x) => /^[/?∕]$/.test(x.text));
+  // of a picture with words on it that is said already
+  const pictures = !isPicture && pieces.some((p) => isImage(p) && p.box && Math.min(p.box[2] - p.box[0], p.box[3] - p.box[1]) > PICTURE);
+  const missing = [hasSigns || hasStroke ? 'other signs are not told' : '', hasBands(pieces) ? 'coloured areas are not told' : '', pictures ? 'pictures are not told' : '', list || areTold ? sayDoubt(list ? told : unnamed, labels) : ''];
+  return said.length || links.some((l) => !/ not told$/.test(l)) ? gathered([...said, ...links, ...missing].filter(Boolean).join('; ')) : '';
+}
+
+/** A picture put into a drawing that is smaller than this, in points, is a sign in it. */
+const PICTURE = 12;
+/** So many labels that no line names, in more than one row and column, are heard as if those said together belonged together. */
+const MOST_UNTIED = 3;
+/** The same where they are letters at points and areas, as in a sketch of geometry: nobody expects a few of these in groups. */
+const MOST_LETTERS = 6;
+
+/** Whether areas with bent sides lead from one thing to another, as the bands between the bars of a flow chart: no blot, no circle and no box with round corners. */
+function hasBands(pieces) {
+  const isBand = ({ path, op }) => {
+    if (!path?.length || !/^[fFbB]/.test(op) || path.length > 12) return false;
+    const ends = path.flatMap((o) => (o.points?.length ? [o.points.at(-1)] : []));
+    const [width, height] = [0, 1].map((i) => maxOf(ends.map((q) => q[i])) - minOf(ends.map((q) => q[i])));
+    let from = null;
+    let bends = 0;
+    for (const o of path) { const to = o.points?.at(-1); if (o.op === 'c' && from && Math.abs(to[0] - from[0]) > 0.8 * width) bends++; if (to) from = to; }
+    return bends === 2 && width > BAND && height > 2 && path.some((o) => o.op === 'l');
+  };
+  return pieces.some((p) => p.shapes?.some(isBand));
+}
+/** How long such an area is at least, in points. */
+const BAND = 15;
+
+/** That it is not told how the labels belong together, where only the page shows it. */
+function sayDoubt(told, labels) {
+  const isAlong = (list, i) => { const at = list.map((x) => (x.box[i] + x.box[i + 2]) / 2); const from = list.map((x) => x.box[i]); return [at, from].some((v) => maxOf(v) - minOf(v) < 1.2 * list[0].size); };
+  const untied = [...Map.groupBy(told.filter((x) => !x.isNamed && !x.isDots && !x.role), (x) => (labels.count > 1 ? x.part : 0)).values()];
+  const isLetter = (x) => /^[\p{L}\p{M}\p{N}'′*∗()]{1,6}$/u.test(x.text) && !/\p{L}{4}/u.test(x.text);
+  const mostOf = (list) => (list.filter((x) => !isLetter(x)).length < 2 ? MOST_LETTERS : MOST_UNTIED);
+  return untied.some((list) => list.length > mostOf(list) && !isAlong(list, 0) && !isAlong(list, 1)) ? 'how they belong together is not told' : '';
+}
+
+const LEFT_OUT = /^(?:the )?((?:other )?(?:labels|lines|lines and arrows|arrows|arrows and other lines|signs|values|values and error bars)|error bars|pictures|coloured areas|what is plotted|how they belong together) (?:is|are) not told$/;
+/** All that is left out in one sentence at the end, where it would be several. */
+function gathered(words) {
+  const parts = words.split('; ');
+  const missing = [...new Set(parts.filter((p) => LEFT_OUT.test(p)))];
+  return [...parts.filter((p) => !LEFT_OUT.test(p)), missing.length > 1 ? `not told: ${missing.map((p) => LEFT_OUT.exec(p)[1]).join(', ')}` : missing[0] || ''].filter(Boolean).join('; ');
 }
 
 /** The words in a picture, those that stand apart each on its own. By where TeX set them, which a turned box does not change. */
 const wordsApart = (pieces, builder) => labelled(pieces, builder).map((label) => LONE[bare(label)] || wordsOfLabel(label, builder)).filter(isTold);
 
-module.exports = { wordsOfDrawing, wordsApart };
+module.exports = { wordsOfDrawing, wordsApart, labelled };

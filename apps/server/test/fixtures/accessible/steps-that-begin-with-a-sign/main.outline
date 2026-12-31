@@ -20,13 +20,14 @@ Sect
             LBody
               P: g̃i ← IG(x) {Same b}
                 Formula alt=g tilde sub i left arrow IG open paren x close paren
+                Span lang=en-US alt=comment:
                 Formula alt=b
           LI
             Lbl: 4:
             LBody
               P: gi ← gi/2; g̃i ← g̃i/2
-                Formula alt=g sub i left arrow g sub i over 2
-                Formula alt=g tilde sub i left arrow g tilde sub i over 2
+                Formula alt=g sub i left arrow g sub i end sub over 2
+                Formula alt=g tilde sub i left arrow g tilde sub i end sub over 2
           LI
             Lbl: 5:
             LBody

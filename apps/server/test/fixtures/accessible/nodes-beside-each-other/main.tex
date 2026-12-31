@@ -1,0 +1,25 @@
+\documentclass{article}
+% made up: two nodes close to each other are two labels; a word goes on behind its hyphen at the end of a line
+\pdfinfoomitdate=1 \pdftrailerid{}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{tikz}
+\date{}
+\begin{document}
+\title{Pierres}\author{Une jardinière}\maketitle
+\section{Pierres}
+Le mur tient sur le sable, comme le montre la figure \ref{f}.
+
+\noindent\parbox{2.1cm}{\raggedright La pierre par auto-échauffement tient.}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node[draw,circle] (S) at (0,0) {$1_{a}$-4-3};
+\node[draw,circle] (M) at (3,0) {M};
+\draw[->] (S) to[bend left] node[midway,above] {1,2,\textbf{3}(2)} (M);
+\draw[->] (S) to[bend right] node[midway,below] {1,1} (M);
+\node at (0.62,0.32) {\scriptsize a};
+\node at (0.81,0.42) {\scriptsize b};
+\end{tikzpicture}
+\caption{Le mur}\label{f}\end{figure}
+\end{document}

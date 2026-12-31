@@ -82,27 +82,27 @@ Sect
       TH: Weight
     TR
       TD: 
-      TD: Oats
+      TH: Oats
       TD: 1
     TR
       TH: North
-      TD: Hay
+      TH: Hay
       TD: 2
     TR
       TD: 
-      TD: Rye
+      TH: Rye
       TD: 3
     TR
       TD: 
-      TD: Hay
+      TH: Hay
       TD: 4
     TR
       TH: South
-      TD: Rye
+      TH: Rye
       TD: 5
     TR
       TD: 
-      TD: Oats
+      TH: Oats
       TD: 6
 Sect
   Caption: Table 5: middle, gaps
@@ -231,6 +231,7 @@ Sect
       TH: Oats
       TD: 6
 Sect
+  Caption: Table 10: How the bales are weighed.
   Table
     TR
       TH: Case
@@ -283,4 +284,3 @@ Sect
       TD: 
       TD: and spread s2 hi
         Formula alt=s sub hi end sub squared
-  Caption: Table 10: How the bales are weighed.

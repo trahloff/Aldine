@@ -1,6 +1,7 @@
 P: Graphical Abstract
 P: Loud Birds in Towns ⋆
   Reference
+    Span alt=mark open star
 P: Ada Example, Bob Sample
 Figure alt=Figure: no description by the author yet
 P: Highlights
@@ -18,14 +19,17 @@ L
 H1: Loud Birds in Towns
 P: Ada Example a,1,∗, Bob Sample b
   Reference
+    Span alt=mark a, 1, star
   Reference
 P: a House of Birds, Kiel, Germany
 P: b Wood of Birds, Bonn, Germany
 Note: ⋆ Funded by nobody.
   Lbl: ⋆
+    Span alt=open star
   P: Funded by nobody.
 Note: ∗ Corresponding author
   Lbl: ∗
+    Span alt=star
   P: Corresponding author
 Note: Email address: ada@example.org (Ada Example)
   P: Email address: ada@example.org (Ada Example)

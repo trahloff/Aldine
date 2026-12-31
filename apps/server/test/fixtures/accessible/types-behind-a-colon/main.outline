@@ -1,0 +1,17 @@
+H1: Types of boats
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Types
+P: There is ∃x:A. P(x) and ∀x:A. P(x), and ∀n : N, n + 0 = n. In this paper ∃p : x = y. Q(p) and ∀j ∈ J : bj > 0 
+  Formula alt=there exists x colon capital A period capital P open paren x close paren
+  Formula alt=for all x colon capital A period capital P open paren x close paren
+  Formula alt=for all n colon blackboard capital N comma n plus 0 equals n
+  Formula alt=there exists p colon x equals y period capital Q open paren p close paren
+  Formula alt=for all j in capital J, b sub j is greater than 0
+  Formula alt=there exists m in capital S such that m is greater than 1
+H2: 2 Sets
+P: {0, 1} if i = 0 {2} otherwise vi ∈ {︄
+  Formula alt=v sub i in 2 cases; case 1: open brace 0 comma 1 close brace, if i equals 0; case 2: open brace 2 close brace, otherwise; end cases
+H2: 3 Rows
+P: x1 x2 ... xT (1) X = ⎡ ⎢ ⎢ ⎢ ⎣ ⎤ ⎥ ⎥ ⎥ ⎦ ,
+  Formula alt=capital X equals open bracket a table of 4 rows; row 1: bold x sub 1; row 2: bold x sub 2; row 3: vertical dots; row 4: bold x sub capital T; end table close bracket, equation (1)

@@ -1,0 +1,46 @@
+H1: Detección automática de piedras secas en los muros antiguos del norte con modelos de cálculo y jardines Médico
+  Span lang=en-US: Automatic Detection of Dry Stones in the Old Walls of the North with Models of the Garden
+P: Una jardinera *
+  Reference
+    Span alt=marca estrella
+P: Un guarda ** ***
+  Reference
+    Span alt=marca estrella estrella
+  Reference
+    Span alt=marca estrella estrella estrella
+Note: * Corresponding author.
+  Lbl: *
+    Span alt=estrella
+  P lang=en-US: Corresponding author.
+Note: ** These authors contributed equally.
+  Lbl: **
+    Span alt=estrella estrella
+  P lang=en-US: These authors contributed equally.
+Note: *** correo electrónico ana@garden.example
+  Lbl: ***
+    Span alt=estrella estrella estrella
+  P: correo electrónico ana@garden.example
+    Link: ana@garden.example
+H2: Resumen
+P: En este trabajo presentamos un método para la detección de las piedras secas en los muros del norte, y los res
+H2 lang=en-US: Abstract
+P lang=en-US: In this work we present a method for the detection of dry stones in the walls of the north, and the results sh
+H2: 1. Piedras
+P: El programa del listado 1 cuenta las piedras del muro.
+  Link: 1
+Sect
+  Caption: Listing 1: Programa que cuenta las piedras.
+  P: for i in stones:
+    Code: for i in stones:
+  P: print(i)
+    Code indent=2: print(i)
+      Span alt=sangría 1, print(i)
+P: El segundo programa ayuda a quien lee el primero.
+Sect
+  Caption: Listing 2: Ejemplo de ayudas que se proponen para el programa que se muestra en el listado 1
+    Link: 1
+  P: print("count")
+    Code: print("count")
+  P: print("again")
+    Code: print("again")
+P: Fin.

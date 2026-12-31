@@ -20,7 +20,7 @@ Sect
         Formula alt=the rule capital gamma proves capital A gives capital gamma comma capital B proves capital A end rule, Weak
   Caption: Figure 2: In a table.
 Sect
-  Figure alt=Figure 3: drawing with 2 labels: the rule capital gamma proves capital A gives capital gamma proves capital A or capital B end rule, the rule capital A, capital B gives capital C end rule; no description by the author yet
+  Figure alt=Figure 3: drawing with the labels the rule capital gamma proves capital A gives capital gamma proves capital A or capital B end rule, the rule capital A, capital B gives capital C end rule; no description by the author yet
   Caption: Figure 3: In a drawing.
 Sect
   P: e1 ⇓ v1 e2 ⇓ v2 e1 + e2 ⇓ v hay is dry hay is sold (Sell)

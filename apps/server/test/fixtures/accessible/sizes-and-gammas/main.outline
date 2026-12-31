@@ -1,0 +1,36 @@
+H1: 1 Sizes
+P: Let θ ∈ Rn and b ∈ Rn be given, and k(v, u) = ∫︁ Rn π(u | w) dw with a matrix in Rn×r. The factor U is in Rn,r
+  Formula alt=theta in blackboard capital R to the n
+  Formula alt=b in blackboard capital R to the n
+  Formula alt=k open paren v comma u close paren equals the integral over blackboard capital R to the n of pi open paren u vertical bar w close paren d w
+  Formula alt=blackboard capital R to the power n times r end power
+  Formula alt=capital U
+  Formula alt=blackboard capital R superscript n comma r end superscript
+  Formula alt=x in blackboard capital R to the n
+  Formula alt=y in blackboard capital R to the m
+  Formula alt=blackboard capital R to the n comma blackboard capital R to the m
+  Formula alt=blackboard capital R superscript n sub h superscript open paren l close paren end superscript
+H1: 2 Signs
+P: Here IL + σ−IQ, σ−I, σ+IQ, a− + b, σ−, σ2 −x, q+q−, H−H+, σ−(x), σ− = 1. Then γ4 = iγ0, γ4, γ0, γµ, {γµ, γν}, 
+  Formula alt=capital I sub capital L plus sigma sub minus end sub capital I sub capital Q
+  Formula alt=sigma sub minus end sub capital I
+  Formula alt=sigma sub plus end sub capital I sub capital Q
+  Formula alt=a sub minus end sub plus b
+  Formula alt=sigma sub minus
+  Formula alt=sigma sub minus squared x
+  Formula alt=q sub plus q sub minus
+  Formula alt=capital H sub minus capital H sub plus
+  Formula alt=sigma sub minus open paren x close paren
+  Formula alt=sigma sub minus equals 1
+  Formula alt=gamma superscript 4 equals i gamma superscript 0
+  Formula alt=gamma superscript 4
+  Formula alt=gamma superscript 0
+  Formula alt=gamma superscript mu
+  Formula alt=open brace gamma superscript mu comma gamma superscript nu close brace
+  Formula alt=gamma superscript 5
+  Formula alt=inverse tangent open paren r close paren
+  Formula alt=sine to the minus 1 open paren r close paren
+  Formula alt=inverse tangent x
+  Formula alt=cosine to the minus 1 open paren x close paren
+  Formula alt=inverse tangent open paren y over x close paren
+  Formula alt=inverse hyperbolic tangent open paren x close paren

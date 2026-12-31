@@ -1,0 +1,46 @@
+H1: 1 Bounds
+P: Table 1 has the bounds. The numbers highlighted in red are exact, the others are lower bounds.
+Sect
+  Caption: Table 1: Bounds for sacks.
+  Table
+    TR
+      TH: Mills
+      TH: 1
+      TH: 2
+      TH: 3
+      TH: 4
+    TR
+      TH: Lower bound
+      TD: 6
+        Span alt=red 6
+      TD: 9
+        Span alt=red 9
+      TD: 14
+      TD: 20
+    TR
+      TH: Upper bound
+      TD: 6
+        Span alt=red 6
+      TD: 9
+        Span alt=red 9
+      TD: 17
+      TD: 28
+P: The next table stands in the text. The entries in blue are new.
+Table
+  TR
+    TH: Mills
+    TH: 1
+    TH: 2
+    TH: 3
+  TR
+    TH: Sacks
+    TD: 4
+    TD: 8
+      Span alt=blue 8
+    TD: 13
+  TR
+    TH: Carts
+    TD: 2
+      Span alt=blue 2
+    TD: 3
+    TD: 5

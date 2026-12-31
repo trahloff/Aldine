@@ -3,16 +3,21 @@ P: 1 def dry(load):
   Code: 1 def dry(load):
 P: 2 if load > 3:
   Code indent=4: 2 if load > 3:
+    Span alt=indent 1, if
 P: 3 return 'hay'
   Code indent=8: 3 return 'hay'
+    Span alt=indent 2, return
 P: 4
   Code: 4
 P: 5 return 'straw'
   Code indent=4: 5 return 'straw'
+    Span alt=indent 1, return
 P: Dry hay lasts.
 P: carts = {
   Code: carts = {
 P: "dry": 3
   Code indent=2: "dry": 3
+    Span alt=indent 1, "dry":
 P: }
   Code: }
+    Span alt=indent 0, }

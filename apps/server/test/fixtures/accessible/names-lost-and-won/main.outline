@@ -19,6 +19,9 @@ P: The Grain number (Gr) of the wheel is large, and Grtr(ε/K) belongs to the ch
   Formula alt=capital O open paren capital C capital N close paren
   Formula alt=RK sub r
 Sect
+  Caption: Table 1: The index Dow Jones in EM(·).
+    Formula alt=Dow Jones
+    Formula alt=capital E capital M open paren dot close paren
   Table
     TR
       TH: Index
@@ -34,6 +37,3 @@ Sect
       TH: Autumn
       TD: 0.22
       TD: 0.41
-  Caption: Table 1: The index Dow Jones in EM(·).
-    Formula alt=Dow Jones
-    Formula alt=capital E capital M open paren dot close paren

@@ -7,22 +7,22 @@ P: Vectors and matrices are denoted by x and X, scalars by x; wk and Q are two. 
   Formula alt=bold capital Q
   Formula alt=capital X curly greater than or equal to 0
   Formula alt=capital X curly less than or equal to 0
-  Formula alt=v equals open bracket phi sub i superscript ell, theta sub i superscript ell, 1 close bracket transpose comma, w equals open bracket x, 1 close bracket comma u equals open bracket tau sub 1, dot dot dot, tau sub capital N close bracket transpose,
+  Formula alt=v equals open bracket phi sub i superscript script l, theta sub i superscript script l, 1 close bracket transpose comma, w equals open bracket x, 1 close bracket comma u equals open bracket tau sub 1, dot dot dot, tau sub capital N close bracket transpose,
   Formula alt=open bracket 1, x close bracket
   Formula alt=open bracket a, b close bracket
   Formula alt=f open bracket x, 1 close bracket
   Formula alt=open brace e sub k superscript open paren t plus 1 close paren comma e sub l superscript open paren t plus 1 close paren close brace
   Formula alt=e sub k superscript open paren t close paren
   Formula alt=e to the power open paren t plus 1 close paren end power
-  Formula alt=capital A equals open brace for all t in open bracket n close bracket colon vertical bar capital M sub t vertical bar is less than n minus t close brace
+  Formula alt=capital A equals open brace for all t in open bracket n close bracket, vertical bar capital M sub t vertical bar is less than n minus t close brace
   Formula alt=capital B equals open brace t in open bracket n close bracket such that t is less than 4 close brace
   Formula alt=capital R colon capital V to capital A union open brace bottom close brace
   Formula alt=alpha superscript bottom open paren bottom close paren equals bottom
   Formula alt=bottom
   Formula alt=bottom
   Formula alt=bottom
-  Formula alt=bold g sub sub SAT to bold k end sub end sub
-  Formula alt=bold g sub sub SAT to k end sub end sub
+  Formula alt=bold g sub quantity SAT to bold k end quantity
+  Formula alt=bold g sub quantity SAT to k end quantity
   Formula alt=bold v sub TBS
   Formula alt=bold capital A bold capital B
   Formula alt=u star sub k
@@ -32,6 +32,7 @@ P: Vectors and matrices are denoted by x and X, scalars by x; wk and Q are two. 
   Formula alt=double vertical bar capital D open paren capital E sub x open paren x close paren close paren minus capital T open paren s close paren double vertical bar is less than or equal to; capital L double vertical bar capital E sub x open paren x close paren minus capital T open paren s close paren double vertical bar plus epsilon sub capital T, equation (1)
   Formula alt=psi equals min open brace a plus b comma, c close brace plus the sum over i of x sub i
 Sect
+  Caption: Table 1: Two answers
   Table
     TR
       TH: Input
@@ -42,8 +43,8 @@ Sect
     TR
       TH: Mill B
       TD: She gets nothing.
-  Caption: Table 1: Two answers
 Sect
+  Caption: Table 2: Settings
   Table
     TR
       TH: Samples
@@ -55,4 +56,3 @@ Sect
       TD: σ = 0.4
         Formula alt=sigma equals 0.4
       TD: 0.5 s
-  Caption: Table 2: Settings

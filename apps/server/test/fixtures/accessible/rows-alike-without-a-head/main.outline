@@ -1,0 +1,142 @@
+H1: 1 Fruit
+Table
+  TR
+    TH [1x3]: Apples
+    TH: Objects
+    TD: 12
+    TD: 20
+    TD: 40
+  TR
+    TH: Steps/s
+    TD: 8.10±0.52
+      Formula alt=plus or minus
+    TD: 8.06±0.30
+      Formula alt=plus or minus
+    TD: 6.85±0.13
+      Formula alt=plus or minus
+  TR
+    TH: GPU (GiB)
+    TD: 0.7
+    TD: 1.0
+    TD: 1.8
+  TR
+    TH [1x3]: Pears
+    TH: Objects
+    TD: 12
+    TD: 21
+    TD: 38
+  TR
+    TH: Steps/s
+    TD: 7.10±0.42
+      Formula alt=plus or minus
+    TD: 7.06±0.31
+      Formula alt=plus or minus
+    TD: 5.85±0.23
+      Formula alt=plus or minus
+  TR
+    TH: GPU (GiB)
+    TD: 0.8
+    TD: 1.1
+    TD: 1.9
+  TR
+    TH [1x3]: Plums
+    TH: Objects
+    TD: 11
+    TD: 19
+    TD: 37
+  TR
+    TH: Steps/s
+    TD: 9.10±0.12
+      Formula alt=plus or minus
+    TD: 9.06±0.33
+      Formula alt=plus or minus
+    TD: 8.85±0.43
+      Formula alt=plus or minus
+  TR
+    TH: GPU (GiB)
+    TD: 0.6
+    TD: 1.2
+    TD: 1.7
+Table
+  TR
+    TH: ϕ of A
+      Formula alt=phi
+      Formula alt=capital A
+    TD: [2d, 128, 64]
+      Formula alt=2 d
+    TD: ϕ of B
+      Formula alt=phi
+      Formula alt=capital B
+    TD: [2d, 128, 64]
+      Formula alt=2 d
+  TR
+    TH: ρ of A
+      Formula alt=rho
+      Formula alt=capital A
+    TD: [128, 128, 1]
+    TD: ρ of B
+      Formula alt=rho
+      Formula alt=capital B
+    TD: [64, 128, 1]
+  TR
+    TH: ψ of A
+      Formula alt=psi
+      Formula alt=capital A
+    TD: [64, 32, 1]
+    TD: ψ of B
+      Formula alt=psi
+      Formula alt=capital B
+    TD: [64, 32, 1]
+Table
+  TR
+    TH: Word
+    TH: Count
+  TR
+    TH: next_22
+      Formula alt=sub 2
+    TD: 14
+  TR
+    TH: move3
+      Formula alt=sub 3
+    TD: 15
+  TR
+    TH: turn4
+      Formula alt=sub 4
+    TD: 16
+  TR
+    TH: on2, at2, stack2
+      Formula alt=sub 2
+      Formula alt=sub 2
+      Formula alt=sub 2
+    TD: 17
+P: The word next_22 takes two and move3 three.
+  Formula alt=sub 2
+  Formula alt=sub 3
+Table
+  TR
+    TH: ϕ of DLµ
+      Formula alt=phi
+      Formula alt=DL superscript mu
+    TD: [2d, 128, 128, 64]
+      Formula alt=2 d
+    TD: ϕ of DLσ
+      Formula alt=phi
+      Formula alt=DL superscript sigma
+    TD: [2d, 128, 128, 64]
+      Formula alt=2 d
+  TR
+    TH: ρ1 of DLµ
+      Formula alt=rho sub 1
+      Formula alt=DL superscript mu
+    TD: [128, 128, 128, 1]
+    TD: ρ of DLσ
+      Formula alt=rho
+      Formula alt=DL superscript sigma
+    TD: [64, 128, 128, 1]
+  TR
+    TH: ρ2 of DLµ
+      Formula alt=rho sub 2
+      Formula alt=DL superscript mu
+    TD: [64, 128, 128, 64]
+    TD: 
+    TD: 

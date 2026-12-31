@@ -7,7 +7,7 @@
 const { placeOf } = require('./record.js');
 const { withoutComment, letters } = require('./source.js');
 const { hasOthersLetters, hasWordsOf, hasYear, languageOfFew, otherLanguage, tagOf, titleOf } = require('./languages.js');
-const { isText, element, leaf, isInline, piecesOf, textOf, wordsOf, each } = require('./elements.js');
+const { isText, element, leaf, isInline, piecesOf, textOf, textPieces, wordsOf, each } = require('./elements.js');
 
 const CALL = /\\foreignlanguage\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}\s*\{|\\text([a-z]+)\s*(?:\[[^\]]*\])?\s*\{|\\selectlanguage\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}|\\begin\s*\{(otherlanguage|[a-z]+)(\*?)\}(?:\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\})?/g;
 
@@ -168,6 +168,8 @@ const LETTER = /[\p{L}\p{M}]/u;
 const HEADS = { en: /^(abstract|summary|references|acknowledge?ments?)[^\p{L}]*$/iu, de: /^(zusammenfassung|kurzfassung)\W*$/i, fr: /^résumé\W*$/i, es: /^resumen\W*$/i, it: /^(sommario|riassunto)\W*$/i, pt: /^resumo\W*$/i, nl: /^samenvatting\W*$/i, pl: /^streszczenie\W*$/i, da: /^(resumé|sammenfatning)\W*$/i, sv: /^sammanfattning\W*$/i, cs: /^(abstrakt|souhrn)\W*$/i, tr: /^özet\W*$/i };
 /** How a paragraph of key words begins that one language has. */
 const KEY_WORDS = { en: /^(index terms|key ?words|(?:\d{4} )?mathematics subject classification)(?!\p{L})/iu, de: /^(schlagw[oö]rter|schlüsselwörter|stichwörter)(?!\p{L})/iu, fr: /^mots[- ]cl[ée]s?(?!\p{L})/iu, es: /^palabras clave(?!\p{L})/iu, it: /^parole chiave(?!\p{L})/iu, pt: /^palavras[- ]chave(?!\p{L})/iu, nl: /^(trefwoorden|sleutelwoorden)(?!\p{L})/iu, pl: /^słowa kluczowe(?!\p{L})/iu, da: /^nøgleord(?!\p{L})/iu, sv: /^nyckelord(?!\p{L})/iu, cs: /^klíčová slova(?!\p{L})/iu, tr: /^anahtar (?:kelimeler|sözcükler)(?!\p{L})/iu };
+/** "Primario: 11G05; Secundario: 14G05" behind the label of amsart, which is English. */
+const CLASSED = /(?<!\p{L})(?:prim[aá]ri[oa]s?|secund[aá]ri[oa]s?|secondari[oa]|primaires?|secondaires?|primär|sekundär)(?!\p{L})/iu;
 /** Elements whose words are no language: a formula's are said by its description. */
 const NO_WORDS = new Set(['Formula', 'Figure', 'Code', 'TOC']);
 
@@ -249,7 +251,7 @@ function markLanguages(doc, passages) {
   if (primary(passages.document) !== 'en') markShown(doc, passages.document);
   // formulas, keys of colours and pictures without the author's words are described in English
   const describe = (x, language) => {
-    if (x.alt && (x.role === 'Formula' || x.key || x.isUndescribed || x.isBox) && primary(language) !== 'en') x.language = 'en-US';
+    if (x.alt && (x.role === 'Formula' || x.key || x.isUndescribed || x.isBox || x.isOfMark) && primary(language) !== 'en') x.language = 'en-US';
     else for (const k of x.kids) if (!k.pieces) describe(k, x.language || language);
   };
   doc.forEach((x) => describe(x, passages.document));
@@ -263,6 +265,25 @@ const JOINED = /(?<!\p{L})(?:and|und|y|e|et|en)(?=\s+\p{Lu})/gu;
 const PROGRAM = /:=|\p{L}\p{N}*\([^()]*\)\s*[;:]|(?<!\p{L})od\s*[;:]/u;
 /** A date as \\today gives it: (Dated: November 14, 2023). */
 const DATE = /^\(?(?:Dated: )?(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}\)?$/;
+/** What templates and authors leave in English in a paper of any language, too short to tell its language. */
+const SET_IN_ENGLISH = /^(?:a preprint|[*†‡]?\s*(?:corresponding authors?|(?:these|both|all) authors contributed equally(?: to this work)?|equal contributions?))[.:]?$/i;
+/** The tag of a language where it is not its name twice. */
+const TAGS = { en: 'en-US', da: 'da-DK', sv: 'sv-SE', cs: 'cs-CZ', pt: 'pt' };
+/** Three key words and more, between commas or strokes. No word begins or ends with a blank: else each comma doubles the time. */
+const LISTED = /^[^\s.:;,/·•][^.:;,/·•]{1,58}[^\s.:;,/·•](?:\s*[,;/·•]\s*[^\s.:;,/·•][^.:;,/·•]{1,58}[^\s.:;,/·•]){2,}\.?$/u;
+
+/** Gives the words a paragraph begins with a language of their own. */
+function markBegin(x, label, language) {
+  const [first] = x.kids;
+  let said = '';
+  for (const [i, p] of (first?.pieces || []).entries()) {
+    said += (i && (p.newline || p.space) ? ' ' : '') + (p.text || '');
+    if (said.trim() !== label) continue;
+    x.kids = [element('Span', [leaf(first.pieces.slice(0, i + 1))], { language }), leaf(first.pieces.slice(i + 1)), ...x.kids.slice(1)].filter((k) => !k.pieces || k.pieces.length);
+    return;
+  }
+}
+
 /** From so many words on the language of a paragraph is known for its neighbours. */
 const TELLS = 15;
 
@@ -300,9 +321,12 @@ function markShort(doc, document) {
     const last = blocks[i - 1];
     if (/^H\d$/.test(last?.x.role || '') && b.x.role === 'P' && last.x.language && KEY_WORDS[last.x.language.slice(0, 2)]?.test(last.words) && !hasWordsOf(b.words, document, last.x.language)) { tell(b, last.x.language); return; }
     // what the class or \\today set in English above a paper in another language
-    if (primary(document) !== 'en' && ((/^H\d$/.test(b.x.role) && /^(?:abstract|references|acknowledge?ments?|key ?words|index terms)[.:]?$/i.test(b.words)) || DATE.test(b.words))) { tell(b, 'en-US'); return; }
+    if (primary(document) !== 'en' && ((/^H\d$/.test(b.x.role) && /^(?:abstract|references|acknowledge?ments?|key ?words|index terms)[.:]?$/i.test(b.words)) || SET_IN_ENGLISH.test(b.words) || DATE.test(b.words))) { tell(b, 'en-US'); return; }
     const ofKeys = b.x.role === 'P' && Object.keys(KEY_WORDS).find((l) => KEY_WORDS[l].test(b.words));
-    if (ofKeys && primary(document) !== ofKeys && b.words.split(' ').length > 3 && !hasWordsOf(b.words, document, ofKeys)) { tell(b, { en: 'en-US', da: 'da-DK', sv: 'sv-SE', cs: 'cs-CZ', pt: 'pt' }[ofKeys] || `${ofKeys}-${ofKeys.toUpperCase()}`); return; }
+    // "Index Terms—" of a class above words of the paper's own language
+    const label = ofKeys && primary(document) !== ofKeys && KEY_WORDS[ofKeys].exec(b.words)[0] + (/^[^.:]*?\s(?:and|or) phrases(?=[.:])/i.test(b.words) ? ' and phrases' : '');
+    if (label && (hasWordsOf(b.words.slice(label.length), document, ofKeys) || hasOthersLetters(b.words.slice(label.length).toLowerCase(), ofKeys)) && !CLASSED.test(b.words)) { markBegin(b.x, label, TAGS[ofKeys] || `${ofKeys}-${ofKeys.toUpperCase()}`); return; }
+    if (ofKeys && primary(document) !== ofKeys && b.words.split(' ').length > 3 && !hasWordsOf(b.words, document, ofKeys) && !CLASSED.test(b.words)) { tell(b, TAGS[ofKeys] || `${ofKeys}-${ofKeys.toUpperCase()}`); return; }
     const parts = [b];
     const isPart = (y) => y?.of === '' && y.x.role === 'P' && isOpen(y);
     while (parts.length < 6 && isPart(parts.at(-1)) && parts.at(-1).words && !/[.?!:;]$/.test(parts.at(-1).words) && isPart(blocks[i + parts.length]) && /^[\p{Ll}(]/u.test(blocks[i + parts.length].words)) parts.push(blocks[i + parts.length]);
@@ -312,6 +336,14 @@ function markShort(doc, document) {
     }
     const tag = languageOfFew(b.words, document, /^(list|note)$/.test(b.of) && hasYear(b.words) ? 2 : 3);
     if (tag) tell(b, tag);
+  });
+  // "Dry walls / Water / Cost" below the summary in another language, as the paper's own key words stand below its own summary
+  const isSummary = (b) => b?.x.role === 'P' && b.of === '' && b.words.split(' ').length > 2 * TELLS;
+  const areKeys = (b) => b?.x.role === 'P' && b.of === '' && b.words.length < 600 && b.words.split(' ').length < 40 && LISTED.test(b.words);
+  const own = blocks.findIndex((b, i) => areKeys(b) && isOpen(b) && isSummary(blocks[i - 1]) && !blocks[i - 1].x.language);
+  if (own > 0) blocks.slice(0, own + 12).forEach((b, i) => {
+    const { language, isGuessed } = blocks[i - 1]?.x || {};
+    if (i > own && areKeys(b) && isOpen(b) && isSummary(blocks[i - 1]) && isGuessed && !hasWordsOf(b.words, document, language) && !hasOthersLetters(b.words.toLowerCase(), language)) tell(b, language);
   });
   // the nearest paragraph before and behind it that tells its language: null where that is the document's
   const count = (b) => b.words.split(' ').length;
@@ -348,12 +380,29 @@ function markShown(doc, document) {
   const isEnglish = (words) => !!titleOf(words.replace(LABEL, ''), document, true);
   const wordsIn = (kids) => wordsAt({ kids });
   const halve = (x) => {
+    const cuts = [];
     for (const [n, k] of x.kids.entries()) for (let i = 0; i < (k.pieces?.length || 0); i++) {
       if (!(n || i) || !k.pieces[i].newline) continue;
       const [one, other] = [[...x.kids.slice(0, n), leaf(k.pieces.slice(0, i))], [leaf(k.pieces.slice(i)), ...x.kids.slice(n + 1)]];
       const [before, behind] = [one, other].map(wordsIn);
       if (!/^["“(]?\p{Lu}/u.test(behind) || before.split(' ').length < 3 || !isEnglish(behind) || isEnglish(before)) continue;
-      x.kids = [...one.filter((y) => !y.pieces || y.pieces.length), element('Span', other, { language: 'en-US' })];
+      const [last, p] = [textPieces({ kids: one }).at(-1), k.pieces[i]];
+      cuts.push({ one, other, room: last && last.stream === p.stream && last.y !== undefined ? (last.y - p.y) / p.size : 0 });
+    }
+    if (!cuts.length) return;
+    // the last word of the first may stand in a line of its own: more room parts the two
+    const { one, other } = cuts.find(({ room }) => room > 1.6) || cuts[0];
+    x.kids = [...one.filter((y) => !y.pieces || y.pieces.length), element('Span', other, { language: 'en-US' })];
+  };
+  // "Abstract: In this work …" in a line of its own of a paragraph that begins with the summary in the paper's language
+  const markSummary = (x) => {
+    for (const [n, k] of x.kids.entries()) for (let i = 0; i < (k.pieces?.length || 0); i++) {
+      if (!(n || i) || !k.pieces[i].newline) continue;
+      const other = [leaf(k.pieces.slice(i)), ...x.kids.slice(n + 1)];
+      const words = wordsIn(other);
+      const tag = SUMMARY.test(words) && words.split(' ').length > 20 && otherLanguage(words, document);
+      if (!tag || otherLanguage(wordsIn([...x.kids.slice(0, n), leaf(k.pieces.slice(0, i))]), document)) continue;
+      x.kids = [...x.kids.slice(0, n), ...(i ? [leaf(k.pieces.slice(0, i))] : []), element('Span', other, { language: tag })];
       return;
     }
   };
@@ -374,11 +423,36 @@ function markShown(doc, document) {
     if (x.language) return;
     if (/^(?:H\d|Caption)$/.test(x.role) || (x.role === 'P' && isInContents)) {
       if (isOpen(x) && isEnglish(wordsAt(x))) { if (x.role === 'Caption') markCaption(x); else x.language = 'en-US'; } else if (isOpen(x) && !isInContents) halve(x);
-    } else if (x.role === 'P' && isOpen(x) && ADDRESS.test(wordsAt(x)) && wordsAt(x).split(' ').length < 45) x.language = 'en-US';
+    } else if (x.role === 'P' && isOpen(x) && ADDRESS.test(wordsAt(x)) && !hasYear(wordsAt(x)) && wordsAt(x).split(' ').length < 45) x.language = 'en-US';
     for (const k of x.kids || []) if (k.role && !k.alt) visit(k, isInContents || x.role === 'TOCI');
   };
   for (const x of doc) visit(x, false);
+  for (const x of doc) if (x.role === 'P' && isOpen(x)) markSummary(x);
+  // a sentence in another language and another face, as a quotation has it; an entry of a list has names and titles so
+  for (const x of doc) {
+    if (x.role !== 'P' || !isOpen(x)) continue;
+    x.kids = x.kids.flatMap((k) => {
+      if (!k.pieces) return [k];
+      const runs = [];
+      for (const p of k.pieces) if (runs.length && (!isText(p) || runs.at(-1).font === p.font)) runs.at(-1).pieces.push(p); else runs.push({ font: p.font, pieces: [p] });
+      if (runs.length < 2) return [k];
+      const told = runs.map(({ pieces }) => { const words = wordsOf(pieces).trim(); return { pieces, tag: words.split(/\s+/).length > 14 ? otherLanguage(words, document) : null }; });
+      return told.some((r) => r.tag) ? told.map((r) => (r.tag ? element('Span', [leaf(r.pieces)], { language: r.tag }) : leaf(r.pieces))) : [k];
+    });
+  }
+  // the title in English that some set below their own
+  const at = doc.findIndex((x) => x.role === 'H1' || x.role === 'H');
+  // a line with the dates of the journal may stand between them, and their notes
+  if (at >= 0 && !isEnglish(wordsAt(doc[at]))) {
+    const behind = doc.slice(at + 1, at + 8).filter((x) => x.role !== 'Note');
+    const end = behind.findIndex((x) => x.role !== 'P');
+    const below = behind.slice(0, end < 0 ? 3 : Math.min(end, 3)).find((x) => isOpen(x) && isEnglish(wordsAt(x)) && wordsAt(x).split(' ').length < 30);
+    if (below) below.language = 'en-US';
+  }
 }
+
+/** How a summary begins that stands in the line of a paragraph. */
+const SUMMARY = /^(?:abstract|summary|resumo|resumen|résumé|zusammenfassung|kurzfassung|riassunto|sommario)\s*[.:—–-]/iu;
 
 /** title={…}*{language={english}}, as package amsrefs has it. */
 const TITLED = /\b(?:title|journal|booktitle|series|subtitle)\s*=\s*\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}\s*\*\s*\{\s*language\s*=\s*\{?([a-z]+)\}?\s*\}/g;
@@ -395,8 +469,11 @@ function markTitles(doc, source) {
     const pieces = x.kids.flatMap(piecesOf).filter((p) => isText(p) && p.text);
     const at = pieces.flatMap((p, i) => letters(p.text).split('').map(() => i));
     const all = at.length ? pieces.map((p) => letters(p.text)).join('') : '';
-    for (const { parts, language } of titles) for (const part of parts) {
-      const from = all.indexOf(part);
+    // "Harmonic Analysis" is a title, and no part of "An Introduction to Abstract Harmonic Analysis"
+    const beginsThere = (i) => { const [last, p] = [pieces[i - 1], pieces[i]]; return !last || last.font !== p.font || last.stream !== p.stream || !/\p{L}$/u.test(last.text); };
+    for (const { parts, language } of titles) for (const [n, part] of parts.entries()) {
+      let from = all.indexOf(part);
+      while (from >= 0 && !n && !beginsThere(at[from])) from = all.indexOf(part, from + 1);
       if (from >= 0) for (let i = at[from]; i <= at[from + part.length - 1]; i++) pieces[i].titled = language;
     }
   });

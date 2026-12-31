@@ -120,6 +120,7 @@ Sect
       TD: 118
         Span alt=teal 118
 Sect
+  Caption: Table 6: Carts in four barns. Bold entries denote the largest number of a row. Pink marks the fullest barn (wi
   Table
     TR
       TH: Barn
@@ -153,4 +154,3 @@ Sect
         Span alt=lavender 17
       TD: 191
         Span alt=bold 191
-  Caption: Table 6: Carts in four barns. Bold entries denote the largest number of a row. Pink marks the fullest barn (wi

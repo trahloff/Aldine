@@ -9,7 +9,7 @@ P: The curves A+−, A(+−), A(−) +−, B+− 0,0, B++ 0,0 and B−+(x) have 
   Formula alt=capital B sub 0 comma 0 end sub superscript plus comma minus end superscript
   Formula alt=x to the minus 1
   Formula alt=x superscript plus
-  Formula alt=open paren capital T sub x capital U close paren superscript omega equals capital T sub x capital V
+  Formula alt=open paren capital T sub x end sub capital U close paren superscript omega equals capital T sub x end sub capital V
   Formula alt=omega
   Formula alt=capital G equals the square from i equals 1 to n of capital P sub m sub i end sub
   Formula alt=capital G square capital H
@@ -40,5 +40,5 @@ P: The square □ is a sign of its own here.
   Formula alt=square
 H1: 4 Pictures
 Sect
-  Figure alt=Figure 1: drawing with the labels the max over theta in blackboard capital T of vertical bar u superscript open bracket 2 close bracket vertical bar sub partial capital omega sub mu end sub vertical bar, mu; the lines are not told; no description by the author yet
+  Figure alt=Figure 1: drawing with the labels the max over theta in blackboard capital T of vertical bar u superscript open bracket 2 close bracket vertical bar sub quantity partial capital omega sub mu end quantity vertical bar, mu; the lines are not told; no description by the author yet
   Caption: Figure 1: A picture.

@@ -1,0 +1,115 @@
+H1: 1 Mills
+Sect
+  Caption: Table 1: Sacks of two mills.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH: Upper
+      TD: 1
+      TD: 2
+    TR
+      TH: Lower
+      TD: 3
+      TD: 4
+Sect
+  Caption: Table 2: Carts of two roads.
+  Table
+    TR
+      TH: Road
+      TH: Day
+      TH: Night
+    TR
+      TH: North a
+        Reference
+      TD: 5
+      TD: 6
+    TR
+      TH: South
+      TD: 7
+      TD: 8
+  L
+    LI
+      Lbl: a
+      LBody
+        P: Closed in winter.
+Sect
+  Caption: Table 3: Two parts and one name below both.
+  Caption: (a) In spring
+  Table
+    TR
+      TH: Mill
+      TH: Rye
+      TH: Oats
+    TR
+      TH: Upper
+      TD: 1
+      TD: 2
+    TR
+      TH: Lower
+      TD: 3
+      TD: 4
+  Caption: (b) In autumn
+  Table
+    TR
+      TH: Mill
+      TH: Rye
+      TH: Oats
+    TR
+      TH: Upper
+      TD: 5
+      TD: 6
+    TR
+      TH: Lower
+      TD: 7
+      TD: 8
+Sect
+  Caption: Table 4: Doors.
+  Table
+    TR
+      TH: Door
+      TH: Up
+      TH: Down
+    TR
+      TH: Front
+      TD: 1
+      TD: 2
+    TR
+      TH: Back
+      TD: 3
+      TD: 4
+Sect
+  Caption: Table 5: Stones.
+  Table
+    TR
+      TH: Stone
+      TH: Old
+      TH: New
+    TR
+      TH: Large
+      TD: 5
+      TD: 6
+    TR
+      TH: Small
+      TD: 7
+      TD: 8
+Sect
+  Caption: Table 6: Bread, with its name above.
+  Table
+    TR
+      TH: Bread
+      TH: Ann
+      TH: Bo
+    TR
+      TH: Rye
+      TD: 1
+      TD: 2
+    TR
+      TH: Oats
+      TD: 3
+      TD: 4
+Sect
+  Figure alt=Figure 1: no description by the author yet
+  Caption: Figure 1: A figure has its name below.

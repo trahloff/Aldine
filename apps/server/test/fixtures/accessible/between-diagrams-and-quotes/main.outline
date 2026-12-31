@@ -7,6 +7,6 @@ P: The condition p ⊩ “α ∈ Q′′ is forced, and p ⊩ “ x = y ” too,
   Formula alt=p forces open quote x equals y close quote
   Formula alt=f double prime
   Formula alt=f double prime open paren x close paren
-  Formula alt=capital B prime sub n s
+  Formula alt=capital B prime sub n end sub s
   Formula alt=capital A
   Formula alt=capital B prime sub n

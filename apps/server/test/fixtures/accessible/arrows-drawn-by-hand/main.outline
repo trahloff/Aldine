@@ -1,0 +1,63 @@
+H1: 1 Sacks
+P: A fall is shown as and a rise as in the table. The road goes from the mill to the town, from the town to the m
+  Span alt=down arrow
+  Span alt=up arrow
+  Span alt=right arrow
+  Span alt=left arrow
+  Span alt=left right arrow
+  Figure alt=Figure: no description by the author yet
+P: In a formula, m t is the road, and n + is a sack more.
+  Formula alt=m right arrow t
+  Formula alt=n plus red square
+Sect
+  Caption: Table 1: Sacks of two mills. We show a fall of less than 10 sacks as and a larger fall as while is a rise. Nig
+    Span alt=down arrow
+    Span alt=down arrow
+    Span alt=down arrow
+    Span alt=up arrow
+  Table
+    TR
+      TH: Mill
+      TH: Day
+      TH: May
+      TH: June
+      TH: July
+    TR
+      TH [1x5]: Upper
+      TD: 1
+      TD: 44
+      TD: 47
+        Span alt=up arrow
+      TD: 40
+        Span alt=down arrow
+    TR
+      TD: 2
+      TD: 45
+      TD: 43
+        Span alt=down arrow
+      TD: 20
+        Span alt=down arrow
+        Span alt=down arrow
+    TR
+      TD: 3
+      TD: 46
+      TD: 48
+        Span alt=up arrow
+      TD: 41
+        Span alt=down arrow
+    TR
+      TD: 4
+      TD: 47
+      TD: 49
+        Span alt=up arrow
+      TD: 21
+        Span alt=down arrow
+        Span alt=down arrow
+    TR
+      TD: 5
+      TD: 48
+      TD: 41
+        Span alt=down arrow
+      TD: 22
+        Span alt=down arrow
+        Span alt=down arrow

@@ -108,6 +108,9 @@ function partsAt(text, mark) {
   let depth = 0;
   for (let i = 0; i < text.length; i++) {
     if (!depth && text.startsWith(mark, i)) { out.push(''); i += mark.length - 1; continue; }
+    // the lines of an environment in a cell are none of the matrix
+    const [, sign] = /^\\(begin|end)\s*\{/.exec(text.slice(i, i + 12)) || [];
+    if (sign) depth += sign === 'begin' ? 1 : -1;
     if (text[i] === '\\') { out[out.length - 1] += text.slice(i, i + 2); i++; continue; }
     if (text[i] === '{') depth++; else if (text[i] === '}') depth--;
     out[out.length - 1] += text[i];
@@ -121,7 +124,7 @@ function writeLoopsOut(text, state, depth = 0) {
   let out = '';
   let at = 0;
   for (;;) {
-    const m = /\\foreach\s*((?:\\[A-Za-z]+\s*\/?\s*)+)(\[[^\]]*\])?\s*in\s*(?=[{\\])/g;
+    const m = /\\foreach\s*((?:\\[A-Za-z]+\s*(?:\/\s*)?)+)(\[[^\]]*\])?\s*in\s*(?=[{\\])/g;
     m.lastIndex = at;
     const hit = m.exec(text);
     if (!hit) return out + text.slice(at);
@@ -343,7 +346,8 @@ class Reading {
     const word = (re) => { skip(); re.lastIndex = at; const m = re.exec(text); if (m) at = re.lastIndex; return m; };
     /** The point typed in brackets, behind `sign`, + or ++. */
     const pointOf = (inner, sign = '') => {
-      const typed = inner.trim();
+      // [xshift=4mm]a.south is a place at a
+      const typed = inner.trim().replace(/^\[\s*[xy]shift\s*=\s*-?[\d.]+\s*(?:pt|mm|cm|em|ex)?\s*(?:,\s*[xy]shift\s*=\s*-?[\d.]+\s*(?:pt|mm|cm|em|ex)?\s*)?\]\s*(?=[A-Za-z])/, '');
       const name = NAME.exec(typed)?.[1];
       if (!sign && name !== undefined && this.nodes.has(name)) return { name, place: name === typed ? this.nodes.get(name).place : null, key: null };
       // a line to a node that is not known ends there, and another begins
@@ -529,12 +533,12 @@ class Reading {
   }
 
   /** Whether words stand on a straight line from one place to the next that are not among `told`: a list of the others would sound complete. */
-  passesOthers(a, b, told) {
+  passesOthers(a, b, told, isBox = false) {
     if (!a.place || !b.place || a.place.id !== b.place.id) return true;
     const [dx, dy] = [b.place.x - a.place.x, b.place.y - a.place.y];
     const far = dx * dx + dy * dy;
     return [...this.nodes].some(([id, x]) => {
-      if (told.includes(id) || x.isAtLine || !x.place || !(x.typed || x.label) || x.place.id !== a.place.id) return false;
+      if (told.includes(id) || (isBox && !x.isDrawn) || x.isAtLine || !x.place || !(x.typed || x.label) || x.place.id !== a.place.id) return false;
       const [px, py] = [x.place.x - a.place.x, x.place.y - a.place.y];
       const share = (px * dx + py * dy) / far;
       return Math.abs(px * dy - py * dx) < 1e-6 * far && share > -1e-6 && share < 1 + 1e-6;
@@ -568,14 +572,18 @@ class Reading {
       at[0].s.steps[at[0].i].push(x.typed);
     }
     const leaveOut = (s) => {
-      const key = s.points.every((p) => p.place) ? s.points.map((p) => keyOf(p.place)).join(' ') : `${seen.size}`;
-      if (seen.has(key)) return;
+      const isStraight = s.kinds.every((kind) => kind === '--');
+      const key = s.points.every((p) => p.place) ? `${isStraight ? '' : 'bent '}${s.points.map((p) => keyOf(p.place)).join(' ')}` : `${seen.size}`;
+      // two bent ones with the same ends may be the same or may not
+      if (seen.has(key)) { if (!isStraight) this.isUncounted = true; return; }
       seen.add(key);
       this.others++;
       // a style that is not known, or marks along a line, may have heads too
       if (s.look.isDecorated || !s.look.isKnown) this.isUncounted = true;
       if (s.start || s.end) this.untold++;
     };
+    /** Whether a line between two places runs over boxes that would not be told: 12, 7, 3 in a row, joined by one line. */
+    const isOverOthers = (s, from, to, told) => to === from + 1 && s.kinds[from] === '--' && s.points[from].name === null && s.points[to].name === null && this.passesOthers(s.points[from], s.points[to], [...told, ...this.allBetween(s, from, to, ends)], true);
     this.strokes.forEach((s, n) => {
       if (s.look.isHidden) return;
       if (s.look.isDecorated) { leaveOut(s); return; }
@@ -594,7 +602,7 @@ class Reading {
         if (s.points[i].isUnknown) { last = -1; isCut = true; }
         if (id === null) return;
         const on = last < 0 ? [] : s.steps.slice(last, i).flat();
-        if (last >= 0 && (id !== known[last] || (i === last + 1 && s.kinds[last] !== '--'))) { this.links.push({ from: known[last], to: id, through: this.allBetween(s, last, i, ends), labels: on.filter(Boolean), look: s.look.look, start: s.start && last === 0, end: s.end && i === known.length - 1, isKnown: s.look.isKnown }); isTold = true; }
+        if (last >= 0 && (id !== known[last] || (i === last + 1 && s.kinds[last] !== '--')) && !isOverOthers(s, last, i, [known[last], id])) { this.links.push({ from: known[last], to: id, through: this.allBetween(s, last, i, ends), labels: on.filter(Boolean), look: s.look.look, start: s.start && last === 0, end: s.end && i === known.length - 1, isKnown: s.look.isKnown }); isTold = true; }
         last = i;
       });
       // with loose ends it is only told through what it goes
@@ -655,15 +663,26 @@ function commandsThatDraw(source) {
   return new Map([...source.definitions()].filter(([name, { body, count, all }]) => !name.startsWith('begin ') && all.length === 1 && (isNumber(body) || draws(body)) && isPlain(body) && hasOwn(body, count)));
 }
 
+/** Commands for the size of letters, which a class may define anew with an @ in them, and those of TeX: they draw nothing. */
+const NO_DRAWING = /^(?:tiny|scriptsize|footnotesize|small|normalsize|[lL]arge|LARGE|[hH]uge|def|let|vdots|dots|ldots|cdots)$/;
+/** What an arrow is typed with; -| and |- are lines with a corner. */
+const HEADS = /->|<-|-\s*\{|\}\s*-|>\s*=|=\s*[|<>]|-\s*[|>]+(?=\s*[,\]])|arrow|latex|stealth|\bto\s*path|decorat|\btip/i;
+
 /** The names of all commands of the author that draw, themselves or by another one, or that may, as their inner workings are not known. */
 function allThatDraw(source) {
   const uses = new Map([...source.definitions()].filter(([name]) => !name.startsWith('begin ')).map(([name, { all }]) => [name, all.map((x) => x.body).join('\n')]));
-  const out = new Set([...uses].filter(([, body]) => /\\(?:draw|path|filldraw)(?![A-Za-z])|\\[A-Za-z]*@/.test(body)).map(([name]) => name));
+  const out = new Set([...uses].filter(([name, body]) => !NO_DRAWING.test(name) && /\\(?:draw|path|filldraw)(?![A-Za-z])|\\[A-Za-z]*@/.test(body)).map(([name]) => name));
   for (let n = 0, size = -1; n < 5 && size < out.size; n++) {
     size = out.size;
-    for (const [name, body] of uses) if (!out.has(name) && [...body.matchAll(/\\([A-Za-z@]+)/g)].some((m) => out.has(m[1]))) out.add(name);
+    for (const [name, body] of uses) if (!out.has(name) && !NO_DRAWING.test(name) && [...body.matchAll(/\\([A-Za-z@]+)/g)].some((m) => out.has(m[1]))) out.add(name);
   }
   return out;
+}
+
+/** Whether neither a drawing nor a style that it names has an arrow. */
+function typesNoHead(text, source) {
+  const used = [...source.stylesForAll].filter(([name]) => name.startsWith('every ') || text.includes(name)).map(([, value]) => String(value));
+  return ![text, ...used].some((t) => HEADS.test(t));
 }
 
 /** The text of a drawing with such commands written out, but for those that it defines or counts itself. */
@@ -696,11 +715,12 @@ function linksIn(labels, builder, tips = []) {
     if (!text || /\\begin\s*\{(?:semilog|loglog|polar|ternary|smith)?[xy]?axis|\{groupplot\}/.test(text)) continue;
     source.stylesForAll ??= stylesForAll(source.own().map((file) => source.lines(file).map(withoutComment).join('\n')).join('\n'));
     const written = withDrawn(text, source);
+    if (drawings.size === 1) labels.isWithoutHeads = typesNoHead(written, source);
     const reading = readLinks(written, source.stylesForAll);
     if (!reading) continue;
     // what a command draws that could not be written out is missing
     const isOwn = (name) => source.definitions().has(name);
-    if ([...written.matchAll(/\\([A-Za-z]+)(?=\s*[[{\\;]|\s*$)/gm)].some((m) => source.drawing.has(m[1])) || [...reading.unknown].some((name) => !isOwn(name))) reading.isWhole = false;
+    if ([...written.matchAll(/\\([A-Za-z]+)(?=\s*[[{\\;]|\s*$)/gm)].some((m) => !/^(?:begin|end)$/.test(m[1]) && source.drawing.has(m[1])) || [...reading.unknown].some((name) => !isOwn(name))) reading.isWhole = false;
     const free = Map.groupBy(own.filter((x) => (!x.role || x.role === 'tree') && x.kind).sort((a, b) => a.last.moment - b.last.moment), lettersOnPage);
     const find = (typed) => {
       const { want } = lettersTyped(typed, source);
@@ -733,7 +753,9 @@ function linksIn(labels, builder, tips = []) {
     const partOf = (l) => { const parts = new Set([l.from, l.to, ...l.through].filter((id) => id !== null).map((id) => labelOf.get(id)?.part)); return parts.size === 1 ? [...parts][0] : undefined; };
     let inPart = null;
     const called = (name) => { const all = same.get(nameOf(name)).filter((n) => inPart === null || labelOf.get(n)?.part === inPart); return all.length > 1 ? `the ${ordinal(all.indexOf(name))} ${nameOf(name)}` : nameOf(name); };
-    const told = reading.links.filter((l) => (l.from === null ? reading.isWhole && l.through.every(nameOf) : nameOf(l.from) && nameOf(l.to)));
+    // of 12, 7, 3 that stand there more than once nobody knows which are joined
+    const isDoubtful = (id) => { const x = labelOf.get(id); return !!x && x.kind === 'number' && own.filter((y) => y.kind === 'number' && y.text === x.text).length > used.filter((o) => nameOf(o) === nameOf(id)).length; };
+    const told = reading.links.filter((l) => ![l.from, l.to].some((id) => id !== null && nameOf(id) && isDoubtful(id))).filter((l) => (l.from === null ? reading.isWhole && l.through.every(nameOf) : nameOf(l.from) && nameOf(l.to)));
     let others = reading.others + reading.links.length - told.length;
     const isPart = (n) => n >= 0 && n < labels.count;
     const hasTwins = (all) => all.length > 1 && new Set(all).size > 1;
@@ -746,7 +768,7 @@ function linksIn(labels, builder, tips = []) {
     if (told.length > MOST_LINKS) {
       const loops = told.filter((l) => l.from === l.to).length;
       const counts = Map.groupBy(told.filter((l) => l.from !== l.to), (l) => (kindOf(l) || 'line').replace('two-way ', ''));
-      if (counts.size) out.push(`${[...counts].map(([kind, list]) => `${list.length} ${kind}${list.length > 1 ? 's' : ''}`).join(' and ')} between the labels`);
+      if (counts.size) out.push(`${labels.count > 1 ? 'in all ' : ''}${[...counts].map(([kind, list]) => `${list.length} ${kind}${list.length > 1 ? 's' : ''}`).join(' and ')} between the labels, not told one by one`);
       if (loops) out.push(`${loops} ${loops > 1 ? 'loops' : 'loop'} from a label to itself`);
     } else {
       /** Of labels with the same words the one in the middle between both ends. */
@@ -767,6 +789,7 @@ function linksIn(labels, builder, tips = []) {
         const words = l.from === null ? `${l.look}line through ${between.join(', ')}` : !kind ? `${called(from)} joined to ${called(to)}` : `${l.look}${kind} from ${called(from)} to ${from === to ? 'itself' : called(to)}${between.length ? ` through ${between.join(', ')}` : ''}`;
         return `${words}${on.length ? `, labelled ${on.join(' and labelled ')}` : ''}`;
       });
+      for (const id of new Set(told.flatMap((l) => [l.from, l.to, ...l.through]))) for (const x of (id !== null && find(typedNameOf(id, reading.nodes) || '')) || []) x.isNamed = true;
       lines.forEach((words, i) => said.push({ words, part: partOf(told[i]) }));
     }
     for (const x of reading.nodes.values()) {
@@ -790,6 +813,7 @@ function linksIn(labels, builder, tips = []) {
     if (isByPart) for (const [n, list] of [...Map.groupBy(said, (x) => x.part)].sort(([a], [b]) => a - b)) out.push(`${placeOfPart(n, labels.way, labels.count)}: ${list.map((x) => x.words).join('; ')}`);
     else out.push(...said.map((x) => x.words));
     // what is missing is said, the arrows with their number where that is certain
+    const hasHeads = !labels.isWithoutHeads;
     const lost = others + (reading.isWhole ? 0 : 1);
     const { untold } = reading;
     if (!lost) continue;
@@ -799,7 +823,7 @@ function linksIn(labels, builder, tips = []) {
     const heads = reading.strokes.filter((s) => !s.look.isHidden).reduce((n, s) => n + !!s.start + !!s.end, 0);
     const isLeft = reading.links.some((l) => (l.start || l.end || !l.isKnown) && !told.includes(l)) || others > reading.others + reading.links.length - told.length;
     const isCounted = reading.isWhole && !reading.isUncounted && !isLeft && (tips.length === heads || drawings.size > 1);
-    if (!untold && (isLeft || (tips.length && !told.some((l) => l.start || l.end) && !reading.arrows.length))) out.push(`${other ? 'other' : 'the'} lines and arrows are not told`);
+    if (!untold && hasHeads && (isLeft || (tips.length && !told.some((l) => l.start || l.end) && !reading.arrows.length))) out.push(`${other ? 'other' : 'the'} lines and arrows are not told`);
     else if (untold) out.push(`${isCounted ? `${untold} ` : ''}${word}${isCounted && untold === 1 ? '' : 's'}${others > untold ? ' and other lines' : ''} ${isCounted && untold === 1 && others === untold ? 'is' : 'are'} not told`);
     else if (reading.strokes.length || other) out.push(`${other ? 'other' : 'the'} lines are not told`);
   }

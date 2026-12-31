@@ -1,13 +1,13 @@
 H1: 1 Ovens
 P: The plots have axes with names, and some have none.
 Sect
-  Figure alt=Figure 1: drawing with title: Bread of a day; x axis: Time in s, numbers 0 to 3; y axis: Heat capital T, numbers 0 to 10; legend: Rye, Oats capital T; 2 lines; the labels hot, 2.25; no description by the author yet
+  Figure alt=Figure 1: drawing with title: Bread of a day; x axis: Time in s, numbers 0 to 3; y axis: Heat capital T, numbers 0 to 10; legend: Rye, Oats capital T; 2 lines; the labels hot, 2.25; the values are not told; no description by the author yet
   Caption: Figure 1: The heat of an oven.
 Sect
   Figure alt=Figure 2: drawing with x axis: lambda, numbers 1 to 3; y axis: x, numbers 0 to 4, times 10 to the 4; line, values 0, 20000, 40000 at 1, 2, 3; the label x; no description by the author yet
   Caption: Figure 2: The flour of a mill, in ten thousands.
 Sect
-  Figure alt=Figure 3: drawing with title: Mill one; x axis: Day, numbers 1 to 3; y axis: Sacks, numbers 2 to 5; line, values 2, 3, 5 at 1, 2, 3; title: Mill two; x axis: Day, numbers 1 to 3; y axis: Loaves, numbers 1 to 4; line, values 1, 4, 2 at 1, 2, 3; no description by the author yet
+  Figure alt=Figure 3: drawing with panel 1: title: Mill one; x axis: Day, numbers 1 to 3; y axis: Sacks, numbers 2 to 5; line, values 2, 3, 5 at 1, 2, 3; panel 2: title: Mill two; x axis: Day, numbers 1 to 3; y axis: Loaves, numbers 1 to 4; line, values 1, 4, 2 at 1, 2, 3; no description by the author yet
   Caption: Figure 3: Two mills in a week.
 Sect
   Figure alt=Figure 4: drawing with x axis: numbers 1 to 3; line, values 1, 4, 2 at 1, 2, 3; the label xlabel; no description by the author yet

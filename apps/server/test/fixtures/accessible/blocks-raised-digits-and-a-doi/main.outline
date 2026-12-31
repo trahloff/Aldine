@@ -9,6 +9,7 @@ Note: 1 A note of the gardener.
   Lbl: 1
   P: A note of the gardener.
 Sect
+  Caption: Table 1: Trees in pairs
   Table
     TR
       TD: Oak
@@ -34,4 +35,3 @@ Sect
       TD: 1905
       TD: in the third garden
       TD: 1937
-  Caption: Table 1: Trees in pairs

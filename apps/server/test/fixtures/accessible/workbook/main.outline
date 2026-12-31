@@ -8,6 +8,7 @@ P: for g in x:
   Code: for g in x:
 P: print(g)
   Code indent=2: print(g)
+    Span alt=indent 1, print(g)
 P: It prints every goose.
 H2: 2 Words
 P: The words of the bakers are in the table, and nobody has changed them.

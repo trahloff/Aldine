@@ -1,0 +1,24 @@
+H1: Boxes that end proofs by hand
+P: Anna Miller
+P: May 2030
+H2: 1 Sacks
+P: Lemma 1. Sacks are heavy.
+P: Lemma 2. Carts are slow.
+P: Remark 1. Not all of them are, and nobody has counted them.
+P: A cart of the mill is as quick as a horse.
+P: We weigh one sack after the other, and each of them weighs more than a cart. This completes the proof.
+  Span lang=en-US alt=end of proof
+H3: 1.1 What follows
+P: It is known from the days of the first mill. □
+  Formula alt=square
+H3: 1.2 Proof of Lemma 2
+P: The number of sacks is a. We know that a > 0. □
+  Formula alt=a
+  Formula alt=a is greater than 0
+  Formula alt=end of proof
+P: The same holds of each cart with two wheels, since b > a. □
+  Formula alt=b is greater than a
+  Formula alt=end of proof
+H3: 1.3 Proof systems
+P: A system has rules of its own. □
+  Formula alt=square

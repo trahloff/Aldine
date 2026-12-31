@@ -13,6 +13,7 @@ Sect
   Figure alt=The curve of OF falls, as Figure does. It ends at t sub 0.
   Caption: Figure 2: One plot of oats.
 Sect
+  Caption: Table 1: Sacks of rye.
   Table
     TR
       TH: Field
@@ -20,8 +21,8 @@ Sect
     TR
       TH: Rye
       TD: 3
-  Caption: Table 1: Sacks of rye.
 Sect
+  Caption: Table 2: Sacks of oats.
   Table
     TR
       TH: Field
@@ -29,7 +30,6 @@ Sect
     TR
       TH: Oats
       TD: 4
-  Caption: Table 2: Sacks of oats.
 Sect
   Figure alt=The share falls in dry years.
   Caption: Figure 3: Share of the fields with grain in dry years.

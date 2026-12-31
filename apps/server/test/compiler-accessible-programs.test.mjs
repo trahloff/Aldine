@@ -38,7 +38,10 @@ try {
         'main.tex': paper('\\usepackage{minted}', 'Code below.\n\\begin{minted}{python}\ndef grind(rye):\n    return "flour"\n\\end{minted}\nThen \\mintinline{python}{print(1)} and a file.\n\\inputminted{python}{b.py}\nThe end.'), 'b.py': 'grind(oats)\n',
       });
       eq(notes, [], `${engine}, minted: nothing is in doubt`);
-      const code = [...page.matchAll(/<code[^>]*>([^<]*)<\/code>/g)].map((m) => m[1].replace(/\s+/g, ' ').trim());
+      // how far a line is set in is heard, and not seen
+      const seen = page.replace(/<span class="words">[^<]*<\/span>/g, '');
+      check(page.includes('<span class="words">indent 1, </span>return'), `${engine}, minted: the indent is told`);
+      const code = [...seen.matchAll(/<code[^>]*>([^<]*)<\/code>/g)].map((m) => m[1].replace(/\s+/g, ' ').trim());
       eq(code, ['def grind(rye): return &quot;flour&quot;', 'print(1)', 'grind(oats)'], `${engine}, minted: what is code`);
     }
 

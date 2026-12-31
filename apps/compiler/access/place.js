@@ -407,6 +407,8 @@ function joinSpaced(pieces) {
     if (!begins && !(isOne && run.length > MIN_SPACED)) continue;
     // single letters with a blank typed between any two are no word: p t k f s
     if (run.length > 1 && run.every((p, i) => !i || p.isTyped || (p.file === run[i - 1].file && p.line === run[i - 1].line && p.place - run[i - 1].place === 2))) { from = to - 1; continue; }
+    // {C B B C G} is a set, whose letters stand for themselves
+    if (from && !text[from].space && text[from - 1].text === '{' && text[to]?.text === '}' && !text[to].space) { from = to - 1; continue; }
     const isClose = isOne && run.length > 1 && run.every((p, i) => !i || gap(from + i) < 0.3);
     if (run.length < (isClose ? MIN_CLOSE : MIN_SPACED) || run.filter((p) => LETTER.test(p.text)).length < 0.5 * run.length) { from = Math.max(from, to - 1); continue; }
     const gaps = run.slice(1).map((_, i) => gap(from + 1 + i));
@@ -615,6 +617,13 @@ function joinAccents(pieces) {
       p.text = ((DOTLESS[letter] || letter) + drawn).normalize('NFC');
       p.reads = { text: p.text };
       p.as = letter === b ? [NO_LETTER, p.text] : [p.text, NO_LETTER];
+      return;
+    }
+    // the virtual fonts ae draw the ł of T1 from the two characters of Knuth's
+    if (p.unknown === 32 && /^[lL]$/.test(p.text) && !p.reads) {
+      p.text = p.text === 'l' ? 'ł' : 'Ł';
+      p.reads = { text: p.text };
+      delete p.unknown;
       return;
     }
     // Knuth's fonts have the stroke of ł as a character of its own
@@ -858,7 +867,7 @@ function joinUnderscores(pieces) {
     }
     if (p.kind !== 'R' || !p.box || inLine.has(p)) continue;
     loose = p;
-    if (!last || last.turned || !/[\p{L}\p{N}_)\]*∗./-]$/u.test(last.text)) continue;
+    if (!last || last.turned || !/[\p{L}\p{N}_)\]*∗./\\=&?-]$/u.test(last.text)) continue;
     const [x0, , x1] = p.box;
     const em = last.size;
     if (!isAtFoot(p.box, last) || x0 < last.x2 - 0.05 * em || x0 > last.x2 + 0.25 * em) continue;
@@ -969,6 +978,9 @@ function dropUnseen(pdf, streams) {
 function place(pdf, fonts, record, at) {
   const pages = pdf.pages();
   const streams = openStreams(pdf, pages, record);
+  /** Whether `test` holds of the name of a font, by its number: each character asks. */
+  const ofFont = (test) => { const known = []; return (font) => (known[font] ??= test.test(record.fonts[font] || '')); };
+  const [isStrokeFont, isXyFont] = [ofFont(STROKES), ofFont(XY_FONT)];
   const counter = { n: 0 };
   const states = new Map();
   const isHebrew = (p) => !!p && isText(p) && /^r?cjhe?b/.test(record.fonts[p.font] || '');
@@ -989,7 +1001,7 @@ function place(pdf, fonts, record, at) {
   findFillings(streams, at);
   for (const s of streams) {
     // the lines that strike a word out are characters of a font, but none of the word's
-    const isStroke = (p) => isText(p) && STROKES.test(record.fonts[p.font] || '');
+    const isStroke = (p) => isText(p) && isStrokeFont(p.font);
     for (const p of s.pieces) if (isStroke(p)) p.space = false;
     findBlanks(s.pieces.filter((p) => !isStroke(p)), (moment) => record.events[moment]?.code === 'M');
     joinSpaced(s.pieces);
@@ -999,6 +1011,8 @@ function place(pdf, fonts, record, at) {
   const pieces = [];
   const byMoment = [];
   const meanings = new Map(record.meanings);
+  /** The characters of fonts that have their meaning. */
+  const met = new Set();
   const signFonts = {};
   const signs = (font) => { if (!(font in signFonts)) signFonts[font] = signsOf(record.fonts[font] || ''); return signFonts[font]; };
   // microtype prints a formula's font a little wider or narrower, as a font of its own: name+30, name-12
@@ -1009,23 +1023,31 @@ function place(pdf, fonts, record, at) {
       pieces.push(p);
       if (p.moment >= 0) (byMoment[p.moment] ??= []).push(p);
       if (!isText(p)) continue;
-      const key = `${p.font} ${p.code}`;
+      // what Xy-pic draws its lines and tips of is no letter, whatever its font calls it
+      if (p.text && isXyFont(p.font)) { p.text = ''; if (p.pdfFont && p.pdfCode !== null) (p.pdfFont.wrong ??= new Map()).set(p.pdfCode, ' '); continue; }
       // the names of this font's glyphs, and with them the PDF, tell something else
       const sign = signs(p.font)?.get(p.code);
       if (sign && p.pdfFont && !p.pdfFont.twoBytes && p.text !== sign) {
-        if (p.pdfCode !== null) (p.pdfFont.wrong ??= new Map()).set(p.pdfCode, sign);
+        // Times has no euro of its own: textcomp prints = over its C, and the C of every other word is still a C
+        if (p.pdfCode !== null && p.pdfCode !== p.code && /[\p{L}\p{N}]/u.test(p.pdfFont.meaning.get(p.pdfCode) || '')) p.as = sign;
+        else if (p.pdfCode !== null) (p.pdfFont.wrong ??= new Map()).set(p.pdfCode, sign);
         if (sign === NO_CHARACTER) { p.text = ''; p.unknown = p.pdfCode ?? p.code; continue; }
         p.text = sign;
         delete p.unknown;
       }
       // the larger forms of OpenType math fonts, which the PDF gives a character of the private area
-      if (PRIVATE.test(p.text) && record.meanings.has(key) && !PRIVATE.test(record.meanings.get(key)) && p.pdfFont) {
+      const isPrivate = PRIVATE.test(p.text);
+      const of = p.font * 0x100000000 + p.code;
+      if (!isPrivate && p.unknown === undefined && met.has(of)) continue;
+      const key = `${p.font} ${p.code}`;
+      if (isPrivate && record.meanings.has(key) && !PRIVATE.test(record.meanings.get(key)) && p.pdfFont) {
         p.text = record.meanings.get(key);
         if (p.pdfCode !== null) (p.pdfFont.wrong ??= new Map()).set(p.pdfCode, p.text);
       }
       if (p.text && !meanings.has(key)) meanings.set(key, p.text);
       const named = p.text && plainName(p.font, p.code);
       if (named && !meanings.has(named)) meanings.set(named, p.text);
+      if (p.text) met.add(of);
       if (record.meanings.has(key) && p.unknown !== undefined) {
         p.text ||= record.meanings.get(key);
         if (p.pdfFont && !p.reads) (p.pdfFont.told ??= new Map()).set(p.unknown, p.text);

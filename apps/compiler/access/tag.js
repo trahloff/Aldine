@@ -19,6 +19,7 @@ const { Refused } = require('./lua/refused.js');
 const { ByPiece } = require('./letters.js');
 const { outOfOrder, turnedRound } = require('./order.js');
 const { Marker } = require('./marks.js');
+const { anyway, notesOnAsides, Watched } = require('./guard.js');
 const { clean, whereShown } = require('./hygiene.js');
 const { Typed } = require('./titles.js');
 const { StructureWriter } = require('./structure.js');
@@ -26,8 +27,8 @@ const { describe } = require('./metadata.js');
 const { nameCitations } = require('./citations.js');
 const { asConnection, mathml } = require('./mathml.js');
 const { speech } = require('./speech.js');
-const { tellInTongues, pageWords } = require('./tongue.js');
-const { areNear, languageByLetters, languageOf, languageName, tagOf, languageByWords, isEnglish, outweighs } = require('./languages.js');
+const { tellIcons, tellInTongues, pageWords } = require('./tongue.js');
+const { hasYear, areNear, languageByLetters, languageOf, languageName, tagOf, languageByWords, isEnglish, outweighs } = require('./languages.js');
 const { Passages, markLanguages, markTitles } = require('./passages.js');
 const { wordsOfForm } = require('./included.js');
 const { wordsOfGraphic } = require('./written.js');
@@ -156,14 +157,16 @@ function tag(given) {
   const saidByFile = pdf.get(pdf.root().get('Lang'));
   const language = languageOf(builder.language || (source.uses('polski') ? 'polish' : source.uses('vietnam') ? 'vietnamese' : ''), saidByFile instanceof Str ? textOfString(saidByFile) : '');
   // [spanish,english]{babel} and \selectlanguage{spanish} behind it: most of the paper is in Spanish
-  const spoken = language.from === 'document' && builder.language ? languageByWords(prose(doc)) : null;
+  // a German text cites papers in English
+  const own = proseWithoutEntries(doc);
+  const spoken = language.from === 'document' && builder.language ? languageByWords(own) : null;
   // half in French, half in English: the one that babel names stays
-  const weight = spoken?.tag ? outweighs(prose(doc), spoken.tag, language.tag) : 0;
+  const weight = spoken?.tag ? outweighs(own, spoken.tag, language.tag) : 0;
   const isSpoken = weight > 3;
   const selected = isSpoken && builder.selected.map(tagOf).find((tag) => tag?.slice(0, 2) === spoken.tag.slice(0, 2));
   if (selected && selected.slice(0, 2) !== language.tag.slice(0, 2).toLowerCase()) Object.assign(language, { tag: selected, from: 'document' });
   // [french,american]{babel} and a text in French from its first word to its last
-  else if (isSpoken && !selected && weight > 5 && prose(doc).split(/\s+/).length > 300 && !areNear(spoken.tag.slice(0, 2), language.tag.slice(0, 2).toLowerCase())) {
+  else if (isSpoken && !selected && weight > 5 && own.split(/\s+/).length > 300 && !areNear(spoken.tag.slice(0, 2), language.tag.slice(0, 2).toLowerCase())) {
     notes.push({ kind: 'language', text: `The document says it is in ${languageName(language.tag)}, but its words are ${spoken.name}, so the PDF says that. Name the language of the text last in the options of babel` });
     Object.assign(language, { tag: spoken.tag, from: 'words' });
   }
@@ -180,6 +183,7 @@ function tag(given) {
   markTitles(doc, source);
   markLanguages(doc, new Passages(source, language.tag, record));
   if (/^en\b/i.test(language.tag)) nameCitations(doc, source);
+  if (given.told !== 'en') tellIcons(doc, language.tag);
   notes.push(...advice(doc, record.fonts, ['xcolor', 'color', 'colortbl'].some((name) => source.uses(name))));
   // a fault in the check must not cost the PDF, but nobody may take it for checked
   const doubts = [];
@@ -213,7 +217,7 @@ function tag(given) {
     if (standIn) standIns[page].push({ box, crop });
   }
 
-  const formulas = [];
+  const formulas = new Watched();
   each(doc, (x) => { if (x.role === 'Formula') formulas.push(x); });
   new Typed(source).tell(formulas);
   // all rules and checks have read what is told in English
@@ -311,6 +315,7 @@ function tag(given) {
     for (const [key, { event, piece }] of builder.unknown) add(...key.split(' ').map(Number), piece, event);
     return [...out.values()];
   };
+  notes.push(...notesOnAsides(pageOf));
   const report = {
     version: 1,
     engine: record.engine,
@@ -341,6 +346,12 @@ function tag(given) {
 /** The words of the document without those of formulas, figures and listings. */
 const prose = (list) => list.map((x) => (x.pieces ? wordsOf(x.pieces) : ['Formula', 'Figure', 'Code'].includes(x.role) ? '' : prose(x.kids))).join(' ');
 
+/** The same without the list of references: five entries and more, of which most have a year. */
+function proseWithoutEntries(doc) {
+  const isOfEntries = (x) => x.role === 'L' && x.kids.length > 4 && x.kids.filter((k) => hasYear(prose([k]))).length > x.kids.length / 2;
+  return prose(doc.filter((x) => !isOfEntries(x)));
+}
+
 /** The meaning of a code by TeX's own encodings, for its fonts inside figures. */
 function guessByFont(font, code) {
   const known = baseName(font).toLowerCase();
@@ -350,4 +361,14 @@ function guessByFont(font, code) {
   return mathChar({ font: '', code: code & 127, family }).text;
 }
 
-module.exports = { tag, firstText, givenAway };
+/**
+ * The same as tag(), but a rule that throws costs the formula, table or drawing
+ * it was about and not the paper; `record()` gives the record's bytes for each
+ * run, and `faults` are lines for the log.
+ */
+function tagAnyway(given, record) {
+  const { made, faults } = anyway(() => tag({ ...given, record: record() }));
+  return { ...made, faults };
+}
+
+module.exports = { tag, tagAnyway, firstText, givenAway };

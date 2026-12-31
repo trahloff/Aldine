@@ -1,0 +1,28 @@
+H1: 1 Mills by chance
+P: We assume that the yields are independent given the weather: Ya ⊥ A | X for each a ∈ {0, 1}. Lines with a ⊥ b 
+  Formula alt=capital Y superscript a is independent of capital A given capital X
+  Formula alt=a in open brace 0 comma 1 close brace
+  Formula alt=a perpendicular sign b
+H1: 2 Products and orders
+P: The cap product gives τ(α⊗β) = c(β)∩τ(α) and tn−p ∩[X]. For a multi-index α of dimension D = 2 the weak deriva
+  Formula alt=tau open paren alpha circled times beta close paren equals c open paren beta close paren cap tau open paren alpha close paren
+  Formula alt=t superscript n minus p end superscript cap open bracket capital X close bracket
+  Formula alt=alpha
+  Formula alt=capital D equals 2
+  Formula alt=capital D superscript alpha end superscript f
+  Formula alt=integral f capital D superscript alpha end superscript g d x equals open paren minus 1 close paren to the power vertical bar alpha vertical bar end power integral g capital D superscript alpha end superscript f d x
+  Formula alt=CH open brace x superscript capital S such that capital S is a subset of or equal to open bracket n minus 1 close bracket close brace
+  Formula alt=capital C
+  Formula alt=capital H
+P: The number ord(.) falls, and so does f(., y). Take max≤lex{a, b} and min⪯ S, but sup≥1 g.
+  Formula alt=ord open paren dot close paren
+  Formula alt=f open paren dot comma y close paren
+  Formula alt=max with less than or equal to sub lex below, open brace a comma b close brace
+  Formula alt=min with curly less than or equal to below, capital S
+  Formula alt=the sup over is greater than or equal to 1 of g
+H1: 3 Parts
+P: Here I(ξ) + II(ξ) + III(ξ) ≤ π, and II(ξ) := 2. Then ∫︁a 0 + ∫︁∞ b g dx and F = (︁∫︁a 0 + ∫︁∞ b )︁ g.
+  Formula alt=capital I open paren xi close paren plus II open paren xi close paren plus III open paren xi close paren is less than or equal to pi
+  Formula alt=II open paren xi close paren is defined as 2
+  Formula alt=the integral from 0 to a plus the integral from b to infinity of g d x
+  Formula alt=capital F equals open paren the integral from 0 to a plus the integral from b to infinity close paren g

@@ -27,7 +27,7 @@ module.exports = {
     return other && `${word} ${other}`.replace('von dem ', 'vom ').replace('zu dem ', 'zum ');
   },
   /** What the web page and the links of the PDF say by themselves. */
-  page: { contents: 'Inhalt', skip: 'Zum Text springen', notes: 'Anmerkungen', note: 'Anmerkung', back: 'Zurück zum Text', cited: (i, n) => `Zurück zur Zitatstelle ${i} von ${n}`, formula: 'Formel', code: 'Code', table: 'Tabelle', description: 'Beschreibung des Bildes', untitled: 'Ohne Titel', field: 'Feld', linkTo: 'Link zu', link: 'Link', here: 'Ziel in diesem Dokument' },
+  page: { contents: 'Inhalt', skip: 'Zum Text springen', notes: 'Anmerkungen', note: 'Anmerkung', mark: 'Zeichen', back: 'Zurück zum Text', cited: (i, n) => `Zurück zur Zitatstelle ${i} von ${n}`, formula: 'Formel', code: 'Code', table: 'Tabelle', description: 'Beschreibung des Bildes', untitled: 'Ohne Titel', field: 'Feld', linkTo: 'Link zu', link: 'Link', here: 'Ziel in diesem Dokument' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'Pfeil', line: 'Linie', from: 'von', and: 'und', dashed: 'gestrichelt', dotted: 'gepunktet', hooked: 'mit Haken', 'two-headed': 'mit zwei Spitzen', tailed: 'mit Schaft', double: 'doppelt', 'two-way': 'in beide Richtungen', wavy: 'gewellt', 'maps-to': 'mit Querstrich' },
   /** What MathCAT has the name of another sign for, or none: tongue.js. */
@@ -130,6 +130,7 @@ is distributed as, or similar to,|verteilt wie, oder ähnlich zu,
 scales as|skaliert wie
 is up to constants at most|bis auf Konstanten höchstens
 is up to constants at least|bis auf Konstanten mindestens
+is up to constants equal to|bis auf Konstanten gleich
 is much less than|viel kleiner als
 is much greater than|viel größer als
 much less than|viel kleiner als
@@ -182,6 +183,12 @@ is finer than|feiner als
 is coarser than|gröber als
 is finer than or equal to|feiner oder gleich
 is coarser than or equal to|gröber oder gleich
+precedes, with a dot,|liegt vor, mit Punkt,
+succeeds, with a dot,|liegt nach, mit Punkt,
+is covered by|wird überdeckt von
+covers|überdeckt
+is strictly majorized by|wird streng majorisiert von
+strictly majorizes|majorisiert streng
 precedes|liegt vor
 succeeds|liegt nach
 precedes or equals|liegt vor oder ist gleich
@@ -258,8 +265,8 @@ forces|erzwingt
 does not force|erzwingt nicht
 proves|beweist
 does not prove|beweist nicht
-models|ist Modell von
-does not model|ist nicht Modell von
+models|erfüllt
+does not model|erfüllt nicht
 asserts|behauptet
 between|zwischen
 in|in
@@ -286,6 +293,8 @@ square subset, not equal|eckige Teilmenge, nicht gleich
 square superset, not equal|eckige Obermenge, nicht gleich
 union|vereinigt mit
 intersection|geschnitten mit
+the union of|die Vereinigung von
+the intersection of|der Durchschnitt von
 double intersection|doppelter Durchschnitt
 double union|doppelte Vereinigung
 intersection with dot|Durchschnitt mit Punkt
@@ -317,6 +326,7 @@ there exists a unique|existiert genau ein
 there is no|existiert kein
 therefore|also
 because|weil
+where|wobei
 such that|mit
 given|gegeben
 bottom|Bottom
@@ -331,7 +341,14 @@ is strictly implied by|wird strikt impliziert von
 linear implication|lineare Implikation
 complement|Komplement
 to|nach
+does not converge weakly to|konvergiert nicht schwach gegen
+does not go to|geht nicht zu
+the number of|die Anzahl von
+is of the order of|ist von der Größenordnung
+goes to, as|geht zu, wenn
 goes to|geht zu
+from above|von oben
+from below|von unten
 leads to|führt zu
 maps to|wird abgebildet auf
 maps from|ist Bild von
@@ -352,7 +369,7 @@ up right arrow|Pfeil nach rechts oben
 up left arrow|Pfeil nach links oben
 down right arrow|Pfeil nach rechts unten
 down left arrow|Pfeil nach links unten
-double arrow|Doppelpfeil
+double arrow|Doppelpfeil nach rechts
 right double arrow|Doppelpfeil nach rechts
 double left arrow|Doppelpfeil nach links
 double up arrow|Doppelpfeil nach oben
@@ -470,6 +487,9 @@ tensor|Tensor
 composed with|verknüpft mit
 concatenated with|verkettet mit
 circle|Kreis
+equals in distribution|gleich verteilt wie
+pushforward|Bildmaß
+caret|Zirkumflex
 circle sign|Kreiszeichen
 circled dot|eingekreister Punkt
 circled plus|eingekreistes Plus
@@ -548,6 +568,8 @@ triple dot|drei Punkte
 four dots|vier Punkte
 ring|Ring
 arc|Bogen
+indent|Einzug
+italic|kursiv
 underlined|unterstrichen
 underscore|Unterstrich
 with stroke|durchgestrichen
@@ -585,7 +607,11 @@ imaginary unit|imaginäre Einheit
 imaginary i|imaginäres i
 the real part of|der Realteil von
 the imaginary part of|der Imaginärteil von
-the sign of|das Vorzeichen von
+the signum of|das Vorzeichen von
+the Legendre symbol of|das Legendre-Symbol von
+the Jacobi symbol of|das Jacobi-Symbol von
+the Kronecker symbol of|das Kronecker-Symbol von
+end symbol|Ende Symbol
 the transpose of|die Transponierte von
 to the power|hoch
 end power|Ende hoch
@@ -598,6 +624,12 @@ end superscript|Ende hochgestellt
 left superscript|links hochgestellt
 left sub|links Index
 sub|Index
+mark|Zeichen
+envelope|Briefumschlag
+e-mail|E-Mail
+website|Website
+phone|Telefon
+open star|offener Stern
 end sub|Ende Index
 quantity|Ausdruck
 end quantity|Ende Ausdruck
@@ -665,6 +697,7 @@ columns|Spalten
 column|Spalte
 end table|Ende Tabelle
 blank|leer
+a value in|ein Wert je nach Fall,
 cases|Fälle
 case|Fall
 end cases|Ende Fälle
@@ -937,8 +970,12 @@ its name in the source, no description by the author yet|Name in der Quelle, noc
 see the description of|siehe die Beschreibung von
 the figure before it|der Abbildung davor
 part|Teil
+drawing with arrows|Zeichnung mit Pfeilen
 drawing with the labels|Zeichnung mit den Beschriftungen
 drawing with the label|Zeichnung mit der Beschriftung
+with arrows|mit Pfeilen
+with the labels|mit den Beschriftungen
+with the label|mit der Beschriftung
 drawing with title:|Zeichnung mit Titel:
 drawing with|Zeichnung mit
 drawing without a description|Zeichnung ohne Beschreibung
@@ -951,7 +988,8 @@ the labels|die Beschriftungen
 the label|die Beschriftung
 the words|die Wörter
 the word|das Wort
-different labels|verschiedene Beschriftungen
+different labels|verschiedenen Beschriftungen
+many different labels|vielen verschiedenen Beschriftungen
 title:|Titel:
 legend:|Legende:
 x axis:|x-Achse:
@@ -1047,6 +1085,7 @@ all cyan|alles cyanfarben
 grey|grau
 all grey|alles grau
 shaded|schattiert
+all italic|alles kursiv
 all shaded|alles schattiert
 olive|olivgrün
 all olive|alles olivgrün
@@ -1089,9 +1128,11 @@ all dark turquoise|alles dunkeltürkis
 dark yellow|dunkelgelb
 all dark yellow|alles dunkelgelb
 all bold|alles fett
+all numbers bold|alle Zahlen fett
+all numbers italic|alle Zahlen kursiv
 struck out|durchgestrichen
 end struck out|Ende durchgestrichen
-the same author|dieselbe Person
+the same author or authors|dieselbe Person oder dieselben Personen
 reference|Quelle
 references|Quellen
 badge:|Abzeichen:
@@ -1105,6 +1146,7 @@ labels above:|Beschriftungen oben:
 labels above all:|Beschriftungen über allem:
 above all:|über allem:
 below all:|unter allem:
+between them:|zwischen ihnen:
 on the left:|links:
 in the middle:|in der Mitte:
 on the right:|rechts:
@@ -1140,6 +1182,37 @@ loop from a label to itself|Schleife von einer Beschriftung zu sich selbst
 the numbers are not told|die Zahlen sind nicht genannt
 other numbers are not told|weitere Zahlen sind nicht genannt
 other words are not told|weitere Wörter sind nicht genannt
+the labels are not told|die Beschriftungen sind nicht genannt
+not told:|nicht genannt:
+other labels|weitere Beschriftungen
+lines and arrows|Linien und Pfeile
+other lines and arrows|weitere Linien und Pfeile
+arrows and other lines|Pfeile und weitere Linien
+other arrows and other lines|weitere Pfeile und Linien
+other signs|weitere Zeichen
+other values|weitere Werte
+values and error bars|Werte und Fehlerbalken
+other values and error bars|weitere Werte und Fehlerbalken
+error bars|Fehlerbalken
+pictures|Bilder
+what is plotted|was gezeichnet ist
+how they belong together|was wozu gehört
+pictures are not told|Bilder sind nicht beschrieben
+panel|Teilbild
+panels, not told apart|Teilbildern, nicht einzeln beschrieben
+coloured areas|farbige Flächen
+coloured areas are not told|farbige Flächen sind nicht beschrieben
+how they belong together is not told|was wozu gehört, ist nicht genannt
+in all|insgesamt
+between the labels, not told one by one|zwischen den Beschriftungen, nicht einzeln beschrieben
+the values are not told|die Werte sind nicht genannt
+other values are not told|weitere Werte sind nicht genannt
+the values and error bars are not told|die Werte und Fehlerbalken sind nicht genannt
+other values and error bars are not told|weitere Werte und Fehlerbalken sind nicht genannt
+error bars are not told|Fehlerbalken sind nicht genannt
+what is plotted is not told|was gezeichnet ist, ist nicht beschrieben
+other labels are not told|weitere Beschriftungen sind nicht genannt
+among them|darunter
 the lines are not told|die Linien sind nicht genannt
 arrow is not told|Pfeil ist nicht genannt
 arrows are not told|Pfeile sind nicht genannt

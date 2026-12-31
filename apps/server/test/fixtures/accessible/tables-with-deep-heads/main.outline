@@ -1,0 +1,224 @@
+H1: 1 Tables with deep heads
+Sect
+  Caption: Table 1: Three levels of heads.
+  Table
+    TR
+      TH: 
+      TH: 
+      TH [4x1]: North
+      TH [4x1]: South
+    TR
+      TH: 
+      TH: 
+      TH [2x1]: Rye
+      TH [2x1]: Oats
+      TH [2x1]: Rye
+      TH [2x1]: Oats
+    TR
+      TH: Mill
+      TH: Wheel
+      TH: Sacks↑
+        Formula alt=up arrow
+      TH: Loss↓
+        Formula alt=down arrow
+      TH: Sacks↑
+        Formula alt=up arrow
+      TH: Loss↓
+        Formula alt=down arrow
+      TH: Sacks↑
+        Formula alt=up arrow
+      TH: Loss↓
+        Formula alt=down arrow
+      TH: Sacks↑
+        Formula alt=up arrow
+      TH: Loss↓
+        Formula alt=down arrow
+    TR
+      TH [1x2]: Upper
+      TH: wood
+      TD: 41.2
+      TD: 0.12
+      TD: 38.1
+      TD: 0.21
+      TD: 40.0
+      TD: 0.15
+      TD: 37.2
+      TD: 0.25
+    TR
+      TH: iron
+      TD: 44.5∗
+        Formula alt=star
+      TD: 0.10
+      TD: 39.9∗∗
+        Formula alt=star star
+      TD: 0.19
+      TD: 43.1
+      TD: 0.11
+      TD: 38.8
+      TD: 0.20
+    TR
+      TH [1x2]: Lower
+      TH: wood
+      TD: 31.2
+      TD: 0.22
+      TD: 28.1
+      TD: 0.31
+      TD: 30.0
+      TD: 0.25
+      TD: 27.2
+      TD: 0.35
+    TR
+      TH: iron
+      TD: 34.5
+      TD: 0.20
+      TD: 29.9
+      TD: 0.29
+      TD: 33.1
+      TD: 0.21
+      TD: 28.8
+      TD: 0.30
+    TR
+      TD [10x1]: ∗ p < 0.05, ∗∗ p < 0.01 against wood.
+        Span lang=en-US alt=star
+        Formula alt=p is less than 0.05
+        Formula alt=star star
+        Formula alt=p is less than 0.01
+Sect
+  Caption: Table 2: Heads that reach down.
+  Table
+    TR
+      TH [1x3]: Mill
+      TH [4x1]: Year
+    TR
+      TH [2x1]: 1901
+      TH [2x1]: 1902
+    TR
+      TH: May
+      TH: June
+      TH: May
+      TH: June
+    TR
+      TH: Upper
+      TD: 4
+      TD: 5
+      TD: 6
+      TD: 7
+    TR
+      TH: Lower
+      TD: 8
+      TD: 9
+      TD: 10
+      TD: 11
+Sect
+  Caption: Table 3: A table on its side.
+  Table
+    TR
+      TH: Road
+      TH: Carts a
+        Reference
+      TH: Sacks
+      TH: Change
+    TR
+      TH: North road b
+        Reference
+      TD: 120
+      TD: 1400
+      TD: +4.1% ↑
+        Formula alt=up arrow
+    TR
+      TH: South road
+      TD: 95
+      TD: 990
+      TD: −2.3% ↓
+        Formula alt=down arrow
+    TR
+      TH: Mill lane [1]
+      TD: 12
+      TD: 103 [2]
+        Formula alt=10 cubed
+      TD: 0.0%
+  L
+    LI
+      Lbl: a
+      LBody
+        P: Counted at noon.
+    LI
+      Lbl: b
+      LBody
+        P: Closed in winter.
+Sect
+  Caption: Table 4: Heads turned upright.
+  Table
+    TR
+      TH: Mill
+      TH: Has a wheel
+      TH: Has a road
+      TH: Open in winter
+      TH: Sacks
+    TR
+      TH: Upper
+      TD: ✓
+      TD: ✗
+      TD: ✓
+      TD: 12
+    TR
+      TH: Lower
+      TD: ✓
+      TD: ✓
+      TD: ✗
+      TD: 14
+    TR
+      TH: Old
+      TD: ✗
+      TD: (✓)
+      TD: –
+      TD: 0
+Sect
+  Caption: Table 5: Names of groups turned upright.
+  Table
+    TR
+      TH: 
+      TH: Grain
+      TH: May
+      TH: June
+    TR
+      TH [1x3]: Upper
+      TH: Rye
+      TD: 1.2
+      TD: 1.3
+    TR
+      TH: Oats
+      TD: 2.2
+      TD: 2.3
+    TR
+      TH: Hay
+      TD: 3.2
+      TD: 3.3
+    TR
+      TH [1x3]: Lower
+      TH: Rye
+      TD: 4.2
+      TD: 4.3
+    TR
+      TH: Oats
+      TD: 5.2
+      TD: 5.3
+    TR
+      TH: Hay
+      TD: 6.2
+      TD: 6.3
+    TR
+      TH [2x1]: Mean
+      TD: 3.7
+      TD: 3.8
+P: The tables have deep heads.
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: Ann Oar. Mills. 1901.
+  LI
+    Lbl: [2]
+    LBody
+      P: Bo Reed. Roads. 1902.

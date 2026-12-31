@@ -1,0 +1,6 @@
+H1: 1 Parts
+P: We split X = X⊤ + X⊥, the projection onto the tangent plane, and ⟨e⊤ i, e⊤ i⟩ + ⟨e⊥ i, e⊥ i⟩ = 1, and ∇⊤u, ∑︁ 
+  Formula alt=capital X equals capital X tangential plus capital X perp
+  Formula alt=open angle bracket e sub i tangential comma e sub i tangential close angle bracket plus open angle bracket e sub i perp comma e sub i perp close angle bracket equals 1
+  Formula alt=nabla tangential u
+  Formula alt=the sum over i of vertical bar e sub i tangential vertical bar squared equals n

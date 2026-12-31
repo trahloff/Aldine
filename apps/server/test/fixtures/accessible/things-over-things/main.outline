@@ -1,0 +1,29 @@
+H1: 1 Glued mills
+P: Given X → Z ← Y in a category, we write X ∏︁ Z Y for the pullback, and X ∐︁ W Y for the pushout. A product is 
+  Formula alt=capital X to capital Z left arrow capital Y
+  Formula alt=capital X product with capital Z below, capital Y
+  Formula alt=capital X coproduct with capital W below, capital Y
+  Formula alt=capital C the product over capital S of f open paren capital S close paren
+  Formula alt=c the product over p of open paren 1 minus p close paren
+H1: 2 Loops
+P: Each loop ℓ ∈ L has a field ϕℓ of its own, and cos(ϕ + a) = ∑︁ ℓ∈L cos(α(ϕℓ + c(ℓ)a)). The law of ϕℓ is known.
+  Formula alt=ell in script capital L
+  Formula alt=phi superscript ell
+  Formula alt=cosine open paren phi plus a close paren equals the sum over ell in script capital L of cosine open paren alpha open paren phi superscript ell end superscript plus c open paren ell close paren a close paren close paren
+  Formula alt=phi superscript ell
+  Formula alt=open paren ii close paren
+  Formula alt=open paren iii close paren
+  Formula alt=blackboard capital E open bracket double vertical bar colon e to the power i phi end power colon double vertical bar sub capital H given script capital F close bracket is less than infinity.
+H1: 3 Measures
+P: Let ν be a probability measure on the well, and compare measures. If ν ≪ dx, then all is smooth, and δ ≪ 1 is 
+  Formula alt=nu
+  Formula alt=nu much-less-than sign d x
+  Formula alt=delta is much less than 1
+P: By property 2◦ of the mill and by 1◦ the wheel turns by 30◦, and by an angle of 2◦.
+  Formula alt=2 superscript circle
+  Formula alt=1 superscript circle
+  Formula alt=30 degrees
+  Formula alt=2 degrees
+P: Let e1 +∼ e2 if two wheels turn alike, and e1 ±∼ e2 if they turn at all.
+  Formula alt=e sub 1 tilde sign with plus above, e sub 2
+  Formula alt=e sub 1 tilde sign with plus or minus above, e sub 2

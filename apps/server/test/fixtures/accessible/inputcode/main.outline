@@ -15,4 +15,5 @@ P: def turn(wheel):
   Code: def turn(wheel):
 P: return wheel + 1
   Code indent=4: return wheel + 1
+    Span alt=indent 1, return
 P: The text goes on.

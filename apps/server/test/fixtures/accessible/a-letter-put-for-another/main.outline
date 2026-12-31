@@ -1,0 +1,14 @@
+H1: One for another
+P: Mira Lobe
+P: November 14, 2023
+P: Let x(i→b) be the row x with b for its i-th boat. So x(i→1) and x(i→−1) differ in one boat, and f(i1→1) 0 is a
+  Formula alt=x superscript open paren i to b close paren
+  Formula alt=x
+  Formula alt=b
+  Formula alt=i
+  Formula alt=x superscript open paren i to 1 close paren
+  Formula alt=x superscript open paren i to minus 1 close paren
+  Formula alt=f sub 0 superscript open paren i sub 1 to 1 close paren
+  Formula alt=f superscript open paren n goes to infinity close paren
+  Formula alt=a sub n goes to 1
+  Formula alt=the limit as i goes to 1 of g open paren i close paren

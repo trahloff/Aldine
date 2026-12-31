@@ -1,0 +1,44 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsthm,amsmath}
+\newtheorem{prop}{Proposition}
+\theoremstyle{definition}
+\newtheorem*{prf}{Proof}
+\newtheorem{rmk}{Remark}
+\makeatletter
+\newsavebox{\proofbox}
+\sbox{\proofbox}{\unitlength 1\p@\begin{picture}(7,7)%
+  \put(0,0){\framebox(7,7){}}\end{picture}}
+\newenvironment{claimproof}
+  {\par\vskip 3pt {\normalfont\itshape Proof.}\enskip}
+  {\hspace*{\fill}\usebox\proofbox \vskip 3pt\par}
+\makeatother
+\begin{document}
+\section{Loaves}
+\begin{prop} The loaf is warm. \end{prop}
+\begin{claimproof} It is warm, as $a=b$ cancels the crust. \end{claimproof}
+
+\begin{prop} The crust is brown. \end{prop}
+\begin{claimproof} We have
+\[ a = b. \]
+\end{claimproof}
+
+\begin{prop} The oven is hot. \end{prop}
+\begin{prf} It is lit, up to a constant.\qed
+\end{prf}
+\begin{prop} The flour is dry. \end{prop}
+\begin{prf} It holds that
+\[ c = d, \]
+and so it is up to a constant.\qed
+\end{prf}
+\begin{rmk} The loaf is round. \qed \end{rmk}
+
+\paragraph{Baking.} We bake by night, when it is cool.\qed
+
+\begin{prop}
+The kiln $\mathcal{K}$ has a warm door. By equation (1) it is the door of all tiles on round floors. \qed
+\end{prop}
+As a by-product, we can build all doors, and the proof comes later.
+
+\begin{prop} The door is small. \qed \end{prop}
+\end{document}

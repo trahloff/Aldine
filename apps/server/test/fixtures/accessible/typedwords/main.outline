@@ -5,7 +5,7 @@ P: Each rower has a wage, and the fraction of the season spent on the water tell
   Formula alt=WaterShare
   Formula alt=capital Wage sub i
   Formula alt=i
-  Formula alt=capital Wage sub i equals beta sub 0 plus beta sub 1 WaterShare sub i plus beta sub const FracRow squared plus a b c d plus epsilon sub i, equation (1)
+  Formula alt=capital Wage sub i equals beta sub 0 plus beta sub 1 end sub WaterShare sub i plus beta sub const end sub FracRow squared plus a b c d plus epsilon sub i, equation (1)
   Formula alt=a b c d
   Formula alt=x sub const
   Formula alt=RwdBts

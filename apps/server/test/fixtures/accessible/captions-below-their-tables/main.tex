@@ -1,0 +1,46 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,subcaption,threeparttable,graphicx}
+\begin{document}
+\section{Mills}
+\begin{table}[ht]\centering
+\begin{tabular}{lcc}\toprule Mill & May & June \\ \midrule Upper & 1 & 2 \\ Lower & 3 & 4 \\ \bottomrule\end{tabular}
+\caption{Sacks of two mills.}
+\end{table}
+\begin{table}[ht]\centering
+\begin{threeparttable}
+\begin{tabular}{lcc}\toprule Road & Day & Night \\ \midrule North\tnote{a} & 5 & 6 \\ South & 7 & 8 \\ \bottomrule\end{tabular}
+\begin{tablenotes}\item[a] Closed in winter.\end{tablenotes}
+\end{threeparttable}
+\caption{Carts of two roads.}
+\end{table}
+\begin{table}[ht]
+\begin{subtable}{0.48\textwidth}\centering
+\begin{tabular}{lcc}\toprule Mill & Rye & Oats \\ \midrule Upper & 1 & 2 \\ Lower & 3 & 4 \\ \bottomrule\end{tabular}
+\caption{In spring}
+\end{subtable}\hfill
+\begin{subtable}{0.48\textwidth}\centering
+\begin{tabular}{lcc}\toprule Mill & Rye & Oats \\ \midrule Upper & 5 & 6 \\ Lower & 7 & 8 \\ \bottomrule\end{tabular}
+\caption{In autumn}
+\end{subtable}
+\caption{Two parts and one name below both.}
+\end{table}
+\begin{table}[ht]
+\begin{minipage}{0.48\textwidth}\centering
+\begin{tabular}{lcc}\toprule Door & Up & Down \\ \midrule Front & 1 & 2 \\ Back & 3 & 4 \\ \bottomrule\end{tabular}
+\caption{Doors.}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}\centering
+\begin{tabular}{lcc}\toprule Stone & Old & New \\ \midrule Large & 5 & 6 \\ Small & 7 & 8 \\ \bottomrule\end{tabular}
+\caption{Stones.}
+\end{minipage}
+\end{table}
+\begin{table}[ht]\centering
+\caption{Bread, with its name above.}
+\begin{tabular}{lcc}\toprule Bread & Ann & Bo \\ \midrule Rye & 1 & 2 \\ Oats & 3 & 4 \\ \bottomrule\end{tabular}
+\end{table}
+\begin{figure}[ht]\centering
+\rule{2cm}{1cm}
+\caption{A figure has its name below.}
+\end{figure}
+\end{document}

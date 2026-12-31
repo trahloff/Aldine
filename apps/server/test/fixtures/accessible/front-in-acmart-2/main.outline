@@ -4,11 +4,15 @@ P: Moulins bruyants
 P: ANN B. MILLER ∗, Institute for Mills, Nowhere
   Link: ANN B. MILLER
   Reference
+    Span alt=mark star
 P: BEN STONE, JR.∗†, Institute for Mills, Nowhere and Sea School, Elsewhere
   Reference
+    Span alt=mark star
   Reference
+    Span alt=mark dagger
 P: ZOË WHÉEL †, The Wind Group, Elsewhere
   Reference
+    Span alt=mark dagger
 Sect
   Figure alt=A wheel.
   Caption: (a) Wheel
@@ -19,9 +23,11 @@ Sect
   Caption: Fig. 1. Parts of a mill: (a) the wheel, (b) the stone, (c) the sail.
 Note: ∗ Equal contribution.
   Lbl: ∗
+    Span alt=star
   P: Equal contribution.
 Note: † Lead of the project.
   Lbl: †
+    Span alt=dagger
   P: Lead of the project.
 Note: Authors’ Contact Information: Ann B. Miller, Institute for Mills, Dept. of Wheels, Oldtown, Nowhere, ann@mill.
   P: Authors’ Contact Information: Ann B. Miller, Institute for Mills, Dept. of Wheels, Oldtown, Nowhere, ann@mill.
@@ -89,7 +95,7 @@ Sect
     TR
       TH: Stone
       TD: 60 (1.2)∗
-        Formula alt=superscript star
+        Formula alt=star
       TD: 62 (1.1)∗∗
         Formula alt=star star
     TR

@@ -1,0 +1,76 @@
+\documentclass{article}\usepackage{amsmath,amssymb}\usepackage{tikz-cd}\usepackage{pgfplots}\pgfplotsset{compat=1.18}\usepgfplotslibrary{groupplots}\usetikzlibrary{shapes.geometric,arrows.meta,calc,positioning}\tikzset{tail reversed/.code={\pgfsetarrowsstart{tikzcd to}}}\usepackage{resmes}
+\makeatletter\renewcommand\small{\@setfontsize\small\@ixpt{11}}\makeatother
+\newcommand{\byrule}{\mathbin{\vrule height 1.6ex depth 0pt width 0.13ex\vrule height 0.13ex depth 0pt width 1.3ex}}
+\newcommand{\byrules}{\,\rule{.1mm}{2.4mm}\rule{2.4mm}{.1mm}\,}
+\newcommand{\bytikz}{\mathbin{\begin{tikzpicture}\draw (0,.25) -- (0,0) -- (.25,0);\end{tikzpicture}}}
+\begin{document}
+An arrow typed from its end, and a loop.
+\[\begin{tikzcd} A & B \arrow["f", tail reversed, no head, from=1-1, to=1-2] \arrow["g", tail reversed, no head, from=1-2, to=1-2, loop, in=10, out=80, distance=8mm] \end{tikzcd}\]
+An arrow typed once more for its name.
+\[\begin{tikzcd} F \arrow{r}{\Phi}\arrow[swap]{d} \arrow{d}[swap]{\pi_{_F}} & E \arrow{d}{\pi_{_E}}\\ N \arrow{r}[swap]{\phi}& M \end{tikzcd}\]
+Long names are said once, and $x_{_{a}}$, $\pi_{_{A \to B}}$.
+\[\begin{tikzcd} \Gamma(T^*N)\otimes\Gamma(E)\otimes\Gamma(E) \arrow[r,"f"] \arrow[d,"g"'] & B \arrow[d] \\ C \arrow[r] & \Gamma(T^*M)\otimes\Gamma(F)\otimes\Gamma(F) \end{tikzcd}\]
+A measure on a part: $\mu\resmes A$, $\lambda^{n-1}\resmes\{a<z\}$, $\mu\byrule A$, $\mu\byrules A$, $\mu\bytikz A$, $\mu\llcorner A$, and the corners $\llcorner A \lrcorner$.
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\node[draw,circle] (v) at (0,2) {rye};\foreach \x/\n in {-3/left,0/middle,3/right} {\node[draw,regular polygon,regular polygon sides=3,fill=red!20,minimum size=12mm] (\n) at (\x,0) {};\draw[dashed,thick] (v) -- (\n);\node[below=2pt of \n] {\n};}\end{tikzpicture}
+\caption{Lines to triangles, and no arrow.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\node (a) at (0,0) {\small rye};\node (b) at (3,0) {\small oats};\draw[->] (a) -- (b);\end{tikzpicture}
+\caption{All of it is told.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\node (a) at (0,0) {mill};\node (b) at (4,0) {barn};\draw[->] ([yshift=2mm]a.east) -- ([yshift=2mm]b.west);\draw[->] ([yshift=-2mm]b.west) -- ([yshift=-2mm]a.east);\end{tikzpicture}
+\caption{Beside the middle.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{axis}[ybar,symbolic x coords={rye,oats},xtick=data,error bars/y dir=both,error bars/y explicit,width=5cm]\addplot coordinates {(rye,3) +- (0,1) (oats,2) +- (0,.5)};\end{axis}\end{tikzpicture}
+\caption{Bars with errors.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{groupplot}[group style={group size=2 by 1},width=5cm,xlabel={$N$}]\nextgroupplot[title={One}]\addplot {x};\nextgroupplot[title={Other}]\addplot {x^2};\end{groupplot}\end{tikzpicture}
+\caption{Two plots.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\foreach \n/\x/\y in {sow/0/2,in spring/0/1.5,reap/3/2,in summer/3/1.5,grind/1.5/.5,in autumn/1.5/0} \node at (\x,\y) {\n};\draw (-1,1.2) rectangle (1,2.3);\draw (2,1.2) rectangle (4,2.3);\draw (-1,1) -- (4,1);\end{tikzpicture}
+\caption{Names and seasons.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\foreach \i in {1,...,26} \node at ({mod(\i,6)*2},{-floor(\i/6)}) {box\i a};\node[draw,circle,inner sep=0pt] at (5,-6) {$+$};\draw[->] (0,-6) -- (4.7,-6);\end{tikzpicture}
+\caption{Many names and a sign.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\node at (0,2) {rye mill};\node at (5,2) {oat barn};\draw[double,->] (1,2) -- node {/} (4,2);\fill[red!30] (0,1) to[out=0,in=180] (5,.5) -- (5,0) to[out=180,in=0] (0,.6) -- cycle;\end{tikzpicture}
+\caption{A struck arrow and a band.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\draw (0,0) circle (1);\draw (2,1) circle (1);\foreach \n/\x/\y in {a/0/0,b/2/1,c/1/1,d/3/0,e/2/2} \node at (\x,\y) {$\n$};\fill[blue!20] (4,0) circle (.5);\fill[blue!20,rounded corners] (5,0) rectangle (7,1);\end{tikzpicture}
+\caption{Letters at points.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{axis}[xmode=log,xtick={100,500,1000,20000},xticklabels={100,500,1k,full},ytick={0,500,1000},yticklabels={0,500,{1,000}},ymin=0,ymax=1100,width=7cm,xlabel={Sacks}]\addplot coordinates {(100,200) (500,600) (1000,700) (20000,1000)};\draw[dashed] (axis cs:500,0) -- (axis cs:500,1000);\node at (axis cs:3000,300) {$\approx 500$};\end{axis}\end{tikzpicture}
+\caption{Numbers and names along one axis, and a line at a value.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\draw (0,1) -- (4,1);\foreach \x/\n in {0/12,2/7,4/3} \node[draw,fill=white] at (\x,1) {\n};\foreach \x/\n in {0/12,2/7,4/3} \node at (\x,0) {\n};\foreach \i in {1,...,8} \node at ({mod(\i-1,4)},{-1-floor((\i-1)/4)}) {\i};\end{tikzpicture}
+\caption{A line behind boxes, and rows of numbers.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{axis}[width=5cm,ylabel={Rye},axis y line*=left]\addplot {x};\end{axis}\begin{axis}[width=5cm,ylabel={Oats},axis y line*=right,axis x line=none]\addplot {x^2};\end{axis}\end{tikzpicture}\begin{tikzpicture}\begin{axis}[width=4.5cm,title={Left}]\addplot {x};\end{axis}\begin{axis}[width=4.5cm,title={Right},at={(5cm,0)}]\addplot {x^2};\end{axis}\end{tikzpicture}
+\caption{Two axes in one plot, and two plots.}
+\end{figure}
+
+\[\begin{tikzcd} E \arrow{r}{p}\arrow[swap]{d} \arrow{d} & F \arrow{d} \\ G \arrow{r} & H \end{tikzcd}\]
+\end{document}

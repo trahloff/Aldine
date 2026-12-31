@@ -1,0 +1,198 @@
+H1: 1 Cells in parts
+Sect
+  Caption: Table 1: Numbers in two columns.
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+      TH: Loss
+      TH: Share
+    TR
+      TH: Upper
+      TD: 12.5
+      TD: 3 ± 0.4
+        Formula alt=plus or minus
+      TD: 1.25
+    TR
+      TH: Lower
+      TD: 1.75
+      TD: 11 ± 1.2
+        Formula alt=plus or minus
+      TD: 10.5
+Sect
+  Caption: Table 2: A table in a table.
+  Table
+    TR
+      TH: Mill
+      TH: Parts
+      TH: Sum
+    TR
+      TH: Upper
+      TD: rye 4 oats 5
+        P: rye 4
+        P: oats 5
+      TD: 9
+    TR
+      TH: Lower
+      TD: rye 6 oats 7
+        Table
+          TR
+            TH: rye
+            TD: 6
+          TR
+            TH: oats
+            TD: 7
+      TD: 13
+Sect
+  Caption: Table 3: Marks of notes in a table.
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+      TH: Carts
+    TR
+      TH: Upper 1
+        Reference
+      TD: 4
+      TD: 5
+    TR
+      TH: Lower
+      TD: 6 2
+        Reference
+      TD: 7
+  Note: 1 On the hill.
+    Lbl: 1
+    P: On the hill.
+  Note: 2 Wet ones left out.
+    Lbl: 2
+    P: Wet ones left out.
+Sect
+  Caption: Table 4: Groups in the middle column.
+  Table
+    TR
+      TH: No.
+      TH: Grain
+      TH: Mill
+      TH: Sacks
+    TR
+      TH: 1
+      TD [1x2]: Rye
+      TD: Upper
+      TD: 4
+    TR
+      TH: 2
+      TD: Lower
+      TD: 5
+    TR
+      TH: 3
+      TD [1x2]: Oats
+      TD: Upper
+      TD: 6
+    TR
+      TH: 4
+      TD: Lower
+      TD: 7
+Sect
+  Caption: Table 5: How much of it. • yes, • no, ◦ in part.
+    Span lang=en-US alt=green circle
+    Span lang=en-US alt=red circle
+    Span lang=en-US alt=open circle
+  Table
+    TR
+      TH: Mill
+      TH: Wheel
+      TH: Road
+      TH: Door
+    TR
+      TH: Upper
+      TD lang=en-US: •
+        Span lang=en-US alt=green circle
+      TD lang=en-US: •
+        Span lang=en-US alt=red circle
+      TD lang=en-US: ◦
+        Span lang=en-US alt=open circle
+    TR
+      TH: Lower
+      TD lang=en-US: •
+        Span lang=en-US alt=red circle
+      TD lang=en-US: •
+        Span lang=en-US alt=green circle
+      TD lang=en-US: •
+        Span lang=en-US alt=green circle
+Sect
+  Caption: Table 6: Stars for how good it is.
+  Table
+    TR
+      TH: Mill
+      TH: Bread
+      TH: Beer
+    TR
+      TH: Upper
+      TD: ★★★
+        Formula alt=star star star
+      TD: ★★
+        Formula alt=star star
+    TR
+      TH: Lower
+      TD: ★
+        Formula alt=star
+      TD: +/−
+        Formula alt=plus
+        Formula alt=minus
+    TR
+      TH: Old
+      TD: ↑↑
+        Formula alt=up arrow up arrow
+      TD: ↔
+        Formula alt=left right arrow
+Sect
+  Caption: Table 7: Questions and answers.
+  Table
+    TR
+      TH: Question
+      TD: How many sacks are at the upper mill, if two carts with four sacks each came in the morning?
+    TR
+      TH: Mill A
+      TD: There are eight sacks. (right)
+    TR
+      TH: Mill B
+      TD: There are six sacks, for two were wet. (wrong)
+P: Card 1
+Table
+  TR
+    TH: Mill:
+    TD: upper
+  TR
+    TH: Sacks:
+    TD: 4
+Sect
+  Caption: Table 8: A caption below, and units as heads.
+  Table
+    TR
+      TH: 
+      TH [2x1]: Rye
+      TH [2x1]: Oats
+    TR
+      TH: Mill
+      TH: kg
+      TH: %
+      TH: kg
+      TH: %
+    TR
+      TH: Upper
+      TD: 4
+      TD: 40
+      TD: 5
+      TD: 50
+    TR
+      TH: Lower
+      TD: 6
+      TD: 60
+      TD: 5
+      TD: 50
+    TR
+      TH: Sum
+      TD: 10
+      TD: 100
+      TD: 10
+      TD: 100

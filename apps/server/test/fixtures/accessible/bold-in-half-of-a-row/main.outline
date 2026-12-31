@@ -6,6 +6,7 @@ P: The mills are compared in Table 1 and Table 2. Let x be the vector of loads, 
   Formula alt=capital V
   Formula alt=m squared
 Sect
+  Caption: Table 1: Bold by two commands
   Table
     TR
       TH: Mill
@@ -30,8 +31,8 @@ Sect
       TD: 0.63
       TD: x
         Formula alt=bold x
-  Caption: Table 1: Bold by two commands
 Sect
+  Caption: Table 2: Bold by one command
   Table
     TR
       TH: Mill
@@ -50,4 +51,3 @@ Sect
         Formula alt=bold 0.21
       TD: 1.59 × 10−5
         Formula alt=bold 1.59 times bold 10 to the minus bold 5
-  Caption: Table 2: Bold by one command

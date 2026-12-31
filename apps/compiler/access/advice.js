@@ -4,11 +4,12 @@
  * means something. A screen reader reads the bare numbers.
  */
 const { each, element, leaf, textOf, piecesOf, isText, wordsOf } = require('./elements.js');
+const { baseName } = require('./fonts.js');
 const { nameOfColour } = require('./keys.js');
 const { isBoldPiece } = require('./tables.js');
 const { OWN } = require('./tongue.js');
 
-const COLOURS = 'green|red|blue|yellow|orange|purple|violet|pink|teal|cyan|magenta|lavender|lilac|olive|brown|gr[ae]y|grün|rot|blau|gelb|lila|violett|lavendel|rosa|türkis|braun|grau';
+const COLOURS = 'green|red|blue|yellow|orange|purple|violet|pink|teal|cyan|magenta|lavender|lilac|olive|brown|gr[ae]y|grüne?[nrs]?|rote?[nrs]?|blaue?[nrs]?|gelbe?[nrs]?|lila|violette?[nrs]?|lavendel|rosa|türkis|braune?[nrs]?|graue?[nrs]?';
 const THINGS = 'cells?|entries|numbers?|values?|figures?|text|rows?|columns?|backgrounds?|shading|colou?r|font|type|Zellen?|Werte?|Zahlen?|Einträge|Zeilen?|Spalten?|Hintergrund|Schrift';
 const MEANS = '=|:|is|are|indicates?|denotes?|marks?|means?|shows?|represents?|highlights?|flags?|refers?|stands? for|corresponds?|ist|sind|bedeute[nt]|kennzeichne[nt]|markier(?:t|en)|zeig(?:t|en)|steh(?:t|en) für';
 /** The same words at the beginning of a sentence too; "in Red River" is no colour. */
@@ -21,11 +22,13 @@ const MARKS = [
   ['a colour', new RegExp(`\\b(?:[Ii]n|[Ww]ith|[Bb]y|[Mm]it) (?:light |dark |hell|dunkel)?(?:${COLOURS})\\b(?!\\s+(?:box|frame|line|arrow|curve|circle))|\\((?:${COLOURS})\\)|(?<![\\p{L}-])(?:[Ll]ight |[Dd]ark |[Hh]ell|[Dd]unkel)?(?:${anyCase(COLOURS)})(?: hinterlegt\\p{L}*)?(?:[- ](?:${THINGS}))?\\s*(?:${MEANS})(?!\\p{L})|\\b(?:[Ss]haded|[Cc]olou?red|[Ff]arbig\\p{L}*|[Ss]chattiert\\p{L}*|grau hinterlegt\\p{L}*)\\b`, 'u')],
 ];
 /** "Rows shaded in light gray", "with a blue background", "the red numbers": where the table has that colour, these are the words for it whatever verb the sentence has. "In Red River" names none. */
-const LOOK_NAMED = new RegExp(`\\b(?:[Ii]n|[Ww]ith|[Bb]y|[Mm]it) (?:an? |the |einem |einer )?(?:light[ -]?|dark[ -]?|pale |hell|dunkel)?(?:${COLOURS})\\b(?!\\s+(?:box|frame|line|arrow|curve|circle))|(?<![\\p{L}-])(?:${anyCase(COLOURS)})[- ](?:shaded|highlighted|colou?red|cells?|entries|numbers?|values?|rows?|columns?|backgrounds?|shading|text|font)(?!\\p{L})`, 'gu');
+const LOOK_NAMED = new RegExp(`\\b(?:[Ii]n|[Ww]ith|[Bb]y|[Mm]it) (?:an? |the |einem |einer )?(?:light[ -]?|dark[ -]?|pale |hell|dunkel)?(?:${COLOURS})\\b(?!\\s+(?:box|frame|line|arrow|curve|circle))|(?<![\\p{L}-])(?:${anyCase(COLOURS)})[- ](?:shaded|highlighted|colou?red|cells?|entries|numbers?|values?|rows?|columns?|backgrounds?|shading|text|font|Zellen?|Werte?|Zahlen?|Einträge|Zeilen?|Spalten?|Schrift|Hintergrund|hinterlegt\\p{L}*|unterlegt\\p{L}*|markiert\\p{L}*|hervorgehoben\\p{L}*|gefärbt\\p{L}*)(?!\\p{L})`, 'gu');
 /** Without one of these a sentence only names the look of something. */
 const MEANING = /\bin (?:bold|italics|kursiv|fett)|\b(?:best|better|worse|worst|second|top|high(?:est|er)|low(?:est|er)|larg(?:est|er)|small(?:est|er)|winn(?:er|ing)|runner-up|significan\p{L}*|improve\p{L}*|indicat\p{L}*|denot\p{L}*|mark(?:s|ed)?|highlight\p{L}*|flag(?:s|ged)?|represent\p{L}*|means?|ours?|bester?|beste[ns]?|zweit\p{L}*|höchst\p{L}*|niedrigst\p{L}*|besser\p{L}*|schlechter\p{L}*|signifikan\p{L}*|kennzeichne\p{L}*|markier\p{L}*|hervorgehoben\p{L}*|bedeute[nt])\b/iu;
 /** "Bold entries pass the test": what is said of the numbers in a look is the meaning of the look. */
-const OF_NUMBERS = new RegExp(`\\b(?:bold(?:face|faced|ed)?|italic(?:i[sz]ed)?|underlined|shaded|colou?red|${COLOURS})\\s+(?:cells?|entries|numbers?|values?|figures?|rows?|columns?|results?|scores?)\\b`, 'iu');
+const OF_NUMBERS = new RegExp(`\\b(?:bold(?:face|faced|ed)?|italic(?:i[sz]ed)?|underlined|shaded|colou?red|${COLOURS})\\s+(?:cells?|entries|numbers?|values?|figures?|rows?|columns?|results?|scores?)\\b|\\b(?:cells?|entries|numbers?|values?|rows?|columns?|results?|scores?)\\s+(?:\\p{L}+\\s+){0,2}in\\s+(?:bold|italics?|${COLOURS})\\b|\\b(?:bold(?:face|faced|ed)?|italics?|italici[sz]ed|underlined?|shaded|fett|kursiv|unterstrichen|schattiert)(?:\\s*,?\\s+(?:where|when|whenever|if|wo|wenn|falls)\\b|(?:\\s+(?:or|and|oder|und)\\s+\\S{1,12})?\\s*:)`, 'iu');
+/** "The best results are highlighted" names no look. */
+const HIGHLIGHTED = /\bhighlight(?:s|ed|ing)?\b|\bhervorgehoben\p{L}*|\bhervorheb\p{L}*/iu;
 const BEST = /\b(?:best|top|winn(?:er|ing)|beste[nrs]?)\b/iu;
 const BETTER = /\b(?:better|preferred|besser(?:e[nrs]?)?|bevorzugte?[nrs]?)\b/iu;
 
@@ -45,6 +48,9 @@ function marksIn(text) {
   }
   return { found, what: best ? 'the best values' : better ? 'the better values' : 'something' };
 }
+
+/** Whether a sentence says that the best numbers are highlighted, but not how. */
+const isHighlightSaid = (text) => HIGHLIGHTED.test(text) && text.split(/(?<=[.;!?])\s+(?=\p{Lu}|\p{L}{4})/u).some((sentence) => HIGHLIGHTED.test(sentence) && (BEST.test(sentence) || BETTER.test(sentence)) && !NAMES_A_LOOK.test(sentence));
 
 /** The colours an author may name for letters, by what the writer calls them; an ink near two of them may have either name. */
 const LETTERS_IN = { red: /\b(?:red|rote?[nrs]?)\b/iu, green: /\bgreen\b|(?<!\p{L})grüne?[nrs]?\b/iu, blue: /\b(?:blue|blaue?[nrs]?)\b/iu, orange: /\borange\b/iu, brown: /\b(?:brown|braune?[nrs]?)\b/iu, purple: /\bpurple\b/iu, violet: /\bviolett?(?:e[nrs]?)?\b/iu, lavender: /\blavend(?:er|el)\b/iu, lilac: /\b(?:lilac|lila)\b/iu, pink: /\b(?:pink|rosa)\b/iu, magenta: /\bmagenta\b/iu, turquoise: /\b(?:turquoise|türkis)\b/iu, teal: /\bteal\b/iu, cyan: /\bcyan\b/iu, yellow: /\b(?:yellow|gelbe?[nrs]?)\b/iu, olive: /\boliv(?:e|grüne?[nrs]?)\b/iu, grey: /\b(?:gr[ae]y|graue?[nrs]?)\b/iu };
@@ -82,8 +88,10 @@ function namedColour(rgb, hue, names, said) {
 /** What is said once for a row that looks so from end to end. */
 const ALL = { bold: 'all bold', red: 'all red', green: 'all green', blue: 'all blue', orange: 'all orange', brown: 'all brown', purple: 'all purple', pink: 'all pink', turquoise: 'all turquoise', yellow: 'all yellow',
   'light red': 'all light red', 'light green': 'all light green', 'light blue': 'all light blue', 'light orange': 'all light orange', 'light brown': 'all light brown', 'light purple': 'all light purple', 'light pink': 'all light pink', 'light turquoise': 'all light turquoise', 'light yellow': 'all light yellow',
-  shaded: 'all shaded', violet: 'all violet', lavender: 'all lavender', lilac: 'all lilac', magenta: 'all magenta', teal: 'all teal', cyan: 'all cyan', grey: 'all grey', olive: 'all olive',
+  italic: 'all italic', shaded: 'all shaded', violet: 'all violet', lavender: 'all lavender', lilac: 'all lilac', magenta: 'all magenta', teal: 'all teal', cyan: 'all cyan', grey: 'all grey', olive: 'all olive',
   'dark red': 'all dark red', 'dark green': 'all dark green', 'dark blue': 'all dark blue', 'dark orange': 'all dark orange', 'dark brown': 'all dark brown', 'dark purple': 'all dark purple', 'dark pink': 'all dark pink', 'dark turquoise': 'all dark turquoise', 'dark yellow': 'all dark yellow' };
+/** The same where the name before the numbers looks otherwise. */
+const ALL_NUMBERS = { bold: 'all numbers bold', italic: 'all numbers italic' };
 /** The hue of a colour, without its shade; a grey that is neither the black of the text nor the white of the page has one too. */
 function hueOf(rgb) {
   if (!rgb) return null;
@@ -119,7 +127,7 @@ function definedColours(source) {
   if (!defined.has(source)) {
     const out = [];
     for (const file of source.own()) for (const line of source.lines(file)) for (const [, name, model, spec] of line.replace(/(?<!\\)%.*/, '').matchAll(/\\(?:definecolor|providecolor)\s*\{\s*([a-z ]+?)\s*\}\s*\{(\w+)\}\s*\{([^{}]+)\}/gi)) {
-      const words = name.replace(RUN_ON, '$1 ');
+      const words = inWords(name);
       const rgb = colourWords(words).length === 1 && /^(?:(?:light|dark) )?\p{L}+$/iu.test(words) && colourOf(model, spec.trim());
       if (rgb) out.push([words, rgb]);
     }
@@ -147,9 +155,11 @@ const FRAMES = /\b(?:framed|boxed)\s+(?:text|names?|entries|cells?|numbers?|valu
 
 /** The words around a table that may give its look a meaning: its captions, else the notes below. */
 const asOwn = (words) => words.replace(/\p{L}[\p{L}\p{M}]*/gu, (w) => w + OWN);
-const RUN_ON = /\b(light|dark)(?=(?:red|green|blue|orange|brown|purple|pink|turquoise|yellow|gr[ae]y)\b)/giu;
+const RUN_ON = /\b(light|dark)(?=(?:red|green|blue|orange|brown|purple|pink|turquoise|yellow|gr[ae]y)\b)|(?<!\p{L})(hell|dunkel)(?=(?:rot|grün|blau|gelb|orange|braun|violett|lila|rosa|türkis|grau))/giu;
+/** "lightgreen" and "hellgrün" in two words, with the English ones for the shade. */
+const inWords = (text) => text.replace(RUN_ON, (_, own, german) => `${own || (/^h/i.test(german) ? 'light' : 'dark')} `);
 function wordsAround(x) {
-  const [captions, below] = [/^Caption$/, /^(P|L|Note)$/].map((is) => x.kids.filter((y) => is.test(y.role)).map(textOf).join(' ').replace(/\s+/g, ' ').replace(RUN_ON, '$1 '));
+  const [captions, below] = [/^Caption$/, /^(P|L|Note)$/].map((is) => inWords(x.kids.filter((y) => is.test(y.role)).map(textOf).join(' ').replace(/\s+/g, ' ')));
   return [[captions, 'caption'], [below, 'note']];
 }
 
@@ -176,20 +186,30 @@ function saidInText(doc) {
   });
   const out = [];
   const visit = (list) => {
-    for (const x of list) {
-      if (x.float || x.role === 'Note' || !x.kids) continue;
-      if (x.role !== 'P') { visit(x.kids); continue; }
+    list.forEach((x, i) => {
+      if (x.float || x.role === 'Note' || !x.kids) return;
+      if (x.role !== 'P') { visit(x.kids); return; }
       const text = textOf(x);
-      if (!/tab/i.test(text)) continue;
+      // a table without a caption is the one the words beside it speak of
+      const beside = [list[i + 1], list[i - 1]].filter((y) => y?.role === 'Table');
+      if (!beside.length && !/tab/i.test(text)) return;
+      /** The tables the sentence before speaks of. */
+      let before = [];
       for (const sentence of text.replace(/\s+/g, ' ').split(/(?<=[.;!?])\s+(?=\p{Lu})/u)) {
         const isOfAll = OF_ALL.test(sentence);
-        if (!isOfAll && !/\bTab/.test(sentence)) continue;
+        const isOfNumbers = OF_NUMBERS.test(sentence) && !/\b(?:Fig|Abb|Eq|Sec|Alg)/.test(sentence);
+        const named = isOfAll ? [...byNumber.values()].flat() : [...namedIn(sentence)].flatMap((n) => byNumber.get(n) || []);
+        const isOfTable = isOfAll || /\bTab/.test(sentence);
+        if (/\b(?:Fig|Abb)/.test(sentence)) before = [];
+        const tables = isOfTable ? named : isOfNumbers ? (before.length ? before : beside) : [];
+        if (isOfTable) before = named;
+        if (!isOfTable && !tables.length) continue;
         const { found, what } = marksIn(sentence);
-        if (found.length) out.push({ x, sentence, found, what, tables: isOfAll ? [...byNumber.values()].flat() : [...namedIn(sentence)].flatMap((n) => byNumber.get(n) || []) });
+        if (found.length) out.push({ x, sentence, found, what, tables });
       }
-    }
+    });
   };
-  if (byNumber.size) visit(doc);
+  visit(doc);
   return out;
 }
 
@@ -244,22 +264,32 @@ function captionsElsewhere(doc) {
   };
 }
 
-/** Whether a line is drawn right below all of some characters, as \\underline and \\uline set it; `rules`: the lines of each page. No line of the table, which is wider. */
-function isUnderlined(pieces, rules) {
+/** Whether a line is drawn right below all of some characters, as \\underline and \\uline set it; `rules`: the lines of each page. No line of the table, which is wider than what is `around` them in the cell: one line may go below 1.0 ± 0.2. */
+function isUnderlined(pieces, rules, around = pieces) {
   const text = pieces.filter((p) => isText(p) && p.text && p.px !== undefined);
   if (!text.length || new Set(text.map((p) => p.stream)).size > 1) return false;
   const [x0, x1, y, size] = [Math.min(...text.map((p) => p.px)), Math.max(...text.map((p) => p.px2)), Math.min(...text.map((p) => p.py)), text[0].size];
-  const below = (rules.get(text[0].stream) || []).filter(({ box }) => box[3] < y + 0.02 * size && box[1] > y - 0.45 * size && box[3] - box[1] < 0.12 * size && box[0] > x0 - 0.3 * size && box[2] < x1 + 0.3 * size);
+  const beside = around.filter((p) => isText(p) && p.text && p.px !== undefined && p.stream === text[0].stream);
+  const [left, right] = [Math.min(x0, ...beside.map((p) => p.px)), Math.max(x1, ...beside.map((p) => p.px2))];
+  const below = (rules.get(text[0].stream) || []).filter(({ box }) => box[3] < y + 0.02 * size && box[1] > y - 0.45 * size && box[3] - box[1] < 0.12 * size && box[0] > left - 0.3 * size && box[2] < right + 0.3 * size && box[2] > x0 && box[0] < x1);
   // \\uline draws a piece of the line below each character
   let reached = x0;
   for (const { box } of below.sort((p, q) => p.box[0] - q.box[0])) if (box[0] < reached + 0.15 * size) reached = Math.max(reached, box[2]);
   return below.length > 0 && reached > x1 - 0.15 * size;
 }
 
+/** Fonts for italics: cmti10, ecti1000, SFTI1000, ptmri8t, LMRoman10-Italic. */
+const ITALIC_FONT = /^(?:cm|ec|sf|tc|la|t[1-5])(?:b?x?ti|bxsl|sl|itt|si)\d|^p[a-z]{2}b?r?i[78]|^p[a-z]{2}(?:r|b|m|l)[io][78]?|ital|obli|slant/i;
 const isFigure = (p) => isText(p) && /[\p{L}\p{N}]/u.test(p.text || '');
 const hasNumber = (pieces) => pieces.some((p) => isText(p) && /\p{N}/u.test(p.text || ''));
 /** A leaf cut where its letters change to bold and back: **12** (34). Signs between belong to what stands before them, a bracket to what it opens. */
 const partsByWeight = (k, isBold) => partsBy(k, isBold, (p) => isText(p) && /\p{N}/u.test(p.text || ''));
+/** The words of a leaf in a Span that is told as `tells` says, but not the links behind them: a link within words that are told for others is none to a listener. */
+function beforeLink(k, tells) {
+  const at = (k.pieces || []).findIndex((p) => p.link);
+  const own = at > 0 && k.pieces.slice(0, at).some((p) => isText(p) && p.text?.trim()) ? leaf(k.pieces.slice(0, at)) : k;
+  return [element('Span', [own], tells(own)), ...(own === k ? [] : [leaf(k.pieces.slice(at))])];
+}
 /** The same for any look; `counts`: what each part must hold. */
 function partsBy(k, isBold, counts) {
   const parts = [];
@@ -289,6 +319,9 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
   };
   const rules = Map.groupBy(pieces.filter((p) => p.kind === 'R' && p.box), (p) => p.stream);
   const isBold = (p) => isBoldPiece(p, fonts);
+  const isItalic = (p) => ITALIC_FONT.test((fonts[p.font] || '').replace(/[+-]\d+$/, '')) || (!!p.pdfFont?.dict && /ital|obli|slant/i.test(String(baseName(p.pdfFont.dict))));
+  /** What else the cell of a part holds. */
+  const cellOf = new Map();
   const isBoldAll = (x) => piecesOf(x).filter(isFigure).every(isBold);
   const holders = (cell) => [cell, ...cell.kids.filter((k) => k.role === 'P')];
   const inText = saidInText(doc);
@@ -321,7 +354,7 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
         if (boxes.length && String(boxes.at(-1).rgb) === String(rgb)) boxes.at(-1).pieces.push(p); else boxes.push({ rgb, pieces: [p] });
       }
       for (const { rgb, pieces: own } of boxes) if (hueOf(rgb) || (rgb && Math.max(...rgb) - Math.min(...rgb) > 0.05)) {
-        const words = wordsOf(own).replace(RUN_ON, '$1 ');
+        const words = inWords(wordsOf(own));
         const names = colourWords(words);
         const shades = names.length === 1 ? shadesIn(words, names[0]) : [];
         // "\colorbox{calm}{Best}": what the author calls the cells
@@ -346,6 +379,15 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
     each([table], (c) => { if (c.role === 'TD') for (const p of piecesOf(c)) if (isFigure(p) && (backOf(p) || []).some((v) => v < 0.98)) grounds.add(String(backOf(p))); });
     return grounds.size === 1 && ['shaded', (x) => { const own = piecesOf(x).filter(isFigure); return own.length > 0 && own.every((p) => grounds.has(String(backOf(p)))); }];
   };
+  /** The one look some numbers of a table have and others have not, 'bold' or 'a line below'; null where there are two, or a colour. */
+  const onlyLookOf = (table) => {
+    const numbers = [];
+    each([table], (c) => { if (c.role === 'TD') for (const h of holders(c)) for (const k of h.kids) if (k.pieces) for (const part of partsByWeight(k, isBold)) if (hasNumber(part.pieces)) numbers.push(part); });
+    if (numbers.some((k) => k.pieces.some((p) => isFigure(p) && (inkOf(p) || (backOf(p) || []).some((v) => v < 0.98))))) return null;
+    const isPartly = (is) => numbers.some(is) && !numbers.every(is);
+    const looks = [isPartly(isBoldAll) && 'bold', isPartly((k) => isUnderlined(k.pieces, rules)) && 'a line below'].filter(Boolean);
+    return looks.length === 1 ? looks[0] : null;
+  };
   /** The looks of cells painted in a colour: which of its shades is which the caption says by their order. `names`: the colours it speaks of. */
   const paintedIn = (name, table, said, names, key) => {
     const cells = [];
@@ -364,8 +406,11 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
     const byLight = grounds.sort((a, b) => a[0] + a[1] + a[2] - (b[0] + b[1] + b[2])).map(String);
     return shades.map((word, i) => [word, (x) => { const own = piecesOf(x).filter(isFigure).map((p) => String(backOf(p))); return own.length > 0 && own.every((rgb) => (shades.length > 1 ? rgb === byLight[i] : byLight.includes(rgb))); }]);
   };
-  each(doc, (x) => {
-    if (!x.float || !x.kids) return;
+  const floats = [];
+  each(doc, (x) => { if (x.float && x.kids) floats.push(x); });
+  const inFloats = new Set(floats.flatMap((x) => x.kids));
+  for (const table of new Set(inText.flatMap((y) => y.tables))) if (!inFloats.has(table)) floats.push({ float: true, kids: [table] });
+  floats.forEach((x) => {
     const around = wordsAround(x).flatMap(([words]) => marksIn(words).found);
     const coloured = wordsAround(x).flatMap(([words]) => coloursIn(words));
     const hasTable = x.kids.some((y) => y.role === 'Table');
@@ -376,6 +421,7 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
     for (const table of x.kids.filter((y) => y.role === 'Table')) {
       const marks = [...around, ...inText.filter((y) => y.tables.includes(table)).flatMap((y) => y.found)];
       marks.push(...elsewhere(table).filter((name) => !marks.includes(name)));
+      if (!marks.length && !coloured.length && wordsAround(x).some(([words]) => isHighlightSaid(words))) marks.push(...[onlyLookOf(table)].filter(Boolean));
       const said = inText.filter((y) => y.tables.includes(table)).map((y) => y.sentence);
       const colours = [...new Set([...coloured, ...byInk, ...said.flatMap(coloursIn)])].filter((name) => !inKey.has(name));
       const allSaid = [...wordsAround(x).map(([words]) => words), ...said].join(' ');
@@ -391,14 +437,15 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
       }
       const looks = [
         marks.includes('bold') && ['bold', isBoldAll],
-        marks.includes('a line below') && ['underlined', (k) => isUnderlined(k.pieces, rules)],
+        marks.includes('a line below') && ['underlined', (k) => isUnderlined(k.pieces || piecesOf(k), rules, cellOf.get(k))],
+        marks.includes('italics') && ['italic', (k) => piecesOf(k).filter(isFigure).every(isItalic), isItalic],
         ...colours,
         ...colours.flatMap((name) => paintedIn(name, table, allSaid, names, key)),
         ...[...new Set(key.values())].map((word) => [word, isPainted(word)]),
         !key.size && [...wordsAround(x).map(([words]) => words), ...said].some(isShadedSaid) && shadedIn(table),
       ].filter(Boolean).map((look) => (typeof look === 'string' ? [look, isAllIn(look), isIn(look)] : look));
       if (!looks.length) continue;
-      const ofKey = new Set([...key.values()].filter((word) => !isColour(word) && word !== 'bold' && word !== 'underlined'));
+      const ofKey = new Set([...key.values()].filter((word) => !isColour(word) && word !== 'bold' && word !== 'underlined' && word !== 'italic'));
       const isGround = (word) => isColour(word) || ofKey.has(word);
       const hasColour = looks.some(([word]) => isGround(word));
       const numbers = [];
@@ -408,16 +455,19 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
         const own = { cells: row.kids.filter((c) => /^T[DH]$/.test(c.role)), numbers: [] };
         rows.push(own);
         for (const cell of own.cells) if (cell.role === 'TD') for (const x of holders(cell)) {
-          for (const [word, , isSo] of looks) if (word !== 'underlined') x.kids = x.kids.flatMap((k) => (!k.pieces ? [k] : isSo ? partsBy(k, isSo, isFigure) : hasNumber(k.pieces) ? partsByWeight(k, isBold) : [k]));
+          for (const [word, is, isSo] of looks) if (word !== 'underlined') x.kids = x.kids.flatMap((k) => (!k.pieces ? [k] : isSo ? partsBy(k, isSo, isFigure) : isGround(word) ? partsBy(k, (p) => is(leaf([p])), isFigure) : hasNumber(k.pieces) ? partsByWeight(k, isBold) : [k]));
           // a number set as a formula, as siunitx sets a bold one: of its look only the colour is not told yet
           const isNumberAlone = (k) => hasColour && k.role === 'Formula' && k.tree?.type === 'mn' && piecesOf(k).some(isFigure);
-          x.kids.forEach((k, i) => { if (k.pieces ? (hasColour ? k.pieces.some(isFigure) : hasNumber(k.pieces)) : isNumberAlone(k)) own.numbers.push({ kids: x.kids, i, k, cell, said: [] }); });
+          const inCell = piecesOf(x);
+          // \\underline{$-0.035\,(0.01)$}: no words of the formula tell the line below all of it
+          const isLong = (k) => marks.includes('a line below') && k.role === 'Formula' && !isNumberAlone(k) && /^[−+-]?\s?\d/.test(wordsOf(piecesOf(k)).trim()) && !/underlined/.test(k.alt || '');
+          x.kids.forEach((k, i) => { cellOf.set(k, inCell); if (k.pieces ? (hasColour ? k.pieces.some(isFigure) : hasNumber(k.pieces)) : isNumberAlone(k) || isLong(k)) own.numbers.push({ kids: x.kids, i, k, cell, said: [], isLong: isLong(k) }); });
         }
         numbers.push(...own.numbers);
       });
       for (const [word, is] of looks) {
         // of words only the colour is told
-        const pool = isGround(word) ? numbers : numbers.filter(({ k }) => k.pieces && hasNumber(k.pieces));
+        const pool = isGround(word) ? numbers.filter((n) => !n.isLong) : numbers.filter(({ k, isLong }) => (k.pieces ? hasNumber(k.pieces) : isLong && word === 'underlined'));
         const found = pool.filter(({ k }) => is(k));
         const isNone = word !== 'bold' || !rows.some(({ cells }) => cells.some((c) => c.role === 'TD' && hasNumber(piecesOf(c)) && isBoldAll(c)));
         if ((!found.length && isNone) || (found.length === pool.length && pool.length)) continue;
@@ -432,18 +482,22 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
         const isPaint = isColour(word) && !isSo;
         const filled = cells.filter((c) => c.role === 'TD' && (isPaint ? piecesOf(c).some(isFigure) : hasNumber(piecesOf(c))));
         if (filled.length < (isPaint && cells[0]?.role === 'TH' && is(cells[0]) ? 2 : 3) || !filled.every(is) || row.isAll?.has(word)) continue;
-        const start = cells.filter((c) => c.kids).flatMap(holders).find((h) => h.kids.find((k) => (k.pieces || k.isNumberInLook) && piecesOf(k).some(isFigure)));
+        // the name before the numbers may look otherwise: then it is said of them alone, of a ground at the first of them
+        const isOfAll = cells.slice(0, cells.indexOf(filled[0])).filter((c) => piecesOf(c).some(isFigure)).every(is);
+        const all = isOfAll ? ALL[word] : ALL_NUMBERS[word] || ALL[word];
+        const start = (isOfAll || ALL_NUMBERS[word] ? cells : cells.slice(cells.indexOf(filled[0]))).filter((c) => c.kids).flatMap(holders).find((h) => h.kids.find((k) => (k.pieces || k.isNumberInLook || k.role === 'Formula') && piecesOf(k).some(isFigure)));
         if (!start) continue;
         (row.isAll ||= new Set()).add(word);
         for (const n of own) n.said = n.said.filter((w) => w !== word);
         if (word === 'bold') for (const c of cells) each([c], (y) => { if (y.role === 'Formula') y.isInBoldRow = true; });
-        const at = start.kids.findIndex((k) => (k.pieces || k.isNumberInLook) && piecesOf(k).some(isFigure));
+        const at = start.kids.findIndex((k) => (k.pieces || k.isNumberInLook || k.role === 'Formula') && piecesOf(k).some(isFigure));
         const k = start.kids[at];
         // the cell may be a number itself
         const same = own.find((n) => n.k === k);
-        if (same) same.said.unshift(`${ALL[word]}:`);
-        else if (k.isNumberInLook) k.alt = `${ALL[word]}, ${k.alt}`;
-        else start.kids[at] = element('Span', [k], { alt: `${ALL[word]}: ${wordsOf(k.pieces).trim()}`, isNumberInLook: true, isBold: word === 'bold' });
+        if (same) same.said.unshift(`${all}:`);
+        else if (k.role === 'Formula') start.kids.splice(at, 1, element('Span', [k], { alt: `${all}: ${k.alt}`, lookBefore: all, isNumberInLook: true, isBold: word === 'bold' }));
+        else if (k.isNumberInLook) Object.assign(k, { alt: `${all}, ${k.alt}`, ...(k.lookBefore && { lookBefore: `${all}, ${k.lookBefore}` }) });
+        else start.kids.splice(at, 1, ...beforeLink(k, (own) => ({ alt: `${all}: ${wordsOf(own.pieces).trim()}`, isNumberInLook: true, isBold: word === 'bold' })));
       }
       let last = null;
       for (const n of numbers) {
@@ -452,10 +506,20 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
         last = { ...n, said: [...n.said] };
         if (goesOn) n.said = [];
       }
-      for (const { kids, i, k, said } of numbers) if (said.length) {
-        const words = k.pieces ? wordsOf(k.pieces).trim() : k.alt;
-        const own = said.some((word) => ofKey.has(word)) && { marked: `${said.map((word) => (ofKey.has(word) ? asOwn(word) : word)).join(' ')} ${asOwn(words)}` };
-        kids[i] = element('Span', [k], { alt: `${said.join(' ')} ${words}`, ...own, isNumberInLook: true, isBold: /bold/.test(said[0]) });
+      // from the end: a comma behind a number stays outside
+      for (const { kids, i, k, said } of numbers.reverse()) if (said.length) {
+        const isBetween = (p) => isText(p) && /^[\s,;]*$/.test(p.text || '');
+        // a formula is one number
+        const own = k.pieces || [];
+        const [from, to] = [own.findIndex((p) => !isBetween(p)), own.findLastIndex((p) => !isBetween(p)) + 1];
+        const inner = to - from < own.length ? leaf(own.slice(from, to)) : k;
+        const spans = beforeLink(inner, (part) => {
+          const words = part.pieces ? wordsOf(part.pieces).trim() : part.alt;
+          const told = said.some((word) => ofKey.has(word)) && { marked: `${said.map((word) => (ofKey.has(word) ? asOwn(word) : word)).join(' ')} ${asOwn(words)}` };
+          return { alt: `${said.join(' ').replace(/: (?=all )/g, ', ')} ${words}`, ...told, isNumberInLook: true, isBold: /bold/.test(said[0]) };
+        });
+        const rest = (list) => (list.length ? [leaf(list)] : []);
+        kids.splice(i, 1, ...rest(own.slice(0, Math.max(0, from))), ...spans, ...rest(own.slice(to)));
       }
     }
   });
@@ -476,7 +540,7 @@ function advice(doc, fonts, hasColours) {
     if (!tables.length) return;
     for (const [words, where] of wordsAround(x)) {
       const { found, what } = marksIn(words);
-      const marks = found.filter((name) => (name === 'bold' ? tables.some((t) => !t.tells?.has('bold') && isPartlyBold(t, fonts)) : name === 'a line below' ? !tables.some((t) => t.tells?.has('underlined')) : name !== 'a colour' || (hasColours && !tables.some((t) => t.tells?.has('a colour')))));
+      const marks = found.filter((name) => (name === 'bold' ? tables.some((t) => !t.tells?.has('bold') && isPartlyBold(t, fonts)) : name === 'a line below' ? !tables.some((t) => t.tells?.has('underlined')) : name === 'italics' ? !tables.some((t) => t.tells?.has('italic')) : name !== 'a colour' || (hasColours && !tables.some((t) => t.tells?.has('a colour')))));
       if (!marks.length) continue;
       const name = /^\s*((?:Table|Tab\.|Tabelle)\s*[\p{L}\d]+(?:[.\d]*\d)?)/iu.exec(wordsAround(x)[0][0])?.[1].replace(/\s+/g, ' ');
       notes.push({ kind: 'advice', element: x, event: piecesOf(x).find((p) => p.file), text: `${where === 'caption' ? 'The caption of' : 'A note below'} ${name || 'this table'} says that ${listed(marks)} ${what}. A listener does not hear that: say it in the text, or mark them with a sign` });
@@ -497,7 +561,7 @@ function advice(doc, fonts, hasColours) {
     const [named, number] = /\b(?:Tables?|Tabs?\.|Tabellen?)\s*(\d+)(?:(?:,\s*(?:and\s+)?|\s+(?:and|und|to|bis)\s+|[–-])\d+)*/u.exec(sentence) || [];
     if (!named || new RegExp(`(?:Table|Tab\\.|Tabelle) ${number} says`).test(noted)) continue;
     const tells = (look) => tables.length > 0 && tables.every((t) => t.tells?.has(look));
-    const marks = found.filter((name) => (name === 'bold' ? partly && !tells('bold') : name === 'a line below' ? !tells('underlined') : name !== 'a colour' || (hasColours && !tells('a colour'))));
+    const marks = found.filter((name) => (name === 'bold' ? partly && !tells('bold') : name === 'a line below' ? !tells('underlined') : name === 'italics' ? !tells('italic') : name !== 'a colour' || (hasColours && !tells('a colour'))));
     if (marks.length) notes.push({ kind: 'advice', element: x, event: piecesOf(x).find((p) => p.file), text: `The text says of ${named} that ${listed(marks)} ${what}. A listener does not hear that: say it in the text, or mark them with a sign` });
   }
   return notes;

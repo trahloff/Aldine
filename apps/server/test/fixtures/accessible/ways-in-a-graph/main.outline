@@ -12,7 +12,7 @@ P: In an oriented graph write u → v if there is an oriented edge from u to v, 
   Formula alt=capital V to capital V
   Formula alt=n goes to infinity
   Formula alt=f colon x to x squared
-  Formula alt=a open paren v comma e close paren equals 2 cases; case 1: minus 1, if v right arrow e; case 2: 1, if e right arrow v; end cases
+  Formula alt=a open paren v comma e close paren equals a value in 2 cases; case 1: minus 1, if v right arrow e; case 2: 1, if e right arrow v; end cases
 H2: 2 Three corners
 P: The degree of ▵ is d(▵) = △(e1) + △(e2), and △G(e) = |{▵∈ T(G) | e ∈▵}|.
   Formula alt=small triangle

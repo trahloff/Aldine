@@ -13,6 +13,7 @@ import { guessRoot } from './root.js';
 import { safeJoin } from './util.js';
 import { CompilerUnavailableError, outputOnDisk } from './compile.js';
 import { isVolumeFull } from './diskerror.js';
+import { Line, type Place } from './ratelimit.js';
 
 /**
  * "Download accessible PDF": a copy of the branch's PDF that says what is a
@@ -25,7 +26,8 @@ import { isVolumeFull } from './diskerror.js';
  * never handed out, only the report on it. A page that fails costs no PDF.
  *
  * It can outlast a proxy's timeout, so it is a job: startAccessible answers
- * at once, accessibleJob tells how it is going.
+ * at once, accessibleJob tells how it is going. One runs at a time; the others
+ * wait in line, and the source is copied when their turn comes.
  */
 
 /** Above the compiler's own limit (ACCESSIBLE_TIMEOUT_MS, 300 s), whose answer says more than a cut connection. */
@@ -428,8 +430,11 @@ export interface AccessibleJob {
   owner: string;
   projectId: string;
   branch: string;
+  /** running: in line too, see `waiting`. */
   state: 'running' | 'done' | 'failed';
+  waiting: boolean;
   step: string;
+  /** When it was asked for; once it has begun, when that was. */
   startedAt: number;
   finishedAt?: number;
   /** done: the PDF's output path, null when its pages did not look the same. */
@@ -439,11 +444,17 @@ export interface AccessibleJob {
   report?: AccessibleReport;
   error?: string;
   status?: number;
-  /** Settles when the job ends, whichever way; never rejects. */
-  done: Promise<void>;
+  /** How many dialogs follow it, and when one of them last asked how it is going. */
+  askers: number;
+  seenAt: number;
+  place: Place;
 }
 
 const jobs = new Map<string, AccessibleJob>();
+/** The compiler makes one at a time too, but turns away whoever waits there for long. */
+const line = new Line();
+/** A place in line nobody has asked about for so long is given up. A browser lets a tab in the background ask once a minute. */
+const AWAY_MS = 180_000;
 
 function prune(now = Date.now()): void {
   for (const [id, j] of jobs) {
@@ -451,40 +462,80 @@ function prune(now = Date.now()): void {
   }
 }
 
-/** The one already running for the same person and branch, if any. */
+/** The one already waiting or running for the same person and branch, if any. */
 export function currentAccessible(owner: string, projectId: string, branch: string): AccessibleJob | null {
   prune();
   for (const j of jobs.values()) if (j.state === 'running' && j.owner === owner && j.projectId === projectId && j.branch === branch) return j;
   return null;
 }
 
-/** Starts one; `onSettled` runs once when it ends, whichever way. Admission (quota, gates) is the caller's. */
-export function startAccessible(projectId: string, branch: string, owner: string, author?: gitops.CommitAuthor, onSettled?: () => void): AccessibleJob {
+/** Whoever asks for the one there is (currentAccessible): it stays in line until each of them has left. */
+export function joinAccessible(job: AccessibleJob): AccessibleJob {
+  job.askers++;
+  job.seenAt = Date.now();
+  return job;
+}
+
+/**
+ * Takes a place in line, or starts at once when nobody is in front. The caller
+ * has checked who may ask. `begin`, asked when its turn comes, takes what the
+ * run needs of its owner's share: until it says true the job waits and holds
+ * nothing. `end` runs once after a job that began, whichever way it ended.
+ */
+export function startAccessible(projectId: string, branch: string, owner: string, author?: gitops.CommitAuthor, begin: () => boolean = () => true, end?: () => void): AccessibleJob {
   prune();
   const id = crypto.randomBytes(8).toString('hex');
-  const job = { id, owner, projectId, branch, state: 'running', step: 'Starting', startedAt: Date.now() } as AccessibleJob;
+  const job: AccessibleJob = { id, owner, projectId, branch, state: 'running', waiting: true, step: 'Starting', startedAt: Date.now(), askers: 1, seenAt: Date.now(), place: {
+    ready: () => {
+      if (Date.now() - job.seenAt > AWAY_MS) { forget(job); return false; }
+      return begin();
+    },
+    run: () => {
+      job.waiting = false;
+      job.startedAt = Date.now();
+      return work(job, author).finally(end);
+    },
+  } };
   liveFiles.add(id);
-  job.done = build(projectId, branch, id, author, (s) => { job.step = s; })
-    .then(({ rel, web, report }) => { job.state = 'done'; job.rel = rel; job.web = web; job.report = report; if (!rel) liveFiles.delete(id); })
+  jobs.set(id, job);
+  line.join(job.place);
+  return job;
+}
+
+function work(job: AccessibleJob, author: gitops.CommitAuthor | undefined): Promise<void> {
+  return build(job.projectId, job.branch, job.id, author, (s) => { job.step = s; })
+    .then(({ rel, web, report }) => { job.state = 'done'; job.rel = rel; job.web = web; job.report = report; if (!rel) liveFiles.delete(job.id); })
     .catch((cause: unknown) => {
       job.state = 'failed';
-      liveFiles.delete(id);
+      liveFiles.delete(job.id);
       const err = isVolumeFull(cause) ? shortOfDisk() : cause;
       if (err instanceof AccessibleError) { job.error = err.message; job.status = err.status; }
       else if (err instanceof CompilerUnavailableError) { job.error = err.message; job.status = 503; }
       else if (/not found|bad branch/i.test(String((err as Error)?.message))) { job.error = 'Project or branch not found'; job.status = 404; }
       else { console.warn(`[aldine] accessible PDF failed: ${(err as Error)?.message ?? err}`); job.error = 'The accessible PDF could not be made on the server'; job.status = 500; }
     })
-    .finally(() => { job.finishedAt = Date.now(); job.step = ''; onSettled?.(); });
-  jobs.set(id, job);
-  return job;
+    .finally(() => { job.finishedAt = Date.now(); job.step = ''; });
+}
+
+/** One of those who asked is gone. The last one's leaving gives up the place in line; a job that has begun goes on. */
+export function leaveAccessible(job: AccessibleJob): void {
+  job.askers--;
+  if (job.askers <= 0 && job.waiting) forget(job);
+}
+
+function forget(job: AccessibleJob): void {
+  line.leave(job.place);
+  jobs.delete(job.id);
+  liveFiles.delete(job.id);
 }
 
 /** The job, if it is this owner's, for this project, and still remembered. */
 export function accessibleJob(projectId: string, id: string, owner: string): AccessibleJob | null {
   prune();
   const j = jobs.get(id);
-  return j && j.projectId === projectId && j.owner === owner ? j : null;
+  if (!j || j.projectId !== projectId || j.owner !== owner) return null;
+  j.seenAt = Date.now();
+  return j;
 }
 
 /** What a client sees of a job; `url` and `web` are where PDF and page are once it is done. */
@@ -492,7 +543,9 @@ export function accessibleView(j: AccessibleJob, url: (rel: string) => string): 
   return {
     job: j.id,
     state: j.state,
-    step: j.step,
+    // when nothing runs and one waits all the same, its owner's own typesets hold it back
+    step: !j.waiting ? j.step : line.busy ? 'Waiting for another accessible PDF on this server' : 'Waiting for your other typesets',
+    ...(j.waiting ? { waiting: true } : {}),
     elapsedMs: (j.finishedAt ?? Date.now()) - j.startedAt,
     ...(j.state === 'done' ? { url: j.rel ? url(j.rel) : null, web: j.web ? url(j.web) : null, report: j.report } : {}),
     ...(j.state === 'failed' ? { error: j.error } : {}),

@@ -1,0 +1,68 @@
+\documentclass{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,tikz}
+\newcommand\oven{\draw}
+\title{What is left out is said}\author{Otto Oar}\date{}
+\begin{document}\maketitle
+Of what is not told it is said that it is not, and of nothing else.
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\draw (0,0) circle (1);\node at (0,.4) {Rye};\node at (0,-.4) {Oats};
+\draw (6,0) circle (1);\node at (6,.4) {Bread};\node at (6,-.4) {Porridge};
+\draw[->] (2,0) -- (4,0);\node at (3,.3) {bake};\node at (3,-.3) {for an hour};
+\end{tikzpicture}
+\caption{Two drawings and an arrow between them.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[scale=.9]
+\draw (0,0)--(0,-3)--(3,-3)--cycle;
+\foreach \b in {1,...,4} \foreach \a in {1,...,\b} \node[above] at ({\a-1},{1-\b}) {$c_{\a\b}$};
+\node[right] at (0,-2) {side};
+\end{tikzpicture}
+\caption{A triangle is no frame of what stands in it.}
+\end{figure}
+\begin{figure}[ht]\centering
+\setlength\unitlength{.6cm}
+\begin{picture}(7,5)
+\put(3,4.4){$t=2$}\put(.4,3.4){0}\put(2.4,3.4){2}\put(4.4,3.4){4}
+\put(.5,3){\line(1,-1){1}}\put(2.5,3){\line(-1,-1){1}}\put(2.5,3){\line(1,-1){1}}\put(4.5,3){\line(-1,-1){1}}
+\end{picture}
+\caption{A lattice of characters.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[scale=.8]
+\foreach \x in {0,...,8} \foreach \y in {0,...,4} \node at (\x*1.5,\y) {$h_{\x\y}\,a_{\y}$};
+\draw (0,-1) -- (9,-1);
+\end{tikzpicture}
+\caption{Too many labels.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}\foreach \r in {0,1,2} \foreach \c in {0,...,4} {\draw (\c*2.5,-\r*2.5) circle (.6);\draw (\c*2.5-.3,-\r*2.5)--(\c*2.5+.3,-\r*2.5+.2);\node at (\c*2.5,-\r*2.5-.95) {$K_{\r\c}$};}\end{tikzpicture}
+\caption{Three rows of five small drawings.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}\foreach \x in {-6,-4,...,6} \node at (\x*.8,0) {$\x$};\node at (-5.6,0) {$\cdots$};\node at (5.6,0) {$\cdots$};\draw (-5,.4)--(5,.4);\node at (0,1) {$x$};\end{tikzpicture}
+\caption{Numbers that go on at both ends.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\node at (0,0) {$x$};\node at (3,0) {$y$};
+\draw[->] (0,1)--(1,1);\draw[->] (0,1) to[bend left] (1,1);
+\end{tikzpicture}
+\caption{Two arrows with the same ends.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[scale=.8]
+\foreach \x in {0,...,12} \foreach \y in {0,1,2} \node (n\x-\y) at (\x*1.1,\y) {$h_{\x\y}$};
+\foreach \y in {0,1,2} \draw (n0-\y) -- (n1-\y) -- (n2-\y) -- (n3-\y) -- (n4-\y);
+\end{tikzpicture}
+\caption{Many labels, which the lines name.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[scale=.8]
+\foreach \x in {0,...,12} \foreach \y in {1,2,3} \node at (\x*1.1+.5,\y) {$g_{\x\y}$};
+\draw[->] (0,0) -- (15,0) node[right] {rye};\draw[->] (0,0) -- (0,4) node[above] {oats};
+\end{tikzpicture}
+\caption{Many labels, and two axes that name none of them.}
+\end{figure}
+\end{document}

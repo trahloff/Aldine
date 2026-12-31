@@ -1,6 +1,8 @@
 H1: Grinding of corn
 P: Anna Miller a,∗, Ben Baker b
   Reference
+    Span alt=mark a, star
+  Reference
 P: a Mill House, Oldtown
 P: b Bakery Hall, Newtown
 H2: Abstract
@@ -8,6 +10,7 @@ P: We count the sacks of a mill for a year and tell which of its stones is the b
 P: Keywords: mill, stone, wheel
 Note: ∗ Corresponding author: anna@mill.example
   Lbl: ∗
+    Span alt=star
   P: Corresponding author: anna@mill.example
     Link: anna@mill.example
 H2: 1. The mill

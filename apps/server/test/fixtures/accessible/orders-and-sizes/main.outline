@@ -1,0 +1,35 @@
+H1: 1 Bounds
+P: The time is O(k2) and Õ(k3), at most k2 log(3k), for each k and xk, k1; E[sup g2] < ∞, f2 T and σ2 i, |A|N−1, 
+  Formula alt=capital O open paren k squared close paren
+  Formula alt=capital O tilde open paren k cubed close paren
+  Formula alt=k squared log open paren 3 k close paren
+  Formula alt=k
+  Formula alt=x superscript k
+  Formula alt=k superscript 1
+  Formula alt=capital E open bracket sup g superscript 2 close bracket is less than infinity
+  Formula alt=f sub capital T superscript 2
+  Formula alt=sigma sub i superscript 2
+  Formula alt=vertical bar capital A vertical bar to the power capital N minus 1 end power
+  Formula alt=vertical bar capital X vertical bar to the capital T
+  Formula alt=script capital O open paren n squared k cubed close paren
+  Formula alt=capital O open paren k squared log k close paren
+  Formula alt=f sub capital T superscript k
+  Formula alt=g superscript 1
+  Formula alt=g superscript i
+  Formula alt=sigma sub i superscript k
+H1: 2 Sizes
+P: The restriction f|Vk and f|U, g|B A, |f|V, a number T of rounds, 1 ≤ T ≤ 5, |X|T, |x|T, 2T, |A|N, 1 ≤ N, |A|2|
+  Formula alt=f vertical bar superscript capital V sub k end superscript
+  Formula alt=f vertical bar superscript capital U
+  Formula alt=g vertical bar sub capital A superscript capital B
+  Formula alt=vertical bar f vertical bar superscript capital V
+  Formula alt=capital T
+  Formula alt=1 is less than or equal to capital T is less than or equal to 5
+  Formula alt=vertical bar capital X vertical bar to the capital T
+  Formula alt=vertical bar x vertical bar to the capital T
+  Formula alt=2 to the capital T
+  Formula alt=vertical bar capital A vertical bar to the capital N
+  Formula alt=1 is less than or equal to capital N
+  Formula alt=vertical bar capital A vertical bar squared vertical bar capital B vertical bar to the capital N
+  Formula alt=vertical bar determinant capital A vertical bar to the power capital N minus 1 end power
+  Formula alt=double vertical bar v double vertical bar to the capital T

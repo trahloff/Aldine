@@ -2,11 +2,11 @@ H1: 1 Signs
 P: The T-matrix self-energy is ΣT σ(p, iωm). The gap is around ∼= pz/kF 1.5, and ∼= Z/2 G. The vectors are (x̂−N,
   Formula alt=capital T
   Formula alt=capital sigma sub sigma superscript capital T open paren bold p comma i omega sub m close paren
-  Formula alt=p sub z over k sub capital F is approximately equal to 1.5
+  Formula alt=p sub z end sub over k sub capital F is approximately equal to 1.5
   Formula alt=blackboard capital Z over 2 is isomorphic to capital G
   Formula alt=open paren x hat sub minus capital N end sub comma dot dot dot comma x hat sub 0 comma dot dot dot comma x hat sub capital N close paren
   Formula alt=capital E sub plus capital E sub minus
-  Formula alt=b sub minus t
+  Formula alt=b sub minus end sub t
   Formula alt=23 micrometers
   Formula alt=10 micrometers
   Formula alt=microseconds
@@ -28,7 +28,7 @@ P: The T-matrix self-energy is ΣT σ(p, iωm). The gap is around ∼= pz/kF 1.5
   Formula alt=capital L sub 14 to 195 keV end sub
   Formula alt=capital L sub 2 to 10 keV end sub
   Formula alt=x sub 3 minus 1 end sub
-  Formula alt=capital H equals open bracket a dagger sub k b sub k plus q end sub comma, c dagger sub k d sub k minus q end sub close bracket. equation (1)
+  Formula alt=capital H equals open bracket a dagger sub k end sub b sub k plus q end sub comma, c dagger sub k end sub d sub k minus q end sub close bracket. equation (1)
 Table
   TR
     TH: Star
@@ -55,3 +55,33 @@ Table
       Formula alt=with 0.15 above and 0.18 below
     TD: −152.841.06 2.29
       Formula alt=minus 152.84 with 1.06 above and 2.29 below
+H1: 2 Sizes and splits
+P: The nets have 16.8M, 7B and 32K weights, and M is the depth, so 2M and 2M are none. A matrix is in 2Mx. We tak
+  Formula alt=16.8 M
+  Formula alt=7 B
+  Formula alt=32 K
+  Formula alt=capital M
+  Formula alt=2 capital M
+  Formula alt=2 bold capital M
+  Formula alt=2 capital M x
+  Formula alt=slash
+  Formula alt=dev slash test
+  Formula alt=F1 slash EM
+  Formula alt=5 km over h
+  Formula alt=km over h
+  Formula alt=capital R equals hits over all
+  Formula alt=capital L over sub capital G
+P: Scores have names with digits: Acc/F1, F1 = 0.8, R2, P@5, mAP50, L2, xL1, F1i and Acc/F1/EM, but T2, 3km2, ln2
+  Formula alt=Acc slash F1
+  Formula alt=F1 equals 0.8
+  Formula alt=R2
+  Formula alt=P@5
+  Formula alt=mAP50
+  Formula alt=L2
+  Formula alt=x sub L1
+  Formula alt=F1 sub i
+  Formula alt=Acc slash F1 slash EM
+  Formula alt=capital T 2
+  Formula alt=3 km 2
+  Formula alt=ln 2
+  Formula alt=AP sub 50

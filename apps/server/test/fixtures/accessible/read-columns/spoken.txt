@@ -1,6 +1,6 @@
 H1 Birds in Two Columns
-P Ada Example ∗
-Lbl ∗
+P Ada Example mark star
+Lbl star
 P Paid by nobody.
 H2 1 Morning
 P The first bird sings.1 Then the second one sings.

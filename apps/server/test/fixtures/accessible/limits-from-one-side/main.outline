@@ -2,17 +2,17 @@ H1: Where the wheels go
 P: A. Miller
 H2: 1 Limits
 P: Let δ → 0+ and q → 1− and f(r) → +∞ and x → −∞. Near the axle h2(r) → Ar2, v2(r) → Br4 and ρ(E, J) → e−E/2.
-  Formula alt=delta goes to 0 superscript plus
-  Formula alt=q goes to 1 superscript minus
+  Formula alt=delta goes to 0 from above
+  Formula alt=q goes to 1 from below
   Formula alt=f open paren r close paren goes to plus infinity
   Formula alt=x goes to minus infinity
   Formula alt=h sub 2 open paren r close paren to capital A r squared comma v sub 2 open paren r close paren to capital B r to the 4
-  Formula alt=rho open paren capital E comma capital J close paren to e to the power minus capital E over 2 end power
+  Formula alt=rho open paren capital E comma capital J close paren to e to the power quantity minus capital E over 2 end quantity
 H2: 2 Others
 P: The wheel breaks as ψ(3686) → K−ΛΞ+ and ηc(1S) → pp̄ and pp → π0X. The maps are V → Zp, f : X → Y and L(X) → L
-  Formula alt=psi open paren 3686 close paren to capital K superscript minus capital lambda capital xi superscript plus
+  Formula alt=psi open paren 3686 close paren to capital K superscript minus end superscript capital lambda capital xi superscript plus
   Formula alt=eta sub c open paren 1 capital S close paren to p p bar
-  Formula alt=p p to pi superscript 0 capital X
+  Formula alt=p p to pi superscript 0 end superscript capital X
   Formula alt=capital V to blackboard capital Z sub p
   Formula alt=f colon capital X to capital Y
   Formula alt=capital L open paren capital X close paren to capital L open paren capital Y close paren

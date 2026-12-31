@@ -1,0 +1,34 @@
+H1: 1 Powers of a sample
+P: The density is f(x) = ωxω−1(1 − xω) with xω (1), x > 0. The error is hp beside hp n, h > 0, Chp and O(hp). We 
+  Formula alt=f open paren x close paren equals omega x to the power omega minus 1 end power open paren 1 minus x to the omega close paren
+  Formula alt=x sub open paren 1 close paren end sub superscript omega
+  Formula alt=x is greater than 0
+  Formula alt=h to the p
+  Formula alt=h sub n to the p
+  Formula alt=h is greater than 0
+  Formula alt=capital C h to the p
+  Formula alt=capital O open paren h to the p close paren
+  Formula alt=the sum from i equals 0 to n of c sub i end sub y to the i
+  Formula alt=y sub j superscript i
+  Formula alt=the sum from i equals 0 to infinity of c sub i end sub y to the i
+  Formula alt=y is greater than 0
+  Formula alt=capital E open bracket capital Z superscript p close bracket
+  Formula alt=capital Z sub i superscript p
+  Formula alt=capital E vertical bar capital Z vertical bar to the p
+  Formula alt=the sum from n equals 0 to infinity of the fraction u to the n over n factorial end fraction
+  Formula alt=u sub 0 to the p
+H1: 2 Differences
+P: The ordinals lie in [ωβ, ωα), and ∏︁r−1 i=0(ℓc − ℓi), ℓc, ℓ > 1, qn − qi, qn.
+  Formula alt=open bracket omega superscript beta comma omega superscript alpha close paren
+  Formula alt=the product from i equals 0 to r minus 1 of open paren ell superscript c end superscript minus ell superscript i close paren
+  Formula alt=ell superscript c
+  Formula alt=ell is greater than 1
+  Formula alt=q superscript n end superscript minus q superscript i
+  Formula alt=q superscript n
+H1: 3 Ends
+P: IL + σ−IQ, IL+σ−IQ, xi + yjz, xi+yjz, xi+yj.
+  Formula alt=capital I sub capital L plus sigma sub minus end sub capital I sub capital Q
+  Formula alt=capital I sub quantity capital L plus sigma sub minus end quantity capital I sub capital Q
+  Formula alt=x sub i plus y sub j end sub z
+  Formula alt=x sub quantity i plus y sub j end quantity z
+  Formula alt=x sub i plus y sub j end sub

@@ -1,0 +1,20 @@
+% ∨ and ∧ at the end of a line: the statement behind them stands in the next one.
+\documentclass{article}
+\usepackage{amsmath,amssymb}
+\title{Trays that differ}
+\author{A. Writer}
+\begin{document}
+\maketitle
+\section{Loaves of three trays}
+\begin{align}
+S &= \sum_{i=1}^N \mathbb{I}\Big( a_{i,1} \neq a_{i,2} \; \lor\\
+& a_{i,2} \neq a_{i,3} \; \lor\\
+& a_{i,1} \neq a_{i,3} \Big)
+\end{align}
+\begin{equation}\begin{split} P &= ( x > 1 \land \\ &\qquad y > 2 ) \end{split}\end{equation}
+Statements in brackets, behind a set with a power:
+\begin{align*}
+\Psi := \forall x \in \{0,1\}^n\; &\left( \exists i \leq m \; \forall y \; \neg \varphi(x_i,y)\right)\; \lor\\
+&\left( \exists y_1, \dots, y_m \; \forall j \leq m \; \varphi(x_j,y_j) \right).
+\end{align*}
+\end{document}

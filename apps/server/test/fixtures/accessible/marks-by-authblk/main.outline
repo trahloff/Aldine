@@ -1,0 +1,19 @@
+H1: Sails in a light wind
+P: Ann Oar 1,2, Benjamin Reed 1,*, Cleo van der Mill 3, and Dan McStone 3rd 2,3,†
+  Reference
+    Span alt=mark 1, 2
+  Reference
+    Span alt=mark 1, star
+  Span alt=mark 3
+  Reference
+    Span alt=mark 2, 3, dagger
+P: 1 Mill House, Oldtown
+P: 2 School of Fields, Newtown
+P: * Corresponding author: reed@mill.example
+  Span alt=star
+P: November 14, 2023
+H2: Abstract
+P: The sails turn at 5 m2 of cloth, on the 2nd day too.
+  Formula alt=m squared
+H2: 1 Wind
+P: The wind is light.

@@ -23,8 +23,15 @@ const ENCODINGS = {
 };
 /** What reads the document's own bytes where they are no UTF-8. */
 let older = null;
-/** `name`: the encoding the document says it is written in, as inputenc calls it. */
-const readAs = (name) => { older = ENCODINGS[name] ? new TextDecoder(ENCODINGS[name]) : null; };
+/**
+ * `name`: the encoding the document says it is written in, as inputenc calls
+ * it; `typed`: the letters it gives to bytes itself, by \def, as a Map from the
+ * byte's character.
+ */
+const readAs = (name, typed = new Map()) => {
+  older = ENCODINGS[name] ? new TextDecoder(ENCODINGS[name]) : null;
+  if (typed.size) { const others = older; older = { decode: (bytes) => [...bytes.toString('latin1')].map((c) => typed.get(c) || (others && c > '\x7f' ? others.decode(Buffer.from(c, 'latin1')) : c)).join('') }; }
+};
 
 /** A place in a file as one number that grows with it. */
 const placeOf = (line, column) => line * 1048576 + column;

@@ -1,0 +1,30 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{tikz,booktabs}
+\DeclareRobustCommand{\up}{\tikz[baseline=0.2ex]\draw[->, line width=1pt, green!60!black] (0,0) -- (0,0.3);}
+\DeclareRobustCommand{\down}{\tikz[baseline=0.2ex]\draw[->, line width=1pt, red!70!black] (0,0.3) -- (0,0);}
+\DeclareRobustCommand{\aright}{\tikz[baseline=-0.5ex]\draw[-stealth, thick] (0,0) -- (0.4,0);}
+\DeclareRobustCommand{\aleft}{\tikz[baseline=-0.5ex]\draw[<-, thick] (0,0) -- (0.4,0);}
+\DeclareRobustCommand{\both}{\tikz[baseline=-0.5ex]\draw[<->, thick] (0,0) -- (0.5,0);}
+\DeclareRobustCommand{\plain}{\tikz[baseline=-0.5ex]\draw[thick] (0,0) -- (0.5,0);}
+\begin{document}
+\section{Sacks}
+A fall is shown as \down\ and a rise as \up\ in the table. The road goes from the mill \aright\ to the town, from the town \aleft\ to the mill, and \both\ both ways; a line \plain\ is no road.
+
+In a formula, $m \mathrel{\aright} t$ is the road, and $n + \mathord{\tikz\fill[red] (0,0) rectangle (0.2,0.2);}$ is a sack more.
+\begin{table}[ht]
+\centering
+\caption{Sacks of two mills. We show a fall of less than 10 sacks as \down\ and a larger fall as \down\ \ \down\ while \up\ is a rise. Nights are left out.}
+\begin{tabular}{l|r|ccc}
+\toprule
+Mill & Day & May & June & July \\
+\midrule
+ & 1 & 44 & 47 \up & 40 \down \\
+ & 2 & 45 & 43 \down & 20 \down\ \ \down \\
+Upper & 3 & 46 & 48 \up & 41 \down \\
+ & 4 & 47 & 49 \up & 21 \down\ \ \down \\
+ & 5 & 48 & 41 \down & 22 \down\ \ \down \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

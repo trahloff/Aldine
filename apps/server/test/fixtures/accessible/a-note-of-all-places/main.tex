@@ -1,0 +1,13 @@
+\documentclass[twocolumn]{article}
+\makeatletter
+\newcommand{\blfootnote}[1]{\begingroup\renewcommand\thefootnote{}\footnote{#1}\addtocounter{footnote}{-1}\endgroup}
+\makeatother
+\begin{document}
+\twocolumn[{\begin{center}
+{\Large\bf Places in one note}\\[8pt]
+{\bf Ann Oar\textsuperscript{1} \quad Bo Reed\textsuperscript{2\,3}}\\[12pt]
+\end{center}}]
+\blfootnote{\textsuperscript{1}Mill House, Oarton, Riverland, \textsuperscript{2}School of Fields, Oarton, Riverland, \textsuperscript{3}Wheel Works, Reedham, Riverland. Correspondence to: Ann Oar $<$ann@mill.example$>$.}
+\section{Water}
+The river runs to the mill.
+\end{document}

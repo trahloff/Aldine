@@ -1,0 +1,27 @@
+H1: 1 KEYWORDS
+P: Corn and rye.
+H1: 2 Sacks
+P: The yard has {C B B C G} beside the gate, and (R S T) behind it.
+Sect
+  Caption: Table 1: Sacks in three yards, by their letters.
+  Table
+    TR
+      TH: No.
+      TH: All
+      TH: Once
+      TH: Dry
+    TR
+      TH: 1
+      TD: {C B B C G}
+      TD: {C B G}
+      TD: C B B
+    TR
+      TH: 2
+      TD: {C B B}
+      TD: {C B}
+      TD: W C B
+    TR
+      TH: 3
+      TD: {B C C C W}
+      TD: {B C W}
+      TD: {W A R D}

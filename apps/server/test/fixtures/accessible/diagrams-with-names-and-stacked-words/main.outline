@@ -1,0 +1,24 @@
+P: Way 1. Stacked words.
+Figure alt=Figure: drawing with the labels open brace a table of 2 rows; row 1: Water; row 2: mills of capital D open paren capital A close paren; end table close brace, open brace a table of 2 rows; row 1: Water; row 2: mills of capital D open paren capital B close paren; end table close brace; arrow from Water mills of capital D open paren capital A close paren to Water mills of capital D open paren capital B close paren, labelled sigma; arrow from Water mills of capital D open paren capital B close paren to Water mills of capital D open paren capital A close paren, labelled rho; no description by the author yet
+P: Way 2. Plain.
+Figure alt=Figure: drawing with the labels capital D open paren capital A close paren, capital D open paren capital B close paren; arrow from capital D open paren capital A close paren to capital D open paren capital B close paren, labelled sigma; arrow from capital D open paren capital B close paren to capital D open paren capital A close paren, labelled rho; no description by the author yet
+P: Way 3. In xy. A(Y, Z) A(X, Z) B(Y, Z)B(X, Z)
+  Formula alt=a diagram of 2 rows; row 1: capital A open paren capital Y comma capital Z close paren, capital A open paren capital X comma capital Z close paren; row 2: capital B open paren capital Y comma capital Z close paren, capital B open paren capital X comma capital Z close paren; arrow from capital A open paren capital Y comma capital Z close paren to capital B open paren capital Y comma capital Z close paren; arrow from capital A open paren capital Y comma capital Z close paren to capital A open paren capital X comma capital Z close paren; arrow from capital A open paren capital X comma capital Z close paren to capital B open paren capital X comma capital Z close paren; arrow from capital B open paren capital Y comma capital Z close paren to capital B open paren capital X comma capital Z close paren; end diagram
+P: Way 4. Two cells. K F 0 G H Ξ φ ψ f h
+  Formula alt=a diagram of 3 rows; row 1: capital K, empty, empty; row 2: empty, capital F, 0; row 3: empty, capital G, capital H; arrow from capital K to capital F, labelled capital xi; arrow from capital K to capital G, labelled phi; double arrow from the arrow labelled phi to capital F; arrow from capital K to 0; double arrow from capital F to the arrow from capital K to 0; arrow from capital F to 0; arrow from capital F to capital G, labelled psi; arrow from 0 to capital H; arrow from capital G to capital H, labelled f; double arrow from capital G to 0, labelled h; end diagram
+P: Way 5. In xy with more. A fB CD
+  Formula alt=a diagram of 1 row; row 1: capital A, capital B; arrow from capital A to capital B, labelled f; end diagram; a diagram of 1 row; row 1: capital C, capital D; arrow from capital C to capital D; end diagram
+P: Way 6. A named place. A B f g α
+  Formula alt=a diagram of 1 row; row 1: capital A, capital B; arrow from capital A to capital B, labelled f; arrow from capital A to capital B, labelled g; double arrow from the arrow labelled f to the arrow labelled g, labelled alpha; end diagram
+P: Way 7. A cell with a name. A B C D h f g
+  Formula alt=a diagram of 2 rows; row 1: capital A, capital B; row 2: capital C, capital D; arrow from capital A to capital D, labelled h; arrow from capital A to capital B, labelled f; arrow from capital A to capital C, labelled g; arrow from capital B to capital D; arrow from capital C to capital D; end diagram
+P: Way 8. A name that is not there. A B C D f
+  Formula alt=a diagram of 2 rows; row 1: capital A, capital B; row 2: capital C, capital D; arrow from capital A to capital B, labelled f; arrow from capital A to capital C; other arrows are not told; end diagram
+P: Way 9. More than a matrix.
+Figure alt=Figure: drawing with the labels capital A capital B, capital X, capital Y; the lines and arrows are not told; no description by the author yet
+P: Way 10. With a comment. A fB C
+  Formula alt=a diagram of 2 rows; row 1: capital A, capital B; row 2: capital C, empty; arrow from capital A to capital B, labelled f; arrow from capital C to capital A; end diagram
+P: Way 11. In a row AB of words.
+  Formula alt=a diagram of 1 row; row 1: capital A, capital B; arrow from capital A to capital B; end diagram
+P: Way 12. A matrix with cases.
+Figure alt=Figure: drawing with the labels a table of 2 rows; row 1: a, b; row 2: c, d; end table, x equals 1; y equals 2, capital P, old mill; arrow from a table of 2 rows; row 1: a, b; row 2: c, d; end table to x equals 1; y equals 2; arrow from x equals 1; y equals 2 to old mill; arrow from capital P to old mill; no description by the author yet

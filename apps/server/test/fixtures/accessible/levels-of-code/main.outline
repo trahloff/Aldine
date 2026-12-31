@@ -1,0 +1,88 @@
+H1: 1 Mills
+P: A listing with numbers:
+P: 1 def weigh(sacks):
+  Code: 1 def weigh(sacks):
+P: 2 count = 0
+  Code indent=4: 2 count = 0
+    Span alt=indent 1, count
+P: 3 for sack in sacks:
+  Code indent=4: 3 for sack in sacks:
+P: 4 if sack.wet:
+  Code indent=8: 4 if sack.wet:
+    Span alt=indent 2, if
+P: 5 dry(sack)
+  Code indent=12: 5 dry(sack)
+    Span alt=indent 3, dry(sack)
+P: 6
+  Code: 6
+P: 7 count = count + 1
+  Code indent=12: 7 count = count + 1
+P: 8 lift(sack)
+  Code indent=8: 8 lift(sack)
+    Span alt=indent 2, lift(sack)
+P: 9 return count
+  Code indent=4: 9 return count
+    Span alt=indent 1, return
+P: 10 close()
+  Code: 10 close()
+    Span alt=indent 0, close()
+P: A list of keys in verbatim:
+P: mill:
+  Code: mill:
+P: name: upper
+  Code indent=2: name: upper
+    Span alt=indent 1, name:
+P: wheel:
+  Code indent=2: wheel:
+P: size: 4
+  Code indent=4: size: 4
+    Span alt=indent 2, size:
+P: doors: 2
+  Code indent=2: doors: 2
+    Span alt=indent 1, doors:
+P: road:
+  Code: road:
+    Span alt=indent 0, road:
+P: length: 9
+  Code indent=2: length: 9
+    Span alt=indent 1, length:
+P: A tree of files is a drawing:
+P: mill
+  Code: mill
+P: |-- wheel
+  Code: |-- wheel
+P: | |-- oak
+  Code gaps=3: | |-- oak
+P: | `-- iron
+  Code gaps=3: | `-- iron
+P: `-- doors
+  Code: `-- doors
+P: Words placed by blanks have no levels:
+P: Name May
+  Code indent=4 gaps=6: Name May
+P: Upper 4
+  Code indent=1 gaps=9: Upper 4
+P: Lower 5
+  Code gaps=10: Lower 5
+P: Old 6
+  Code indent=6 gaps=6: Old 6
+P: A letter typed in verbatim goes on in its sentences:
+P: Say of each mill what the miller has to know:
+  Code: Say of each mill what the miller has to know:
+P: 1.0 - the letter names the wheel that is broken and
+  Code indent=2: 1.0 - the letter names the wheel that is broken and
+    Span alt=indent 1, 1.0
+P: the stone that has to be turned.
+  Code indent=8: the stone that has to be turned.
+P: 0.5 - the letter names only one of the two things and
+  Code indent=2: 0.5 - the letter names only one of the two things and
+P: leaves the other out.
+  Code indent=8: leaves the other out.
+P: Nothing else is to be said.
+  Code: Nothing else is to be said.
+    Span alt=indent 0, Nothing
+P: One level only:
+P: open door
+  Code: open door
+P: close door
+  Code: close door

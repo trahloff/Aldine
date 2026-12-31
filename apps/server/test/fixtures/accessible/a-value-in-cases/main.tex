@@ -1,0 +1,16 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb}
+\title{Values of a tide}
+\author{Mira Lobe}
+\begin{document}
+\maketitle
+\section{Behind a sign}
+The boats of the harbour are counted by
+\[ a_n = 2 - \begin{cases} 2, & n \text{ is a square} \\ 0, & \text{otherwise} \end{cases} \]
+and the ropes by
+\[ -D_{i,j+1} + \begin{cases} q, & j < i \\ 1, & j \ge i . \end{cases} \]
+\section{Behind a relation}
+There are more, for
+\[ R(n) \ge \begin{cases} 3n & n \text{ even} \\ 3n - 1 & n \text{ odd,} \end{cases}
+ \qquad S(n) = 3 \begin{cases} n & \text{if } n > 4 \\ 1 & \text{else.} \end{cases} \]
+\end{document}

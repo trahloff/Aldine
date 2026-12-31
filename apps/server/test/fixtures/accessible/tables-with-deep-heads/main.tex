@@ -1,0 +1,94 @@
+\documentclass[twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,multirow,rotating,amsmath,threeparttable,makecell,pifont,xcolor,array}
+\newcommand{\up}{$\uparrow$}\newcommand{\down}{$\downarrow$}
+\begin{document}
+\section{Tables with deep heads}
+\begin{table*}[t]\centering
+\caption{Three levels of heads.}
+\begin{tabular}{llcccccccc}
+\toprule
+& & \multicolumn{4}{c}{North} & \multicolumn{4}{c}{South} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}
+& & \multicolumn{2}{c}{Rye} & \multicolumn{2}{c}{Oats} & \multicolumn{2}{c}{Rye} & \multicolumn{2}{c}{Oats} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+Mill & Wheel & Sacks\up & Loss\down & Sacks\up & Loss\down & Sacks\up & Loss\down & Sacks\up & Loss\down \\
+\midrule
+\multirow{2}{*}{Upper} & wood & 41.2 & 0.12 & 38.1 & 0.21 & 40.0 & 0.15 & 37.2 & 0.25 \\
+ & iron & \textbf{44.5}$^{*}$ & 0.10 & 39.9$^{**}$ & 0.19 & 43.1 & 0.11 & 38.8 & 0.20 \\
+\midrule
+\multirow{2}{*}{Lower} & wood & 31.2 & 0.22 & 28.1 & 0.31 & 30.0 & 0.25 & 27.2 & 0.35 \\
+ & iron & 34.5 & 0.20 & 29.9 & 0.29 & 33.1 & 0.21 & 28.8 & 0.30 \\
+\bottomrule
+\multicolumn{10}{l}{\footnotesize $^{*}$ $p<0.05$, $^{**}$ $p<0.01$ against wood.}
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]\centering
+\caption{Heads that reach down.}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+\multirow{3}{*}{Mill} & \multicolumn{4}{c|}{Year} \\ \cline{2-5}
+ & \multicolumn{2}{c|}{1901} & \multicolumn{2}{c|}{1902} \\ \cline{2-5}
+ & May & June & May & June \\ \hline
+Upper & 4 & 5 & 6 & 7 \\ \hline
+Lower & 8 & 9 & 10 & 11 \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{sidewaystable}\centering
+\caption{A table on its side.}
+\begin{threeparttable}
+\begin{tabular}{lrrr}
+\toprule
+Road & Carts\tnote{a} & Sacks & Change \\
+\midrule
+North road\tnote{b} & 120 & 1\,400 & +4.1\% \up \\
+South road & 95 & 990 & $-2.3$\% \down \\
+Mill lane \cite{oar} & 12 & $10^{3}$ \cite{reed} & 0.0\% \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item[a] Counted at noon.
+\item[b] Closed in winter.
+\end{tablenotes}
+\end{threeparttable}
+\end{sidewaystable}
+
+\begin{table}[t]\centering
+\caption{Heads turned upright.}
+\begin{tabular}{l*{4}{c}}
+\toprule
+Mill & \rotatebox{90}{Has a wheel} & \rotatebox{90}{Has a road} & \rotatebox{90}{Open in winter} & \rotatebox{90}{Sacks} \\
+\midrule
+Upper & \ding{51} & \ding{55} & \ding{51} & 12 \\
+Lower & \ding{51} & \ding{51} & \ding{55} & 14 \\
+Old & \ding{55} & (\ding{51}) & -- & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]\centering
+\caption{Names of groups turned upright.}
+\begin{tabular}{clcc}
+\toprule
+ & Grain & May & June \\
+\midrule
+\multirow{3}{*}{\rotatebox[origin=c]{90}{Upper}} & Rye & 1.2 & 1.3 \\
+ & Oats & 2.2 & 2.3 \\
+ & Hay & 3.2 & 3.3 \\
+\midrule
+\multirow{3}{*}{\rotatebox[origin=c]{90}{Lower}} & Rye & 4.2 & 4.3 \\
+ & Oats & 5.2 & 5.3 \\
+ & Hay & 6.2 & 6.3 \\
+\midrule
+\multicolumn{2}{l}{Mean} & 3.7 & 3.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+The tables have deep heads.
+\begin{thebibliography}{9}
+\bibitem{oar} Ann Oar. \emph{Mills}. 1901.
+\bibitem{reed} Bo Reed. \emph{Roads}. 1902.
+\end{thebibliography}
+\end{document}

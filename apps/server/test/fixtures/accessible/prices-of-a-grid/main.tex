@@ -1,0 +1,7 @@
+\documentclass{article}\usepackage{amsmath,amssymb,bm}
+\begin{document}
+\section{Prices}
+The seller may name any price $b\in[0,1]$. He picks one from the grid $\mathcal{B}$ of the prices $b^j=\frac{j-1}{\sqrt{T}}$. At day $t$ the price is $b_t=b^{j_t}\in\mathcal{B}$. The best is $b^{j_*}=\arg\max_{b\in\mathcal{B}} r_t(b)$. Let $p^k=P(b^k<m_\tau\le b^{k+1})$.
+\[ G(b^{j_*})(v_t-b^{j_*})+\frac{1}{\sqrt T}\sum_{i\le j_*}G(b^i)\le c\,\hat G(b^{j_*})+\epsilon \]
+Also $\mathcal{A} = \{a^j : j = 1, 2, \dots, K\}$, $a \in [0,1]$, $a^{j_t}$ and $a^{j+1}$. Now $b^j\gets b^{j+1}$ and $b^{i-1}<b\le b^i$ and $(a+b)^2\le 2a^2+2b^2$, $(n_t^k)^2$ and $(j-k)^2$.
+\end{document}

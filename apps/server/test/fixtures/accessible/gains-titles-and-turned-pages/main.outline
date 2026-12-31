@@ -1,0 +1,240 @@
+H1: 1 More of it
+Sect
+  Caption: Table 1: Gains in brackets. ↑ means that more is better, ↓ that less is.
+    Formula alt=up arrow
+    Formula alt=down arrow
+  Table
+    TR
+      TH: Mill
+      TH: Sacks (↑)
+        Formula alt=open paren up arrow close paren
+      TH: Loss (↓)
+        Formula alt=down arrow
+      TH: Rank
+    TR
+      TH: Upper
+      TD: 41.2 (+3.1)
+      TD: 0.12 (−0.02)
+        Formula alt=minus
+      TD: 1st
+    TR
+      TH: Lower
+      TD: 38.1±0.4
+        Formula alt=sub plus or minus 0.4
+      TD: 0.14†
+        Formula alt=dagger
+      TD: 2nd
+    TR
+      TH: Old
+      TD: 35.0↑1.2
+        Formula alt=superscript up arrow 1.2 end superscript
+      TD: 0.20↓0.1
+        Formula alt=sub down arrow 0.1 end sub
+      TD: 3rd
+    TR
+      TD [4x1]: † Read off a drawing.
+        Span lang=en-US alt=dagger
+Sect
+  Caption: Table 2: Several lines in a cell.
+  Table
+    TR
+      TH: Mill (owner)
+        P: Mill
+        P: (owner)
+      TH: Sacks per day
+        P: Sacks
+        P: per day
+      TH: Carts (thousand)
+        P: Carts
+        P: (thousand)
+    TR
+      TH: Upper (Oar)
+        P: Upper
+        P: (Oar)
+      TD: 4 5
+        P: 4
+        P: 5
+      TD: 7
+    TR
+      TH: Lower (Reed)
+        P: Lower
+        P: (Reed)
+      TD: 6 8
+        P: 6
+        P: 8
+      TD: 9
+Sect
+  Caption: Table 3: Titles between the rows.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH [3x1]: With a wheel
+    TR
+      TH: Upper
+      TD: 1
+      TD: 2
+    TR
+      TH: + iron
+      TD: 3
+      TD: 4
+    TR
+      TH: + iron + oil
+      TD: 5
+      TD: 6
+    TR
+      TH [3x1]: Without a wheel
+    TR
+      TH: Lower
+      TD: 7
+      TD: 8
+    TR
+      TH: w/o oil
+      TD: 9
+      TD: 10
+    TR
+      TH: ∆
+        Formula alt=capital delta
+      TD: +2
+      TD: +2
+Sect
+  Caption: Table 4: A wide one on a turned page.
+  Table
+    TR
+      TH: Study
+      TH: What was done
+      TH: What was found
+      TH: n
+        Formula alt=n
+    TR
+      TH: Oar (1901)
+      TD: Sacks were weighed by hand on each day of May.
+      TD: Wet sacks weigh more.
+      TD: 12
+    TR
+      TH: Reed (1902)
+      TD: • weighed • counted
+        L
+          LI
+            Lbl: •
+            LBody
+              P: weighed
+          LI
+            Lbl: •
+            LBody
+              P: counted
+      TD: Nothing new.
+      TD: 7
+Sect
+  Caption: Algorithm 1: Close the mill
+  L
+    LI
+      Lbl: Input:
+      LBody
+        P: a mill M with doors D
+          Formula alt=capital M
+          Formula alt=capital D
+    LI
+      Lbl: Output:
+      LBody
+        P: closed doors
+    LI
+      Lbl: 1
+      LBody
+        P: k ← 0; // doors so far
+          Formula alt=k left arrow 0
+    LI
+      Lbl: 2
+      LBody
+        P: foreach door d ∈ D do
+          Formula alt=d in capital D
+        L
+          LI
+            LBody
+              P: /* first the bolts */
+          LI
+            Lbl: 3
+            LBody
+              P: while d is open do
+                Formula alt=d
+              L
+                LI
+                  Lbl: 4
+                  LBody
+                    P: if d is new then
+                      Formula alt=d
+                    L
+                      LI
+                        Lbl: 5
+                        LBody
+                          P: lock(d);
+                            Formula alt=d
+                LI
+                  Lbl: 6
+                  LBody
+                    P: else
+                    L
+                      LI
+                        Lbl: 7
+                        LBody
+                          P: push d;
+                            Formula alt=d
+                      LI
+                        Lbl: 8
+                        LBody
+                          P: k ← k + 1;
+                            Formula alt=k left arrow k plus 1
+          LI
+            Lbl: 9
+            LBody
+              P: if k > 9 then break;
+                Formula alt=k is greater than 9
+    LI
+      Lbl: 10
+      LBody
+        P: return k;
+          Formula alt=k
+Sect
+  Caption: Table 5: A table without a head.
+  Table
+    TR
+      TH: Name of the mill
+      TD: Upper mill
+    TR
+      TH: Owner
+      TD: Ann Oar
+    TR
+      TH: Sacks in May
+      TD: 41
+    TR
+      TH: Open in winter
+      TD: no
+Sect
+  Caption: Table 6: Two heads, one below the other.
+  Table
+    TR
+      TH: Rye
+      TH: May
+      TH: June
+    TR
+      TH: Upper
+      TD: 1
+      TD: 2
+    TR
+      TH: Lower
+      TD: 3
+      TD: 4
+    TR
+      TH: Oats
+      TH: July
+      TH: August
+    TR
+      TH: Upper
+      TD: 5
+      TD: 6
+    TR
+      TH: Lower
+      TD: 7
+      TD: 8

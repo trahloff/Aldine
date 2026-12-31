@@ -1,0 +1,13 @@
+H1: Slow drops
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Form of the answer
+P: For times t ∼ O(1) we seek asymptotic solutions of the form y ∼ y0 + ϵy1, and far away y(s) ∼ Ae−s + Bes/2 sin
+  Formula alt=t is of the order of script capital O open paren 1 close paren
+  Formula alt=y tilde sign y sub 0 plus epsilon y sub 1
+  Formula alt=y open paren s close paren tilde sign capital A e to the power minus s end power plus capital B e to the power quantity s over 2 end quantity sine open paren s close paren
+  Formula alt=about capital delta capital H
+H2: 2 Signs
+P: The kernel is small, Ker(f) ≃ {±1}, and G ≃ H is an isomorphism of groups.
+  Formula alt=Ker open paren f close paren is equivalent or isomorphic to open brace plus or minus 1 close brace
+  Formula alt=capital G is equivalent or isomorphic to capital H

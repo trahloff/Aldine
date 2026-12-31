@@ -30,6 +30,7 @@ Sect
     TR
       TH: Dry ∗
         Reference
+          Span alt=mark star
       TD: 5b
         Formula alt=superscript b
           Reference
@@ -41,6 +42,7 @@ Sect
     P: By a guess.
   Note: ∗ Of grass.
     Lbl: ∗
+      Span alt=star
     P: Of grass.
 P: Before a table in the text.
 Table
@@ -103,20 +105,26 @@ Sect
     TR
       TH: Dry ∗
         Reference
+          Span alt=mark star
       TD: 5
     TR
       TH: Wet †
         Reference
+          Span alt=mark dagger
       TD: 9 ‡
         Reference
+          Span alt=mark double dagger
   Note: ∗ Weighed in August.
     Lbl: ∗
+      Span alt=star
     P: Weighed in August.
   Note: † By a guess
     Lbl: †
+      Span alt=dagger
     P: By a guess
   Note: ‡ After the rain.
     Lbl: ‡
+      Span alt=double dagger
     P: After the rain.
 Sect
   Caption: Table 6: The same with commas
@@ -127,18 +135,24 @@ Sect
     TR
       TH: Dry *
         Reference
+          Span alt=mark star
       TD: 5
     TR
       TH: Wet †
         Reference
+          Span alt=mark dagger
       TD: 9 ‡
         Reference
+          Span alt=mark double dagger
   Note: * Weighed in August,
     Lbl: *
+      Span alt=star
     P: Weighed in August,
   Note: † by a guess,
     Lbl: †
+      Span alt=dagger
     P: by a guess,
   Note: ‡ after the rain.
     Lbl: ‡
+      Span alt=double dagger
     P: after the rain.

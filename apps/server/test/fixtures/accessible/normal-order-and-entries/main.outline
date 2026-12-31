@@ -1,6 +1,6 @@
 P: The field is VΛ(z) =: eΛφ : (z), and W±(z) =: σ±eΛφ : (z) too, but a2 +b2 =: c2 and a =: {x : x > 0} are names
   Formula alt=capital V sub capital lambda open paren z close paren equals colon e to the power capital lambda phi end power colon open paren z close paren
-  Formula alt=capital W superscript plus or minus open paren z close paren equals colon sigma superscript plus or minus e to the power capital lambda phi end power colon open paren z close paren
+  Formula alt=capital W superscript plus or minus open paren z close paren equals colon sigma superscript plus or minus end superscript e to the power capital lambda phi end power colon open paren z close paren
   Formula alt=a squared plus b squared defines c squared
   Formula alt=a defines open brace x such that x is greater than 0 close brace
   Formula alt=capital F superscript i j bar end superscript nabla sub j bar end sub nabla sub i

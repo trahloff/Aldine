@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{nicematrix}
+\title{Lines between rows of dots}
+\author{Mira Lobe}
+\begin{document}
+\maketitle
+\section{Drawn by the package}
+A line stands behind the row it is typed behind, and rows of dots are counted:
+\[ A = \begin{bNiceArray}{cccc} a & b & \Cdots & c \\ \Vdots & & & \Vdots \\ d & e & \Cdots & f \\ 0 & 1 & \Cdots & g \\ \Vdots & & & \Vdots \\ 0 & 2 & \Cdots & h \\ \hline -1 & 0 & \Cdots & 0 \end{bNiceArray} . \]
+It may stand behind such a row, and what a block holds is told in its place with options too:
+\[ B = \begin{pNiceArray}{cc|c}[margin] \Block{2-2}{P} & & x \\ & & \Vdots \\ \hline 0 & \Cdots & 0 \end{pNiceArray} , \quad
+   C = \begin{pNiceArray}{ccc}[hvlines] \Block{2-2}{Q} & & y \\ & & \Vdots \\ 0 & 0 & z \end{pNiceArray} . \]
+Of blocks alone two rows are left:
+\[ D = \begin{pNiceArray}{c|c} \Block{2-1}{R} & \Block{2-1}{S} \\ & \\ \hline \Block{2-1}{0} & \Block{2-1}{T} \\ & \end{pNiceArray} . \]
+\section{Typed by hand}
+Here nothing is put in, and the line stays where it is:
+\[ E = \left[\begin{array}{cc} a & \cdots \\ \vdots & \ddots \\ \hline 0 & 1 \end{array}\right] . \]
+\end{document}

@@ -1,0 +1,4 @@
+H1: 1 Noise
+P: Let η ∼ CN (︁ 0, b2)︁ be the noise of the oven, with x ∼ N (︁ 0, b2)︁ .
+  Formula alt=eta is distributed as script CN open paren 0 comma b squared close paren
+  Formula alt=x is distributed as script capital N open paren 0 comma b squared close paren

@@ -1,0 +1,62 @@
+H1: Las piedras del patio y sus nombres
+P: Una jardinera
+P: 14 de noviembre de 2023
+H2: 1. Las palabras
+P: El valor del patio es (︁n k )︁ = número de piedras con k manchas, y la regla del muro dice H ⊆ G ⇐⇒ H es una g
+  Formula alt=n binomial k igual a número de piedras con k manchas
+  Formula alt=H mayúscula subconjunto de o igual a G mayúscula, si y solo si, H mayúscula es una gráfica de G mayúscula y es un árbol.
+  Formula alt=Fläche abre paréntesis S mayúscula subíndice 2 abre paréntesis R mayúscula cierra paréntesis cierra paréntesis igual a 2
+  Formula alt=k igual a min abre llave m en N mayúscula de doble trazo tal que m mayor que n cierra llave
+  Formula alt=min abre paréntesis N mayúscula cierra paréntesis
+  Formula alt=a acento agudo más b acento agudo
+  Formula alt=x barra más d u acento agudo
+H2: 2. Los números
+P: La piedra pesa G = 6,711 × 10−4 y mide κ = −1,913 µ, la otra 0,5 y la tercera 6,711 metros, y son λ ≥ 2, 0 < p
+  Formula alt=G mayúscula igual a 6 coma 711 por 10 a la menos 4
+  Formula alt=kappa igual a menos 1 coma 913 mu
+  Formula alt=lambda mayor o igual que 2, coma, 0 menor que p menor que 1
+H2: 3. Los casos del muro B62-Y
+  Formula alt=superíndice 2
+P: Definimos 1, si f(x) > 0 0, si f(x) = 0 g(x) = {︄ o bien ({u, v}, 0), si f(u) = v; ({u, v}, 1), si f(v) = u. h
+  Formula alt=g abre paréntesis x cierra paréntesis igual a un valor en 2 casos; caso 1: 1, si f abre paréntesis x cierra paréntesis mayor que 0; caso 2: 0, si f abre paréntesis x cierra paréntesis igual a 0; fin casos
+  Formula alt=h abre paréntesis u coma v cierra paréntesis igual a un valor en 2 casos; caso 1: abre paréntesis abre llave u coma v cierra llave coma 0 cierra paréntesis, si f abre paréntesis u cierra paréntesis igual a v; caso 2: abre paréntesis abre llave u coma v cierra llave coma 1 cierra paréntesis, si f abre paréntesis v cierra paréntesis igual a u; fin casos
+  Formula alt=x subíndice final igual a y subíndice bold igual a 2
+  Formula alt=barra vertical psi subíndice final barra vertical mayor que 3
+  Formula alt=x subíndice final igual a sigma
+  Formula alt=sigma final igual a 1
+  Formula alt=z igual a menos fracción 1 sobre 4 fin fracción abre paréntesis x más 1 cierra paréntesis; igual a A mayúscula menos el conjunto la unión de B mayúscula subíndice k, ecuación (1)
+  Formula alt=2 coma 59 superíndice más 0 coma 08
+  Formula alt=r al cuadrado flecha doble hacia la derecha T mayúscula caligráfica
+  Formula alt=Fläche
+  Formula alt=delta en abre corchete 0, coma, 1 abre corchete
+  Formula alt=épsilon en cierra corchete 0, coma, 1 abre corchete
+  Formula alt=cierra corchete 0, coma, 1 abre corchete subconjunto de R mayúscula de doble trazo
+  Formula alt=f barra vertical superíndice V mayúscula igual a g barra vertical superíndice W mayúscula subíndice k fin superíndice
+  Formula alt=abre corchete V mayúscula cierra corchete superíndice 2
+  Formula alt=f subíndice barra vertical I mayúscula subíndice j fin subíndice dos puntos I mayúscula subíndice j hacia R mayúscula de doble trazo
+  Formula alt=f subíndice k
+  Formula alt=phi abre paréntesis A mayúscula intersección U mayúscula cierra paréntesis igual a 1
+  Formula alt=abre paréntesis f compuesto con g cierra paréntesis abre paréntesis phi abre paréntesis x cierra paréntesis cierra paréntesis igual a 2
+  Formula alt=abre paréntesis g subíndice 1 cierra paréntesis estrella abre paréntesis f cierra paréntesis igual a fracción parcial f sobre parcial x subíndice j fin fracción abre paréntesis x cierra paréntesis
+  Formula alt=37 micrómetros
+  Formula alt=la suma sobre j distinto de 0 de x subíndice j
+  Formula alt=superíndice 2
+  Formula alt=c igual a dibujo sin descripción, con las etiquetas suelo, A mayúscula subíndice 1; las líneas no se describen; fin dibujo
+  Reference
+Note: 1 Consultado en: https://patio.example/book/the-of-and gracias a Open Garden.
+  Lbl: 1
+  P: Consultado en: https://patio.example/book/the-of-and gracias a Open Garden.
+H2: Referencias
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: The Garden Society of London. (2014). Stones for the garden. Descargado de https://patio.example (Último acces
+  LI
+    Lbl: [2]
+    LBody
+      P lang=en-US: The Garden Society of London. (2015). Stones for the garden and the wall.
+  LI
+    Lbl: [3]
+    LBody
+      P: The Open Garden University. (2016). Virtual stones. Descargado de https://patio.example/the (Último acceso: 20

@@ -1,0 +1,17 @@
+H1: Where the tide goes
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Something tends
+P: The water has the height lima→0 h(a), and in the end limv→+∞ h(v). Its bounds are lim supn→∞ hn, lim infn→∞ hn
+  Formula alt=the limit as a goes to 0 of h open paren a close paren
+  Formula alt=the limit as v goes to plus infinity of h open paren v close paren
+  Formula alt=the limsup as n goes to infinity of h sub n
+  Formula alt=the liminf as n goes to infinity of h sub n
+  Formula alt=the sup as n goes to infinity of h sub n
+  Formula alt=the limit as x goes to 0; y goes to 1 of f open paren x comma y close paren plus the limit as n comma m goes to infinity of b sub n m end sub plus the direct limit as m goes to infinity of c sub m
+H2: 2 Nothing tends
+P: The harbours are limn xn, limn∈N xn and colimi∈I Xi, and the longest way between two of them is maxi→j wij.
+  Formula alt=the limit over n of x sub n
+  Formula alt=the limit over n in blackboard capital N of x sub n
+  Formula alt=the colim over i in capital I of capital X sub i
+  Formula alt=the max over i to j of w sub i j end sub

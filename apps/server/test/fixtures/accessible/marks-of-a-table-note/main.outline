@@ -55,6 +55,7 @@ Sect
     TR
       TH: Oats *
         Reference
+          Span alt=mark star
       TD: 11
       TD: 13
     TR
@@ -77,6 +78,7 @@ Sect
         P: Guessed.
     LI
       Lbl: *
+        Span alt=star
       LBody
         P: Only from the hills.
 Sect

@@ -1,0 +1,40 @@
+H1: Tides of a second kind
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Small
+P: For all 0 < h ≪ 1 let 0 < h ≪ 1 be a small parameter. There is a constant C > 0 with f ≤ Cg, and we write f ≪ 
+  Formula alt=0 is less than h is much less than 1
+  Formula alt=0 is less than h is much less than 1
+  Formula alt=capital C is greater than 0
+  Formula alt=f is less than or equal to capital C g
+  Formula alt=f is at most a constant times g
+  Formula alt=f is less than or equal to capital C g
+  Formula alt=capital C
+  Formula alt=f open paren x close paren is at most a constant times g open paren x close paren
+  Formula alt=epsilon is much less than 1
+  Formula alt=1 is much less than capital N
+  Formula alt=h is much less than epsilon
+H2: 2 Products
+P: The function Re{Hx ◦ e−j∠r} is applied element-wise. The map f ◦ g is a composition. Words of the form w(1) ◦ 
+  Formula alt=Re open brace bold capital H bold x circle sign e to the power minus j angle bold r end power close brace
+  Formula alt=f circle sign g
+  Formula alt=w superscript open paren 1 close paren circle sign dot dot dot circle sign w superscript open paren r close paren
+  Formula alt=w superscript open paren j close paren
+  Formula alt=capital I sub j
+H2: 3 Order
+P: Let λ ≺ µ and λ ⪯ µ say that λ is majorized by µ. We write λ ≺· µ if λ ≺ µ and nothing lies between, and λ ≺· 
+  Formula alt=lambda precedes mu
+  Formula alt=lambda precedes or equals mu
+  Formula alt=lambda
+  Formula alt=mu
+  Formula alt=lambda is covered by mu
+  Formula alt=lambda precedes mu
+  Formula alt=lambda is covered by mu superscript open paren 1 close paren is covered by dot dot dot is covered by mu
+H2: 4 Sets
+P: Θ+ = {0 < u1 < u2, ∀j ∈ [L−1] : bj > 0}, ∀x ∈ X : f(x) > 0, ∃x ∈ X : f(x) > 0, {x : ∀y : x > y} x1 x2 ... ⎡ ⎢ 
+  Formula alt=capital theta sub plus equals open brace 0 is less than u sub 1 is less than u sub 2 comma for all j in open bracket capital L minus 1 close bracket, b sub j is greater than 0 close brace comma, for all x in capital X, f open paren x close paren is greater than 0 comma, there exists x in capital X such that f open paren x close paren is greater than 0 comma, open brace x such that for all y, x is greater than y close brace
+  Formula alt=open bracket a table of 3 rows; row 1: x sub 1; row 2: x sub 2; row 3: vertical dots; end table close bracket
+  Formula alt=t to 1 over t
+  Formula alt=x to minus 1
+  Formula alt=t to 0
+  Formula alt=t goes to 1 over 2

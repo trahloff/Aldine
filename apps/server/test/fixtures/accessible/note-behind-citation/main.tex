@@ -1,0 +1,30 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,threeparttable,hyperref}
+\begin{document}
+\section{Mills}
+The mills are compared with older ones.
+\begin{table}[ht]
+\centering
+\begin{threeparttable}
+\caption{Sacks of three mills.}
+\begin{tabular}{lcc}
+\toprule
+Mill & May & June \\
+\midrule
+Upper~\cite{oar} & 41 & 52 \\
+Lower~\cite{reed}\tnote{1} & 44 & 50 \\
+Old, on $[0,1]^2$ & 40 & 49 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}
+\item[1] Closed in the second week.
+\item[2] Read off a drawing.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+\begin{thebibliography}{9}
+\bibitem{oar} Ann Oar. \emph{Mills of the north}. 1901.
+\bibitem{reed} Bo Reed. \emph{Mills of the south}. 1902.
+\end{thebibliography}
+\end{document}

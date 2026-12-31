@@ -102,23 +102,58 @@ function shapeOfAll(shapes) {
   return [0, 1].every((n) => isNear(a[n] + a[n + 2], b[n] + b[n + 2], 0.3 * (b[3] - b[1]))) ? `${names[line]} with ${names[mark].startsWith('open') ? 'an' : 'a'} ${names[mark]}` : null;
 }
 
-/** What a mark made of `pieces` is called, by its colour and shape, when it stands beside words in their line; null when it is no key, or when that is not certain. `text`: the words of its page. */
+const WAYS = ['right', 'up right', 'up', 'up left', 'left', 'down left', 'down', 'down right'];
+const BOTH_WAYS = { right: 'left right arrow', up: 'up down arrow' };
+
+/** An arrow drawn by hand: one straight stroke with a tip at one end or at both, "down arrow"; null for all else, so for a bar or a hook at an end. */
+function arrowOf(shapes) {
+  if (shapes.length < 2 || shapes.length > 3 || shapes.some((x) => !x.path?.length || x.dashes?.length)) return null;
+  const isStroke = (x) => /^[sS]$/.test(x.op) && drawn(x.path).map((y) => y.op).join('') === 'ml';
+  const strokes = shapes.filter(isStroke);
+  if (strokes.length !== 1) return null;
+  const [from, to] = drawn(strokes[0].path).map((x) => x.points.at(-1));
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  if (!length) return null;
+  const [ux, uy] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+  const ends = shapes.filter((x) => x !== strokes[0]).map((x) => {
+    // along the stroke, and off it
+    const points = drawn(x.path).flatMap((y) => (y.op === 'h' ? [] : [y.points.at(-1)])).map(([a, b]) => [(a - from[0]) * ux + (b - from[1]) * uy, (b - from[1]) * ux - (a - from[0]) * uy]);
+    if (points.length < 3) return 0;
+    const [near, low, far, high] = boxOf(points);
+    const wide = high - low;
+    if (wide > 1.5 * length || !isNear(low, -high, 0.1 * wide)) return 0;
+    const end = near + far > length ? 1 : -1;
+    const tip = end > 0 ? far : near;
+    // a tip comes to a point on the stroke, and is wide only behind it
+    const isPointed = points.every(([a, b]) => Math.abs(b) < 0.1 * wide || Math.abs(a - tip) > 0.2 * wide) && points.some(([a, b]) => isNear(a, tip, 0.05 * wide) && Math.abs(b) < 0.1 * wide);
+    return isPointed && isNear(tip, end > 0 ? length : 0, wide) ? end : 0;
+  });
+  if (ends.includes(0) || (ends.length === 2 && ends[0] === ends[1])) return null;
+  const angle = Math.atan2(uy * ends[0], ux * ends[0]) / (Math.PI / 4);
+  if (!isNear(angle, Math.round(angle), 0.25)) return null;
+  const way = WAYS[(Math.round(angle) + 8) % 8];
+  if (ends.length === 1) return `${way} arrow`;
+  return BOTH_WAYS[way] || BOTH_WAYS[WAYS[(WAYS.indexOf(way) + 4) % 8]] || null;
+}
+
+/** What a mark made of `pieces` is called, by its colour and shape, an arrow by its way alone, when it stands beside words in their line; null when it is no key, or when that is not certain. `text`: the words of its page. */
 function nameOfKey(pieces, text) {
   const boxes = pieces.map((p) => p.box).filter(Boolean);
   const shapes = pieces.flatMap((p) => p.shapes || []);
   const colours = shapes.map((x) => nameOfColour(x.colour));
   const [colour] = colours;
+  const arrow = arrowOf(shapes);
   // a mark on a line is often a little darker than the line
-  if (!boxes.length || !colour || new Set(colours.map((c) => c?.replace(/^(light|dark) /, '').replace('brown', 'orange'))).size > 1) return null;
+  if (!boxes.length || !(colour || arrow) || new Set(colours.map((c) => c?.replace(/^(light|dark) /, '').replace('brown', 'orange'))).size > 1) return null;
   const box = boxAround(boxes);
-  const shape = pieces.length > 2 && dashes(pieces, 0).length === pieces.length ? 'dashed line' : shapeOfAll(shapes);
+  const shape = pieces.length > 2 && dashes(pieces, 0).length === pieces.length ? 'dashed line' : arrow || shapeOfAll(shapes);
   if (!shape) return null;
   const [x0, y0, x1, y1] = box;
   const line = text.filter((t) => !t.turned && t.px !== undefined && t.py < y1 + (y1 - y0 < 0.4 * t.size ? 0.3 : -0.1) * t.size && t.py + 0.9 * t.size > y0);
   // what lies below or behind words is an underline or their ground; what is higher than a line may reach up to the line above
   if (line.some((t) => t.px2 > x0 + 0.1 * t.size && t.px < x1 - 0.1 * t.size)) return null;
   const gap = (t) => (t.px >= x1 - 0.1 * t.size ? t.px - x1 : x0 - t.px2);
-  return line.some((t) => gap(t) < NEAR * t.size && x1 - x0 <= LONGEST * t.size && y1 - y0 <= HIGHEST * t.size) ? `${colour} ${shape}` : null;
+  return line.some((t) => gap(t) < NEAR * t.size && x1 - x0 <= LONGEST * t.size && y1 - y0 <= HIGHEST * t.size) ? (arrow || `${colour} ${shape}`) : null;
 }
 
 /** The rules from `i` on that are one dashed line: of one colour and size, in a row with even gaps. */
@@ -160,7 +195,7 @@ function signWord(text) {
 function loneShapeName(pieces) {
   if (!pieces.length || pieces.some(isText)) return null;
   const shapes = pieces.flatMap((p) => p.shapes || []);
-  return shapes.length ? shapeOfAll(shapes) : null;
+  return shapes.length ? arrowOf(shapes) || shapeOfAll(shapes) : null;
 }
 
 /** The basic colour a lone sign is painted in: red, green, …; null for black, a grey, or none. For a drawing by its fill, for a glyph by its ink. */

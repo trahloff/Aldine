@@ -1,0 +1,36 @@
+\documentclass{article}\usepackage{amsmath,amssymb}\usepackage[all]{xy}\usepackage{tikz-cd}\usetikzlibrary{matrix}
+\begin{document}
+Way 1. Stacked words.
+\[\begin{tikzpicture}\matrix(m)[matrix of math nodes, column sep=6em, text height=1.5ex, text depth=0.25ex]{ \small \left\{\begin{gathered}\text{Water}\\ \text{mills of\/ } D(A)\end{gathered}\right\} & \small \left\{\begin{gathered}\text{Water}\\ \text{mills of\/ } D(B)\end{gathered}\right\} \\ }; \draw[transform canvas={yshift=0.4ex},->] (m-1-1) -- node[above]{$\sigma$} (m-1-2); \draw[transform canvas={yshift=-0.4ex},->] (m-1-2) -- node[below]{$\rho$} (m-1-1);\end{tikzpicture}\]
+
+Way 2. Plain.
+\[\begin{tikzpicture}\matrix(m)[matrix of math nodes, column sep=6em, text height=1.5ex, text depth=0.25ex]{ D(A) & D(B) \\ }; \draw[transform canvas={yshift=0.4ex},->] (m-1-1) -- node[above]{$\sigma$} (m-1-2); \draw[transform canvas={yshift=-0.4ex},->] (m-1-2) -- node[below]{$\rho$} (m-1-1);\end{tikzpicture}\]
+
+Way 3. In xy. $$\begin{xy}\xymatrix{ A(Y,Z) \ar[d]^{} \ar[r] & A(X,Z) \ar[d] \\ B(Y,Z) \ar[r] & B(X,Z) }\end{xy}$$
+
+Way 4. Two cells.
+\[\begin{tikzcd} K \ar[dr,"\Xi"] \ar[ddr,bend right=30,"\varphi"',""{name=D}] \ar[rrd,bend left=30,""{name=U,below}] & & \\ & F \ar[r] \ar[d,"\psi"'] \arrow[Rightarrow, to=U, ""] \ar[Rightarrow, from=D] & 0 \ar[d] \\ & G \ar[r,"f"'] \ar[ur,Rightarrow,"h"] & H \end{tikzcd}\]
+
+Way 5. In xy with more. $$\begin{xy}\xymatrix{ A \ar[r]^f & B }\end{xy} \qquad \xy\xymatrix{ C \ar[r] & D }\endxy$$
+
+Way 6. A named place.
+\[\begin{tikzcd} A \ar[r, bend left, "f", ""{name=U, below}] \ar[r, bend right, "g"', ""{name=D}] \ar[Rightarrow, from=U, to=D, "\alpha"] & B \end{tikzcd}\]
+
+Way 7. A cell with a name.
+\[\begin{tikzcd} A \ar[to=P,"h"] \ar[r,"f"] \ar[d,"g"'] & B \ar[d] \\ C \ar[r] & |[alias=P]| D \end{tikzcd}\]
+
+Way 8. A name that is not there.
+\[\begin{tikzcd}[every arrow/.append style={}, put/.style={name=#1}] A \ar[r,"f"{put=U}] \ar[d] & B \\ C \ar[Rightarrow, from=U] & D \end{tikzcd}\]
+
+Way 9. More than a matrix. $$\begin{xy} (0,0)*+{X}="x"; (20,0)*+{Y}="y"; {\ar "x";"y"}; (10,10)*{\xymatrix{ A \ar[r] & B }} \end{xy}$$
+
+Way 10. With a comment. $$\begin{xy} % one
+\xymatrix@C=1pc{ A \ar[r]^{f} & % two
+ B \\ C \ar[u] & }
+\end{xy}$$
+
+Way 11. In a row \begin{xy}\xymatrix{ A \ar[r] & B }\end{xy} of words.
+
+Way 12. A matrix with cases.
+\[\begin{tikzpicture}\matrix(m)[matrix of math nodes, column sep=6em, row sep=4em]{ \begin{matrix} a & b \\ c & d \end{matrix} & \begin{aligned} x &= 1 \\ y &= 2 \end{aligned} \\ P & \begin{array}{l} \text{old} \\ \text{mill} \end{array} \\ }; \draw[->] (m-1-1) -- (m-1-2); \draw[->] (m-1-2) -- (m-2-2); \draw[->] (m-2-1) -- (m-2-2);\end{tikzpicture}\]
+\end{document}

@@ -1,0 +1,9 @@
+H1: Down to the ground
+P: Mira Lobe
+P: November 14, 2023
+P: The water sinks to limt↓0 h(t) and comes from limt↑b h(t), and in the end to limn↑∞ hn. lim ε↘0 lim n→∞ hn(ε) 
+  Formula alt=the limit as t goes to 0 from above of h open paren t close paren
+  Formula alt=the limit as t goes to b from below of h open paren t close paren
+  Formula alt=the limit as n goes to infinity of h sub n
+  Formula alt=the limit as epsilon goes to 0 from above of the limit as n goes to infinity of h sub n open paren epsilon close paren equals the limsup as r goes to 0 from above of g open paren r close paren comma, the sup as n goes to infinity of g open paren n close paren.
+  Formula alt=a down arrow b

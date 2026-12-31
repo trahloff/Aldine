@@ -18,7 +18,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   one description, and a command that makes the same drawing in many places is
   asked about once. You can undo it, and your paper
   still typesets without Aldine. The same run makes the paper as a web page,
-  one file that also suits a phone or large print. In a German, French,
+  one file that also suits a phone or large print. A server makes one at a
+  time: the dialog says when you wait in line for another one. In a German, French,
   Spanish, Portuguese or Italian paper formulas are read in that language.
   Guests on a share link can download what was made last. Some formulas and
   tables are still read with a wrong word, so listen before you share it.

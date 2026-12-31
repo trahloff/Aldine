@@ -1,0 +1,237 @@
+H1: 1 Odd tables
+Sect
+  Caption: Table 1: A corner cut in two.
+  Table
+    TR
+      TH: Mill Month
+        P: Mill
+        P: Month
+      TH: May
+      TH: June
+      TH: July
+    TR
+      TH: Upper
+      TD: 1
+      TD: 2
+      TD: 3
+    TR
+      TH: Lower
+      TD: 4
+      TD: 5
+      TD: 6
+Sect
+  Caption: Table 2: Two panels.
+  Table
+    TR
+      TH [4x1]: Panel A: Rye
+    TR
+      TH: 
+      TH: (1)
+      TH: (2)
+      TH: (3)
+    TR
+      TH [1x2]: Wheel
+      TD: 0.12***
+      TD: 0.13**
+      TD: 0.14
+    TR
+      TD: (0.01)
+      TD: (0.05)
+      TD: (0.20)
+    TR
+      TH [1x2]: Road
+      TD: −0.02
+      TD: −0.03*
+      TD: 0.00
+    TR
+      TD: (0.02)
+      TD: (0.01)
+      TD: (0.01)
+    TR
+      TH: Observations
+      TD: 120
+      TD: 121
+      TD: 122
+    TR
+      TH [4x1]: Panel B: Oats
+    TR
+      TH: 
+      TH: (1)
+      TH: (2)
+      TH: (3)
+    TR
+      TH [1x2]: Wheel
+      TD: 0.22***
+      TD: 0.23**
+      TD: 0.24
+    TR
+      TD: (0.01)
+      TD: (0.05)
+      TD: (0.20)
+    TR
+      TH: Observations
+      TD: 220
+      TD: 221
+      TD: 222
+    TR
+      TH: R2
+        Formula alt=capital R superscript 2
+      TD: 0.31
+      TD: 0.32
+      TD: 0.33
+    TR
+      TD [4x1]: Standard errors in brackets. * p < 0.1, ** p < 0.05, *** p < 0.01.
+        Formula alt=p is less than 0.1
+        Formula alt=p is less than 0.05
+        Formula alt=p is less than 0.01
+Sect
+  Caption: Table 3: A table turned round: the mills stand above.
+  Table
+    TR
+      TH: 
+      TH: Upper
+      TH: Lower
+      TH: Old
+      TH: New
+    TR
+      TH: Wheel
+      TD: wood
+      TD: iron
+      TD: wood
+      TD: –
+    TR
+      TH: Built
+      TD: 1801
+      TD: 1802
+      TD: 1700
+      TD: 1900
+    TR
+      TH: Sacks
+      TD: 12
+      TD: 14
+      TD: 0
+      TD: 20
+Sect
+  Caption: Table 4: A name over two columns, and values that count for two rows.
+  Table
+    TR
+      TH [2x1]: Mill
+      TH: Sacks
+      TH: Price
+    TR
+      TH: Side
+      TH: Name
+      TH: 
+      TH: 
+    TR
+      TH: North
+      TH: Upper
+      TD: 1
+      TD [1x2]: 9.5
+    TR
+      TH: North
+      TH: Lower
+      TD: 2
+    TR
+      TH: South
+      TH: Old
+      TD [2x1]: not measured
+    TR
+      TH: South
+      TH: New
+      TD: 4
+      TD: 8.1
+Sect
+  Caption: Table 5: Ranges and checks.
+  Table
+    TR
+      TH: Mill
+      TH: 95% CI
+      TH: ∆ (%)
+        Formula alt=capital delta
+      TH: Pass
+      TH: Min–Max
+      TH: Share
+    TR
+      TH: Upper
+      TD: [1.2, 3.4]
+      TD: +3.2
+      TD: ✓
+        Formula alt=check mark
+      TD: 1–5
+      TD: 12/40
+    TR
+      TH: Lower
+      TD: [−1.2, 0.4]
+        Formula alt=minus
+      TD: −1.1
+      TD: ×
+        Formula alt=cross
+      TD: 2–9
+      TD: 3/40
+    TR
+      TH: Old
+      TD: N/A
+      TD: n.s.
+      TD: ?
+      TD: ≥ 7
+        Formula alt=greater than or equal to 7
+      TD: 0/40
+Sect
+  Caption: Table 6: By tabularray.
+  Table
+    TR
+      TH: Mill
+      TH: Month
+      TH: Sacks
+    TR
+      TH [1x2]: Upper
+      TD: May
+      TD: 1
+    TR
+      TD: June
+      TD: 2
+    TR
+      TH: Lower
+      TD: May
+      TD: 3
+Sect
+  Caption: Table 7: Beside the text.
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+    TR
+      TH: Upper
+      TD: 1
+    TR
+      TH: Lower
+      TD: 2
+P: The text goes round the table that stands at its right side. It goes on for some lines, so that the table has 
+Sect
+  Caption: Table 8: Formulas as names. Best in bold, second underlined, and our rows are in blue .
+  Table
+    TR
+      TH: Loss
+      TH: Upper
+      TH: Lower
+    TR
+      TH: Lsack
+        Formula alt=script capital L sub sack
+      TD: 1.2
+      TD: 1.3
+        Span alt=underlined 1.3
+    TR
+      TH: Lsack + λLcart
+        Formula alt=script capital L sub sack plus lambda script capital L sub cart
+      TD: 1.1
+        Span alt=underlined 1.1
+      TD: 1.4
+    TR
+      TH: Lall (ours)
+        Span alt=all blue: script capital L sub all
+          Formula alt=script capital L sub all
+      TD: 0.9
+        Span alt=bold 0.9
+      TD: 1.0
+        Span alt=bold 1.0

@@ -42,7 +42,7 @@ P: E[X], X ∼ P, x ∼ p(x|y), x ∼ ∑︁ k wkN(µk, 1), but B ∼ r−3, t �
   Formula alt=blackboard capital E open bracket capital X close bracket
   Formula alt=capital X is distributed as capital P
   Formula alt=x is distributed as p open paren x given y close paren
-  Formula alt=x is distributed as the sum over k of w sub k script capital N open paren mu sub k comma 1 close paren
+  Formula alt=x is distributed as the sum over k of w sub k end sub script capital N open paren mu sub k comma 1 close paren
   Formula alt=capital B tilde sign r to the minus 3
   Formula alt=t tilde sign open paren 1 plus z close paren to the 0.6
   Formula alt=capital H tilde sign capital T squared slash capital M

@@ -1,0 +1,19 @@
+H1: 1 Prices
+P: The seller may name any price b ∈ [0, 1]. He picks one from the grid B of the prices bj = j−1√ T. At day t the
+  Formula alt=b in open bracket 0 comma 1 close bracket
+  Formula alt=script capital B
+  Formula alt=b superscript j equals the fraction j minus 1 over the square root of capital T end fraction
+  Formula alt=t
+  Formula alt=b sub t equals b superscript j sub t end superscript in script capital B
+  Formula alt=b superscript j sub star end superscript equals the arg max over b in script capital B of r sub t open paren b close paren
+  Formula alt=p superscript k equals capital P open paren b superscript k is less than m sub tau is less than or equal to b superscript k plus 1 end superscript close paren
+  Formula alt=capital G open paren b superscript j sub star end superscript close paren open paren v sub t minus b superscript j sub star end superscript close paren plus the fraction 1 over the square root of capital T end fraction the sum over i is less than or equal to j sub star of capital G open paren b superscript i close paren is less than or equal to c capital G hat open paren b superscript j sub star end superscript close paren plus epsilon
+  Formula alt=script capital A equals open brace a superscript j such that j equals 1 comma 2 comma dot dot dot comma capital K close brace
+  Formula alt=a in open bracket 0 comma 1 close bracket
+  Formula alt=a superscript j sub t end superscript
+  Formula alt=a superscript j plus 1 end superscript
+  Formula alt=b superscript j left arrow b superscript j plus 1 end superscript
+  Formula alt=b superscript i minus 1 end superscript is less than b is less than or equal to b superscript i
+  Formula alt=open paren a plus b close paren squared is less than or equal to 2 a squared plus 2 b squared
+  Formula alt=open paren n sub t superscript k close paren squared
+  Formula alt=open paren j minus k close paren squared

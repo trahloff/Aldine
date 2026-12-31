@@ -1,0 +1,116 @@
+H1: 1 Guests
+Sect
+  Table
+    TR
+      TH [1x3]: NORTH 34%
+      TH: Miller
+      TD: 53
+    TR
+      TH: Baker
+      TD: 30
+    TR
+      TH: Smith
+      TD: 5
+    TR
+      TH [1x3]: SOUTH 37%
+      TH: Weaver
+      TD: 62
+    TR
+      TH: Tailor
+      TD: 28
+    TR
+      TH: Porter
+      TD: 6
+    TR
+      TH [1x4]: OTHER 28%
+      TH: Cook
+      TD: 7
+    TR
+      TH: Groom
+      TD: 33
+    TR
+      TH: Clerk
+      TD: 22
+    TR
+      TH: Guard
+      TD: 11
+    TR
+      TD: 
+      TH: Unknown
+      TD: 151
+  Caption: Figure 1: Guests of the inn by the side they came from and by their trade.
+Sect
+  Caption: Table 1: Guests of two inns.
+  Table
+    TR
+      TH: House
+      TH: Star
+      TH: Moon
+    TR
+      TH: Rooms
+      TD: 12
+      TD: 14
+    TR
+      TH: Beds
+      TD: 21
+      TD: 24
+    TR
+      TH: Way of payment
+      TD: Coin
+      TD: Coin
+    TR
+      TH: Longest stay (d)
+        Formula alt=d
+      TD: –
+      TD: 8
+    TR
+      TH: Shortest stay
+      TD: –
+      TD: 16
+Sect
+  Caption: Table 2: Guests of four inns.
+  Table
+    TR
+      TH: House
+      TH: Star
+      TH: Moon
+      TH: Sun
+      TH: Bell
+    TR
+      TH: Rooms
+      TD: 512
+      TD: 512
+      TD: 512
+      TD: 512
+    TR
+      TH: Beds
+      TD: 50
+      TD: 50
+      TD: 50
+      TD: 25
+    TR
+      TH: Rent
+      TD: 0.01
+      TD: 0.01
+      TD: 0.01
+      TD: 0.01
+    TR
+      TH: Way of payment
+      TD: Full
+      TD: Full
+      TD: Full
+      TD: Half
+    TR
+      TH: Longest stay (d)
+        Formula alt=d
+      TD: —
+      TD: —
+      TD: —
+      TD: 8
+    TR
+      TH: Shortest stay (s)
+        Formula alt=s
+      TD: —
+      TD: —
+      TD: —
+      TD: 16

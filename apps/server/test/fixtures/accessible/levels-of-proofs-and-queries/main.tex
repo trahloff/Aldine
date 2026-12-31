@@ -1,0 +1,56 @@
+\documentclass{article}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true}
+\title{Levels of proofs and queries}\author{Anna Miller}\date{May 2030}
+\begin{document}\maketitle
+A proof for a machine:
+\begin{lstlisting}
+Lemma sacks_full : forall n, full n -> heavy n.
+Proof.
+  intros n H.
+  induction n as [| m IH].
+  - simpl in H and try to discriminate H.
+  - destruct H as [low high].
+    + apply IH with the rest of them
+        and the ones before
+        by rewrite.
+      exact low.
+    + unfold heavy in the goal below
+        when needed.
+      reflexivity.
+Qed.
+\end{lstlisting}
+Another:
+\begin{lstlisting}
+-- the weight of all sacks
+-- none is left out
+def weight : List Nat -> Nat
+  | nil => 0
+  | cons a rest => a + weight rest
+-- it grows
+theorem grows (a : Nat) (rest : List Nat) :
+    weight rest <= weight (cons a rest) := by
+  induction rest with
+  | nil => simp
+  | cons b more ih =>
+    have h := ih
+    cases more with
+    | nil =>
+      simp at h and the goal
+        omega
+    | cons c last =>
+      exact h
+\end{lstlisting}
+A query:
+\begin{lstlisting}
+SELECT mill.name, sum(sack.weight)
+FROM mill
+  LEFT JOIN sack AS s of each mill
+    ON sack.mill = mill.name
+      AND sack.day > 3
+  JOIN cart
+    ON cart.sack = sack.id
+WHERE mill.open
+GROUP BY mill.name
+\end{lstlisting}
+\end{document}

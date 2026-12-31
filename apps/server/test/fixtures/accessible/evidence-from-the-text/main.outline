@@ -14,7 +14,7 @@ P: The mill has a module and counts bits. A sack x ≺ y is an ancestor of y, an
   Formula alt=mu open paren x circle sign 0 close paren
   Formula alt=the sum over k of a sub k open paren theta close paren circle sign b sub k open paren theta close paren
   Formula alt=open double bracket x close double bracket superscript e equals x
-  Formula alt=open double bracket e sub 1 close double bracket superscript e y
+  Formula alt=open double bracket e sub 1 close double bracket superscript e end superscript y
   Formula alt=open angle bracket list of loaves close angle bracket
   Formula alt=blackboard capital P open paren capital A close paren
   Formula alt=blackboard capital P
@@ -28,6 +28,7 @@ Sect
   Figure alt=Figure 1: drawing with the labels Mill 204 sacks, Oven 175 loaves; arrow from Mill 204 sacks to Oven 175 loaves, labelled Sieve (80.8%); no description by the author yet
   Caption: Figure 1: From mill to oven
 Sect
+  Caption: Table 1: Which mills
   Table
     TR
       TH: Inclusion criteria
@@ -38,8 +39,8 @@ Sect
     TR
       TD: The mill has a miller
       TD: Mills that use the word for a game
-  Caption: Table 1: Which mills
 Sect
+  Caption: Table 2: Who comes
   Table
     TR
       TH: miller
@@ -63,8 +64,9 @@ Sect
       TD: taster
       TD: 
       TD: 
-  Caption: Table 2: Who comes
 Sect
+  Caption: Table 3: Tests; “×” says it still runs
+    Formula alt=cross
   Table
     TR
       TH: Sort
@@ -84,8 +86,6 @@ Sect
         Formula alt=cross
       TD: 2.5×
         Formula alt=times
-  Caption: Table 3: Tests; “×” says it still runs
-    Formula alt=cross
 H1: References
 L
   LI

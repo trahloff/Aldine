@@ -1,0 +1,119 @@
+H1: 1 A frame
+P: We take the frame with ea(Xb) = δa b, and then ea ⊗ eb and ea ∧ eb, while e2x and ex are powers.
+  Formula alt=e superscript a open paren capital X sub b close paren equals delta sub b superscript a
+  Formula alt=e superscript a tensor e superscript b
+  Formula alt=e superscript a wedge e superscript b
+  Formula alt=e to the power 2 x end power
+  Formula alt=e to the x
+H1: 2 Turned
+P: The form is vtMv for vt = (v1, . . . , vn), and (Xβ + Zγ)t(I − H). The growth is (1 + r)t and qtp. It is wt ad
+  Formula alt=v superscript t end superscript capital M v
+  Formula alt=v superscript t equals open paren v sub 1 comma dot dot dot comma v sub n close paren
+  Formula alt=open paren capital X beta plus capital Z gamma close paren superscript t open paren capital I minus capital H close paren
+  Formula alt=open paren 1 plus r close paren to the t
+  Formula alt=q superscript t end superscript p
+  Formula alt=w superscript t end superscript adj open paren capital M close paren w
+  Formula alt=w superscript t end superscript u
+  Formula alt=u superscript t
+  Formula alt=u superscript t equals open paren 1 comma 0 comma 0 close paren
+  Formula alt=s superscript t
+  Formula alt=open paren a table of 2 rows; row 1: capital A, s; row 2: s superscript t, 0; end table close paren, as, s superscript t end superscript s.
+H1: 3 Particles
+P: The current is Λ̄(1520)µγν, and f(2)µ a power.
+  Formula alt=capital lambda bar open paren 1520 close paren superscript mu end superscript gamma superscript nu
+  Formula alt=f open paren 2 close paren to the mu
+H1: 4 A class
+P: The Euler class is eu(E). A B C eu(F) eu(E)
+  Formula alt=e superscript u open paren capital E close paren
+  Formula alt=a diagram of 2 rows; row 1: capital A, capital B; row 2: capital C, e superscript u open paren capital F close paren; arrow from capital A to capital B, labelled e superscript u open paren capital E close paren; arrow from capital B to e superscript u open paren capital F close paren; arrow from capital C to e superscript u open paren capital F close paren; end diagram
+H1: 5 A ring above
+P: An algebra is (K, ≤, ∧, ∨, 0, 1, ◦), an angle 30◦ or 30◦, and 40◦ too.
+  Formula alt=open paren capital K comma is less than or equal to comma wedge comma vee comma 0 comma 1 comma superscript circle close paren
+  Formula alt=30 degrees
+  Formula alt=30 degrees
+  Formula alt=degrees
+H1: 6 Superscripts in a row
+P: The components are xi, yj, uµ and ϕa, indices that stand above.
+  Formula alt=x superscript i
+  Formula alt=y superscript j
+  Formula alt=u superscript mu
+  Formula alt=phi superscript a
+L
+  LI
+    Lbl: •
+    LBody
+      P: xiyj, xiyj and xij
+        Formula alt=x superscript i end superscript y superscript j
+        Formula alt=x superscript i y superscript j end superscript
+        Formula alt=x superscript i j end superscript
+  LI
+    Lbl: •
+    LBody
+      P: gµνuµuν, ∂µϕa, fabcub µuc ν
+        Formula alt=g sub mu nu end sub u superscript mu end superscript u superscript nu
+        Formula alt=partial sub mu phi superscript a
+        Formula alt=f superscript a b c end superscript u sub mu superscript b end superscript u sub nu superscript c
+  LI
+    Lbl: •
+    LBody
+      P: xiyjz, uµuµ + c, uµuµ and xi ∑︁ k ck
+        Formula alt=x superscript i end superscript y superscript j end superscript z
+        Formula alt=u superscript mu end superscript u superscript mu end superscript plus c
+        Formula alt=u superscript mu end superscript u sub mu
+        Formula alt=x superscript i end superscript the sum over k of c sub k
+  LI
+    Lbl: •
+    LBody
+      P: aiϕa, aiϕa and (aiϕj)µϕaz
+        Formula alt=a sub i end sub phi superscript a
+        Formula alt=a sub quantity i phi superscript a end quantity
+        Formula alt=open paren a sub i phi sub j close paren superscript mu end superscript phi superscript a end superscript z
+  LI
+    Lbl: •
+    LBody
+      P: a1/a2, a1/a2, a1/a2z, a1/b and ai/aj
+        Formula alt=a sub 1 over a sub 2
+        Formula alt=a sub quantity 1 over a sub 2 end quantity
+        Formula alt=a sub 1 end sub slash a sub 2 end sub z
+        Formula alt=a sub 1 end sub over b
+        Formula alt=a sub i end sub over a sub j
+H1: 7 All of a formula or none
+L
+  LI
+    Lbl: •
+    LBody
+      P: ∇µϕa and ∇µϕa = ∇µϕa + ϕaz
+        Formula alt=nabla sub mu phi superscript a
+        Formula alt=nabla sub mu end sub phi superscript a equals nabla sub mu end sub phi superscript a end superscript plus phi superscript a end superscript z
+  LI
+    Lbl: •
+    LBody
+      P: aibj = c and aibj = aibjz
+        Formula alt=a sub i b sub j equals c
+        Formula alt=a sub i end sub b sub j equals a sub i end sub b sub j end sub z
+  LI
+    Lbl: •
+    LBody
+      P: aibj c and aibj c + aibjz c
+        Formula alt=the fraction a sub i b sub j over c end fraction
+        Formula alt=the fraction a sub i end sub b sub j over c end fraction plus the fraction a sub i end sub b sub j end sub z over c end fraction
+  LI
+    Lbl: •
+    LBody
+      P: λntα and SkµIR keep theirs
+        Formula alt=lambda sub n end sub t superscript alpha
+        Formula alt=capital S sub k end sub mu superscript IR
+H1: 8 Series
+P: The numbers p and ϵ are small, 0 < ϵ < 1 and ϵ2 < 2p.
+  Formula alt=p
+  Formula alt=epsilon
+  Formula alt=0 is less than epsilon is less than 1
+  Formula alt=epsilon squared is less than 2 p
+L
+  LI
+    Lbl: •
+    LBody
+      P: ∑︁n i=0 aipi, ∑︁ k ckϵk and ∑︁ i viθi
+        Formula alt=the sum from i equals 0 to n of a sub i end sub p to the i
+        Formula alt=the sum over k of c sub k end sub epsilon to the k
+        Formula alt=the sum over i of v sub i end sub theta superscript i

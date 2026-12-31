@@ -1,4 +1,4 @@
 H1: Shuffles
 P: A. Miller
 P: The map satisfies P(x1 ∧ · · · ∧ xk) = ∑︁ σ(−1)σxσ(1) ∧ · · · ∧ xσ(k), ∀xi ∈ V under this condition.
-  Formula alt=capital P open paren x sub 1 wedge dot dot dot wedge x sub k close paren equals the sum over sigma of open paren minus 1 close paren to the sigma x sub sigma open paren 1 close paren end sub wedge dot dot dot wedge x sub sigma open paren k close paren end sub comma for all x sub i in capital V
+  Formula alt=capital P open paren x sub 1 wedge dot dot dot wedge x sub k close paren equals the sum over sigma of open paren minus 1 close paren to the power sigma end power x sub sigma open paren 1 close paren end sub wedge dot dot dot wedge x sub sigma open paren k close paren end sub comma for all x sub i in capital V

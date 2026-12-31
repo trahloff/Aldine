@@ -19,7 +19,7 @@ P: Ready ← 1, and ¬Ready stops the wheel. Then totalFlour is told, whatever i
   Formula alt=Ready left arrow 1
   Formula alt=not Ready
   Formula alt=totalFlour
-  Formula alt=capital P equals the fraction TP over TP plus FP end fraction comma, capital E sub fin equals capital E sub init plus capital E sub final comma, RMS open paren x close paren equals 3.
+  Formula alt=capital P equals the fraction TP over TP plus FP end fraction comma, capital E sub fin equals capital E sub init plus capital E sub final comma, script RMS open paren x close paren equals 3.
   Formula alt=rho
   Formula alt=Tr open bracket rho capital U close bracket equals 1
   Formula alt=capital C sub i l m end sub
@@ -88,6 +88,7 @@ Table
     TD: 3
 P: Table 1 has a second head, Table 2 rows of values between lines, Table 3 a short line, and Table 4 a second ti
 Sect
+  Caption: Table 1: Shapes of the mill.
   Table
     TR
       TH: Shape
@@ -113,8 +114,8 @@ Sect
       TH: Door
       TD: 3 sin θ
         Formula alt=3 sine theta
-  Caption: Table 1: Shapes of the mill.
 Sect
+  Caption: Table 2: Parts of the mill.
   Table
     TR
       TH: Part
@@ -132,8 +133,8 @@ Sect
       TH: Door
       TD: 12
       TD: how wide it is
-  Caption: Table 2: Parts of the mill.
 Sect
+  Caption: Table 3: Yields.
   Table
     TR
       TH: Mill
@@ -155,8 +156,8 @@ Sect
       TD: 0.61
       TD: 0.52
       TD: 0.43
-  Caption: Table 3: Yields.
 Sect
+  Caption: Table 4: Two tasks.
   Table
     TR
       TH: 
@@ -188,4 +189,3 @@ Sect
       TH: Lower
       TD: 23.2
       TD: 0.42
-  Caption: Table 4: Two tasks.

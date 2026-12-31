@@ -34,6 +34,8 @@ P: The Reynolds number Re of the wheel is large. The rate is f = xRe−Retr with
   Formula alt=capital L is greater than 1
   Formula alt=capital L superscript 1 over 2 end superscript
 Sect
+  Caption: Table 1: Two mills with NB blocks.
+    Formula alt=NB
   Table
     TR
       TH: Mill
@@ -47,8 +49,6 @@ Sect
       TH: Lower
       TD: 0.22
       TD: 0.41
-  Caption: Table 1: Two mills with NB blocks.
-    Formula alt=NB
 H1: References
 L
   LI

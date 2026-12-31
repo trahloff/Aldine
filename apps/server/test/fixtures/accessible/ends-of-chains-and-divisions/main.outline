@@ -1,0 +1,373 @@
+H1: 1 Chains of indices
+L
+  LI
+    Lbl: •
+    LBody
+      P: aibj and aibj
+        Formula alt=a sub i b sub j
+        Formula alt=a sub quantity i b sub j end quantity
+  LI
+    Lbl: •
+    LBody
+      P: aibj = c and aibj = c
+        Formula alt=a sub i b sub j equals c
+        Formula alt=a sub quantity i b sub j end quantity equals c
+  LI
+    Lbl: •
+    LBody
+      P: aib2 j and a2 ibj
+        Formula alt=a sub i b sub j squared
+        Formula alt=a sub quantity i b sub j end quantity squared
+  LI
+    Lbl: •
+    LBody
+      P: aibjx, aibjx and aibjx
+        Formula alt=a sub i end sub b sub j end sub x
+        Formula alt=a sub quantity i b sub j end quantity x
+        Formula alt=a sub quantity i b sub j end sub x end quantity
+  LI
+    Lbl: •
+    LBody
+      P: uiviwi + 1 and uiviw
+        Formula alt=u sub i v sub i w sub i plus 1
+        Formula alt=u sub i end sub v sub i end sub w
+  LI
+    Lbl: •
+    LBody
+      P: λ1x1 + λ2x2 and λ1x1 + λ2x
+        Formula alt=lambda sub 1 x sub 1 plus lambda sub 2 x sub 2
+        Formula alt=lambda sub 1 end sub x sub 1 plus lambda sub 2 end sub x
+  LI
+    Lbl: •
+    LBody
+      P: aibij and aibij
+        Formula alt=a sub i end sub b sub i j end sub
+        Formula alt=a sub quantity i b sub i end quantity j
+  LI
+    Lbl: •
+    LBody
+      P: ai ∑︁ k bk and ai ∑︁ k bk
+        Formula alt=a sub i the sum over k of b sub k
+        Formula alt=a sub quantity i the sum over k of b sub k end quantity
+  LI
+    Lbl: •
+    LBody
+      P: fn ∫︁ B2r g and ri √ s + ck sin x
+        Formula alt=f sub n the integral over capital B sub 2 r end sub of g
+        Formula alt=r sub i the square root of s end root plus c sub k sine x
+  LI
+    Lbl: •
+    LBody
+      P: cn log n and cn log n
+        Formula alt=c sub n log n
+        Formula alt=c sub quantity n log n end quantity
+  LI
+    Lbl: •
+    LBody
+      P: ckφk(x) and (aibj)x
+        Formula alt=c sub k phi sub k open paren x close paren
+        Formula alt=open paren a sub i b sub j close paren x
+  LI
+    Lbl: •
+    LBody
+      P: ∑︁ aibj x, xaibj and eaibj keep theirs.
+        Formula alt=the sum over a sub i end sub b sub j of x
+        Formula alt=x sub quantity a sub i end sub b sub j end quantity
+        Formula alt=e to the power a sub i end sub b sub j end power
+H1: 2 Divisions in a script
+L
+  LI
+    Lbl: •
+    LBody
+      P: eλ/t and eλ/t
+        Formula alt=e to the power quantity lambda over t end quantity
+        Formula alt=e to the power lambda end power over t
+  LI
+    Lbl: •
+    LBody
+      P: e λ t and eλ t
+        Formula alt=e to the power quantity lambda over t end quantity
+        Formula alt=the fraction e to the lambda over t end fraction
+  LI
+    Lbl: •
+    LBody
+      P: ai/b and ai/b
+        Formula alt=a sub quantity i slash b end quantity
+        Formula alt=a sub i end sub over b
+  LI
+    Lbl: •
+    LBody
+      P: ai b and ai b
+        Formula alt=a sub quantity i over b end quantity
+        Formula alt=the fraction a sub i over b end fraction
+  LI
+    Lbl: •
+    LBody
+      P: e−x2/2y and e(a+b)/2
+        Formula alt=e to the power quantity minus x squared over 2 end quantity y
+        Formula alt=e to the power quantity open paren a plus b close paren over 2 end quantity
+  LI
+    Lbl: •
+    LBody
+      P: x1/2, x1/p, x−1/p and K3/4, but a1/n
+        Formula alt=x to the power 1 over 2 end power
+        Formula alt=x to the power 1 over p end power
+        Formula alt=x to the power minus 1 over p end power
+        Formula alt=capital K sub 3 over 4 end sub
+        Formula alt=a sub quantity 1 over n end quantity
+  LI
+    Lbl: •
+    LBody
+      P: vm/s, ain/out, band/or and T2020/21 are no divisions.
+        Formula alt=v sub m slash s end sub
+        Formula alt=a sub in over out end sub
+        Formula alt=b sub and/or end sub
+        Formula alt=capital T sub 2020 slash 21 end sub
+  LI
+    Lbl: •
+    LBody
+      P: xn/n!, x2/2, ni/N, kBT/h, x1/x2 and 10 38/cm3
+        Formula alt=x to the power n end power over n factorial
+        Formula alt=x squared over 2
+        Formula alt=n sub i end sub over capital N
+        Formula alt=k sub capital B capital T over h
+        Formula alt=x sub 1 over x sub 2
+        Formula alt=10 to the 38 over cm cubed
+H1: 3 Fractions behind a factor
+L
+  LI
+    Lbl: •
+    LBody
+      P: ψu v and ψu v
+        Formula alt=psi the fraction u over v end fraction
+        Formula alt=the fraction psi u over v end fraction
+  LI
+    Lbl: •
+    LBody
+      P: (x + y)s t and (x+y)s t
+        Formula alt=open paren x plus y close paren the fraction s over t end fraction
+        Formula alt=the fraction open paren x plus y close paren s over t end fraction
+  LI
+    Lbl: •
+    LBody
+      P: |x|a b and |a b|
+        Formula alt=vertical bar x vertical bar the fraction a over b end fraction
+        Formula alt=vertical bar a over b vertical bar
+  LI
+    Lbl: •
+    LBody
+      P: 2πc λ, ai u v, ∑︁ k 1 k, x = a b
+        Formula alt=2 pi the fraction c over lambda end fraction
+        Formula alt=a sub i end sub the fraction u over v end fraction
+        Formula alt=the sum over k of 1 over k
+        Formula alt=x equals a over b
+H1: 4 Where an end is wanted or not
+L
+  LI
+    Lbl: •
+    LBody
+      P: 104 ε D and 104ε D, but 104 K
+        Formula alt=10 to the power 4 end power the fraction epsilon over capital D end fraction
+        Formula alt=10 to the power 4 the fraction epsilon over capital D end fraction end power
+        Formula alt=10 to the 4 K
+  LI
+    Lbl: •
+    LBody
+      P: 10−4w and 104rS, but 106M⊙, 103m, 102cm, 103g/m2, 10−6 m2 and 10−7H/m
+        Formula alt=10 to the power minus 4 end power w
+        Formula alt=10 to the power 4 end power r sub capital S
+        Formula alt=10 to the 6 capital M sub sun
+        Formula alt=10 cubed m
+        Formula alt=10 squared cm
+        Formula alt=10 cubed g over m squared
+        Formula alt=10 to the power minus 6 end power m squared
+        Formula alt=10 to the minus 7 capital H over m
+  LI
+    Lbl: •
+    LBody
+      P: β′ kβk, β′ kx and βkβ′ kx
+        Formula alt=beta prime sub k beta sub k
+        Formula alt=beta prime sub k end sub x
+        Formula alt=beta sub k end sub beta prime sub k end sub x
+  LI
+    Lbl: •
+    LBody
+      P: kBT and kBx, b∞x and L∞f, xi mod n and Vλ ⨁︁ i Wi
+        Formula alt=k sub capital B capital T
+        Formula alt=k sub capital B end sub x
+        Formula alt=b sub infinity x
+        Formula alt=capital L superscript infinity f
+        Formula alt=x sub i mod n
+        Formula alt=capital V superscript lambda the direct sum over i of capital W sub i
+  LI
+    Lbl: •
+    LBody
+      P: BiCu2PO6 and N2O, but N2K and 1 2 N2
+        Formula alt=Bi Cu sub 2 capital P capital O sub 6
+        Formula alt=capital N sub 2 capital O
+        Formula alt=capital N sub 2 end sub capital K
+        Formula alt=capital N sub 2 end sub 1; 2
+  LI
+    Lbl: •
+    LBody
+      P: aij and aibj
+        Formula alt=a sub i end sub j
+        Formula alt=a sub i b sub j
+P: M = {0, 1}n (∃i xi = 0) N = (−1)s ∑︂ i ai R = ai bjx
+  Formula alt=capital M equals open brace 0 comma 1 close brace to the power n end power open paren there exists i x sub i equals 0 close paren; capital N equals open paren minus 1 close paren to the power s end power the sum over i of a sub i; capital R equals a sub i end sub b sub j end sub x
+H1: 5 Parts whose end is wanted
+L
+  LI
+    Lbl: •
+    LBody
+      P: (︁n 2 )︁ − e(G), 1 + (︁n 2 )︁ and (︁n 2−e )︁ , but (︁n 2 )︁ = m
+        Formula alt=quantity n choose 2 end quantity minus e open paren capital G close paren
+        Formula alt=1 plus quantity n choose 2 end quantity
+        Formula alt=n choose quantity 2 minus e end quantity
+        Formula alt=n choose 2 equals m
+  LI
+    Lbl: •
+    LBody
+      P: (1 4℘i), 1 2℘(z) and c1℘(z)
+        Formula alt=open paren the fraction 1 over 4 end fraction Weierstrass p sub i close paren
+        Formula alt=the fraction 1 over 2 end fraction Weierstrass p open paren z close paren
+        Formula alt=c sub 1 end sub Weierstrass p open paren z close paren
+  LI
+    Lbl: •
+    LBody
+      P: qj 0 · · · qj rx and qj 0 · · · qj r
+        Formula alt=q sub 0 superscript j end superscript dot dot dot q sub r superscript j end superscript x
+        Formula alt=q sub 0 superscript j dot dot dot q sub r superscript j
+  LI
+    Lbl: •
+    LBody
+      P: x1 · · · xny, x1x2 · · · xny and x1 · · · xn = y
+        Formula alt=x sub 1 end sub dot dot dot x sub n end sub y
+        Formula alt=x sub 1 end sub x sub 2 end sub dot dot dot x sub n end sub y
+        Formula alt=x sub 1 dot dot dot x sub n equals y
+  LI
+    Lbl: •
+    LBody
+      P: g±α and g±α
+        Formula alt=g sub plus or minus alpha end sub
+        Formula alt=g sub plus or minus end sub alpha
+  LI
+    Lbl: •
+    LBody
+      P: u+v and u+v
+        Formula alt=u sub plus v end sub
+        Formula alt=u sub plus end sub v
+  LI
+    Lbl: •
+    LBody
+      P: e+e− → f+f−, D+D−u, a+ 1a− 2 = 0, a+b− and a+b
+        Formula alt=e superscript plus e superscript minus to f superscript plus f superscript minus
+        Formula alt=capital D superscript plus end superscript capital D superscript minus end superscript u
+        Formula alt=a sub 1 superscript plus a sub 2 superscript minus equals 0
+        Formula alt=a superscript plus end superscript b sub minus
+        Formula alt=a superscript plus end superscript b
+  LI
+    Lbl: •
+    LBody
+      P: MG \ T, MG\T, Ac \ B, but A1 \ B, Di \ {0} and H\GK
+        Formula alt=capital M sub capital G end sub set minus capital T
+        Formula alt=capital M sub capital G set minus capital T end sub
+        Formula alt=capital A superscript c end superscript set minus capital B
+        Formula alt=capital A sub 1 set minus capital B
+        Formula alt=capital D sub i set minus open brace 0 close brace
+        Formula alt=capital H backslash capital G sub capital K
+  LI
+    Lbl: •
+    LBody
+      P: ⟨x, y⟩− + ι, u+ − u− and u+ = v
+        Formula alt=open angle bracket x comma y close angle bracket sub minus end sub plus iota
+        Formula alt=u sub plus end sub minus u sub minus
+        Formula alt=u sub plus equals v
+  LI
+    Lbl: •
+    LBody
+      P: 105 · 2n, 3a · 7b, but 22 · 5 and Rn × Rm
+        Formula alt=10 to the power 5 end power dot 2 to the n
+        Formula alt=3 to the power a end power dot 7 to the b
+        Formula alt=2 squared dot 5
+        Formula alt=bold capital R superscript n times bold capital R superscript m
+  LI
+    Lbl: •
+    LBody
+      P: ∇XEi, LE∂i, but ∇µVν and ∂iuj
+        Formula alt=nabla sub capital X end sub capital E sub i
+        Formula alt=script capital L sub capital E end sub partial sub i
+        Formula alt=nabla sub mu capital V sub nu
+        Formula alt=partial sub i u sub j
+  LI
+    Lbl: •
+    LBody
+      P: T+x, T+ = x, a−1, a−k, a−k and a−kz
+        Formula alt=capital T superscript plus end superscript x
+        Formula alt=capital T superscript plus equals x
+        Formula alt=a sub minus 1
+        Formula alt=a sub minus k end sub
+        Formula alt=a sub minus end sub k
+        Formula alt=a sub minus k end sub z
+H1: 6 A matrix, cases and nothing behind an index
+L
+  LI
+    Lbl: •
+    LBody
+      P: 1 2 N2 , 1 x 0 y N2 , 1 x > 0 0 x < 0 N2 {︄ , N2, N2 and N2 (x)
+        Formula alt=capital N sub 2 end sub 1; 2
+        Formula alt=capital N sub 2 end sub a table of 2 rows; row 1: 1, x; row 2: 0, y; end table
+        Formula alt=capital N sub 2 times a value in 2 cases; case 1: 1, if x is greater than 0; case 2: 0, if x is less than 0; end cases
+        Formula alt=capital N sub 2
+        Formula alt=capital N sub 2
+        Formula alt=capital N sub 2, open paren x close paren
+  LI
+    Lbl: •
+    LBody
+      P: 1 2 BiCu2 , 1 x 0 y BiCu2 , 1 x > 0 0 x < 0 BiCu2 {︄ , BiCu2, BiCu2 and BiCu2 (x)
+        Formula alt=BiCu sub 2 end sub 1; 2
+        Formula alt=BiCu sub 2 end sub a table of 2 rows; row 1: 1, x; row 2: 0, y; end table
+        Formula alt=BiCu sub 2 a value in 2 cases; case 1: 1, if x is greater than 0; case 2: 0, if x is less than 0; end cases
+        Formula alt=BiCu sub 2
+        Formula alt=BiCu sub 2
+        Formula alt=BiCu sub 2, open paren x close paren
+  LI
+    Lbl: •
+    LBody
+      P: 1 2 kB , 1 x 0 y kB , 1 x > 0 0 x < 0 kB {︄ , kB, kB and kB (x)
+        Formula alt=k sub capital B end sub 1; 2
+        Formula alt=k sub capital B end sub a table of 2 rows; row 1: 1, x; row 2: 0, y; end table
+        Formula alt=k sub capital B times a value in 2 cases; case 1: 1, if x is greater than 0; case 2: 0, if x is less than 0; end cases
+        Formula alt=k sub capital B
+        Formula alt=k sub capital B
+        Formula alt=k sub capital B, open paren x close paren
+  LI
+    Lbl: •
+    LBody
+      P: 1 2 aibj , 1 x 0 y aibj , 1 x > 0 0 x < 0 aibj {︄ , aibj, aibj and aibj (x)
+        Formula alt=a sub i end sub b sub j end sub 1; 2
+        Formula alt=a sub i end sub b sub j end sub a table of 2 rows; row 1: 1, x; row 2: 0, y; end table
+        Formula alt=a sub i b sub j times a value in 2 cases; case 1: 1, if x is greater than 0; case 2: 0, if x is less than 0; end cases
+        Formula alt=a sub i b sub j
+        Formula alt=a sub i b sub j
+        Formula alt=a sub i b sub j, open paren x close paren
+  LI
+    Lbl: •
+    LBody
+      P: 1 2 104 , 1 x 0 y 104 , 1 x > 0 0 x < 0 104 {︄ , 104, 104 and 104 (x)
+        Formula alt=10 to the power 4 end power 1; 2
+        Formula alt=10 to the power 4 end power a table of 2 rows; row 1: 1, x; row 2: 0, y; end table
+        Formula alt=10 to the power 4 end power times a value in 2 cases; case 1: 1, if x is greater than 0; case 2: 0, if x is less than 0; end cases
+        Formula alt=10 to the 4
+        Formula alt=10 to the 4
+        Formula alt=10 to the 4, open paren x close paren
+  LI
+    Lbl: •
+    LBody
+      P: 1 2 eλ/t , 1 x 0 y eλ/t , 1 x > 0 0 x < 0 eλ/t {︄ , eλ/t, eλ/t and eλ/t (x)
+        Formula alt=e to the power quantity lambda over t end quantity 1; 2
+        Formula alt=e to the power quantity lambda over t end quantity a table of 2 rows; row 1: 1, x; row 2: 0, y; end table
+        Formula alt=e to the power quantity lambda over t end quantity times a value in 2 cases; case 1: 1, if x is greater than 0; case 2: 0, if x is less than 0; end cases
+        Formula alt=e to the power quantity lambda over t end quantity
+        Formula alt=e to the power quantity lambda over t end quantity
+        Formula alt=e to the power quantity lambda over t end quantity, open paren x close paren

@@ -1,0 +1,16 @@
+P: Way 1.
+Figure alt=Figure: drawing with the labels capital D hat open paren capital A close paren, capital D; arrow from capital D hat open paren capital A close paren to capital D; no description by the author yet
+P: Way 2.
+Figure alt=Figure: drawing with the labels i hat sub 1 end sub capital D, capital D; arrow from i hat sub 1 end sub capital D to capital D; no description by the author yet
+P: Way 3.
+Figure alt=Figure: drawing with the labels quantity capital D sub 1 end sub capital E end quantity hat, capital D; arrow from quantity capital D sub 1 end sub capital E end quantity hat to capital D; no description by the author yet
+P: Way 4.
+Figure alt=Figure: drawing with the labels quantity capital D capital E end quantity tilde, capital D; arrow from quantity capital D capital E end quantity tilde to capital D; no description by the author yet
+P: Way 5.
+Figure alt=Figure: drawing with the labels capital D check, capital D; arrow from capital D check to capital D; no description by the author yet
+P: Way 6. The same letter with and without a hat.
+Figure alt=Figure: drawing with the labels capital D hat (2 times), capital D; arrow from the first capital D hat to capital D; arrow from capital D to the second capital D hat; no description by the author yet
+P: Way 7. A name in a cell.
+Figure alt=Figure: drawing with the labels open brace a table of 2 rows; row 1: Closed; row 2: subsets of script capital E open paren capital B close paren; end table close brace, open brace a table of 2 rows; row 1: Closed; row 2: subsets of script capital E open paren capital Z superscript 0 open paren capital B close paren close paren; end table close brace, script capital Q open paren Prim open paren capital Z superscript 0 open paren capital B close paren close paren; arrow from Closed subsets of script capital E open paren capital B close paren to Closed subsets of script capital E open paren capital Z superscript 0 open paren capital B close paren close paren, labelled script capital V sub capital B; arrow from Closed subsets of script capital E open paren capital B close paren to script capital Q open paren Prim open paren capital Z superscript 0 open paren capital B close paren close paren, labelled script capital V sub capital Z superscript 0 open paren capital B close paren end sub; arrow from script capital Q open paren Prim open paren capital Z superscript 0 open paren capital B close paren close paren to Closed subsets of script capital E open paren capital Z superscript 0 open paren capital B close paren close paren, labelled script capital L sub capital Z superscript 0 open paren capital B close paren end sub; no description by the author yet
+P: Way 8. Names of operators.
+Figure alt=Figure: drawing with the labels Base open paren capital C close paren, Old capital C, Prim capital A, colim capital B; arrow from Prim capital A to colim capital B; arrow from colim capital B to Base open paren capital C close paren; arrow from Base open paren capital C close paren to Old capital C; no description by the author yet

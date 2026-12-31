@@ -1,0 +1,28 @@
+H1: Products and near things
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Gates
+P: The locks are functions g : Rn → Rn and s : X → Y. We have st = gt ◦ st−1 + (1 − gt) ◦ rt, where ◦ denotes the
+  Formula alt=g colon blackboard capital R to the n to blackboard capital R to the n
+  Formula alt=s colon capital X to capital Y
+  Formula alt=s sub t equals g sub t circle sign s sub t minus 1 end sub plus open paren 1 minus g sub t close paren circle sign r sub t
+  Formula alt=circle
+H2: 2 Scales
+P: The height scales as h ∼ L2 with the length, and the cost has the scaling c ∼ L3/2, and so Ek ∼ ak−5/3 and v ∼
+  Formula alt=h scales as capital L squared
+  Formula alt=c scales as capital L to the power 3 over 2 end power
+  Formula alt=capital E sub k scales as a k to the power minus 5 over 3 end power
+  Formula alt=v scales as 1 over r to the d
+  Formula alt=g scales as the fraction 1 over r squared end fraction
+  Formula alt=nu tilde sign n plus capital O open paren epsilon squared close paren
+  Formula alt=capital L sub 1 tilde sign open paren 1 plus 0.3 close paren capital L sub 2
+  Formula alt=capital N sub a tilde sign capital N over 2
+  Formula alt=m scales as capital O open paren capital N squared close paren
+  Formula alt=z tilde sign capital A e to the power minus t end power plus capital B e to the power quantity t over 2 end quantity
+  Formula alt=y tilde sign y sub 0 plus epsilon y sub 1
+  Formula alt=w sub 1 w sub 2 tilde sign w sub 1
+H2: 3 Measures
+P: The pushforward of a measure is f#µ. So is (ψ−1)#(µ), and (f ◦ g)#α is one.
+  Formula alt=f sub pushforward mu
+  Formula alt=open paren psi to the minus 1 close paren sub pushforward open paren mu close paren
+  Formula alt=open paren f circle sign g close paren sub pushforward alpha

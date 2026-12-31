@@ -22,7 +22,7 @@ P: The rate is dπm h(s), the mean Eπk[f] and Eπm [f], and the field B0a i, B0
   Formula alt=e to the power pi sub k end power
   Formula alt=open paren 1 minus x close paren to the power epsilon minus n end power
   Formula alt=a sub i to the 10
-  Formula alt=the integral from 0 to infinity of t superscript n e to the power minus t end power d t equals n factorial comma, the fraction 1 over 2 pi t superscript n end fraction comma, the integral from t superscript n to t superscript n plus 1 end superscript of f open paren s close paren d s.
+  Formula alt=the integral from 0 to infinity of t superscript n end superscript e to the power minus t end power d t equals n factorial comma, the fraction 1 over 2 pi t superscript n end fraction comma, the integral from t superscript n to t superscript n plus 1 end superscript of f open paren s close paren d s.
 H1: 2 Tensors with bars
 P: The parts βā, Hb̄ ā c d = (h̄h)b̄ ā c d, βd ā, βda beside βa, κa b = ∇avb, [h, h]ā, (∆Dα)µ and βf e are no pow
   Formula alt=beta superscript a bar end superscript
@@ -32,7 +32,7 @@ P: The parts βā, Hb̄ ā c d = (h̄h)b̄ ā c d, βd ā, βda beside βa, κa 
   Formula alt=beta superscript a
   Formula alt=kappa superscript a sub b equals nabla sub a v superscript b
   Formula alt=open bracket h comma h close bracket superscript a bar end superscript
-  Formula alt=open paren capital delta sub capital D alpha close paren superscript mu
+  Formula alt=open paren capital delta sub capital D end sub alpha close paren superscript mu
   Formula alt=beta superscript f sub e
   Formula alt=3 d sub 112 open paren capital Z superscript 1 close paren squared capital Z superscript 2
   Formula alt=capital Z sub 1 -loop end sub superscript BRST
@@ -46,7 +46,7 @@ P: Let S2 0 = ω2 ∩ cof(ω), β ∈ S3 0 and S ⊆ S3 0, and Sλ+ λ, ℵM[G] 
   Formula alt=capital S sub lambda superscript lambda superscript plus end superscript
   Formula alt=aleph sub 2 superscript bold capital M open bracket capital G close bracket end superscript equals aleph sub 2 superscript bold capital M
   Formula alt=2 to the power lambda superscript plus end power
-  Formula alt=there exists superscript capital Q capital I psi open paren capital I close paren
+  Formula alt=there exists superscript capital Q end superscript capital I psi open paren capital I close paren
   Formula alt=the sum sub 0 is less than or equal to i is less than or equal to n minus 1 end sub xi sub i plus 1
   Formula alt=the sum, for i from 1 to n a sub i
   Formula alt=capital sigma sub 0

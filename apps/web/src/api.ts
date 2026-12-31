@@ -754,10 +754,12 @@ export interface AccessibleReport {
   /** Why there is no web page; null when there is one, or the server makes none. */
   webError: 'limit' | 'failed' | null;
 }
-/** An accessible PDF being made: running, then done (`url` null when its pages did not look the same) or failed. */
+/** An accessible PDF being made: in line or running, then done (`url` null when its pages did not look the same) or failed. */
 export interface AccessiblePdfJob {
   job: string;
   state: 'running' | 'done' | 'failed';
+  /** Still in line: it has not begun. */
+  waiting?: boolean;
   step: string;
   elapsedMs: number;
   url?: string | null;
@@ -974,6 +976,9 @@ export const api = {
     req<AccessiblePdfJob>(`/api/projects/${id}/accessible`, { method: 'POST', body: JSON.stringify({ branch }) }),
   accessiblePdfStatus: (id: string, job: string) =>
     req<AccessiblePdfJob>(`/api/projects/${id}/accessible/${encodeURIComponent(job)}`),
+  /** Gives up its place in line; one that has begun goes on. Sent even while the page closes. */
+  leaveAccessiblePdf: (id: string, job: string) =>
+    req<{ ok: boolean }>(`/api/projects/${id}/accessible/${encodeURIComponent(job)}/leave`, { method: 'POST', keepalive: true }),
   /** The one made last on the branch, by anyone; url null when there is none. */
   latestAccessiblePdf: (id: string, branch: string) =>
     req<{ url: string | null; web?: string | null; madeAt?: number; older?: boolean }>(`/api/projects/${id}/accessible?branch=${encodeURIComponent(branch)}`),

@@ -3,6 +3,7 @@ P: Anna Müller
 P: Mai 2030
 P: Die Tabelle nennt, wie viel jede Mühle in einer Stunde mahlt.
 Sect
+  Caption: Tabelle 1: Säcke in der Stunde; der beste Wert jeder Spalte steht in fett.
   Table
     TR
       TH: Mühle
@@ -33,4 +34,3 @@ Sect
       TD: 3,0
       TD: 3,2
       TD: 1,4
-  Caption: Tabelle 1: Säcke in der Stunde; der beste Wert jeder Spalte steht in fett.

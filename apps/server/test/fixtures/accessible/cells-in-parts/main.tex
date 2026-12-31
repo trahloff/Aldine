@@ -1,0 +1,91 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,multirow,array,amsmath,amssymb,xcolor,graphicx,tabularx,makecell,tcolorbox,tikz,enumitem,dcolumn}
+\newcolumntype{d}[1]{D{.}{.}{#1}}
+\begin{document}
+\section{Cells in parts}
+\begin{table}[ht]\centering
+\caption{Numbers in two columns.}
+\begin{tabular}{l r@{.}l r@{$\,\pm\,$}l d{2.2}}\toprule
+Mill & \multicolumn{2}{c}{Sacks} & \multicolumn{2}{c}{Loss} & \multicolumn{1}{c}{Share} \\ \midrule
+Upper & 12&5 & 3 & 0.4 & 1.25 \\
+Lower & 1&75 & 11 & 1.2 & 10.5 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{A table in a table.}
+\begin{tabular}{lcc}\toprule
+Mill & Parts & Sum \\ \midrule
+Upper & \begin{tabular}{@{}c@{}}rye 4\\oats 5\end{tabular} & 9 \\
+Lower & \begin{tabular}{@{}cc@{}}rye & 6\\oats & 7\end{tabular} & 13 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{Marks of notes in a table.}
+\begin{tabular}{lcc}\toprule
+Mill & Sacks & Carts \\ \midrule
+Upper\footnotemark[1] & 4 & 5 \\
+Lower & 6\footnotemark[2] & 7 \\ \bottomrule
+\end{tabular}
+\end{table}
+\footnotetext[1]{On the hill.}\footnotetext[2]{Wet ones left out.}
+
+\begin{table}[ht]\centering
+\caption{Groups in the middle column.}
+\begin{tabular}{clcc}\toprule
+No. & Grain & Mill & Sacks \\ \midrule
+1 & \multirow{2}{*}{Rye} & Upper & 4 \\
+2 & & Lower & 5 \\ \midrule
+3 & \multirow{2}{*}{Oats} & Upper & 6 \\
+4 & & Lower & 7 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{How much of it. \textcolor{green!60!black}{$\bullet$} yes, \textcolor{red}{$\bullet$} no, $\circ$ in part.}
+\begin{tabular}{lccc}\toprule
+Mill & Wheel & Road & Door \\ \midrule
+Upper & \textcolor{green!60!black}{$\bullet$} & \textcolor{red}{$\bullet$} & $\circ$ \\
+Lower & \textcolor{red}{$\bullet$} & \textcolor{green!60!black}{$\bullet$} & \textcolor{green!60!black}{$\bullet$} \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{Stars for how good it is.}
+\begin{tabular}{lcc}\toprule
+Mill & Bread & Beer \\ \midrule
+Upper & $\bigstar\bigstar\bigstar$ & $\bigstar\bigstar$ \\
+Lower & $\bigstar$ & $+$/$-$ \\
+Old & $\uparrow\uparrow$ & $\leftrightarrow$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{Questions and answers.}
+\begin{tabularx}{\textwidth}{|p{2cm}|X|}\hline
+\textbf{Question} & How many sacks are at the upper mill, if two carts with four sacks each came in the morning? \\ \hline
+\textbf{Mill A} & There are eight sacks. \textcolor{green!50!black}{(right)} \\ \hline
+\textbf{Mill B} & There are six sacks, for two were wet. \textcolor{red}{(wrong)} \\ \hline
+\end{tabularx}
+\end{table}
+
+\begin{tcolorbox}[title=Card 1]
+\begin{tabular}{ll}
+\textbf{Mill:} & upper \\
+\textbf{Sacks:} & 4
+\end{tabular}
+\end{tcolorbox}
+
+\begin{table}[ht]\centering
+\begin{tabular}{|l||c|c||c|c|}\hline
+ & \multicolumn{2}{c||}{Rye} & \multicolumn{2}{c|}{Oats} \\ \hline
+Mill & kg & \% & kg & \% \\ \hline\hline
+Upper & 4 & 40 & 5 & 50 \\ \hline
+Lower & 6 & 60 & 5 & 50 \\ \hline
+\multicolumn{1}{|r||}{Sum} & 10 & 100 & 10 & 100 \\ \hline
+\end{tabular}
+\caption{A caption below, and units as heads.}
+\end{table}
+\end{document}

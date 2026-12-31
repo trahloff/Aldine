@@ -1,0 +1,34 @@
+H1: 1 Two els
+P: There are l blocks, and ℓ = 2, . . . , l + 1 counts them: fℓ, xℓ and W(ℓ) l.
+  Formula alt=l
+  Formula alt=script l equals 2 comma dot dot dot comma l plus 1
+  Formula alt=f superscript script l
+  Formula alt=x sub script l
+  Formula alt=capital W sub l superscript open paren script l close paren
+H1: 2 Brackets typed as text
+P: We write [A, B] for a commutator and [x] for a class, and (a). A bracket alone, [a, stays.
+  Formula alt=open bracket capital A comma capital B close bracket
+  Formula alt=open bracket x close bracket
+  Formula alt=( a )
+  Formula alt=[ a
+H1: 3 A letter before a gradient
+P: Let Du(x, y) be the gradient of u. Then u(x − tDu(x, y)) ≤ t and sim(x, y) = 1.
+  Formula alt=capital D u open paren x comma y close paren
+  Formula alt=u
+  Formula alt=u open paren x minus t capital D u open paren x comma y close paren close paren is less than or equal to t
+  Formula alt=sim open paren x comma y close paren equals 1
+H1: 4 Digits in groups
+Table
+  TR
+    TH: Mode
+    TH: Value
+    TH: Rank
+  TR
+    TH: 1
+    TD: 0.001023
+    TD: 5
+  TR
+    TH: 2
+    TD: 12345.678912
+    TD: 2
+P: So 0.138442 is less than 12345678.

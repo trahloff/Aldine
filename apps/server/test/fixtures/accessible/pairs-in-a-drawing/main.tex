@@ -1,0 +1,23 @@
+\documentclass{article}
+% made up: "3, 3" with the second in bold is a pair, and no 3,3 in a language whose decimals have a comma
+\pdfinfoomitdate=1 \pdftrailerid{}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{tikz}
+\date{}
+\begin{document}
+\title{Pierres}
+\author{Une jardinière}
+\maketitle
+\section{Pierres}
+Chaque pierre a un poids et un prix.
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node[draw,rectangle] (a) at (0,0) {$3,\textbf{3}\,(2)$};
+\node[draw,rectangle] (b) at (3,0) {$5,\textbf{4}\,(3)$};
+\node[draw,rectangle] (c) at (6,0) {poids, prix};
+\draw[->] (a) -- (b);
+\end{tikzpicture}
+\caption{Le mur}
+\end{figure}
+\end{document}

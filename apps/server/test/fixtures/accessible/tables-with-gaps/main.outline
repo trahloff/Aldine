@@ -37,6 +37,6 @@ Table
     TD: 
     TD: 
 P: and a wheel turns as 1, x > 0 0, x < 0 1 1 1 f(x) = ⎧ ⎪⎨ ⎪⎩ ⎛ ⎝ ⎞ ⎠ . The parts are 1K G j 1 1RH1 and {f : A →
-  Formula alt=f open paren x close paren equals 2 cases; case 1: 1, if x is greater than 0; case 2: 0, if x is less than 0; end cases, open paren a table of 3 rows; row 1: 1, blank, blank; row 2: blank, 1, blank; row 3: blank, blank, 1; end table close paren.
+  Formula alt=f open paren x close paren equals a value in 2 cases; case 1: 1, if x is greater than 0; case 2: 0, if x is less than 0; end cases, open paren a table of 3 rows; row 1: 1, blank, blank; row 2: blank, 1, blank; row 3: blank, blank, 1; end table close paren.
   Formula alt=a diagram of 2 rows; row 1: 1, capital K, capital G, 1; row 2: 1, capital R, capital H, 1; arrow from 1 in row 1 column 1 to capital K; hooked arrow from capital K to capital R; arrow from capital K to capital G; arrow from capital G to 1 in row 1 column 4; hooked arrow from capital G to capital H, labelled j; arrow from 1 in row 2 column 1 to capital R; arrow from capital R to capital H; arrow from capital H to 1 in row 2 column 4; end diagram
   Formula alt=open brace f colon capital A to capital B such that f open paren 1 close paren equals 1 close brace comma, open brace f colon capital A to capital B such that f turns close brace.

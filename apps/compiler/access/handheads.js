@@ -9,7 +9,7 @@ const { block, isText, leaf, textOf, textPieces, wordsOf } = require('./elements
 /** What may be open around such a line: anything else gives its words another meaning. */
 const PLAIN = /^(?:document|center|flushleft|flushright|raggedright|spacing|singlespace|onehalfspace|doublespace|appendices|appendix|subappendices|multicols\*?|sloppypar|CJK\*?|landscape|supplement|main|refsection|adjustwidth\*?|small|normalsize|large|otherlanguage\*?|german|ngerman|english|french|spanish|portuguese|italian)$/i;
 /** A line that says itself that it begins a part. */
-const BEGINS = /^(?:(?:part|step|phase|stage|appendix|supplement(?:ary|al)?|chapter|section|case|study|experiment|scenario|level|tier|teil|anhang|partie|annexe|parte|apêndice|anexo|apéndice)\b|\d{1,2}(?:\.\d{1,2})*[.)]?\s|[A-Z]\.(?:\d+\.?)*\s|[IVX]{1,4}\.\s|\([a-z\d]{1,3}\)\s)/i;
+const BEGINS = /^(?:(?:part|step|phase|stage|appendix|supplement(?:ary|al)?|chapter|section|case|study|experiment|scenario|level|tier|teil|anhang|partie|annexe|parte|apêndice|anexo|apéndice)\b|\d{1,2}(?:\.\d{1,2})*[.)]?\s|[A-Z]\.(?:\d+\.)*\d*\s|[IVX]{1,4}\.\s|\([a-z\d]{1,3}\)\s)/i;
 /** Bold lines that name no passage: what a theorem, a form or a letter begins with. */
 const LABEL = /^(?:theorem|lemma|proof|proposition|corollary|definition|remarks?|note|notation|example|claim|assumption|conjecture|input|output|require|ensure|keywords?|key words|figure|fig|table|algorithm|abstract|q\d*|a\d*|question|answer|yes|no|doi|email|e-mail|received|accepted)\b[\s\d.:]*$|^(?:figure|fig\.|table|algorithm|listing|theorem|lemma|definition|proposition|corollary|assumption|example)\s*[\dA-Z]/i;
 const LONGEST = 100;

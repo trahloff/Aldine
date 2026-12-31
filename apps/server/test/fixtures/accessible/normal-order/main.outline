@@ -3,7 +3,7 @@ P: A. Miller
 H2: 1 Order
 P: The turned mill is : cos(αϕ) :. We have : sin(αϕ) : = lim N→∞ N∑︂ k=1 ξkµk, : σσ̃ :=: cos(h/√ 2) :, and : cos(
   Formula alt=colon cosine open paren alpha phi close paren colon
-  Formula alt=colon sine open paren alpha phi close paren colon equals the limit over capital N to infinity of the sum from k equals 1 to capital N of xi sub k mu sub k comma, colon sigma sigma tilde colon equals colon cosine open paren h over the square root of 2 close paren colon,
+  Formula alt=colon sine open paren alpha phi close paren colon equals the limit as capital N goes to infinity of the sum from k equals 1 to capital N of xi sub k mu sub k comma, colon sigma sigma tilde colon equals colon cosine open paren h over the square root of 2 close paren colon,
   Formula alt=colon cosine open paren alpha phi close paren colon equals mu minus c
   Formula alt=script capital C the square root of 2 end root colon cosine open paren alpha phi close paren colon
   Formula alt=the square root of 2 end root cosine x
@@ -15,7 +15,7 @@ P: The turned mill is : cos(αϕ) :. We have : sin(αϕ) : = lim N→∞ N∑︂
   Formula alt=c sub delta superscript 1 equals plus 1
   Formula alt=c sub delta superscript 2 equals minus 1
   Formula alt=r sub delta squared
-  Formula alt=open paren colon cosine open paren alpha phi close paren colon comma f close paren goes to the sum from k equals 1 to infinity of xi sub k open paren mu sub k comma f close paren comma, variant phi sub n open paren f close paren goes to integral f d mu comma, blackboard capital E open bracket capital X sub n superscript k close bracket to capital C superscript k end superscript 2 to the power k over 2 end power comma, mu open paren capital A close paren is less than or equal to delta to the power 2 minus a end power goes to 0.
+  Formula alt=open paren colon cosine open paren alpha phi close paren colon comma f close paren goes to the sum from k equals 1 to infinity of xi sub k open paren mu sub k comma f close paren comma, variant phi sub n open paren f close paren goes to integral f d mu comma, blackboard capital E open bracket capital X sub n superscript k close bracket to capital C superscript k end superscript 2 to the power quantity k over 2 end quantity comma, mu open paren capital A close paren is less than or equal to delta to the power 2 minus a end power goes to 0.
   Formula alt=z goes to w
   Formula alt=n goes to infinity
   Formula alt=mu open paren capital A close paren is less than or similar to delta to the power 2 minus a end power goes to 0

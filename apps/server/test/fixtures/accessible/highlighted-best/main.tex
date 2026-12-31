@@ -1,0 +1,44 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,xcolor}
+\begin{document}
+\section{Mills}
+Two tables tell of the mills.
+\begin{table}[ht]
+\centering
+\caption{Sacks of each mill. The best results are highlighted.}
+\begin{tabular}{lccc}
+\toprule
+Mill & May & June & July \\
+\midrule
+Upper & 41 & \textbf{52} & 33 \\
+Lower & \textbf{44} & 50 & 31 \\
+Old & 40 & 49 & \textbf{38} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[ht]
+\centering
+\caption{Loaves of each baker. We highlight the best values.}
+\begin{tabular}{lcc}
+\toprule
+Baker & Rye & Wheat \\
+\midrule
+Ann Oar & \textbf{12} & \underline{21} \\
+Bo Reed & \underline{11} & \textbf{25} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[ht]
+\centering
+\caption{Carts of each road. We highlight the bridge in the drawing.}
+\begin{tabular}{lcc}
+\toprule
+Road & Day & Night \\
+\midrule
+North & \textbf{7} & 2 \\
+South & 6 & \textbf{3} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

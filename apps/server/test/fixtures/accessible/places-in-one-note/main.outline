@@ -1,0 +1,15 @@
+H1: Mills by the river
+P: Anna Miller 1 and Ben Baker 2 and Carl Oar 1
+  Reference
+  Reference
+  Reference
+Note: 1 Mill House, 7 Upper Street, Upper Town
+  Lbl: 1
+  P: Mill House, 7 Upper Street, Upper Town
+Note: 2 Bakery Hall, 9 Lower Street, Lower Town
+  Lbl: 2
+  P: Bakery Hall, 9 Lower Street, Lower Town
+H2: Abstract
+P: We count the sacks of two mills.
+H2: 1 Sacks
+P: The mill stands at the river, and 12 sacks are in it.

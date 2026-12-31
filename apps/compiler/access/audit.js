@@ -119,12 +119,12 @@ function scriptsOnPage(chars) {
 /** Greek letters by the names they are told with. */
 const NAMES_OF_LETTERS = new Map(Object.entries({ alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', ell: 'l', Celsius: 'C', Fahrenheit: 'F', squared: '2', cubed: '3', cube: '3' }));
 /** What the words say about the formula's build, with letters and numbers that are none of its own. */
-const FRAMEWORK = /\ba diagram of boxes;(?: (?:one row|\d+ rows) of[^;]*;)?|\b\d+ cases(?=;)|\bcase \d+:|\bend cases\b|\ba (?:table|diagram) of (?:\d+|one) rows?\b|, with a line (?:after|between all) (?:columns?|rows?)[^;]*(?=;)|, vertical line(?=,)|\b(?:is|not) a (?=(?:proper )?su[bp]|normal|partition of)|\brow \d+(?: column \d+)?:|\bWeierstrass p\b|\bexists a(?= unique\b)|(?<=\bat (?:most|least) )a(?= constant\b)|\bturned [FG]\b|, with (?:an?|two) [a-z ]+,|(?<=\bcircled )capital S\b|-(?:th|st|nd|rd)\b|(?<=\d)(?:th|st|nd|rd)\b/g;
+const FRAMEWORK = /\ba diagram of boxes;(?: (?:one row|\d+ rows) of[^;]*;)?|\b(?:a value in )?\d+ cases(?=;)|\bcase \d+:|\bend cases\b|\ba (?:table|diagram) of (?:\d+|one) rows?\b|, with a line (?:after|between all) (?:columns?|rows?)[^;]*(?=;)|, vertical line(?=,)|\b(?:is|not) a (?=(?:proper )?su[bp]|normal|partition of)|\brow \d+(?: column \d+)?:|\bWeierstrass p\b|\bexists a(?= unique\b)|(?<=\bat (?:most|least) )a(?= constant\b)|\bturned [FG]\b|, with (?:an?|two) [a-z ]+,|(?<=\bcircled )capital S\b|-(?:th|st|nd|rd)\b|(?<=\d)(?:th|st|nd|rd)\b/g;
 
 /** The T or other sign of a transposed matrix, which is told by what it means. */
 const TRANSPOSE = 'transpose';
 /** The single letters and the numbers a formula is told with, in order; the ℜ of \Re is told by what it means. */
-const saidIn = (words) => (words.replace(FRAMEWORK, ' ').replace(/\bper minute\b/g, 'min 1').replace(/\bthe real part of\b/g, 'capital R').replace(/\bthe imaginary part of\b/g, 'capital I').replace(/\binverse (?=(?:hyperbolic )?(?:co)?(?:sine|tangent)\b)/g, '1 ').match(/\d+(?:[.,]\d+)*|\.\d+|[\p{L}\p{M}]+/gu) || []).flatMap((w, i, list) => {
+const saidIn = (words) => (words.replace(FRAMEWORK, ' ').replace(/\bper minute\b/g, 'min 1').replace(/\bequals in distribution\b/g, 'equals d').replace(/\bthe real part of\b/g, 'capital R').replace(/\bthe imaginary part of\b/g, 'capital I').replace(/\binverse (?=(?:hyperbolic )?(?:co)?(?:sine|tangent)\b)/g, '1 ').match(/\d+(?:[.,]\d+)*|\.\d+|[\p{L}\p{M}]+/gu) || []).flatMap((w, i, list) => {
   if (w === 'transpose') return [TRANSPOSE];
   const letter = NAMES_OF_LETTERS.get(w) || (/^(?:\p{L}\p{M}*|[.,\d]+)$/u.test(w) ? w : null);
   return letter ? [list[i - 1] === 'capital' ? letter.toUpperCase() : letter] : [];
@@ -140,8 +140,8 @@ const writtenIn = (leaves) => leaves.flatMap((l) => {
   if (l.tag === 'mtext') return saidIn(l.text.replace(/[①-⑳Ⓐ-⓪]/gu, (c) => ` ${c.normalize('NFKC')} `));
   // µm is told as micrometers
   if (/^[μµ]\p{Script=Latin}+$/u.test(l.text)) return [];
-  // dk1, a name with its number
-  if (/^[A-Za-z]{2,4}\d{1,2}$/.test(l.text) && l.tag === 'mi') return saidIn(l.text);
+  // dk1, a name with its number, and P@5 and mAP50, kept whole
+  if (/^(?:[A-Za-z]{2,4}\d{1,2}|[A-Za-z]+@?\d[A-Za-z\d]*\u2063)$/.test(l.text) && l.tag === 'mi') return saidIn(l.text);
   // aleph and its like are signs with names of their own
   const letters = [...l.text.normalize('NFKC')].filter((c) => /\p{L}/u.test(c) && !/\p{Script=Hebrew}/u.test(c));
   if (/\p{Script=Hebrew}|[ℵℶℷℸ]/u.test(l.text)) return [];
@@ -153,7 +153,8 @@ function differs(said, xml, leaves) {
   // i^{th} is "i-th"; letters side by side with nothing between them are a word
   const read = xml.replace(/ℜ𝔢/g, 'ℜ').replace(/ℑ𝔪/g, 'ℑ').replace(/<mi [^>]*intent="_the-sum"[^>]*>Σ<\/mi>/g, '<mo>∑</mo>').replace(/<mrow(?: arg="\w+")? intent="_\w+">((?:<mi>\p{L}<\/mi>)+)<\/mrow>/gu, (all, letters) => `<mi>${letters.replace(/<[^>]*>/g, '')}</mi>`).replace(/(?:<mi>[A-Za-z]<\/mi>){4,}/g, (all) => `<mi>${all.replace(/<[^>]*>/g, '')}</mi>`).replace(/(<msup intent="_\(\$b,_(?:th|st|nd|rd)\)">.*?)<mrow>(?:<m[in][^>]*>\w<\/m[in]>){2}<\/mrow><\/msup>/g, '$1</msup>');
   const own = read === xml ? leaves : leavesOf(read);
-  const [a, b] = [saidIn(said), writtenIn(own)];
+  // ℘ is a sign, and told as a script p
+  const [a, b] = [saidIn(xml.includes('℘') ? said.replace(/\bscript p\b/g, ' ') : said), writtenIn(own)];
   if (a.join() === b.join()) return null;
   const [lost, added] = [moreIn(countOf(b), countOf(a)), moreIn(countOf(a), countOf(b))];
   if (lost.length || added.length) return { lost, added };
@@ -250,7 +251,9 @@ function checkFormula(x, note, fonts, words) {
   const sure = shown.filter((s) => s.script !== null && !isAccented(s.p));
   const a = places(sure.flatMap(({ p, script }) => signsIn(p.text).map((c) => [c, script])));
   const b = places(leaves.flatMap((l) => signsIn(l.text).flatMap((c) => (l.deep ? [-1, 0, 1] : [l.script]).map((script) => [c, script]))));
-  const [wrong] = moreIn(a, b).filter((c) => !(c === 'i0' && isStroked));
+  // a double-struck 1 may be drawn by two signs, 1 and 1 or l
+  const isDoubled = leaves.some((l) => l.text === '𝟙');
+  const [wrong] = moreIn(a, b).filter((c) => !(c === 'i0' && isStroked) && !(isDoubled && /^[1l]-?\d$/.test(c)));
   if (wrong) note('scripts', x, `In a formula "${wrong.replace(/-?\d$/, '')}" stands ${{ 1: 'raised', '-1': 'lowered', 0: 'on the line' }[/-?\d$/.exec(wrong)[0]]} on the page, but is told in another place`);
 }
 
@@ -647,7 +650,7 @@ function checkCalled(doc, { events }, byMoment, owner, lines, note) {
 /** Whether each note that has a mark is tied to that mark in the text. */
 function checkNotes(doc, title, note) {
   const tied = new Set();
-  each(doc, (x) => { if (x.note) tied.add(x.note); });
+  each(doc, (x) => { for (const y of x.notes || [x.note]) if (y) tied.add(y); });
   // those of the title and the authors have their marks where the class puts them
   const from = doc.findIndex((x) => /^H\d/.test(x.role) && x !== title && !/^\W*(abstract|summary)\W*$/i.test(textOf(x)));
   each(doc, (x) => {

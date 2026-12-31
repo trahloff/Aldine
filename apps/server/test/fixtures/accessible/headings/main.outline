@@ -1,9 +1,11 @@
 H1: Mills of the lower river ∗
   Reference
+    Span alt=mark star
 P: A. Writer
 P: May 2020
 Note: ∗ Written for a test.
   Lbl: ∗
+    Span alt=star
   P: Written for a test.
 H2: Abstract
 P: What this text says in short.

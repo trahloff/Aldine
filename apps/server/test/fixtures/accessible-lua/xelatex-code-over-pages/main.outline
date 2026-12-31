@@ -6,14 +6,18 @@ P: my $oven = Oven::Fire->new(
   Code: my $oven = Oven::Fire->new(
 P: -wood => 16,
   Code indent=4: -wood => 16,
+    Span alt=indent 1, -wood
 P: -hours => 4);
   Code indent=4: -hours => 4);
 P: my $loaf = $oven->bake(
   Code: my $loaf = $oven->bake(
+    Span alt=indent 0, my
 P: -flour => 500);
   Code indent=4: -flour => 500);
+    Span alt=indent 1, -flour
 P: $loaf->cool();
   Code: $loaf->cool();
+    Span alt=indent 0, $loaf->cool();
 P: $oven->close();
   Code: $oven->close();
 P: Then the loaves cool.

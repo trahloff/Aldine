@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{nicematrix}
+\title{Rows of dots}
+\author{Mira Lobe}
+\begin{document}
+\maketitle
+\section{Drawn by the package}
+A row and a column of nothing but drawn dots are part of the matrix
+\[ A = \begin{bNiceArray}{ccc} a_1 & \Cdots & a_n \\ \Vdots & \Ddots & \Vdots \\ b_1 & \Cdots & b_n \end{bNiceArray} . \]
+The middle may stay empty,
+\[ B = \begin{bNiceMatrix} 1 & \Cdots & 1 \\ \Vdots & & \Vdots \\ 1 & \Cdots & 1 \end{bNiceMatrix} , \]
+or hold one large letter
+\[ C = \begin{pNiceArray}{c|cc} 1 & \Cdots & \\ \hline \Vdots & \Block{2-2}<\Large>{Q} & \\ & & \end{pNiceArray} \quad\text{and}\quad
+   D = \begin{bNiceArray}{ccc} \Block{2-2}{M} & & x \\ & & y \\ u & v & z \end{bNiceArray} . \]
+\section{Typed by hand}
+The dots of a plain matrix are signs of their own, and its empty places stay empty:
+\[ E = \begin{bmatrix} a_1 & \cdots & a_n \\ \vdots & \ddots & \vdots \\ b_1 & \cdots & b_n \end{bmatrix} , \quad
+   F = \begin{bNiceMatrix} p & & \\ & q & \\ & & r \end{bNiceMatrix} , \quad
+   G = \begin{pNiceMatrix} s & t \\ v & w \end{pNiceMatrix} . \]
+\end{document}

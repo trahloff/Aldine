@@ -1,0 +1,23 @@
+H1: Stacks of ropes
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Matrices
+P: The matrix (︁P S )︁ has full column rank, and so has a minor of (︁P Bi )︁ . We find U with UA = (︁I6 0 )︁ , an
+  Formula alt=open paren a table of 2 rows; row 1: capital P; row 2: capital S; end table close paren
+  Formula alt=open paren a table of 2 rows; row 1: capital P; row 2: capital B sub i; end table close paren
+  Formula alt=capital U
+  Formula alt=capital U capital A equals open paren a table of 2 rows; row 1: capital I sub 6; row 2: 0; end table close paren
+  Formula alt=x equals open paren a table of 2 rows; row 1: u; row 2: v; end table close paren
+  Formula alt=b divides m
+  Formula alt=b
+  Formula alt=m
+  Formula alt=c does not divide m
+  Formula alt=c
+  Formula alt=y equals open paren beta sub 1 end sub z vertical bar dot dot dot vertical bar beta sub ell end sub z close paren
+H2: 2 Choices
+P: There are (︁n k )︁ ways to choose k ropes, and (︁N K )︁ = (︁N N−K )︁ of them for the boats. We have d | n and 
+  Formula alt=n choose k
+  Formula alt=k
+  Formula alt=capital N choose capital K equals capital N choose quantity capital N minus capital K end quantity
+  Formula alt=d divides n
+  Formula alt=open paren 2 a divides n close paren

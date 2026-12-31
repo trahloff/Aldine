@@ -1,0 +1,20 @@
+H1: Places in one note
+P: Ann Oar 1
+  Reference
+    Span alt=mark 1
+P: Bo Reed 23
+  Reference
+    Span alt=mark 2, 3
+Note: 1 Mill House, Oarton, Riverland,
+  Lbl: 1
+  P: Mill House, Oarton, Riverland,
+Note: 2 School of Fields, Oarton, Riverland,
+  Lbl: 2
+  P: School of Fields, Oarton, Riverland,
+Note: 3 Wheel Works, Reedham, Riverland. Correspondence to: Ann Oar <ann@mill.example>.
+  Lbl: 3
+  P: Wheel Works, Reedham, Riverland. Correspondence to: Ann Oar <ann@mill.example>.
+    Formula alt=less than
+    Formula alt=greater than
+H2: 1 Water
+P: The river runs to the mill.
