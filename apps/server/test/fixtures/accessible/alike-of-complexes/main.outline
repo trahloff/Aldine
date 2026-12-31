@@ -1,0 +1,9 @@
+H1: Ropes of complexes
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Complexes
+P: A map of cochain complexes is a quasi-isomorphism when it is one on cohomology. For a harbour we have H1(X, Z)
+  Formula alt=capital H superscript 1 open paren capital X comma blackboard capital Z close paren is equivalent or isomorphic to blackboard capital Z squared
+  Formula alt=capital L sub quantity capital S slash capital S tensor sub capital R end sub capital S end quantity is equivalent or isomorphic to capital L sub quantity capital S slash capital R end quantity open bracket 1 close bracket is equivalent or isomorphic to 0.
+  Formula alt=Def open paren script capital P to script capital Q close paren is equivalent or isomorphic to the product over n of open paren script capital Q open paren n close paren close paren open bracket 1 minus n close bracket
+  Formula alt=capital K open bracket 2 close bracket is equivalent or isomorphic to capital K

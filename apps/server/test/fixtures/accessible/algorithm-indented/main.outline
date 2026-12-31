@@ -1,0 +1,31 @@
+H1: 1 Grinding
+Sect
+  Caption: Algorithm 1 Grinding of corn
+  L
+    LI
+      Lbl: 1:
+      LBody
+        P: Input: sacks s, wheel w
+          Formula alt=s
+          Formula alt=w
+    LI
+      Lbl: 2:
+      LBody
+        P: for each sack do
+        L
+          LI
+            Lbl: 3:
+            LBody
+              P: Take a handful of corn from the sack (from the top layer, the middle, or the ground of it)
+          LI
+            Lbl: 4:
+            LBody
+              P: Grind it
+    LI
+      Lbl: 5:
+      LBody
+        P: end for
+    LI
+      Lbl: 6:
+      LBody
+        P: return the flour

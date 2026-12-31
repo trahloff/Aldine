@@ -1,0 +1,23 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{algorithm,algpseudocode}
+\algblock{Indent}{EndIndent}
+\algnotext{Indent}
+\algnotext{EndIndent}
+\begin{document}
+\section{Grinding}
+\begin{algorithm}
+\caption{Grinding of corn}
+\begin{algorithmic}[1]
+\State \textbf{Input:} sacks $s$, wheel $w$
+\For{each sack}
+\State Take a handful of corn from the sack (from the top 
+\Indent
+    layer, the middle, or the ground of it)
+\EndIndent
+\State Grind it
+\EndFor
+\State \Return the flour
+\end{algorithmic}
+\end{algorithm}
+\end{document}

@@ -1,0 +1,9 @@
+H1: Sums with a condition
+P: Mira Lobe
+P: November 14, 2023
+P: The boats are counted by S = (a1,k1)̸=(a2,k2) ∑︂ a1,a2 f + N∑︂ i,j=1 i̸=j gij + i<j∑︂ i=1 hi. As before it is 
+  Formula alt=capital S equals the sum over a sub 1 comma a sub 2, where open paren a sub 1 comma k sub 1 close paren is not equal to open paren a sub 2 comma k sub 2 close paren, of f plus the sum from i comma j equals 1 to capital N, where i is not equal to j, of g sub i j end sub plus the sum over i equals 1, where i is less than j, of h sub i.
+  Formula alt=the sum from i equals 1 to capital N of h sub i
+  Formula alt=the sum over i is not equal to j of g sub i j end sub
+  Formula alt=the sum over k, where k is not equal to l, of c sub k
+  Formula alt=the integral from 0 to 1 of f d x

@@ -1,0 +1,22 @@
+H1: Rough bounds and a number
+P: Mira Lobe ∗
+  Reference
+    Span alt=mark star
+P: November 14, 2023
+Note: ∗ She mends the sails.
+  Lbl: ∗
+    Span alt=star
+  P: She mends the sails.
+H2: 1 Signs
+P: We write A ≲ B when A ≤ CB for some constant C, and A ≃ B when A ≲ B and B ≲ A.
+  Formula alt=capital A is up to constants at most capital B
+  Formula alt=capital A is less than or equal to capital C capital B
+  Formula alt=capital C
+  Formula alt=capital A is up to constants equal to capital B
+  Formula alt=capital A is up to constants at most capital B
+  Formula alt=capital B is up to constants at most capital A
+H2: 2 Sails
+P: The pull is ∥u∥ ≃ 1/x, and near the mast ∥u∥ ≃ 1. The mast is h ≃ 2.4 long.
+  Formula alt=double vertical bar u double vertical bar is up to constants equal to 1 over x
+  Formula alt=double vertical bar u double vertical bar is up to constants equal to 1
+  Formula alt=h is approximately equal to 2.4

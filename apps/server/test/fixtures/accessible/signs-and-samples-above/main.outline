@@ -1,0 +1,35 @@
+H1: 1 Signs
+P: Here ζ+ A and ζ− A, ζs A with s ∈ {−, +}, dζs A = ωs, ∫︁ dζs A = 1, ∑︁ s csζs A, F = ∑︁ s∈{−,+} ∫︁ as dζs A, ∑
+  Formula alt=zeta sub capital A superscript plus
+  Formula alt=zeta sub capital A superscript minus
+  Formula alt=zeta sub capital A superscript s
+  Formula alt=s in open brace minus comma plus close brace
+  Formula alt=d zeta sub capital A superscript s equals omega superscript s
+  Formula alt=integral d zeta sub capital A superscript s equals 1
+  Formula alt=the sum over s of c sub s end sub zeta sub capital A superscript s
+  Formula alt=capital F equals the sum over s in open brace minus comma plus close brace of integral a sub s end sub d zeta sub capital A superscript s
+  Formula alt=the sum over s of b sub s end sub zeta sub capital A superscript s equals 0
+  Formula alt=the fraction d zeta sub capital A superscript s over 2 end fraction
+  Formula alt=2 d zeta sub capital A superscript s
+  Formula alt=x superscript s
+  Formula alt=n equals minus open paren k plus 1 close paren
+  Formula alt=2 q to the n
+  Formula alt=q to the n
+  Formula alt=q superscript n plus 1 end superscript
+  Formula alt=the sum from n equals 0 to infinity of a sub n end sub q to the n
+  Formula alt=the sum from n equals 1 to infinity of n q to the n
+H1: 2 Samples
+P: We draw sj g ∼ Pg(· | sg, ag) for j = 1, . . . , N, and V̂ = 1 N ∑︁N j=1 V(sj g), sj i ∼ Pl(·|si, sg), ∑︁N j=1
+  Formula alt=s sub g superscript j is distributed as capital P sub g open paren dot vertical bar s sub g comma a sub g close paren
+  Formula alt=j equals 1 comma dot dot dot comma capital N
+  Formula alt=capital V hat equals the fraction 1 over capital N end fraction the sum from j equals 1 to capital N of capital V open paren s sub g superscript j close paren
+  Formula alt=s sub i superscript j is distributed as capital P sub l open paren dot vertical bar s sub i comma s sub g close paren
+  Formula alt=the sum from j equals 1 to capital N of c sub j end sub s sub g superscript j
+  Formula alt=the sum from j equals 1 to capital N of s sub g superscript j
+  Formula alt=the sum from j equals 0 to capital N of s sub g superscript j
+  Formula alt=the sum from j equals 0 to infinity of b sub j end sub s sub g superscript j
+  Formula alt=capital V open paren s sub g superscript j close paren
+  Formula alt=z superscript j is distributed as q
+  Formula alt=the sum over j of a sub j end sub z superscript j
+  Formula alt=the sum over j of b sub j end sub z superscript j
+  Formula alt=2 z superscript j

@@ -4,7 +4,7 @@ const { argumentsFrom, letters, plain, withoutComment, CAPTION_WORDS } = require
 const { utf8 } = require('./record.js');
 const { baseName } = require('./fonts.js');
 const { mathml } = require('./mathml.js');
-const { isText, isImage, isInline, firstText, block, leaf, piecesOf, wordsOf, textOf } = require('./elements.js');
+const { isText, isImage, isInline, firstText, lastText, block, leaf, piecesOf, wordsOf, textOf } = require('./elements.js');
 const { append, maxOf, minOf, replace } = require('./lists.js');
 
 const isRule = (p) => p.kind === 'R';
@@ -72,6 +72,21 @@ function typedByCount(builder, cell) {
 
 /** The source of a cell. TeX has read the first command in it when it begins the cell. */
 const sourceOf = (builder, node) => (!node.event.column ? typedByCount(builder, node) : builder.source.before(node.event, 14) + builder.source.between(node.event, builder.event(node.to) || node.event).slice(1));
+
+/** What a cell shows of itself: the words of a \footnote in it are read behind it, and make no name of 7.5 kJ. */
+function withoutNotes(builder, cell) {
+  const inNote = new Set();
+  const visit = (n) => {
+    const collected = builder.collected(n);
+    for (const x of n.seq) {
+      if (!x?.seq) continue;
+      if (collected.has(x) || (x.kind === 'I' && x.event?.arg !== 255)) for (const p of builder.under(x)) inNote.add(p); else visit(x);
+    }
+  };
+  if (cell.seq.some((x) => x?.kind === 'P' || x?.kind === 'I' || x?.kind === 'V')) visit(cell);
+  const pieces = builder.under(cell);
+  return inNote.size ? pieces.filter((p) => !inNote.has(p)) : pieces;
+}
 
 /** The rows of the first argument of a \multirow in a cell, below zero when it reaches up; 1 without one. */
 function rowsSpanned(builder, cell) {
@@ -262,7 +277,7 @@ function readRows(builder, node) {
         if (y.kind !== 'C') continue;
         if (isNice) fillCutCell(builder, node, y);
         const columns = y.columns || 1;
-        cells.push({ node: y, column, columns, rows: rowsSpanned(builder, y), pieces: builder.under(y) });
+        cells.push({ node: y, column, columns, rows: rowsSpanned(builder, y), pieces: withoutNotes(builder, y) });
         column += columns;
       }
       if (isNice) joinBlocks(builder, cells);
@@ -339,8 +354,36 @@ function areGroupsOfValues(grid, head) {
   // 2019 over 2020 may name columns
   const begins = (i) => !i || !!grid[i].ruled;
   const isNamed = (r, i) => { const name = nameOf(r); return begins(i) ? /^\p{L}{2}/u.test(name || '') : name === '' || (begins(i - 1) && /^\p{Ll}/u.test(name || '')); };
-  return grid.every((r, i) => !!numberOf(r) && isNamed(r, i))
+  // or in the middle of its rows: blank | Miller | 53 over NORTH | Baker | 30
+  const groups = grid.reduce((out, r, i) => { if (begins(i)) out.push([]); out.at(-1).push(nameOf(r)); return out; }, []);
+  const isOne = (g) => g.every((name) => name !== null) && g.filter(Boolean).length === 1 && /^\p{L}{2}/u.test(g.find(Boolean));
+  const areNamed = groups.length > 2 && !groups[0][0] && groups.every((g, i) => isOne(g) || (i === groups.length - 1 && g.every((name) => name === '')));
+  return grid.every((r, i) => !!numberOf(r) && (areNamed || isNamed(r, i)))
     && !grid.slice(0, head).every((r) => /^(?:19|20)\d\d$/.test(numberOf(r)));
+}
+
+/**
+ * Whether the first line of a table only parts its rows and ends no head: two or
+ * more rows stand above it, and each of them is of the same kind as those below,
+ * numbers over numbers and names over names. A head differs from what it names:
+ * it is bold, or has words over numbers, or counts on, 10 | 20 | 50, or in years.
+ */
+function areRowsParted(grid, fonts) {
+  const first = grid.findIndex((r, i) => i && r.ruled);
+  if (first < 2) return false;
+  const kind = (c) => { const w = wordsOf(c.pieces).trim(); return !w ? '' : /^[\u2212+≈~<>±-]?\s*[.\d]/.test(w) ? '1' : /\p{L}/u.test(w) ? 'a' : w; };
+  const below = new Map();
+  for (const r of grid.slice(first)) for (const c of r.cells) { if (c.columns > 1 || c.rows > 1) return false; if (!below.has(c.column)) below.set(c.column, []); if (kind(c)) below.get(c.column).push(kind(c)); }
+  const isOfNumbers = (c) => { const kinds = below.get(c.column) || []; return kinds.length > 1 && kinds.every((k) => k === '1'); };
+  const isBold = (r) => { const pieces = r.cells.filter(kind).flatMap((c) => c.pieces).filter((p) => isText(p) && /[\p{L}\d]/u.test(p.text || '')); return pieces.length > 0 && pieces.every((p) => isBoldPiece(p, fonts)); };
+  const above = grid.slice(0, first);
+  const numbersOf = (r) => r.cells.filter((c) => kind(c) === '1').map((c) => wordsOf(c.pieces).trim());
+  const countsOn = (r) => { const n = numbersOf(r); return n.length > 1 && n.every((w, i) => /^\d[\d,]*$/.test(w) && (!i || parseFloat(w.replace(/,/g, '')) > parseFloat(n[i - 1].replace(/,/g, '')))); };
+  if (above.every(countsOn) || (above.every(isBold) && !grid.slice(first).every(isBold))) return false;
+  return above.every((r) => {
+    const own = r.cells.filter(kind);
+    return own.every((c) => c.columns === 1 && c.rows === 1 && below.get(c.column)?.includes(kind(c))) && own.some((c) => kind(c) === '1' && isOfNumbers(c)) && !numbersOf(r).every((w) => /^(?:19|20)\d\d$/.test(w));
+  });
 }
 
 /** How many columns a table has that is cut in halves set beside each other, Boat | Speed || Boat | Speed, or 0: each half has names of its own. */
@@ -504,6 +547,17 @@ function isListOfValues(grid) {
     && /^[\u2212+-]?(?!(19|20)\d\d\b)\d+(\.\d+)?\s*\S*[^\W\d_]/u.test(wordsOf(rows[0][1].pieces).trim());
 }
 
+/** Words that name a column beside another one: Parameter | Value. */
+const NAMES_A_COLUMN = /^(?:(?:hyper)?parameters?|settings?|options?|names?|items?|keys?|values?|symbols?|notation|meanings?|descriptions?|definitions?|propert(?:y|ies)|types?|units?|metrics?|scores?|results?|variables?|attributes?|fields?|features?|terms?|categor(?:y|ies)|class(?:es)?|numbers?|counts?|totals?|examples?|details|default|quantit(?:y|ies)|components?|modules?|models?|methods?|datasets?|statistics?)$/i;
+/** Whether a table without a line below its first row says one thing of each name, Owner | Ann Oar and Sacks in May | 41: numbers and words in turn, so that no column has a name. */
+function isListOfFacts(grid) {
+  const rows = grid.map((r) => r.cells.filter((c) => c.pieces.some(shows)));
+  if (rows.length < 3 || !rows.every((r) => r.length === 2 && r.every((c) => c.columns === 1))) return false;
+  const [names, facts] = [0, 1].map((n) => rows.map((r) => wordsOf(r[n].pieces).trim()));
+  const isNumber = (w) => /^[^\p{L}]*\d/u.test(w);
+  if ([names[0], facts[0]].some((w) => NAMES_A_COLUMN.test(w)) || !names.every((w) => /^\p{L}{2}/u.test(w)) || new Set(names).size < names.length) return false;
+  return facts.slice(1).some(isNumber) && facts.slice(1).some((w) => !isNumber(w) && /\p{L}/u.test(w));
+}
 /** The same where a sign and its meaning stand before the value, N | Number of steps | 20, in all rows alike. */
 function isListOfSettings(grid) {
   const rows = grid.map((r) => r.cells.filter((c) => c.pieces.some(shows)).map((c) => wordsOf(c.pieces).trim()));
@@ -598,14 +652,21 @@ function wholeHead(grid, head) {
   const isNamed = filled(grid[head]).length > 2;
   if (names.some((c) => !(isNamed && c.columns > 1) && wordsOf(c.pieces).length > SENTENCE)) return head;
   // ∆ = 2, whose ∆ is no letter, names a column too
-  return names.filter((c) => /\p{L}|\S\s*=\s*\S/u.test(wordsOf(c.pieces))).length > 0.7 * names.length ? next : head;
+  // and so does a % beside kg
+  return names.filter((c) => /\p{L}|\S\s*=\s*\S|^[%‰#€$£°]$/u.test(wordsOf(c.pieces).trim())).length > 0.7 * names.length ? next : head;
 }
 
 const BOLD_FONT = /b[xh]\d|bold|-bd|dem[iy]|b\d[a-z]$|bxti|^ecbi|^t1xb|(^|-)q(tm|pl|hv|cr|bk|cs)b|^Lin(?:Libertine|Biolinum)(?:M?T|O)[BZ]/i;
+/** What `test` says of a name: a document has few fonts, and each of its characters asks. */
+function byName(test) {
+  const known = new Map();
+  return (name) => { let is = known.get(name); if (is === undefined) { if (known.size > 5000) known.clear(); known.set(name, is = test(name)); } return is; };
+}
 /** microtype stretches each line's font by itself: ptmb8t+20. */
-const isBoldFont = (name) => BOLD_FONT.test((name || '').replace(/[+-]\d+$/, ''));
+const isBoldFont = byName((name) => BOLD_FONT.test((name || '').replace(/[+-]\d+$/, '')));
+const isBoldName = byName((name) => /bold|[-_](?:bd|heavy|black)(?![a-z])/i.test(name));
 /** TeX may have one name for all weights of a font of the author's own: the PDF tells them apart. */
-const isBoldPiece = (p, fonts) => isBoldFont(fonts[p.font]) || (!!p.pdfFont?.dict && /bold|[-_](?:bd|heavy|black)(?![a-z])/i.test(baseName(p.pdfFont.dict)));
+const isBoldPiece = (p, fonts) => isBoldFont(fonts[p.font]) || (!!p.pdfFont?.dict && isBoldName(baseName(p.pdfFont.dict)));
 
 /** Whether all letters of a cell are bold. */
 const isBoldCell = (c, fonts) => { const own = c.pieces.filter((p) => isText(p) && p.text.trim()); return own.length > 0 && own.every((p) => isBoldPiece(p, fonts)); };
@@ -647,6 +708,15 @@ const spansColumns = ({ cells }, corner = '') => { const own = cells.filter((c) 
 
 /** Which rows below the head are heads again: a row of the head repeated word by word; words below a rule and over numbers, in a table of numbers. */
 function laterHeads(grid, head, fonts) {
+  const found = namesLater(grid, head, fonts);
+  // blank | (1) | (2) | (3) below the title of a panel: the numbers of the columns, as in the brackets below them stand errors
+  grid.forEach((r, i) => {
+    const own = r.cells.filter((c) => c.pieces.some(shows)).map((c) => (c.column && c.columns === 1 ? /^\((\d{1,2})\)$/.exec(wordsOf(c.pieces).trim())?.[1] : null));
+    if (i >= head && own.length > 1 && own.every((n, k) => Number(n) === k + 1)) found.add(i);
+  });
+  return found;
+}
+function namesLater(grid, head, fonts) {
   if (head === 1 && isNamesOverValues(grid, 2)) return new Set(grid.keys().filter((i) => i && i % 2 === 0));
   const words = (r) => r.cells.map((c) => wordsOf(c.pieces).trim());
   const names = new Set(grid.slice(0, head).map(words).filter((w) => w.filter((x) => /\p{L}/u.test(x)).length > 1).map(String));
@@ -694,7 +764,14 @@ function laterHeads(grid, head, fonts) {
   // Later grain | 174 | what is kept: a number over numbers is a value, though in words around it
   const isNumber = (c) => !!c && /^[\u2212+-]?\d[\d.,]*%?$/.test(wordsOf(c.pieces).trim()) && !/^(19|20)\d\d$/.test(wordsOf(c.pieces).trim());
   const isOfValues = (i) => grid[i].cells[0]?.column === 0 && grid[i].cells[0].pieces.some(shows) && grid[i].cells.some((c) => c.column && isNumber(c) && [i - 1, i + 1].every((n) => !grid[n] || n < head || isNumber(grid[n].cells.find((d) => d.column === c.column))));
-  for (let i = head + 1; head && i < grid.length; i++) if (grid[i].ruled && namesColumns(grid, i, least) && !beginsGroup(grid, i) && !isOfValues(i)) found.add(i);
+  // Way of payment | Full | Full | Full | Half: no head has one name for two columns side by side
+  const saysTwice = (r) => r.cells.slice(1).some((c, k, all) => k && c.pieces.some(shows) && wordsOf(c.pieces).trim() === wordsOf(all[k - 1].pieces).trim());
+  // South | Old | not measured, one cell over all that the next row has numbers in: it stands for them, and names no column
+  const standsForAll = (i) => {
+    const values = (grid[i + 1]?.cells || []).filter((c) => c.column && isNumber(c));
+    return values.length > 1 && grid[i].cells[0]?.column === 0 && grid[i].cells[0].pieces.some(shows) && grid[i].cells.some((c) => c.columns > 1 && values.every((v) => v.column >= c.column && v.column < c.column + c.columns));
+  };
+  for (let i = head + 1; head && i < grid.length; i++) if (grid[i].ruled && !standsForAll(i) && namesColumns(grid, i, least) && !beginsGroup(grid, i) && !isOfValues(i) && !saysTwice(grid[i])) found.add(i);
   // the names over several of its columns each, in the row above
   for (const i of [...found]) for (let above = i - 1; above > head && spansColumns(grid[above], wordsOf(grid[0].cells[0]?.pieces || []).trim()) && !found.has(above); above--) found.add(above);
   return wordShare(grid.filter((_, i) => i >= head && !found.has(i)).flatMap(behindFirst)) < 0.35 ? found : new Set(again);
@@ -747,12 +824,12 @@ function joinLines(kids) {
 /**
  * Where lines or gaps part the rows (TR) into groups with one name each, it is
  * the name of its whole group, whatever row it stands in: the last one, or
- * the middle.
+ * the middle. What is left over at the end may have no name.
  */
 function nameGroups(rows) {
   const groups = [];
   rows.forEach((r, i) => { if (!i || r.closed || r.apart) groups.push([]); groups.at(-1).push(r); });
-  if (groups.length < 2 || !groups.some((g) => g.length > 1)) return;
+  if (!groups.some((g) => g.length > 1)) return;
   const nameOf = (group) => {
     const cells = group.map((r) => r.kids[0]);
     if (!cells.every((c) => c && c.columns === 1 && c.rows === 1 && c.scope !== 'Column')) return null;
@@ -760,7 +837,12 @@ function nameGroups(rows) {
     return names.length === 1 && /\p{L}{2}/u.test(textOf(names[0])) && group.every((r) => r.kids.slice(1).some((c) => c.kids.length)) ? names[0] : null;
   };
   const names = groups.map(nameOf);
+  const isRest = groups.length > 2 && groups.at(-1).every((r) => r.kids[0]?.role === 'TD' && r.kids[0].columns === 1 && r.kids[0].rows === 1 && !r.kids[0].kids.length);
+  if (isRest) { groups.pop(); names.pop(); }
   if (!names.every(Boolean)) return;
+  // the name of the only group stands at its middle, and each of its rows has something beside it
+  const isInMiddle = ([group], [name]) => group.length > 2 && Math.abs(group.findIndex((r) => r.kids[0] === name) - (group.length - 1) / 2) < 1 && group.every((r) => r.kids[1]?.kids.length);
+  if (groups.length < 2 && !isInMiddle(groups, names)) return;
   groups.forEach((group, i) => {
     const own = group.find((r) => r.kids[0] === names[i]);
     [group[0].kids[0], own.kids[0]] = [names[i], group[0].kids[0]];
@@ -791,8 +873,77 @@ function lengthenNames(rows) {
   }
 }
 
+/** The same where the name of the group is typed in each of its rows, North | Upper | 1 and North | Lower | 2: the first alone does not tell which row it is. */
+function nameRepeated(rows) {
+  const own = rows.map((r) => r.kids).filter((cells) => cells.length > 2 && !cells.some((c) => c.scope === 'Column') && cells.some((c) => c.kids.length));
+  const isOne = (c) => c?.columns === 1 && c.rows === 1;
+  const said = own.map((cells) => cells.slice(0, 2).map((c) => textOf(c).trim()));
+  if (own.length < 3 || !own.every(([a, b]) => a.role === 'TH' && isOne(a) && b.role === 'TD' && isOne(b)) || !said.every(([a, b]) => /\p{L}{2}/u.test(a) && /^\P{N}*\p{L}{2}/u.test(b) && b.length <= SENTENCE)) return;
+  const groups = new Set(said.map(([a]) => a)).size;
+  // each group in one piece, and each row told by both names together
+  if (groups > said.length / 2 + 0.5 || said.filter(([a], i) => !i || a !== said[i - 1][0]).length !== groups || new Set(said.map(String)).size < said.length) return;
+  if (own.filter((cells) => cells.slice(2).some((c) => /\d/.test(textOf(c)))).length < 0.6 * own.length) return;
+  for (const [, name] of own) Object.assign(name, { role: 'TH', scope: 'Row' });
+}
+
+/** How many brackets are open at the end of some words. */
+const openIn = (words) => { let n = 0; for (const c of words) if (/[([]/.test(c)) n++; else if (/[)\]]/.test(c) && n > 0) n--; return n; };
+/** Whether the words of a cell stop where nobody stops: in brackets that the ones below close, in a word, or behind a sign that wants a second side. */
+function breaksOff(words, below, isName) {
+  const closes = [...below].findIndex((c) => /[)\]]/.test(c));
+  if (openIn(words) && closes >= 0 && !/[([]/.test([...below].slice(0, closes).join(''))) return true;
+  if (/\p{Ll}[-‐]$/u.test(words) && /^\p{Ll}{2}/u.test(below)) return true;
+  return !isName && /[\p{L}\p{N})\]]\s*[=±∓≃≈∼≤≥×]$/u.test(words) && /^[\p{L}\p{N}(.]/u.test(below);
+}
+/**
+ * Makes one row again of the lines an author broke it into by hand, each typed
+ * as a row: a cell breaks off, "only in the def-", the one below goes on, and
+ * the line has nothing where the row had nothing, or where it is done. What it
+ * begins with has to go on: a name below a name is a row of its own.
+ */
+function joinBrokenRows(rows, words) {
+  let last = null;
+  for (const row of rows) {
+    const own = row.kids;
+    const above = last?.kids;
+    const whole = last;
+    last = row;
+    if (!above || row.hasLine || row.apart || own.length !== above.length || own.length < 2 || ![...own, ...above].every((c) => c.columns === 1 && c.rows === 1 && c.scope !== 'Column')) continue;
+    const filled = own.flatMap((c, i) => (c.kids.length ? [i] : []));
+    if (!filled.length || filled.length === own.length || !filled.every((i) => above[i].kids.length && firstText(own[i]))) continue;
+    const goesOn = (i) => breaksOff(textOf(above[i]).trim(), textOf(own[i]).trim(), !i);
+    if (!goesOn(filled[0])) continue;
+    for (const i of filled) {
+      const [end, start] = [lastText([above[i]]), firstText(own[i])];
+      const [head] = /[\p{L}\p{M}]+(?=[-‐]$)/u.exec(textOf(above[i]).trim()) || [];
+      const [rest] = /^[\p{L}\p{M}]+/u.exec(textOf(own[i]).trim()) || [];
+      const isCut = !!head && !!rest;
+      start.space = !isCut;
+      // def-inition, and well-known, both of which are words elsewhere: here each half is there once
+      const isWord = (word) => (words.get(word.toLowerCase()) || 0) > 1;
+      if (isCut && (words.has((head + rest).toLowerCase()) || !(isWord(head) && isWord(rest)))) end.soft = true;
+      above[i].kids.push(...own[i].kids);
+    }
+    row.isJoined = true;
+    last = whole;
+  }
+}
+
+/** Joins the second line an author gave a name by hand, Upper mill and below it (Oar) in a row with nothing else, with the row it belongs to. */
+function joinBracketRows(rows) {
+  for (let i = rows.length - 1; i > 0; i--) {
+    const [[below, ...rest], [name, ...values]] = [rows[i].kids, rows[i - 1].kids];
+    if (rows[i].closed || !below || !name || rest.some((c) => c.kids.length) || !values.some((c) => c.kids.length) || ![below, name].every((c) => c.columns === 1 && c.rows === 1 && c.scope !== 'Column')) continue;
+    if (!/^\([^()]*\p{L}{2}[^()]*\)$/u.test(textOf(below).trim()) || !/\p{L}{2}/u.test(textOf(name)) || !firstText(below)) continue;
+    firstText(below).space = true;
+    name.kids.push(...below.kids);
+    rows[i].isJoined = true;
+  }
+}
+
 /** Makes names of the second column heads of their rows, where the first names groups of several rows: village | mill | 3 | 5. */
 function nameSeconds(rows) {
+  nameRepeated(rows);
   const found = [];
   /** Those of groups of one row: names where the others are. */
   const alone = [];
@@ -811,6 +962,46 @@ function nameSeconds(rows) {
     (isAlone ? alone : found).push(name);
   }
   if (isGrouped && new Set(found.map(textOf)).size > 1) for (const c of [...found, ...alone]) Object.assign(c, { role: 'TH', scope: 'Row' });
+}
+
+/** Whether the rows of a table have names is said of all or of none: with a head for the first of each group alone a listener takes the others for values. Looks at the first two columns, each by itself. */
+function evenNames(rows) {
+  const until = [];
+  const columns = [[], []];
+  rows.forEach(({ kids }, i) => {
+    let at = 0;
+    for (const c of kids) {
+      while (until[at] > i) at++;
+      if (columns[at] && c.columns === 1 && c.kids.length && c.scope !== 'Column') columns[at].push(c);
+      for (let k = 0; k < c.columns; k++) until[at + k] = i + (c.rows || 1);
+      at += c.columns;
+    }
+  });
+  columns.forEach((cells, n) => {
+    const heads = cells.filter((c) => c.role === 'TH');
+    // a dash says that there is none
+    const others = cells.filter((c) => c.role === 'TD' && !/^[\u2212–—/-]*$/.test(textOf(c).trim()));
+    if (!heads.length || !others.length) return;
+    const isName = (c) => { const words = textOf(c).trim(); return /\p{L}{2}/u.test(words) && !/^[\u2212+-]?[\d.,]+\s*(?:%|\p{L}{1,3})?$/u.test(words) && words.length <= SENTENCE; };
+    // in the first column a number among them keeps no name from being one
+    if (!n || others.every(isName)) { for (const c of others) if (isName(c)) Object.assign(c, { role: 'TH', scope: 'Row' }); return; }
+    // one that spans several rows names its group in any case
+    if (n && heads.every((c) => c.rows === 1)) for (const c of heads) { c.role = 'TD'; delete c.scope; }
+  });
+}
+
+/** Makes names of the second column heads of their rows where the first one is blank beside most of them: | upper mill | 3 | 5. */
+function nameBesideBlanks(rows) {
+  const isBlank = (c) => c?.role === 'TD' && c.columns === 1 && c.rows === 1 && !c.kids.length;
+  const own = rows.map((r) => r.kids).filter((cells) => cells.length > 2 && !cells.some((c) => c.scope === 'Column'));
+  const beside = own.filter((cells) => isBlank(cells[0]) && cells.slice(1).some((c) => c.kids.length));
+  const isName = (c) => c?.role === 'TD' && c.columns === 1 && c.rows === 1 && /^\P{N}*\p{L}{2}/u.test(textOf(c).trim()) && textOf(c).trim().length <= SENTENCE;
+  const isNamed = (cells) => { const values = cells.slice(2).filter((c) => c.kids.length); return isName(cells[1]) && values.length > 0 && values.filter((c) => /\d/.test(textOf(c))).length > 0.5 * values.length; };
+  if (beside.length < 2 || beside.length < 0.5 * own.length || !beside.every(isNamed)) return;
+  // the same word in each row is no name
+  const names = beside.map((cells) => textOf(cells[1]).trim());
+  if (names.some((w, i) => w === names[i - 1])) return;
+  for (const cells of own) if (isNamed(cells)) Object.assign(cells[1], { role: 'TH', scope: 'Row' });
 }
 
 /** Which rows of a grid stand further below the one before them than the others do. */
@@ -972,9 +1163,26 @@ function namesBothWays(grid) {
 /** Whether a table may go over several pages, by the name of its environment. */
 const isLong = (name) => name === 'longtable' || name === 'xltabular';
 
+/** Whether the first column counts from the first row on, R1, R2, R3, beside words: then that row is one of those counted. */
+function countsFromFirst(grid) {
+  const labels = grid.map((r) => /^((?:\p{L}{1,4}[. ]?)?)(\d{1,3})[.:)]?$/u.exec(wordsOf(r.cells.find((c) => c.column === 0 && c.columns === 1)?.pieces || []).trim()));
+  const [first] = labels;
+  return !!first && labels.every((l, i) => l && l[1] === first[1] && Number(l[2]) === Number(first[2]) + i) && /^[01]$/.test(first[2]) && grid[0].cells.some((c) => c.column > 0 && /\p{L}{2}.*\s.*\p{L}{2}/u.test(wordsOf(c.pieces)));
+}
+
+/** Whether all rows have the same form, column by column, and one column holds more than a number: φ of A | [2d, 128, 64] and below it ρ of A | [128, 128, 1]. */
+function isOneOfTheRows(grid) {
+  const formOf = (c) => wordsOf(c.pieces).trim().replace(/(?<![\p{L}\p{N}])\p{L}\d{1,2}(?![\p{L}\p{N}])/gu, 'x').replace(/\d[\d.]*\p{L}?(?![\p{L}\p{N}])/gu, '0').replace(/(?<![\p{L}\p{N}])\p{L}(?![\p{L}\p{N}])/gu, 'x').replace(/0(?:,\s*0)+/g, '0');
+  const forms = grid.map((r) => new Map(r.cells.filter((c) => c.pieces.some(shows)).map((c) => [c.column, formOf(c)])));
+  const [first, ...others] = forms;
+  // the last row may be shorter
+  return others.length > 1 && others.every((own) => own.size > 1 && [...own].every(([column, form]) => first.get(column) === form)) && grid.every((r) => r.cells.every((c) => c.columns === 1)) && [...first].some(([column, form]) => column && /0/.test(form) && /[[({]/.test(form));
+}
+
 /** Whether the first row is one like all others and names nothing: numbers of the same form in every cell, and no line below it that the others lack. */
 function isAllData(grid, said) {
   if (said || grid.length < 3 || new Set(grid.slice(1).map((r) => !!r.ruled)).size > 1) return false;
+  if (countsFromFirst(grid) || isOneOfTheRows(grid)) return true;
   const forms = new Set(grid.flatMap((r) => r.cells.map((c) => wordsOf(c.pieces).replace(/\s+/g, '').replace(/\d+/g, '0'))));
   return forms.size === 1 && /0/.test([...forms][0]) && !/\p{L}/u.test([...forms][0]);
 }
@@ -1029,7 +1237,7 @@ function table(builder, node) {
   // Input | Question: Ada orders two loaves. What does she get back? says something and names no column
   const saysSo = grid.length > 1 && grid[0].cells.length === 2 && isSentence(grid[0].cells[1]) && wordsOf(grid[0].cells[1].pieces).length > SENTENCE;
   const arePeers = !said && guessed && isListOfPeers(grid) && !isBoldHead(grid, builder.record.fonts);
-  const lined = arePeers || (!said && saysSo) || isListOfValues(grid) || (guessed && isListOfSettings(grid)) ? 0 : guessed ? spannedHead(grid, above) : wholeHead(grid, above);
+  const lined = arePeers || (!said && saysSo) || isListOfValues(grid) || (guessed && (isListOfSettings(grid) || (isListOfFacts(grid) && !isBoldHead(grid, builder.record.fonts)))) ? 0 : guessed ? spannedHead(grid, above) : wholeHead(grid, above);
   // a table goes on from the page before without its head: values with their errors name no column
   const isMeasured = (r) => { const own = (r?.cells || []).slice(1).filter((c) => c.pieces.some(shows)); return own.length > 0 && own.every((c) => MEASURED.test(wordsOf(c.pieces).trim())); };
   const found = said ? Math.min(said.rows, grid.length) : (lined === 1 && isMeasured(grid[0]) && isMeasured(grid[1]) ? 0 : lined) || headUnderTitles(grid);
@@ -1038,7 +1246,7 @@ function table(builder, node) {
   const columns = Math.max(0, maxOf(grid.map((r) => r.cells.reduce((n, c) => n + c.columns, 0))));
   // one name for each column, and below them the numbers of the first thing: a line that ends before the last column, as \cline{1-9}, has let these go for names
   const isFirstOfValues = !said && found === 2 && grid.length > 3 && grid[0].cells.length === columns && grid[0].cells.every((c) => c.columns === 1 && c.rows === 1 && c.pieces.some(shows)) && !holdsNumbers(grid[0]) && grid[1].cells.filter((c) => /^[\u2212+-]?\d+\.\d+%?$/.test(wordsOf(c.pieces).trim())).length > 1;
-  const head = isFirstOfValues ? 1 : !said && (areBlocksAlike(grid, found) || areGroupsOfValues(grid, found)) ? 0 : !said && found > 1 && (isFirstOfBlocks(grid, found, columns) || isNamesOverValues(grid, found)) ? 1 : (isAllData(grid, said) ? 0 : group < 0 ? found : group) || (!said && isBoldHead(grid, builder.record.fonts) ? 1 : 0);
+  const head = isFirstOfValues ? 1 : !said && found && (areBlocksAlike(grid, found) || areGroupsOfValues(grid, found) || areRowsParted(grid, builder.record.fonts)) ? 0 : !said && found > 1 && (isFirstOfBlocks(grid, found, columns) || isNamesOverValues(grid, found)) ? 1 : (isAllData(grid, said) ? 0 : group < 0 ? found : group) || (!said && isBoldHead(grid, builder.record.fonts) ? 1 : 0);
   raiseNames(grid, head);
   const inTable = (cell) => {
     const made = contents(builder, cell);
@@ -1147,7 +1355,9 @@ function table(builder, node) {
   if (titles.length && /\p{L}/u.test(namesOf(0)) && !grid[1].cells.some((c) => isSaying(c) || isTitle(c)) && titles.every((i) => namesOf(i) === namesOf(0))) for (const i of [0, ...titles]) later.add(i + 1);
   // rows of nothing but sentences; a question before its number names the row
   const ofWords = grid.filter((_, i) => i >= head && !later.has(i) && !titles.includes(i)).map((r) => r.cells.filter((c) => c.pieces.some(shows))).filter((own) => own[0]?.column === 0 && !isNote(own[0]) && /\p{L}/u.test(words(own[0])));
-  const saysInRows = ofWords.filter((own) => own.length > 1 && own.every(isSaying)).length > 0.5 * ofWords.length;
+  // of two columns of sentences none names the other, whatever stands behind them; nor where one head stands for both
+  const isForTwo = head > 0 && columns > 2 && !grid[head - 1].cells.some((c) => c.column === 1 && c.pieces.some(shows)) && grid[head - 1].cells.some((c) => c.column === 0 && c.pieces.some(shows)) && ofWords.every((own) => own[1]?.column === 1);
+  const saysInRows = ofWords.filter((own) => own.length > 1 && (own.every(isSaying) || (own.length > 2 && isSaying(own[0]) && (isForTwo || isSaying(own[1]))))).length > 0.5 * ofWords.length;
   if (!said && saysInRows) namesRows = false;
   const isTitled = !said && head > 0 && isTitle(grid[0].cells[0]);
 
@@ -1178,26 +1388,35 @@ function table(builder, node) {
       used += c.columns;
     }
     for (; used < columns; used++) if (!(covered[used] > i)) cells.push(block('TD', [], { columns: 1, rows: 1 }));
-    return block('TR', cells, { closed: r.closed, apart: r.apart });
+    return block('TR', cells, { closed: r.closed, apart: r.apart, hasLine: r.closed || r.ruled || !!r.under });
   });
   if (builder.source.uses('pgfplotstable')) joinDecimals(body, head);
+  joinDecimals(body, head, isPartedByHand);
   const others = rows.filter((r) => !r.cells).flatMap(between);
   const isCaption = (x) => x.role === 'Caption';
   const namesNone = (!!said && !said.column) || isOfAKind;
   const made = block('Table', body, { head, said: !!said, event: node.event, namesNone, alternates: head === 1 && isNamesOverValues(grid, 2), hasFrames: /\\(fbox|framebox|boxed)(?![A-Za-z])/.test(builder.source.between(node.event, builder.event(node.to) || node.event)) });
   // the parts of a table over several pages are not together yet
-  if (!namesNone && !isLong(builder.float?.name)) { joinRests(body.slice(head), asked); joinNames(body.slice(head), (words) => builder.source.hasWords(words)); lengthenNames(body.slice(head)); spreadNames(body.slice(head)); nameSeconds(body.slice(head)); }
+  joinBrokenRows(body.slice(head), builder.source.words());
+  joinBracketRows(body.slice(head));
+  for (let i = body.length - 1; i >= 0; i--) if (body[i].isJoined) body.splice(i, 1);
+  if (!namesNone && !isLong(builder.float?.name)) { joinRests(body.slice(head), asked); joinNames(body.slice(head), (words) => builder.source.hasWords(words)); lengthenNames(body.slice(head)); spreadNames(body.slice(head)); nameSeconds(body.slice(head)); nameBesideBlanks(body.slice(head)); evenNames(body.slice(head)); }
   if (!head && !said && !isOfBoxes && !isListOfValues(grid) && !isListOfNames(grid)) builder.notes.push({ kind: 'table', text: 'No header row was recognised in this table. If it has none, write the comment line % !header = none above it', element: made, event: node.event });
   return [...others.filter(isCaption), made, ...others.filter((x) => !isCaption(x))];
 }
 
 /** pgfplotstable sets the digits behind the point in a column of their own (dec sep align): one column to a reader. */
-function joinDecimals(rows, head) {
+const isParted = ([a, b]) => /^[\u2212+-]?\d*$/.test(textOf(a)) && /^([.,]\d*)?$/.test(textOf(b));
+/** The same typed by hand, r@{.}l and r@{ $\pm$ }l: 12. | 5 and 3 ± | 0.4. */
+const isPartedByHand = ([a, b]) => (/^[\u2212+-]?\d[\d,]*\s*(?:[.,]|±|\+\/[\u2212-])$/.test(textOf(a).trim()) && /^\d/.test(textOf(b).trim())) || (!textOf(a).trim() && !textOf(b).trim());
+function joinDecimals(rows, head, areParts = isParted) {
   const cellAt = (row, column) => { let at = 0; for (const c of row.kids) { if (at === column) return c; at += c.columns || 1; } return null; };
   const width = maxOf(rows.map((r) => r.kids.reduce((n, c) => n + (c.columns || 1), 0)));
   for (let k = 0; k + 1 < width; k++) {
     const pairs = rows.slice(head).map((r) => [cellAt(r, k), cellAt(r, k + 1)]);
-    if (!pairs.length || !pairs.every(([a, b]) => a && b && a.columns < 2 && b.columns < 2 && /^[\u2212+-]?\d*$/.test(textOf(a)) && /^([.,]\d*)?$/.test(textOf(b))) || !pairs.some(([, b]) => textOf(b))) continue;
+    if (!pairs.length || !pairs.every(([a, b]) => a && b && a.columns < 2 && b.columns < 2 && areParts([a, b])) || !pairs.some(([, b]) => textOf(b))) continue;
+    // two columns with a name each are two
+    if (areParts === isPartedByHand && rows.slice(0, head).some((r) => { const [a, b] = [cellAt(r, k), cellAt(r, k + 1)]; return a && b && a.columns < 2 && textOf(a).trim() && textOf(b).trim(); })) continue;
     for (const r of rows) {
       const cell = cellAt(r, k);
       if (!cell) continue;
@@ -1205,7 +1424,7 @@ function joinDecimals(rows, head) {
       const next = cellAt(r, k + 1);
       if (!next) continue;
       const first = piecesOf(next).find(isText);
-      if (first) first.space = false;
+      if (first) first.space = areParts === isPartedByHand && !/[.,]\s*$/.test(textOf(cell));
       append(cell.kids, next.kids);
       r.kids.splice(r.kids.indexOf(next), 1);
     }
@@ -1227,6 +1446,7 @@ function typedCells(text) {
   const end = () => {
     const span = /\\SetCell\s*\[([^\]]*)\]/.exec(cell)?.[1] || '';
     const spanned = (is) => Math.max(1, Math.min(MOST_SPANNED, Number(is.exec(span)?.[1] || 1)));
+    if (!rows[rows.length - 1].length && /\\(?:[hH]line|cline|hdashline|hdottedline)(?![A-Za-z])/.test(cell)) rows[rows.length - 1].hasLine = true;
     rows[rows.length - 1].push({ words: cell.replace(LAYOUT, '').trim(), empty: !cell.replace(LAYOUT, '').trim(), columns: spanned(/(?:^|[,\s])c\s*=\s*(\d+)/), rows: spanned(/(?:^|[,\s])r\s*=\s*(\d+)/) });
     cell = '';
   };

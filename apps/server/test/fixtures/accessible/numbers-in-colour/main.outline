@@ -26,8 +26,8 @@ Sect
         Formula alt=plus or minus
     TR
       TH: New mill
-        Span alt=all red: New mill
       TD: 1.3
+        Span alt=all red: 1.3
       TD: 1.6
       TD: 13
 Sect
@@ -59,8 +59,8 @@ Sect
         Span alt=blue OATS
         Span alt=green SALT
 P: The mill turns to the right by R45◦ and up by U30◦, and A◦ is the inside of A.
-  Formula alt=capital R 45 degrees
-  Formula alt=capital U 30 degrees
+  Formula alt=R45 degrees
+  Formula alt=U30 degrees
   Formula alt=capital A superscript circle
   Formula alt=capital A
 Table

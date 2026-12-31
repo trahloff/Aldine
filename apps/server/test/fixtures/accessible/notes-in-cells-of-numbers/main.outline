@@ -1,0 +1,79 @@
+H1: Notes in cells of numbers
+P: Anna Miller1
+P: 1 Mill Lane 1, Bern
+Sect
+  Caption: TABLE I. Heat of the kilns.
+  Table
+    TR
+      TH: 
+      TH: Pitch
+      TH: Heat
+    TR
+      TH [3x1]: Old mill
+    TR
+      TH: Slow kiln
+      TD: f2→3 − 7.5 ΓM a a Natural width of the door ΓM = 2π · 3.1 MHz for 12M
+        Formula alt=f sub quantity 2 to 3 end quantity minus 7.5 capital gamma sub capital M
+        Reference
+        Note: a Natural width of the door ΓM = 2π · 3.1 MHz for 12M
+          Lbl: a
+          P: Natural width of the door ΓM = 2π · 3.1 MHz for 12M
+            Formula alt=capital gamma sub capital M equals 2 pi dot 3.1
+            Formula alt=superscript 12
+      TD: 21.4 ITop M b b Top heat ITop M = 4.2 mW/cm2 for 12M
+        Formula alt=capital I sub capital M superscript Top
+        Reference
+        Note: b Top heat ITop M = 4.2 mW/cm2 for 12M
+          Lbl: b
+          P: Top heat ITop M = 4.2 mW/cm2 for 12M
+            Formula alt=capital I sub capital M superscript Top equals 4.2
+            Formula alt=cm squared
+            Formula alt=superscript 12
+    TR
+      TH: Flat kiln
+      TD: f2→3 − 1.4 ΓM
+        Formula alt=f sub quantity 2 to 3 end quantity minus 1.4 capital gamma sub capital M
+      TD: 2.3 ITop M
+        Formula alt=capital I sub capital M superscript Top
+    TR
+      TH: Tall kiln
+      TD: f2→3 + 1.0 ΓM
+        Formula alt=f sub quantity 2 to 3 end quantity plus 1.0 capital gamma sub capital M
+      TD: 1.8 ITop M
+        Formula alt=capital I sub capital M superscript Top
+    TR
+      TH [3x1]: New mill
+    TR
+      TH: Cross kiln
+      TD: f2→3 − 2.2 ΓR c c Width of the gate by day
+        Formula alt=f sub quantity 2 to 3 end quantity minus 2.2 capital gamma sub capital R
+        Reference
+        Note: c Width of the gate by day
+          Lbl: c
+          P: Width of the gate by day
+      TD: 14 ITop R d d Heat of the gate by day
+        Formula alt=capital I sub capital R superscript Top
+        Reference
+        Note: d Heat of the gate by day
+          Lbl: d
+          P: Heat of the gate by day
+    TR
+      TH: Back kiln
+      TD: f1→2
+        Formula alt=f sub quantity 1 to 2 end quantity
+      TD: 3 ITop R
+        Formula alt=capital I sub capital R superscript Top
+    TR
+      TH: Front kiln
+      TD: f1→3
+        Formula alt=f sub quantity 1 to 3 end quantity
+      TD: 5 ITop R
+        Formula alt=capital I sub capital R superscript Top
+    TR
+      TH [3x1]: Third mill
+    TR
+      TH: Night kiln
+      TD: f2→3 − 2.0 ΓM
+        Formula alt=f sub quantity 2 to 3 end quantity minus 2.0 capital gamma sub capital M
+      TD: 3.1 ITop M
+        Formula alt=capital I sub capital M superscript Top

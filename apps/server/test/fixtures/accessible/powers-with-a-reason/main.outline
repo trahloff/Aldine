@@ -9,7 +9,7 @@ P: λγ is a measure on the tree T, with λ2 > 0 for the number λ of its ends. 
   Formula alt=blackboard capital U superscript c
   Formula alt=c
   Formula alt=capital T superscript c
-  Formula alt=capital T superscript c slash chi open paren u close paren end superscript
+  Formula alt=capital T superscript quantity c slash chi open paren u close paren end quantity
 P: Let U, V ⊂ G and B ∈ B with h ∈ G. Then (h−1Vh)B = UB and (Vp)h = (Vh)p, where y turns x around, xy = x−1 and 
   Formula alt=capital U comma capital V is a subset of capital G
   Formula alt=capital B in script capital B
@@ -37,15 +37,15 @@ P: 2n grows faster than n2 and x2 + R2 = 1, for n ≥ 1 and 0 < p < 1. The chanc
   Formula alt=x squared plus capital R squared equals 1
   Formula alt=n is greater than or equal to 1
   Formula alt=0 is less than p is less than 1
-  Formula alt=p to the k open paren 1 minus p close paren to the power n minus k end power
+  Formula alt=p to the power k end power open paren 1 minus p close paren to the power n minus k end power
   Formula alt=1 is less than or equal to k is less than or equal to n
   Formula alt=n to the power minus 1 over 2 end power
-  Formula alt=n to the power minus xi over 2 end power
+  Formula alt=n to the power quantity minus xi over 2 end quantity
 P: We have E[X2] ≤ 1 in Rn, e−x |x|p (1 + z)m and n∑︂ k=0 akxk = ∑︂ T qmaj(T) ta/b (−1)ab+cd, N2 R2 = {0, 1}n, so
   Formula alt=blackboard capital E open bracket capital X squared close bracket is less than or equal to 1
   Formula alt=blackboard capital R to the n
-  Formula alt=e to the minus x vertical bar x vertical bar to the p open paren 1 plus z close paren to the m
-  Formula alt=the sum from k equals 0 to n of a sub k x to the k equals the sum over capital T of q to the power maj open paren capital T close paren end power t to the power a over b end power open paren minus 1 close paren to the power a b plus c d end power comma, the fraction capital N squared over capital R squared end fraction equals open brace 0 comma 1 close brace to the n,
+  Formula alt=e to the power minus x end power vertical bar x vertical bar to the power p end power open paren 1 plus z close paren to the m
+  Formula alt=the sum from k equals 0 to n of a sub k end sub x to the k equals the sum over capital T of q to the power maj open paren capital T close paren end power t to the power quantity a over b end quantity open paren minus 1 close paren to the power a b plus c d end power comma, the fraction capital N squared over capital R squared end fraction equals open brace 0 comma 1 close brace to the n,
   Formula alt=9 capital N squared minus 6 capital N
   Formula alt=capital X to the 5 plus 2 capital X to the 4 plus capital X squared
   Formula alt=capital N to the power minus alpha end power plus capital X to the power 17 over 30 end power

@@ -1,0 +1,22 @@
+H1: Sails in a light wind
+P: Ann Oar 1
+  Reference
+    Span alt=mark 1
+P: Benjamin Reed 1,2
+  Reference
+    Span alt=mark 1, 2
+P: Cleo Mill 3*
+  Reference
+    Span alt=mark 3, star
+P: Dora Stone 1,2 and Ed Hill 2
+  Link: 
+    Figure alt=ORCID
+  Reference
+    Span alt=mark 1, 2
+  Reference
+    Span alt=mark 2
+Note: 1 Mill House, Oldtown 2 School of Fields, Newtown * Mail to: mill@mill.example
+  Lbl: 1
+  P: Mill House, Oldtown 2 School of Fields, Newtown * Mail to: mill@mill.example
+H2: 1 Wind
+P: The wind is light.

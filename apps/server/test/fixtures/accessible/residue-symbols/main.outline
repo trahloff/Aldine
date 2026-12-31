@@ -1,0 +1,18 @@
+H1: 1 Residues
+P: Let p be an odd prime, where (︂ · p )︂ denotes the Legendre symbol. We define Lp = (︂(︂ j−i p )︂)︂ i,j and x =
+  Formula alt=p
+  Formula alt=the Legendre symbol of dot over p end symbol
+  Formula alt=capital L sub p equals open paren the Legendre symbol of j minus i over p end symbol close paren sub i comma j end sub
+  Formula alt=x equals the Legendre symbol of a over p end symbol the Legendre symbol of b over p end symbol
+  Formula alt=open paren the fraction p minus 1 over 2 end fraction close paren squared
+  Formula alt=the Legendre symbol of minus 1 over p end symbol equals open paren minus 1 close paren to the power quantity open paren p minus 1 close paren over 2 end quantity
+  Formula alt=log open paren x over p close paren is greater than 0
+  Formula alt=the Legendre symbol of 2 over p end symbol equals 1
+  Formula alt=open paren a over p close paren equals 1
+  Formula alt=the Kronecker symbol of capital D over n end symbol
+  Formula alt=chi open paren n close paren equals the Kronecker symbol of capital D over n end symbol
+  Formula alt=capital O open paren x over p close paren
+  Formula alt=open paren 2 over p close paren squared
+  Formula alt=f sub 1 open paren x over p close paren
+  Formula alt=3 open paren 1 over p close paren
+  Formula alt=the sum over a of the Legendre symbol of a over p end symbol z superscript a

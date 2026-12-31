@@ -1,0 +1,121 @@
+H1: 1 Figures and more
+Sect
+  Figure alt=Figure 1, part 1 of 2: drawing with x axis: Month, numbers 1 to 3; y axis: Sacks, numbers 2 to 8; legend: Upper, Lower; line Upper, values 2, 4, 8 at 1, 2, 3; line Lower, values 1, 3, 5 at 1, 2, 3; no description by the author yet
+  Caption: (a) Sacks by month
+  Figure alt=Figure 1, part 2 of 2: drawing with x axis: names May, June; y axis: numbers 2 to 4; bars, values 2, 4 at May, June; no description by the author yet
+  Caption: (b) Carts by month
+  Caption: Figure 1: Sacks and carts. Left: sacks. Right: carts.
+Sect
+  Caption: Table 1: Errors as scripts and in brackets.
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+      TH: Loss
+      TH: Gain
+    TR
+      TH: Upper
+      TD: 12.1(2)
+        Formula alt=12.1 open paren 2 close paren
+      TD: 0.3+0.1 −0.2
+        Formula alt=0.3 with plus 0.1 above and minus 0.2 below
+      TD: 1.2 × 10−3
+        Formula alt=1.2 times 10 to the minus 3
+    TR
+      TH: Lower
+      TD: 10.4(3)
+        Formula alt=10.4 open paren 3 close paren
+      TD: 0.4+0.2 −0.1
+        Formula alt=0.4 with plus 0.2 above and minus 0.1 below
+      TD: < 10−3
+        Formula alt=less than 10 to the minus 3
+Sect
+  Caption: Table 2: Many heads, one empty corner, and a mean at the right.
+  Table
+    TR
+      TH [1x2]: Method
+      TH [3x1]: Mills (↑)
+        Formula alt=up arrow
+      TH [3x1]: Roads (↓)
+        Formula alt=down arrow
+      TH [1x2]: Mean
+    TR
+      TH: Upper
+      TH: Lower
+      TH: Old
+      TH: North
+      TH: South
+      TH: Lane
+    TR
+      TH [8x1]: Without help
+    TR
+      TH: Hand [1]
+      TD: 1.0
+      TD: 2.0
+      TD: 3.0
+      TD: 4.0
+      TD: 5.0
+      TD: 6.0
+      TD: 3.5
+    TR
+      TH: Horse † [2]
+        Reference
+          Span alt=mark dagger
+      TD: 1.1
+      TD: 2.1
+      TD: –
+      TD: 4.1
+      TD: 5.1
+      TD: 6.1
+      TD: 3.7
+    TR
+      TH [8x1]: With help
+    TR
+      TH: Water
+      TD: 1.2
+      TD: 2.2
+      TD: 3.2
+      TD: 4.2
+      TD: 5.2
+      TD: 6.2
+      TD: 3.8
+    TR
+      TH: w/ gears
+      TD: 1.3
+      TD: 2.3
+      TD: 3.3
+      TD: 4.3
+      TD: 5.3
+      TD: 6.3
+      TD: 3.9
+        Span alt=bold 3.9
+  Note: † Measured by Reed. “–” means not measured. Bold is best.
+    Lbl: †
+      Span alt=dagger
+    P: Measured by Reed. “–” means not measured. Bold is best.
+Sect
+  Caption: Table 3: Words that wrap.
+  Table
+    TR
+      TH: Kind
+      TH: What it is
+      TH: Example
+    TR
+      TH: Upper mill
+      TD: The mill on the hill, which has a wheel of wood.
+      TD: “Bring four sacks to the upper mill.”
+    TR
+      TH: Lower mill
+      TD: The mill at the river.
+      TD: “The lower mill is closed.”
+P: All stands in the tables.
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: Ann Oar. Mills. 1901.
+  LI
+    Lbl: [2]
+    LBody
+      P: Bo Reed. Roads. 1902.

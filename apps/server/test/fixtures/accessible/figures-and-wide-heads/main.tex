@@ -1,0 +1,48 @@
+\documentclass[twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,multirow,graphicx,subfig,caption,amsmath,xcolor,tikz,pgfplots,siunitx,rotating,floatrow}
+\pgfplotsset{compat=1.18}
+\begin{document}
+\section{Figures and more}
+\begin{figure*}[t]\centering
+\subfloat[Sacks by month]{\begin{tikzpicture}\begin{axis}[width=5cm,xlabel={Month},ylabel={Sacks},legend entries={Upper,Lower}]\addplot coordinates {(1,2)(2,4)(3,8)};\addplot coordinates {(1,1)(2,3)(3,5)};\end{axis}\end{tikzpicture}}
+\subfloat[Carts by month]{\begin{tikzpicture}\begin{axis}[width=5cm,ybar,symbolic x coords={May,June},xtick=data]\addplot coordinates {(May,2)(June,4)};\end{axis}\end{tikzpicture}}
+\caption{Sacks and carts. \textbf{Left:} sacks. \textbf{Right:} carts.}
+\end{figure*}
+\begin{table}[t]\centering
+\caption{Errors as scripts and in brackets.}
+\begin{tabular}{l S[table-format=2.1(1)] c c}\toprule
+Mill & {Sacks} & Loss & Gain \\ \midrule
+Upper & 12.1(2) & $0.3^{+0.1}_{-0.2}$ & $1.2 \times 10^{-3}$ \\
+Lower & 10.4(3) & $0.4^{+0.2}_{-0.1}$ & $<10^{-3}$ \\ \bottomrule
+\end{tabular}
+\end{table}
+\begin{table*}[t]\centering
+\caption{Many heads, one empty corner, and a mean at the right.}
+\resizebox{\textwidth}{!}{\begin{tabular}{l|ccc|ccc|c}\toprule
+\multirow{2}{*}{Method} & \multicolumn{3}{c|}{Mills ($\uparrow$)} & \multicolumn{3}{c|}{Roads ($\downarrow$)} & \multirow{2}{*}{Mean} \\
+ & Upper & Lower & Old & North & South & Lane & \\ \midrule
+\multicolumn{8}{l}{\emph{Without help}} \\
+Hand \cite{oar} & 1.0 & 2.0 & 3.0 & 4.0 & 5.0 & 6.0 & 3.5 \\
+Horse$^\dagger$ \cite{reed} & 1.1 & 2.1 & -- & 4.1 & 5.1 & 6.1 & 3.7 \\ \midrule
+\multicolumn{8}{l}{\emph{With help}} \\
+Water & 1.2 & 2.2 & 3.2 & 4.2 & 5.2 & 6.2 & 3.8 \\
+\quad w/ gears & 1.3 & 2.3 & 3.3 & 4.3 & 5.3 & 6.3 & \textbf{3.9} \\ \bottomrule
+\end{tabular}}
+\vspace{2pt}
+{\footnotesize $^\dagger$ Measured by Reed. ``--'' means not measured. Bold is best.}
+\end{table*}
+\begin{table}[t]\centering
+\caption{Words that wrap.}
+\begin{tabular}{p{1.6cm}p{2.4cm}p{2.4cm}}\toprule
+Kind & What it is & Example \\ \midrule
+Upper mill & The mill on the hill, which has a wheel of wood. & ``Bring four sacks to the upper mill.'' \\ \addlinespace
+Lower mill & The mill at the river. & ``The lower mill is closed.'' \\ \bottomrule
+\end{tabular}
+\end{table}
+All stands in the tables.
+\begin{thebibliography}{9}
+\bibitem{oar} Ann Oar. \emph{Mills}. 1901.
+\bibitem{reed} Bo Reed. \emph{Roads}. 1902.
+\end{thebibliography}
+\end{document}

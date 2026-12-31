@@ -1,0 +1,11 @@
+H1: Sacks of the mill
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Long conditions
+P: The height of a sack is G[j], if i ∈ Ωwet and corresponds to the j-th sack of the mill Hdry[i], otherwise H[i]
+  Formula alt=capital H open bracket i close bracket equals a value in 2 cases; case 1: capital G open bracket j close bracket, if i in capital omega sub wet and corresponds to the j -th sack of the mill; case 2: capital H sub dry open bracket i close bracket, otherwise; end cases, equation (1)
+  Formula alt=f open paren x close paren equals a value in 2 cases; case 1: 1, if x is greater than 0 and x is less than 5; case 2: 0, else; end cases
+  Formula alt=s open paren a close paren equals a value in 2 cases; case 1: capital D, if 0 is less than or equal to a sub i is less than or equal to 1, a sub 1 is less than or equal to dot dot dot is less than or equal to a sub capital M; case 2: minus 1, otherwise; end cases, k open paren a close paren equals a value in 2 cases; case 1: 1, if a is greater than b plus c; case 2: 0, else; end cases
+H2: 2 As before
+P: Each line has a value in 2 if x > 0, 1 if x = 0, 0 else. g(x) = ⎧ ⎪⎨ ⎪⎩
+  Formula alt=g open paren x close paren equals a value in 3 cases; case 1: 2, if x is greater than 0; case 2: 1, if x equals 0; case 3: 0, else; end cases

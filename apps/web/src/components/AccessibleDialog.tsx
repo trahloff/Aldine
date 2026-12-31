@@ -80,12 +80,29 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
   const [large, setLarge] = useState<string | null>(null);
   const open = useRef(true);
   const leaving = useRef(false);
+  /** The job that has a place in line for this dialog. */
+  const inLine = useRef<string | null>(null);
   const latest = useRef(session);
   latest.current = session;
   const heads = useRef(new Map<string, HTMLHeadingElement | null>());
   const ids = useId();
 
   const change = (next: (s: AccessibleSession) => AccessibleSession) => setSession((s) => { const n = next(s); keepSession(projectId, branch, n); return n; });
+
+  /** How it is going. A place in line outlasts a connection that is gone for a while. */
+  const status = async (j: AccessiblePdfJob): Promise<AccessiblePdfJob> => {
+    for (const since = Date.now(); ;) {
+      try { return await api.accessiblePdfStatus(projectId, j.job); } catch (err) {
+        if (!j.waiting || !(err instanceof ApiError) || ![0, 502, 504].includes(err.status) || Date.now() - since > TURN_MS || !open.current) throw err;
+        await sleep(TURN_POLL_MS);
+      }
+    }
+  };
+
+  const leaveLine = () => {
+    if (inLine.current) api.leaveAccessiblePdf(projectId, inLine.current).catch(() => {});
+    inLine.current = null;
+  };
 
   const make = async () => {
     setBusy(true); setError(null); setProblems({}); setSaid('');
@@ -99,16 +116,20 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
           if (!open.current) return;
         }
       }
+      inLine.current = job.waiting ? job.job : null;
+      if (!open.current) leaveLine();
       while (job.state === 'running' && open.current) {
         setProgress(job);
         await sleep(POLL_MS);
-        job = await api.accessiblePdfStatus(projectId, job.job);
+        if (!open.current) return;
+        job = await status(job);
+        if (!job.waiting) inLine.current = null;
       }
       if (!open.current) return;
       if (job.state === 'done') change((s) => ({ ...s, job, done: {}, changing: {} }));
       else setError(job.error ?? 'The accessible PDF could not be made');
     } catch (err) {
-      if (open.current) setError(err instanceof Error ? err.message : String(err));
+      if (open.current) { leaveLine(); setError(err instanceof Error ? err.message : String(err)); }
     } finally {
       if (open.current) { setBusy(false); setProgress(null); }
     }
@@ -119,9 +140,12 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
     if (!session.job) void make();
     // back from a line of the source, which may have changed since
     else void api.accessiblePdfStatus(projectId, session.job.job).then((j) => { if (open.current && j.state === 'done') change((s) => (s.job?.job === j.job ? { ...s, job: { ...s.job, older: j.older } } : s)); }, () => {});
+    window.addEventListener('pagehide', leaveLine);
     return () => {
-      // closing stops following; the server finishes it anyway. Only a jump to a line keeps the list for later.
+      // closing gives up a place in line. One that has begun is only no longer followed: the server finishes it. Only a jump to a line keeps the list for later.
       open.current = false;
+      window.removeEventListener('pagehide', leaveLine);
+      leaveLine();
       if (!leaving.current) keepSession(projectId, branch, { job: null, drafts: latest.current.drafts, done: {}, apart: latest.current.apart });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -281,8 +305,13 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
       <h2>Download accessible PDF</h2>
       <p className="modal__sub">A copy of your PDF that a screen reader can read: with headings, tables, formulas and figure descriptions. Your source and the look of the pages stay as they are. The web page has the same text as one file, for a phone or for large print.</p>
       <div role="status" className="access__verdict" data-state={busy ? 'busy' : result?.state ?? 'idle'} data-testid="accessible-status">
-        {busy ? <p>{progress?.step || 'Starting'}.{progress?.job !== '' && ' This can take a few times as long as a typeset.'}<span aria-hidden="true">{progress && progress.elapsedMs >= 1000 ? ` ${Math.round(progress.elapsedMs / 1000)} s` : ''}</span></p> : result && <p><span className="visually-hidden">{said} </span>{result.text}</p>}
+        {busy ? <p>{progress?.step || 'Starting'}.{progress?.job !== '' && !progress?.waiting && ' This can take a few times as long as a typeset.'}<span aria-hidden="true">{progress && progress.elapsedMs >= 1000 ? ` ${Math.round(progress.elapsedMs / 1000)} s` : ''}</span></p> : result && <p><span className="visually-hidden">{said} </span>{result.text}</p>}
       </div>
+      {busy && progress?.job && (
+        <p className="access__note" id={`${ids}-cancel`} data-testid={progress.waiting ? 'accessible-waiting' : 'accessible-begun'}>
+          {progress.waiting ? 'Cancel gives up your place in line.' : 'It has begun, so the server finishes it even if you cancel.'}
+        </p>
+      )}
       {error && <p className="field__error" role="alert" data-testid="accessible-error">{error}</p>}
       {report && job?.url && !busy && (
         <>
@@ -324,7 +353,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
       )}
       <div className="modal__row">
         {!busy && job?.url && added > 0 && <span className="access__count" aria-hidden="true" data-testid="accessible-count">{added} of {figures.length} done</span>}
-        <button type="button" className="btn" onClick={onClose} data-testid="accessible-close">{busy ? 'Cancel' : 'Close'}</button>
+        <button type="button" className="btn" onClick={onClose} aria-describedby={busy && progress?.job ? `${ids}-cancel` : undefined} data-testid="accessible-close">{busy ? 'Cancel' : 'Close'}</button>
         {!busy && (job || error) && <button type="button" className={`btn${stale || !job?.url ? ' btn--primary' : ''}`} onClick={() => void make()} disabled={writing !== null} data-testid="accessible-again">{again}</button>}
         {!busy && job?.web && <button type="button" className="btn" onClick={() => void download(job.web!)} data-testid="accessible-download-web">Download web page</button>}
         {!busy && job?.url && <button type="button" className={`btn${stale ? '' : ' btn--primary'}`} onClick={() => void download(job.url!)} data-testid="accessible-download">Download PDF</button>}

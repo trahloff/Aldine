@@ -40,6 +40,16 @@ check(pageOf(madeOf('keys')).includes('the left mill is <span class="desc">red s
   check(html.includes('The <strong>barge</strong> is slow, the <i>canoe</i>') && html.includes('<strong>3.4</strong>'), 'bold and italics of a font with a name of its own');
 }
 
+// ---- the marks 1,2 of an author have a link each, to the affiliation that begins so
+{
+  const html = pageOf(madeOf('marks-by-authblk'));
+  const [, first, second] = /Ann Oar <a href="#([^"]*)"[^>]* aria-label="Mark 1"><sup>1<\/sup><\/a><sup>,<\/sup><a href="#([^"]*)"[^>]* aria-label="Mark 2">/.exec(html) || [];
+  check(first && html.includes(`<p id="${first}"><sup>1</sup> Mill House`) && html.includes(`<p id="${second}"><sup>2</sup> School of Fields`), 'each mark of an author leads to its affiliation');
+  check(html.includes('Cleo van der Mill <span class="desc">mark 3</span>'), 'a mark without a place is told as one');
+  check(/ aria-label="mark star"><sup>\*<\/sup><\/a>/.test(html), 'a sign is shown and called by its name');
+  check(html.includes('<span role="img" aria-label="star"><sup>*</sup></span> Corresponding author'), 'and so is the one its note begins with');
+}
+
 // ---- every paper: whole, and nothing in it can run or load
 for (const paper of fs.readdirSync(papers).filter((d) => fs.existsSync(path.join(papers, d, 'main.record')))) {
   const html = pageOf(madeOf(paper));
@@ -70,6 +80,11 @@ for (const paper of fs.readdirSync(papers).filter((d) => fs.existsSync(path.join
   const kinds = (paper) => [...pageOf(madeOf(paper)).matchAll(/<mtable class="([^"]*)"/g)].map((m) => m[1]).join();
   eq(kinds('notations'), 'lines signs,lines signs', 'the signs of an eqnarray have a column of their own');
   eq(kinds('pictures-in-equations'), 'lines', 'those of an align stand with what follows them');
+}
+{
+  const html = pageOf(madeOf('levels-of-code'));
+  check(html.includes('\n 4            <span class="words">indent 2, </span>if sack.wet:'), 'a line of code whose level changes says it, behind its number and its blanks');
+  check(/code \.words\{user-select:none/.test(html), 'and the level is not copied with the code');
 }
 check(/<h2[^>]*>Part I Water/.test(pageOf(madeOf('book'))), 'the parts of a book, as high as its title in the PDF, stand below it');
 

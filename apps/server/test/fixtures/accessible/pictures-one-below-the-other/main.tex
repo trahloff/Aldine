@@ -1,0 +1,27 @@
+\documentclass{article}\usepackage{amsmath}
+\newcommand{\chain}{\put(0,10){\circle{4}}\put(2,10){\line(1,0){16}}\put(20,10){\circle{4}}\put(22,10){\line(1,0){16}}\put(40,10){\circle{4}}\put(18,16){$\tau$}}
+\begin{document}
+Way 1. The forms are in the table.
+
+\begin{table}[h]\centering
+\begin{tabular}{c}
+\begin{picture}(70,35)(0,5)\put(-70,10){$A_{2n-1}$}\put(-70,-29){$A_{2n}$}\put(-70,-68){$D_r$}\put(-70,-107){$E_6$}\chain\end{picture}\\
+\begin{picture}(70,35)(0,5)\chain\put(37,16){$n$}\end{picture}\\
+\begin{picture}(70,35)(0,5)\chain\put(37,16){$r$}\end{picture}\\
+\begin{picture}(70,35)(0,5)\chain\end{picture}
+\end{tabular}
+\caption{Four forms.}
+\end{table}
+
+\begin{figure}[h]\centering
+\begin{picture}(70,35)(0,5)\put(-70,10){First}\put(-70,-25){Second}\chain\end{picture}\\
+\begin{picture}(70,35)(0,5)\chain\end{picture}
+\caption{Two forms.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{picture}(70,35)(0,5)\put(-70,10){First}\chain\end{picture}\\
+\begin{picture}(70,35)(0,5)\put(-70,10){Second}\chain\end{picture}
+\caption{Each its own.}
+\end{figure}
+\end{document}

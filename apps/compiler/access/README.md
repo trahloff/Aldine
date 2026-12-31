@@ -282,7 +282,8 @@ unknown. Pages count from 1.
   once), `unsure` ([the second reading](#the-second-reading)
   does not agree with the tags, or could not be made; also words and pictures
   the second typeset of LuaLaTeX or XeLaTeX does not have: words between others
-  are read with these).
+  are read with these; and what is told more plainly because
+  [a rule throws](#a-rule-that-throws)).
 - `pages.equal`: pages that look like those of the original: drawn by
   Ghostscript at 100 dpi, no pixel is further than one from its place.
   A page that differs is drawn once more by itself: Ghostscript uses a letter
@@ -537,6 +538,20 @@ LuaTeX tells lines and no columns. `columns.js` finds those of formulas: where a
 line has as many typed as TeX has made of it, and their letters agree, each gets
 the column pdfTeX would tell. `raised.js` reads the raised letters that a font has
 as signs of their own (²ⁿᵈ) as they were typed.
+
+## A rule that throws
+
+costs the formula, table or drawing it was about, not the paper (`guard.js`).
+The paper is made again from its files, so that nothing of the rule's work is
+left, and the thing is put aside: a formula first from the rules that need the
+whole paper, then it is told as it is typed; a table as paragraphs; a drawing
+without its words. The report has a note of the kind `unsure` for each way, the
+log a line with the rule and its place, never with words of the document. When
+a rule throws behind all formulas, so that nobody can say at which one, or at
+more than three, all are told without the rules of the paper.
+
+Only the compiler's own process (`child.js`) calls `tagAnyway()`. `tag()`, which
+the tests and the tools call, throws.
 
 ## What the writer never does
 

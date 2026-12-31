@@ -1,0 +1,64 @@
+H1: 1 Rennen
+Sect
+  Caption: Tabelle 1: Punkte von drei Booten. Fett markiert das beste Boot, hellgrüne Zeilen markieren unsere Boote.
+  Table
+    TR
+      TH: Boot
+      TH: Montag
+      TH: Dienstag
+      TH: Freitag
+    TR
+      TH: Schwan
+      TD: 12
+      TD: 15
+      TD: 17
+    TR
+      TH: Gans
+        Span alt=alles hellgrün: Gans
+      TD: 21
+      TD: 24
+      TD: 26
+    TR
+      TH: Krähe
+        Span alt=alles hellgrün, alles fett: Krähe
+      TD: 31
+      TD: 33
+      TD: 38
+Sect
+  Caption: Tabelle 2: Stunden von zwei Mühlen. Verlorene Stunden stehen in roter Schrift, graue Zellen zeigen Feiertage.
+  Table
+    TR
+      TH: Mühle
+      TH: Mai
+      TH: Juni
+      TH: Juli
+    TR
+      TH: Oben
+      TD: 41
+      TD: 43
+        Span alt=rot 43
+      TD: 47
+        Span alt=grau 47
+    TR
+      TH: Unten
+      TD: 52
+        Span alt=grau 52
+      TD: 54
+      TD: 58
+        Span alt=rot 58
+Sect
+  Caption: Tabelle 3: Hafer von zwei Mühlen. Die Zeile der neuen Mühle ist blau hinterlegt, die Stadt liegt am Roten Meer
+  Table
+    TR
+      TH: Mühle
+      TH: Mai
+      TH: Juni
+    TR
+      TH: Alt
+      TD: 61
+      TD: 63
+    TR
+      TH: Neu
+        Span alt=alles blau: Neu
+      TD: 72
+      TD: 74

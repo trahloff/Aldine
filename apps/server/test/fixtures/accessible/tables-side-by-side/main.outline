@@ -6,6 +6,7 @@ Sect
       TD: I loved the pretty dots until I looked again
   Caption: Figure 1: Two headlines.
 Sect
+  Caption: Table 1: The questions of three levels.
   Table
     TR
       TH: L1: Seeing
@@ -23,8 +24,8 @@ Sect
       TD: Fine letters
       TD: 
       TD: Path
-  Caption: Table 1: The questions of three levels.
 Sect
+  Caption: Table 2: A table with names.
   Table
     TR
       TH: Model
@@ -38,15 +39,15 @@ Sect
       TH: Large mill
       TD: 5
       TD: 6
-  Caption: Table 2: A table with names.
 Sect
+  Caption: Table 3: One row with a name.
   Table
     TR
       TH: Accuracy of all
       TD: 3.1
       TD: 4.2
-  Caption: Table 3: One row with a name.
 Sect
+  Caption: Table 4: A name in two lines.
   Table
     TR
       TH: Mill
@@ -78,4 +79,3 @@ Sect
     TR
       TH: dry
       TD: 10
-  Caption: Table 4: A name in two lines.

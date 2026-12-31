@@ -1,0 +1,45 @@
+H1: 1 Races
+Sect
+  Caption: Table 1: Points of three boats. Bold marks the best boat, light green rows mark the boats of our town.
+  Table
+    TR
+      TH: Boat
+      TH: Monday
+      TH: Tuesday
+      TH: Friday
+    TR
+      TH: Swan
+      TD: 12
+      TD: 15
+      TD: 17
+    TR
+      TH: Gull
+        Span alt=all light green, all numbers bold: Gull
+      TD: 21
+      TD: 24
+      TD: 26
+    TR
+      TH: Crow
+        Span alt=all light green, all bold: Crow
+      TD: 31
+      TD: 33
+      TD: 38
+Sect
+  Caption: Table 2: Hours of two boats. Bold marks the best boat, gray rows mark the boats of our town.
+  Table
+    TR
+      TH: May
+      TH: June
+      TH: July
+      TH: August
+    TR
+      TD: 11
+      TD: 13
+      TD: 14
+      TD: 16
+    TR
+      TD: 41
+        Span alt=all grey, all bold: 41
+      TD: 43
+      TD: 47
+      TD: 49

@@ -5,7 +5,7 @@ P: The wheel turns for ever, lim −→ n>0 lim− ← k (1) Γ(M) = HomA(A/mn, 
   Formula alt=capital gamma open paren capital M close paren equals the direct limit over n is greater than 0 of Hom sub capital A open paren capital A over m superscript n comma capital M close paren comma, capital M equals the inverse limit over k of capital M sub k. equation (1)
   Formula alt=the direct limit over n is greater than 0 of capital M sub n
   Formula alt=the inverse limit over k of capital M sub k
-  Formula alt=capital R capital M equals the hocolim over alpha in capital lambda of capital R sub alpha capital J.
+  Formula alt=capital R capital M equals the hocolim over alpha in capital lambda of capital R sub alpha end sub capital J.
 H2: 2 Blocks
 P: The mill is (︁)︁(︁)︁ H = B C⊤ B C⊤⊤ , which is no BC⊤, nor (BC⊤), but B C⊤ (︁)︁ . We have a = b (n even) and f
   Formula alt=capital H equals open paren script capital B, script capital C transpose close paren open paren script capital B, script capital C transpose close paren transpose

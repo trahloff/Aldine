@@ -1,0 +1,108 @@
+H1: Levels of proofs and queries
+P: Anna Miller
+P: May 2030
+P: A proof for a machine:
+P: Lemma sacks_full : forall n, full n -> heavy n.
+  Code: Lemma sacks_full : forall n, full n -> heavy n.
+P: Proof.
+  Code: Proof.
+P: intros n H.
+  Code indent=2: intros n H.
+    Span alt=indent 1, intros
+P: induction n as [| m IH].
+  Code indent=2: induction n as [| m IH].
+P: - simpl in H and try to discriminate H.
+  Code indent=2: - simpl in H and try to discriminate H.
+P: - destruct H as [low high].
+  Code indent=2: - destruct H as [low high].
+P: + apply IH with the rest of them
+  Code indent=4: + apply IH with the rest of them
+    Span alt=indent 2, +
+P: and the ones before
+  Code indent=8: and the ones before
+    Span alt=indent 3, and
+P: by rewrite.
+  Code indent=8: by rewrite.
+P: exact low.
+  Code indent=6: exact low.
+P: + unfold heavy in the goal below
+  Code indent=4: + unfold heavy in the goal below
+    Span alt=indent 2, +
+P: when needed.
+  Code indent=8: when needed.
+    Span alt=indent 3, when
+P: reflexivity.
+  Code indent=6: reflexivity.
+P: Qed.
+  Code: Qed.
+    Span alt=indent 0, Qed.
+P: Another:
+P: -- the weight of all sacks
+  Code: -- the weight of all sacks
+P: -- none is left out
+  Code: -- none is left out
+P: def weight : List Nat -> Nat
+  Code: def weight : List Nat -> Nat
+P: | nil => 0
+  Code indent=2: | nil => 0
+    Span alt=indent 1, |
+P: | cons a rest => a + weight rest
+  Code indent=2: | cons a rest => a + weight rest
+P: -- it grows
+  Code: -- it grows
+    Span alt=indent 0, --
+P: theorem grows (a : Nat) (rest : List Nat) :
+  Code: theorem grows (a : Nat) (rest : List Nat) :
+P: weight rest <= weight (cons a rest) := by
+  Code indent=4: weight rest <= weight (cons a rest) := by
+    Span alt=indent 1, weight
+P: induction rest with
+  Code indent=2: induction rest with
+P: | nil => simp
+  Code indent=2: | nil => simp
+P: | cons b more ih =>
+  Code indent=2: | cons b more ih =>
+P: have h := ih
+  Code indent=4: have h := ih
+    Span alt=indent 2, have
+P: cases more with
+  Code indent=4: cases more with
+P: | nil =>
+  Code indent=4: | nil =>
+P: simp at h and the goal
+  Code indent=6: simp at h and the goal
+    Span alt=indent 3, simp
+P: omega
+  Code indent=8: omega
+    Span alt=indent 4, omega
+P: | cons c last =>
+  Code indent=4: | cons c last =>
+    Span alt=indent 2, |
+P: exact h
+  Code indent=6: exact h
+    Span alt=indent 3, exact
+P: A query:
+P: SELECT mill.name, sum(sack.weight)
+  Code: SELECT mill.name, sum(sack.weight)
+P: FROM mill
+  Code: FROM mill
+P: LEFT JOIN sack AS s of each mill
+  Code indent=2: LEFT JOIN sack AS s of each mill
+    Span alt=indent 1, LEFT
+P: ON sack.mill = mill.name
+  Code indent=4: ON sack.mill = mill.name
+    Span alt=indent 2, ON
+P: AND sack.day > 3
+  Code indent=6: AND sack.day > 3
+    Span alt=indent 3, AND
+P: JOIN cart
+  Code indent=2: JOIN cart
+    Span alt=indent 1, JOIN
+P: ON cart.sack = sack.id
+  Code indent=4: ON cart.sack = sack.id
+    Span alt=indent 2, ON
+P: WHERE mill.open
+  Code: WHERE mill.open
+    Span alt=indent 0, WHERE
+P: GROUP BY mill.name
+  Code: GROUP BY mill.name

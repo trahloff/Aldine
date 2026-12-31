@@ -1,6 +1,6 @@
 H1: 1 Mills
 P: The bits are vi = ui ⊕ g1ui−1 ⊕ · · · ⊕ gm−1ui−m+1 ⊕ ui−m and x ⊕ · · · ⊕ y, the vector spaces V1 ⊕ · · · ⊕ Vn
-  Formula alt=v sub i equals u sub i circled plus g sub 1 u sub i minus 1 end sub circled plus dot dot dot circled plus g sub m minus 1 end sub u sub i minus m plus 1 end sub circled plus u sub i minus m end sub
+  Formula alt=v sub i equals u sub i circled plus g sub 1 end sub u sub i minus 1 end sub circled plus dot dot dot circled plus g sub m minus 1 end sub u sub i minus m plus 1 end sub circled plus u sub i minus m end sub
   Formula alt=x circled plus dot dot dot circled plus y
   Formula alt=capital V sub 1 circled plus dot dot dot circled plus capital V sub n
   Formula alt=the circled plus over i of capital V sub i

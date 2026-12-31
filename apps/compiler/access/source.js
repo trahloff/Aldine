@@ -4,6 +4,7 @@ const path = require('path');
 const { placeOf, readAs, unescape, utf8 } = require('./record.js');
 const { typedFormula } = require('./typedmath.js');
 const { namesIn } = require('./names.js');
+const { gathers } = require('./guard.js');
 
 /** Files TeX or a class author wrote, where nobody looks for a paper's own title or captions. */
 const GENERATED = /\.(aux|toc|bbl|out|cls|sty|lof|lot)$/;
@@ -108,6 +109,8 @@ function lineCounter(text) {
   return (to) => { for (let i = text.indexOf('\n', at); i >= 0 && i < to; i = text.indexOf('\n', at)) { line++; at = i + 1; } return line; };
 }
 
+/** An \xygraph longer than this is none that ends. */
+const LONGEST_XY = 20000;
 const withoutComment = (line) => line.replace(/(^|[^\\])%.*/, '$1');
 
 /**
@@ -169,7 +172,13 @@ function isLikeAWord(word) {
 const NAMES_OF_THINGS = /^(src|dst|tgt|ref|img|obs|env|est|avg|pos|neg|enc|dec|emb|cls|seg|val|idx|len|num|tok|ctx)$/;
 const SHORT_NAMES = /^(old|new|off|out|cut|src|dst|tgt|ref|img|obs|env|est|avg|pos|neg|gen|enc|dec|emb|rec|reg|cls|seg|det|adv|cur|pre|acc|val)$/;
 /** The usual short names an index spells even when the paper's prose never writes them out: max, opt, eff and their like. in/out count only inside \text or \mathrm. */
-const INDEX_WORDS = /^(max|min|opt|ref|eff|tot|avg|loc|obs|pred|init|train|test|src|tgt|net|app|ext|crit|total|norm|mean|exp|err|const)$/;
+const INDEX_WORDS = /^(max|min|opt|ref|eff|tot|avg|loc|obs|pred|init|train|test|src|tgt|net|app|ext|crit|total|norm|mean|exp|err|const|best|new|old|next|prev|last|start|stop|end|true|low|high|full|pot|rad|rot|vib|mag|grav)$/;
+
+/** What \def makes of single bytes, \def<8E>{\'e}, in a text from before UTF-8 that names no encoding: Map from the byte's character to its letter. */
+const MARKS = { "'": '\u0301', '`': '\u0300', '^': '\u0302', '"': '\u0308', '~': '\u0303', c: '\u0327', '=': '\u0304', '.': '\u0307', v: '\u030c', u: '\u0306', H: '\u030b', r: '\u030a', k: '\u0328' };
+const WHOLE = { oe: 'œ', OE: 'Œ', ae: 'æ', AE: 'Æ', ss: 'ß', o: 'ø', O: 'Ø', l: 'ł', L: 'Ł', aa: 'å', AA: 'Å' };
+const lettersOfBytes = (typed) => new Map([...typed.matchAll(/\\def\s*([\x80-\xff])\s*\{\s*\\(?:(['`^"~=.]|[cvuHrk](?![A-Za-z]))\s*\{?\s*(\\?[A-Za-z])\s*\}?|(oe|OE|ae|AE|ss|aa|AA|[oOlL])(?![A-Za-z])\s*)\s*(?:\{\})?\}/g)]
+  .map(([, byte, mark, letter, whole]) => [byte, whole ? WHOLE[whole] : (letter.replace('\\', '') + MARKS[mark]).normalize('NFC')]));
 
 class Source {
   /** `dir`: the project; `rootFile`: the main file in it; `files`: the record's, whose paths count from `runIn`, the folder TeX ran in. */
@@ -182,7 +191,7 @@ class Source {
     this.texts = [];
     const typed = this.root > 0 ? this.lines(this.root).map(withoutComment).join('\n') : '';
     const [, options, chosen] = /\\(?:usepackage|RequirePackage)\s*\[([^\]]*)\]\s*\{inputen[cx]\}|\\inputencoding\s*\{([\w-]+)\}/.exec(typed) || [];
-    readAs((options || chosen || '').split(',').at(-1).trim());
+    readAs((options || chosen || '').split(',').at(-1).trim(), lettersOfBytes(typed));
   }
 
   /** The names of the environments for code that the document defines for itself: Set. */
@@ -326,12 +335,24 @@ class Source {
     return new Set(isEnough && found.length > 3 * (parts.match(/(?<![\d.])\d+\.\d/g) || []).length ? found.map((m) => m[0]) : []);
   }
 
-  /** Whether the paper types a comma for the decimal point: 0{,}084 or 2{,}5, and hardly ever 0.5 or 1{,}250{,}000. */
+  /**
+   * Whether the comma of a number is said: the paper types it for the decimal
+   * point, 0{,}084 or 2{,}5, and hardly ever 0.5 or 1{,}250{,}000. Of 6{,}711
+   * in a paper that shows neither nobody knows, and the comma is right for both.
+   */
   hasDecimalComma() {
-    const parts = [...this.partsInFormulas(false)].join('\n');
+    const parts = [...this.partsInFormulas(false)].join('\n').replace(/(?<=\d),\s*\\!\s*(?=\d)/g, '{,}');
     const count = (is) => (parts.match(is) || []).length;
     const commas = count(/(?<![\d,.}])(?:0\{,\}\d|\d+\{,\}\d{1,2}(?!\d|\{,\}))/g);
-    return commas > 0 && 10 * count(/(?<![\d.])0\.\d|\d\{,\}\d{3}\{,\}\d{3}/g) <= commas;
+    if (commas > 0 && 10 * count(/(?<![\d.])0\.\d|\d\{,\}\d{3}\{,\}\d{3}/g) <= commas) return true;
+    const thousands = count(/\d\{?,\}?\d{3}\{?,\}?\d{3}(?!\d)|\d\{?,\}?000(?!\d)/g);
+    return !thousands && (commas > 0 || this.printsPointsAsCommas() || !count(/(?<![\d.])(?:0\.\d|\d+\.(?:\d{1,2}|\d{4,})(?![\d.]))/g));
+  }
+
+  /** Whether the points of numbers in formulas are printed as commas, as babel does in Spanish but for Mexico and where it is told not to. */
+  printsPointsAsCommas() {
+    const text = this.own().map((file) => this.lines(file).map(withoutComment).join('\n')).join('\n');
+    return /\\(?:usepackage|documentclass|RequirePackage)\s*\[[^\]]*\bspanish\b/.test(text) && !/\bmexico\b|\bes-(?:nodecimaldot|minimal)\b|\\decimalpoint\b|\\spanishdecimal\s*\{\s*\./.test(text);
   }
 
   /** The runs of letters typed in any formula or definition of the paper: all that is known of a formula in an argument, whose place TeX gives as the argument's end. */
@@ -394,8 +415,12 @@ class Source {
     const parts = [...this.partsInFormulas()].join('\n');
     // a name set upright, split where a comma, hyphen or slash joins two: \mathrm{mode,NoTT} is "mode" then "NoTT", \text{in,out} is "in" then "out"
     for (const [, body] of parts.matchAll(/\\(?:text|textrm|textnormal|mathrm|mathit|mathsf|mbox|operatorname)\*?\s*\{\s*([^{}]*?)\s*\}/g)) for (const piece of body.split(/[,\u2010-\u2015/-]/)) { const w = piece.trim(); if (/^[A-Za-z]{3,}$/.test(w) || /^(in|out)$/.test(w)) this.indices.add(w); }
+    // \underbrace{…}_{inner-part}: nobody takes one product of three letters from another below a sign
+    for (const [, body] of parts.matchAll(/[_^]\s*\{\s*([A-Za-z]{3,}(?:\s*-{1,2}\s*[A-Za-z]{3,})+)\s*\}/g)) for (const w of body.split(/[\s-]+/)) if (/[aeiouy]/i.test(w)) this.indices.add(w);
     // a threshold, K_{th} beside K_{\rm th}; above a letter it is an ordinal
     if (/_\s*\{?\s*(?:\\rm\s+|\\(?:text|textrm|mathrm)\s*\{\s*)th\s*\}/.test(parts)) this.indices.add('th');
+    // Q_{th} beside Q_{seen}, of what theory says, a threshold or heat; no h at the time t
+    if (!['t', 'h'].every((c) => new RegExp(`(?:\\$|\\\\\\()\\s*${c}\\s*(?:\\$|\\\\\\)|[=,<])`).test(parts)) && [...this.words().keys()].some((w) => /^(?:theor|thresh|therm)/.test(w)) && /(?<![A-Za-z\\])([A-Za-z])\s*_\s*\{\s*(?:\\(?:rm|text|mathrm)\s*\{?\s*)?[a-z]{3,}[\s}]*\}[^]*(?<![A-Za-z\\])\1\s*_\s*\{\s*th\s*\}|(?<![A-Za-z\\])([A-Za-z])\s*_\s*\{\s*th\s*\}[^]*(?<![A-Za-z\\])\2\s*_\s*\{\s*(?:\\(?:rm|text|mathrm)\s*\{?\s*)?[a-z]{3,}[\s}]*\}/.test(parts)) this.indices.add('th');
     // an index that spells a word of the paper, the start of one, or a usual short name: S_{opt}, b_{mode}, c_{loc}, even when o, p, t count other things in the same paper
     const typed = new Set([...parts.matchAll(/[_^]\s*\{\s*([A-Za-z]{3,})\s*\}/g)].map((m) => m[1]));
     // Ω_{ide} beside Ω_{idk} and Ω_{kde} is not the start of "identity": all but one of the same letters stand in another index, which is none itself as the int of E_{int} beside E_{kin}; the k and i of e^{ikx} are factors
@@ -458,6 +483,11 @@ class Source {
     return (this.digitsBehind ??= new Set(this.own().flatMap((file) => [...this.lines(file).map(withoutComment).join('\n').matchAll(/(\p{L}+)\$\s*(?:\{\s*\})?\^\s*\{?\s*([2-9])\s*\}?\s*\$/gu)].map((m) => `${m[1]}^${m[2]}`))));
   }
 
+  /** F1, mAP50 and P@5 typed as one: \\mathrm{F1} is a name, \\mathrm{F}1 may be a product, and \\mathrm{km2} or \\mathrm{ln2} is none. */
+  namesEndingInDigits() {
+    return (this.numbered ??= new Set(this.own().flatMap((file) => [...this.lines(file).map(withoutComment).join('\n').matchAll(/(?:\\(?:mathrm|operatorname\*?|DeclareMathOperator\*?\s*\{?\s*\\[A-Za-z]+\s*\}?)\s*\{|\{\s*\\rm\s)\s*(([A-Za-z]+)@?\d[A-Za-z\d]*)\s*\}/g)].filter(([, , letters]) => /[A-Z]/.test(letters) || (letters.length > 3 && !/^(?:sinh|cosh|tanh|coth|arcsin|arccos|arctan)$/.test(letters))).map((m) => m[1]))));
+  }
+
   /** Two capitals with an index, DR_, wherever the paper types them in a formula. */
   namesWithIndex() {
     return (this.namesIndexed ??= [...new Set([...this.partsInFormulas()].join('\n').match(/(?<![A-Za-z\\])[A-Z]{2}\s*[_^]/g) || [])]);
@@ -477,7 +507,9 @@ class Source {
     if (this.namesGiven().has(word)) return true;
     if (/^[A-Z]{2}$/.test(word)) return !/^[IVX]+$/.test(word) && isUpright();
     if (word.length < 3 || ([...word].every((c, i) => !i || c.charCodeAt() === word.charCodeAt(i - 1) + 1) && !isUpright())) return false;
-    if (/^(arg(max|min)|tfidf)$/.test(word) || this.argumentsOfNames().has(word) || isLikeAWord(word) || this.namesOfFunctions().has(word) || (this.indices ?? this.wordsInIndices()).has(word)) return true;
+    // tDu(x, y) is t times Du(x, y)
+    const isOneLetterMore = (w) => /^[a-z]D[a-z]$/.test(w) && !this.wordsAsTyped().has(w);
+    if (/^(arg(max|min)|tfidf)$/.test(word) || this.argumentsOfNames().has(word) || isLikeAWord(word) || (this.namesOfFunctions().has(word) && !isOneLetterMore(word)) || (this.indices ?? this.wordsInIndices()).has(word)) return true;
     const words = this.words();
     if (word === 'sum' && words.has(word)) return true;
     // 2iGM beside the IGM of the text is a product
@@ -496,6 +528,11 @@ class Source {
 
   /** Letters typed as a product that are one name, by what shows it: see names.js. */
   namesGiven() { return (this.given ??= namesIn(this)).names; }
+
+  /** Whether letters in bold are one name, \\mathbf{Tb}. */
+  isBoldName(name) { return this.namesGiven().size >= 0 && !!this.given?.bold?.has(name); }
+  /** Whether capitals in script are one name, \\mathcal{BT}_n. */
+  isScriptName(name) { return this.namesGiven().size >= 0 && !!this.given?.script?.has(name); }
 
   /** Where such a name is one: false for everywhere, 'index' for
    * an index alone, 'words' also with an index or an argument of its own: \phi_{GR} is one, and |GR| is G times R. */
@@ -646,6 +683,47 @@ class Source {
   before(event, n) {
     const line = this.lines(event.file)[event.line];
     return line ? line.slice(Math.max(0, event.column - n), event.column) : '';
+  }
+
+  /** The names of \DeclareMathOperator and what each is set as. */
+  operators() {
+    return (this.operatorsHere ??= new Map(this.own().flatMap((file) => {
+      const text = this.lines(file).map(withoutComment).join('\n');
+      return [...text.matchAll(/\\DeclareMathOperator\*?\s*\{?\s*\\([A-Za-z]+)\s*\}?\s*(?=\{)/g)].map((m) => [m[1], argumentsFrom(text, m.index + m[0].length, 1).braces[0] || '']);
+    })));
+  }
+
+  /** From where to where the \xy … \endxy or \xygraph is typed that a place stands in: [from, to], or null. */
+  xyAround(file, place) {
+    this.xys ??= new Map();
+    if (!this.xys.has(file)) {
+      const lines = this.lines(file).map(withoutComment);
+      const text = lines.join('\n');
+      const starts = [];
+      let sum = 0;
+      for (const l of lines) { starts.push(sum); sum += l.length + 1; }
+      const placeAt = (i) => { const n = starts.findLastIndex((x) => x <= i); return placeOf(n, i - starts[n]); };
+      const found = [];
+      const begin = /\\xy(?![A-Za-z])|\\begin\s*\{xy\}|\\xygraph(?![A-Za-z])/g;
+      for (let m = begin.exec(text); m; m = begin.exec(text)) {
+        let end = -1;
+        if (m[0] === '\\xygraph') {
+          const open = text.indexOf('{', begin.lastIndex);
+          for (let k = open, depth = 0; open >= 0 && k < text.length && k < open + LONGEST_XY; k++) {
+            if (text[k] === '\\') k++; else if (text[k] === '{') depth++; else if (text[k] === '}' && !--depth) { end = k + 1; break; }
+          }
+        } else {
+          const close = m[0] === '\\xy' ? '\\endxy' : '\\end{xy}';
+          const k = text.indexOf(close, begin.lastIndex);
+          if (k >= 0) end = k + close.length;
+        }
+        if (end < 0) continue;
+        found.push([placeAt(m.index), placeAt(end)]);
+        begin.lastIndex = end;
+      }
+      this.xys.set(file, found);
+    }
+    return this.xys.get(file).find(([from, to]) => from < place && place <= to) || null;
   }
 
   /** The argument that ends at an event, which is all that TeX tells of the place of what stands in it; '' at any other place. */
@@ -1169,7 +1247,7 @@ class Source {
   /** Whether the drawing made at an event's place lies over what is there already, as an arrow between two boxes: by its options, or by those in the author's command; `called`: that one, where the place is not known. */
   drawsOver(event, called = '') {
     if (!this.pathOf(event.file)) return false;
-    const [, name] = /\\([A-Za-z@]+)\*?(?:\s*(?:\[[^\]]*\]|\{[^{}]*\}?))*\s*$/.exec(this.before(event, 300)) || [, !event.column && called];
+    const [, name] = /\\([A-Za-z@]+)\*?(?:\s*(?:\[[^\]]*\]|\{[^{}]*(?:\}|(?=\{)|$)))*\s*$/.exec(this.before(event, 300)) || [, !event.column && called];
     if (name === 'begin') return /(^|,)\s*overlay\s*(,|$)/.test(this.optionsOf(event).join(','));
     const isOver = (body, depth) => /\\begin\s*\{tikzpicture\}\s*\[[^\]]*\boverlay\b/.test(body) || (depth < 3 && [...body.matchAll(/\\([A-Za-z@]+)/g)].some(([, x]) => { const inner = this.bodyOf(x); return !!inner && inner !== body && isOver(inner, depth + 1); }));
     return !!name && isOver(this.bodyOf(name), 0);
@@ -1178,11 +1256,14 @@ class Source {
   /** What a command of the author's own stands for; '' for others. */
   bodyOf(name) { return this.definitions().get(name)?.body || ''; }
 
-  /** Whether ln typed as two letters is the logarithm: the paper has \ln too, or no l by itself. */
+  /** Whether ln typed as two letters is the logarithm: the paper has \ln too, or no l by itself, or an l times it and n only as an index. */
   typesLogarithm() {
     if (this.hasLogarithm === undefined) {
       const parts = [...this.partsInFormulas(false)].join('\n');
-      this.hasLogarithm = /\\ln(?![A-Za-z])/.test(parts) || !/(?<![A-Za-z\\])l(?![A-Za-z])/.test(parts);
+      const isAlone = (letter, before = '') => new RegExp(`${before}(?<![A-Za-z\\\\])${letter}(?![A-Za-z])`).test(parts);
+      // l·ln(2^l − 1): nobody writes the square of a length so
+      const isBesideLength = /(?<![A-Za-z\\])l\s*(?:_\s*(?:\{[^{}]*\}|\w)\s*)?(?:\*|\\cdot(?![A-Za-z])|\\times(?![A-Za-z]))\s*ln\s*(?:\\left\s*)?\(/.test(parts);
+      this.hasLogarithm = /\\ln(?![A-Za-z])/.test(parts) || !isAlone('l') || (isBesideLength && !isAlone('n', '(?<![_^]\\s*\\{?\\s*)'));
     }
     return this.hasLogarithm;
   }
@@ -1270,5 +1351,13 @@ function asTypeset(argument) {
   }
   return tex;
 }
+
+const none = () => new Set();
+const no = () => false;
+gathers(Source, {
+  codeEnvironments: none, listFiles: none, words: () => new Map(), usesAxodraw: no, namesInBold: none, decimals: none, hasDecimalComma: no, wordsInFormulas: () => [], indexed: none, hasNotedNumbers: no,
+  namesOfFunctions: none, wordsInIndices: none, counters: () => ({ counts: new Set(), pairs: new Set() }), namesWithDigit: none, namesWithIndex: () => [], argumentsOfNames: none, namesGiven: () => new Map(), wordsAsTyped: none,
+  saysBold: no, phrasesInFormulas: () => new Map(), definitions: () => new Map(), hasDescriptions: no, drawingCommands: none, noteCommands: none, typesLogarithm: no, wordsInDefinitions: () => [], titles: () => [], onlyChapter: () => [], namesEndingInDigits: none,
+});
 
 module.exports = { asTypeset, within, groupsAt, withoutAsides, Source, argumentsFrom, argumentsInText, plain, letters, lineCounter, groupTeller, withoutComment, CAPTION_WORDS };

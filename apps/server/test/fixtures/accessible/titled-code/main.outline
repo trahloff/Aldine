@@ -7,6 +7,7 @@ Sect
     Code: def count(sacks):
   P: return len(sacks)
     Code indent=4: return len(sacks)
+      Span alt=indent 1, return
   Caption: Listing 1: Function for counting srye of a mill
     Formula alt=s sub rye
 P: Another one stands under its caption.
@@ -17,4 +18,5 @@ Sect
     Code: def weigh(sack):
   P: return sack.weight
     Code indent=4: return sack.weight
+      Span alt=indent 1, return
 P: That is all.

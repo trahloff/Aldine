@@ -1,0 +1,109 @@
+H1: 1 Rain
+Sect
+  Caption: Table 1: Change of rain. Underlined where the 95% interval excludes zero.
+  Table
+    TR
+      TH: Place
+      TH: May
+      TH: June
+      TH: July
+    TR
+      TH: Hill
+      TD: −0.035
+        Span alt=underlined −0.035
+      TD: 0.012
+      TD: +0.041
+        Span alt=underlined +0.041
+    TR
+      TH: Lake
+      TD: 0.003
+      TD: −0.052
+        Span alt=underlined −0.052
+      TD: −0.008
+    TR
+      TH: Mill
+      TD: −0.035 (0.01)
+        Span alt=underlined minus 0.035 open paren 0.01 close paren
+          Formula alt=minus 0.035 open paren 0.01 close paren
+      TD: 0.012 (0.02)
+        Formula alt=0.012 open paren 0.02 close paren
+      TD: −0.052 ± 0.01
+        Span alt=underlined minus 0.052 plus or minus 0.01
+          Formula alt=minus 0.052 plus or minus 0.01
+Sect
+  Caption: Table 2: Sacks. Best and second-best results are shown in bold and underlined.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+      TH: July
+    TR
+      TH: Upper
+      TD: 37.75 ±0.22
+        Span alt=underlined 37.75
+        Formula alt=plus or minus
+      TD: 41.10
+        Span alt=bold 41.10
+      TD: 30.12 ±0.31
+        Formula alt=plus or minus
+    TR
+      TH: Lower
+      TD: 39.75 ±0.42
+        Span alt=bold 39.75
+        Formula alt=plus or minus
+      TD: 40.67
+        Span alt=underlined 40.67
+      TD: 31.15 ±0.12
+        Span alt=underlined 31.15
+        Formula alt=plus or minus
+    TR
+      TH: Old
+      TD: 33.75 ±0.52
+        Formula alt=plus or minus
+      TD: 38.00
+      TD: 35.15 ±0.12
+        Span alt=bold 35.15
+        Formula alt=plus or minus
+Sect
+  Caption: Table 3: Carts. Italics mean that only some of the runs could be scored.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+      TH: July
+    TR
+      TH: Upper
+      TD: 37.7
+        Span alt=italic 37.7
+      TD: 41.1
+      TD: 30.1
+    TR
+      TH: Lower
+      TD: 39.7
+      TD: 40.6
+        Span alt=italic 40.6
+      TD: 31.1
+        Span alt=italic 31.1
+Sect
+  Caption: Table 4: Results of five runs under noise. Italic or –: only some or zero runs could be scored. Orange cells a
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+      TH: July
+    TR
+      TH: Upper
+      TD: 0
+        Span alt=italic 0
+      TD: 3
+      TD: –
+    TR
+      TH: Lower
+      TD: 4
+      TD: 2
+        Span alt=italic orange 2
+      TD: 5
+        Span alt=orange 5

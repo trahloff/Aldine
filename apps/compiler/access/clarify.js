@@ -204,6 +204,13 @@ function clarify(tree) {
   const known = factsOf(tree);
   const visit = (x, isAbove) => {
     if (x.type === 'mtable' && !x.lines && areLines(x.rows)) x.lines = true;
+    // \pi_{_F}: an index set lower is the index
+    if (/^msub(sup)?$/.test(x.type)) {
+      const key = x.type === 'msub' ? 'script' : 'low';
+      const alone = (y) => (y?.type === 'mrow' && y.kids.length === 1 ? y.kids[0] : y);
+      let inner = alone(x[key]);
+      while (inner?.type === 'msub' && isNothing(inner.base)) { x[key] = alone(inner.script); inner = alone(x[key]); }
+    }
     const high = highOf(x);
     if (x.turned) x.said = turnedWord(x);
     // \rlap{$\sqcap$}\sqcup: an open square, the one over the other
@@ -212,6 +219,9 @@ function clarify(tree) {
     // ≡_T is one of several relations
     if (/^msub(sup)?$/.test(x.type) && isSign(x.base, '≡≢') && !x.base.said) x.base.said = x.base.text === '≢' ? 'is not equivalent to' : 'is equivalent to';
     if (high && !high.upper && !high.said && !isNothing(x.base) && isIndexAbove(x, known)) high.upper = true;
+    // K_{N_τ + b}: the end behind the b would be heard as that of the N
+    const low = x.type === 'msub' ? x.script : x.type === 'msubsup' ? x.low : null;
+    (low?.kids || []).filter((k) => k.type !== 'mspace').forEach((k, i, row) => { if (k.type === 'msub' && !k.said && isSign(row[i + 1], '+−±') && row[i + 2]) k.isInIndex = true; });
     const inDerivative = isAbove || isOverPartial(x);
     readPartial(x, inDerivative);
     (x.kids || []).forEach((k, i) => {
@@ -222,6 +232,8 @@ function clarify(tree) {
       readBracket(x.kids, i, known);
       readNorm(x.kids, k);
       readName(k, x.kids[i + 1]);
+      // μ ⌞ A, a measure restricted to a set: with nothing that closes it, and no brace of corners
+      if (isSign(k, '⌞') && !k.said && i && x.kids[i + 1] && !x.kids.slice(i).some((y) => isSign(y, '⌟'))) k.said = 'restricted to';
     });
     // ∫_{max_t}^∞, 1/max_t^{2s} and max_t ≔ max(t, 1): there is nothing to take the maximum of, it is a quantity called so
     const lastOf = (y) => (y?.kids && y.type === 'mrow' ? lastOf(y.kids.findLast((k) => k.type !== 'mspace')) : y);

@@ -28,6 +28,19 @@ function leftmost(body) {
 /** Where TeX stood in the source when it set `p`. */
 const typedAt = (p) => (p?.file ? `${p.file} ${p.place}` : null);
 
+/** Whether a step says the rest of the one before it: that has an open bracket, which this one closes, and it begins as no step does. */
+function goesOnIn(before, body) {
+  if (before?.kids.at(-1)?.role !== 'P' || body.kids.length !== 1 || body.kids[0].role !== 'P') return false;
+  const [said, rest] = [textOf(before.kids.at(-1)), textOf(body).trim()];
+  const open = (words) => [...words].reduce((n, c) => n + (c === '(' ? 1 : c === ')' ? -1 : 0), 0);
+  return open(said) === 1 && open(rest) === -1 && /^\p{Ll}/u.test(rest);
+}
+function joinStep(before, body) {
+  const first = leftmost(body);
+  if (isText(first)) first.space = true;
+  before.kids.at(-1).kids.push(...body.kids[0].kids);
+}
+
 /** Puts LI elements into each other by their indentation, seen from their numbers, which all end at one place. */
 function nest(items) {
   const top = [];
@@ -35,6 +48,8 @@ function nest(items) {
   let open = [];
   let edge = null;
   let stream = null;
+  /** What the step before says. */
+  let before = null;
   for (const item of items) {
     const label = item.kids.find((x) => x.role === 'Lbl');
     const body = item.kids.find((x) => x.role === 'LBody');
@@ -43,12 +58,15 @@ function nest(items) {
     // "Require:" stands before the steps
     if (!first || first.x === undefined || (said && !NUMBER.test(said))) { top.push(item); open = []; continue; }
     if (said) { edge = textPieces(label).at(-1).x2; stream = first.stream; }
+    // "take corn (from the top" and, indented by hand, "or the ground of it)": one step, whose bracket is still open
+    else if (!label && goesOnIn(before, body)) { joinStep(before, body); continue; }
     // a step without a number is measured from the ones around it, on another page or in another column by itself
     else if (first.stream !== stream) { edge = edge === null ? 0 : edge; stream = first.stream; }
     // a line with nothing but a comment, which stands at the right margin
     const isRemark = /^\s*(▷|▹|⊳|►|\/\/)/.test(textOf(body)) && open.length > 0;
     // \If{…}{…} is read as a whole: what was typed at another place stands behind it
     if (isRemark && first.file) while (open.length > 1 && open.at(-1).head && typedAt(first) !== open.at(-1).head) open.pop();
+    before = body;
     const seen = first.x - (edge ?? 0);
     const at = isRemark && seen > open.at(-1).at + FAR * first.size ? open.at(-1).at : seen;
     const step = DEEPER * first.size;
@@ -108,4 +126,19 @@ function stepsOf(kids) {
   return out;
 }
 
-module.exports = { nest, stepsOf };
+/** Says of what \\COMMENT of the package algorithmic sets in braces that it is a comment: "k plus 1 {one more}" is no sum of more. `lines`: those of a file of the source. */
+function tellBraces(items, lines) {
+  for (const item of items) for (const x of item.kids.find((k) => k.role === 'LBody')?.kids || []) {
+    if (x.role !== 'P') continue;
+    const at = x.kids.findLastIndex((k) => k.pieces?.some((p) => p.text === '{'));
+    if (at < 0) continue;
+    const { pieces } = x.kids[at];
+    const from = pieces.findIndex((p) => p.text === '{');
+    const p = pieces[from];
+    if (textPieces(x).at(-1).text !== '}' || !/\\COMMENT(?![A-Za-z])/.test(lines(p.file)?.[p.line] || '')) continue;
+    x.kids.splice(at, 1, ...(from ? [leaf(pieces.slice(0, from))] : []), element('Span', [leaf([p])], { alt: 'comment:', language: 'en-US', isShown: true }), ...(from + 1 < pieces.length ? [leaf(pieces.slice(from + 1))] : []));
+  }
+  return items;
+}
+
+module.exports = { nest, stepsOf, tellBraces };

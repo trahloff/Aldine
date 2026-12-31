@@ -7,7 +7,7 @@ P: A partition of a number is a sum of parts. We sum over the integer partitions
   Formula alt=capital X sub m equals the sum over pi is a partition of m of capital C open paren pi close paren capital K sub pi comma, capital Y sub m equals the sum over pi is a partition of m comma vertical bar pi vertical bar equals r of 1.
   Formula alt=capital Z equals the sum from j equals 1 to r of open paren minus 1 close paren to the power r minus j end power quantity r choose j end quantity j superscript m comma, rho quantity x choose alpha end quantity equals x comma, quantity x sub 1 choose sigma sub 1 end quantity circled times dot dot dot circled times quantity x sub k choose sigma sub k end quantity.
   Formula alt=n choose k
-  Formula alt=2 quantity n choose k end quantity equals n choose k plus 1
+  Formula alt=2 quantity n choose k end quantity equals quantity n choose k end quantity plus 1
 H2: 2 Indices
 P: Let βi = (βi0, βi1, . . . , βid)T and δnm,i and K̂(m,m+1) αm,1.
   Formula alt=beta sub i equals open paren beta sub i 0 end sub comma beta sub i 1 end sub comma dot dot dot comma beta sub i d end sub close paren superscript capital T
@@ -49,7 +49,7 @@ P: We write x = (t, ) and ti, = f(x) and , H = g(x). Here indicates what is left
   Formula alt=blank comma capital H equals g open paren x close paren
   Span lang=en-US alt=blank
   Span lang=en-US alt=blank
-  Formula alt=iota sub minus end sub sigma colon capital T capital M to wedge superscript r capital T star capital M
+  Formula alt=iota sub minus end sub sigma colon capital T capital M to wedge superscript r end superscript capital T star capital M
   Formula alt=open bracket dash comma dash close bracket
   Formula alt=open brace iota comma iota sub minus end sub sigma close brace
   Formula alt=script capital L plus iota sub minus end sub sigma
@@ -61,8 +61,8 @@ P: Forms with the wedge product ∧ and the differential d: P(x1 ∧ · · · �
   Formula alt=capital P open paren x sub 1 wedge dot dot dot wedge x sub j plus k end sub close paren equals x sub sigma open paren 1 close paren end sub wedge dot dot dot wedge x sub sigma open paren j plus k close paren end sub
 H2: 8 Atoms
 P: The states f3Σ+ u4pσ and X1Σ+ g, the isotopes 3Li6, 3Li7 and 9F19, and Bjdk + 1 2.
-  Formula alt=f superscript 3 capital sigma sub u superscript plus end superscript 4 p sigma
-  Formula alt=capital X superscript 1 capital sigma sub g superscript plus
+  Formula alt=f superscript 3 end superscript capital sigma sub u superscript plus end superscript 4 p sigma
+  Formula alt=capital X superscript 1 end superscript capital sigma sub g superscript plus
   Formula alt=presubscript 3 Li superscript 6
   Formula alt=presubscript 3 Li superscript 7
   Formula alt=presubscript 9 capital F superscript 19

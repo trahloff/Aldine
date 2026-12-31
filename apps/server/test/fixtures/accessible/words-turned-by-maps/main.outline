@@ -1,0 +1,56 @@
+H1: 1 Turned words
+P: Let wRU be the turned word of w. Here U ◦ R = R ◦ U = RU. The map fn goes with it: wRU ≤ fn(w)RU. So 231RU = 3
+  Formula alt=w superscript capital R capital U end superscript
+  Formula alt=w
+  Formula alt=capital U circle sign capital R equals capital R circle sign capital U equals capital R capital U
+  Formula alt=f sub n
+  Formula alt=w superscript capital R capital U end superscript is less than or equal to f sub n open paren w close paren superscript capital R capital U end superscript
+  Formula alt=231 superscript capital R capital U end superscript equals 312
+  Formula alt=capital A sub k open paren sigma comma tau close paren superscript capital R capital U end superscript equals capital A sub k open paren tau superscript capital R capital U end superscript comma sigma superscript capital R capital U end superscript close paren
+  Formula alt=open bracket f sub n open paren open paren w superscript capital R capital U end superscript close paren superscript capital R capital U end superscript close paren close bracket superscript capital R capital U end superscript
+  Formula alt=open bracket capital B sub k open paren open paren capital I open paren beta close paren close paren superscript capital R capital U end superscript comma alpha superscript capital R capital U end superscript close paren close bracket superscript capital R capital U end superscript equals x.
+H1: 2 Powers with a line of their own
+P: Here ωn = 1, gk = e, xn = yn, xk = ∏︁k i=1 x, qn = en log q, 2qn, a2 = 4, a2 + b2.
+  Formula alt=omega superscript n equals 1
+  Formula alt=g superscript k equals e
+  Formula alt=x superscript n equals y superscript n
+  Formula alt=x superscript k equals the product from i equals 1 to k of x
+  Formula alt=q superscript n equals e to the power n log q end power
+  Formula alt=2 q superscript n
+  Formula alt=a squared equals 4
+  Formula alt=a squared plus b squared
+H1: 3 Sums over
+P: ∑︁n i=1 xi, ∑︁n i=1 xiyi, ∑︁K k=1 αk, ∑︁ j βjxj, ∑︁S s=1 psu(cs), ∑︁M m=1 wmhm, ∏︁ i pi, ∑︁T t=1 ℓt(xt), ∑︁ n 
+  Formula alt=the sum from i equals 1 to n of x superscript i
+  Formula alt=the sum from i equals 1 to n of x superscript i end superscript y superscript i
+  Formula alt=the sum from k equals 1 to capital K of alpha superscript k
+  Formula alt=the sum over j of beta superscript j end superscript x sub j
+  Formula alt=the sum from s equals 1 to capital S of p superscript s end superscript u open paren c to the s close paren
+  Formula alt=the sum from m equals 1 to capital M of w superscript m end superscript h superscript m
+  Formula alt=the product over i of p superscript i
+  Formula alt=the sum from t equals 1 to capital T of script l superscript t open paren x superscript t close paren
+  Formula alt=the sum over n of z superscript n
+  Formula alt=the sum from l equals 1 to capital L of lambda superscript l end superscript script capital L superscript l
+  Formula alt=the sum from c equals 1 to capital C of y superscript c end superscript log p superscript c
+  Formula alt=the sum over a of pi superscript a end superscript r superscript a
+H1: 4 Mass
+P: Q2 = 10 MeV2, m2 = 0.1 GeV2, 5 MeV2, MeV2, MeV−2, fm2, MeV/c2, GeV4, t = −0.2 GeV2, MeV2, eV2, [MeV2], keV cm2
+  Formula alt=capital Q squared equals 10 MeV squared
+  Formula alt=m squared equals 0.1 GeV squared
+  Formula alt=5 MeV squared
+  Formula alt=MeV squared
+  Formula alt=MeV to the minus 2
+  Formula alt=fm squared
+  Formula alt=MeV over c squared
+  Formula alt=GeV to the 4
+  Formula alt=t equals minus 0.2
+  Formula alt=superscript 2
+  Formula alt=superscript 2
+  Formula alt=superscript 2
+  Formula alt=open bracket MeV squared close bracket
+  Formula alt=keV cm squared
+  Formula alt=pb to the minus 1
+  Formula alt=eV squared
+  Formula alt=capital delta m squared over eV squared
+  Formula alt=Mpc cubed
+  Formula alt=MeV to the 1

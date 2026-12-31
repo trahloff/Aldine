@@ -1,0 +1,15 @@
+H1: Walls
+P: A gardener
+H2: 1 Walls
+P: The keepers write down the days with rain and the days without it for the whole garden, and the best guess of 
+  Formula alt=capital E open bracket capital Y given capital X equals x close bracket
+P: The count of the stones is S, that of the gates is G, and the score of the wall J = max(S, G), where smaller s
+  Formula alt=capital S
+  Formula alt=capital G
+  Formula alt=capital J equals max open paren capital S comma capital G close paren
+P: Height
+P: H = 3 where the wall is old
+  Formula alt=capital H equals 3
+P: Length
+P: L = 4.
+  Formula alt=capital L equals 4

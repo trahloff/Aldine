@@ -1,0 +1,94 @@
+H1: Rows whose numbers are bold
+P: Anna Miller
+P: May 2030
+Sect
+  Caption: Table 1: Sacks sent in a day. The best values are in bold.
+  Table
+    TR
+      TH: Basket
+      TH: Apples
+      TH: Pears
+      TH: Plums
+      TH: Figs
+      TH: Dates
+    TR
+      TH: Large
+      TD: 12.1
+      TD: 30.2
+      TD: 5.0
+      TD: 6.1
+      TD: 7.7
+    TR
+      TH: Narrow
+      TD: 11.0
+      TD: 28.4
+      TD: 4.9
+      TD: 7.3
+      TD: 6.2
+    TR
+      TH: Sdry
+        Span alt=all numbers bold: capital S sub dry
+          Formula alt=capital S sub dry
+      TD: 10.3
+      TD: 41.5
+      TD: 4.1
+      TD: 9.6
+      TD: 3.3
+    TR
+      TH: Small
+        Span alt=all numbers bold: Small
+      TD: 9.3
+      TD: 44.5
+      TD: 3.1
+      TD: 9.9
+      TD: 3.0
+    TR
+      TH: Flat
+        Span alt=all bold: Flat
+      TD: 9.1
+      TD: 46.0
+      TD: 3.0
+      TD: 10.2
+      TD: 2.8
+Sect
+  Caption: Table 2: Fruit asked for and sent.
+  Table
+    TR
+      TH: Shop
+      TH: Fruit
+      TH: Asked
+      TH: Sent
+      TH: Paid
+    TR
+      TH [1x3]: North
+      TH: Apples
+      TD: 29
+      TD: 18
+      TD: 4
+    TR
+      TH: Pears
+      TD: 57
+      TD: 30
+      TD: 9
+    TR
+      TH: Plums
+      TD: 3
+      TD: 1
+      TD: 2
+    TR
+      TH [1x2]: South
+      TH: Apples
+      TD: 7
+      TD: 5
+      TD: 2
+    TR
+      TH: Figs
+      TD: 28
+      TD: 19
+      TD: 9
+    TR
+      TH: Total
+      TD: /
+      TD: 124
+      TD: 72
+      TD: 26

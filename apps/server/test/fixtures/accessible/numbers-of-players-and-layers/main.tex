@@ -1,0 +1,9 @@
+\documentclass{article}\usepackage{amsmath,amssymb,bm}
+\begin{document}
+\section{Layers}
+The output of layer $2$ is $h^2 = \sigma(W^2 h^1 + b^2)$ and $h^3 = \sigma(W^3 h^2 + b^3)$, with $W^1$ and $b^1$ for the first; $\ell^2$ is not used and $\|W^2\|^2$ is the penalty. In general $h^{l+1} = \sigma(W^{l+1} h^l + b^{l+1})$.
+\section{Views}
+Images of view $A$ and $B$ are $x^A$ and $x^B$, with $z_i^A$, $z_i^B$; $L = \sum_i \|z_i^A - z_i^B\|^2$. The $2$ players have $u^1(a)$ and $u^2(a)$, $u^2(a) > 0$, $\max_{a^2} u^2(a^1, a^2)$, and $s_1^2$ is the second strategy of player $1$, $s_1^1$ the first.
+\section{Encoders}
+Image and text have $e^v$ and $e^t$, $h^v = W^v x^v$, $h^q = W^q x^q$, $h^k$, $h^t = W^t x^t$, $q^m$ of module $m$; $p^h$ and $p^o$ of human and object; $l^c$, $l^r$; $a^{h}$, $b^{l}$ high and low, $s^{+}$, $s^{-}$. The loss $\mathcal L^{c}$ and $L^r$, $w^{c} L^c + w^r L^r$.
+\end{document}

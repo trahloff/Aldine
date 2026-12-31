@@ -2,6 +2,7 @@ H1: Wells of the upper valley
 P: A. Writer
 Note: * Both wrote the text.
   Lbl: *
+    Span alt=star
   P: Both wrote the text.
 H2: Abstract
 P: Forty wells were measured, and the office of the valley has the list.
@@ -48,6 +49,7 @@ Sect
       TD: June
       TD: 31
 Sect
+  Caption: Table 2: Four numbers.
   Table
     TR
       TH: 1
@@ -55,7 +57,6 @@ Sect
     TR
       TD: 3
       TD: 4
-  Caption: Table 2: Four numbers.
 Sect
   Figure alt=A bucket on a rope.
   Figure alt=Figure 1, part 2 of 4: no description by the author yet

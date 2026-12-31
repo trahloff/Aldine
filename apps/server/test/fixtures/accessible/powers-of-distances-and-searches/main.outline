@@ -4,7 +4,7 @@ H2: 1 Distances
 P: The distance of order p of two laws is Wp(µ, ν), and Wp p(µ, ν) = infπ ∫︂ |x − y|p dπ, W2 2(µ, ν) ≤ C, Wp p(µ,
   Formula alt=p
   Formula alt=capital W sub p open paren mu comma nu close paren
-  Formula alt=capital W sub p to the p open paren mu comma nu close paren equals the inf over pi of integral vertical bar x minus y vertical bar to the p d pi comma, capital W sub 2 squared open paren mu comma nu close paren is less than or equal to capital C comma, capital W sub p to the p open paren mu comma nu close paren is less than or equal to 2 to the p capital W sub p open paren mu comma nu close paren to the p.
+  Formula alt=capital W sub p to the power p end power open paren mu comma nu close paren equals the inf over pi of integral vertical bar x minus y vertical bar to the power p end power d pi comma, capital W sub 2 squared open paren mu comma nu close paren is less than or equal to capital C comma, capital W sub p to the power p end power open paren mu comma nu close paren is less than or equal to 2 to the power p end power capital W sub p open paren mu comma nu close paren to the p.
 H2: 2 Matrices
 P: Two matrices are multiplied in time O(nω) with ω < 2.38. For a number ω we get xω + x2ω and O(n2ω log n).
   Formula alt=capital O open paren n to the omega close paren
@@ -17,5 +17,5 @@ P: A tree of branching factor B and depth D has BD leaves. The search takes O(BD
   Formula alt=capital B
   Formula alt=capital D
   Formula alt=capital B to the capital D
-  Formula alt=capital O open paren capital B to the capital D log n close paren
+  Formula alt=capital O open paren capital B to the power capital D end power log n close paren
   Formula alt=capital O open paren capital B to the capital D close paren

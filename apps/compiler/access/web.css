@@ -23,7 +23,7 @@ nav a{display:block;padding:.25rem 0;line-height:1.35;text-decoration:none}nav a
 summary{cursor:pointer;padding:.25rem 0}nav summary{font-weight:700}
 figure,.float{margin:2em 0;padding:0}
 figcaption,.caption{font-size:1rem;line-height:1.5;margin:.6em 0}
-.words{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}th{position:relative}
+.words{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}code .words{user-select:none;-webkit-user-select:none;white-space:pre}th{position:relative}
 .desc{font-size:1rem;color:var(--soft)}
 .pics{display:flex;flex-wrap:wrap;gap:1rem;justify-content:center;align-items:flex-start}
 img{max-width:100%;height:auto;background:#fff}

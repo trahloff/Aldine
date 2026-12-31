@@ -3,11 +3,15 @@ P: Ann Miller ∗1 and Ben Baker 2
   Link: 
     Figure alt=ORCID
   Reference
+    Span alt=mark star, 1
+  Reference
+    Span alt=mark 2
 P: 1 Mill House
 P: 2 Hill
 P: May 2030
 Note: ∗ She has the mill.
   Lbl: ∗
+    Span alt=star
   P: She has the mill.
 H2: 1 Stones
 P: The mill stands by the river.

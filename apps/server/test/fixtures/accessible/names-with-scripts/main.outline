@@ -2,9 +2,9 @@ H1: 1 Names with something above
 P: The knots 31 and 3m 1, together 31/3m 1, are as many as mn 31/3m 1 of 2 43/n with n = 223 and C3/C4. The direc
   Formula alt=3 sub 1
   Formula alt=3 sub 1 superscript m
-  Formula alt=3 sub 1 slash 3 sub 1 superscript m
-  Formula alt=m sub 3 sub 1 slash 3 sub 1 superscript m end sub superscript n
-  Formula alt=2 to the 43 over n
+  Formula alt=3 sub 1 end sub slash 3 sub 1 superscript m
+  Formula alt=m sub quantity 3 sub 1 end sub slash 3 sub 1 superscript m end quantity superscript n
+  Formula alt=2 to the power 43 end power over n
   Formula alt=n equals 2 to the 23
   Formula alt=capital C sub 3 slash capital C sub 4
   Formula alt=phi sub d superscript bold 1 open paren capital M close paren
@@ -22,6 +22,7 @@ P: The kernel is (Gs ∗ |f|)(x), and |f ∗ g| is less. A process is R−valued
   Formula alt=d t - a.e
   Formula alt=open brace capital Y colon capital omega times open bracket 0 comma capital T close bracket maps to blackboard capital R comma capital Y is greater than 0 close brace
 Sect
+  Caption: Table 2: The mills by direction
   Table
     TR
       TH: Direction
@@ -38,7 +39,6 @@ Sect
       TD: (1, −1)
         Formula alt=open paren 1 comma minus 1 close paren
       TD: none
-  Caption: Table 2: The mills by direction
 H1: References
 L
   LI
@@ -49,4 +49,4 @@ L
     Lbl: [2]
     LBody
       P: , The second mill, Rye, 2004.
-        Span lang=en-US alt=the same author
+        Span lang=en-US alt=the same author or authors

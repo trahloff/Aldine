@@ -1,0 +1,21 @@
+H1: Sails in a light wind
+P: Ann Oar a,b,∗, Benjamin Reed b,1, Cleo Mill a,1
+  Reference
+    Span alt=mark a, b, star
+  Reference
+  Reference
+P: a Mill House, Oldtown,
+P: b School of Fields, Newtown,
+H2: Abstract
+P: The sails turn.
+Note: ∗ Corresponding author
+  Lbl: ∗
+    Span alt=star
+  P: Corresponding author
+Note: Email address: oar@mill.example (Ann Oar)
+  P: Email address: oar@mill.example (Ann Oar)
+Note: 1 Both did the same work.
+  Lbl: 1
+  P: Both did the same work.
+H2: 1. Wind
+P: The wind is light.

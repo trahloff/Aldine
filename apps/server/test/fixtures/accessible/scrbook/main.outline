@@ -3,10 +3,12 @@ P: Dissertation
 P: Eine kleine Geschichte
 P: Anna Beispiel ∗
   Reference
+    Span alt=Zeichen Stern
 P: Mai 2020
 P: Verlag am Bach
 Note: ∗ Dank an die Müller.
   Lbl: ∗
+    Span alt=Stern
   P: Dank an die Müller.
 P: Für die Müller
 H2: Vorwort

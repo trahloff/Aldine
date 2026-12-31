@@ -1,0 +1,18 @@
+H1: Rough bounds for sails
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Signs
+P: We write A ≲θ B when A ≤ CB for some constant C that depends on θ alone, and A ≃θ B when A ≲θ B and B ≲θ A.
+  Formula alt=capital A is up to constants at most sub theta end sub capital B
+  Formula alt=capital A is less than or equal to capital C capital B
+  Formula alt=capital C
+  Formula alt=theta
+  Formula alt=capital A is up to constants equal to sub theta end sub capital B
+  Formula alt=capital A is up to constants at most sub theta end sub capital B
+  Formula alt=capital B is up to constants at most sub theta end sub capital A
+H2: 2 Sails
+P: The pull is ∥u∥ ≃ 1/x at a distance x, and f ≃ g on the deck. For two ropes we have Nab ≃ Nba.
+  Formula alt=double vertical bar u double vertical bar is up to constants equal to 1 over x
+  Formula alt=x
+  Formula alt=f is up to constants equal to g
+  Formula alt=capital N sub a b end sub is up to constants equal to capital N sub b a end sub

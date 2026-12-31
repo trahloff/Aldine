@@ -42,6 +42,7 @@ Sect
     Code: turn(stone)
   P: return flour
     Code indent=2: return flour
+      Span alt=indent 1, return
   Caption: Figure 1: How flour is made
 P: a b
   Code: a b

@@ -1,0 +1,24 @@
+H1: 1 Loaves
+P: Proposition 1. The loaf is warm.
+P: Proof. It is warm, as a = b cancels the crust.
+  Formula alt=a equals b
+  Span lang=en-US alt=end of proof
+P: Proposition 2. The crust is brown.
+P: Proof. We have a = b.
+  Formula alt=a equals b.
+  Span lang=en-US alt=end of proof
+P: Proposition 3. The oven is hot.
+P: Proof. It is lit, up to a constant.
+  Span lang=en-US alt=end of proof
+P: Proposition 4. The flour is dry.
+P: Proof. It holds that c = d, and so it is up to a constant.
+  Formula alt=c equals d,
+  Span lang=en-US alt=end of proof
+P: Remark 1. The loaf is round.
+H2: Baking.
+P: We bake by night, when it is cool.
+  Span lang=en-US alt=square
+P: Proposition 5. The kiln K has a warm door. By equation (1) it is the door of all tiles on round floors.
+  Formula alt=script capital K
+P: As a by-product, we can build all doors, and the proof comes later.
+P: Proposition 6. The door is small.

@@ -8,6 +8,7 @@ P: The mill grinds at most 2−i(r − 1) sacks in step i, and 2n(r + 1) in all,
   Formula alt=2 to the power n end power open paren r plus 1 close paren
   Formula alt=3 squared open paren r plus 1 close paren
 Sect
+  Caption: Table 1: Values of three mills.
   Table
     TR
       TH: Row
@@ -28,7 +29,6 @@ Sect
       TD: –
       TD: -1 3
         Formula alt=minus 1 over 3
-  Caption: Table 1: Values of three mills.
 H2: More about the mill
 H2: Thanks to all
 P: The mill is thanked by all who eat its bread.

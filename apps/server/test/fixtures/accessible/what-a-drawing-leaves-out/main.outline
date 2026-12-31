@@ -1,0 +1,52 @@
+P: An arrow typed from its end, and a loop. A B f g An arrow typed once more for its name. F E N M Φ πF πE ϕ Long
+  Formula alt=a diagram of 1 row; row 1: capital A, capital B; arrow from capital B to capital A, labelled f; arrow from capital B to itself, labelled g; end diagram
+  Formula alt=a diagram of 2 rows; row 1: capital F, capital E; row 2: capital N, capital M; arrow from capital F to capital E, labelled capital phi; arrow from capital F to capital N, labelled pi sub capital F; arrow from capital E to capital M, labelled pi sub capital E; arrow from capital N to capital M, labelled phi; end diagram
+  Formula alt=x sub a
+  Formula alt=pi sub quantity capital A to capital B end quantity
+  Formula alt=a diagram of 2 rows; row 1: capital gamma open paren capital T star capital N close paren tensor capital gamma open paren capital E close paren tensor capital gamma open paren capital E close paren, capital B; row 2: capital C, capital gamma open paren capital T star capital M close paren tensor capital gamma open paren capital F close paren tensor capital gamma open paren capital F close paren; arrow from row 1 column 1 to capital B, labelled f; arrow from row 1 column 1 to capital C, labelled g; arrow from capital B to row 2 column 2; arrow from capital C to row 2 column 2; end diagram
+  Formula alt=mu restricted to capital A
+  Formula alt=lambda superscript n minus 1 end superscript restricted to open brace a is less than z close brace
+  Formula alt=mu restricted to capital A
+  Formula alt=mu restricted to capital A
+  Formula alt=mu restricted to capital A
+  Formula alt=mu restricted to capital A
+  Formula alt=lower left corner capital A lower right corner
+Sect
+  Figure alt=Figure 1: drawing with the labels rye, left, middle, right; not told: lines, how they belong together; no description by the author yet
+  Caption: Figure 1: Lines to triangles, and no arrow.
+Sect
+  Figure alt=Figure 2: drawing with the labels rye, oats; arrow from rye to oats; no description by the author yet
+  Caption: Figure 2: All of it is told.
+Sect
+  Figure alt=Figure 3: drawing with the labels mill, barn; arrow from mill to barn; arrow from barn to mill; no description by the author yet
+  Caption: Figure 3: Beside the middle.
+Sect
+  Figure alt=Figure 4: drawing with x axis: names rye, oats; y axis: numbers 2 to 4; bars, values 3, 2 at rye, oats; error bars are not told; no description by the author yet
+  Caption: Figure 4: Bars with errors.
+Sect
+  Figure alt=Figure 5: drawing with panel 1: title: One; x axis: capital N, numbers minus 5 to 5; y axis: numbers minus 5 to 5; 1 line; panel 2: title: Other; x axis: capital N, numbers minus 5 to 5; y axis: numbers 0 to 20; 1 line; the values are not told; no description by the author yet
+  Caption: Figure 5: Two plots.
+Sect
+  Figure alt=Figure 6: drawing with the labels sow, in spring, reap, in summer, grind, in autumn; not told: lines, how they belong together; no description by the author yet
+  Caption: Figure 6: Names and seasons.
+Sect
+  Figure alt=Figure 7: drawing with the labels box1a, box2a, box3a, box4a, box5a, box6a, box7a, box8a, box9a, box10a, box11a, box12a, box13a, box14a, box15a, box16a, box17a, box18a, box19a, box20a, box21a, box22a, box23a, box24a, box25a, box26a, plus sign; 1 arrow is not told; how they belong together is not told; no description by the author yet
+  Caption: Figure 7: Many names and a sign.
+Sect
+  Figure alt=Figure 8: drawing with the labels rye mill, oat barn; not told: arrows, other signs, coloured areas; no description by the author yet
+  Caption: Figure 8: A struck arrow and a band.
+Sect
+  Figure alt=Figure 9: drawing with the labels e, c, b, a, d; no description by the author yet
+  Caption: Figure 9: Letters at points.
+Sect
+  Figure alt=Figure 10: drawing with x axis: Sacks, names 100, 500, 1k, full; y axis: numbers 0 to 1,000; line, values 200, 600, 700, 1000 at 100, 500, 1k, full; the label approximately 500; other lines are not told; no description by the author yet
+  Caption: Figure 10: Numbers and names along one axis, and a line at a value.
+Sect
+  Figure alt=Figure 11: drawing with numbers 1 to 4 from left to right; numbers 5 to 8 from left to right; 6 other numbers; the lines are not told; no description by the author yet
+  Caption: Figure 11: A line behind boxes, and rows of numbers.
+Sect
+  Figure alt=Figure 12, part 1 of 2: drawing with x axis: numbers minus 5 to 5; y axis: Rye, numbers minus 5 to 5; 1 line; y axis: Oats, numbers 0 to 20; 1 line; the values are not told; no description by the author yet
+  Figure alt=Figure 12, part 2 of 2: drawing with panel 1: title: Left; x axis: numbers minus 5 to 5; y axis: numbers minus 5 to 5; 1 line; panel 2: title: Right; x axis: numbers minus 5 to 5; y axis: numbers 0 to 20; 1 line; the values are not told; no description by the author yet
+  Caption: Figure 12: Two axes in one plot, and two plots.
+P: E F G H p
+  Formula alt=a diagram of 2 rows; row 1: capital E, capital F; row 2: capital G, capital H; arrow from capital E to capital F, labelled p; arrow from capital E to capital G; arrow from capital F to capital H; arrow from capital G to capital H; end diagram

@@ -1,0 +1,126 @@
+H1: 1 Rules
+P: The rules are in a table.
+Sect
+  Caption: Table 1: Rules of the mill.
+  Table
+    TR
+      TH: Rule
+      TH: Points
+      TH: Kind
+      TH: Place
+    TR
+      TH: Rule 1: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down i
+      TD: 1.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 2: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down i
+      TD: 2.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 3: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down i
+      TD: 3.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 4: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down i
+      TD: 4.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 5: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down i
+      TD: 5.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 6: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down i
+      TD: 6.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 7: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down i
+      TD: 7.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 8: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down i
+      TD: 8.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 9: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down i
+      TD: 9.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 10: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 10.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 11: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 11.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 12: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 12.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 13: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 13.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 14: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 14.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 15: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 15.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 16: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 16.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 17: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 17.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 18: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 18.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 19: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 19.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 20: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 20.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 21: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 21.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 22: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 22.0
+      TD: Main
+      TD: Book
+    TR
+      TH: Rule 23: the miller counts the sacks at the gate, and nobody leaves the yard before the count is written down 
+      TD: 23.0
+      TD: Main
+      TD: Book
+P: These are all rules.

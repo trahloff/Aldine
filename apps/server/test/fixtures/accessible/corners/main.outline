@@ -1,4 +1,5 @@
 Sect
+  Caption: Table 1: A head of two rows without a rule below
   Table
     TR
       TH [1x2]: length
@@ -14,8 +15,8 @@ Sect
       TD: 82
       TD: 81
       TD: 83
-  Caption: Table 1: A head of two rows without a rule below
 Sect
+  Caption: Table 2: Two names in one corner
   Table
     TR
       TH: L h1
@@ -33,8 +34,8 @@ Sect
       TD: 4
       TD: 85
       TD: 83
-  Caption: Table 2: Two names in one corner
 Sect
+  Caption: Table 3: Groups of rows without a head
   Table
     TR
       TH [1x3]: Rye
@@ -56,4 +57,3 @@ Sect
     TR
       TD: 11
       TD: 12
-  Caption: Table 3: Groups of rows without a head

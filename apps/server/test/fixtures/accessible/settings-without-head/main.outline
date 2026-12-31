@@ -2,6 +2,7 @@ H1: How the meadow is mown
 P: Bea Moor
 P: November 14, 2023
 Sect
+  Caption: Table 1: Settings for all walks.
   Table
     TR
       TH: N
@@ -28,8 +29,8 @@ Sect
         Formula alt=p
       TD: Share of clover
       TD: 0.52
-  Caption: Table 1: Settings for all walks.
 Sect
+  Caption: Table 2: Settings of one year.
   Table
     TR
       TH: Sign
@@ -50,4 +51,3 @@ Sect
         Formula alt=m
       TD: Length of a break
       TD: 4
-  Caption: Table 2: Settings of one year.

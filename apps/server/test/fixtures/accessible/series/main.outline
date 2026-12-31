@@ -1,6 +1,7 @@
 H1: Tables of Mills
 P: A. Miller
 Sect
+  Caption: Table 1: Flour by width of the stone.
   Table
     TR
       TH: Machine
@@ -32,8 +33,8 @@ Sect
       TD: 11
       TD: 9
       TD: 10
-  Caption: Table 1: Flour by width of the stone.
 Sect
+  Caption: Table 2: A row of numbers is no head.
   Table
     TR
       TH: 
@@ -48,4 +49,3 @@ Sect
       TD: 11
       TD: 9
       TD: 10
-  Caption: Table 2: A row of numbers is no head.

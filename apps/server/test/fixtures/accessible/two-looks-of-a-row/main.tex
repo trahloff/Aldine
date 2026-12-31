@@ -1,0 +1,30 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\begin{document}
+\section{Races}
+\begin{table}[ht]
+\caption{Points of three boats. Bold marks the best boat, light green rows mark the boats of our town.}
+\begin{tabular}{lccc}
+\toprule
+Boat & Monday & Tuesday & Friday \\
+\midrule
+Swan & 12 & 15 & 17 \\
+\rowcolor{green!15} Gull & \textbf{21} & \textbf{24} & \textbf{26} \\
+\rowcolor{green!15} \textbf{Crow} & \textbf{31} & \textbf{33} & \textbf{38} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[ht]
+\caption{Hours of two boats. Bold marks the best boat, gray rows mark the boats of our town.}
+\begin{tabular}{cccc}
+\toprule
+May & June & July & August \\
+\midrule
+11 & 13 & 14 & 16 \\
+\rowcolor{gray!15} \textbf{41} & \textbf{43} & \textbf{47} & \textbf{49} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

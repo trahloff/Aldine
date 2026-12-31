@@ -1,0 +1,18 @@
+H1: Boats in Order
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Matrices
+P: For the order a ⪰ b we say that boat a comes in behind boat b or with it. The matrix of the ropes has M ⪰ 0, a
+  Formula alt=a succeeds or equals b
+  Formula alt=a
+  Formula alt=b
+  Formula alt=capital M curly greater than or equal to 0
+  Formula alt=open paren a table of 2 rows; row 1: 1, x transpose; row 2: x, capital M; end table close paren curly greater than or equal to 0. equation (1)
+  Formula alt=open bracket a table of 2 rows; row 1: p, q; row 2: q, r; end table close bracket curly greater than or equal to capital S comma, capital M curly greater than or equal to 0.
+H2: 2 Near each other
+P: Boats that pull alike are in one equivalence class. The pull of a rope is Jab ≃ Jba, and with one more boat N 
+  Formula alt=capital J sub a b end sub is approximately equal to capital J sub b a end sub
+  Formula alt=capital N plus capital N sub i is approximately equal to capital N
+  Formula alt=p is approximately equal to 0.9
+  Formula alt=q is approximately equal to 3 over 4
+  Formula alt=f open paren p vertical bar s close paren is approximately equal to g open paren p vertical bar s close paren

@@ -1,0 +1,45 @@
+H1: 1 Layers
+P: The output of layer 2 is h2 = σ(W2h1 + b2) and h3 = σ(W3h2 + b3), with W1 and b1 for the first; ℓ2 is not used
+  Formula alt=h superscript 2 equals sigma open paren capital W superscript 2 end superscript h superscript 1 plus b superscript 2 close paren
+  Formula alt=h superscript 3 equals sigma open paren capital W superscript 3 end superscript h superscript 2 plus b superscript 3 close paren
+  Formula alt=capital W superscript 1
+  Formula alt=b superscript 1
+  Formula alt=script l squared
+  Formula alt=double vertical bar capital W superscript 2 double vertical bar squared
+  Formula alt=h superscript l plus 1 end superscript equals sigma open paren capital W superscript l plus 1 end superscript h superscript l end superscript plus b superscript l plus 1 end superscript close paren
+H1: 2 Views
+P: Images of view A and B are xA and xB, with zA i, zB i; L = ∑︁ i ∥zA i − zB i∥2. The 2 players have u1(a) and u
+  Formula alt=capital A
+  Formula alt=capital B
+  Formula alt=x superscript capital A
+  Formula alt=x superscript capital B
+  Formula alt=z sub i superscript capital A
+  Formula alt=z sub i superscript capital B
+  Formula alt=capital L equals the sum over i of double vertical bar z sub i superscript capital A end superscript minus z sub i superscript capital B double vertical bar squared
+  Formula alt=u superscript 1 open paren a close paren
+  Formula alt=u superscript 2 open paren a close paren
+  Formula alt=u superscript 2 open paren a close paren is greater than 0
+  Formula alt=the max over a superscript 2 of u superscript 2 open paren a superscript 1 comma a superscript 2 close paren
+  Formula alt=s sub 1 superscript 2
+  Formula alt=s sub 1 superscript 1
+H1: 3 Encoders
+P: Image and text have ev and et, hv = Wvxv, hq = Wqxq, hk, ht = Wtxt, qm of module m; ph and po of human and obj
+  Formula alt=e superscript v
+  Formula alt=e superscript t
+  Formula alt=h superscript v equals capital W superscript v end superscript x superscript v
+  Formula alt=h superscript q equals capital W superscript q end superscript x superscript q
+  Formula alt=h superscript k
+  Formula alt=h superscript t equals capital W superscript t end superscript x superscript t
+  Formula alt=q superscript m
+  Formula alt=m
+  Formula alt=p superscript h
+  Formula alt=p superscript o
+  Formula alt=l superscript c
+  Formula alt=l superscript r
+  Formula alt=a superscript h
+  Formula alt=b superscript l
+  Formula alt=s superscript plus
+  Formula alt=s superscript minus
+  Formula alt=script capital L superscript c
+  Formula alt=capital L superscript r
+  Formula alt=w superscript c end superscript capital L superscript c end superscript plus w superscript r end superscript capital L superscript r

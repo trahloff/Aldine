@@ -166,9 +166,56 @@ eq([made['looks-told-in-the-text'].report.notes.filter((n) => n.kind === 'advice
 eq(made['no-faults-to-tell'].report.notes, [], 'marks of authors put before their comma, letters \\pmb sets three times and boxes that float are no faults');
 eq([made['chapter-as-title'].report.notes, made['chapter-as-title'].report.title.from], [[], 'source'], 'the only \\chapter of a source without \\title is its title');
 eq([made['bold-of-libertine'].report.notes, made['bold-of-libertine'].outline.includes('alt=bold 3.4')], [[], true], 'the bold font of a class with a name of its own is heard where the caption gives it a meaning');
+eq(made.theorems.report.notes, [], 'the square that ends a proof stands in the row of the number of an equation, and is read behind it');
 eq(made['head-with-drawing'].report.notes, [], 'a sign in the head of each page is no drawing without words');
 eq(made['calculation-in-array'].report.notes.filter((n) => n.kind === 'table'), [], 'neither the lines of a calculation nor a list of names and what they mean lack a head');
-eq([made.drawnparts.report.notes, made.drawnparts.report.figures.map((f) => f.line)], [[], [22, 24, 32, 34, 36]], 'each drawing in a formula or in the text is a figure the author can describe');
+eq([made.drawnparts.report.notes, made.drawnparts.report.figures.map((f) => f.line)], [[], [24, 32, 34]], 'each drawing in a formula or in the text is a figure the author can describe, but an arrow has its name');
+eq([made['arrows-drawn-by-hand'].report.figures.length, (made['arrows-drawn-by-hand'].outline.match(/alt=(?:up|down|left|right|left right) arrow/g) || []).length], [1, 22], 'arrows drawn by hand are told by their way; a line without a tip is none');
+eq((made['highlighted-best'].outline.match(/alt=bold \d+/g) || []).length, 3, 'what is highlighted is told where the table has one look only, and the caption speaks of the best');
+eq((made['ends-of-proofs-in-formulas'].outline.match(/alt=end of proof/g) || []).length, 8, 'the square of \\qedhere ends the proof, a drawn one and a letter');
+check(made['ends-of-proofs-in-formulas'].outline.includes('alt=square p to square, equation (2)'), 'and a square of the formula stays in it');
+check(made['ends-of-proofs-in-formulas'].outline.includes('g colon capital A to capital B; a maps to a squared'), 'a map set in an array is no table');
+eq((made['colour-said-in-the-text'].outline.match(/alt=(?:red|blue) \d/g) || []).length, 6, 'a colour is told that only the text gives a meaning, also of a table without a caption');
+eq((made['rows-counted-without-a-head'].outline.match(/TH: (?:Le mur|Ce que)/g) || []), ['TH: Ce que'], 'where the rows count from the first one, R1, that is no head');
+eq((made['addresses-with-drawn-underscores'].outline.match(/muro\\_viejo/g) || []).length, 2, 'an underscore drawn as a line behind a backslash is heard');
+eq(made['thesis-named-by-a-chapter'].report.title.text, 'Capítulo 1 Los muros del patio', 'a paper is not named after its thanks or its contents');
+eq((made['levels-of-code'].outline.match(/alt=indent \d/g) || []).map((x) => x.slice(-1)).join(''), '123210' + '12101' + '10', 'the level of a line of code is told where it changes, and not in a drawing of signs or for words placed by blanks');
+eq([/TH: (?:The wheel|Nobody|I go|I know)/, /TD: (?:upper|lower|old) mill/].map((is) => is.test(made['names-beside-blanks'].outline)), [false, false], 'sentences name no rows where one head stands for two columns; the names beside blanks do');
+eq(['underlined', 'bold', 'italic'].map((look) => (made['looks-that-captions-explain'].outline.match(new RegExp(`alt=${look} `, 'g')) || []).length), [8, 3, 5], 'a line below a number with what stands beside it, or below a formula, and italics are told where the caption says what they mean');
+eq([/TH: (?:12|0\.7|\[)/, /alt=sub 2/].map((is) => is.test(made['rows-alike-without-a-head'].outline)), [false, true], 'a first row like all others is no head, and a small number set lower is told as such');
+eq((made['marks-told-alike'].outline.match(/alt=mark \d/g) || []), ['alt=mark 1', 'alt=mark 2', 'alt=mark 1'], 'the marks of one list of authors are told alike, also where only one has its place');
+{
+  const says = (name, ...parts) => parts.filter((part) => !made[name].outline.includes(part));
+  eq(says('steps-and-code-together', 'alt=indent 3, if', 'alt=indent 4, total', 'alt=indent 1, -'), [], 'a line of code with many words is no sentence, and a list of a prompt has levels');
+  eq(says('code-of-many-kinds', 'alt=indent 2, <wood/>', 'alt=comment:'), [], 'XML has levels, and what \\COMMENT sets in braces is a comment');
+  eq(says('gains-titles-and-turned-pages', 'TH: Name of the mill\n      TD: Upper mill', 'alt=dagger'), [], 'a list of facts has no head');
+  eq(says('odd-corners-and-panels', 'TH: (2)', 'TD [2x1]: not measured', 'alt=all blue: script capital L sub all'), [], 'numbers of columns below the title of a panel are heads, a cell that stands for all values is none, and a look comes before the name of its row');
+  eq(says('long-and-paired-tables', 'Caption: (a) In spring\n  Table', 'Caption: (b) In autumn\n  Table'), [], 'the name of a part of a table comes before the part');
+  eq(says('code-over-the-page', 'TH: Upper mill (Oar)'), [], 'what stands in brackets below a name is of that row');
+  eq(says('odd-corners-and-panels', 'TH: North\n      TH: Upper', 'TH: North\n      TH: Lower'), [], 'where the first name comes again the second one names the row too');
+  eq(says('cells-in-parts', 'TD: 12.5', 'TD: 3 ± 0.4', 'alt=green circle', 'TH: %'), [], 'numbers in two columns are one, dots that differ by their colour have it, and units name columns');
+}
+eq((made['names-of-all-rows-or-none'].outline.match(/T[DH]: (?:Wind|Upper|Lower|Old-18|Hill|Dale|Moor|Coast-34|Shore)$/gm) || []).filter((x) => x.startsWith('TD')), [], 'of the rows of a table all have a name as head, or none');
+eq([(made['boxes-that-end-proofs'].outline.match(/alt=end of proof/g) || []).length, made['boxes-that-end-proofs'].report.figures.length], [8, 0], 'a box ends a proof typed by hand however it is drawn, and is no picture to describe');
+eq([(made['boxes-behind-statements'].outline.match(/alt=end of proof/g) || []).length, (made['boxes-behind-statements'].outline.match(/alt=box$/gm) || []).length], [4, 2], 'a box in a statement or a remark ends no proof and says nothing; one that is spoken of is told, and one behind words that are neither');
+eq([(made['boxes-of-a-class'].outline.match(/alt=end of proof/g) || []).length, (made['boxes-of-a-class'].outline.match(/alt=(?:square|box)|Figure/g) || []).length], [4, 1], 'the box of a class kept as a picture ends its proofs, \\qed behind remarks and propositions says nothing, and behind what is neither it is a square');
+eq((made['boxes-that-end-proofs-by-hand'].outline.match(/alt=(?:end of proof|square)$/gm) || []), ['alt=end of proof', 'alt=square', 'alt=end of proof', 'alt=end of proof', 'alt=square'], 'a box typed by hand ends what is said to be a proof, also each in a section of proofs, and is a square elsewhere');
+eq((made['rows-whose-numbers-are-bold'].outline.match(/alt=all .*|TH: (?:Apples|Pears|Plums|Figs)$/gm) || []).filter((x) => /^alt/.test(x)).map((x) => x.replace(/^alt=/, '')), ['all numbers bold: capital S sub dry', 'all numbers bold: Small', 'all bold: Flat'], 'a row is all bold only with its name');
+eq((made['rows-whose-numbers-are-bold'].outline.match(/TD: (?:Apples|Pears|Plums|Figs)$/gm) || []), [], 'a stroke in the last row takes no name its head');
+{
+  const rows = (name) => made[name].outline.split(/^ *TR$/m).slice(1).map((r) => (r.match(/^ *T[DH].*$/gm) || []).map((c) => c.trim()));
+  const broken = rows('rows-broken-by-hand').filter((r) => /Mill 7|Long Hall|Upper Mill/.test(r[0]));
+  eq(broken.map((r) => r.length), [3, 3, 3], 'a row broken into lines by hand is one row');
+  check(/^TH: Long Hall \(tiles floor\)$/.test(broken[1][0]) && /only in the definition of the mill/.test(broken[1][2]) && /as is well-known/.test(broken[2][2]), `a word cut at the end of a line is whole, and one with a hyphen keeps it: ${broken}`);
+  eq(rows('rows-broken-by-hand').filter((r) => /^TD: (?:14|15|16)$/.test(r.at(-1))).length, 3, 'rows that lack a name or have a bracket of their own stay rows');
+  eq(rows('rows-broken-by-hand').filter((r) => /^TH: Way \d$/.test(r.at(-3))).length, 4, 'a name below a name begins a row, with a line between them or without');
+  eq(rows('notes-in-cells-of-numbers').filter((r) => / kiln$/.test(r[0]) && r.slice(1).some((c) => c.startsWith('TH'))), [], 'the words of a note in a cell make no head of its number');
+  check(/^P: Anna Miller 1, ∗ and Ben Oar 2\n {2}Reference\n {4}Span alt=mark 1$/m.test(made['authors-of-a-letter'].outline), 'the marks of authors are told in a paper without headings');
+}
+eq((made['levels-of-proofs-and-queries'].outline.match(/alt=indent \d+, (?:ON|omega|have|and)$/gm) || []).map((x) => x.slice(4)), ['indent 3, and', 'indent 2, have', 'indent 4, omega', 'indent 2, ON', 'indent 2, ON'], 'steps of proofs and parts of queries have their levels, though they are words');
+eq((made['captions-below-their-tables'].outline.match(/^ *(?:Caption: (?:\([ab]\)|Table \d|Figure \d)|Table$|Figure)/gm) || []).map((x) => x.trim().replace(/Caption: /, '')), ['Table 1', 'Table', 'Table 2', 'Table', 'Table 3', '(a)', 'Table', '(b)', 'Table', 'Table 4', 'Table', 'Table 5', 'Table', 'Table 6', 'Table', 'Figure', 'Figure 1'], 'the caption of a table is told before it, wherever it stands, and that of a figure as on the page');
+check(made['transpose-and-nought-in-one-power'].outline.includes('w superscript capital T 0'), 'a formula may end in a power T0');
+check(/Lower \[2\] 1\n +Link: 2\n +Reference/.test(made['note-behind-citation'].outline), 'a raised 1 behind a citation calls for a note, and is no power');
 check(made['mark-drawn-in-a-formula'].outline.includes('Formula alt=n plus red square'), 'a coloured mark drawn in a formula has its name there, and does not stop the writer');
 eq([made['drawn-cells'].outline.match(/drawing: (wire|gate)/g).length, /row 1: [^,]*, 1; row 2: 0, [^;]*;/.test(made['drawn-cells'].outline)], [12, true], 'each drawing in the cells of a formula is told once, and so are the cells beside it');
 const asked = (name) => made[name].report.figures.map((f) => (f.command ? [f.line, f.command, f.times, f.inFormula] : [f.line]));
@@ -226,10 +273,28 @@ eq(made['hundred-notes-and-more'].outline.match(/^ +Lbl: \d+/gm)?.map((l) => l.t
 eq(['superscript perp perp', 's superscript 4 minus d', 'e superscript k', 'superscript capital C union'].map((words) => made['indices-and-complements'].outline.includes(words)), [true, true, true, true], 'what stands above is no power');
 eq(['1 virgule 482', 'n indice 1, virgule, 0 fin indice'].map((words) => made['comma-of-the-decimals'].outline.includes(words)), [true, true], 'the comma of decimals and the one of indices');
 eq(['Span lang=en-US: THE HAY OF THE BARNS', 'P lang=en-US: 1 The weight', 'Caption: Table 1.', 'Span lang=en-US: The weight of the hay in both', 'P lang=en-US: Department of Barns', 'P lang=en-US: Email address', 'point médian virgule v', 'u virgule point médian', 'asymptotiquement équivalent à x rhô', 'point-virgule p divise n', 'indice p exposant n r', '0, virgule, 0, virgule, 1.00001', 'ou si n est pair', 'équation (B)'].filter((words) => !made['hay-between-two-languages'].outline.includes(words)), [], 'English parts of a French paper, and its formulas');
-eq(['p divides n implies p is less than', 'chevron gauche D majuscule chevron droit', 'mu parenthèse gauche point médian virgule v', 'crochet droit 0 virgule 1 crochet gauche intersection'].filter((words) => !made['brackets-in-french'].outline.includes(words)), [], 'brackets, dots and arrows of a French paper');
+eq(['p divides n implies p is less than', 'chevron gauche D majuscule chevron droit', 'mu parenthèse gauche point médian virgule v', 'crochet droit 0, virgule, 1 crochet gauche intersection', 'alt=crochet droit a virgule f parenthèse gauche x parenthèse droite crochet gauche\n'].filter((words) => !made['brackets-in-french'].outline.includes(words)), [], 'brackets, dots and arrows of a French paper');
 eq(['  P lang=en-US: The hay of this summer', '  P lang=la: Foenum siccum', 'x Gedankenstrich y', 'alt=y Strich'].filter((words) => !made['quotations-in-other-languages'].outline.includes(words)), [], 'quotations have their language, and y′ is no y-z');
 eq(['suit la loi', 'Formula lang=en-US'].filter((words) => made['hay-between-two-languages'].outline.includes(words)), [], 'no law, and nothing left in English');
 eq(['P lang=la: Horreorum', 'P lang=la: Pars altera', 'P: Avena sativa', '−3,39 gradi', '6 virgola 62', 'graffa aperta 0, virgola, 1', 'i uguale a 1, virgola, 2'].filter((words) => !made['hay-in-latin'].outline.includes(words)), [], 'Latin, plants, one decimal and the lists beside it');
+eq([...made['letters-by-their-bytes'].outline.matchAll(/^H3.*?: (.*)$/gm)].map((m) => m[1]), ['1.1. Pierres à partir du mur.', '1.2. Étoiles du jardin.', '1.3. Les pierres qui tombent sur les fleurs légères.'], 'headings whose letters the paper makes of single bytes itself');
+eq(['alt=2 exposant e\n', 'alt=3 exposant ème', 'alt=2 puissance e\n', 'm égale 0 virgule 40', 'environ égale 1 virgule 738', '0 virgule 40 sur 0 virgule 59', 'égale 0 virgule 2 min', 'gauche 1, virgule, 2 acc', 'i égale 1, virgule, 2', 'encadré a sur b fin encadré plus v', 'encadré x plus y fin encadré', 'alt=13\n', 'alt=1 sur 60, virgule, 1 sur 3600', 'fraction a sur 2 fin fraction point', 'un livre de Gel’fand', 'moins 0.5, virgule, 0'].filter((words) => !made['marks-of-ordinals'].outline.includes(words)), [], 'ordinals, decimals whose comma has no blank behind it, and the frames of xcolor');
+{
+  const { web } = tag({ pdf: read('marks-of-ordinals', 'main.pdf'), record: read('marks-of-ordinals', 'main.record'), dir: path.join(papers, 'marks-of-ordinals'), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null });
+  const said = new Set();
+  (function visit(list) { for (const x of list) { if (x.pieces) for (const p of x.pieces) if (/^\d+$/.test(p.reads?.text || '')) said.add(p.reads.text); visit(x.kids || []); } })(web.doc);
+  eq([...said], ['5200000', '174000'], 'numbers whose thousands stand a little apart are one for every reader');
+}
+eq([...made['english-around-portuguese'].outline.matchAll(/^\s*(\w+) lang=(\S+): (\S+ \S+)/gm)].map((m) => m.slice(1).join(' ')), ['P en-US Old Stones', 'P en-US A PREPRINT', 'Span en-US That which'], 'a second title behind the dates of the journal, a line of the template, and a quotation');
+eq(made['english-around-portuguese'].outline.includes('P: 1 {ana,rui}@jardim'), true, 'a mark before an address is no part of it');
+eq([made['german-named-english'].report.language.tag, /^\s+P lang=en-US: A\. Gardener/m.test(made['german-named-english'].outline), made['german-named-english'].outline.includes('m gleich a durch b')], ['de-DE', true, true], 'German that babel calls English, with a list of references in English');
+eq([...made['summary-in-a-line'].outline.matchAll(/^\s*(\w+) lang=(\S+): (\S+ \S+)/gm)].map((m) => m.slice(1).join(' ')), ['Span en-US The Stones', 'Span en-US Abstract: In'], 'a second summary in the paragraph of the first, and a second title');
+eq([/lang=en-US: 2020 Math/.test(made['classes-in-spanish'].outline), made['classes-in-spanish'].outline.includes('Primario: 11G05')], [false, true], 'Spanish behind a label of amsart');
+{
+  const { outline } = made['words-with-accents-in-formulas'];
+  const told = ['igual a número de piedras con k manchas', 'es una gráfica de G mayúscula y es un árbol', 'alt=Fläche abre', 'alt=Fläche\n', 'k igual a min abre llave', 'a acento agudo más b acento agudo', 'igual a 6 coma 711 por', 'menos 1 coma 913 mu', 'que 2, coma, 0 menor que p', 'en cierra corchete 0, coma, 1 abre corchete', 'cierra paréntesis, si f abre', 'x subíndice final igual a y subíndice bold igual a 2', 'psi subíndice final barra vertical mayor', 'final igual a sigma\n', '=sigma final igual a 1', 'fracción 1 sobre 4 fin fracción abre paréntesis x', 'menos el conjunto la unión de B mayúscula', '2 coma 59 superíndice más 0 coma 08', 'flecha doble hacia la derecha T', 'g barra vertical superíndice W mayúscula subíndice k fin superíndice', 'f subíndice barra vertical I mayúscula subíndice j', 'f subíndice k\n', 'micrómetros', 'j distinto de 0', 'H2: 3. Los casos del muro', 'superíndice 2\n', 'dibujo sin descripción', 'P: Consultado en', 'P: The Garden Society of London. (2014)', 'P lang=en-US: The Garden Society of London. (2015)', 'P: The Open Garden University'];
+  eq([told.filter((words) => !outline.includes(words)), outline.match(/si si |Formula lang/g)], [[], null], 'words with an accent, decimals and conditions of a Spanish paper');
+}
 eq(made['written-in-koi8-r'].report.title.text, 'Мельницы у реки', 'a title typed in an old encoding');
 eq(made['brazilian-by-words'].report.language.tag, 'pt-BR', 'Portuguese by its words is that of Brazil where they say so');
 eq(made['drawn-in-postscript'].report.notes.filter((n) => n.kind === 'drawing').length, 1, 'drawings pdfTeX leaves out are reported');
@@ -394,9 +459,10 @@ check(!/Figure.*turn/.test(made.lists.outline) && made.lists.outline.includes('C
 {
   // as characters of the line, for readers that take these; pdf.js, MuPDF and Chromium give no blanks at the begin of a line
   const pdf = new Pdf(made.indented.pdf);
-  const lines = drawing(pdf, pdf.pages()[0]).split('/Code <<').slice(1).map((s) => [...s.matchAll(/\((\\001)+\)Tj/g)].slice(0, 2).map((m) => (m[0].length - 4) / 4));
+  const lines = drawing(pdf, pdf.pages()[0]).split(/\/(?:Code|Span) <</).slice(1).map((s) => [...s.matchAll(/\((\\001)+\)Tj/g)].slice(0, 2).map((m) => (m[0].length - 4) / 4));
   eq(lines[1][0], 5, 'the second line begins with a blank for the new line and four of its own');
-  eq(lines[6][1], 5, 'behind the number of a line too');
+  // the first word of a line on another level is an element of its own, with the blanks before it
+  eq([lines[9][0], lines[10][0]], [1, 5], 'behind the number of a line too');
 }
 
 // ---- addresses over two lines, and underscores that are drawn as lines ----
@@ -430,6 +496,15 @@ eq(made['read-chapter-first'].report.title.text, 'Chapter 1 Mills of the Upper V
   const names = pdf.pages().flatMap((page) => pdf.get(page.dict.get('Annots')).map((x) => textOfString(pdf.get(pdf.get(x).get('Contents')))));
   eq(names.slice(-3), ['Link: Sec. 1', 'Link: \xa72', 'Link: Table 1'], 'a link in a drawing has the name of what is linked, with the word before it');
 }
+
+// the € of Times is its C with = over it: a copy of the font says so for that letter alone
+const euro = new Pdf(made['euro-over-a-c'].pdf);
+const ofC = euro.pages().flatMap((page) => [...euro.get(euro.get(page.dict.get('Resources')).get('Font'))].filter(([n, f]) => /^F\d+$/.test(n) && /NimbusRomNo9L-Regu$/.test(euro.get(f).get('BaseFont')?.name)).map(([, f]) => readToUnicode(euro.data(euro.get(euro.get(f).get('ToUnicode')))).get(67)));
+eq(ofC, ['C'], 'the C of a text in Times is a C, though its euro is drawn with one');
+
+// listings breaks a line behind the é of alfabética: the soft hyphen stands behind the accent and its letter, which are read as one, and not within
+const broken = new Pdf(made['code-broken-in-a-word'].pdf);
+eq(drawing(broken, broken.pages()[0]).match(/EMC\n\/AldSp [\d.]+ Tf\(\\003\)Tj|\(\\003\)Tj/g)?.map((x) => x.startsWith('EMC')), [true], 'a word that goes on in the next line of code is one word');
 
 // ---- where a line of text ends ----
 const ends = new Pdf(made['read-line-ends'].pdf);
@@ -516,9 +591,9 @@ eq(speech(math([{ t: 'ord', n: { m: [] }, u: { c: 121, f: 2, k: 2 } }]).tree), '
   const digit = (d) => ({ t: 'ord', n: { c: 48 + Number(d), f: 4, k: 0 }, u: null, b: null });
   const raised = (letter, numbers) => numbers.map((number) => ord(letter.charCodeAt(0), 1, 1, { u: { m: [...number].map(digit) } }));
   const told = (formulas) => { const m = new MathList({ fonts: { 1: 'cmmi10', 4: 'cmr10' }, told: () => null, meaning: () => null, formula: () => null, formulas }); return formulas.map((list) => speech(row(m.list(list)))).join('; '); };
-  eq(told([raised('w', ['11', '10']), raised('w', ['00'])]), 'w superscript 1 1 w superscript 1 0; w superscript 0 0', 'pairs of 0 and 1 above a letter are indices where one is 00');
-  eq(told([raised('x', ['10', '11'])]), 'x to the 10 x to the 11', 'and powers otherwise');
-  eq(told([raised('w', ['00', '11']), raised('x', ['10', '20'])]), 'w superscript 0 0 w superscript 1 1; x to the 10 x to the 20', 'also of another letter');
+  eq(told([raised('w', ['11', '10']), raised('w', ['00'])]), 'w superscript 1 1 end superscript w superscript 1 0; w superscript 0 0', 'pairs of 0 and 1 above a letter are indices where one is 00');
+  eq(told([raised('x', ['10', '11'])]), 'x to the power 10 end power x to the 11', 'and powers otherwise');
+  eq(told([raised('w', ['00', '11']), raised('x', ['10', '20'])]), 'w superscript 0 0 end superscript w superscript 1 1; x to the power 10 end power x to the 20', 'also of another letter');
 }
 {
   // \text{no C$_i$}, and q$_i = 3$

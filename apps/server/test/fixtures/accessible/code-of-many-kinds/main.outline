@@ -1,0 +1,169 @@
+H1: Mills and their code
+P: Ann Oar
+H2: 1 Code of many kinds
+P: <mill name="upper">
+  Code: <mill name="upper">
+P: <wheel>
+  Code indent=2: <wheel>
+    Span alt=indent 1, <wheel>
+P: <wood/>
+  Code indent=4: <wood/>
+    Span alt=indent 2, <wood/>
+P: </wheel>
+  Code indent=2: </wheel>
+    Span alt=indent 1, </wheel>
+P: <door open="no"/>
+  Code indent=2: <door open="no"/>
+P: </mill>
+  Code: </mill>
+    Span alt=indent 0, </mill>
+P: mill:
+  Code: mill:
+P: - name: upper # the first
+  Code indent=2 gaps=3: - name: upper # the first
+    Span alt=indent 1, -
+P: wheel:
+  Code indent=4: wheel:
+    Span alt=indent 2, wheel:
+P: size: 4
+  Code indent=6: size: 4
+    Span alt=indent 3, size:
+P: - name: lower
+  Code indent=2: - name: lower
+    Span alt=indent 1, -
+P: road: long
+  Code: road: long
+    Span alt=indent 0, road:
+P: int main() {
+  Code: int main() {
+P: if (wet)
+  Code indent=4: if (wet)
+    Span alt=indent 1, if
+P: dry();
+  Code indent=8: dry();
+    Span alt=indent 2, dry();
+P: else {
+  Code indent=4: else {
+    Span alt=indent 1, else
+P: /* go on
+  Code indent=8: /* go on
+    Span alt=indent 2, /*
+P: with it */
+  Code indent=11: with it */
+    Span alt=indent 3, with
+P: lift();
+  Code indent=8: lift();
+    Span alt=indent 2, lift();
+P: }
+  Code indent=4: }
+    Span alt=indent 1, }
+P: return 0;
+  Code indent=4: return 0;
+P: }
+  Code: }
+    Span alt=indent 0, }
+P: $ mill --sacks 4 \
+  Code: $ mill --sacks 4 \
+P: --dry \
+  Code indent=7: --dry \
+P: --out upper.txt
+  Code indent=7: --out upper.txt
+P: done: 4 sacks
+  Code: done: 4 sacks
+P: if the sack is wet then
+  Code: if the sack is wet then
+P: dry the sack
+  Code indent=2: dry the sack
+    Span alt=indent 1, dry
+P: if the sun is out then
+  Code indent=2: if the sun is out then
+P: put it outside
+  Code indent=4: put it outside
+    Span alt=indent 2, put
+P: else
+  Code indent=2: else
+    Span alt=indent 1, else
+P: put it by the fire
+  Code indent=4: put it by the fire
+    Span alt=indent 2, put
+P: weigh the sack
+  Code: weigh the sack
+    Span alt=indent 0, weigh
+P: - old line of code
+  Code: - old line of code
+P: + new line of code
+  Code: + new line of code
+P: the same line
+  Code indent=2: the same line
+P: Prompt 1: Weigh
+P: You are given a sack: {sack}.
+L
+  LI
+    Lbl: 1.
+    LBody
+      P: Weigh it.
+      L
+        LI
+          Lbl: (a)
+          LBody
+            P: If it is wet, dry it first.
+        LI
+          Lbl: (b)
+          LBody
+            P: If it is dry, go on.
+  LI
+    Lbl: 2.
+    LBody
+      P: Say the weight.
+P: Output: {"weight": <number>}
+P: Example 1. A sack of 4.
+P: Answer: 4
+Sect
+  Caption: Algorithm 1 Old style
+  L
+    LI
+      Lbl: Require:
+      LBody
+        P: n ≥ 0
+          Formula alt=n is greater than or equal to 0
+    LI
+      Lbl: 1:
+      LBody
+        P: k ← 0
+          Formula alt=k left arrow 0
+    LI
+      Lbl: 2:
+      LBody
+        P: repeat
+        L
+          LI
+            Lbl: 3:
+            LBody
+              P: k ← k + 1 {one more}
+                Formula alt=k left arrow k plus 1
+                Span lang=en-US alt=comment:
+          LI
+            Lbl: 4:
+            LBody
+              P: if k = 3 then
+                Formula alt=k equals 3
+              L
+                LI
+                  Lbl: 5:
+                  LBody
+                    P: skip
+          LI
+            Lbl: 6:
+            LBody
+              P: end if
+    LI
+      Lbl: 7:
+      LBody
+        P: until k = n
+          Formula alt=k equals n
+    LI
+      Lbl: 8:
+      LBody
+        P: return k
+          Formula alt=k
+P: The call dry(sack) and lift_all() are the same.

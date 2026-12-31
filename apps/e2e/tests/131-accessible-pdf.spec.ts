@@ -365,6 +365,50 @@ test.describe('accessible PDF', () => {
     await expect(page.getByTestId('accessible-error')).toHaveCount(0);
   });
 
+  test('waits in line, says when its turn has come, and gives its place up on Cancel', async ({ page, request }) => {
+    id = await paper(request, 'Accessible line');
+    await page.addInitScript((f) => localStorage.setItem(f, '1'), FLAG);
+    const left: string[] = [];
+    let phase: 'line' | 'cut' | 'begun' | 'done' = 'line';
+    const line = { job: 'j1', state: 'running', waiting: true, step: 'Waiting for another accessible PDF on this server', elapsedMs: 5000 };
+    await page.route(`**/api/projects/${id}/accessible`, (route) => route.fulfill({ status: 202, json: line }));
+    await page.route(`**/api/projects/${id}/accessible/*`, (route) => (phase === 'cut' ? route.abort() : route.fulfill({ json: {
+      line, begun: { ...line, waiting: undefined, step: 'Typesetting a copy and marking its parts' },
+      done: { job: 'j1', state: 'done', step: '', elapsedMs: 1, url: `/api/projects/${id}/output?branch=main&path=.aldine-out/x.pdf`, web: null, report: report({ passed: true }), older: false },
+    }[phase] })));
+    await page.route(`**/api/projects/${id}/accessible/*/leave`, (route) => { left.push(new URL(route.request().url()).pathname.split('/').at(-2)!); return route.fulfill({ json: { ok: true } }); });
+    await openProject(page, id);
+    await openDialog(page);
+    const status = page.getByTestId('accessible-status');
+    await expect(status).toHaveText('Waiting for another accessible PDF on this server. 5 s');
+    await expect(page.getByTestId('accessible-waiting')).toHaveText('Cancel gives up your place in line.');
+    await expect(page.getByRole('button', { name: 'Cancel' })).toHaveAccessibleDescription('Cancel gives up your place in line.');
+    expect((await new AxeBuilder({ page }).include('.modal--access').analyze()).violations).toEqual([]);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect.poll(() => left).toEqual(['j1']);
+
+    await openDialog(page);
+    await expect(page.getByTestId('accessible-waiting')).toBeVisible();
+    phase = 'cut';
+    await page.waitForEvent('requestfailed', (r) => r.url().endsWith('/accessible/j1'));
+    phase = 'begun';
+    await expect(status).toContainText('Typesetting a copy and marking its parts. This can take a few times as long as a typeset.');
+    await expect(page.getByTestId('accessible-waiting')).toHaveCount(0);
+    await expect(page.getByTestId('accessible-begun')).toHaveText('It has begun, so the server finishes it even if you cancel.');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByTestId('accessible-dialog')).toHaveCount(0);
+
+    phase = 'line';
+    await openDialog(page);
+    await expect(page.getByTestId('accessible-waiting')).toBeVisible();
+    phase = 'done';
+    await expect(status).toContainText('The accessible PDF is ready.');
+    await expect(page.getByTestId('accessible-begun')).toHaveCount(0);
+    await page.getByTestId('accessible-close').click();
+    // one that had begun is not taken back
+    expect(left).toEqual(['j1']);
+  });
+
   test('says that another one is being made, and tries again', async ({ page, request }) => {
     id = await paper(request, 'Accessible busy');
     await page.addInitScript((f) => localStorage.setItem(f, '1'), FLAG);

@@ -1,0 +1,20 @@
+\documentclass{article}
+% made up: listings breaks a line within a word and sets no hyphen; the word is one, also where its last letter has an accent of its own
+\pdfinfoomitdate=1 \pdftrailerid{}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily,breaklines=true,linewidth=5.05cm,columns=fullflexible,literate={é}{{\'e}}1}
+\date{}
+\begin{document}
+\title{Piedras}
+\author{Una jardinera}
+\maketitle
+\section{Piedras}
+El programa ordena las piedras.
+\begin{lstlisting}
+sort ordena de forma alfabética y breve
+echo piedraslargaslargaslargas otras
+\end{lstlisting}
+Fin.
+\end{document}

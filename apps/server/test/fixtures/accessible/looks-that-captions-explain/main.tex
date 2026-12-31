@@ -1,0 +1,35 @@
+\documentclass{article}\usepackage[T1]{fontenc}\usepackage{booktabs}\usepackage[table]{xcolor}\usepackage[normalem]{ulem}\useunder{\uline}{\ul}{}
+\newcommand{\ms}[2]{#1\,{\scriptsize $\pm$\,#2}}
+\begin{document}
+\section{Rain}
+\begin{table}[ht]\centering
+\caption{Change of rain. Underlined where the 95\% interval excludes zero.}
+\begin{tabular}{lccc} \toprule
+Place & May & June & July \\ \midrule
+Hill & \underline{$-0.035$} & $0.012$ & \underline{$+0.041$} \\
+Lake & $0.003$ & \underline{$-0.052$} & $-0.008$ \\
+Mill & \underline{$-0.035\,(0.01)$} & $0.012\,(0.02)$ & \underline{$-0.052 \pm 0.01$} \\ \bottomrule
+\end{tabular}\end{table}
+\begin{table}[ht]\centering
+\caption{Sacks. Best and second-best results are shown in \textbf{bold} and \underline{underlined}.}
+\begin{tabular}{lccc} \toprule
+Mill & May & June & July \\ \midrule
+Upper & {\ul \ms{37.75}{0.22}} & \textbf{41.10} & \ms{30.12}{0.31} \\
+Lower & \textbf{\ms{39.75}{0.42}} & {\ul 40.67} & {\ul \ms{31.15}{0.12}} \\
+Old & \ms{33.75}{0.52} & 38.00 & \textbf{\ms{35.15}{0.12}} \\ \bottomrule
+\end{tabular}\end{table}
+\begin{table}[ht]\centering
+\caption{Carts. Italics mean that only some of the runs could be scored.}
+\begin{tabular}{lccc} \toprule
+Mill & May & June & July \\ \midrule
+Upper & \textit{37.7} & 41.1 & 30.1 \\
+Lower & 39.7 & \textit{40.6} & \textit{31.1} \\ \bottomrule
+\end{tabular}\end{table}
+\begin{table}[ht]\centering
+\caption{Results of five runs under noise. \textit{Italic} or --: only some or zero runs could be scored. Orange cells are the worst.}
+\begin{tabular}{lccc} \toprule
+Mill & May & June & July \\ \midrule
+Upper & \textit{0} & 3 & -- \\
+Lower & 4 & {\cellcolor{orange!15}\textit{2}} & {\cellcolor{orange!15}5} \\ \bottomrule
+\end{tabular}\end{table}
+\end{document}

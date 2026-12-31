@@ -4,4 +4,5 @@ P: def turn(cart):
   Code: def turn(cart):
 P: return cart + 1
   Code indent=3: return cart + 1
+    Span alt=indent 1, return
 P: Then a cart comes.

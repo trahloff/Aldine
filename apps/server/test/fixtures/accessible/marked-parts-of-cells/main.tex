@@ -1,0 +1,32 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\definecolor{h}{HTML}{CDE7D8}
+\newcommand{\hh}[1]{\colorbox{h}{#1}}
+\begin{document}
+\section{Rooms}
+\begin{table}[ht]
+\caption{Rooms of three inns. Rooms with a stove are \colorbox{h}{highlighted}.}
+\begin{tabular}{ll}
+\toprule
+Inn & Rooms \\
+\midrule
+Star & \hh{L0H3}, L1H7, \hh{L2H5} \\
+Moon & L0H1, \hh{L0H26}, L3H9 \\
+Sun & \hh{L4H2} \hh{L4H4}, \hh{L5H1} (\hh{L6H8}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[ht]
+\caption{Rooms of three inns. Rooms with a stove are in red.}
+\begin{tabular}{ll}
+\toprule
+Inn & Rooms \\
+\midrule
+Star & \textcolor{red}{L0H3}, L1H7, \textcolor{red}{L2H5} \\
+Moon & L0H1, \textcolor{red}{L0H26,} L3H9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

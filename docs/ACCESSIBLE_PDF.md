@@ -35,22 +35,23 @@ first word to the last and held against their source:
 
 | Papers | Nothing that misleads |
 |---|---|
-| In English, from all fields, drawn by lot | 23 of 48 |
-| In English, outside mathematics and physics | 12 of 24 |
-| In English, pure mathematics | 8 of 24 |
-| In French, Spanish, Portuguese, German and Italian | 4 of 16 |
+| In English, from all fields, drawn by lot | 25 of 48 |
+| In English, outside mathematics and physics (version before) | 12 of 24 |
+| In English, pure mathematics (version before) | 8 of 24 |
+| In French, Spanish, Portuguese and German | 3 of 12 |
 
 One such place anywhere, in a formula, a table or a note, counts against the
 whole paper, and so does a doubtful one. In pure mathematics about 2 in 1,000
-formulas misled. The version before had 20 of the same 48.
+formulas misled. The version before had 23 of the same 48 and 4 of the same 12,
+so on whole papers the two are level.
 
-The most common fault in English is a name of several letters, such as CV,
-told letter by letter. In 7 of the 48 it was the only one. In other languages
-each paper has another one, such as an accent inside a formula or a source
-that is taken for English.
+The most common fault in English is a raised label told as a power, such as the
+a in m^a: 7 of the 48. Next come names of several letters, such as CV, told
+letter by letter: 5 of the 48. Most papers that fail in other languages do so
+in one place.
 
-One of these 112 papers got no accessible PDF. That is mended. In another count
-of 450 papers each got one, and no letter was lost.
+All 60 papers of the last count got their accessible PDF. In another count of
+450 papers each got one too, and no letter was lost.
 
 The kinds of fault found there are mended round by round. What is left shows
 only in papers nobody has read yet, so the count goes on.
@@ -219,7 +220,7 @@ The dialog says why, and what helps:
 | The marks and a package do not get along (LuaLaTeX, XeLaTeX) | Leave out the package or command the dialog names, or typeset with pdfLaTeX |
 | Boxes, tables or formulas stand in each other too deeply | Take some levels out |
 | Too large, or it took too long | Make one of each part, see [below](#long-papers-and-books) |
-| Another one is being made | Try again in a minute. A server makes one at a time |
+| Another one is being made | Try again in a minute. You see this only where several servers share one compiler |
 | The server ran out of memory | Try again when nobody else is typesetting. A paper of more than 300 pages may need more than the server has: make one of each part, see [below](#long-papers-and-books) |
 | The server is short of disk space | Tell whoever runs the server |
 
@@ -235,6 +236,9 @@ with `\includeonly` for example.
 
 Everyone who can typeset the project, with "Can view" too; only people who can
 edit can add descriptions. It counts as a typeset toward the server's limits.
+A server makes one at a time, and the others wait in line in the order they were
+asked for. While you wait you can go on typesetting, and **Cancel**, or closing the
+tab, gives up your place. The PDF is made from the text as it is when your turn comes.
 Guests on a share link cannot typeset. They download the accessible PDF and
 the web page made last on the branch, and see when they were made and whether the project
 has changed since.

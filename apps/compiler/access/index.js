@@ -285,12 +285,13 @@ async function make({ absDir, rootFile, engine, web = false, typeset, run, stopp
   if (!answer && child.timedOut) return no('limit', TOO_LONG);
   // no answer: the kernel or V8 ended it at its memory limit
   if (!answer) return no('limit', TOO_LARGE, { pages });
-  const { detail, ...rest } = answer;
+  const { detail, faults = [], ...rest } = answer;
   if (rest.report?.notes) {
     const [ofSources, others] = [true, false].map((is) => errors.filter((e) => OF_THE_SOURCES.test(e.message) === is));
     const first = [others.length ? errorsNote(others) : null, ofSources.length ? sourcesNote(ofSources[0], log) : null].filter(Boolean);
     if (first.length) { rest.report.notes.unshift(...first); rest.report.passed = false; }
   }
+  for (const fault of faults) console.warn(`[compiler] accessible PDF: a rule failed and was left out: ${fault}`);
   if (detail) console.warn(`[compiler] accessible PDF: ${detail}`);
   const size = rest.reason !== 'limit' ? {} : rest.nested ? { nested: true } : { pages };
   if (!answer.ok) return { ...no(rest.reason, withErrors(rest.error, errors) || 'The accessible PDF could not be made.', size), ...(rest.report ? { report: rest.report } : {}) };

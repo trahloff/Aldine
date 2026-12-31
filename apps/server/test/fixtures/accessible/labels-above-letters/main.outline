@@ -1,0 +1,44 @@
+H1: Labels above letters
+P: A. Writer
+P: November 14, 2023
+H2: 1 Names
+P: The spaces ℓ2 1 and (ℓ2 ∞)∗ = ℓ2 1 have two dimensions, ℓ3 ∞ has three. The differential is d2 2,0 : E2 2,0 → 
+  Formula alt=ell sub 1 superscript 2
+  Formula alt=open paren ell sub infinity superscript 2 close paren star equals ell sub 1 superscript 2
+  Formula alt=ell sub infinity superscript 3
+  Formula alt=d sub 2 comma 0 end sub superscript 2 colon capital E sub 2 comma 0 end sub superscript 2 to capital E sub 0 comma 1 end sub superscript 2
+  Formula alt=lambda superscript quantity blackboard capital Z over 2 end quantity
+  Formula alt=blackboard capital Z over 2
+  Formula alt=phi in script capital C sub c superscript n plus 1 plus 2 k end superscript open paren blackboard capital R to the n close paren
+  Formula alt=pi superscript 3 colon script capital P superscript 3 to script capital Q superscript 3
+  Formula alt=pi superscript 3
+  Formula alt=r
+  Formula alt=tau superscript r end superscript plus open paren alpha superscript r close paren transpose w is greater than or equal to 0
+  Formula alt=tau superscript 1 plus open paren alpha superscript 1 close paren transpose w
+  Formula alt=tau superscript 2 plus open paren alpha superscript 2 close paren transpose w
+  Formula alt=beta superscript k equals open paren beta sub 1 superscript k comma dot dot dot comma beta sub m superscript k close paren
+  Formula alt=beta superscript k
+  Formula alt=psi transpose i sigma superscript 2 end superscript psi
+  Formula alt=psi bar gamma superscript 5 end superscript psi
+  Formula alt=d x superscript 2 wedge d x superscript 3
+  Formula alt=capital omega sub capital X superscript 2
+H2: 2 Powers
+P: But x2 + y2 = z2, σ2 is a variance, d2 = 4 and λ1/2 a root. Every number is ∑︁k−1 i=0 aipi, the digit at pi is
+  Formula alt=x squared plus y squared equals z squared
+  Formula alt=sigma squared
+  Formula alt=d squared equals 4
+  Formula alt=lambda to the power 1 over 2 end power
+  Formula alt=the sum from i equals 0 to k minus 1 of a sub i end sub p to the i
+  Formula alt=p to the i
+  Formula alt=a sub i
+  Formula alt=open paren b sub i end sub q to the i close paren
+  Formula alt=the sum from i equals 0 to infinity of b sub i end sub q to the i
+  Formula alt=the sum from i equals 0 to infinity of c sub i end sub p to the i
+  Formula alt=the sum from i equals 0 to k of c sub i end sub q to the i
+  Formula alt=the sum from j equals 0 to k of e sub j end sub r superscript j
+  Formula alt=r superscript j
+H2: 3 Columns
+P: The transpose of (1, 2) is a column. For t = min{s1, s2} we have (︁ s1,t − s′ 1,t, . . . , sn,t − s′ n,t )︁t =
+  Formula alt=open paren 1 comma 2 close paren
+  Formula alt=t equals min open brace s sub 1 comma s sub 2 close brace
+  Formula alt=open paren s sub 1 comma t end sub minus s sub 1 comma t end sub prime comma dot dot dot comma s sub n comma t end sub minus s sub n comma t end sub prime close paren transpose equals open paren the sum from j equals 1 to infinity of the fraction s sub 1 comma t plus j end sub over q superscript j end fraction comma dot dot dot comma 0 close paren transpose.

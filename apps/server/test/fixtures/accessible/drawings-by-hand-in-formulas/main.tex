@@ -1,0 +1,90 @@
+\documentclass{article}\usepackage{amsmath}\usepackage[all]{xy}\usepackage{tikz}\newcommand{\bu}{\bullet}\newcommand{\lon}{\longrightarrow}
+\newcommand{\edge}{\xy (0,0)*{\bu}="a",(5,0)*{\bu}="b", \ar @{->} "a";"b" <0pt> \endxy}
+\newcommand{\named}[2]{\xy (0,0)*+{#1}="a",(12,0)*+{#2}="b", \ar @{->} "a";"b" \endxy}
+\newcommand{\dumb}{\begin{xy}(0,0)*{};(4,4)*{} **\dir{-};(0,4)*{};(4,0)*{} **\dir{-}\end{xy}}
+\begin{document}
+Way 1. We begin with the ribbon graph $\xy (0,0)*{\bu}="a",(5,0)*{\bu}="b", \ar @{->} "a";"b" <0pt> \endxy$ and then take a sum.
+
+Way 2. The planar corolla $\xy (0,0)*{\bu}="o", (-4,4)*{}="l", (4,4)*{}="r", (0,-5)*{}="d", \ar @{->} "l";"o" <0pt> \ar @{->} "r";"o" <0pt> \ar @{->} "o";"d" <0pt> \endxy$ alone.
+
+Way 3. A bracket. \[ \Big\langle \xy (0,0)*{\bu}="o", (-5,6)*{}="l", (5,6)*{}="r", (-5,-6)*{}="d", (5,-6)*{}="e", (0,-7)*{_{\bar 4}}="f", \ar @{->} "o";"l" <0pt> \ar @{<-} "o";"r" <0pt> \ar @{->} "o";"d" <0pt> \ar @{<-} "o";"e" <0pt> \ar @{->} "o";"f" <0pt> \endxy \Big\rangle \lon 0 \]
+
+Way 4. A sum. \[ \delta\Gamma = (-1)^{|\Gamma|} \sum_{v} \Gamma \circ_v \Big( \xy (0,0)*{\bu}="a",(6,0)*{\bu}="b", \ar @{->} "a";"b" <0pt> \endxy \Big) \]
+
+Way 5. A tree. \[ \xy (0,0)*{\bu}="o", (-5,6)*{}="l", (5,6)*{}="r", (0,9)*{\overbrace{\ \ \ \ \ \ \ \ \ }^{m\ \text{out-ends}}}, (0,-9)*{\underbrace{\ \ \ \ \ \ \ }_{n\ \text{in-ends}}}, (0,-6)*{}="d", \ar @{->} "o";"l" <0pt> \ar @{->} "o";"r" <0pt> \ar @{->} "d";"o" <0pt> \endxy \]
+
+Way 6. Let $x$ be small, $\xy (0,0)*{\bu}="a",(5,0)*{\bu}="b", \ar @{->} "a";"b" <0pt> \endxy \in V$ and $y=2$.
+
+Way 7. A picture of two kinds, $\xy (0,0)*{a};(6,0)*{b} **\dir{-} \endxy$ and \xy (0,0)*{\bu};(6,0)*{\bu} **\dir{~} \endxy, ends.
+
+Way 8. The graph $\xygraph{!{<0cm,0cm>;<1cm,0cm>:<0cm,1cm>::} !{(0,0)}*+{a}="a" !{(0,1)}*+{b}="b" !{(1,1)}*+{c}="c" "a":"b" "c":"a"}$ is small.
+
+Way 9. \[\xygraph{ {A} :[u] {B} :[r] {C} :[d] {D} }\qquad \xygraph{{x}(:[u]y,:[d]z)}\]
+
+Way 10. The notes hang on lines of their own.
+
+\noindent\begin{tikzpicture}[scale=.8,every node/.style={font=\tiny},b/.style={draw,align=center},note/.style={align=left}]
+\node[b] (n0) at (0.0,0.0) {Rye \\ taken to millet};
+\node[b] (n1) at (3.2,0.0) {Oat \\ taken to spelt};
+\node[b] (n2) at (6.4,0.0) {Barley \\ taken to bran};
+\node[b] (n3) at (9.600000000000001,0.0) {Wheat \\ taken to malt};
+\node[b] (n4) at (0.0,-1.6) {Maize \\ taken to chaff};
+\node[b] (n5) at (3.2,-1.6) {Millet \\ taken to husk};
+\node[b] (n6) at (6.4,-1.6) {Spelt \\ taken to straw};
+\node[b] (n7) at (9.600000000000001,-1.6) {Bran \\ taken to stem};
+\node[b] (n8) at (0.0,-3.2) {Malt \\ taken to root};
+\node[b] (n9) at (3.2,-3.2) {Chaff \\ taken to leaf};
+\node[b] (n10) at (6.4,-3.2) {Husk \\ taken to seed};
+\node[b] (n11) at (9.600000000000001,-3.2) {Straw \\ taken to grain};
+\node[b] (n12) at (0.0,-4.800000000000001) {Stem \\ taken to field};
+\node[b] (n13) at (3.2,-4.800000000000001) {Root \\ taken to barn};
+\node[b] (n14) at (6.4,-4.800000000000001) {Leaf \\ taken to mill};
+\node[b] (n15) at (9.600000000000001,-4.800000000000001) {Seed \\ taken to cart};
+\node[b] (n16) at (0.0,-6.4) {Grain \\ taken to yard};
+\node[b] (n17) at (3.2,-6.4) {Field \\ taken to rye};
+\node[b] (n18) at (6.4,-6.4) {Barn \\ taken to oat};
+\node[b] (n19) at (9.600000000000001,-6.4) {Mill \\ taken to barley};
+\draw[->] (n0) -- (n1);
+
+\draw[->] (n2) -- (n3);
+\draw[->] (n4) -- (n5);
+\draw[->] (n5) -- (n6);
+\draw[->] (n6) -- (n7);
+\draw[->] (n8) -- (n9);
+\draw[->] (n9) -- (n10);
+
+
+
+
+
+
+
+\node[note] (u) at (-3.6,0) {Only once a year};
+\node[note] (v) at (-3.6,-3.2) {Weighed by hand $w>3$};
+\draw[dashed,gray!40] (n0.west) -- ++(-1,0);
+\draw[dashed,gray!40] (-3,-3) -- (n8.west);
+\end{tikzpicture}
+Way 11. The edge $\edge$ is short, and $\edge$ again.
+
+Way 12. A sum \[ \sum_{i=1}^n a_i \edge + b \named{x}{y} = 0. \]
+
+Way 13. Lines
+\begin{align} f(x) &= \edge + 1 \\ g(x) &= \named{p}{q} - \edge. \end{align}
+
+Way 14. In fences \[ \left( \named{u}{v} \right)^2 + \left[ \edge \right] \in H^1(X). \]
+
+Way 15. A cross $\dumb$ and a fraction $\frac{\edge}{2}$, and an index $c_{\edge}$.
+
+\begin{center}\begin{tabular}{l|l} name & graph \\ \hline one & $\edge$ \\ two & \named{r}{s} \end{tabular}\end{center}
+
+Way 16. Beside \[ \xymatrix{A \ar[r] & B} \quad\text{and}\quad \named{c}{d} \]
+
+Way 17. Here is \named{m}{n} in the words, then \named{m'}{n'}, and last \edge.
+
+
+Way 18. Equal \[ \edge = \edge \qquad\text{for all } x > 0 \]
+
+Way 19. A case \[ h = \begin{cases} \edge & x>0 \\ \named{k}{l} & x<0 \end{cases} \]
+
+Way 20. $$\vcenter{\hbox{\xymatrix{A\ar[d]\\B\ar[u]}}} = \sum_i \vcenter{\hbox{\xy (0,0)*{x};(0,10)*{y}**\dir{-}?>*\dir{>} \endxy}}$$
+\end{document}

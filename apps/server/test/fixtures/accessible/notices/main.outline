@@ -1,7 +1,12 @@
 H1: Two mills
 P: A. Miller †
+  Reference
+    Span alt=mark dagger
 P: B. Miller †
+  Reference
+    Span alt=mark dagger
 P: † Both millers did the same work
+  Span alt=dagger
 P: Draft for the guild, spring 1890
 H2: 1 The upper mill
 P: It stands at the weir and grinds rye.

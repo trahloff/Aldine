@@ -1,0 +1,44 @@
+H1: 1 Degrees of a complex
+P: The 1-systolic and 2-cosystolic distances satisfy d1(ˆ︁C(A, b)) ≥ γ and d2(ˆ︁C(A, b)) ≥ γ. Put ddual = d2(F•).
+  Formula alt=d sub 1 open paren capital C hat open paren capital A comma b close paren close paren is greater than or equal to gamma
+  Formula alt=d superscript 2 open paren capital C hat open paren capital A comma b close paren close paren is greater than or equal to gamma
+  Formula alt=d sub dual equals d superscript 2 open paren script capital F superscript bullet close paren
+  Formula alt=d sub capital X equals d squared
+  Formula alt=n equals d squared plus 1
+H1: 2 Grids
+P: Let B = {b1, . . . , bK} with bj = j/K. Then ⊮[bk < mτ ≤ bk+1] and bjτ, bjt, bj∗, bk+1 − bk and bk.
+  Formula alt=script capital B equals open brace b superscript 1 comma dot dot dot comma b superscript capital K close brace
+  Formula alt=b superscript j equals j over capital K
+  Formula alt=blackboard 1 open bracket b superscript k is less than m sub tau is less than or equal to b superscript k plus 1 end superscript close bracket
+  Formula alt=b superscript j sub tau end superscript
+  Formula alt=b superscript j sub t end superscript
+  Formula alt=b superscript j sub star end superscript
+  Formula alt=b superscript k plus 1 end superscript minus b superscript k
+  Formula alt=b superscript k
+H1: 3 Classes
+P: Let [a, b]3 0 = {x ∈ [a, b] : x ≡ 0 mod 3}, and [5, 12]3 1 and [5, 12]3 2 and [5, 12]3 0.
+  Formula alt=open bracket a comma b close bracket sub 0 superscript 3 equals open brace x in open bracket a comma b close bracket such that x is congruent to 0 mod 3 close brace
+  Formula alt=open bracket 5 comma 12 close bracket sub 1 superscript 3
+  Formula alt=open bracket 5 comma 12 close bracket sub 2 superscript 3
+  Formula alt=open bracket 5 comma 12 close bracket sub 0 superscript 3
+H1: 4 Words
+P: The reverse and upside-down of w is wRU, so fn(w)RU = fn(wRU) and fn(w)RU is a word.
+  Formula alt=w
+  Formula alt=w superscript RU
+  Formula alt=f sub n open paren w close paren superscript RU equals f sub n open paren w superscript RU close paren
+  Formula alt=f sub n open paren w close paren superscript RU
+H1: 5 Two solutions
+P: Let β∗1(a) and β∗2(a) be the solutions of the first and of the second problem, β∗1(a) < β∗2(a).
+  Formula alt=beta superscript star 1 end superscript open paren a close paren
+  Formula alt=beta superscript star 2 end superscript open paren a close paren
+  Formula alt=beta superscript star 1 end superscript open paren a close paren is less than beta superscript star 2 end superscript open paren a close paren
+H1: 6 Branches
+P: Three branches T, C, H: qT = WT Qt, KT = [WC Kc ∥ WH Kh]⊤, hT, VT = WT V, and A = softmax(q⊤K).
+  Formula alt=capital T
+  Formula alt=capital C
+  Formula alt=capital H
+  Formula alt=bold q superscript capital T equals bold capital W sub capital Q superscript capital T end superscript bold t
+  Formula alt=bold capital K superscript capital T equals open bracket bold capital W sub capital K superscript capital C end superscript bold c double vertical bar bold capital W sub capital K superscript capital H end superscript bold h close bracket transpose
+  Formula alt=bold h superscript capital T
+  Formula alt=bold capital V superscript capital T equals bold capital W sub capital V superscript capital T
+  Formula alt=bold capital A equals softmax open paren bold q transpose bold capital K close paren

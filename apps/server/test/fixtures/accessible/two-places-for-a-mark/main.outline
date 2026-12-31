@@ -1,0 +1,21 @@
+H1: Ropes of three harbours
+P: Ann Oar 1,2,∗, Benjamin Reed 1, Cleo Mill 2,3 and Dora Stone 3,†
+  Reference
+    Span alt=mark 1, 2, star
+  Reference
+    Span alt=mark 1
+  Reference
+    Span alt=mark 2, 3
+  Span alt=mark 3, dagger
+P: 1 Mill House, Oldtown
+P: 2 School of Fields, Newtown
+P: ∗ Corresponding author
+  Formula alt=star
+P: Draft of the winter
+P: 1 The guild pays for this sheet.
+H2: 1 Ropes
+P: The ropes are wet.1
+  Reference
+Note: 1 They hang in the rain.
+  Lbl: 1
+  P: They hang in the rain.

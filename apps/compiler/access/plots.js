@@ -5,7 +5,7 @@
  */
 const { withoutComment, letters } = require('./source.js');
 const { isText, wordsOf } = require('./elements.js');
-const { maxOf, minOf } = require('./lists.js');
+const { boxAround, maxOf, minOf } = require('./lists.js');
 const { SIGNS, FUNCTIONS } = require('./typed.js');
 const { PLAIN, COLOUR, stylesIn, optionsIn, endOf, tipsIn } = require('./options.js');
 
@@ -22,7 +22,8 @@ const bare = (pieces) => wordsOf(pieces).normalize('NFKC').replace(/\s/g, '');
 function worth({ text }) {
   const [, sign, times, power] = /^([+-]?[\d.]*?)([·×]?)10(-\d+|(?<=[·×]10)\d+)$/.exec(text.replace(/[−–]/g, '-')) || [];
   if (power && (times || !sign)) return (times ? sign : 1) * 10 ** power;
-  return parseFloat(text.replace(/[−–]/g, '-').replace(',', '.'));
+  // 1,000 is a thousand
+  return parseFloat(text.replace(/[−–]/g, '-').replace(/^(-?[1-9]\d{0,2})((?:,\d{3})+)$/, (_, first, rest) => first + rest.replace(/,/g, '')).replace(',', '.'));
 }
 
 /** Where the numbers of an axis stand: on one line across, or below each other by their ends, begins or middles. */
@@ -107,9 +108,11 @@ function lettersTyped(tex, source) {
   let isWhole = true;
   // TeX sets the upper index first
   // \textcolor{red}{A} has no red in it
-  const plain = source.expand(tex).replace(/\\(?:text)?color\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}/g, ' ').replace(/\\(?:bm|boldsymbol|pmb|mathbf|mathrm|mathit|mathsf|mathtt|mathcal|mathbb|text|textbf|textit|textrm|textsf|texttt|emph|mbox|operatorname)\s*(?=\{)/g, ' ').replace(/\\[!,;:> ]/g, '');
-  const upperFirst = plain.replace(/\\\\(?:\[[^\]]*\])?/g, ' ').replace(/_(\{[^{}]*\}|[^{}\s\\])\s*\^(\{[^{}]*\}|\\[A-Za-z]+|[^{}\s\\])/g, '^$2_$1');
-  const read = upperFirst.replace(/\\([A-Za-z]+)\s*(\{?)/g, (_, name, brace) => {
+  const names = source.operators();
+  const typed = source.expand(tex).replace(/\\([A-Za-z]+)/g, (whole, name) => (names.has(name) ? `{${names.get(name)}}` : whole));
+  const plain = typed.replace(/\\(?:text)?color\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}/g, ' ').replace(/\\(?:bm|boldsymbol|pmb|mathbf|mathrm|mathit|mathsf|mathtt|mathcal|mathbb|text|textbf|textit|textrm|textsf|texttt|emph|mbox|operatorname)\s*(?=\{)/g, ' ').replace(/\\([\\!,;:> ])/g, (whole, sign) => (sign === '\\' ? whole : ''));
+  const upperFirst = plain.replace(/\\(?:begin|end)\s*\{\s*(?:gathered|aligned|split|cases|[bBpvV]?matrix|smallmatrix|(?:array|tabular)\s*\}\s*\{[^{}]*)\*?\s*\}|\\end\s*\{\s*(?:array|tabular)\s*\}/g, ' ').replace(/\\\\(?:\[[^\]]*\])?/g, ' ').replace(/_(\{[^{}]*\}|[^{}\s\\])\s*\^(\{[^{}]*\}|\\[A-Za-z]+|[^{}\s\\])/g, '^$2_$1');
+  const read = upperFirst.replace(/\\([ij])math(?![A-Za-z])/g, '$1 ').replace(/\\([A-Za-z]+)\s*(\{?)/g, (_, name, brace) => {
     if (SIGNS[name]) return `${SIGNS[name]}${brace}`;
     if (FUNCTIONS.test(name)) return `${name}${brace}`;
     if (!brace) isWhole = false;
@@ -117,7 +120,8 @@ function lettersTyped(tex, source) {
   });
   return { want: letters(read), isWhole };
 }
-const lettersOnPage = (label) => letters(wordsOf(label.pieces.flat()).normalize('NFKC').replace(/∆/g, 'Δ'));
+// a wide hat is a letter to Unicode
+const lettersOnPage = (label) => letters(wordsOf(label.pieces.flat()).normalize('NFKC').replace(/∆/g, 'Δ').replace(/[ˆˇ]/g, ''));
 
 /**
  * What stands in the environment `node` of a drawing, as typed, without its
@@ -188,7 +192,11 @@ function nameAxes(own, text, isGroup, source) {
   }
   for (const [axis, ...keys] of [['x', 'xticklabels', 'symbolic x coords'], ['y', 'yticklabels', 'symbolic y coords']]) {
     const names = new Set(keys.flatMap((key) => typedValues(ofPlot, key)).flatMap(entriesOf).map((t) => lettersTyped(t, source).want).filter(Boolean));
-    for (const x of free()) if (names.has(lettersOnPage(x))) x.role = `along ${axis}`;
+    // ≈ 500 is a note; of 100, 500, 1k, full the first two are names like the others, where they stand in line with them
+    const hits = free().filter((x) => x.kind !== 'sign' && names.has(lettersOnPage(x)));
+    const isInLine = (a, b) => (axis === 'x' ? Math.abs(a.box[1] - b.box[1]) < 0.4 * a.size : Math.abs(a.box[2] - b.box[2]) < 0.4 * a.size);
+    const more = own.filter((x) => !x.role && x.kind === 'number' && names.has(lettersOnPage(x)) && hits.some((y) => isInLine(x, y) && Math.abs(x.size - y.size) < 0.1 * x.size));
+    for (const x of [...hits, ...more]) x.role = `along ${axis}`;
   }
 }
 
@@ -344,8 +352,13 @@ function plotted(text, ofGroup, own, builder) {
   // many of one kind, as the arrows of a field, only by their number
   if (said.filter((x) => x.text).length > MOST_PLOTS) for (const x of said) delete x.text;
   const others = Map.groupBy(said.filter((x) => !x.text), (x) => x.kind);
+  // a number of points or lines sounds like all there is to say
+  const hasValues = (x) => /, values? | from x | at /.test(x.text || '');
+  const hasErrors = /error bars/.test(ofAxis + plots.map((p) => p.options).join());
+  const areOthers = said.some(hasValues);
+  const missing = said.every(hasValues) ? (hasErrors ? 'error bars are not told' : '') : hasErrors ? (areOthers ? 'other values and error bars are not told' : 'the values and error bars are not told') : areOthers ? 'other values are not told' : 'the values are not told';
   const many = (kind, n, isSure) => (/s$|area$|mesh$/.test(kind) ? kind : !isSure ? `${said.some((x) => x.text?.startsWith(kind)) ? 'other ' : ''}${kind}s` : `${n} ${said.some((x) => x.text?.startsWith(kind)) ? 'other ' : ''}${kind}${n > 1 ? 's' : ''}`);
-  return [...said.filter((x) => x.text).map((x) => x.text), [...others].map(([kind, l]) => many(kind, l.length, isAll && !l.some((x) => x.isPiece))).join(' and ')].filter(Boolean).join('; ');
+  return [...said.filter((x) => x.text).map((x) => x.text), [...others].map(([kind, l]) => many(kind, l.length, isAll && !l.some((x) => x.isPiece))).join(' and '), missing].filter(Boolean).join('; ');
 }
 
 /**
@@ -366,18 +379,23 @@ function axesIn(labels, scales, builder) {
     if (!axes.has(axis)) axes.set(axis, []);
     axes.get(axis).push(x);
   }
-  const out = [];
+  const all = [];
+  let untold = false;
   for (const [axis, own] of axes) {
+    const panels = [];
+    const at = [];
     const text = typedIn(axis, own, builder);
+    let isUntold = false;
     const isGroup = axis.text.startsWith('group');
     // the height of each bar is written at it
     const atAxis = new Set(scales.flat());
     if (/nodes near coords/.test(text)) for (const x of own) if (x.kind === 'number' && !x.role && !atAxis.has(x)) x.isValue = true;
     nameAxes(own, text, isGroup, builder.source);
     if (LEGEND.test(text)) for (const x of own) if (x.inTable && x.kind && !x.role) x.role = 'legend';
-    const groups = isGroup ? plotsIn(own) : [own];
     // the numbers of two plots above each other are no one scale; where one plot of a group ends is only known when each has a name
     const [ofGroup, ...bodies] = isGroup ? text.split(/\\nextgroupplot(?![A-Za-z])/) : ['', text];
+    // the names of a plot are set from the title to the one below it, or the other way round, as `compat` has it
+    const groups = !isGroup ? [own] : [inTurn(own), plotsIn(own, 1), plotsIn(own, -1)].find((g) => g.length === bodies.length) || plotsIn(own, 1);
     const areParted = !isGroup || groups.length === bodies.length;
     for (const s of scales.filter((s) => s.some((x) => own.includes(x)))) scales.splice(scales.indexOf(s), 1);
     if (areParted) scales.push(...groups.flatMap((plot) => scalesIn(plot.filter((x) => !x.isValue)))); else for (const x of own) if (x.kind === 'number') x.isValue = true;
@@ -391,23 +409,56 @@ function axesIn(labels, scales, builder) {
       if (STRAIGHT.test(axis.text) && areParted) giveScales(plot, scales, names, text);
       const line = Object.entries(names).filter(([, words]) => words).map(([role, words]) => `${role.length > 1 ? role : `${role} axis`}: ${words}`).join('; ');
       const what = bodies.length === groups.length ? plotted(bodies[n], optionsAtBegin(ofGroup), own, builder) : '';
-      if (line || what) out.push([line, what].filter(Boolean).join('; '));
+      const drawn = bodies.length === groups.length ? bodies[n] : text;
+      // a line at a value, typed by itself
+      const left = !/\\(?:draw|path)(?![A-Za-z])/.test(drawn) || !what ? '' : /->|<-|arrow|latex|stealth/i.test(drawn) ? 'other lines and arrows are not told' : 'other lines are not told';
+      if (line || what) { panels.push([line, what, left].filter(Boolean).join('; ')); at.push(n); }
+      if (!what) isUntold = true;
     });
+    if (isGroup && bodies.length > 1 && !areParted) all.push({ words: [`${bodies.length} panels, not told apart`, ...panels].join('; '), box: null });
+    else panels.forEach((words, n) => all.push({ words, box: boxAround(isGroup ? groups[at[n]].map((x) => x.box) : [...own.map((x) => x.box), ...builder.under(axis).filter((p) => p.box && p.stream === own[0].last.stream).map((p) => p.box)]) }));
+    if (isUntold) untold = true;
   }
-  return [...new Set(out)];
+  const plots = all.filter((x, i) => all.findIndex((y) => y.words === x.words && JSON.stringify(y.box) === JSON.stringify(x.box)) === i);
+  // a second axis at the right of the same plot is no panel
+  const areBeside = (a, b) => a.box && b.box && [0, 1].some((i) => Math.max(a.box[i] - b.box[i + 2], b.box[i] - a.box[i + 2]) > -0.25 * Math.min(a.box[i + 2] - a.box[i], b.box[i + 2] - b.box[i]));
+  const arePanels = plots.length > 1 && plots.every((a, i) => plots.every((b, k) => k <= i || areBeside(a, b)));
+  const out = [...new Set(plots.map((x, n) => `${arePanels ? `panel ${n + 1}: ` : ''}${x.words}`))];
+  return untold ? [...out, 'what is plotted is not told'] : out;
+}
+
+/** The same by what comes back: each plot has one title and one name for each axis, and all are set in one order. */
+function inTurn(labels) {
+  const all = [...labels].sort((a, b) => a.last.moment - b.last.moment);
+  const isMark = (x) => x.kind === 'number' ? !x.role : !!x.role?.startsWith('along');
+  // words of the author's own in the plot say nothing about the order
+  const beginsWithMarks = isMark(all.find((x) => isMark(x) || RANKS.has(x.role)) || {});
+  const starts = [0];
+  let seen = new Set();
+  all.forEach((x, i) => {
+    if (!RANKS.has(x.role)) return;
+    if (seen.has(x.role)) {
+      let from = i;
+      while (beginsWithMarks && from - 1 > starts.at(-1) && !RANKS.has(all[from - 1].role) && all[from - 1].role !== 'legend') from--;
+      starts.push(from);
+      seen = new Set();
+    }
+    seen.add(x.role);
+  });
+  return starts.map((from, n) => all.slice(from, starts[n + 1]));
 }
 
 const RANKS = new Map([['title', 0], ['y', 1], ['x', 2]]);
 
 /** The labels of each plot of a group: it sets its numbers first and its names last. */
-function plotsIn(labels) {
+function plotsIn(labels, way) {
   const plots = [[]];
   let isNamed = false;
   for (const x of [...labels].sort((a, b) => a.last.moment - b.last.moment)) {
     const isName = !!x.role && !x.role.startsWith('along');
     // the title is set first, then the name upwards, then the one across; a plot without numbers has only names
     const ranks = isName && isNamed ? plots.at(-1).filter((o) => RANKS.has(o.role)) : [];
-    const isNext = RANKS.has(x.role) && ranks.some((o) => RANKS.get(o.role) > RANKS.get(x.role) || (o.role === x.role && Math.max(...[0, 1].map((k) => Math.max(o.box[k] - x.box[k + 2], x.box[k] - o.box[k + 2]))) > x.size));
+    const isNext = RANKS.has(x.role) && ranks.some((o) => way * (RANKS.get(o.role) - RANKS.get(x.role)) > 0 || (o.role === x.role && Math.max(...[0, 1].map((k) => Math.max(o.box[k] - x.box[k + 2], x.box[k] - o.box[k + 2]))) > x.size));
     if (isNamed && (!isName || isNext)) plots.push([]);
     isNamed = isName;
     plots.at(-1).push(x);

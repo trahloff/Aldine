@@ -1,0 +1,12 @@
+H1: Boats in a poset
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Orders
+P: The boats form a poset with the partial order ⪯; we say that x ≺ y when boat x precedes boat y. The harbour ha
+  Formula alt=precedes or equals
+  Formula alt=x precedes y
+  Formula alt=x
+  Formula alt=y
+  Formula alt=0 precedes a
+  Formula alt=a
+  Formula alt=0 precedes or equals capital D g open paren theta close paren precedes or equals diag open paren g open paren theta close paren close paren.

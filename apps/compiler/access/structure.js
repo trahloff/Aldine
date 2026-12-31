@@ -164,12 +164,14 @@ class StructureWriter {
     // links over nothing that is told: the "of 22" at the foot of each page
     const rest = links.filter((link) => !link.written);
     for (const own of Map.groupBy(rest, (link) => link.target || '').values()) if (this.isOfEachPage(own)) own.forEach((link) => this.leaveOut(link));
+    for (const link of rest) if (link.isLeftOut && !link.written) this.leaveOut(link);
     for (const link of rest) if (!link.written) kids.push(this.element(element('Link', [], { links: [link] }), top));
     each(doc, (x) => {
-      if (x.role !== 'Reference' || !x.written || !x.note.written) return;
-      x.written.dict.set('Ref', [x.note.written.ref]);
+      if (x.role !== 'Reference' || !x.written) return;
+      const notes = (x.notes || [x.note]).filter((note) => note.written);
+      if (notes.length) x.written.dict.set('Ref', notes.map((note) => note.written.ref));
       // a note may be called for at several places
-      x.note.written.dict.set('Ref', [...(x.note.written.dict.get('Ref') || []), x.written.ref]);
+      for (const note of notes) note.written.dict.set('Ref', [...(note.written.dict.get('Ref') || []), x.written.ref]);
     });
     pdf.set(top, dict({ Type: name('StructElem'), S: name('Document'), P: root, K: kids }));
     const parents = this.pages.flatMap((page, i) => [i, pdf.add(Array.from(page.elements, (r) => r ?? null))]);

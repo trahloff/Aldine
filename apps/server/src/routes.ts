@@ -49,7 +49,7 @@ import { unzip, zipEntryCount, ZipError } from './unzip.js';
 import { IMPORT_LIMIT } from './importlimit.js';
 import { archiveFolderName, branchArchive } from './archive.js';
 import { currentSubmission, jobView as submissionView, startSubmission, submissionJob, SUBMISSION_FILE_RE } from './submission.js';
-import { ACCESSIBLE_FILE_RE, accessibleJob, accessibleView, currentAccessible, latestAccessible, olderThanSource, startAccessible } from './accessible.js';
+import { ACCESSIBLE_FILE_RE, accessibleJob, accessibleView, currentAccessible, joinAccessible, latestAccessible, leaveAccessible, olderThanSource, startAccessible } from './accessible.js';
 import { ADDED_STYLES, CHANGES_FILE_RE, changesJob, changesView, currentChanges, DELETED_STYLES, startChanges, type AddedStyle, type DeletedStyle } from './changes.js';
 import { guessRoot, detectRoot, adoptRootIfUnset, detectBranchEngine } from './root.js';
 import { config } from './config.js';
@@ -322,7 +322,7 @@ async function requireMember(req: any, reply: any, action: string): Promise<stor
  *  and, with "review", review comments. Every other write answers
  *  VIEW_ONLY, so a route added later is closed to them until it is listed here. */
 const VIEWER_WRITES = new Set([
-  '/api/projects/:id/compile', '/api/projects/:id/synctex', '/api/projects/:id/submission', '/api/projects/:id/changes-pdf', '/api/projects/:id/accessible',
+  '/api/projects/:id/compile', '/api/projects/:id/synctex', '/api/projects/:id/submission', '/api/projects/:id/changes-pdf', '/api/projects/:id/accessible', '/api/projects/:id/accessible/:job/leave',
   '/api/projects/:id/opened', '/api/projects/:id/listing', '/api/projects/:id/copy', '/api/projects/:id/tags',
   '/api/projects/:id/agent-activity/seen', '/api/projects/:id/since-visit/seen',
 ]);
@@ -3348,10 +3348,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   });
 
   // Accessible PDF (accessible.ts): up to several typesets' worth of work on a
-  // copy, under the same budget and gates as a typeset, held until it ends;
-  // whoever may typeset may ask for it. POST starts it (or answers with the
-  // one already running for the same person and branch), GET /:job follows
-  // it. GET without a job is the PDF made last on the branch and its web page, for
+  // copy, under the same budget and gates as a typeset, held from its turn in
+  // line until it ends; whoever may typeset may ask for it. POST starts it or
+  // puts it in line (or answers with the one the same person has on the branch),
+  // GET /:job follows it, POST /:job/leave gives up a place in line. GET without a job is the PDF made last on the branch and its web page, for
   // whoever may read the project's PDF, guests among them.
   app.post<{ Params: { id: string }; Body: { branch?: string } }>('/api/projects/:id/accessible', async (req, reply) => {
     const branch = req.body?.branch || 'main';
@@ -3360,17 +3360,21 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const key = clientKey(req, user?.id);
     const url = submissionUrl(req.params.id, branch);
     const running = currentAccessible(key, req.params.id, branch);
-    if (running) return reply.code(202).send(accessibleView(running, url));
+    if (running) return reply.code(202).send(accessibleView(joinAccessible(running), url));
     if (user && await usage.overQuota(user.id)) return reply.code(402).send({ error: 'Monthly typeset limit reached — upgrade your plan for more compile time.' });
     if (isBranchClosed(req.params.id, branch)) return reply.code(400).send({ error: 'This branch is being deleted' });
     if (compileLimiter && !(await compileLimiter.take(key))) return reply.code(429).send({ error: 'Typeset budget reached for this minute — try again shortly' });
-    if (!compileGate.tryAcquire(key)) return reply.code(429).send({ error: 'Too many typesets in flight — let the current ones finish' });
-    const started = Date.now();
-    const job = startAccessible(req.params.id, branch, key, reqAuthor(req), () => {
+    const job = startAccessible(req.params.id, branch, key, reqAuthor(req), () => compileGate.tryAcquire(key), () => {
       compileGate.release(key);
-      if (user) usage.recordCompile(user.id, Date.now() - started).catch(() => {});
+      if (user) usage.recordCompile(user.id, Date.now() - job.startedAt).catch(() => {});
     });
     return reply.code(202).send(accessibleView(job, url));
+  });
+
+  app.post<{ Params: { id: string; job: string } }>('/api/projects/:id/accessible/:job/leave', async (req) => {
+    const job = accessibleJob(req.params.id, req.params.job, clientKey(req, reqUser(req)?.id));
+    if (job) leaveAccessible(job);
+    return { ok: true };
   });
 
   app.get<{ Params: { id: string; job: string } }>('/api/projects/:id/accessible/:job', async (req, reply) => {

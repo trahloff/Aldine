@@ -1,0 +1,30 @@
+H1: 1 Turned
+P: Here ATA and BT are matrices, uTv and zTh, (AB)T = BTAT, and CTy beside CHy.
+  Formula alt=capital A transpose capital A
+  Formula alt=capital B transpose
+  Formula alt=u transpose v
+  Formula alt=z transpose h
+  Formula alt=open paren capital A capital B close paren transpose equals capital B transpose capital A transpose
+  Formula alt=capital C transpose y
+  Formula alt=capital C superscript capital H end superscript y
+H1: 2 Labels
+P: The teacher is fT and the student fS, with ∥fT − fS∥, L(fT, fS), θT i, θS i. The treated have YT, the controls
+  Formula alt=f superscript capital T
+  Formula alt=f superscript capital S
+  Formula alt=double vertical bar f superscript capital T end superscript minus f superscript capital S double vertical bar
+  Formula alt=capital L open paren f superscript capital T comma f superscript capital S close paren
+  Formula alt=theta sub i superscript capital T
+  Formula alt=theta sub i superscript capital S
+  Formula alt=capital Y superscript capital T
+  Formula alt=capital Y superscript capital C
+  Formula alt=tau equals capital Y superscript capital T end superscript minus capital Y superscript capital C
+  Formula alt=capital Y bar superscript capital T
+  Formula alt=n superscript capital T
+  Formula alt=n superscript capital C
+  Formula alt=x superscript capital T
+  Formula alt=x superscript capital S
+  Formula alt=capital P superscript capital T open paren x close paren
+  Formula alt=capital P superscript capital S open paren x close paren
+  Formula alt=x superscript capital T tilde sign capital P superscript capital T
+  Formula alt=script capital D superscript capital T
+  Formula alt=capital E superscript capital T equals capital E superscript capital A end superscript plus capital E superscript capital B

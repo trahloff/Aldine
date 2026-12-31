@@ -1,0 +1,12 @@
+H1: 1 Steps
+P: After T rounds it is xT, with f(xT) ≤ ϵ, xT+1, E[xT]. We write y0:T, y1:T, yT, p(yT|yT−1). But uTv is a produc
+  Formula alt=capital T
+  Formula alt=x superscript capital T
+  Formula alt=f open paren x superscript capital T close paren is less than or equal to epsilon
+  Formula alt=x superscript capital T plus 1 end superscript
+  Formula alt=blackboard capital E open bracket x superscript capital T close bracket
+  Formula alt=y superscript 0 colon capital T end superscript
+  Formula alt=y superscript 1 colon capital T end superscript
+  Formula alt=y superscript capital T
+  Formula alt=p open paren y superscript capital T given y superscript capital T minus 1 end superscript close paren
+  Formula alt=u transpose v

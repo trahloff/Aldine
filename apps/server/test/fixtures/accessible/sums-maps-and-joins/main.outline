@@ -4,7 +4,7 @@ H2: 1 Spaces
 P: The space splits as V ⊕ W and ⨁︁ i Vi, with V ⊕k W. We have p ∤ q, and a ∤ b.
   Formula alt=capital V direct sum capital W
   Formula alt=the direct sum over i of capital V sub i
-  Formula alt=capital V direct sum sub k capital W
+  Formula alt=capital V direct sum sub k end sub capital W
   Formula alt=p does not divide q
   Formula alt=a does not divide b
 H2: 2 Means
@@ -50,6 +50,6 @@ P: The step holds if the condition x > 0 ∧ y > 0 holds, and the clause p ∨ q
   Formula alt=x sub 1 or x bar sub 2 or x sub 3
 H2: 6 Series
 P: The sum ∑︁n i=1 aixi is a polynomial, as is ∑︁ j cjtj. A vector is ∑︁ i viei.
-  Formula alt=the sum from i equals 1 to n of a sub i x to the i
-  Formula alt=the sum over j of c sub j t to the j
-  Formula alt=the sum over i of v sub i e superscript i
+  Formula alt=the sum from i equals 1 to n of a sub i end sub x to the i
+  Formula alt=the sum over j of c sub j end sub t to the j
+  Formula alt=the sum over i of v sub i end sub e superscript i

@@ -1,6 +1,9 @@
 H1: How fast the corn is ground
 P: Ada Example 1,2
+  Reference
 P: Bo Sample 2,∗
+  Reference
+    Span alt=mark 2, star
 P: 1 University of Mills
 P: 2 Institute of Stones
 H2: Abstract

@@ -1,0 +1,195 @@
+H1: 1 Over the page
+P: A first paragraph that takes some room at the top of the page, before the code begins.
+P: 1 def one(a):
+  Code: 1 def one(a):
+P: 2 for b in a:
+  Code indent=4: 2 for b in a:
+    Span alt=indent 1, for
+P: 3 if b:
+  Code indent=8: 3 if b:
+    Span alt=indent 2, if
+P: 4 go(b)
+  Code indent=12: 4 go(b)
+    Span alt=indent 3, go(b)
+P: 5 stay(b)
+  Code indent=12: 5 stay(b)
+P: 6 leave(b)
+  Code indent=12: 6 leave(b)
+P: 7 rest(b)
+  Code indent=8: 7 rest(b)
+    Span alt=indent 2, rest(b)
+P: 8 for c in a:
+  Code indent=4: 8 for c in a:
+    Span alt=indent 1, for
+P: 9 if c:
+  Code indent=8: 9 if c:
+    Span alt=indent 2, if
+P: 10 go(c)
+  Code indent=12: 10 go(c)
+    Span alt=indent 3, go(c)
+P: 11 else:
+  Code indent=8: 11 else:
+    Span alt=indent 2, else:
+P: 12 stay(c)
+  Code indent=12: 12 stay(c)
+    Span alt=indent 3, stay(c)
+P: 13 return a
+  Code indent=4: 13 return a
+    Span alt=indent 1, return
+P: 14
+  Code: 14
+P: 15 def two(a):
+  Code: 15 def two(a):
+    Span alt=indent 0, def
+P: 16 if a:
+  Code indent=4: 16 if a:
+    Span alt=indent 1, if
+P: 17 return one(a)
+  Code indent=8: 17 return one(a)
+    Span alt=indent 2, return
+P: 18 while a:
+  Code indent=4: 18 while a:
+    Span alt=indent 1, while
+P: 19 a = a - 1
+  Code indent=8: 19 a = a - 1
+    Span alt=indent 2, a
+P: 20 if a == 4:
+  Code indent=8: 20 if a == 4:
+P: 21 break
+  Code indent=12: 21 break
+    Span alt=indent 3, break
+P: 22 return 0
+  Code indent=4: 22 return 0
+    Span alt=indent 1, return
+P: Then the text goes on, and there is an algorithm that is broken by hand.
+L
+  LI
+    Lbl: 1:
+    LBody
+      P: function Weigh(S, τ)
+        Formula alt=capital S comma tau
+      L
+        LI
+          Lbl: 2:
+          LBody
+            P: w ← 0
+              Formula alt=w left arrow 0
+        LI
+          Lbl: 3:
+          LBody
+            P: for all s ∈ S do
+              Formula alt=s in capital S
+            L
+              LI
+                Lbl: 4:
+                LBody
+                  P: w ← w + s ▷ s may be wet
+                    Formula alt=w left arrow w plus s
+                    Formula alt=comment:
+                    Formula alt=s
+        LI
+          Lbl: 5:
+          LBody
+            P: end for
+        LI
+          Lbl: 6:
+          LBody
+            P: return w
+              Formula alt=w
+  LI
+    Lbl: 7:
+    LBody
+      P: end function
+  LI
+    Lbl: 8:
+    LBody
+      P: procedure Main
+      L
+        LI
+          Lbl: 9:
+          LBody
+            P: Weigh(S, 3)
+              Formula alt=capital S comma 3
+        LI
+          Lbl: 10:
+          LBody
+            P: print “done”
+  LI
+    Lbl: 11:
+    LBody
+      P: end procedure
+Sect
+  P: (a) The wheel
+  P: (b) The stone
+  Caption: Figure 1: Parts named by hand.
+Sect
+  Caption: Table 1: Beside each other without a name of its own.
+  Table
+    TR
+      TH: Mill
+      TH: May
+    TR
+      TH: Upper
+      TD: 1
+    TR
+      TH: Lower
+      TD: 2
+  Table
+    TR
+      TH: Road
+      TH: June
+    TR
+      TH: North
+      TD: 3
+    TR
+      TH: South
+      TD: 4
+Sect
+  Caption: Table 2: A row that is broken by hand.
+  Table
+    TR
+      TH: Mill and
+      TH: Sacks
+      TH: Carts
+    TR
+      TH: its owner
+      TH: in May
+      TH: in June
+    TR
+      TH: Upper mill (Oar)
+      TD: 4
+      TD: 5
+    TR
+      TH: Lower mill (Reed)
+      TD: 6
+      TD: 7
+Sect
+  Caption: Table 3: Percent below the count.
+  Table
+    TR
+      TH: 
+      TH: Upper (n = 40)
+        Formula alt=n equals 40
+      TH: Lower (n = 50)
+        Formula alt=n equals 50
+    TR
+      TH: Wheel, n (%)
+        Formula alt=n
+      TD: 
+      TD: 
+    TR
+      TH: wood
+      TD: 10 (25)
+      TD: 20 (40)
+    TR
+      TH: iron
+      TD: 30 (75)
+      TD: 30 (60)
+    TR
+      TH: Age, mean (SD)
+      TD: 41.2 (3.1)
+      TD: 40.1 (2.9)
+    TR
+      TH: p value
+        Formula alt=p
+      TD [2x1]: 0.03

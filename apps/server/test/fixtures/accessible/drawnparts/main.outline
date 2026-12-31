@@ -14,7 +14,7 @@ P: sλ = .
 P: 1 2 3 + T.
   Formula alt=a diagram of 2 rows; row 1: 1, 2; row 2: 3; end diagram plus capital T
 P: A B.
-  Formula alt=capital A drawing: arr capital B
+  Formula alt=capital A right arrow capital B
 P: A B.
   Formula alt=capital A drawing without a description capital B
 P: x A B.
@@ -27,14 +27,14 @@ P: A B.
   Formula alt=capital A drawing without a description capital B
 P: A B, and x , x, √ x, ̸ D, /D, x y.
   Formula alt=capital A drawing without a description capital B
-  Formula alt=x
+  Formula alt=boxed x end boxed
   Formula alt=x underlined
   Formula alt=the square root of x
   Formula alt=capital D slash
   Formula alt=slash capital D
   Formula alt=x, y
 P: Text in the line, too, and word.
-  Figure alt=Figure: no description by the author yet
+  Span alt=right arrow
   Formula alt=a diagram of boxes; 2 rows of 2, 1; end diagram
 P: The mass mx 1 is about 4 g cm1 per turn.
   Formula alt=m sub x

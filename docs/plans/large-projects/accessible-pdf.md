@@ -33,13 +33,13 @@ December 2026: arXiv papers that had not been used to build it, each read
 whole. One misleading place anywhere, in a formula, a table, a note
 or a label, counts against the whole paper.
 
-| | Until the third round | Fourth round | Fifth round | Sixth round | Seventh round | Eighth round |
-|---|---|---|---|---|---|---|
-| Papers in English, by lot, without a misleading place | 34 of 97 | 20 of 42 | 23 of 48 | 16 of 48 | 14 of 24 | 23 of 48 |
-| Papers with four tables or more without one | not counted apart | 9 of 11 | not counted again | not counted again | not counted again | not counted again |
-| Papers in other languages without one | not counted | 5 of 18 | 0 of 8 | not counted | 0 of 8 | 4 of 16 |
-| Papers that get an accessible PDF, in another count | 450 of 450 | 450 of 450 | 170 of 170 | 170 of 170 | 170 of 170 | 450 of 450 |
-| Letters lost in those | none | none | none | none | none | none |
+| | Until the third round | Fourth round | Fifth round | Sixth round | Seventh round | Eighth round | Ninth round |
+|---|---|---|---|---|---|---|---|
+| Papers in English, by lot, without a misleading place | 34 of 97 | 20 of 42 | 23 of 48 | 16 of 48 | 14 of 24 | 23 of 48 | 25 of 48 |
+| Papers with four tables or more without one | not counted apart | 9 of 11 | not counted again | not counted again | not counted again | not counted again | not counted again |
+| Papers in other languages without one | not counted | 5 of 18 | 0 of 8 | not counted | 0 of 8 | 4 of 16 | 3 of 12 |
+| Papers that get an accessible PDF, in another count | 450 of 450 | 450 of 450 | 170 of 170 | 170 of 170 | 170 of 170 | 450 of 450 | 450 of 450 |
+| Letters lost in those | none | none | none | none | none | none | none |
 
 The fifth round was counted while it was being built: its first versions had 7
 of 18, its last two 16 of 24 from all fields and none of 6 in pure mathematics.
@@ -49,7 +49,9 @@ pdfLaTeX, up to 80 pages. The version before had 11 of the same 24.
 
 The eighth was counted the same way on more papers, and a doubtful place counted
 against the paper. Of the 48, 23 had nothing that misleads, 7 were doubtful and
-18 were not free. The version before had 20 of the same 48. Two more groups were
+18 were not free. For the version before, only the places that differ were
+judged, by someone who knew which version was which: it had 20 of the same 48,
+a number less sure than the others. Two more groups were
 counted apart: 12 of 24 outside mathematics and physics, and 8 of 24 in pure
 mathematics, where 49 of 27,342 formulas misled. Of 96 faults put in on purpose
 93 were found, so the numbers are rather too high than too low. That the seventh
@@ -61,6 +63,20 @@ there (3), a label told as "transpose" (2), a condition after "for all" (1) and
 rows of data told as heads of a table (1). Some had several. Five of the 12
 in other languages failed by one kind. One had no accessible PDF at all, for an
 interval written ]a, f(x)[; that is mended.
+
+The ninth was counted on 48 new papers in English and 12 in other languages. Of
+the 48, 25 had nothing that misleads, 3 were doubtful and 20 were not free.
+Again 93 of 96 faults put in on purpose were found. The version before was
+judged by every place that differs, without knowing which version was which: it
+had 23 of the same 48, and 4 of the same 12. Both differences are within chance.
+With 48 papers the true share may be anywhere from 38 to 66 %.
+
+What spoiled the 20: an upper index told as a power (7), names told letter by
+letter (5), a sign that means something else there (3), tables and their notes
+(3), a raised number told as if it stood on the line (1), two letters taken for
+a name (1), conditions told after both of their values (1) and two rows of a
+table told as one (1). Some had several. The last was new in this version and
+is mended since; the number is the one from before.
 
 The automatic check passes more papers than a reader does, so its number alone
 says too little. Most faults were upper indices told as powers and signs that

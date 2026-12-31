@@ -10,7 +10,7 @@ P: We have f(xn) → f(x) as n → ∞, and uk → u converges. The map A → B 
   Formula alt=a goes to 0
   Formula alt=b goes to 1 over 2
   Formula alt=for all x open paren p open paren x close paren right arrow q open paren x close paren close paren
-  Formula alt=integral f sub n d x goes to integral f d x comma, g sub n goes to g as n goes to infinity
+  Formula alt=integral f sub n end sub d x goes to integral f d x comma, g sub n goes to g as n goes to infinity
 H2: 2 Brackets
 P: ⃓ ⃓⃓ ∫︂1 0 2x dx = [︁ x2]︁1 0 = 1, y = [x]1 0, z = F(x) b a
   Formula alt=the integral from 0 to 1 of 2 x d x equals open bracket x squared close bracket evaluated from 0 to 1 equals 1 comma, y equals open bracket x close bracket evaluated from 0 to 1 comma, z equals capital F open paren x close paren vertical bar evaluated from a to b
@@ -31,6 +31,6 @@ P: We write X × Z Y, A n , Resz=0 f, Σ i ai, max+ u, minx f, a rate of 3 min�
   Formula alt=max superscript plus end superscript u
   Formula alt=the min over x of f
   Formula alt=3 per minute
-  Formula alt=f similar-or-equal sign sub k g
+  Formula alt=f similar-or-equal sign sub k end sub g
   Formula alt=open paren double vertical bar comma perp close paren
   Formula alt=a parallel sign b

@@ -77,6 +77,13 @@ function sharesOf(words) {
   return LISTS.map(([tag], n) => ({ tag, share: hits[n].length / words.length, kinds: new Set(hits[n]).size })).sort((a, b) => b.share - a.share);
 }
 
+/** The same for the words of a text: that of a whole paper is asked for more than once. */
+let last = { text: null, shares: null };
+function sharesIn(text) {
+  if (last.text !== text) last = { text, shares: sharesOf(text.toLowerCase().match(/\p{L}+/gu) || []) };
+  return last.shares;
+}
+
 /** The one language that has a small word, by word; null for one that several have. */
 const ONLY = new Map();
 const onlyIn = (w) => {
@@ -114,13 +121,25 @@ const areNear = (a, b) => a === b || NEAR.some((group) => group.includes(a) && g
 /** The entry of a list of references has a year. */
 const YEAR = /(?<!\d)(?:1[6-9]|20)\d\d(?!\d)/;
 
+/** Where a page was found and when, as the author writes it behind the title: the entry is not wholly in the title's language. */
+const FETCHED = {
+  de: /(?<!\p{L})(?:(?:abgerufen|zugegriffen|aufgerufen|besucht|eingesehen) (?:am|von)|zuletzt (?:abgerufen|besucht|geprüft)|letzter (?:zugriff|abruf)|zugriff am|verfügbar unter)(?!\p{L})/iu,
+  fr: /(?<!\p{L})(?:(?:consultée?|visitée?|accédé) le|page consultée|récupérée? (?:de|sur)|disponible (?:sur|à)|dernier accès|téléchargée? (?:de|sur))(?!\p{L})/iu,
+  es: /(?<!\p{L})(?:descargado (?:de|el)|recuperado (?:de|el)|(?:consultado|visitado|accedido) (?:el|en)|disponible en|último acceso|última consulta|fecha de (?:acceso|consulta))(?!\p{L})/iu,
+  pt: /(?<!\p{L})(?:(?:acesso|acess?ado|acedido) em|disponível em|recuperado de|último acesso|consultado em)(?!\p{L})/iu,
+  it: /(?<!\p{L})(?:accessibile (?:all|a)|(?:consultato|visitato) (?:il|per)|disponibile (?:su|all|a)|ultimo accesso|ultima consultazione|recuperato da)(?!\p{L})/iu,
+};
+/** The words of a web address are no language's: teca.it/book/… */
+const withoutAddresses = (text) => text.replace(/(?:https?:\/\/|www\.)\S+/g, ' ');
+
 /**
  * The language of a paragraph when its words leave no doubt that it is another
  * than the document's (`own`, a tag); else null. `of`: 'list' where it stands
  * in one, as the titles of works do, which have few small words, or 'heading'.
  */
 function otherLanguage(text, own, of = '') {
-  const said = text.normalize('NFC');
+  const said = withoutAddresses(text.normalize('NFC'));
+  if (of && FETCHED[own.split('-')[0].toLowerCase()]?.test(said)) return null;
   const isTitle = of === 'heading' || (of === 'list' && YEAR.test(said));
   const words = (of === 'list' ? said.replace(BETWEEN_NAMES, (word) => (word === 'and' ? word : ' ')) : said).toLowerCase().match(/\p{L}+/gu) || [];
   if (words.length < (isTitle ? 10 : 15)) return null;
@@ -189,7 +208,8 @@ function isLatin(text) {
  */
 function languageOfFew(text, own, needed = 3) {
   if (own.split('-')[0] !== 'la' && isLatin(text)) return 'la';
-  const said = text.normalize('NFC');
+  const said = withoutAddresses(text.normalize('NFC'));
+  if (FETCHED[own.split('-')[0].toLowerCase()]?.test(said)) return null;
   const all = ofFew(said, own, needed);
   if (all || needed < 3) return all;
   const unnamed = said.replace(NAMED, ' ');
@@ -205,8 +225,10 @@ function languageOfFew(text, own, needed = 3) {
  */
 function titleOf(said, own, isShown = false) {
   const [en, list] = ['en', own.split('-')[0]].map((l) => ALL_WORDS.find(([tag]) => tag.split('-')[0] === l)?.[1]);
-  const words = said.replace(BETWEEN_NAMES, ' ').replace(INITIAL, ' ').toLowerCase().match(/\p{L}+/gu) || [];
-  if (!list || list === en || words.length < (isShown ? 6 : 8) || words.some((w) => list.has(w) && !en.has(w)) || hasOthersLetters(said, 'en-US')) return null;
+  if (!list || list === en) return null;
+  // Geometry and Architecture in capitals is no pair of names there
+  const words = said.replace(BETWEEN_NAMES, (word) => (isShown && word === 'and' ? word : ' ')).replace(INITIAL, ' ').toLowerCase().match(/\p{L}+/gu) || [];
+  if (words.length < (isShown ? 6 : 8) || words.some((w) => list.has(w) && !en.has(w)) || hasOthersLetters(said, 'en-US')) return null;
   const kinds = (of) => new Set(words.filter((w) => of.has(w))).size;
   const isOnlyIts = (w) => en.has(w) && ALL_WORDS.every(([, other]) => other === en || !other.has(w));
   return kinds(en) > (isShown ? 1 : 2) && words.some(isOnlyIts) && ALL_WORDS.every(([, other]) => other === en || kinds(other) < kinds(en)) ? 'en-US' : null;
@@ -217,8 +239,13 @@ function ofFew(said, own, needed) {
   const isOwn = ([tag]) => tag.split('-')[0] === own.split('-')[0];
   const ownList = ALL_WORDS.find(isOwn)?.[1];
   if (words.length < 5 || (!ownList && !isInOtherLetters(own))) return null;
-  const told = words.map(onlyIn);
-  const found = ALL_WORDS.filter((x) => !isOwn(x)).map(([tag]) => { const hits = words.filter((w, i) => told[i] === tag || (tag === 'en-US' && THANKS.has(w))); return { tag, hits: hits.length, kinds: new Set(hits).size }; }).sort((a, b) => b.hits - a.hits);
+  const hits = new Map(ALL_WORDS.map(([tag]) => [tag, []]));
+  for (const w of words) {
+    const tag = onlyIn(w);
+    if (tag) hits.get(tag).push(w);
+    if (tag !== 'en-US' && THANKS.has(w)) hits.get('en-US').push(w);
+  }
+  const found = ALL_WORDS.filter((x) => !isOwn(x)).map(([tag]) => ({ tag, hits: hits.get(tag).length, kinds: new Set(hits.get(tag)).size })).sort((a, b) => b.hits - a.hits);
   const [first, second] = found;
   const list = ALL_WORDS.find(([tag]) => tag === first.tag)[1];
   if (first.kinds < needed || first.hits < words.length / 10 || first.hits <= 3 * second.hits || areNear(first.tag.split('-')[0], own.split('-')[0].toLowerCase())) return null;
@@ -247,21 +274,21 @@ function languageByWords(text) {
   if (byLetters) return { tag: byLetters, name: NAMES[byLetters] };
   const words = text.toLowerCase().match(/\p{L}+/gu) || [];
   if (words.length < 100) return null;
-  const [first, second] = sharesOf(words);
+  const [first, second] = sharesIn(text);
   const standsOut = first.share > 0.1 && first.share > 1.25 * second.share && first.kinds >= 5;
   return standsOut ? { tag: variantOf(first.tag, text), name: NAMES[first.tag] } : { tag: null };
 }
 
 /** How many times as many small words a text has of one language as of another, both by their tags. */
 function outweighs(text, tag, other) {
-  const shares = sharesOf(text.toLowerCase().match(/\p{L}+/gu) || []);
+  const shares = sharesIn(text);
   const [one, two] = [tag, other].map((t) => shares.find((x) => x.tag.split('-')[0] === t.split('-')[0].toLowerCase())?.share || 0);
   return one / Math.max(two, 1e-3);
 }
 
 /** Whether a text, also a short one, is English by its small words. */
 function isEnglish(text) {
-  const [first, second] = sharesOf(text.toLowerCase().match(/\p{L}+/gu) || []);
+  const [first, second] = sharesIn(text);
   return first.tag === 'en-US' && first.share > 0.1 && first.share > 1.25 * second.share;
 }
 

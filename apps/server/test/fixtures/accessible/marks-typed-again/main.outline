@@ -1,10 +1,13 @@
 H1: Marks that are typed again
 P: Anna Miller ∗ and Bea Baker ∗
   Reference
+    Span alt=mark star
   Reference
+    Span alt=mark star
 P: May 2030
 Note: ∗ The mill by the river, Oldtown.
   Lbl: ∗
+    Span alt=star
   P: The mill by the river, Oldtown.
 H2: 1 A sentence in two parts
 P: The mill by the river is old and slow, it has wheels of oak, and stones that were cut in another country.

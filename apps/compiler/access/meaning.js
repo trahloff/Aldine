@@ -6,7 +6,10 @@
  * ends of an interval, `noSet` a brace behind what it is an argument of.
  */
 const { WIDEST, DEEPEST, before: beforeIn, behind: behindIn, lastBefore, bracketsIn } = require('./brackets.js');
-const { partsOf: nodesBelow } = require('./nodes.js');
+const { isLeaf, partsOf: nodesBelow } = require('./nodes.js');
+
+/** Units as they stand upright behind a number. */
+const UNIT_NAMES = /^(?:[fpnμµmckMG]?m|[mkMGTPEZ]?eV|[kmnμµ]?g|[munpfμµ]?s|[kMGT]?Hz|[kMG]?pc|[kMG]?yr|[hkMG]?Pa|[kmMGTμµ]?[WVAKJNTF]|erg|dyn|Jy|sr|rad|deg|min|hr?|[mk]?mol|bar|Å|L|cd)$/;
 
 const isSign = (x, text) => x.type === 'mo' && x.text === text;
 const isBar = (x) => x.type === 'mo' && /^[|∣]$/.test(x.text);
@@ -369,7 +372,7 @@ function isDistribution(kids, i) {
   // \mathcal{CN}, the complex normal one
   if (name?.type === 'mrow' && wordsIn(name) === '𝒞𝒩') return true;
   if (!['mi', 'mtext'].includes(name?.type)) return false;
-  return LAWS.test(text) || (text === 'χ' && (kids[i].script || kids[i].high)?.text === '2') || /^(Exp|HalfCauchy)$/.test(text) || (/^[𝒩𝒰]$/u.test(text) && kids[i + 1]?.text === '(') || (text === 'CN' && kids[i + 1]?.text === '(') || (text === '𝒞' && /^[𝒩𝑁N]$/u.test(kids[i + 1]?.text || '') && kids[i + 2]?.text === '(');
+  return LAWS.test(text) || (text === 'χ' && (kids[i].script || kids[i].high)?.text === '2') || /^(Exp|HalfCauchy)$/.test(text) || (/^[𝒩𝒰]$/u.test(text) && kids[i + 1]?.text === '(') || (text === 'CN' && ((kids[i + 1]?.fenced && kids[i + 1].kids[0]) || kids[i + 1])?.text === '(') || (text === '𝒞' && /^[𝒩𝑁N]$/u.test(kids[i + 1]?.text || '') && kids[i + 2]?.text === '(');
 }
 /** Whether what stands behind ∼ is surely no distribution: 𝒪(ε), a constant, log s, |x|, n², e^{−x}. A root or a fraction may be the factor of one. */
 function isNoDistribution(kids, i) {
@@ -627,7 +630,7 @@ function isPairListed(kids, i) {
 
 /** Makes one number of 16{,}384, wherever it stands; `hasDecimals`: this paper has a comma for the decimal point; `decimals`: the numbers it types so without braces. */
 function joinTyped(x, hasDecimals, decimals = new Set()) {
-  if (!x) return;
+  if (!x || isLeaf(x.type)) return;
   const kids = x.kids || [];
   for (const y of [...BASES.map((key) => x[key]), ...(x.rows || []).flat(), ...kids]) joinTyped(y, hasDecimals, decimals);
   for (let i = 0; i < kids.length; i++) {
@@ -658,7 +661,7 @@ function joinTyped(x, hasDecimals, decimals = new Set()) {
  * `hasDecimals` as in joinTyped.
  */
 function joinThousands(x, hasDecimals) {
-  if (!x) return;
+  if (!x || isLeaf(x.type)) return;
   const kids = x.kids || [];
   const isBracketed = (i) => kids[i].type === 'mrow' && kids[i - 1]?.type === 'mo' && OPEN.test(kids[i - 1].text);
   for (const y of [x.base, x.top, x.bottom, ...(x.rows || []).flat(), ...kids.filter((_, i) => !isBracketed(i))]) joinThousands(y, hasDecimals);
@@ -691,6 +694,42 @@ const RARE_UNIT = /^(?:[RQYZ][A-Z]|[EPTGM][ACFHKST])$/;
  * `hasChemistry`: those that can be spelled so may be formulas in this paper;
  * `hasUnits`: it loads a package for units, which may write any.
  */
+/** The marks over a letter that make another letter of it. A hat and a tilde may be those of a variable. */
+const ON_LETTERS = { '´': '\u0301', '\u0301': '\u0301', '`': '\u0300', '\u0300': '\u0300', '¨': '\u0308', '\u0308': '\u0308' };
+const HATS = { '^': '\u0302', ˆ: '\u0302', '\u0302': '\u0302', '~': '\u0303', '˜': '\u0303', '\u0303': '\u0303' };
+/** The letter á of \acute{a}, or of a box in a formula: { text, upright } or null. */
+function accentedLetter(x, hasHats) {
+  if (x?.type === 'mi') { const letter = x.upright && x.face === 'rm' && !x.said ? x.text.normalize('NFC') : ''; return /^\p{L}$/u.test(letter) && /\p{M}/u.test(letter.normalize('NFD')) ? letter : null; }
+  if (x?.type === 'mtext') return /^\p{L}$/u.test(x.text) && /\p{M}/u.test(x.text.normalize('NFD')) ? x.text : null;
+  const mark = x?.type === 'mover' && x.accent && x.base?.type === 'mi' && x.base.upright && x.base.face === 'rm' && /^[a-zıȷ]$/i.test(x.base.text) && (ON_LETTERS[x.script?.text] || (hasHats && HATS[x.script?.text]));
+  const letter = mark && (x.base.text.replace('ı', 'i').replace('ȷ', 'j') + mark).normalize('NFC');
+  return letter?.length === 1 ? letter : null;
+}
+/**
+ * Makes one word of the upright letters around one with an accent, "gr á fica":
+ * TeX has \acute{a} for a sign of its own. `hasHats`: the paper's language
+ * writes words with a hat or a tilde.
+ */
+function joinAccentedWords(x, hasHats) {
+  if (!x || typeof x !== 'object' || isLeaf(x.type)) return;
+  for (const y of [...BASES.map((key) => x[key]), ...(x.rows || []).flat(), ...(x.kids || [])]) joinAccentedWords(y, hasHats);
+  const kids = x.kids || [];
+  if (!kids.some((k) => accentedLetter(k, hasHats))) return;
+  const partOf = (k) => (k?.type === 'mi' && k.upright && k.face === 'rm' && !k.said && /^\p{L}+$/u.test(k.text.normalize('NFC')) ? k.text.normalize('NFC') : accentedLetter(k, hasHats));
+  for (let i = 0; i < kids.length; i++) {
+    if (!partOf(kids[i])) continue;
+    let end = i + 1;
+    while (partOf(kids[end]) && !kids[end - 1].blankBehind && !kids[end].parted) end++;
+    const word = kids.slice(i, end).map(partOf).join('');
+    const [first, last] = [kids[i], kids[end - 1]];
+    if (end - i > 1 && word.length > 2 && /^\p{L}\p{Ll}+$/u.test(word) && kids.slice(i, end).some((k) => accentedLetter(k, hasHats))) {
+      const whole = { type: 'mi', text: word, upright: true, face: 'rm', ...(first.parted && { parted: true }), ...(last.blankBehind && { blankBehind: true }) };
+      kids.splice(i, end - i, whole);
+      if (kids.length === 1 && x.type === 'mrow' && !x.fenced) { delete x.kids; Object.assign(x, whole); return; }
+    } else i = end - 1;
+  }
+}
+
 /** i.i.d. typed as letters: no product. */
 function joinIid(x) {
   const kids = x.kids || [];
@@ -699,14 +738,40 @@ function joinIid(x) {
     const n = kids[i + 5] && text(kids[i + 5]) === '.' ? 6 : 5;
     if (kids.slice(i, i + 5).map(text).join('') === 'i.i.d' && kids.slice(i, i + 5).length === 5 && !/^m(i|n)$/.test(kids[i - 1]?.type || '')) kids.splice(i, n, { type: 'mtext', text: 'i.i.d.' });
   }
-  for (const y of [...BASES.map((key) => x[key]), ...(x.rows || []).flat(), ...kids]) if (y) joinIid(y);
+  if (!isLeaf(x.type)) for (const y of [...BASES.map((key) => x[key]), ...(x.rows || []).flat(), ...kids]) if (y) joinIid(y);
 }
 
+/** Joins the letters and digits of `names`, F1 and P@5, which TeX sets one by one; an index or exponent of the last digit is that of the name. */
+function joinNumbered(x, names) {
+  if (!x || !names.size) return;
+  const kids = x.kids || [];
+  const isPart = (k) => (k?.type === 'mi' && k.upright && !k.said) || (k?.type === 'mn' && !k.said) || (k?.type === 'mo' && k.text === '@');
+  for (let i = 0; i < kids.length; i++) {
+    if (kids[i].type !== 'mi' || !isPart(kids[i])) continue;
+    let text = '';
+    for (let k = i; k < kids.length && k < i + 12; k++) {
+      const last = /^m(sub|sup|subsup)$/.test(kids[k].type) && !kids[k].said ? kids[k].base : kids[k];
+      if (!isPart(last)) break;
+      text += last.text;
+      if (k > i && names.has(text) && !(last === kids[k] && isPart(kids[k + 1]) && [...names].some((name) => name.startsWith(text + kids[k + 1].text)))) {
+        const name = { type: 'mi', text, upright: true, whole: true, isNumbered: true };
+        kids.splice(i, k - i + 1, last === kids[k] ? name : { ...kids[k], base: name });
+        break;
+      }
+      if (last !== kids[k]) break;
+    }
+  }
+  for (const y of [...BASES.map((key) => x[key]), ...(x.rows || []).flat(), ...kids]) joinNumbered(y, names);
+  // the group it was typed in holds nothing else
+  const only = (y) => (y?.type === 'mrow' && !y.fenced && !y.said && y.kids.length === 1 && y.kids[0].isNumbered ? y.kids[0] : y);
+  for (const key of BASES) if (x[key]) x[key] = only(x[key]);
+  if (x.kids) x.kids.forEach((y, i) => { kids[i] = only(y); });
+}
 function keepNamesWhole(x, hasChemistry, hasUnits) {
   if (!x) return;
   if ((x.type === 'mtext' || (x.type === 'mi' && x.upright)) && /^(?=.*[A-Z].*[A-Z])[A-Za-z]{3,}$/.test(x.text) && !UNIT.test(x.text) && !(hasChemistry && ELEMENTS.test(x.text))) x.whole = true;
   if (!hasUnits) x.kids?.forEach((k, i) => { if (x.kids[i - 1]?.type === 'mn' && (k.type === 'mtext' || (k.type === 'mi' && k.upright)) && RARE_UNIT.test(k.text)) k.whole = true; });
-  for (const y of [...BASES.map((key) => x[key]), ...(x.rows || []).flat(), ...(x.kids || [])]) keepNamesWhole(y, hasChemistry, hasUnits);
+  if (!isLeaf(x.type)) for (const y of [...BASES.map((key) => x[key]), ...(x.rows || []).flat(), ...(x.kids || [])]) keepNamesWhole(y, hasChemistry, hasUnits);
 }
 
 /** What stands before the T of an inverse, a primed or a conjugate transpose, with its word. */
@@ -717,7 +782,7 @@ const isVector = (x) => (x?.type === 'mi' ? /^[\u{1d400}-\u{1d433}\u{1d468}-\u{1
 const counts = (x) => x?.type === 'mrow' && x.kids.some((k) => k.type === 'mo' && RELATION.test(k.text));
 
 /** Functors and groups that come in families, counted above. */
-const FAMILIES = /^(Ext|Tor|Hom|T?Sym|Alt|Aut|End|Pic|CH|HH|HC|Map|Gal|Div|Conf)$/;
+const FAMILIES = /^(Ext|Tor|Hom|Sq|Symm|gr|Fil|THH|TC|Der|Obs|T?Sym|Alt|Aut|End|Pic|CH|HH|HC|Map|Gal|Div|Conf)$/;
 /**
  * Tells what a letter or sign above something means where the paper leaves no doubt
  * (`letters`, see lettersIn() in mathlist.js): a T is a transpose when the paper
@@ -748,7 +813,7 @@ function readScripts(x, letters, inTensor = isTensor(x)) {
     const type = raised.face === 'ti' ? 'it' : raised.face;
     const isStep = type === 'it' && letters.steps.has(base.text?.normalize('NFKC'));
     if (!isStep && (!letters.own.has(type) || (isVector(base) && !/^[01]$/.test(x.low?.text || '')))) high.mark = before ? `${before} transpose` : 'transpose';
-    else if (!before && !(x.low && /^[)\]}⟩|∣]$/.test((base.kids?.at(-1) || base).text || ''))) high.upper = true;
+    else if (!before && !(x.low && /^[)\]}⟩|∣]$/.test((base.kids?.at(-1) || base).text || ''))) high.upper = !x.low && /^[|∣]$/.test((base.kids?.at(-1) || base).text || '') ? 'unproven' : true; // |X|^T is a number, and T may count
   } else if (isT(high) && isMatrix) high.upper = true; // P_{e=(u,v)}^T: a capital or bold letter raised to T is read "superscript capital T", right whether it is a transpose or a power, never "to the capital T"
   // x^\mu beside g_{\mu\nu}
   if (high?.type === 'mi' && (letters.tensor.has(high.text.normalize('NFKC')) || (inTensor && /^[α-ω]$/u.test(high.text.normalize('NFKC')))) && !takesPowers(x.base)) high.upper = true;
@@ -758,6 +823,7 @@ function readScripts(x, letters, inTensor = isTensor(x)) {
   // Eis^2_{mot,4,8}: one of a kind too, where a name has several things below it; a bias, a distance and an error are squared
   if (high?.type === 'mn' && /^\d$/.test(high.text) && base?.type === 'mi' && base.upright && /^[A-Z]?[a-z]{2,}$/.test(base.text) && !/^(?:bias|var|cov|std|err(?:or)?|dist|diam|rad|loss|cost|risk|log|ln|exp|sin|cos|tan|sinh|cosh|tanh|cot|sec|csc|max|min|sup|inf|det|tr|vol|sgn|sign|diag|norm|deg|dim)$/i.test(base.text) && x.low?.kids?.some((k) => k.text === ',')) high.upper = true;
   if (high?.type === 'mo' && high.text === '∨' && letters.wedge) high.mark = 'superscript vee';
+  if (isLeaf(x.type)) return;
   readScripts(x.base, letters, inTensor || isTensor(x.base));
   for (const y of [...BASES.slice(1).map((key) => x[key]), ...(x.rows || []).flat(), ...(x.kids || [])]) readScripts(y, letters);
 }
@@ -785,6 +851,11 @@ const valueOf = (x) => {
   if (power?.type === 'mrow' && power.kids.length === 2 && /^[−-]$/.test(power.kids[0].text)) return 10 ** -valueOf(power.kids[1]);
   return power ? 10 ** valueOf(power) : NaN;
 };
+/** 18° – 25° and 10% – 20%, a smaller amount and a larger one with the same unit. */
+function isSpanOfUnit(kids, i) {
+  const ofDegrees = (x) => (x?.type === 'msup' && /^[∘°◦]$/.test(x.script?.text || '') ? valueOf(x.base) : NaN);
+  return ofDegrees(kids[i - 1]) < ofDegrees(kids[i + 1]) || (kids[i - 1]?.text === '%' && kids[i + 2]?.text === '%' && valueOf(kids[i - 2]) < valueOf(kids[i + 1]));
+}
 
 const isEmptyNode = (x) => !x || (x.type === 'mrow' && !x.kids.length);
 /** What the prefixes of units stand for, and what a unit is so many of. */
@@ -822,6 +893,14 @@ function readOrders(tree) {
   });
 }
 
+/** Whether a quantity is measured by one of the same letter with a label in words, r and R_{eff}. */
+function isOwnScale(x, scale) {
+  const letter = (y) => ((y?.type === 'msub' ? y.base : y)?.type === 'mi' ? (y.base || y).text.normalize('NFKC') : '');
+  const label = scale?.type === 'msub' ? scale.script : null;
+  const isWord = !!label && (label.type === 'mrow' ? label.kids : [label]).every((y) => /^m(i|text)$/.test(y.type) && (y.upright || y.type === 'mtext')) && /^\p{L}{2,}$/u.test(wordsIn(label).replace(/\s/g, ''));
+  return isWord && letter(x) !== '' && letter(x).toLowerCase() === letter(scale).toLowerCase();
+}
+
 /**
  * Says "to" in a formula that is only a range of numbers, 300-306, ∼10^2-10^4
  * or 10-100 Mpc: a difference of a smaller number and a larger one stands with
@@ -846,7 +925,11 @@ function readRange(tree) {
   // 10 kpc - 10 Mpc
   const sign = kids.findIndex((x) => x.type === 'mo');
   if (sign > 1 && /^[−-]$/.test(kids[sign].text) && [kids.slice(0, sign), kids.slice(sign + 1)].every(([n, ...unit]) => valueOf(n) >= 0 && unit.length && unit.every(isUnit))) { if (maySpan(kids.slice(0, sign), kids.slice(sign + 1))) kids[sign].said = 'to'; return; }
-  const near = kids.findLastIndex((x) => x.type === 'mo' && /^[=<>≤≥∼≈≃]$/.test(x.text));
+  const near = kids.findLastIndex((x) => x.type === 'mo' && /^[=<>≤≥∼≈≃≲≳⪅⪆]$/.test(x.text));
+  // r ≈ 1-3 R_{eff}: so much of a length of its own kind, where x ≈ 1 - 3ε is a sum
+  if (near === 1 && kids.length === 6 && /^[∼≈≃]$/.test(kids[1].text) && isLess(kids.slice(2, 5)) && kids[2].type === 'mn' && kids[4].type === 'mn' && isOwnScale(kids[0], kids[5])) { kids[3].said = 'to'; return; }
+  // ∼×0.5-0.7
+  if (near >= 0 && kids[near + 1]?.text === '×' && kids.length === near + 5) kids = kids.filter((x, i) => i !== near + 1);
   // 35° − 50°, 1 − 2°: nobody reckons so with angles
   const degrees = (x) => (x?.type === 'msup' && /^[∘°◦]$/.test(x.script?.text || '') ? x.base : null);
   const isScale = (x) => x?.upright && /^[CF]$/.test(x.text || '');
@@ -858,7 +941,7 @@ function readRange(tree) {
   // α = 1.60 - 3.00 has its two numbers written alike; 1 - 3 may be a result
   // T = 5-10 steps: a difference would have its result
   const isOfUnits = near >= 0 && kids[near].text === '=' && kids.length > near + 4 && kids.slice(near + 4).every(isUnit) && kids.slice(near + 4).some((x) => /\p{L}/u.test(wordsIn(x)));
-  if (near >= 0 && !isOfUnits && !/^[∼≈≃]$/.test(kids[near].text) && !(kids[near].text === '=' && [1, 3].every((i) => /\.\d/.test(kids[near + i]?.text || '')) && /\.\d+/.exec(kids[near + 1].text)[0].length === /\.\d+/.exec(kids[near + 3].text)[0].length)) return;
+  if (near >= 0 && !isOfUnits && !/^[∼≈≃≲≳⪅⪆]$/.test(kids[near].text) && !(kids[near].text === '=' && [1, 3].every((i) => /\.\d/.test(kids[near + i]?.text || '')) && /\.\d+/.exec(kids[near + 1].text)[0].length === /\.\d+/.exec(kids[near + 3].text)[0].length)) return;
   if (near >= 0) kids = kids.slice(near + 1);
   if (near >= 0 && kids.length === 1 && kids[0].fenced) kids = (kids[0].kids[1].type === 'mrow' ? kids[0].kids[1].kids : kids[0].kids.slice(1, -1)).filter((x) => x.type !== 'mspace');
   if (!isSpan(kids) || !/^[−-]$/.test(kids[1].text)) return;
@@ -1112,7 +1195,21 @@ function endsPair(kids, i) {
   return inner[0]?.text === '(' && inner.some((x) => x.text === ',');
 }
 
-const partsOf = (x) => [x.base, x.script, x.low, x.high, x.top, x.bottom, ...(x.kids || []), ...(x.rows || []).flat()].filter(Boolean);
+/** What is right below one, its scripts first. */
+function partsOf(x) {
+  if (isLeaf(x.type)) return [];
+  const parts = [];
+  const { base, script, low, high, top, bottom, kids, rows } = x;
+  if (base) parts.push(base);
+  if (script) parts.push(script);
+  if (low) parts.push(low);
+  if (high) parts.push(high);
+  if (top) parts.push(top);
+  if (bottom) parts.push(bottom);
+  if (kids) for (const y of kids) if (y) parts.push(y);
+  if (rows) for (const row of rows) for (const y of row) if (y) parts.push(y);
+  return parts;
+}
 
 /** Two numbers of two digits or more with a stroke between them, the smaller one first: from one year to the other. */
 const isYears = (x) => { const [, from, to] = /^(\d{2,})\s*[−–-]\s*(\d{2,})$/.exec(textOf(x)) || []; return Number(from) < Number(to); };
@@ -1237,6 +1334,11 @@ function tellIndices(root) {
     const held = all.slice(from + 1, -1);
     return isOne(held) || (held.some((y) => y.text === '⊗') && held.every((y) => y.text === '⊗' || isLetter(stem(y)))) || (close === ']' && isCapital(before));
   };
+  /** Whether the bar before `at` has another one before it on its side of a relation, |A|²|B|^N. */
+  const isClosing = ({ row, at } = {}) => {
+    const before = (row || []).slice(0, at - 1);
+    return before.slice(before.findLastIndex((k) => /^[=<>≤≥:,]$/.test(k?.text || '')) + 1).filter((k) => /^[|∣]$/.test(k?.text || k?.base?.text || '')).length % 2 === 1;
+  };
   /** Whether the brackets that end before `at` hold letters with what stands at them, (Φ^{−1}), and nothing reckoned. */
   const holdsLettersOnly = ({ row, at } = {}) => !!row && holdsLetters(row, at);
   /** Formulas and cells: the parts of a row are products of their own, anything else is one. */
@@ -1274,6 +1376,13 @@ function tellIndices(root) {
     if (high && !high.mark && isLetter(high) && !/^[pqrs]$/.test(high.text.normalize('NFKC')) && isLetter(x.low) && high.text === x.low.text && isLetter(letter)) high.upper = true;
     // 𝕄^∞, a space of sequences; of a limit of powers it is true too
     if (high?.text === '∞' && !high.mark && letter?.type === 'mi') high.upper = true;
+    // f|^{V_k} is f with fewer values, and no power of a bar; |A|^{N−1} has another bar before it
+    if (high && !high.mark && /^[|∣]$/.test(x.base?.text || '') && !x.pair && !x.base.pair && !isClosing(rest) && /^\p{Lu}$/u.test((stem(high.type === 'mrow' ? high.kids[0] : high)?.text || '').normalize('NFKC'))) high.upper = true;
+    // 2^{\rm e}, 1^{\text{ère}}, 3^{\text{o}}: the second, the first, the third
+    const ending = high && !high.mark && x.type === 'msup' && x.base?.type === 'mn' && /^\d+$/.test(x.base.text) && (high.type === 'mtext' || (high.type === 'mi' && high.upright && high.face === 'rm')) ? high.text.trim() : '';
+    if (/^(?:ers?|res?|i?[èe]mes?|ères?|nde?|es?|os?|as?)$/.test(ending)) high.upper = true;
+    // 2.59^{+0.08} is how far a value may be off
+    if (high?.type === 'mrow' && !high.mark && x.base?.type === 'mn' && high.kids.length === 2 && high.kids[0].text === '+' && high.kids[1].type === 'mn' && /^\d+[.,]\d+$/.test(high.kids[1].text)) high.upper = true;
     if (high && !high.upper && !high.mark && isNoPower(x, high, rest)) high.upper = true;
     // ℝ^{b,d} and ℝ^{1,3}: a list is no number
     if (high?.type === 'mrow' && !high.upper && !high.mark && isListed(high.kids) && isLetter(letter) && letter.text !== 'e') high.upper = true;
@@ -1430,6 +1539,11 @@ function interpret(x, before, open = null) {
   // n!! is no (n!)!
   x.kids?.forEach((k, i) => { if (k?.text === '!' && k.type === 'mo' && x.kids[i + 1]?.type === 'mo' && x.kids[i + 1].text === '!' && x.kids[i + 2]?.text !== '!' && isOperand(x.kids[i - 1]) && x.kids[i - 1].text !== '!') { x.kids.splice(i, 2, { ...k, text: '!!', said: 'double factorial', called: 'double factorial' }); } });
   for (const key of BASES) interpret(x[key], key === 'base' ? before : undefined);
+  // the map a· multiplies by a: no "a dot"
+  if (/^m(?:over|under|underover)$/.test(x.type) && /^[→⟶←⟵↪↠]$/.test(x.base?.text || '')) for (const label of [x.script, x.high, x.low]) {
+    const own = (label?.kids || []).filter((k) => k.type !== 'mspace');
+    if (own.length > 1) for (const k of [own[0], own.at(-1)]) if (/^[·⋅]$/.test(k.text || '') && (!k.said || k.said === 'dot')) k.said = 'times';
+  }
   // 54.7^o
   if (x.type === 'msup' && x.base?.type === 'mn' && x.script?.type === 'mi' && x.script.text === 'o') x.script.mark = 'degrees';
   // (Pu)^{\hat{}}, a hat too wide to stand over what it is meant for
@@ -1493,6 +1607,8 @@ function interpret(x, before, open = null) {
   if (x.type === 'msub' && x.base?.type === 'msup' && x.base.base?.large && x.base.script.text === '′') { Object.assign(x, { type: 'msubsup', base: x.base.base, low: x.script, high: x.base.script }); delete x.script; }
   if (x.type === 'mo') x.said = x.called || ALONE[x.text] || PUNCTUATION[x.text] || (x.text === '∼' ? SIMILAR : undefined);
   if (x.type === 'mo' && x.text === '∘') x.said = 'circle';
+  // f(., y): the point stands for what may come there
+  (x.kids || []).forEach((k, i, kids) => { if (k?.text === '.' && /^[([,;]$/.test(kids[i - 1]?.text || '') && /^[)\],;]$/.test(kids[i + 1]?.text || '')) k.called = k.said = 'dot'; });
   // ℓ^{sub}: "superscript sub" would open an index that never comes
   if ((x.type === 'mi' || x.type === 'mtext') && /^(sub|end|over)$/.test(x.text.trim())) x.said = `the word ${x.text.trim()}`;
   // Z_{1-loop}: nobody takes a word from a number in an index
@@ -1502,7 +1618,7 @@ function interpret(x, before, open = null) {
   // □_{i=1}^n P_i, a product of graphs
   if (x.type === 'msubsup' && x.base?.type === 'mo' && /^[□⊠⊡⊞]$/.test(x.base.text) && x.low.kids?.some((k) => k.text === '=')) x.type = 'munderover';
   // rows of a matrix with nothing in them are the space of \\ \\
-  if (x.type === 'mtable' && x.rows.length > 2) { const holds = (c) => !!c && textOf(c).trim() !== ''; const full = x.rows.filter((r) => r.some(holds)); if (full.length < x.rows.length && full.length > 1 && full.every((r) => r.every(holds))) x.rows = full; }
+  if (x.type === 'mtable' && x.rows.length > 2) { const holds = (c) => !!c && textOf(c).trim() !== ''; const full = x.rows.filter((r) => r.some(holds)); if (full.length < x.rows.length && full.length > 1 && full.every((r) => r.every(holds))) keepRows(x, full); }
   // {- \atop 0,…,0}, the two rows of a Meijer G-function, and a rule with nothing above its line: a dash for the empty one, no minus whose number is missing
   const column = x.type === 'mfrac' ? [x.top, x.bottom] : x.type === 'mtable' && x.rows.length === 2 && x.rows.every((r) => r.length === 1) ? x.rows.map(([c]) => c) : [];
   const alone = column.map((y) => { while (y?.type === 'mrow') { const kids = y.kids.filter((k) => k.type !== 'mspace' && (k.type !== 'mtext' || k.text.trim())); if (kids.length !== 1) break; [y] = kids; } return y; });
@@ -1545,6 +1661,8 @@ function interpret(x, before, open = null) {
   x.kids = joined(x.kids, (k, i) => {
     const [one, two, three] = [k, x.kids[i + 1], x.kids[i + 2]].map((y) => (y?.type === 'mo' ? y.text : ''));
     const sign = one === ':' && two === ':' && three === '=' ? '⩴' : one === ':' && two === '=' && !isOrderEnd(i) ? '≔' : one === '=' && two === ':' && !(x.kids[i - 1]?.text === ':' && isOrderEnd(i - 1)) && !isOrdered(x.kids.slice(i + 2)) ? '≕' : '';
+    // two dots in a box, one above the other, and =: a := made by hand
+    if (i && two === '=' && k.type === 'mrow' && k.kids.length === 2 && k.kids.every((y) => y.type === 'mo' && /^[·⋅.]$/.test(y.text))) return [2, { ...x.kids[i + 1], text: '≔' }];
     // t[x := s] puts s in the place of x
     const isPut = sign === '≔' && x.kids[i - 2]?.text === '[' && isOperand(x.kids[i - 3]) && x.kids.slice(i + 2).some((k) => (k.base || k).text === ']');
     if (sign) return [sign === '⩴' ? 3 : 2, { ...x.kids[i + 1], text: sign, ...(isPut && { said: 'colon equals', called: 'colon equals' }) }];
@@ -1590,7 +1708,7 @@ function interpret(x, before, open = null) {
     // \Re λ and \Im (z), but not a set ℜ by itself
     if (k.isPartOf && (/^(mi|mn|mfrac|msub|msup|msubsup|mover|munder|munderover|mrow|msqrt)$/.test(kids[i + 1]?.type || '') || /^[([{|∣‖∥⦀⟨∑∏∫-∳]$/.test(kids[i + 1]?.text || ''))) k.said = k.isPartOf;
     // "equals sign (" would be the sign =
-    else if (/^(mi|mtext)$/.test(k.type) && k.text.trim() === 'sign' && (k.type === 'mtext' || k.upright) && /^[([{|]$/.test(kids[i + 1]?.text || '')) k.said = 'the sign of';
+    else if (/^(mi|mtext)$/.test(k.type) && /^(?:sign|sgn)$/.test(k.text.trim()) && (k.type === 'mtext' || k.upright) && /^[([{|]$/.test(kids[i + 1]?.text || '')) k.said = 'the signum of';
     else if (/^[ℜℑ]$/.test(k.text || '') && !k.isPartOf && !k.said) k.said = `fraktur capital ${k.text.normalize('NFKC')}`;
     // 20 2^{j−4}: two numbers side by side are one to the ear
     if (k.type === 'mn' && !k.said && kids[i + 1]?.type === 'msup' && [k, kids[i + 1].base].every((y) => y?.type === 'mn' && /^[\d.,]+$/.test(y.text)) && /\p{L}/u.test(textOf(kids[i + 1].script))) kids.splice(i + 1, 0, { type: 'mspace', said: 'times' });
@@ -1610,6 +1728,8 @@ function interpret(x, before, open = null) {
     if (k.text === '−' && k.role === 'ord' && !k.said && [kids[i - 1], kids[i + 1]].every((y) => stem(y)?.type === 'mi') && [kids[i - 1], kids[i + 1]].some((y) => stem(y).upright && !stem(y).operator && /^\p{L}{3,}$/u.test(stem(y).text))) k.said = 'dash';
     // fit/record in the words at an arrow is no quotient
     if (k.text === '/' && [kids[i - 1], kids[i + 1]].every((y) => (y?.type === 'mtext' || (y?.type === 'mi' && y.upright && !y.operator)) && /\p{Ll}{3}$/u.test(y.text.trim())) && !kids.some((y) => /^[=≤≥<>]$/.test(y.text || ''))) k.said = 'slash';
+    // \text{F1}/\text{EM} and \texttt{dev}/\texttt{test}: words set as text, but for units and in an equation
+    if (k.text === '/' && !k.said && [kids[i - 1], kids[i + 1]].every((y, _, both) => (y?.type === 'mtext' || (y?.type === 'mi' && y.upright && !y.operator && both.some((k) => k?.isNumbered))) && /\p{L}[\p{L}\d@]/u.test(y.text) && !UNIT_NAMES.test(y.text.trim())) && kids[i - 2]?.type !== 'mn' && !kids.some((y) => /^[=≤≥<>≈∼]$/.test(y.text || ''))) k.said = 'slash';
     // \text{AUC}/\text{AUG} by itself names two things
     if (k.text === '/' && !k.said && kids.length === 3 && [kids[0], kids[2]].every((y) => (y.type === 'mtext' || (y.type === 'mi' && y.upright && !y.operator)) && /^\p{Lu}[\p{Lu}\d]+$/u.test(y.text.trim()))) k.said = 'slash';
     // kb/ks, two bands: one or the other
@@ -1626,7 +1746,7 @@ function interpret(x, before, open = null) {
     if (k.type === 'msup' && k.script.type === 'mn' && kids[i + 1]?.upright && isSubstance(kids[i + 1]) && endsPair(kids, i)) k.script.upper = true;
     // a product of its own, α ∧^{BV} β
     // 22–25, a dash typed as text: nobody reckons with one
-    if (k.type === 'mtext' && /^\s*[–-]\s*$/.test(k.text) && valueOf(kids[i - 1]) < valueOf(kids[i + 1])) kids[i] = k = { type: 'mo', text: '–', said: 'to', called: 'to' };
+    if (k.type === 'mtext' && /^\s*[–-]\s*$/.test(k.text) && (valueOf(kids[i - 1]) < valueOf(kids[i + 1]) || isSpanOfUnit(kids, i))) kids[i] = k = { type: 'mo', text: '–', said: 'to', called: 'to' };
     // a\text{-}b: no voice says a bare hyphen
     else if (k.type === 'mtext' && /^\s*[–-]\s*$/.test(k.text) && !k.said && [kids[i - 1], kids[i + 1]].every((y) => y && y.type !== 'mtext' && y.type !== 'mspace' && (y.type !== 'mo' || /^[()]$/.test(y.text)))) k.said = 'dash';
     // −^♭ and −_+ for what they are given: a minus has no index
@@ -1669,7 +1789,7 @@ function interpret(x, before, open = null) {
     else if (k.text === '∗' && (between || (isOperand(kids[i - 1]) && /^[|∣‖∥⦀]$/.test(kids[i + 1]?.text || '') && kids.slice(Math.max(0, i - WIDEST), i).filter((y) => signOf(y)?.text === kids[i + 1].text).length % 2 === 0) || [[i - 1, i + 1], [i + 1, i - 1]].some(([dots, other]) => /^[⋯…]$/.test(kids[dots]?.text || '') && (other < i ? isOperand(kids[other]) : startsOperand(kids[other]))))) k.said = 'asterisk';
     // a ≈ 19% reduction
     else if (k.text === '≈' && !i && !before && !k.isBehind && isNumber(kids[/^[±−-]$/.test(kids[1]?.text) ? 2 : 1])) k.said = 'approximately';
-    else if (k.text === '∼') k.said = ((!i || RELATION.test(kids[i - 1].text)) && isNumber(kids[/^[±−-]$/.test(kids[i + 1]?.text) ? i + 2 : i + 1]) && !(k.isBehind && kids[i + 1].text === '0') ? 'about' : similar(kids, i)) || k.said; // nothing is about 0: φψ &∼ 0 leaves out what is regular
+    else if (k.text === '∼') k.said = ((!i || RELATION.test(kids[i - 1].text)) && isNumber(kids[/^[±−×-]$/.test(kids[i + 1]?.text) ? i + 2 : i + 1]) && !(k.isBehind && kids[i + 1].text === '0') ? 'about' : similar(kids, i)) || k.said; // nothing is about 0: φψ &∼ 0 leaves out what is regular
     // F ∧ F and a ∧ b are no statements, nor is the maximum u ∨ v
     else if (JOINS.test(k.text) && !isLogic(i)) k.said = k.text === '∧' ? 'wedge' : 'vee';
   });
@@ -1705,7 +1825,9 @@ function interpret(x, before, open = null) {
   }
   // 300 K, 2 × 10² K and 3 μG: the letter of a unit is no quantity
   kids.forEach((k, i) => {
-    if (!(k.type === 'mtext' || (k.type === 'mi' && k.upright)) || !/^\s*[AFGHJKNTVW]\s*$/.test(k.text)) return;
+    if (!(k.type === 'mtext' || (k.type === 'mi' && k.upright)) || !/^\s*[ABFGHJKMNTVW]\s*$/.test(k.text)) return;
+    // 16.8M parameters and 7B tokens, but no 2M x of an upright matrix
+    if (/[BM]/.test(k.text) && startsOperand(kids.slice(i + 1).find((y) => y.type !== 'mspace' && y.type !== 'mtext'))) return;
     let at = i - 1;
     while (at >= 0 && (kids[at].type === 'mspace' || /^[μµ]$/.test(kids[at].text || ''))) at--;
     // 2 J(𝐅) is a function twice
@@ -1901,6 +2023,17 @@ function joinSizes(kids) {
 
 /** (III'): the prime hangs on the last I alone, and II with an I′ behind it is no number. */
 function joinRoman(kids) {
+  // $(ii)$, the number of an item, and no i times i
+  const typed = kids.length > 3 && kids[0]?.text === '(' && kids.at(-1)?.text === ')' ? kids.slice(1, -1) : [];
+  // I(ξ) + II(ξ) + III(ξ), the parts of a sum: nobody writes the square of an I so
+  for (let i = 0; i + 1 < kids.length; i++) {
+    if (kids[i]?.type !== 'mi' || kids[i].text.normalize('NFKC') !== 'I') continue;
+    let to = i + 1;
+    while (kids[to]?.type === 'mi' && kids[to].text.normalize('NFKC') === 'I') to++;
+    if (to - i > 1 && to - i < 4 && kids[to]?.text === '(' && (!i || kids[i - 1]?.type === 'mo' || kids[i - 1]?.type === 'mspace')) kids.splice(i, to - i, { type: 'mi', text: 'I'.repeat(to - i), upright: true });
+  }
+  const number = typed.map((k) => (k.type === 'mi' ? k.text.normalize('NFKC') : ' ')).join('');
+  if (typed.length > 1 && /^(?:i{2,3}|iv|vi{2,3})$/.test(number)) kids.splice(1, typed.length, { type: 'mi', text: number, upright: true });
   for (let i = 0; i + 1 < kids.length; i++) {
     const [one, other] = [kids[i], kids[i + 1]];
     if (one?.type === 'mi' && one.upright && /^[IVX]+$/.test(one.text) && other?.type === 'msup' && other.base?.type === 'mi' && other.base.upright && /^[IVX]$/.test(other.base.text) && /^[′″]$/.test(other.script?.text || '')) kids.splice(i, 2, { ...other, base: { ...one, text: one.text + other.base.text } });
@@ -1935,19 +2068,42 @@ function partBlocks(kids) {
   }
 }
 
+/** Leaves the `kept` rows in a table, with the lines between them. */
+function keepRows(table, kept) {
+  const lines = table.rowLines?.map((n) => table.rows.slice(0, n + 1).filter((r) => kept.includes(r)).length - 1);
+  if (lines) table.rowLines = [...new Set(lines)].filter((n) => n >= 0 && n < kept.length - 1);
+  if (!table.rowLines?.length) delete table.rowLines;
+  table.rows = kept;
+}
+
 /**
  * Mends what is typed otherwise than meant, wherever it stands. Rows of a table
  * in which nothing stands go, as authors type \\ & \\ for more room between
  * two; a matrix keeps them.
  */
 function mendTyped(x, isMatrix = false) {
+  // d\,{}^{2n}x: the number of variables belongs to the d, and to no letter behind it; ^{3}H is an isotope, and d ᵗx a transpose
+  (x.kids || []).forEach((k, i) => {
+    if (k.type !== 'msup' || !isNothing(k.base) || k.script?.type === 'mo' || /^(?:[tT]|\d{2,})$/.test(textOf(k.script).normalize('NFKC'))) return;
+    let at = i - 1;
+    while (x.kids[at]?.type === 'mspace') at--;
+    if (x.kids[at]?.type !== 'mi' || x.kids[at].text.normalize('NFKC') !== 'd' || !isLetter(stem(x.kids.slice(i + 1).find((y) => y.type !== 'mspace')))) return;
+    k.base = x.kids[at];
+    x.kids[at] = { type: 'mrow', kids: [] };
+  });
+  // \textbf{[}A, B\textbf{]}: brackets typed as text, which no voice says
+  const typedIn = (is) => (x.kids || []).filter((k) => k.type === 'mtext' && !k.said && is.test(k.text));
+  const [opening, closing] = [typedIn(/^\s*[([{⟨]\s*$/), typedIn(/^\s*[)\]}⟩]\s*$/)];
+  // (1) and (R) are names, whose brackets are a pause
+  const isName = opening.length === 1 && opening[0].text.trim() === '(' && x.kids.slice(x.kids.indexOf(opening[0]) + 1, x.kids.indexOf(closing[0])).filter((k) => k.type !== 'mspace').length < 2;
+  if (opening.length && opening.length === closing.length && !isName) for (const k of [...opening, ...closing]) Object.assign(k, { type: 'mo', text: k.text.trim(), role: opening.includes(k) ? 'open' : 'close' });
   // the (h) of Ψ_{e(h)}(z): with its brackets said, one hears where the index ends
   const index = x.type === 'msub' ? x.script : x.type === 'msubsup' ? x.low : null;
   const [letter, open, , close] = index?.type === 'mrow' ? index.kids : [];
   if (index?.kids?.length === 4 && isLetter(letter) && open.text === '(' && close.text === ')') open.plainly = true;
   if (x.type === 'mtable' && !isMatrix && x.rows.length > 1) {
     const rows = x.rows.filter((r) => !r.every(isFree));
-    if (rows.length && rows.length < x.rows.length) x.rows = rows;
+    if (rows.length && rows.length < x.rows.length) keepRows(x, rows);
     // an "if" of the cases typed without \text: letters, no product
     for (const r of x.rows) for (const cell of r.slice(1)) {
       const kids = cell?.type === 'mrow' ? cell.kids : [];
@@ -2012,6 +2168,8 @@ function interpretWhole(x, before, open) {
   freeBars(x);
   readBounds(x, holdsIntegral(x));
   interpret(x, before, open);
+  // \texttt{dev}$/$\texttt{test}: a formula of nothing else divides nothing
+  if (isSign(x, '/')) x.said = 'slash';
   // of an exponent, x^{17/30}, there is no second value
   const ofExponents = (y) => { const own = (y.type === 'msup' ? y.script : y.high)?.kids; if (own?.length === 3 && own[1].text === '/' && own[1].said === 'slash' && own[0].type === 'mn' && own[2].type === 'mn') delete own[1].said; partsOf(y).forEach(ofExponents); };
   ofExponents(x);
@@ -2024,4 +2182,4 @@ function interpretWhole(x, before, open) {
   return x;
 }
 
-module.exports = { joinIid, joinCedillas, COUNTED, holdsSubstance, ELEMENTS, takesPowers, isOfSpace, interpret: interpretWhole, knowIndices: (set) => { known = set; }, knowNotedNumbers: (is) => { hasNotedNumbers = is; }, lookForLogic, asMark, joinTyped, joinThousands, keepNamesWhole, readRange, readScripts, readRootUnits, readSpans, unitOverPoint };
+module.exports = { joinNumbered, joinAccentedWords, UNIT_NAMES, joinIid, joinCedillas, COUNTED, holdsSubstance, ELEMENTS, takesPowers, isOfSpace, interpret: interpretWhole, knowIndices: (set) => { known = set; }, knowNotedNumbers: (is) => { hasNotedNumbers = is; }, lookForLogic, asMark, joinTyped, joinThousands, keepNamesWhole, readRange, readScripts, readRootUnits, readSpans, unitOverPoint };

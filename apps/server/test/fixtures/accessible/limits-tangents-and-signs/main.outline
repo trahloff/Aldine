@@ -17,7 +17,7 @@ P: The tangential part of a vector is written with a raised sign. Let uk be mill
   Formula alt=f sub k colon capital M to capital N
 H2: 2 Parts
 P: 0 = (∆gu − ε∆2 gu)⊤ = ∆gu + A(u), |(∆2uk)⊤| ≤ C.
-  Formula alt=0 equals open paren capital delta sub g u minus epsilon capital delta sub g squared u close paren tangential equals capital delta sub g u plus capital A open paren u close paren comma, vertical bar open paren capital delta squared u sub k close paren tangential vertical bar is less than or equal to capital C.
+  Formula alt=0 equals open paren capital delta sub g end sub u minus epsilon capital delta sub g squared u close paren tangential equals capital delta sub g end sub u plus capital A open paren u close paren comma, vertical bar open paren capital delta squared u sub k close paren tangential vertical bar is less than or equal to capital C.
 H2: 3 Signs
 P: sH ij = sign(yi − yj), sR ij = sign(ŷi − ŷj), s = sgn(x), 2 sign(x).
-  Formula alt=s sub i j end sub superscript capital H equals the sign of open paren y sub i minus y sub j close paren comma, s sub i j end sub superscript capital R equals the sign of open paren y hat sub i minus y hat sub j close paren comma, s equals sgn open paren x close paren comma, 2 the sign of open paren x close paren.
+  Formula alt=s sub i j end sub superscript capital H equals the signum of open paren y sub i minus y sub j close paren comma, s sub i j end sub superscript capital R equals the signum of open paren y hat sub i minus y hat sub j close paren comma, s equals the signum of open paren x close paren comma, 2 the signum of open paren x close paren.

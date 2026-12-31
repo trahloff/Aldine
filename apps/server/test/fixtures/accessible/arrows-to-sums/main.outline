@@ -1,0 +1,16 @@
+H1: Ropes to their sums
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Values
+P: The pulls add up, pn → ∏︁ k qk and sn(x) → ∫︁1 0 f dx.
+  Formula alt=p sub n goes to the product over k of q sub k
+  Formula alt=s sub n open paren x close paren goes to the integral from 0 to 1 of f d x
+H2: 2 Maps
+P: A map of harbours is f : X → ∏︁ i Xi, and the sequence 0 → A → ⨁︁ i Ai → B → 0 is exact. The harbour lies in a
+  Formula alt=f colon capital X to the product over i of capital X sub i
+  Formula alt=0 right arrow capital A right arrow the direct sum over i of capital A sub i right arrow capital B right arrow 0
+  Formula alt=capital U right arrow the union over i of capital U sub i
+H2: 3 As before
+P: The sequence 0 → A → B has no sum in it, and an → 0.
+  Formula alt=0 to capital A to capital B
+  Formula alt=a sub n goes to 0

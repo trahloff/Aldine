@@ -1,9 +1,11 @@
 H1: Wind over old mills
 P: Anna Miller ∗
   Reference
+    Span alt=mark star
 P: Institute of Mills, Oldtown
 Note: ∗ Electronic address: anna@example.org
   Lbl: ∗
+    Span alt=star
   P: Electronic address: anna@example.org
 P: (Dated: May 4, 2030)
 H2: Abstract

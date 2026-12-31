@@ -7,31 +7,31 @@ Sect
   Figure alt=Figure 2: drawing with x axis: Loaves, numbers 0 to 6; y axis: names Malt, Oats, Rye; bars, values 3, 5, 7 at Rye, Oats, Malt; no description by the author yet
   Caption: Figure 2: Across.
 Sect
-  Figure alt=Figure 3: drawing with x axis: Grain size n, numbers 10 to the minus 3 to 10 to the 2; y axis: Error double vertical bar e double vertical bar, numbers 10 to the minus 4 to 10 to the 5; legend: capital O open paren n to the minus 1 close paren, u hat sub h of Rye; 2 lines; no description by the author yet
+  Figure alt=Figure 3: drawing with x axis: Grain size n, numbers 10 to the minus 3 to 10 to the 2; y axis: Error double vertical bar e double vertical bar, numbers 10 to the minus 4 to 10 to the 5; legend: capital O open paren n to the minus 1 close paren, u hat sub h of Rye; 2 lines; the values are not told; no description by the author yet
   Caption: Figure 3: Logs.
 Sect
   Figure alt=Figure 4: drawing with title: Oven; x axis: Hours, numbers 0 to 4; y axis: Heat, numbers 10 to the 0 to 10 to the 5; line, values 1, 10, 1000, 100000 at 0, 1, 2, 4; no description by the author yet
   Caption: Figure 4: Semilog.
 Sect
-  Figure alt=Figure 5: drawing with x axis: Width, numbers 0 to 1; y axis: Depth, numbers 0 to 1; colour bar: Heat in K, numbers 0 to 1; coloured area; no description by the author yet
+  Figure alt=Figure 5: drawing with x axis: Width, numbers 0 to 1; y axis: Depth, numbers 0 to 1; colour bar: Heat in K, numbers 0 to 1; coloured area; not told: values, pictures; no description by the author yet
   Caption: Figure 5: Colour.
 Sect
-  Figure alt=Figure 6: drawing with x axis: x sub 1; y axis: x sub 2; z axis: f open paren x sub 1 comma x sub 2 close paren, numbers 0 to 1; mesh; 9 numbers; no description by the author yet
+  Figure alt=Figure 6: drawing with x axis: x sub 1; y axis: x sub 2; z axis: f open paren x sub 1 comma x sub 2 close paren, numbers 0 to 1; mesh; 9 numbers; the values are not told; no description by the author yet
   Caption: Figure 6: Three.
 Sect
-  Figure alt=Figure 7: drawing with title: North; y axis: Sacks, numbers 0 to 4; line, values 1, 2, 3 at 1, 2, 3; title: South; y axis: numbers 0 to 4; line, values 1, 2, 3 at 1, 2, 3; title: East; x axis: Day, numbers 1 to 3; y axis: Sacks, numbers 0 to 4; line, values 1, 2, 3 at 1, 2, 3; title: West; x axis: Day, numbers 1 to 3; y axis: numbers 0 to 4; line, values 1, 2, 3 at 1, 2, 3; the label Grain; no description by the author yet
+  Figure alt=Figure 7: drawing with panel 1: title: North; y axis: Sacks, numbers 0 to 4; line, values 1, 2, 3 at 1, 2, 3; panel 2: title: South; y axis: numbers 0 to 4; line, values 1, 2, 3 at 1, 2, 3; panel 3: title: East; x axis: Day, numbers 1 to 3; y axis: Sacks, numbers 0 to 4; line, values 1, 2, 3 at 1, 2, 3; panel 4: title: West; x axis: Day, numbers 1 to 3; y axis: numbers 0 to 4; line, values 1, 2, 3 at 1, 2, 3; the label Grain; no description by the author yet
   Caption: Figure 7: Group.
 Sect
   Figure alt=Figure 8: drawing with x axis: Month, names Feb, Mar; y axis: Price in EUR, numbers 5 to 20; legend: Flour; line Flour, values 10, 12, 15 at Jan, Feb, Mar; no description by the author yet
   Caption: Figure 8: Style.
 Sect
-  Figure alt=Figure 9: drawing with x axis: Time, numbers 0 to 4; y axis: Heat capital T, numbers 0 to 10; 1 line; y axis: Damp h, numbers 0 to 100; 1 line; no description by the author yet
+  Figure alt=Figure 9: drawing with x axis: Time, numbers 0 to 4; y axis: Heat capital T, numbers 0 to 10; 1 line; y axis: Damp h, numbers 0 to 100; 1 line; the values are not told; no description by the author yet
   Caption: Figure 9: Two.
 Sect
-  Figure alt=Figure 10: drawing with x axis: lambda, numbers minus 1 to 1; y axis: script capital L open paren lambda close paren, numbers minus 0.1 to 0.1; 1 line; x axis: mu, numbers 1 to 3; y axis: script capital L open paren mu close paren, numbers 10 to the minus 2 to 10 to the 2; line, values 0.01, 1, 100 at 1, 2, 3; no description by the author yet
+  Figure alt=Figure 10: drawing with x axis: lambda, numbers minus 1 to 1; y axis: script capital L open paren lambda close paren, numbers minus 0.1 to 0.1; 1 line; x axis: mu, numbers 1 to 3; y axis: script capital L open paren mu close paren, numbers 10 to the minus 2 to 10 to the 2; line, values 0.01, 1, 100 at 1, 2, 3; the values are not told; no description by the author yet
   Caption: Figure 10: Pair.
 Sect
-  Figure alt=Figure 11: drawing with 1 line; numbers 0, 0.5, 1, 1.5, 2 from left to right; 12 other numbers; no description by the author yet
+  Figure alt=Figure 11: drawing with 1 line; numbers 0, 0.5, 1, 1.5, 2 from left to right; 12 other numbers; the values are not told; no description by the author yet
   Caption: Figure 11: Round.
 Sect
   Figure alt=Figure 12: drawing with x axis: Share, numbers 10% to 30%; y axis: Mills, numbers 1 to 3; bars, values 1, 2, 3 at 10, 20, 30; no description by the author yet

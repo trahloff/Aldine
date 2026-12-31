@@ -32,17 +32,20 @@ P: def listen(bird):
   Code: def listen(bird):
 P: if bird.loud:
   Code indent=4: if bird.loud:
+    Span alt=indent 1, if
 P: return 1
   Code indent=8: return 1
+    Span alt=indent 2, return
 P: return 0
   Code indent=4: return 0
+    Span alt=indent 1, return
 P: def listen_again(bird):
   Code: def listen_again(bird):
+    Span alt=indent 0, def
 P: return listen(bird)
   Code indent=4: return listen(bird)
+    Span alt=indent 1, return
 P: What is said twice is said twice. What is said twice is said twice.
 P: What is said twice is said twice. What is said twice is said twice.
-P: Row, row, row your boat,
-P: gently down the stream.
-P: From the book of the miller,
-P: who signs it here.
+P: Row, row, row your boat, gently down the stream.
+P: From the book of the miller, who signs it here.

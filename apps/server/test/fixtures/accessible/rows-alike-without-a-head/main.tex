@@ -1,0 +1,39 @@
+\documentclass{article}\usepackage[T1]{fontenc}\usepackage{booktabs}\begin{document}
+\section{Fruit}
+\begin{tabular}{ll ccc} \toprule
+Apples & Objects & 12 & 20 & 40 \\
+ & Steps/s & 8.10{\scriptsize$\pm$0.52} & 8.06{\scriptsize$\pm$0.30} & 6.85{\scriptsize$\pm$0.13} \\
+ & GPU (GiB) & 0.7 & 1.0 & 1.8 \\ \midrule
+Pears & Objects & 12 & 21 & 38 \\
+ & Steps/s & 7.10{\scriptsize$\pm$0.42} & 7.06{\scriptsize$\pm$0.31} & 5.85{\scriptsize$\pm$0.23} \\
+ & GPU (GiB) & 0.8 & 1.1 & 1.9 \\ \midrule
+Plums & Objects & 11 & 19 & 37 \\
+ & Steps/s & 9.10{\scriptsize$\pm$0.12} & 9.06{\scriptsize$\pm$0.33} & 8.85{\scriptsize$\pm$0.43} \\
+ & GPU (GiB) & 0.6 & 1.2 & 1.7 \\ \bottomrule
+\end{tabular}
+
+\bigskip
+\begin{tabular}{l|l|l|l} \toprule
+$\phi$ of $A$ & [$2d$, 128, 64] & $\phi$ of $B$ & [$2d$, 128, 64] \\ \midrule
+$\rho$ of $A$ & [128, 128, 1] & $\rho$ of $B$ & [64, 128, 1] \\ \midrule
+$\psi$ of $A$ & [64, 32, 1] & $\psi$ of $B$ & [64, 32, 1] \\ \bottomrule
+\end{tabular}
+
+\bigskip
+\begin{tabular}{lc} \toprule
+Word & Count \\ \midrule
+next\_2\raisebox{-0.4ex}{\fontsize{7}{7}\selectfont 2} & 14 \\
+move\raisebox{-0.4ex}{\fontsize{7}{7}\selectfont 3} & 15 \\
+turn$_4$ & 16 \\
+on\raisebox{-0.4ex}{\fontsize{7}{7}\selectfont 2}, at\raisebox{-0.4ex}{\fontsize{7}{7}\selectfont 2}, stack\raisebox{-0.4ex}{\fontsize{7}{7}\selectfont 2} & 17 \\ \bottomrule
+\end{tabular}
+
+The word next\_2\raisebox{-0.4ex}{\fontsize{7}{7}\selectfont 2} takes two and move\raisebox{-0.4ex}{\fontsize{7}{7}\selectfont 3} three.
+
+\bigskip
+\begin{tabular}{l| l | l | l}\toprule
+$\phi$ of $\mathrm{DL}^{\mu}$ & [$2d$, 128, 128, 64] & $\phi$ of $\mathrm{DL}^{\sigma}$ & [$2d$, 128, 128, 64] \\ \midrule
+$\rho_{1}$ of $\mathrm{DL}^{\mu}$ & [128, 128, 128, 1] & $\rho$ of $\mathrm{DL}^{\sigma}$ & [64, 128, 128, 1]\\ \midrule
+$\rho_{2}$ of $\mathrm{DL}^{\mu}$ & [64, 128, 128, 64] \\ \bottomrule
+\end{tabular}
+\end{document}

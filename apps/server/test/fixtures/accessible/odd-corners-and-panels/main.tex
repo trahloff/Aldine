@@ -1,0 +1,94 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,multirow,multicol,array,amsmath,amssymb,xcolor,colortbl,adjustbox,wrapfig,threeparttable,arydshln,diagbox,tabularray}
+\begin{document}
+\section{Odd tables}
+\begin{table}[ht]\centering
+\caption{A corner cut in two.}
+\begin{tabular}{|l|c|c|c|}\hline
+\diagbox{Mill}{Month} & May & June & July \\ \hline
+Upper & 1 & 2 & 3 \\ \hline
+Lower & 4 & 5 & 6 \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{Two panels.}
+\begin{tabular}{lccc}\toprule
+\multicolumn{4}{l}{\textbf{Panel A: Rye}} \\ \midrule
+ & (1) & (2) & (3) \\
+Wheel & 0.12*** & 0.13** & 0.14 \\
+ & (0.01) & (0.05) & (0.20) \\
+Road & $-0.02$ & $-0.03$* & 0.00 \\
+ & (0.02) & (0.01) & (0.01) \\
+Observations & 120 & 121 & 122 \\ \midrule
+\multicolumn{4}{l}{\textbf{Panel B: Oats}} \\ \midrule
+ & (1) & (2) & (3) \\
+Wheel & 0.22*** & 0.23** & 0.24 \\
+ & (0.01) & (0.05) & (0.20) \\
+Observations & 220 & 221 & 222 \\
+$R^2$ & 0.31 & 0.32 & 0.33 \\ \bottomrule
+\multicolumn{4}{p{8cm}}{\footnotesize Standard errors in brackets. * $p<0.1$, ** $p<0.05$, *** $p<0.01$.}
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{A table turned round: the mills stand above.}
+\begin{tabular}{l|cc:cc}\hline
+ & \textbf{Upper} & \textbf{Lower} & \textbf{Old} & \textbf{New} \\ \hline
+Wheel & wood & iron & wood & -- \\ \hdashline
+Built & 1801 & 1802 & 1700 & 1900 \\
+Sacks & 12 & 14 & 0 & 20 \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{A name over two columns, and values that count for two rows.}
+\begin{tabular}{llcc}\toprule
+\multicolumn{2}{c}{Mill} & Sacks & Price \\ \cmidrule(r){1-2}
+Side & Name & & \\ \midrule
+North & Upper & 1 & \multirow{2}{*}{9.5} \\
+North & Lower & 2 & \\ \midrule
+South & Old & \multicolumn{2}{c}{not measured} \\
+South & New & 4 & 8.1 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{Ranges and checks.}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}lccccr@{}}\toprule
+Mill & 95\% CI & $\Delta$ (\%) & Pass & Min--Max & Share \\ \midrule
+Upper & [1.2, 3.4] & $+3.2$ & $\checkmark$ & 1--5 & 12/40 \\
+Lower & [$-$1.2, 0.4] & $-1.1$ & $\times$ & 2--9 & 3/40 \\
+Old & N/A & n.s. & ? & $\geq 7$ & 0/40 \\ \bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{By tabularray.}
+\begin{tblr}{colspec={lcc},hline{1,2,Z}={1pt},row{1}={font=\bfseries},cell{2}{1}={r=2}{l}}
+Mill & Month & Sacks \\
+Upper & May & 1 \\
+ & June & 2 \\
+Lower & May & 3 \\
+\end{tblr}
+\end{table}
+
+\begin{wraptable}{r}{5cm}
+\caption{Beside the text.}
+\begin{tabular}{lc}\toprule Mill & Sacks \\ \midrule Upper & 1 \\ Lower & 2 \\ \bottomrule\end{tabular}
+\end{wraptable}
+The text goes round the table that stands at its right side. It goes on for some lines, so that the table has room, and then it ends here with the last word of the paragraph.
+
+\begin{table}[ht]\centering
+\caption{Formulas as names. Best in \textbf{bold}, second \underline{underlined}, and our rows are in \colorbox{blue!10}{blue}.}
+\begin{tabular}{lcc}\toprule
+Loss & Upper & Lower \\ \midrule
+$\mathcal{L}_{\text{sack}}$ & 1.2 & \underline{1.3} \\
+$\mathcal{L}_{\text{sack}} + \lambda \mathcal{L}_{\text{cart}}$ & \underline{1.1} & 1.4 \\
+\rowcolor{blue!10} $\mathcal{L}_{\text{all}}$ (ours) & \textbf{0.9} & \textbf{1.0} \\ \bottomrule
+\end{tabular}
+\end{table}
+\end{document}

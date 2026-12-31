@@ -1,9 +1,13 @@
 H1: Words and signs typed in formulas
-P: Berta Miller∗ and A. Writer∗
+P: Berta Miller ∗ and A. Writer ∗
   Reference
+    Span alt=mark star
+  Reference
+    Span alt=mark star
 P: November 14, 2023
 Note: ∗ writer@example.org
   Lbl: ∗
+    Span alt=star
   P: writer@example.org
 P: The share of an image is m = sum(a′)/sum(a), where sum denotes the sum over all its places s and u. The neares
   Formula alt=m equals sum open paren a prime close paren slash sum open paren a close paren
@@ -14,11 +18,11 @@ P: The share of an image is m = sum(a′)/sum(a), where sum denotes the sum over
   Formula alt=w sine theta plus h cosine theta
   Formula alt=tau cosine theta
 P: The rule is ulw = 0 for l ≫ 0.
-  Formula alt=u sub l w equals 0 for l is much greater than 0
+  Formula alt=u sub l end sub w equals 0 for l is much greater than 0
 P: The three fields meet in (2) L = εµναβλF1 µνF2 αβA3 λ. Here Aλ is a field, and FI µνFIµν is summed over I. The
-  Formula alt=capital L equals epsilon superscript mu nu alpha beta lambda end superscript capital F sub mu nu end sub superscript 1 capital F sub alpha beta end sub superscript 2 capital A sub lambda superscript 3. equation (2)
+  Formula alt=capital L equals epsilon superscript mu nu alpha beta lambda end superscript capital F sub mu nu end sub superscript 1 end superscript capital F sub alpha beta end sub superscript 2 end superscript capital A sub lambda superscript 3. equation (2)
   Formula alt=capital A sub lambda
-  Formula alt=capital F sub mu nu end sub superscript capital I capital F superscript capital I mu nu end superscript
+  Formula alt=capital F sub mu nu end sub superscript capital I end superscript capital F superscript capital I mu nu end superscript
   Formula alt=capital I
   Formula alt=alpha equals the fraction a over a minus b end fraction comma, or, phi equals natural log the fraction a over b end fraction. equation (3)
 P: For two probability distributions P, Q, P << Q is short hand for supp(P) ⊆ supp(Q). If P << Q and Q << R, then

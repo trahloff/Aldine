@@ -1,0 +1,11 @@
+H1: Rows of dots
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Drawn by the package
+P: A row and a column of nothing but drawn dots are part of the matrix a1 an b1 bn ⎡ ⎢ ⎣ ⎤ ⎥ ⎦ A =. The middle ma
+  Formula alt=capital A equals open bracket a table of 3 rows; row 1: a sub 1, dot dot dot, a sub n; row 2: vertical dots, diagonal dots, vertical dots; row 3: b sub 1, dot dot dot, b sub n; end table close bracket.
+  Formula alt=capital B equals open bracket a table of 3 rows; row 1: 1, dot dot dot, 1; row 2: vertical dots, blank, vertical dots; row 3: 1, dot dot dot, 1; end table close bracket,
+  Formula alt=capital C equals open paren a table of 3 rows, with a line after row 1; row 1: 1, dot dot dot, blank; row 2: vertical dots, capital Q, blank; row 3: blank, blank, blank; end table close paren, and, capital D equals open bracket a table of 3 rows; row 1: capital M, blank, x; row 2: blank, blank, y; row 3: u, v, z; end table close bracket.
+H2: 2 Typed by hand
+P: The dots of a plain matrix are signs of their own, and its empty places stay empty: a1 · · · an ... ... ... b1
+  Formula alt=capital E equals open bracket a table of 3 rows; row 1: a sub 1, dot dot dot, a sub n; row 2: vertical dots, diagonal dots, vertical dots; row 3: b sub 1, dot dot dot, b sub n; end table close bracket comma, capital F equals open bracket a table of 3 rows; row 1: p, blank, blank; row 2: blank, q, blank; row 3: blank, blank, r; end table close bracket comma, capital G equals open paren a table of 2 rows; row 1: s, t; row 2: v, w; end table close paren.

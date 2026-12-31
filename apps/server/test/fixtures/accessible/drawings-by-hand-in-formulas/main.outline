@@ -1,0 +1,60 @@
+P: Way 1. We begin with the ribbon graph • • and then take a sum.
+  Figure alt=Figure: drawing with arrows; no description by the author yet
+P: Way 2. The planar corolla • alone.
+  Figure alt=Figure: drawing with arrows; no description by the author yet
+P: Way 3. A bracket. ⟨︂ • ¯4 ⟩︂ −→ 0
+  Formula alt=open angle bracket drawing without a description, with the label sub 4 bar end sub; the lines and arrows are not told; end drawing close angle bracket goes to 0
+P: Way 4. A sum. (︂ • • )︂ δΓ = (−1)|Γ| ∑︂ v Γ ◦v
+  Formula alt=delta capital gamma equals open paren minus 1 close paren to the power vertical bar capital gamma vertical bar end power the sum over v of capital gamma circle sub v open paren drawing without a description, with arrows; end drawing close paren
+P: Way 5. A tree.
+Figure alt=Figure: drawing with the labels m out-ends, n in-ends; the lines and arrows are not told; no description by the author yet
+P: Way 6. Let x be small, • • ∈ V and y = 2.
+  Formula alt=x
+  Formula alt=drawing without a description, with arrows; end drawing in capital V
+  Formula alt=y equals 2
+P: Way 7. A picture of two kinds, a b and • •, ends.
+  Figure alt=Figure: drawing with the labels a, b; the lines are not told; no description by the author yet
+  Figure alt=Figure: no description by the author yet
+P: Way 8. The graph a b c is small.
+  Figure alt=Figure: drawing with the labels b, c, a; the lines and arrows are not told; no description by the author yet
+P: Way 9.
+Figure alt=Figure: drawing with the labels capital B, capital C, y, capital A, capital D, x, z; not told: lines and arrows, how they belong together; no description by the author yet
+P: Way 10. The notes hang on lines of their own.
+Figure alt=Figure: drawing with many different labels, among them: Only once a year, Weighed by hand w is greater than 3, Straw taken to grain, Stem taken to field, Root taken to barn, Leaf taken to mill, Seed taken to cart, Grain taken to yard, Field taken to rye, Barn taken to oat, Mill taken to barley; arrow from Rye taken to millet to Oat taken to spelt; arrow from Barley taken to bran to Wheat taken to malt; arrow from Maize taken to chaff to Millet taken to husk; arrow from Millet taken to husk to Spelt taken to straw; arrow from Spelt taken to straw to Bran taken to stem; arrow from Malt taken to root to Chaff taken to leaf; arrow from Chaff taken to leaf to Husk taken to seed; other lines are not told; no description by the author yet
+P: Way 11. The edge • • is short, and • • again.
+  Figure alt=Figure: drawing with arrows; no description by the author yet
+  Figure alt=Figure: drawing with arrows; no description by the author yet
+P: Way 12. A sum • • x y n∑︂ i=1 ai + b = 0.
+  Formula alt=the sum from i equals 1 to n of a sub i drawing without a description, with arrows; end drawing plus b drawing without a description, with the labels x, y; the lines and arrows are not told; end drawing equals 0.
+P: Way 13. Lines f(x) • • = + 1 (1) g(x) p q • • = −. (2)
+  Formula alt=f open paren x close paren equals drawing without a description, with arrows; end drawing plus 1, equation (1); g open paren x close paren equals drawing without a description, with the labels p, q; the lines and arrows are not told; end drawing minus drawing without a description, with arrows; end drawing. equation (2)
+P: Way 14. In fences u v• • ()2 + [] ∈ H1(X).
+  Formula alt=open paren drawing without a description, with the labels u, v; the lines and arrows are not told; end drawing close paren superscript 2 plus open bracket drawing without a description, with arrows; end drawing close bracket in capital H superscript 1 open paren capital X close paren.
+P: Way 15. A cross and a fraction • • 2, and an index • • c .
+  Figure alt=Figure: no description by the author yet
+  Formula alt=the fraction drawing without a description, with arrows; end drawing over 2 end fraction
+  Formula alt=c sub drawing without a description, with arrows; end drawing end sub
+Table
+  TR
+    TH: name
+    TH: graph
+  TR
+    TH: one
+    TD: • •
+      Figure alt=Figure: drawing with arrows; no description by the author yet
+  TR
+    TH: two
+    TD: r s
+      Figure alt=Figure: drawing with the labels r, s; the lines and arrows are not told; no description by the author yet
+P: Way 16. Beside AB and c d
+  Formula alt=a diagram of 1 row; row 1: capital A, capital B; arrow from capital A to capital B; end diagram, and, drawing without a description, with the labels c, d; the lines and arrows are not told; end drawing
+P: Way 17. Here is m n in the words, then m′n′ , and last • • .
+  Figure alt=Figure: drawing with the labels m, n; the lines and arrows are not told; no description by the author yet
+  Figure alt=Figure: drawing with the labels m prime, n prime; the lines and arrows are not told; no description by the author yet
+  Figure alt=Figure: drawing with arrows; no description by the author yet
+P: Way 18. Equal • • • • = for all x > 0
+  Formula alt=drawing without a description, with arrows; end drawing equals drawing without a description, with arrows; end drawing, for all x is greater than 0
+P: Way 19. A case • • x > 0 k l x < 0 h = {︄
+  Formula alt=h equals a value in 2 cases; case 1: drawing without a description, with arrows; end drawing, if x is greater than 0; case 2: drawing without a description, with the labels k, l; the lines and arrows are not told; end drawing, if x is less than 0; end cases
+P: Way 20. A B x y = ∑︂ i
+  Formula alt=a diagram of 2 rows; row 1: capital A; row 2: capital B; arrow from capital A to capital B; arrow from capital B to capital A; end diagram equals the sum over i of drawing without a description, with the labels y, x; the lines and arrows are not told; end drawing

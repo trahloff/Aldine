@@ -5,7 +5,7 @@ P: Let ∑︁n i=1 xi, ∑︁ i xi, ∫︁1 0 f dx, ∫︁∫︁ D g, ∫︁∫�
   Formula alt=the integral from 0 to 1 of f d x
   Formula alt=the double integral over capital D of g
   Formula alt=triple integral h
-  Formula alt=the limit over n to infinity of a sub n
+  Formula alt=the limit as n goes to infinity of a sub n
   Formula alt=the limsup over n of b sub n
   Formula alt=the max over x in capital X of f open paren x close paren
   Formula alt=sup capital X
@@ -22,6 +22,7 @@ P: The mill turns by the law of rivers,
 P: v = 3, as was shown before.
   Formula alt=v equals 3,
 Sect
+  Caption: Table 1: Typed into a sentence
   Table
     TR
       TH: Mill
@@ -29,7 +30,6 @@ Sect
     TR
       TH: North
       TD: 3
-  Caption: Table 1: Typed into a sentence
 H1: References
 L
   LI

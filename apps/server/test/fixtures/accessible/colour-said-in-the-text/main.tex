@@ -1,0 +1,31 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,xcolor}
+\begin{document}
+\section{Bounds}
+Table~\ref{t} has the bounds. The numbers highlighted in red are exact, the others are lower bounds.
+\begin{table}[ht]
+\centering
+\caption{Bounds for sacks.}\label{t}
+\begin{tabular}{lcccc}
+\toprule
+Mills & 1 & 2 & 3 & 4 \\
+\midrule
+Lower bound & \textcolor{red}{6} & \textcolor{red}{9} & 14 & 20 \\
+Upper bound & \textcolor{red}{6} & \textcolor{red}{9} & 17 & 28 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The next table stands in the text. The entries in blue are new.
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Mills & 1 & 2 & 3 \\
+\midrule
+Sacks & 4 & \textcolor{blue}{8} & 13 \\
+Carts & \textcolor{blue}{2} & 3 & 5 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{document}

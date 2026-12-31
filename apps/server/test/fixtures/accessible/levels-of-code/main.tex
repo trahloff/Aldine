@@ -1,0 +1,59 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{listings,fancyvrb}
+\lstset{basicstyle=\ttfamily\small}
+\begin{document}
+\section{Mills}
+A listing with numbers:
+\begin{lstlisting}[language=Python,numbers=left]
+def weigh(sacks):
+    count = 0
+    for sack in sacks:
+        if sack.wet:
+            dry(sack)
+
+            count = count + 1
+        lift(sack)
+    return count
+close()
+\end{lstlisting}
+A list of keys in verbatim:
+\begin{verbatim}
+mill:
+  name: upper
+  wheel:
+    size: 4
+  doors: 2
+road:
+  length: 9
+\end{verbatim}
+A tree of files is a drawing:
+\begin{verbatim}
+mill
+|-- wheel
+|   |-- oak
+|   `-- iron
+`-- doors
+\end{verbatim}
+Words placed by blanks have no levels:
+\begin{Verbatim}
+     Name      May
+  Upper         4
+ Lower          5
+       Old      6
+\end{Verbatim}
+A letter typed in verbatim goes on in its sentences:
+\begin{verbatim}
+Say of each mill what the miller has to know:
+  1.0 - the letter names the wheel that is broken and
+        the stone that has to be turned.
+  0.5 - the letter names only one of the two things and
+        leaves the other out.
+Nothing else is to be said.
+\end{verbatim}
+One level only:
+\begin{verbatim}
+open door
+close door
+\end{verbatim}
+\end{document}

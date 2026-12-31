@@ -1,0 +1,26 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[table]{xcolor}
+\usepackage{booktabs,multirow}
+\usepackage[hidelinks]{hyperref}
+\begin{document}
+\section{Mills}
+\begin{table}[ht]
+\centering
+\caption{Sacks of four mills. Bold marks the best mill, gray cells mark a wet day.}
+\begin{tabular}{lccc}
+\toprule
+Mill & \begin{tabular}[c]{@{}c@{}}HARVEST-\\ MONTH\end{tabular} & June & July \\
+\midrule
+Upper \cite{a} & 12 & 14 & 17 \\
+\textbf{Lower \cite{b}} & \textbf{21} & \textbf{24} & \textbf{27} \\
+\rowcolor{gray!20} \cite{a} & 22 & 25 & 28 \\
+Old & \textbf{31} \cite{a} & \cellcolor{gray!20}34 \cite{b} & 37 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{thebibliography}{9}
+\bibitem{a} A. Miller. Sacks. 2019.
+\bibitem{b} B. Baker. Loaves. 2020.
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,29 @@
+\documentclass{article}\usepackage{amsmath,amssymb}\usepackage{tikz}\usetikzlibrary{matrix}
+\newcommand{\QQ}{\mathcal{Q}} \DeclareMathOperator{\prim}{Prim} \DeclareMathOperator*{\colim}{co\,lim} \newcommand{\Zo}{\mathrm{Z}} \newcommand{\E}{\mathcal{E}}\DeclareMathOperator{\Bs}{\mathbf{Base}}
+\begin{document}
+Way 1.
+\[\begin{tikzpicture}\node (a) at (0,0) {$\widehat{D}(A)$};\node (b) at (4,0) {$D$}; \draw[->] (a) -- (b);\end{tikzpicture}\]
+
+Way 2.
+\[\begin{tikzpicture}\node (a) at (0,0) {$\hat{\imath}_1 D$};\node (b) at (4,0) {$D$}; \draw[->] (a) -- (b);\end{tikzpicture}\]
+
+Way 3.
+\[\begin{tikzpicture}\node (a) at (0,0) {$\widehat{D_1 E}$};\node (b) at (4,0) {$D$}; \draw[->] (a) -- (b);\end{tikzpicture}\]
+
+Way 4.
+\[\begin{tikzpicture}\node (a) at (0,0) {$\widetilde{DE}$};\node (b) at (4,0) {$D$}; \draw[->] (a) -- (b);\end{tikzpicture}\]
+
+Way 5.
+\[\begin{tikzpicture}\node (a) at (0,0) {$\check D$};\node (b) at (4,0) {$D$}; \draw[->] (a) -- (b);\end{tikzpicture}\]
+
+Way 6. The same letter with and without a hat.
+\[\begin{tikzpicture}\node (a) at (0,0) {$\widehat{D}$};\node (b) at (4,0) {$D$};\node (c) at (4,2) {$\hat D$}; \draw[->] (a) -- (b); \draw[->] (b) -- (c);\end{tikzpicture}\]
+
+Way 7. A name in a cell.
+\[\begin{tikzpicture}\matrix(m)[matrix of math nodes, row sep=3.5em, column sep=1em, text height=1.5ex, text depth=0.25ex]{ \small \left\{\begin{gathered} \text{Closed}\\ \text{subsets of\/ } \E(B) \end{gathered}\right\} & & \small \left\{\begin{gathered} \text{Closed}\\ \text{subsets of\/ } \E(\Zo^0(B)) \end{gathered}\right\} \\ & \QQ(\prim(\Zo^0(B)) & \\ };
+\draw[transform canvas={yshift=0.4ex},->,font=\scriptsize] (m-1-1) -- node[above]{$\mathcal{V}_B$} (m-1-3);
+\draw [shorten <=1.1cm, transform canvas={yshift=0.4ex},->,font=\scriptsize] (m-1-1) -- node[above, near end]{$\mathcal{V}_{\Zo^0(B)}$\,\,\,\,} (m-2-2); \draw [shorten >=1.1cm,->,font=\scriptsize] (m-2-2) -- node[below, pos=0.4]{\quad $\mathcal{L}_{\Zo^0(B)}$} (m-1-3);\end{tikzpicture}\]
+
+Way 8. Names of operators. \[\begin{tikzpicture}\node (a) at (0,0) {$\prim A$};\node (b) at (4,0) {$\colim B$};\node (c) at (4,2) {$\Bs(C)$};\node (d) at (8,2) {$\operatorname{Old} C$}; \draw[->] (a) -- (b); \draw[->] (b) -- (c);\draw[->] (c) -- (d);\end{tikzpicture}\]
+
+\end{document}

@@ -1,0 +1,8 @@
+H1: Trays that differ
+P: A. Writer
+P: November 14, 2023
+H2: 1 Loaves of three trays
+P: S (︂ = N∑︂ i=1 I ai,1 ̸= ai,2 ∨ (1) ai,2 ̸= ai,3 ∨ (2) )︂ ai,1 ̸= ai,3 (3) P = (x > 1∧ y > 2) (4) Statements i
+  Formula alt=capital S equals the sum from i equals 1 to capital N of blackboard capital I open paren a sub i comma 1 end sub is not equal to a sub i comma 2 end sub or, equation (1); a sub i comma 2 end sub is not equal to a sub i comma 3 end sub or, equation (2); a sub i comma 1 end sub is not equal to a sub i comma 3 end sub close paren, equation (3)
+  Formula alt=capital P equals open paren x is greater than 1 and; y is greater than 2 close paren, equation (4)
+  Formula alt=capital psi is defined as for all x in open brace 0 comma 1 close brace to the power n end power open paren there exists i is less than or equal to m for all y not phi open paren x sub i comma y close paren close paren or; open paren there exists y sub 1 comma dot dot dot comma y sub m for all j is less than or equal to m phi open paren x sub j comma y sub j close paren close paren.

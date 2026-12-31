@@ -2,7 +2,10 @@ H1: Dust around old mills at z ∼ 2
   Formula alt=z is about 2
 P: Anna Miller 1⋆, Ben Stone 2
   Reference
+    Span alt=mark 1
     Link: ⋆
+      Span alt=star
+  Reference
 P: 1 Institute of Mills, Oldtown
 P: 2 Department of Wind, Hilltown
 P: 14 November 2023
@@ -17,6 +20,7 @@ P: We look at dust around old mills.
 P: Key words: dust – mills
 Note: ⋆ E-mail: anna@example.org
   Lbl: ⋆
+    Span alt=star
   P: E-mail: anna@example.org
 P: Words set late: hills, wind
 H2: 1 INTRODUCTION

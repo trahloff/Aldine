@@ -1,0 +1,41 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\newtheorem{theorem}{Theorem}
+\begin{document}
+\section{Weights}
+\begin{theorem} The weights add up. \end{theorem}
+\begin{proof} We add them all:
+\[ \sum_a w_a = \pi(x). \qedhere \]
+\end{proof}
+\begin{proof} In two lines:
+\begin{align*} a &= b + c, \\ d &= e(x). \qedhere \end{align*}
+\end{proof}
+\begin{proof} With a number:
+\begin{equation} a = b \qedhere \end{equation}
+\end{proof}
+\begin{proof} As a list:
+\begin{enumerate} \item the first; \item and $a = b$. \qedhere \end{enumerate}
+\end{proof}
+\renewcommand{\qedsymbol}{$\blacksquare$}
+\begin{proof} We add them all, and a letter ends it:
+\[ \sum_a w_a = \pi(x). \qedhere \]
+\end{proof}
+\begin{proof} In two lines:
+\begin{align*} a &= b + c, \\ d &= e(x). \qedhere \end{align*}
+\end{proof}
+\begin{proof} By cases:
+\[ w_a = \begin{cases} 1 & a = b, \\ 2 & a = c. \end{cases}\qedhere \]
+\end{proof}
+\begin{proof} With a number:
+\begin{equation} \square p \to \square \qedhere \end{equation}
+\end{proof}
+A square $\square$ in a formula is a sign, $\square p \to p$.
+
+A map is set in an array:
+\[ \begin{array}{ccccc} h & : & \mathbb{R}^2 & \to & \mathbb{R} \\ & & (x,y) & \mapsto & x+y \end{array} \]
+and another one with three columns,
+\[ g: \begin{array}{ccc} A & \longrightarrow & B \\ a & \longmapsto & a^2 . \end{array} \]
+But this one is a table:
+\[ \begin{array}{ccc} 1 & 2 & 3 \\ 4 & 5 & 6 \end{array} \]
+\end{document}

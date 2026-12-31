@@ -3,7 +3,7 @@ P: We write f ≲ g if f ≤ Cg for a constant C, and g ≳ f is the same. Then 
   Formula alt=f is less than or equal to capital C g
   Formula alt=capital C
   Formula alt=g is up to constants at least f
-  Formula alt=f is up to constants at most sub capital M h
+  Formula alt=f is up to constants at most sub capital M end sub h
   Formula alt=h is not up to constants at most f
   Formula alt=capital P slash poly
   Formula alt=n over 2

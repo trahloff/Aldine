@@ -1,0 +1,58 @@
+H1: 1 Mills
+P: Two tables tell of the mills.
+Sect
+  Caption: Table 1: Sacks of each mill. The best results are highlighted.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+      TH: July
+    TR
+      TH: Upper
+      TD: 41
+      TD: 52
+        Span alt=bold 52
+      TD: 33
+    TR
+      TH: Lower
+      TD: 44
+        Span alt=bold 44
+      TD: 50
+      TD: 31
+    TR
+      TH: Old
+      TD: 40
+      TD: 49
+      TD: 38
+        Span alt=bold 38
+Sect
+  Caption: Table 2: Loaves of each baker. We highlight the best values.
+  Table
+    TR
+      TH: Baker
+      TH: Rye
+      TH: Wheat
+    TR
+      TH: Ann Oar
+      TD: 12
+      TD: 21
+    TR
+      TH: Bo Reed
+      TD: 11
+      TD: 25
+Sect
+  Caption: Table 3: Carts of each road. We highlight the bridge in the drawing.
+  Table
+    TR
+      TH: Road
+      TH: Day
+      TH: Night
+    TR
+      TH: North
+      TD: 7
+      TD: 2
+    TR
+      TH: South
+      TD: 6
+      TD: 3

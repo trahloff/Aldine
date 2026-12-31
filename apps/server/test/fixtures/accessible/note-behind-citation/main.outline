@@ -1,0 +1,44 @@
+H1: 1 Mills
+P: The mills are compared with older ones.
+Sect
+  Caption: Table 1: Sacks of three mills.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH: Upper [1]
+        Link: 1
+      TD: 41
+      TD: 52
+    TR
+      TH: Lower [2] 1
+        Link: 2
+        Reference
+      TD: 44
+      TD: 50
+    TR
+      TH: Old, on [0, 1]2
+        Formula alt=open bracket 0 comma 1 close bracket squared
+      TD: 40
+      TD: 49
+  L
+    LI
+      Lbl: 1
+      LBody
+        P: Closed in the second week.
+    LI
+      Lbl: 2
+      LBody
+        P: Read off a drawing.
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: Ann Oar. Mills of the north. 1901.
+  LI
+    Lbl: [2]
+    LBody
+      P: Bo Reed. Mills of the south. 1902.

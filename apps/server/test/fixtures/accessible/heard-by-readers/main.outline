@@ -8,7 +8,7 @@ P: The family {Xϵ}ϵ>0 of wheels has P(Xϵ ∈ A), and {Yk}k∈K too, but xk an
   Formula alt=double vertical bar sigma double vertical bar sub capital L superscript infinity open paren blackboard capital R times blackboard capital R close paren end sub
   Formula alt=blackboard capital M superscript infinity
   Formula alt=double vertical bar u minus v double vertical bar sub capital T is less than or equal to the fraction 1 over 2 end fraction double vertical bar u superscript h end superscript minus v superscript h double vertical bar sub alpha comma capital T end sub.
-  Formula alt=the fraction 64 capital M to the 4 t the square root of capital A end root over capital N end fraction minus the fraction the square root of capital A end root over capital N end fraction plus the fraction the square root of capital A end root t over capital N end fraction comma, the fraction 1 over the square root of capital A end fraction
+  Formula alt=the fraction 64 capital M to the power 4 end power t the square root of capital A end root over capital N end fraction minus the fraction the square root of capital A end root over capital N end fraction plus the fraction the square root of capital A end root t over capital N end fraction comma, the fraction 1 over the square root of capital A end fraction
   Formula alt=vertical bar capital I sub 21 superscript n open paren t comma x close paren vertical bar goes to 0 as n goes to infinity comma, capital A to capital B to 0
   Formula alt=vol sub capital M is absolutely continuous with respect to the sum from n equals 1 to infinity of capital K sub y superscript star n end superscript
   Formula alt=a is much less than the sum over n of b sub n
@@ -25,14 +25,14 @@ P: The family {Xϵ}ϵ>0 of wheels has P(Xϵ ∈ A), and {Yk}k∈K too, but xk an
   Formula alt=x is less than or equal to y
   Formula alt=the intersection from j equals 2 to m of capital D sub j
   Formula alt=capital B equals the union over k of capital E sub k
-  Formula alt=capital A intersection sub capital G capital B
+  Formula alt=capital A intersection sub capital G end sub capital B
   Formula alt=n equals m sub 1 times dot dot dot times m sub k
   Formula alt=capital gamma is a subgroup of capital G
   Formula alt=capital N is less than or equal to capital M
   Formula alt=exclusive or
   Formula alt=capital G underlined star v
   Formula alt=dash tensor sub capital X superscript capital L dash
-  Formula alt=dash tensor sub capital X capital M
+  Formula alt=dash tensor sub capital X end sub capital M
   Formula alt=tilde
   Formula alt=tilde
   Formula alt=about

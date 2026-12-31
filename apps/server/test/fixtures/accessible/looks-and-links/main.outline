@@ -1,0 +1,50 @@
+H1: 1 Mills
+Sect
+  Caption: Table 1: Sacks of four mills. Bold marks the best mill, gray cells mark a wet day.
+  Table
+    TR
+      TH: Mill
+      TH: HARVEST- MONTH
+        P: HARVEST-
+        P: MONTH
+      TH: June
+      TH: July
+    TR
+      TH: Upper [1]
+        Link: 1
+      TD: 12
+      TD: 14
+      TD: 17
+    TR
+      TH: Lower [2]
+        Span alt=all bold: Lower [
+        Link: 2
+      TD: 21
+      TD: 24
+      TD: 27
+    TR
+      TH: [1]
+        Span alt=all grey: [
+        Link: 1
+      TD: 22
+      TD: 25
+      TD: 28
+    TR
+      TH: Old
+      TD: 31 [1]
+        Span alt=bold 31
+        Link: 1
+      TD: 34 [2]
+        Span alt=grey 34 [
+        Link: 2
+      TD: 37
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Miller. Sacks. 2019.
+  LI
+    Lbl: [2]
+    LBody
+      P: B. Baker. Loaves. 2020.

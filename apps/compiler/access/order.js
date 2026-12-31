@@ -31,7 +31,7 @@ function flowsOf(doc, title) {
       } else if (x.role === 'Formula') {
         const pieces = piecesOf(x).filter((p) => isText(p) && p.order !== undefined && p.stream?.page);
         if (pieces.length) flow.push(pieces);
-      } else if (x.role === 'Figure') continue;
+      } else if (x.role === 'Figure' || x.endsProof) continue; // the square of \qedhere stands in the row of the number, which TeX may set first
       else if (isApart(x) || x === title) { const own = []; flows.push(own); walk(x.kids, own); } else walk(x.kids, flow);
     }
   };

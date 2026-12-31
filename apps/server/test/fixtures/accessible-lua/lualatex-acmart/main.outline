@@ -1,12 +1,16 @@
 H1: Lamps on a Shelf ∗
   Reference
+    Span alt=mark star
 P: ADA WRITER † , Lamp College, Ruland
   Reference
+    Span alt=mark dagger
 Note: ∗ Read at a wedding.
   Lbl: ∗
+    Span alt=star
   P: Read at a wedding.
 Note: † She held the lamp.
   Lbl: †
+    Span alt=dagger
   P: She held the lamp.
 Note: Author’s Contact Information: Ada Writer, Lamp College, Ruland.
   P: Author’s Contact Information: Ada Writer, Lamp College, Ruland.

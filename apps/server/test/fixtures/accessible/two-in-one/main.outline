@@ -1,4 +1,5 @@
 Sect
+  Caption: Table 1: Birds by season.
   Table
     TR
       TH [2x1]: Spring
@@ -23,4 +24,3 @@ Sect
       TD: 4 %
       TH: Goose
       TD: 3 %
-  Caption: Table 1: Birds by season.

@@ -2,13 +2,13 @@ H1: A box that is bent
 P: Otto Oar
 H2: 1 Lengths
 P: A length is gµνxµxν, its inverse is gµν, the bend is Γλ µν or Rρ σµν, a gain is ∂µFµν = Jν. The step up is ∆+u
-  Formula alt=g sub mu nu end sub x superscript mu x superscript nu
+  Formula alt=g sub mu nu end sub x superscript mu end superscript x superscript nu
   Formula alt=g superscript mu nu end superscript
   Formula alt=capital gamma sub mu nu end sub superscript lambda
   Formula alt=capital R superscript rho sub sigma mu nu end sub
-  Formula alt=partial sub mu capital F superscript mu nu end superscript equals capital J superscript nu
-  Formula alt=capital delta superscript plus u
-  Formula alt=open paren capital delta superscript minus u close paren sub i
+  Formula alt=partial sub mu end sub capital F superscript mu nu end superscript equals capital J superscript nu
+  Formula alt=capital delta superscript plus end superscript u
+  Formula alt=open paren capital delta superscript minus end superscript u close paren sub i
   Formula alt=capital I superscript minus
   Formula alt=e to the mu
   Formula alt=open paren 1 plus r close paren to the mu

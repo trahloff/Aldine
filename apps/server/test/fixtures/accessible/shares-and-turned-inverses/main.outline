@@ -1,0 +1,43 @@
+H1: 1 Production
+P: Y = AKαL1−α and Yt = AtKα tL1−α t, r = αAKα−1L1−α.
+  Formula alt=capital Y equals capital A capital K to the power alpha end power capital L to the power 1 minus alpha end power
+  Formula alt=capital Y sub t equals capital A sub t end sub capital K sub t to the power alpha end power capital L sub t to the power 1 minus alpha end power
+  Formula alt=r equals alpha capital A capital K to the power alpha minus 1 end power capital L to the power 1 minus alpha end power
+H1: 2 Interpolation
+P: ∥u∥ ≤ C∥u∥θ X∥u∥1−θ Y, XθY1−θ, M1−θ 0Mθ 1, H1−s, Hs, W1−θ,p, B1−α.
+  Formula alt=double vertical bar u double vertical bar is less than or equal to capital C double vertical bar u double vertical bar sub capital X to the power theta end power double vertical bar u double vertical bar sub capital Y to the power 1 minus theta end power
+  Formula alt=capital X to the power theta end power capital Y to the power 1 minus theta end power
+  Formula alt=capital M sub 0 to the power 1 minus theta end power capital M sub 1 to the theta
+  Formula alt=capital H superscript 1 minus s end superscript
+  Formula alt=capital H superscript s
+  Formula alt=capital W superscript 1 minus theta comma p end superscript
+  Formula alt=capital B superscript 1 minus alpha end superscript
+H1: 3 Matrices
+P: AH hermitian, xHy, hHw, WH, AT, AT, A⊺, At, Atr, A−T, A−1, A−H, A1/2, A†, Σ−1/2, WTx, xTy, e−αT, ∑︁T t=1 xt, x
+  Formula alt=capital A superscript capital H
+  Formula alt=x superscript capital H end superscript y
+  Formula alt=bold h superscript capital H end superscript bold w
+  Formula alt=bold capital W superscript capital H
+  Formula alt=capital A transpose
+  Formula alt=capital A transpose
+  Formula alt=capital A transpose
+  Formula alt=capital A superscript t
+  Formula alt=capital A superscript t r end superscript
+  Formula alt=capital A superscript minus capital T
+  Formula alt=capital A to the minus 1
+  Formula alt=capital A superscript minus capital H
+  Formula alt=capital A to the power 1 over 2 end power
+  Formula alt=capital A dagger
+  Formula alt=capital sigma to the power minus 1 over 2 end power
+  Formula alt=capital W superscript capital T end superscript x
+  Formula alt=x superscript capital T end superscript y
+  Formula alt=e to the power minus alpha capital T end power
+  Formula alt=the sum from t equals 1 to capital T of x sub t
+  Formula alt=x superscript capital T
+  Formula alt=bold 1 superscript capital T
+  Formula alt=u transpose v
+  Formula alt=y transpose
+  Formula alt=open paren capital A capital B close paren superscript capital T equals capital B superscript capital T end superscript capital A superscript capital T
+  Formula alt=open bracket a comma b close bracket superscript capital T
+  Formula alt=theta superscript capital T end superscript x
+  Formula alt=capital P superscript capital T

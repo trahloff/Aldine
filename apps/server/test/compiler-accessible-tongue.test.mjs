@@ -42,7 +42,7 @@ const TEX = 'packages and macros of TeX, never told';
 const NOT_TOLD = {
   [KINDS]: 'columnlines rowlines solid none open held shut mrow mfrac mtext mspace mover munder munderover msup msub msubsup msqrt mroot mtable menclose mmultiscripts rel bin ord base low high object said alt apart role pair Formula Span Link Figure TOCI var artifact drawing style string comment false kern en-US mod',
   [FORMS]: 'NFC NFD NFKC digits',
-  [PIECES]: 'bold mirrored capital script fraktur blackboard sans-serif typewriter upright variant slanted micro range lim cal calligraphic sign essential supremum infimum scale power light dark Celsius Fahrenheit other cube superior inferior satisfy Zero end',
+  [PIECES]: 'bold mirrored capital script fraktur blackboard sans-serif typewriter upright variant slanted micro range lim cal calligraphic essential supremum infimum scale power light dark Celsius Fahrenheit other cube superior inferior satisfy Zero end',
   [LOOKS]: 'phantom dashed dotted hooked tailed double triple two-way wavy maps-to two-headed line squiggly hook tail',
   [EVIDENCE]: 'composes maps partitions aloud plainly spaces sphere spheres pictures picture badge title legend begin description swap right left link back down equal sup ufffd',
   [TEX]: 'siunitx SIunits siunits units physunits unitsdef sfmath tikzcd',
@@ -78,7 +78,7 @@ const literals = (code) => textsIn(uncommented(code))
 const seen = new Set();
 const missing = [];
 const NOTHING_TOLD = {
-  audit: 'notes to the author', compare: 'notes', index: 'notes', pictures: 'errors', languages: 'names of languages', metadata: 'fields of a PDF', place: 'operators of a PDF',
+  audit: 'notes to the author', guard: 'notes to the author, and lines for the log', compare: 'notes', index: 'notes', pictures: 'errors', languages: 'names of languages', metadata: 'fields of a PDF', place: 'operators of a PDF',
   signnames: 'names of rare signs, as Unicode has them, told in English as names', iconnames: 'names of icons, English as their fonts have them', mathsigns: 'names of fonts, and rare signs of theirs, told in English as names',
   web: 'its labels are in PAGE', structure: 'links: PAGE',
 };
@@ -133,6 +133,7 @@ assert.equal(list('x in open bracket 0 comma 1 close bracket'), 'x in eckige Kla
 assert.equal(list('open paren x plus 1 comma 5 close paren', '1 comma 5'), 'Klammer auf x plus 1 Komma 5 Klammer zu');
 assert.equal(list('n sub 1 comma 0 end sub equals 1 comma 5'), 'n Index 1, Komma, 0 Ende Index gleich 1 Komma 5');
 assert.equal(list('x sub k equals 1 comma 5 y sub i j end sub'), 'x Index k gleich 1 Komma 5 y Index i j Ende Index');
+assert.deepEqual(['de', 'es', 'fr', 'it', 'pt'].map((tongue) => inTongue('mark 2, 3, dagger', tongue)), ['Zeichen 2, 3, Dolch', 'marca 2, 3, daga', 'repère 2, 3, dague', 'richiamo 2, 3, dagger', 'marca 2, 3, adaga']);
 assert.equal(inTongue('drawing with x axis: numbers 0 to 10; y axis: a to b', 'it'), 'disegno con asse x: numeri da 0 a 10; asse y: a verso b');
 assert.equal(inTongue('x equals the max over c of f', 'fr', { names: new Set(['max']) }), 'x égale max sur c de f');
 // the endings of 2nd and 1st are no reason to take a word of the author for an ordinal
@@ -174,7 +175,7 @@ for (const [name, l] of [['german', 'de'], ['french', 'fr'], ['spanish', 'es'], 
 
 // plots, trees, diagrams and drawings within formulas, as if the paper were in each language
 const { mathml } = require(path.join(access, 'mathml.js'));
-for (const name of ['axes-of-plots', 'trees-in-drawings', 'plots-of-authors', 'plots-with-images-in-their-legend', 'drawings-among-rows', 'links-in-drawings', 'lines-bars-and-places', 'lines-between-places', 'labels-of-drawings']) {
+for (const name of ['axes-of-plots', 'trees-in-drawings', 'plots-of-authors', 'plots-with-images-in-their-legend', 'drawings-among-rows', 'links-in-drawings', 'lines-bars-and-places', 'lines-between-places', 'labels-of-drawings', 'arrows-drawn-by-hand', 'ends-of-proofs-in-formulas', 'levels-of-code']) {
   for (const l of TAGS) {
     const file = (which) => fs.readFileSync(path.join(papers, name, which));
     const { web } = tag({ pdf: file('main.pdf'), record: file('main.record'), dir: path.join(papers, name), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null, told: 'en' });

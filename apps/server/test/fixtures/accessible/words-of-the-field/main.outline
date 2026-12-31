@@ -1,0 +1,43 @@
+H1: Words of the harbour
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Weak limits
+P: We say that un converges weakly to u. Let un ⇀ u in L2, and un converges weakly∗ in L∞. But ρ(xt) ̸→ 0, and a 
+  Formula alt=u sub n
+  Formula alt=u
+  Formula alt=u sub n converges weakly to u
+  Formula alt=capital L superscript 2
+  Formula alt=u sub n
+  Formula alt=star
+  Formula alt=capital L superscript infinity
+  Formula alt=rho open paren x sub t close paren does not go to 0
+  Formula alt=a right arrow with stroke b
+  Formula alt=capital T sub capital M goes to, as capital M goes to infinity, 0
+  Formula alt=f sub n arrow with capital L superscript 2 above and n goes to infinity below, f
+  Formula alt=b sub n goes to capital M
+  Formula alt=r hat to r
+  Formula alt=c sub n goes to 0
+H2: 2 Numbers
+P: The number #{i : xi > 0} and #A, the map ♯ : V → V∗, and # ◦ ω is one. Let Φ : A → B be a function and v ◦ Φ =
+  Formula alt=the number of open brace i such that x sub i is greater than 0 close brace
+  Formula alt=hash capital A
+  Formula alt=sharp colon capital V to capital V star
+  Formula alt=sharp circle omega
+  Formula alt=capital phi colon capital A to capital B
+  Formula alt=v circle sign capital phi equals c u
+  Formula alt=capital M disjoint union partial capital M
+H2: 3 Bounds
+P: ∥f∥ ≲ ∥g∥ and f ≲ 2g and h ≲ g and T ≲ 5 and ∥f∥2 ≲ 1, f ≳ g. T ∼ M2 and T ∼ 5 and f(x̃) ∼ −ϵ, c ∼ Λ, V ∼ M3. 
+  Formula alt=double vertical bar f double vertical bar is less than or similar to double vertical bar g double vertical bar
+  Formula alt=f is less than or similar to 2 g
+  Formula alt=h is less than or similar to g
+  Formula alt=capital T is less than or about 5
+  Formula alt=double vertical bar f double vertical bar sub 2 is less than or similar to 1
+  Formula alt=f is greater than or similar to g
+  Formula alt=capital T tilde sign capital M superscript 2
+  Formula alt=capital T is about 5
+  Formula alt=f open paren x tilde close paren tilde sign minus epsilon
+  Formula alt=c tilde sign capital lambda
+  Formula alt=capital V tilde sign capital M superscript 3
+  Formula alt=capital A is isomorphic to capital B similar-or-equal sign capital C
+  Formula alt=capital A similar-or-equal sign capital D

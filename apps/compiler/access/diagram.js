@@ -5,6 +5,8 @@
 const { withoutComment } = require('./source.js');
 
 const MOST_ARROWS = 500;
+/** A cell with more words than these is called by its place. */
+const LONGEST_NAME = 13;
 const STEP = { r: [0, 1], l: [0, -1], u: [-1, 0], d: [1, 0] };
 /** How an arrow looks, by the option of tikz-cd or the tip of Xy-pic. */
 const LOOKS = [
@@ -176,6 +178,8 @@ function cdArrow(reader, name, here) {
   }
   // a loop leads to its own cell
   if (!arrow.to && arrow.looks.some((l) => /^(loop|out *=)/.test(l))) arrow.to = arrow.from;
+  // from=D alone: it ends where it is typed
+  if (!arrow.to && arrow.from !== here) arrow.to = here;
   return arrow.to ? arrow : null;
 }
 
@@ -289,7 +293,7 @@ function xyArrow(reader, here) {
       // |!{[d];[r]}\hole: where another arrow crosses it
       if (reader.next === '!') { reader.at++; if (reader.next !== '{') return null; reader.group('}'); }
       // *+<4pt>[F]{f}: a label with a shape of its own
-      if (reader.next === '*') reader.pass(/\*(?:[-+=!]*(?:<[^<>]*>)?|\[[^\]]*\])*\s*(?=\{)/y);
+      if (reader.next === '*') reader.pass(/\*(?:[-+=!]|<[^<>]*>|\[[^\]]*\])*\s*(?=\{)/y);
       if (reader.next === '*') return null;
       const label = reader.argument();
       if (label && label !== '\\hole') arrow.labels.push(label);
@@ -345,7 +349,11 @@ function arrowsOf(text, isXy) {
     out.push(arrow);
   }
   tieTwoCells(out);
+  /** Those that begin or end at a name nothing here has. */
+  const lost = new Set();
   for (const arrow of out) {
+    // quiver writes an arrow back as one with a head at its begin and none at its end
+    if (!isXy && [/^tail reversed$/, /^no head$/].every((is) => arrow.looks.some((l) => is.test(l)))) arrow.looks = [...arrow.looks.filter((l) => !/^(?:tail reversed|no head)$/.test(l)), '<-'];
     if (isXy) arrow.looks = arrow.looks.flatMap((l) => (l[0] === '@' ? looksOfXy(l) : [l]));
     if (arrow.looks.some((l) => BACKWARDS.test(l))) {
       [arrow.from, arrow.to] = [arrow.to, arrow.from];
@@ -355,12 +363,18 @@ function arrowsOf(text, isXy) {
   for (const arrow of out) {
     for (const end of ['from', 'to']) {
       const name = arrow[end].arrow;
+      // above the first row or before the first column is nothing
+      if (arrow[end].row < 0 || arrow[end].column < 0) lost.add(arrow);
       if (typeof name !== 'string') continue;
       arrow[end] = cells.get(name) || { arrow: out.find((x) => x.names?.includes(name)) };
-      if (!arrow[end].arrow && arrow[end].row === undefined) return null;
+      if (!arrow[end].arrow && arrow[end].row === undefined) lost.add(arrow);
     }
   }
-  return out;
+  if (!lost.size) return out;
+  // nor can one be told that leads to such an arrow
+  for (let n = -1; n < lost.size;) { n = lost.size; for (const arrow of out) if (lost.has(arrow.from.arrow) || lost.has(arrow.to.arrow)) lost.add(arrow); }
+  const rest = out.filter((arrow) => !lost.has(arrow));
+  return rest.length ? Object.assign(rest, { isCut: true }) : null;
 }
 
 const CD_ARROW = { '>': 'to', ')': 'to', '<': 'back', '(': 'back', V: 'down', A: 'up', '=': 'equal', '|': 'equal', '.': null };
@@ -469,13 +483,19 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
       return !nth ? 'another arrow' : `${nth} ${nameOf(arrow.from)} to ${nameOf(arrow.to)}`;
     }
     const c = cells[row]?.[column];
+    // a long formula is said once, in its row
+    if (c && c.split(' ').length > LONGEST_NAME) return `row ${row + 1} column ${column + 1}`;
     return c && count.get(c) === 1 ? c : `${c ? `${c} in ` : ''}row ${row + 1} column ${column + 1}`;
   };
   // the same arrow typed twice in a cell is drawn over itself
   const drawn = new Set();
-  const isAgain = (arrow, i) => { if (arrow.from.arrow || arrow.to.arrow || (arrow.isStraight === false && !arrow.looks?.includes('phantom')) || (arrow.looks || []).some((l) => /shift|bend|curve|^out *=/.test(l))) return false; const key = JSON.stringify([arrow.from, arrow.to, arrow.looks, arrow.sides, names[i]]); return drawn.has(key) || !drawn.add(key); };
+  const isAgain = (arrow, i) => { if (arrow.from.arrow || arrow.to.arrow || (arrow.isStraight === false && !arrow.looks?.includes('phantom')) || (arrow.looks || []).some((l) => /shift|bend|curve|^out *=/.test(l))) return false; const key = JSON.stringify([arrow.from, arrow.to, (arrow.looks || []).filter((l) => l !== 'swap'), names[i] ? arrow.sides : '', names[i]]); return drawn.has(key) || !drawn.add(key); };
+  // and once more for its label alone, \arrow[swap]{d} \arrow{d}[swap]{f}
+  const isBent = (a) => a.isStraight === false || (a.looks || []).some((l) => /shift|bend|curve|^out *=|^in *=/.test(l));
+  const isBare = (arrow, i) => !names[i] && !arrow.from.arrow && !arrow.to.arrow && !isBent(arrow) && !isLoop(arrow) && arrows.some((a, k) => k !== i && names[k] && !a.from.arrow && !a.to.arrow && !isBent(a)
+    && ['from', 'to'].every((end) => a[end].row === arrow[end].row && a[end].column === arrow[end].column) && looksOf(a).join() === looksOf(arrow).join());
   const said = arrows.map((arrow, i) => {
-    if (isAgain(arrow, i)) return '';
+    if (isAgain(arrow, i) || isBare(arrow, i)) return '';
     const looks = looksOf(arrow);
     const name = names[i];
     // the dots beside a real arrow, of which more stand to the next: they are the label of a line that is not drawn, pushed to one side
@@ -508,6 +528,7 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
   for (const arrow of arrows) for (const { arrow: end } of [arrow.from, arrow.to]) if (end) waiting.set(end, [...(waiting.get(end) || []), arrow]);
   for (const arrow of arrows) if (!arrow.from.arrow && !arrow.to.arrow) visit(arrow);
   const told = [...order, ...arrows.filter((a) => !order.includes(a))].map((a) => said[arrows.indexOf(a)]).filter(Boolean);
+  if (arrows.isCut) told.push('other arrows are not told');
   // frames and words that Xy-pic puts beside its cells
   if (isXy && /\\(?:save|drop|POS|connect)(?![A-Za-z])/.test(text)) told.push('other parts are not told');
   return `a diagram of ${cells.length} ${cells.length === 1 ? 'row' : 'rows'}; ${cells.map((r, i) => `row ${i + 1}: ${r.map((c) => c || 'empty').join(', ')}`).join('; ')}; ${told.join('; ')}; end diagram`;

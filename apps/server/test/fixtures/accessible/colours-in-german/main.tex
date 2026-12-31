@@ -1,0 +1,42 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\begin{document}
+\section{Rennen}
+\begin{table}[ht]
+\caption{Punkte von drei Booten. Fett markiert das beste Boot, hellgrüne Zeilen markieren unsere Boote.}
+\begin{tabular}{lccc}
+\toprule
+Boot & Montag & Dienstag & Freitag \\
+\midrule
+Schwan & 12 & 15 & 17 \\
+\rowcolor{green!15} Gans & 21 & 24 & 26 \\
+\rowcolor{green!15} \textbf{Krähe} & \textbf{31} & \textbf{33} & \textbf{38} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[ht]
+\caption{Stunden von zwei Mühlen. Verlorene Stunden stehen in roter Schrift, graue Zellen zeigen Feiertage.}
+\begin{tabular}{lccc}
+\toprule
+Mühle & Mai & Juni & Juli \\
+\midrule
+Oben & 41 & \textcolor{red}{43} & \cellcolor{gray!20}47 \\
+Unten & \cellcolor{gray!20}52 & 54 & \textcolor{red}{58} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[ht]
+\caption{Hafer von zwei Mühlen. Die Zeile der neuen Mühle ist blau hinterlegt, die Stadt liegt am Roten Meer.}
+\begin{tabular}{lcc}
+\toprule
+Mühle & Mai & Juni \\
+\midrule
+Alt & \textcolor{red}{61} & 63 \\
+\rowcolor{blue!15} Neu & 72 & 74 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

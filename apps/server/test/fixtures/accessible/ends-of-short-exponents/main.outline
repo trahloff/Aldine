@@ -1,0 +1,139 @@
+H1: 1 The oven
+P: Its heat is told by these, where every letter is a number:
+L
+  LI
+    Lbl: 1.
+    LBody
+      P: eν(1 + 2h)
+        Formula alt=e to the power nu end power open paren 1 plus 2 h close paren
+  LI
+    Lbl: 2.
+    LBody
+      P: eν(1+2h)
+        Formula alt=e to the power nu open paren 1 plus 2 h close paren end power
+  LI
+    Lbl: 3.
+    LBody
+      P: 2ks + 3nt
+        Formula alt=2 to the power k end power s plus 3 to the power n end power t
+  LI
+    Lbl: 4.
+    LBody
+      P: 2ks + 3nt
+        Formula alt=2 to the power k s end power plus 3 to the power n t end power
+  LI
+    Lbl: 5.
+    LBody
+      P: (1 + x)α[s + t]
+        Formula alt=open paren 1 plus x close paren to the power alpha end power open bracket s plus t close bracket
+  LI
+    Lbl: 6.
+    LBody
+      P: (1 + x)α[s+t]
+        Formula alt=open paren 1 plus x close paren to the power alpha open bracket s plus t close bracket end power
+  LI
+    Lbl: 7.
+    LBody
+      P: 5k a b
+        Formula alt=5 to the power k end power the fraction a over b end fraction
+  LI
+    Lbl: 8.
+    LBody
+      P: 5ka b
+        Formula alt=5 to the power k the fraction a over b end fraction end power
+  LI
+    Lbl: 9.
+    LBody
+      P: eα√ h
+        Formula alt=e to the power alpha end power the square root of h
+  LI
+    Lbl: 10.
+    LBody
+      P: eα √ h
+        Formula alt=e to the power alpha the square root of h end power
+  LI
+    Lbl: 11.
+    LBody
+      P: 2β log n
+        Formula alt=2 to the power beta end power log n
+  LI
+    Lbl: 12.
+    LBody
+      P: 2β log n
+        Formula alt=2 to the power beta log n end power
+  LI
+    Lbl: 13.
+    LBody
+      P: 2dε2
+        Formula alt=2 to the power d end power epsilon squared
+  LI
+    Lbl: 14.
+    LBody
+      P: 2dε2
+        Formula alt=2 to the power d epsilon squared end power
+  LI
+    Lbl: 15.
+    LBody
+      P: q4(τ − 1)
+        Formula alt=q to the power 4 end power open paren tau minus 1 close paren
+  LI
+    Lbl: 16.
+    LBody
+      P: q4(τ−1)
+        Formula alt=q to the power 4 open paren tau minus 1 close paren end power
+  LI
+    Lbl: 17.
+    LBody
+      P: eρ ∑︁ i ci
+        Formula alt=e to the power rho end power the sum over i of c sub i
+  LI
+    Lbl: 18.
+    LBody
+      P: eρ ∑︁ i ci
+        Formula alt=e to the power rho the sum over i of c sub i end power
+  LI
+    Lbl: 19.
+    LBody
+      P: 2p|x|
+        Formula alt=2 to the power p end power vertical bar x vertical bar
+  LI
+    Lbl: 20.
+    LBody
+      P: 2p|x|
+        Formula alt=2 to the power p vertical bar x vertical bar end power
+  LI
+    Lbl: 21.
+    LBody
+      P: a−s(b + c)
+        Formula alt=a to the power minus s end power open paren b plus c close paren
+  LI
+    Lbl: 22.
+    LBody
+      P: a−s(b+c)
+        Formula alt=a to the power minus s open paren b plus c close paren end power
+  LI
+    Lbl: 23.
+    LBody
+      P: ϕ4t
+        Formula alt=phi to the power 4 end power t
+  LI
+    Lbl: 24.
+    LBody
+      P: ϕ4t
+        Formula alt=phi to the power 4 t end power
+P: But x−1y, x2y, an + bn, anbn, 105 K, f−1(x), xn = y, (︁)︁ an and an b are as they were. Numbers with units are
+  Formula alt=x to the minus 1 y
+  Formula alt=x squared y
+  Formula alt=a superscript n end superscript plus b superscript n
+  Formula alt=a superscript n end superscript b superscript n
+  Formula alt=10 to the 5 K
+  Formula alt=f to the minus 1 open paren x close paren
+  Formula alt=x to the n equals y
+  Formula alt=open paren a superscript n close paren
+  Formula alt=the fraction a superscript n over b end fraction
+  Formula alt=10 to the 6 capital M sub sun
+  Formula alt=3 cm to the minus 2 s to the minus 1
+  Formula alt=10 to the power minus 24 end power g over cm cubed
+  Formula alt=capital A to the minus 0.21 MeV
+  Formula alt=4 to the power theta end power capital C sub 8
+  Formula alt=open brace 0 comma 1 close brace to the power n end power open paren there exists i x sub i equals 0 close paren

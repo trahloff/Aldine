@@ -1,0 +1,79 @@
+\documentclass[twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,multirow,longtable,amsmath,listings,xcolor,graphicx,algorithm,algpseudocode,supertabular,lineno,caption}
+\lstset{basicstyle=\ttfamily\footnotesize,numbers=left,breaklines=true}
+\begin{document}
+\section{Over the page}
+A first paragraph that takes some room at the top of the page, before the code begins.\vspace{13cm}
+\begin{lstlisting}[language=Python]
+def one(a):
+    for b in a:
+        if b:
+            go(b)
+            stay(b)
+            leave(b)
+        rest(b)
+    for c in a:
+        if c:
+            go(c)
+        else:
+            stay(c)
+    return a
+
+def two(a):
+    if a:
+        return one(a)
+    while a:
+        a = a - 1
+        if a == 4:
+            break
+    return 0
+\end{lstlisting}
+Then the text goes on, and there is an algorithm that is broken by hand.
+\begin{algorithmic}[1]
+\Function{Weigh}{$S, \tau$}
+\State $w \gets 0$
+\ForAll{$s \in S$}
+\State $w \gets w + s$ \Comment{$s$ may be wet}
+\EndFor
+\State \Return $w$
+\EndFunction
+\Statex
+\Procedure{Main}{}
+\State \Call{Weigh}{$S, 3$}
+\State \textbf{print} ``done''
+\EndProcedure
+\end{algorithmic}
+\begin{figure}[t]\centering
+\begin{minipage}{0.45\linewidth}\centering\rule{2cm}{1cm}\\(a) The wheel\end{minipage}
+\begin{minipage}{0.45\linewidth}\centering\rule{2cm}{1cm}\\(b) The stone\end{minipage}
+\caption{Parts named by hand.}
+\end{figure}
+\begin{table}[t]
+\caption{Beside each other without a name of its own.}
+\resizebox{0.48\linewidth}{!}{\begin{tabular}{lc}\toprule Mill & May \\ \midrule Upper & 1 \\ Lower & 2 \\ \bottomrule\end{tabular}}\hfill
+\resizebox{0.48\linewidth}{!}{\begin{tabular}{lc}\toprule Road & June \\ \midrule North & 3 \\ South & 4 \\ \bottomrule\end{tabular}}
+\end{table}
+\begin{table}[t]\centering
+\caption{A row that is broken by hand.}
+\begin{tabular}{lcc}\toprule
+Mill and & Sacks & Carts \\
+its owner & in May & in June \\ \midrule
+Upper mill & 4 & 5 \\
+\quad (Oar) & & \\
+Lower mill & 6 & 7 \\
+\quad (Reed) & & \\ \bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[t]\centering
+\caption{Percent below the count.}
+\begin{tabular}{lrr}\toprule
+ & Upper ($n=40$) & Lower ($n=50$) \\ \midrule
+Wheel, $n$ (\%) & & \\
+\quad wood & 10 (25) & 20 (40) \\
+\quad iron & 30 (75) & 30 (60) \\
+Age, mean (SD) & 41.2 (3.1) & 40.1 (2.9) \\
+$p$ value & \multicolumn{2}{c}{0.03} \\ \bottomrule
+\end{tabular}
+\end{table}
+\end{document}

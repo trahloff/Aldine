@@ -1,0 +1,20 @@
+H1: 1 Sacks
+P: Lemma 1 Sacks are heavy.
+P: Proof. We weigh one. □
+  Formula alt=end of proof
+P: Lemma 2 Carts are slow.
+P: Proof. We wait for one.
+P: And for another. ■
+  Formula alt=end of proof
+P: Lemma 3 Roads are long, as everybody knows.
+P: Lemma 4 Doors are low.
+P: To see this, we go through one. □
+  Formula alt=end of proof
+P: Proof of Lemma 1. It is so. a = b □
+  Formula alt=a equals b
+  Formula alt=end of proof
+P: This is a remark and no proof. □
+  Formula alt=box
+P: Let □ be the wave operator, so that □u = 0.
+  Formula alt=box
+  Formula alt=box u equals 0

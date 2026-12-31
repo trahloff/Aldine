@@ -8,7 +8,7 @@
  * English in it, told as a name: "a Zeichen left wave arrow b".
  */
 const { piecesOf, wordsOf } = require('./elements.js');
-const { speech } = require('./speech.js');
+const { leadsToSum, speech } = require('./speech.js');
 const { forTheEar } = require('./listener.js');
 const { namesOfSigns } = require('./signnames.js');
 const { namesInFonts } = require('./mathsigns.js');
@@ -112,12 +112,24 @@ class Teller {
     return isEdge(tokens[i - 1], 'paren') && isEdge(tokens[to], 'close');
   }
 
+  /** Whether the comma at `i` stands between two numbers in two faces, as "3, bold 3" beside a line of a drawing: no decimal has two. */
+  isInTwoFaces(i) {
+    const { tokens } = this;
+    const isNumber = (n) => /^\p{N}+$/u.test(tokens[n]?.text || '');
+    return isNumber(i - 1) && /^(?:bold|italic|sans-serif|monospace)$/.test(tokens[i + 1]?.text || '') && isNumber(i + 2) && !/^(?:bold|italic|sans-serif|monospace)$/.test(tokens[i - 2]?.text || '');
+  }
+
   /** Whether the comma at `i` stands between two numbers of a list: in brackets, in an index, or with another. x = 0,5 may be one number. */
   isInList(i) {
     const { tokens } = this;
     const isNumber = (n) => /^\p{N}+(?:\.\p{N}+)?$/u.test(tokens[n]?.text || '');
     if (!isNumber(i - 1) || !isNumber(i + 1) || this.decimals.has(`${tokens[i - 1].text} comma ${tokens[i + 1].text}`)) return false;
     if ([i - 2, i + 2].some((n) => tokens[n]?.text === 'comma')) return true;
+    // 1/60, 1/3600
+    if (tokens[i - 2]?.text === 'over' && tokens[i + 2]?.text === 'over') return true;
+    // λ ≥ 2, 0 < p with a blank behind the comma, and ]0,1[
+    if (this.decimals.parted?.has(`${tokens[i - 1].text} comma ${tokens[i + 1].text}`)) return true;
+    if (tokens[i - 2]?.text === 'bracket' && tokens[i - 3]?.text === 'close' && tokens[i + 2]?.text === 'open' && tokens[i + 3]?.text === 'bracket') return true;
     // x ≠ 0, 1
     if (/ is not equal to $/.test(` ${tokens.slice(Math.max(0, i - 5), i - 1).map((t) => t.text).join(' ')} `)) return true;
     // i = 1, 2: a counter has no decimals
@@ -163,8 +175,8 @@ class Teller {
   nounAt(i) {
     const { tokens } = this;
     let to = i;
-    while (to < i + 5 && tokens[to] && !isPause(tokens[to]) && !/^(?:over|from|to|of)$/.test(tokens[to].text)) to++;
-    if (to === i || !/^(?:over|from|to)$/.test(tokens[to]?.text || '')) return null;
+    while (to < i + 5 && tokens[to] && !isPause(tokens[to]) && !/^(?:over|from|to|of|as)$/.test(tokens[to].text)) to++;
+    if (to === i || !/^(?:over|from|to|as)$/.test(tokens[to]?.text || '')) return null;
     const phrase = this.phraseAt(i);
     if (phrase && i + phrase.parts.length === to) return { said: phrase.other, to };
     // "the sum prime over a", "the max over x"
@@ -218,7 +230,7 @@ class Teller {
           if (noun.isName) this.push(noun.said); else this.pushNoun(language.withArticle(noun.said));
           // the limit as n goes to infinity
           const end = tokens.findIndex((t, n) => n > noun.to && t.text === 'of');
-          this.isLimit = word === 'over' && /^(?:limit|lim|direct|inverse)$/.test(tokens[i + 1].text) && tokens.slice(noun.to, end < 0 ? undefined : end).some((t) => /^(?:to|goes)$/.test(t.text));
+          this.isLimit = word === 'as' || word === 'over' && /^(?:limit|lim|direct|inverse)$/.test(tokens[i + 1].text) && tokens.slice(noun.to, end < 0 ? undefined : end).some((t) => /^(?:to|goes)$/.test(t.text));
           this.push(this.isLimit ? language.limits.as : language.limits[word]);
           if (word === 'from') this.ranges++;
           i = noun.to + 1;
@@ -249,8 +261,10 @@ class Teller {
       const stated = phrase && /^(?:greater|less)$/.test(t.text) && this.relationAt(i);
       if (stated && stated.to > i + phrase.parts.length) { this.push(stated.said); i = stated.to; continue; }
       // 8 · 10: "8 point 10" is a decimal where both are called so
-      if (phrase?.english === 'dot' && language.saysTimes && [i - 1, i + 1].every((n) => /^\d/.test(tokens[n]?.text || ''))) { this.push(this.phrases.get('times').find(({ parts }) => parts.length === 1).other); i++; continue; }
+      if (phrase?.english === 'dot' && language.saysTimes && (/^\d/.test(tokens[i - 1]?.text || '') || (tokens[i - 1]?.text === 'fraction' && tokens[i - 2]?.text === 'end')) && (/^\d/.test(tokens[i + 1]?.text || '') || (tokens[i + 1]?.text === 'the' && tokens[i + 2]?.text === 'fraction'))) { this.push(this.phrases.get('times').find(({ parts }) => parts.length === 1).other); i++; continue; }
       if (phrase) {
+        // A → ⨁ A_i: only the "to" of English is also that of a power
+        if (phrase.english === 'right arrow' && this.leadsToSum) { this.push(this.phrases.get('to').find(({ parts }) => parts.length === 1).other); i += 2; continue; }
         // numbers 0 to 10
         if (phrase.english === 'numbers' && tokens.slice(i, tokens.findIndex((t, n) => n > i && isPause(t))).some((t) => t.text === 'to')) {
           this.push(phrase.other);
@@ -265,7 +279,7 @@ class Teller {
         // μ(·, v): "point virgule" is a semicolon in French, and "punto virgola" as good as one in Italian
         if ((phrase.english === 'dot' || (phrase.english === 'period' && [tokens[i - 1], tokens[i + 1]].every((t) => /^(?:comma|paren|open|close|bracket)$/.test(t?.text)))) && language.place && [i - 1, i + 1].some((n) => tokens[n]?.text === 'comma')) { this.push(language.place); i++; continue; }
         // [0, 1] is no number
-        if (phrase.english === 'comma' && this.decimals && this.isInList(i)) {
+        if (phrase.english === 'comma' && ((this.decimals && this.isInList(i)) || this.isInTwoFaces(i))) {
           this.push(',', true);
           this.push(phrase.other);
           this.push(',', true);
@@ -342,14 +356,14 @@ class Teller {
 }
 
 /** What stands in English, in the language `tag`; null where a word is missing. `names`: the words the formula itself has, as the eff of an index. */
-function inTongue(text, tag, { names = new Set(), decimals = null, isPlain = false, isRange = false, onMissing } = {}) {
+function inTongue(text, tag, { names = new Set(), decimals = null, isPlain = false, isRange = false, leadsToSum = false, onMissing } = {}) {
   const language = languageOf(tag);
   if (!language) return null;
   text = text.replace(/\bsans serif\b/g, 'sans-serif');
   const tokens = language.swapsChoice ? swapped(tokensOf(text)) : tokensOf(text);
   if (!tokens) return null;
   const teller = new Teller(language, tokens, names, isPlain, decimals);
-  teller.isRange = isRange;
+  Object.assign(teller, { isRange, leadsToSum });
   const said = teller.tell();
   if (said === null) onMissing?.(teller.missing, text);
   return said;
@@ -372,9 +386,10 @@ function intentInTongue(intent, tag, options) {
 
 
 const partsOf = (x) => [...(x.kids || []), ...(x.rows || []).flat(), ...['base', 'script', 'low', 'high', 'top', 'bottom', 'to', 'before'].map((k) => x[k])].filter((y) => y && typeof y === 'object');
-/** The words a formula itself has: of its text, and names of several letters. */
-function wordsIn(x, found = { text: new Set(), names: new Set(), decimals: new Set() }) {
+/** The words a formula itself has: of its text, and names of several letters; its decimals as they are said, and with `parted` the numbers with a comma and a blank between them. */
+function wordsIn(x, found = { text: new Set(), names: new Set(), decimals: Object.assign(new Set(), { parted: new Set() }) }) {
   if (x.type === 'mn' && x.said) found.decimals.add(x.said);
+  x.kids?.forEach((k, i, kids) => { if (k.text === ',' && k.blankBehind && kids[i - 1]?.type === 'mn' && kids[i + 1]?.type === 'mn') found.decimals.parted.add(`${kids[i - 1].text} comma ${kids[i + 1].text}`); });
   if (x.number && x.type === 'mtext') for (const w of (x.text || '').trim().split(/\s+/)) found.names.add(w);
   if (x.type === 'mtext' && !x.number) for (const w of [...((x.text || '').match(/[^\s,;:.]+/gu) || []), ...(x.text || '').split(/\s+/).filter(Boolean)]) found.text.add(w);
   else if (/^m[ino]$/.test(x.type) && x.text) for (const w of x.text.split(/[\s,;:]+/)) for (const form of [w.normalize('NFKC'), w.normalize('NFD').replace(/\p{M}/gu, '')]) found.names.add(form);
@@ -385,12 +400,14 @@ function wordsIn(x, found = { text: new Set(), names: new Set(), decimals: new S
 }
 /** Whether a dash in a formula is told as that of a range. */
 const hasRange = (x) => (x.type === 'mo' && x.said === 'to' && /^[−–-]$/.test(x.text || '')) || partsOf(x).some(hasRange);
+/** Whether an arrow in a formula leads to a sum or a limit, and is told by its name for that. */
+const hasSumBehindArrow = (x) => (!!x.kids && leadsToSum(x.kids)) || partsOf(x).some(hasSumBehindArrow);
 /** What is told of a drawing or a diagram, also as the text within a formula. */
 const OURS = /\b(?:drawing with|drawing: |a diagram of \d)/;
 /** The words before labels: no others stand behind "with", a semicolon or a colon and are ours. */
 const BEFORE = /(?:^ with|[;:]| and)(?: \d+)?(?: under)?(?: the(?: (?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))?)? $/;
 const SCAFFOLD = new Set(['the', 'label', 'labels', 'different', 'title', 'legend', 'axis', 'colour', 'bar', 'tree', 'nodes', 'levels', 'under', 'number', 'numbers', 'name', 'names', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth']);
-const BEHIND_THE = /^ (?:fraction|(?:square|cube) root of|part|(?:sum|product|integral|limit) (?:over|from)|absolute value of)\b/;
+const BEHIND_THE = /^ (?:fraction|(?:square|cube) root of|part|(?:sum|product|integral|limit) (?:over|from|as)|absolute value of)\b/;
 const isOurs = (word, before, after) => (word === 'the' && BEHIND_THE.test(after)) || SCAFFOLD.has(word) && (BEFORE.test(before) || (/^(?:name|number)s?$/.test(word) && /, $/.test(before)) || /(?: [xyz]| colour| different) $/.test(before)) || (word === 'to' && /numbers \S+ $/.test(before));
 const LOOKING = '(?:dashed |dotted |two-way )*';
 const NTH = 'the (?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\\d+th) ';
@@ -403,12 +420,13 @@ const STATEMENTS = [
   '^((?:vertical|horizontal) line).*( at )[^,;]*$',
   '^(line|plot|bars|points|arrow|two-way arrow)\\b.*?(, values? )(?:(?! at ).)*( at )',
   '^(line|plot|arrow|two-way arrow)\\b.*?( through \\d+ points)$', '^\\d+ (bars|points)\\b', '^(arrow|two-way arrow)\\b.*?( from )x .*( to )x ',
-  `^(${COUNTED}(?: and ${COUNTED})*(?: between the labels)?)$`,
+  `^(${COUNTED}(?: and ${COUNTED})*(?: between the labels(?:, not told one by one)?)?)$`, '^(in all )', '^(panel) \\d+: ', '^\\d+ (panels, not told apart)$', '^(many different labels)', '^many different labels(, among them: )',
+  '^(not told: .+)$', '^((?:(?:the|other) )?(?:labels|values|values and error bars|error bars|pictures|coloured areas|what is plotted|how they belong together) (?:is|are) not told)$',
   '^((?:labels )?(?:on the left|on the right|in the middle|above all|below all|above|below|row \\d+|column \\d+|in \\d+ (?:rows|columns))(?::|$))',
   '^(numbers in \\d+ rows:)', '^numbers .*( from (?:left to right|top to bottom|bottom to top))(?: \\(\\d+ times\\))?$',
   '(\\(\\d+ times\\))', '^\\d+ (loops? from a label to itself)$', '^(\\d+ labels:)', '^under .*(, \\d+ nodes?:)', '^((?:the lines(?: and arrows)?|other lines(?: and arrows)?|other parts|other signs|(?:\\d+ )?(?:other )?arrows?(?: and other lines)?) (?:is|are) not told)$',
 ].map((statement) => new RegExp(statement, 'dgu'));
-const PLACED = /^(?:on the left|on the right|in the middle|above|below|row \d+|column \d+): /;
+const PLACED = /^(?:panel \d+|on the left|on the right|in the middle|above|below|row \d+|column \d+): /;
 const FROM_TO = new RegExp(`^${LOOKING}(?:arrow|line) from (?:${NTH})?(?=\\S)`, 'u');
 const TO = new RegExp(` to (?:itself|${NTH})?`, 'gu');
 /** The " to " of a line from one label to another: behind the words that are a label, "salt to taste". */
@@ -445,11 +463,11 @@ function markedByPage(told, page) {
 const wordsOnPage = (x) => new Set(wordsOf(piecesOf(x)).match(/\p{L}[\p{L}\p{M}]+/gu));
 /** The word the letters of a row are: F_{on}. */
 const wordOf = (x) => (x.type === 'mrow' && x.said && x.kids?.every((k) => k.text) && x.kids.map((k) => k.text).join('').normalize('NFKC') === x.said ? x.said : '');
-/** A tree whose words of the author are marked as such. */
+/** A tree whose words of the author are marked as such. Two bars that are a pair know it by having the same `pair`, which stays. */
 function marked(x, has, page) {
   if (Array.isArray(x)) return x.map((y) => marked(y, has, page));
   if (!x || typeof x !== 'object') return x;
-  const y = Object.fromEntries(Object.entries(x).map(([key, value]) => [key, value && typeof value === 'object' ? marked(value, has, page) : value]));
+  const y = Object.fromEntries(Object.entries(x).map(([key, value]) => [key, value && typeof value === 'object' && key !== 'pair' ? marked(value, has, page) : value]));
   if (x.type === 'mtext' && !x.number && !x.said) y.text = OURS.test(x.text) ? markedByPage(x.text, page) : x.text.replace(/\p{L}{2,}/gu, (w) => w + OWN); // one letter has no row, and MathCAT is told by it what follows
   else if (x.type === 'mi' && !x.said && !x.operator && [...x.text].length > 1 && has(x.text)) y.text = x.text + OWN;
   else if (wordOf(x)) y.said = x.said + OWN;
@@ -459,7 +477,8 @@ function marked(x, has, page) {
 /** Tells one formula in the language `tag`; whether it could. `tellers`: speech and mathml. */
 function formulaInTongue(x, tag, { speech, mathml }, onMissing) {
   const language = languageOf(tag);
-  const has = (word) => phrasesOf(language).has(word);
+  // an index named "final" or "bold" is no face of the letter behind it
+  const has = (word) => phrasesOf(language).has(word) || FACES.has(word);
   const own = x.tree ? wordsIn(x.tree) : { text: new Set(), names: new Set((x.text || '').split(/[\s,;:.]+/).filter(Boolean)) };
   const names = new Set([...own.names, ...own.text].flatMap((w) => [w, w.replace(/^\(|\)$/g, ''), ...w.split(/[-‐–/]/)]).filter(Boolean));
   let [alt, xml] = [x.alt, x.mathml || ''];
@@ -475,7 +494,7 @@ function formulaInTongue(x, tag, { speech, mathml }, onMissing) {
   }
   // 10⁻² − 10 of a range: "to" is no arrow
   const isRange = !!x.tree && hasRange(x.tree) && !/[→⟶↦]/.test(xml);
-  const said = inTongue(alt, tag, { names, decimals: x.tree ? own.decimals : null, isRange, onMissing });
+  const said = inTongue(alt, tag, { names, decimals: x.tree ? own.decimals : null, isRange, leadsToSum: !!x.tree && hasSumBehindArrow(x.tree), onMissing });
   if (said === null) return false;
   let isWhole = true;
   const told = xml.replace(/ intent="([^"]*)"/g, (_, intent) => {
@@ -485,8 +504,12 @@ function formulaInTongue(x, tag, { speech, mathml }, onMissing) {
   });
   if (!isWhole) return false;
   x.alt = bare(said);
-  // words of ours that stand in the MathML as text
-  if (x.mathml) x.mathml = bare(told).replace(/(<mtext(?: arg="[^"]*")?>\s*)(drawing without a description)(?=\s*<\/mtext>)/g, (_, before, words) => before + inTongue(words, tag));
+  // words of ours that stand in the MathML as text: a drawing within the formula, with its labels
+  if (x.mathml) x.mathml = bare(told.replace(/(?<=<mtext(?: [^>]*)?>\s*)drawing [^<]*(?=<\/mtext>)/g, (words) => {
+    const [, own, blank] = /^(.*?)(\s*)$/su.exec(words);
+    const other = inTongue(own.replace(/&(lt|gt|amp|quot);/g, (_, name) => ({ lt: '<', gt: '>', amp: '&', quot: '"' })[name]), tag, { names, onMissing });
+    return other ? other.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]) + blank : words;
+  }));
   return true;
 }
 
@@ -591,7 +614,7 @@ function endRoots(xml, tag) {
 function forListener(xml, tag, document) {
   const language = tag && languageOf(tag);
   let told = xml.replace(/<mn>(\d*\.\d+)<\/mn>/g, (_, number) => `<mn intent="_${number}">${number}</mn>`)
-    .replace(/(<mn(?: [^>]*)?>\d+<\/mn><mo>,<\/mo>)(?=<mn(?: [^>]*)?>\d)/g, '$1<mspace width="0em"/>');
+    .replace(/(<mn(?: [^>]*)?>[\d.]+<\/mn><mo>,<\/mo>)(?=<mn(?: [^>]*)?>[\d.])/g, '$1<mspace width="0em"/>');
   told = forTheEar(told, !!languageOf(document), languageOf(document)?.dropsBrackets);
   if (languageOf(document)) told = mendNames(endRoots(told, document), document);
   if (language?.place) {
@@ -611,6 +634,21 @@ function forListener(xml, tag, document) {
   return languageOf(document)?.swapsChoice ? chosenInTongue(told, tag) : told;
 }
 
+/** Icons that stand for a word in front of an address: each is one character of its font, "envelope open". */
+const ICON = /^(envelope|globe|phone)(?: [a-z]+)*$/;
+const ICON_WORDS = { envelope: 'e-mail', globe: 'website', phone: 'phone' };
+/** Tells such icons in the language of their passage: before the pages are marked, which hold the words. */
+function tellIcons(doc, document) {
+  const visit = (x, tag) => {
+    const own = x.language || tag;
+    for (const k of x.kids || []) {
+      if (!k.pieces) visit(k, own);
+      else if (languageOf(own)) for (const p of k.pieces) if (ICON.test(p.text || '')) p.text = p.as = inTongue(ICON_WORDS[ICON.exec(p.text)[1]], own);
+    }
+  };
+  for (const x of doc) visit(x, document);
+}
+
 /**
  * Tells all of a document in the languages of its passages: the last step
  * before it is written. `document`: the language of the whole. Gives how many
@@ -624,6 +662,13 @@ function tellInTongues(doc, document, tellers, onMissing) {
   const visit = (x, tag) => {
     // a mark the class sets in every entry of a list is told as the paper speaks, not as the entry
     const to = x.isOfPaper ? document : x.passage || tag;
+    // "all blue" and the formula behind it: that has words of its own
+    if (x.lookBefore && languageOf(to)) {
+      visit(x.kids[0], to);
+      x.alt = `${inTongue(x.lookBefore, to, { onMissing })}: ${x.kids[0].alt}`;
+      if (to !== tag) x.language = to; else delete x.language;
+      return;
+    }
     if (x.alt && languageOf(to)) {
       const isTold = x.role === 'Formula' ? formulaInTongue(x, to, tellers, onMissing) : otherInTongue(x, to, onMissing);
       if (isTold && to !== tag) x.language = to;
@@ -633,9 +678,9 @@ function tellInTongues(doc, document, tellers, onMissing) {
       else if (x.mathml) x.mathml = forAny(x.mathml);
     } else if (x.mathml) x.mathml = forAny(x.mathml);
     // "bold 0.21" in a table is English where the writer has no words of the language
-    if (x.isNumberInLook && !languageOf(to) && !/^en/i.test(tag)) x.language = 'en-US';
+    if ((x.isNumberInLook || x.indents) && !languageOf(to) && !/^en/i.test(tag)) x.language = 'en-US';
     const own = x.language && !(x.alt && /^en/i.test(x.language)) ? x.language : tag;
-    for (const k of x.kids || []) if (!k.pieces) visit(k, own);
+    for (const k of [...(x.kids || []), ...(x.parts || [])]) if (!k.pieces) visit(k, own);
   };
   for (const x of doc) visit(x, document);
   hasTwoScripts = false;
@@ -650,19 +695,21 @@ function keyIn(text) {
 /** What is said of signs, drawings and pictures. The words of the author stay as they are. */
 function otherInTongue(x, tag, onMissing) {
   // the others are of the author, or the name of a file
-  const isOfOurs = x.role === 'Figure' ? x.isUndescribed || x.isBox || /: see the description of /.test(x.alt) || keyIn(x.alt) : x.language || x.key || x.isNumberInLook || x.alt === 'drawing with';
+  const isOfOurs = x.role === 'Figure' ? x.isUndescribed || x.isBox || /: see the description of /.test(x.alt) || keyIn(x.alt) : x.language || x.key || x.isNumberInLook || x.indents || x.alt === 'drawing with';
   if (!isOfOurs) return false;
   const language = languageOf(tag);
+  // the word behind it is that of the program
+  if (x.indents) { x.alt = `${inTongue(`indent ${x.indents.level}`, tag, { onMissing })}, ${x.indents.word}`; return true; }
   const key = keyIn(x.alt);
   // the labels of a drawing are the author's, and so are the name of the figure and that of its file
   const isDrawing = x.role === 'Figure';
   const given = x.marked?.includes(OWN) ? x.marked.replace(/ \(([a-z -]+)\)/g, (all, look) => (keyIn(look) ? ` (${language.key(keyIn(look)).replace(/\p{L}+/gu, (w) => w + OWN)})` : all)) : null;
-  const text = given || (isDrawing ? x.alt.replace(/ with .*?(?=; no description by the author yet$|$)/su, (labels) => markedByPage(labels, wordsOnPage(x))) : x.isNumberInLook ? x.alt.replace(/(?<=^all [a-z]+(?:, all [a-z]+)*: ).*/su, (words) => words.replace(/\p{L}[\p{L}\p{M}]*/gu, (w) => w + OWN)) : x.alt);
+  const text = given || (isDrawing ? x.alt.replace(/ with .*?(?=; no description by the author yet$|$)/su, (labels) => markedByPage(labels, wordsOnPage(x))) : x.isNumberInLook ? x.alt.replace(/(?<=^all [a-z]+(?: [a-z]+)?(?:(?:,| and) all [a-z]+(?: [a-z]+)?)*: ).*/su, (words) => words.replace(/\p{L}[\p{L}\p{M}]*/gu, (w) => w + OWN)) : x.alt);
   const onPage = isDrawing ? wordsOf(piecesOf(x)) : '';
   const names = new Set((isDrawing ? [onPage, /^[^:]*/.exec(x.alt)[0], x.named || ''] : []).flatMap((words) => tokensOf(words).map((t) => t.text)));
   // G_pub stands on the page as Gpub, T^up as Tup; "up" begins phrases of ours, but is none
   const isPhrase = (word) => !!phrasesOf(language).get(word)?.some(({ parts }) => parts.length === 1);
-  for (const { text: word } of tokensOf(text)) if (/^\p{L}{2,}$/u.test(word) && onPage.includes(word) && !isPhrase(word)) names.add(word);
+  for (const { text: word } of tokensOf(text)) if (/^\p{L}{2,}$/u.test(word) && onPage.includes(word) && !isPhrase(word)) names.add(word); else if (/^-?[\dA-Z]+(?:-[\dA-Z]+)+$/.test(word) && onPage.includes(word)) names.add(word);
   // the name of a place that has no mark on the page, Jan beside Feb and Mar
   for (const [, places] of text.matchAll(/, values? (?:(?! at )[^;])* at ([^;]+)/g)) for (const { text: word } of tokensOf(places)) if (/^\p{L}{2,}$/u.test(word) && !isPhrase(word)) names.add(word);
   const said = key ? language.key(key) : inTongue(text, tag, { names, onMissing });
@@ -671,8 +718,8 @@ function otherInTongue(x, tag, onMissing) {
   return true;
 }
 
-const PAGE = { contents: 'Contents', skip: 'Skip to the text', notes: 'Notes', note: 'Note', back: 'Back to the text', cited: (i, n) => `Back to citation ${i} of ${n}`, formula: 'Formula', code: 'Code', table: 'Table', description: 'Description of the picture', untitled: 'Untitled', field: 'Field', linkTo: 'Link to', link: 'Link', here: 'target in this document' };
+const PAGE = { contents: 'Contents', skip: 'Skip to the text', notes: 'Notes', note: 'Note', mark: 'Mark', back: 'Back to the text', cited: (i, n) => `Back to citation ${i} of ${n}`, formula: 'Formula', code: 'Code', table: 'Table', description: 'Description of the picture', untitled: 'Untitled', field: 'Field', linkTo: 'Link to', link: 'Link', here: 'target in this document' };
 /** What the web page and the links say by themselves in a document in the language `tag`: English where there is no table. */
 const pageWords = (tag) => languageOf(tag)?.page || PAGE;
 
-module.exports = { LANGUAGES, PAGE, OWN, forListener, pageWords, inTongue, intentInTongue, tellInTongues, hasTongue: (tag) => !!languageOf(tag) };
+module.exports = { LANGUAGES, PAGE, OWN, forListener, pageWords, inTongue, intentInTongue, tellIcons, tellInTongues, hasTongue: (tag) => !!languageOf(tag) };

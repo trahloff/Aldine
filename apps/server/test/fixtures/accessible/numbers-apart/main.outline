@@ -12,7 +12,7 @@ P: The time is t ∈ [0 10], the force [0 0 mg]⊤ or [0 0 1]⊤, and the steps 
   Formula alt=bullet star
   Formula alt=x superscript script capital B
   Formula alt=bullet superscript 2
-  Formula alt=n is distributed as script capital C script capital N open paren 0 comma sigma squared close paren
-  Formula alt=n is distributed as script capital C script capital N open paren 0 comma 1 close paren
+  Formula alt=n is distributed as script CN open paren 0 comma sigma squared close paren
+  Formula alt=n is distributed as script CN open paren 0 comma 1 close paren
   Formula alt=x is distributed as CN open paren 0 comma 1 close paren
   Formula alt=x tilde sign y

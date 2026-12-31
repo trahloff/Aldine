@@ -1,5 +1,6 @@
 H1: 1 Loaves
 Sect
+  Caption: Table 1: Loaves by day
   Table
     TR
       TH: 
@@ -30,8 +31,8 @@ Sect
       TD: 97.0
       TD: 94.3
       TD: 97.5
-  Caption: Table 1: Loaves by day
 Sect
+  Caption: Table 2: Loaves by mill
   Table
     TR
       TH: 
@@ -55,4 +56,3 @@ Sect
       TD: 9.0
       TD: 8.7
       TD: 9.7
-  Caption: Table 2: Loaves by mill

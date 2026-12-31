@@ -165,7 +165,7 @@ eq(row(mi('p'), mo('∣'), mi('n')), 'p vertical bar n', ['_vertical-bar'], 'a b
 eq(row(mo('|'), mi('x'), mo('|')), 'vertical bar x vertical bar', [], 'an absolute value is known');
 eq(row(mo('|'), mi('Y'), mo('|')), 'vertical bar capital Y vertical bar', ['_vertical-bar', '_vertical-bar'], 'no determinant');
 eq(row(mi('P'), mo('('), mi('x'), mo('∣'), mo('|'), mi('y'), mo('|'), mo(')')), 'capital P open paren x given vertical bar y vertical bar close paren', ['_given'], 'a condition with an absolute value');
-eq(row(mi('f'), mo('('), mi('x'), { type: 'msup', base: mo(')'), script: mi('r') }, mi('d'), mo('|'), mi('μ'), mo('|')), 'f open paren x close paren to the r d vertical bar mu vertical bar', [], 'a bracket with a power ends too');
+eq(row(mi('f'), mo('('), mi('x'), { type: 'msup', base: mo(')'), script: mi('r') }, mi('d'), mo('|'), mi('μ'), mo('|')), 'f open paren x close paren to the power r end power d vertical bar mu vertical bar', [], 'a bracket with a power ends too');
 eq(row(mo('⟨'), mi('a'), mo('|'), mi('H'), mo('|'), mi('b'), mo('⟩')), 'open angle bracket a vertical bar capital H vertical bar b close angle bracket', ['_vertical-bar', '_vertical-bar'], 'a bra and a ket');
 eq(row(mi('s'), mo('='), mo('<'), mi('v'), mo('>'), mi('t')), 's equals open angle bracket v close angle bracket t', [], 'a mean typed with signs of comparison');
 eq(row(mo('<'), mi('f'), mo(','), mi('g'), mo('>'), mo('='), mn('0')), 'open angle bracket f comma g close angle bracket equals 0', [], 'a product typed so');
@@ -282,7 +282,7 @@ eq(over(over(mi('x'), '¯'), '¯'), 'x bar bar', [], 'two bars over one letter')
   assert.deepEqual([told(up(mi('K'), row(mo('−'), mn('2')))), told(up(mi('z'), mo('∗')), mi('w')), told(mi('f'), mo('∗'), mi('g')), told(up(down(mi('M'), mi('B')), mo('∗'))), told(down(mi('M'), up(mi('B'), mo('∗')))), told(up(down(mi('α'), mo('+')), mo('∗'))), told(mi('𝝁'), mi('μ')), told(mi('a'), mo('/'), mi('b'), mi('c')), told(mi('a'), mo('/'), mi('b'), mo('+'), mi('c'))],
     ['capital K to the minus 2', 'z star w', 'f asterisk g', 'capital M star sub capital B', 'capital M sub capital B star end sub', 'alpha sub plus star', 'bold mu mu', 'a slash b c', 'a slash b plus c'], 'two formulas have two names');
   assert.deepEqual([told(third, mi('x')), told(third, mo('('), mi('x'), mo(')')), told(third, mo('‖'), mi('x'), mo('‖')), told(third, mo('+'), mi('x')), told(mi('x'), third), told(mo('‖'), third, mo('‖'))],
-    ['the fraction 1 over 3 end fraction x', 'the fraction 1 over 3 end fraction open paren x close paren', 'the fraction 1 over 3 end fraction double vertical bar x double vertical bar', 'the fraction 1 over 3 end fraction plus x', 'x 1 over 3', 'double vertical bar 1 over 3 double vertical bar'], 'x is behind the third, not below it');
+    ['the fraction 1 over 3 end fraction x', 'the fraction 1 over 3 end fraction open paren x close paren', 'the fraction 1 over 3 end fraction double vertical bar x double vertical bar', 'the fraction 1 over 3 end fraction plus x', 'x the fraction 1 over 3 end fraction', 'double vertical bar 1 over 3 double vertical bar'], 'x is behind the third, not below it');
 }
 
 {
@@ -395,14 +395,15 @@ eq(over(over(mi('x'), '¯'), '¯'), 'x bar bar', [], 'two bars over one letter')
   const low = (base, ...script) => ({ type: 'msub', base, script: script.length > 1 ? row(...script) : script[0] });
   const applied = [mo('('), mi('X'), mo(')')];
   assert.deepEqual([said(sup(mi('H'), mn('0')), ...applied), said(sup(mi('H'), mi('i')), ...applied), said(sup(mi('y'), mi('j')), low(mi('g'), mi('j'), mi('k'))), said({ type: 'msubsup', base: mi('x'), low: mi('i'), high: mi('j') }, low(mi('k'), mi('j')))],
-    ['capital H superscript 0 open paren capital X close paren', 'capital H superscript i open paren capital X close paren', 'y superscript j g sub j k end sub', 'x sub i superscript j k sub j'], 'indices');
+    ['capital H superscript 0 open paren capital X close paren', 'capital H superscript i open paren capital X close paren', 'y superscript j end superscript g sub j k end sub', 'x sub i superscript j end superscript k sub j'], 'indices');
   const pair = (between) => [mo('('), mn('0'), mo(between), mi('x'), mo(','), mo('−'), mi('P'), mo(')')];
   assert.deepEqual([',', '≤'].map((sign) => said(sup(mi('H'), mi('i')), ...pair(sign)).includes('superscript')), [true, false], 'arguments apart by a comma, but not the bounds of numbers');
   assert.deepEqual([said(sup(mi('H'), mn('2')), ...applied), said(low(mi('a'), mi('j')), sup(mi('y'), mi('j'))), said(low(mi('𝔽'), sup(mi('p'), mi('k'))), low(mi('a'), mi('k'))), said(sup(mi('ℝ'), mi('n')), ...applied), said({ type: 'munder', base: mo('∑'), script: mi('k') }, low(mi('a'), mi('k'), mi('l')), sup(mi('x'), mi('k'))), said(low(mi('X'), mi('k'), mi('l')), mo('='), mo('∫'), sup(mi('r'), mi('k')), sup(mi('s'), mi('l')), mi('d'), mi('r')), said(sup(mi('H'), mi('k')), mo('('), mi('ε'), mo('+'), mi('M'), mo(')'))].filter((x) => x.includes('superscript')), [], 'powers');
 }
 
 // MathCAT says "1.3 bytes"; mathlist.js marks a letter that stands right behind a number
-eq(row(mn('1.3'), mi('B', { upright: true, isNoUnit: true })), '1.3 capital B', ['_B'], 'the name of a size');
+eq(row(mn('1.3'), mi('B', { upright: true, isNoUnit: true })), '1.3 B', ['_B'], 'the name of a size');
+eq(row(mn('2'), mi('M', { upright: true, isNoUnit: true }), mi('x')), '2 capital M x', ['_M'], 'a matrix is none');
 eq(row(mn('5'), mi('m', { upright: true })), '5 m', [], 'a unit stays one');
 
 {
@@ -560,8 +561,8 @@ for (const [sign, end] of [['.', '.'], [',', ',']]) assert.equal(speech(interpre
 }
 {
   const load = (...before) => told(...before, mo('{'), { type: 'mtable', rows: [[mn('1'), row(...signsOf('x>0'))], [mn('0'), { type: 'mtext', text: 'otherwise' }]] })[0];
-  const words = '2 cases; case 1: 1, if x is greater than 0; case 2: 0, otherwise; end cases';
-  assert.deepEqual([load(mi('f'), mo('=')), load(mi('f')), load(mi('f'), mo('='), mn('2')), load(mo('−'))], [`f equals ${words}`, `f times ${words}`, `f equals 2 times ${words}`, `minus open brace ${words}`], 'values of f, and what they are multiplied with');
+  const words = 'a value in 2 cases; case 1: 1, if x is greater than 0; case 2: 0, otherwise; end cases';
+  assert.deepEqual([load(mi('f'), mo('=')), load(mi('f')), load(mi('f'), mo('='), mn('2')), load(mo('−'))], [`f equals ${words}`, `f times ${words}`, `f equals 2 times ${words}`, `minus ${words}`], 'values of f, and what they are multiplied with');
   const gaps = told(mi('f'), mo('='), mo('{'), { type: 'mtable', rows: [[mn('1'), row({ type: 'mtext', text: 'if' }, { type: 'mspace' }, ...signsOf('x>0'))], [row({ type: 'mspace' }, mn('0')), { type: 'mtext', text: 'otherwise' }]] })[0];
   assert.equal(gaps, `f equals ${words}`, 'gaps are no commas there');
 }
@@ -690,7 +691,7 @@ assert.deepEqual([...'𝛍𝝁μ𝜇𝚪Γ𝛁∇𝗔'].map((c) => speech(mi(c))
   const bars = () => { const pair = {}; return row({ ...mo('|'), pair }, mi('a'), { type: 'msubsup', base: mo('|'), low: row(mi('i'), mo('='), mn('1')), high: mi('n'), pair }); };
   assert.match(xml(bars()), /_to,\$h\)"><mrow arg="b"[^>]*>.*<mi[^>]*>a<\/mi>/, 'bars keep what they hold');
   assert.match(xml(count(')', mn('2'))), /_from,\$s,_to,\$h\)/, 'two of them are no square');
-  assert.deepEqual([told(at(mi('m'), row(...signsOf('a/b'))))[0], told(sup(mi('m'), row(...signsOf('a/b'))))[0]], ['m sub a slash b end sub', 'm to the power a over b end power'], 'an index of a or of b is no quotient');
+  assert.deepEqual([told(at(mi('m'), row(...signsOf('a/b'))))[0], told(sup(mi('m'), row(...signsOf('a/b'))))[0]], ['m sub quantity a slash b end quantity', 'm to the power quantity a over b end quantity'], 'an index of a or of b is no quotient');
   const kth = (k, high) => told(at(mi('w'), row(at(mi('i'), mn(k)), mo('='), mn('1')), mn(high)))[0];
   assert.deepEqual([kth('2', '2'), kth('1', '1'), kth('2', '7')], ['w sub quantity i sub 2 equals 1 end quantity superscript 2', 'w sub quantity i sub 1 equals 1 end quantity superscript 1', 'w, for i sub 2 from 1 to 7'], 'the second of its kind, where the second index is 1');
   assert.match(xml(sup(mi('x'), sup(mi('f'), mo('′')))), /_to-the-power,\$h,_end-power/, 'a prime above');
@@ -757,7 +758,7 @@ assert.deepEqual([...'𝛍𝝁μ𝜇𝚪Γ𝛁∇𝗔'].map((c) => speech(mi(c))
   assert.deepEqual([isNumber(third('S'), isOne('S')), isNumber(third('S'), [sup(mi('S'), mn('1'))]), isNumber(third('S'), [sup(mi('S'), row(mi('n'), mo('−'), mn('1')))]), isNumber(third('S'), [mi('y'), mo('∈'), third('S')]), isNumber(third('𝕋')), isNumber(third('ℝ'), [mi('y'), mo('∈'), third('ℝ')])], [false, true, true, true, true, false], 'spheres and tori');
   assert.deepEqual([isNumber(third('W', 'μ'), isOne('W')), isNumber(third('W', 'μ'), [at(mi('W'), mi('μ'), mo('±'))]), isNumber(third('A', 'μ'), [at(mi('A'), mi('μ'), mi('a'))])], [false, true, true], 'fields');
   assert.deepEqual([isNumber(third('L'), [sup(mi('L'), mn('2')), ...signsOf('(ℝ)')]), isNumber(third('H'), [sup(mi('H'), mn('2')), ...signsOf('(t)')], isOne('H'))], [true, false], 'spaces, and the rate H²(t)');
-  assert.deepEqual([isNumber(third('k'), [sup(mi('k'), mn('1'))]), isNumber(third('x'), [sup(mi('x'), mn('1')), mo(','), sup(mi('x'), mn('2'))])], [false, true], 'coordinates');
+  assert.deepEqual([isNumber(third('k'), [sup(mi('k'), mn('1'))]), isNumber(third('x'), [sup(mi('x'), mn('1')), mo(','), sup(mi('x'), mn('2'))])], [true, true], 'coordinates, and the third of what has a first: nobody writes a first power');
 }
 assert.deepEqual([told(sup(mi('Γ'), mo('≠')))[0], told(at(mi('X'), mo('≤')))[0], told(sup(mi('x'), mo('∗')))[0]], ['capital gamma superscript not equal to', 'capital X sub less than or equal to end sub', 'x star'], 'a relation as an index');
 {
@@ -806,7 +807,7 @@ assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, m
   assert.deepEqual([paper([inverse()])[0].alt, paper([lift()], frame)[0].alt, paper([lift()])[0].alt, paper([sup(mi('e'), row(mi('x'), mi('t')))], frame)[0].alt].map((w) => / superscript /.test(w)), [true, true, false, false], 'places above and below in a paper with a frame');
   assert.equal(paper([at(mi('e'), mn('0'), mn('0'))], frame)[0].alt, 'e sub 0 superscript 0');
   const cube = () => [sup(mi('Λ'), mn('3')), mi('H')];
-  assert.deepEqual([paper(cube())[0].alt, paper(cube(), [mi('Λ'), mo('='), mn('1')])[0].alt], ['capital lambda superscript 3 capital H', 'capital lambda cubed capital H'], 'an exterior power, and a number');
+  assert.deepEqual([paper(cube())[0].alt, paper(cube(), [mi('Λ'), mo('='), mn('1')])[0].alt], ['capital lambda superscript 3 end superscript capital H', 'capital lambda cubed capital H'], 'an exterior power, and a number');
   const marked = (mark, n) => row(mo(mark), { type: 'mspace' }, mn(n));
   assert.deepEqual([said(sup(mi('a'), marked('†', '2'))), said(sup(mi('t'), marked('∗', '3'))), said(at(mi('n'), mi('b'), marked('∗', '4'))), speech(interpret(sup(row(), marked('∗', '2'))))], ['a dagger squared', 't star cubed', 'n sub b star to the 4', 'superscript star, 2'], 'a mark and a power in one script, and the marks of an author');
   const order = (from, to) => { const tree = interpret(row(mi('𝒪'), mo('('), mn(from), mo('−'), mn(to), mo(')'))); readRange(tree); return speech(tree); };
@@ -845,7 +846,7 @@ assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, m
   const formula = { role: 'Formula', kids: [], tree, alt: speech(tree), mathml: mathml(tree, false), display: false };
   const diagram = { role: 'Formula', kids: [], alt: `a diagram of 1 row; row 1: capital K, ${words}; arrow from capital K to ${words}, labelled twice ${words}; end diagram` };
   readPaper([formula, diagram], new Map([[words, inCell]]));
-  const now = 'capital lambda superscript 3 capital H';
+  const now = 'capital lambda superscript 3 end superscript capital H';
   assert.equal(diagram.alt, `a diagram of 1 row; row 1: capital K, ${now}; arrow from capital K to ${now}, labelled twice ${words}; end diagram`);
 }
 {
@@ -868,6 +869,8 @@ assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, m
   assert.ok(isIn('_end-power', mo('['), ...signsOf('0,1'), sup(mo(']'), at(mi('n'), mi('b')))), 'and where it ends');
   assert.ok(isIn('_open-bracket', mo('['), mn('3'), mo(','), mn('224'), mo(','), mn('224'), mo(']')), 'sizes are no interval');
   const applies = (...kids) => isIn('\u2061', ...kids);
+  assert.ok(applies(mi('φ'), mo('('), mi('A'), mo('∩'), mi('U'), mo(')')) && applies(mo('('), mi('f'), mo('∘'), mi('g'), mo(')'), mo('('), mi('φ'), mo('('), mi('x'), mo(')'), mo(')')), 'a map of a part of a set, and two maps of a value, are no products');
+  assert.ok(applies(mo('('), mi('g'), { type: 'msup', base: mo(')'), script: mo('∗') }, mo('('), mi('f'), mo(')')) && applies({ type: 'mfrac', top: row(mo('∂'), mi('f')), bottom: row(mo('∂'), mi('x')), bar: true }, mo('('), mi('x'), mo(')')), 'nor what is pulled back, nor a derivative at a point');
   // ]a, f(x)[ as a whole row was made a row of its own again and again
   const interval = [mo(']'), mi('a'), mo(','), mi('f'), mo('('), mi('x'), mo(')'), mo('[')];
   for (const kids of [interval, [mo('{'), ...interval, mo('}')], [mi('t'), mo('∈'), ...interval], [...interval.slice(0, -1), { type: 'msup', base: mo('['), script: mn('2') }], [mo('['), ...interval.slice(1)]]) assert.ok(told(...kids)[1].includes('<mi>a</mi>'), 'an interval that is all of a row');
@@ -925,7 +928,7 @@ assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, m
   assert.deepEqual([
     inText(2, ...marks()), inText(6, ...marks(), ' with ', [mn('2'), p(mn('2')), mo('+'), mn('1')]), inText(6, ...marks(), ' with ', [at(mi('p'), mn('1'), mn('2'))]),
     inText(2, [p(mn('2'))], ', ', [p(mn('3'))], ', ', [p(mn('4'))]), inText(4, [p(mn('1'))], ' is less than ', [p(mn('3'))], ' and ', [p(mn('2'))]),
-  ], [false, true, true, true, true], 'marks in one list, and powers of the same letter');
+  ], [false, true, true, true, false], 'marks in one list, powers of the same letter, and what stands beside a first');
   assert.deepEqual([isPower([sup(mi('𝒞'), mn('2'))]), isPower([mo('['), sup(mn('1'), mn('1')), sup(mn('2'), minus(mn('1'))), mo(']')]), isPower([mi('τ'), mo('∝'), sup(mi('L'), mn('2'))])], [false, false, true], 'a class, a symbol and a scale');
   const y = (l, n) => at(mi('y'), mn(l), mn(n));
   const parts = (letter) => ['1', '3'].map((n) => [sup(mi(letter), mn(n))]);
@@ -956,7 +959,7 @@ assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, m
   const kernel = () => [mi('ρ'), mo('∗'), mo('|'), mi('x'), power(row(mo('−'), mn('1')))];
   assert.equal(told(...kernel(), mo('+'), ...kernel())[0].match(/asterisk/g)?.length, 2, 'a convolution with what stands between bars');
   const knot = (high) => (high ? at(mn('3'), mn('1'), high) : at(mn('3'), mn('1')));
-  assert.equal(paper([knot(), mo('/'), knot(mi('m'))])[0].alt, '3 sub 1 slash 3 sub 1 superscript m', 'two knots');
+  assert.equal(paper([knot(), mo('/'), knot(mi('m'))])[0].alt, '3 sub 1 end sub slash 3 sub 1 superscript m', 'two knots');
   assert.match(told(mo('{'), mi('Y'), mo(':'), mi('Ω'), mo('↦'), mi('ℝ'), mo(','), mi('Y'), mo('>'), mn('0'), mo('}'))[0], /capital Y colon/, 'a map in a set');
   assert.doesNotMatch(told(mi('ℙ'), mo('−'), mi('a'), mo('.'), mi('s'), mo('.'))[0], /minus|period/, 'almost surely');
 }
@@ -1151,7 +1154,7 @@ assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, m
   const beside = (c) => ({ ...mo(c), role: 'rel' });
   const lines = [[mi('l'), beside('∥'), mi('m')], [...signsOf('D(p'), beside('∥'), mi('q'), mo(')')]];
   assert.deepEqual([told('Two mills', ...lines), told('Two parallel lines', ...lines), told('Two mills', lines[0])].map((all) => all[0]), ['l double vertical bar m', 'l is parallel to m', 'l parallel sign m'], 'one word for the bars');
-  assert.deepEqual([said([mo('('), mn('4'), m, behind(')', mi('n')), power('n', mo('−'), mn('3'))], signsOf('n>2'))[0], said([power('z', mi('r')), mi('x')])[0], said([power('z', mi('n')), mn('2')])[0], said([low('z', mi('i'), mi('j')), low('k', mi('j'), mi('i'))])[0]], ['( 4 m ) to the power n end power n to the minus 3', 'z superscript r x', 'z superscript n end superscript 2', 'z sub i superscript j k sub j superscript i'], 'where it ends');
+  assert.deepEqual([said([mo('('), mn('4'), m, behind(')', mi('n')), power('n', mo('−'), mn('3'))], signsOf('n>2'))[0], said([power('z', mi('r')), mi('x')])[0], said([power('z', mi('n')), mn('2')])[0], said([low('z', mi('i'), mi('j')), low('k', mi('j'), mi('i'))])[0]], ['( 4 m ) to the power n end power n to the minus 3', 'z superscript r end superscript x', 'z superscript n end superscript 2', 'z sub i superscript j end superscript k sub j superscript i'], 'where it ends');
   // {g ∈ G : p | g_i, p | g_j}, 𝕂[z]_{i ∈ I}^{1 ≤ r ≤ m}, a pair in a column, the place of ι_−, ∞-mill, 1 ∨ (pq)
   assert.match(said([...signsOf('N(E/F)=V/∼')])[0], /E slash capital F .* modulo equivalence/, 'a field over a field, and a quotient');
   const divides = { ...mo('|'), role: 'rel' };
@@ -1216,5 +1219,22 @@ assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, m
   const vec = (c) => hat(mi(c));
   assert.deepEqual([[vec('z'), mo('×'), bold('𝐪')], [mo('|'), vec('p'), mo('×'), vec('n'), mo('|')], [bold('𝐧'), mo('×'), mo('('), bold('𝐮'), { type: 'msub', base: mo('|'), script: mi('Γ') }, mo('×'), bold('𝐧'), mo(')')],
     [{ type: 'msub', base: mo('∇'), script: mi('y') }, mo('×'), { type: 'msub', base: mo('∇'), script: mi('x') }, mo('×'), mi('ϕ')], [mi('n'), mo('×'), vec('S')], [vec('X'), mo('×'), vec('Y')]].map(crossesIn), [1, 1, 2, 2, 0, 0], 'vectors with a hat, and two products in a line');
+}
+{
+  // what MathCAT would guess: the absolute value of a word, and h of a product
+  const mathmlOf = (n, ...parts) => {
+    const kids = parts.map((part) => { if (typeof part === 'string') return { pieces: [{ kind: 'G', text: part }] }; const tree = clarify(interpret(row(...part))); return { role: 'Formula', kids: [], tree, alt: speech(tree), mathml: mathml(tree, false), display: false }; });
+    readPaper([{ role: 'P', kids }]);
+    return kids[n].mathml;
+  };
+  const size = () => [mo('|'), mi('w'), mo('|')];
+  const isSize = (...parts) => /_vertical-bar/.test(mathmlOf(1, ...parts));
+  assert.deepEqual([isSize('a number ', size()), isSize('a word over the alphabet, ', size()), isSize('the order of it is ', size()), isSize('a word of length ', size()), isSize('a multi-index ', size())], [false, true, false, true, false], 'the size of a word');
+  const call = (...held) => [mi('h'), mo('('), ...held, mo(')')];
+  const beside = (first, second) => /\)<\/mo><\/mrow><mo>\u2063<\/mo>/.test(mathmlOf(0, [mo('('), ...first, mo(')'), ...second]));
+  const sub = (x, n) => ({ type: 'msub', base: mi(x), script: mn(n) });
+  assert.deepEqual([beside([sub('f', '1'), mo('+'), sub('f', '2')], [mo('('), sub('x', '0'), mo(')')]), beside([mi('u'), mo('·'), mo('∇')], [mi('u')]), beside([mi('n'), mo('+'), mn('1')], [mo('('), mi('n'), mo('+'), mn('2'), mo(')')]), beside([mi('f'), mo('+'), mi('g')], [mo('('), mi('x'), mo(')')])], [true, true, false, false], 'a sum of functions and an operator are called, two sums of numbers multiplied');
+  const isParted = (...more) => /<mi>h<\/mi><mo>\u2063<\/mo>/.test(mathmlOf(0, call(mi('k'), mo('−'), mn('1')), ...more));
+  assert.deepEqual([isParted(), isParted(' with ', [mi('h'), mo('>'), mn('0')]), isParted(' with ', [mi('h'), mo('>'), mn('0')], ' and ', call(mi('k')))], [false, true, false], 'a width before a bracket, and a function');
 }
 console.log('compiler-accessible-meaning: ok');

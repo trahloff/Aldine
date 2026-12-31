@@ -7,8 +7,9 @@ P: The square A B C D f g h,k α1 commutes, and so does X Y Z × W p q (1). Old 
   Formula alt=a diagram of 2 rows; row 1: capital A, capital B; row 2: capital C, capital D; arrow from capital A to capital B, labelled f; arrow from capital A to capital C, labelled g; arrow from capital B to capital D, labelled h; arrow from capital C to capital D, labelled k; end diagram
 P: 0 A B 0 i
   Formula alt=a diagram of 1 row; row 1: 0, capital A, capital B, 0; arrow from 0 in row 1 column 1 to capital A; arrow from capital A to capital B, labelled i; arrow from capital B to 0 in row 1 column 4; end diagram
-P: And in the text A B it stands. With Xy-pic: A f g B h Ck D A Feynman-like drawing in a formula: p (2) I = + 1 
+P: And in the text A B it stands. With Xy-pic:
   Formula alt=a diagram of 1 row; row 1: capital A, capital B; arrow from capital A to capital B; end diagram
+P: A f g B h Ck D A Feynman-like drawing in a formula: p (2) I = + 1 Without words, and in lines: 2 × = −iλ, (3) 
   Formula alt=a diagram of 2 rows; row 1: capital A, capital B; row 2: capital C, capital D; arrow from capital A to capital B, labelled f; arrow from capital A to capital C, labelled g; arrow from capital B to capital D, labelled h; dashed arrow from capital C to capital D, labelled k; end diagram
   Formula alt=capital I equals drawing without a description, with the label p; the lines are not told; end drawing plus 1, equation (2)
   Formula alt=2 times drawing without a description equals minus i lambda, equation (3); capital K equals drawing without a description, with the label birds; the lines are not told; end drawing. equation (4)

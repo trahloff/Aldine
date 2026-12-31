@@ -1,0 +1,38 @@
+H1: Authors of a letter
+P: Anna Miller 1, ∗ and Ben Oar 2
+  Reference
+    Span alt=mark 1
+    Link: ∗
+      Span alt=star
+  Reference
+P: 1 Mill Lane 1, Bern
+P: 2 Mill Lane 2, Bern
+Note: ∗ anna@mill.example
+  Lbl: ∗
+    Span alt=star
+  P: anna@mill.example
+    Link: anna@mill.example
+P: We weigh the sacks of two mills by day and by night, and find that the heavy ones are carried by horses while 
+P: Sacks are full1 and heavy [1]. Carts are slow7 as well. More2.
+  Reference
+    Link: 1
+  Link: 1
+  Reference
+    Link: 7
+  Reference
+    Link: 2
+Note: 1 Not all of them.
+  Lbl: 1
+  P: Not all of them.
+Note: 7 By day.
+  Lbl: 7
+  P: By day.
+Note: 2 See http://mill.example.
+  Lbl: 2
+  P: See http://mill.example.
+    Link: http://mill.example
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Miller, Quills (2020).

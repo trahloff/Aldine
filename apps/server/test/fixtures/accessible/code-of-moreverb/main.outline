@@ -6,6 +6,7 @@ P: open(mill)
   Code: open(mill)
 P: close(mill)
   Code indent=2: close(mill)
+    Span alt=indent 1, close(mill)
 P: The numbered one:
 P: 1 turn(wheel)
   Code: 1 turn(wheel)

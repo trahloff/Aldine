@@ -88,7 +88,7 @@ class Page {
     this.blockLanguages = new Map();
     this.spoken = new Map();
     this.readLanguages(doc, '', '');
-    each(doc, (x) => { if (x.role === 'Reference') this.marked.add(x.note); });
+    each(doc, (x) => { if (x.role === 'Reference') for (const note of x.notes || [x.note]) { this.marked.add(note); if (note.role !== 'Note') this.idOf(note, 'note'); } });
     this.resolveLinks();
     /** Levels the headings go down by, for the title to be the only one of the first: the parts of a book are as high as it. */
     this.deeper = !title.element || find(doc, (x) => x.role === 'H1' && x !== title.element && textOf(x)) ? 1 : 0;
@@ -260,6 +260,8 @@ class Page {
         case 'Span':
           // the page shows it bold
           if (x.isStruck) html += `${this.blank(x, state)}<del>${this.inline(x.kids, { ...state, begun: false })}</del>`;
+          // the sign a note begins with
+          else if (x.isShown) html += `${this.blank(x, state)}<span role="img" aria-label="${text(x.alt)}"${this.wordsAttribute(x)}>${this.inline(x.kids, { ...state, begun: false })}</span>`;
           else if (x.alt && !x.isNumberInLook) { html += `${state.begun ? ' ' : ''}<span class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</span>`; state.begun = true; state.space = false; } else html += this.inline(x.kids, state);
           break;
         default: html += this.inline(x.kids, state);
@@ -293,14 +295,16 @@ class Page {
   }
 
   reference(x, state) {
+    // 1,2 with a link for each
+    if (x.parts && !state.linked) return x.parts.map((part) => (part.role === 'Reference' ? this.reference(part, state) : this.inline([part], { begun: false, linked: true }))).join('');
     const blank = this.blank(x, state);
     const inner = this.inline(x.kids, { begun: false, linked: true });
     if (state.linked) return blank + inner;
     const id = this.idOf(x, 'mark');
-    // an item of the list behind a table stands where it is
-    if (x.note.role !== 'LI') this.note(x.note);
+    // an item of the list behind a table and an affiliation stand where they are
+    if (x.note.role === 'Note') this.note(x.note);
     const mark = /^<sup>/.test(inner) ? inner : `<sup>${inner}</sup>`;
-    return `${blank}<a href="#${this.idOf(x.note, 'note')}" id="${id}" role="doc-noteref"${this.isTold && this.blockLanguages.size ? languageAttribute(this.language) : this.english} aria-label="${this.says.note} ${text(textOf(x))}">${mark}</a>`;
+    return `${blank}<a href="#${this.idOf(x.note, 'note')}" id="${id}" role="doc-noteref"${this.isTold && this.blockLanguages.size ? languageAttribute(this.language) : this.english} aria-label="${text(x.alt || `${x.note.role === 'P' ? this.says.mark : this.says.note} ${textOf(x)}`)}">${mark}</a>`;
   }
 
   note(x) {
@@ -448,6 +452,11 @@ class Page {
     const lines = [];
     /** Line -> the ids of what begins there. */
     const ids = new Map();
+    // what a voice says of the level of a line, "indent 2, ", which the page shows by its blanks
+    const levels = new Map();
+    each(list, (x) => { if (x.indents && x.alt?.endsWith(x.indents.word)) levels.set(textPieces(x)[0], `<span class="words"${this.wordsAttribute(x)}>${escape(x.alt.slice(0, -x.indents.word.length))}</span>`); });
+    /** Line -> the level told in it, and before which letter. */
+    const told = new Map();
     let last = null;
     for (const x of list) {
       let first = true;
@@ -455,6 +464,7 @@ class Page {
       for (const p of textPieces(x)) {
         if (first || p.newline) lines.push(' '.repeat(Math.max(0, Math.min(80, Math.round((p.x === undefined ? 0 : p.x - lefts.get(edges.get(p))) / width)))));
         else if (p.space) lines[lines.length - 1] += ' '.repeat(Math.max(1, Math.min(80, Math.round((p.x - last.x2) / width) || 1)));
+        if (levels.has(p)) told.set(lines.length - 1, { at: lines.at(-1).length, level: levels.get(p) });
         if (!p.soft) lines[lines.length - 1] += clean(p.text);
         first = false;
         last = p;
@@ -462,7 +472,7 @@ class Page {
     }
     if (!lines.length) return '';
     const long = maxOf(lines.map((l) => l.length)) > CODE_COLUMNS;
-    return `<pre${long ? ` role="group" tabindex="0"${this.english} aria-label="${this.says.code}"` : ''}><code>${lines.map((l, i) => (ids.get(i) || '') + escape(l)).join('\n')}</code></pre>`;
+    return `<pre${long ? ` role="group" tabindex="0"${this.english} aria-label="${this.says.code}"` : ''}><code>${lines.map((l, i) => { const { at = 0, level = '' } = told.get(i) || {}; return `${ids.get(i) || ''}${escape(l.slice(0, at))}${level}${escape(l.slice(at))}`; }).join('\n')}</code></pre>`;
   }
 
   list(x) {

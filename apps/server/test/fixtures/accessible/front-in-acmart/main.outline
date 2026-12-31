@@ -3,8 +3,10 @@ P: With a Look at the Wind
 P: Ann Miller ∗
   Link: Ann Miller
   Reference
+    Span alt=mark star
 P: Ben Stone ∗
   Reference
+    Span alt=mark star
 P: ann@mill.example
   Link: ann@mill.example
 P: ben@mill.example
@@ -13,6 +15,7 @@ P: Institute for Mills
 P: Oldtown, Nowhere
 P: Cora Wheel †
   Reference
+    Span alt=mark dagger
 P: The Wind Group
 P: Newtown, Elsewhere
 Sect
@@ -20,9 +23,11 @@ Sect
   Caption: Figure 1: A mill on a hill.
 Note: ∗ Both authors did the same work.
   Lbl: ∗
+    Span alt=star
   P: Both authors did the same work.
 Note: † Now at the river.
   Lbl: †
+    Span alt=dagger
   P: Now at the river.
 Note: Permission to make digital or hard copies of all or part of this work for personal or classroom use is granted
   P: Permission to make digital or hard copies of all or part of this work for personal or classroom use is granted

@@ -1,0 +1,19 @@
+\documentclass{article}\usepackage{tikz,amsmath}\title{Signs of our own}\author{Otto Oar}\date{}
+\begin{document}\maketitle
+\newcommand\inemu[3]{\begin{tikzpicture}[scale=.7,baseline=-3pt]\draw[->] (0,0) -- (1,0);\node at (.5,.35) {$\scriptstyle #1$};\node at (.5,-.4) {$\scriptstyle (#2,#3)$};\end{tikzpicture}}
+\newcommand\umeni[3]{\begin{tikzpicture}[scale=.7,baseline=-3pt]\draw[<-] (0,0) -- (1,0);\node at (.5,.35) {$\scriptstyle #1$};\node at (.5,-.4) {$\scriptstyle (#2,#3)$};\end{tikzpicture}}
+\newcommand\gate[1]{\begin{tikzpicture}[scale=.5,baseline=-3pt]\draw (0,0) -- (.5,0) -- (.5,.4) -- cycle;\node at (.35,.15) {$\scriptscriptstyle #1$};\end{tikzpicture}}
+\newcommand\etag[1]{\begin{tikzpicture}[scale=.5,baseline=-3pt]\draw (0,0) -- (-.5,0) -- (-.5,.4) -- cycle;\node at (-.35,.15) {$\scriptscriptstyle #1$};\end{tikzpicture}}
+\newcommand\wedgy{\begin{tikzpicture}[scale=.5,baseline=-3pt]\draw (0,0) -- (.5,.4) -- (1,0);\end{tikzpicture}}
+A short sign is read as it stands, $x \inemu{\alpha}{\beta}{\gamma} y$.
+
+One with indices is a drawing with its labels, $x \inemu{\alpha}{\beta_0}{\gamma_0} y$.
+
+Two that differ only in their arrow are told apart, $x \inemu{\sigma^{-1}(\alpha)}{\sigma^{-1}(\beta)}{\sigma^{-1}(\gamma)} y$ and $x \umeni{\sigma^{-1}(\alpha)}{\sigma^{-1}(\beta)}{\sigma^{-1}(\gamma)} y$.
+
+A gate is $b=\gate{1}$, its mirror $b'=\etag{1}$, and $\gate{2}+\etag{3}$.
+
+Without labels there is only its name, $a \wedgy b$.
+
+In a set it is said where one ends, $\{\inemu{\alpha}{\beta}{\gamma}, \inemu{\alpha}{\gamma}{\beta}, x\}$.
+\end{document}

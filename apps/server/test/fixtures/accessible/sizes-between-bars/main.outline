@@ -1,0 +1,27 @@
+P: Let α = (α1, . . . , αn) be a multi-index of length |α|, Dαu, ∑︁ |α|≤k |Dαu|2, |β| = 2, |α| ≤ m, |x| < 1.
+  Formula alt=alpha equals open paren alpha sub 1 comma dot dot dot comma alpha sub n close paren
+  Formula alt=vertical bar alpha vertical bar
+  Formula alt=capital D superscript alpha end superscript u
+  Formula alt=the sum over vertical bar alpha vertical bar is less than or equal to k of vertical bar capital D superscript alpha end superscript u vertical bar squared
+  Formula alt=vertical bar beta vertical bar equals 2
+  Formula alt=vertical bar alpha vertical bar is less than or equal to m
+  Formula alt=vertical bar x vertical bar is less than 1
+P: Let w be a word of length |w| over the alphabet, |u| + |v| = |uv|, |x| = n, |w|a the number of letters a in w,
+  Formula alt=w
+  Formula alt=vertical bar w vertical bar
+  Formula alt=vertical bar u vertical bar plus vertical bar v vertical bar equals vertical bar u v vertical bar
+  Formula alt=vertical bar x vertical bar equals n
+  Formula alt=vertical bar w vertical bar sub a
+  Formula alt=a
+  Formula alt=w
+  Formula alt=vertical bar x y vertical bar
+P: Let λ be a partition of size |λ|, |µ| = n, q|λ|, |λ| = ∑︁ i λi. The order of g is |g|, and |s| is the number o
+  Formula alt=lambda
+  Formula alt=vertical bar lambda vertical bar
+  Formula alt=vertical bar mu vertical bar equals n
+  Formula alt=q to the power vertical bar lambda vertical bar end power
+  Formula alt=vertical bar lambda vertical bar equals the sum over i of lambda sub i
+  Formula alt=g
+  Formula alt=vertical bar g vertical bar
+  Formula alt=vertical bar s vertical bar
+  Formula alt=s

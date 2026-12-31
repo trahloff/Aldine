@@ -1,0 +1,35 @@
+H1: 1 Rooms
+Sect
+  Caption: Table 1: Rooms of three inns. Rooms with a stove are highlighted .
+  Table
+    TR
+      TH: Inn
+      TH: Rooms
+    TR
+      TH: Star
+      TD: L0H3 , L1H7, L2H5
+        Span alt=highlighted L0H3
+        Span alt=highlighted L2H5
+    TR
+      TH: Moon
+      TD: L0H1, L0H26 , L3H9
+        Span alt=highlighted L0H26
+    TR
+      TH: Sun
+      TD: L4H2 L4H4 , L5H1 ( L6H8 )
+        Span alt=highlighted L4H2 L4H4 , L5H1 ( L6H8 )
+Sect
+  Caption: Table 2: Rooms of three inns. Rooms with a stove are in red.
+  Table
+    TR
+      TH: Inn
+      TH: Rooms
+    TR
+      TH: Star
+      TD: L0H3, L1H7, L2H5
+        Span alt=red L0H3
+        Span alt=red L2H5
+    TR
+      TH: Moon
+      TD: L0H1, L0H26, L3H9
+        Span alt=red L0H26

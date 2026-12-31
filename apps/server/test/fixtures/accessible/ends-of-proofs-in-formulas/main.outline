@@ -1,0 +1,42 @@
+H1: 1 Weights
+P: Theorem 1. The weights add up.
+P: Proof. We add them all:∑︂ a wa = π(x).
+  Formula alt=the sum over a of w sub a equals pi open paren x close paren.
+  Span lang=en-US alt=end of proof
+P: Proof. In two lines: a = b + c, d = e(x).
+  Formula alt=a equals b plus c; d equals e open paren x close paren.
+  Span lang=en-US alt=end of proof
+P: Proof. With a number: (1) a = b
+  Formula alt=a equals b, equation (1)
+  Span lang=en-US alt=end of proof
+P: Proof. As a list:
+L
+  LI
+    Lbl: 1.
+    LBody
+      P: the first;
+  LI
+    Lbl: 2.
+    LBody
+      P: and a = b.
+        Formula alt=a equals b
+        Span lang=en-US alt=end of proof
+P: Proof. We add them all, and a letter ends it: ∑︂ a wa = π(x). ■
+  Formula alt=the sum over a of w sub a equals pi open paren x close paren.
+  Span lang=en-US alt=end of proof
+P: Proof. In two lines: a = b + c, d = e(x). ■
+  Formula alt=a equals b plus c; d equals e open paren x close paren.
+  Span lang=en-US alt=end of proof
+P: Proof. By cases: 1 a = b, 2 a = c. wa = {︄ ■
+  Formula alt=w sub a equals a value in 2 cases; case 1: 1, if a equals b; case 2: 2, if a equals c; end cases
+  Span lang=en-US alt=end of proof
+P: Proof. With a number: (2) □p → □ ■
+  Formula alt=square p to square, equation (2)
+  Span lang=en-US alt=end of proof
+P: A square □ in a formula is a sign, □p → p.
+  Formula alt=square
+  Formula alt=square p to p
+P: A map is set in an array: h : R2 → R (x, y) ↦→ x + y and another one with three columns, A −→ B a− ↦→ a2. g : 
+  Formula alt=h colon, blackboard capital R squared to blackboard capital R; open paren x comma y close paren maps to x plus y
+  Formula alt=g colon capital A to capital B; a maps to a squared.
+  Formula alt=a table of 2 rows; row 1: 1, 2, 3; row 2: 4, 5, 6; end table

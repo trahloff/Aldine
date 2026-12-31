@@ -1,0 +1,69 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,algorithm,algpseudocode,listings,xcolor,tcolorbox,fancyvrb}
+\tcbuselibrary{breakable,listings,skins}
+\algnewcommand{\LineComment}[1]{\State \(\triangleright\) #1}
+\lstset{basicstyle=\ttfamily\small,numbers=left,numberstyle=\tiny,breaklines=true,commentstyle=\color{gray}}
+\title{Mills and their code}\author{Ann Oar}\date{}
+\begin{document}\maketitle
+\section{Steps and code}
+\begin{algorithm}
+\caption{Weigh all sacks}\label{alg}
+\begin{algorithmic}[1]
+\Require sacks $S = \{s_1, \dots, s_n\}$, limit $\tau > 0$
+\Ensure the weight $w$
+\State $w \gets 0$ \Comment{nothing yet}
+\LineComment{go through all carts}
+\For{$i = 1, \dots, n$}
+  \For{each stone $t \in T_i$}
+    \If{$t$ is wet \textbf{and} $w < \tau$}
+      \State dry $t$; $w \gets w + 1$ \Comment{costs time}
+    \ElsIf{$t$ is broken}
+      \State \textbf{continue}
+    \Else
+      \State $w \gets w + s_i$
+    \EndIf
+  \EndFor
+  \While{$w > \tau$}
+    \State $w \gets w / 2$
+  \EndWhile
+\EndFor
+\State \Return $w$
+\end{algorithmic}
+\end{algorithm}
+\begin{lstlisting}[language=Python,caption={Weighing in code.},label=code,firstnumber=10]
+class Mill:
+    """A mill with a wheel."""
+    def weigh(self, sacks, limit=9):
+        total = 0
+        for sack in sacks:  # each one
+            if sack.wet and total < limit:
+                total += 1
+
+        return total  # a very long comment that has to be broken over two lines because it does not fit
+
+    def close(self):
+        pass
+\end{lstlisting}
+\begin{tcolorbox}[title=Prompt for the miller,breakable]
+\textbf{System:} You are a miller. Answer in one word.\\
+\textbf{User:} How many sacks are there?\\[4pt]
+Rules:
+\begin{itemize}
+\item Say only the number.
+\item Never say \texttt{"many"}.
+\end{itemize}
+Answer: \{number\}
+\end{tcolorbox}
+\begin{tcblisting}{listing only,title=A prompt as code}
+You are a miller.
+  - Say {number} only.
+  - Do not guess.
+Sacks: {sacks}
+\end{tcblisting}
+\begin{Verbatim}[frame=single,label=Answer]
+{"sacks": 4,
+ "carts": [1, 2]}
+\end{Verbatim}
+Algorithm~\ref{alg} and Listing~\ref{code} do the same.
+\end{document}

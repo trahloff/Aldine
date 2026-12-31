@@ -9,6 +9,7 @@ Sect
     TR
       TH: Old †
         Reference
+          Span alt=mark dagger
       TD: 1700
   L
     LI
@@ -18,7 +19,7 @@ Sect
         P: When it was built.
     LI
       Lbl: †
-        Formula alt=superscript dagger
+        Span alt=dagger
       LBody
         P: It no longer turns.
 L

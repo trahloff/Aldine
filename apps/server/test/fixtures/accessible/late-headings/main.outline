@@ -12,16 +12,20 @@ Sect
     Code: if it is low
   P: close the gate
     Code indent=2: close the gate
+      Span alt=indent 1, close
   P: call the keeper
     Code indent=2: call the keeper
   P: if it is high
     Code: if it is high
+      Span alt=indent 0, if
   P: open the weir
     Code indent=2: open the weir
+      Span alt=indent 1, open
   P: wait again
     Code indent=2: wait again
   P: let the barge in
     Code: let the barge in
+      Span alt=indent 0, let
   P: close the gate
     Code: close the gate
   Caption: Figure 1: What the keeper does.

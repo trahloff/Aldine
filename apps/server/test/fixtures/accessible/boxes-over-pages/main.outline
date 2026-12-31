@@ -3,30 +3,40 @@ P: {
   Code: {
 P: "granite": {
   Code indent=2: "granite": {
+    Span alt=indent 1, "granite":
 P: "speed": 1.5
   Code indent=4: "speed": 1.5
+    Span alt=indent 2, "speed":
 P: },
   Code indent=2: },
+    Span alt=indent 1, },
 P: "basalt": {
   Code indent=2: "basalt": {
 P: "speed": 2.5
   Code indent=4: "speed": 2.5
+    Span alt=indent 2, "speed":
 P: },
   Code indent=2: },
+    Span alt=indent 1, },
 P: "slate": {
   Code indent=2: "slate": {
 P: "speed": 3.5
   Code indent=4: "speed": 3.5
+    Span alt=indent 2, "speed":
 P: },
   Code indent=2: },
+    Span alt=indent 1, },
 P: "flint": {
   Code indent=2: "flint": {
 P: "speed": 4.5
   Code indent=4: "speed": 4.5
+    Span alt=indent 2, "speed":
 P: }
   Code indent=2: }
+    Span alt=indent 1, }
 P: }
   Code: }
+    Span alt=indent 0, }
 P: Between them.
 P: Talk
 P: Talk of the upper mill.

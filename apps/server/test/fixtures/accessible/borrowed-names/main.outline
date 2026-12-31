@@ -3,8 +3,8 @@ P: Ada Example
 H2: 1 The edge of a field
 P: The edge ∂(n) is what the mower meets first. It is as long as ∂xf + ∂g(x) says, ∂Ω = ∂1Ω ∪ ∂2Ω, and nobody cut
   Formula alt=partial open paren n close paren
-  Formula alt=partial sub x f plus partial g open paren x close paren
-  Formula alt=partial capital omega equals partial sub 1 capital omega union partial sub 2 capital omega,
+  Formula alt=partial sub x end sub f plus partial g open paren x close paren
+  Formula alt=partial capital omega equals partial sub 1 end sub capital omega union partial sub 2 end sub capital omega,
 H3: 1.1 Left bank
 P: Reeds grow on this side of the brook.
 H3: 1.2 Right bank

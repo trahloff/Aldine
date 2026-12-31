@@ -1,0 +1,88 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,listings,xcolor,fancyvrb,tcolorbox,algorithm,algorithmic,enumitem,mdframed}
+\tcbuselibrary{listings,skins,breakable}
+\lstdefinelanguage{yaml}{keywords={true,false},comment=[l]{\#}}
+\lstset{basicstyle=\ttfamily\footnotesize,frame=single,showstringspaces=false}
+\newtcolorbox{promptbox}[1]{colback=gray!5,colframe=black,title={#1},fonttitle=\bfseries}
+\title{Mills and their code}\author{Ann Oar}\date{}
+\begin{document}\maketitle
+\section{Code of many kinds}
+\begin{lstlisting}[language=XML]
+<mill name="upper">
+  <wheel>
+    <wood/>
+  </wheel>
+  <door open="no"/>
+</mill>
+\end{lstlisting}
+\begin{lstlisting}[language=yaml]
+mill:
+  - name: upper   # the first
+    wheel:
+      size: 4
+  - name: lower
+road: long
+\end{lstlisting}
+\begin{lstlisting}[language=C++]
+int main() {
+    if (wet)
+        dry();
+    else {
+        /* go on
+           with it */
+        lift();
+    }
+    return 0;
+}
+\end{lstlisting}
+\begin{lstlisting}[language=bash]
+$ mill --sacks 4 \
+       --dry \
+       --out upper.txt
+done: 4 sacks
+\end{lstlisting}
+\begin{Verbatim}
+if the sack is wet then
+  dry the sack
+  if the sun is out then
+    put it outside
+  else
+    put it by the fire
+weigh the sack
+\end{Verbatim}
+\begin{Verbatim}
+- old line of code
++ new line of code
+  the same line
+\end{Verbatim}
+\begin{promptbox}{Prompt 1: Weigh}
+You are given a sack: \texttt{\{sack\}}.
+\begin{enumerate}[label=\arabic*.]
+\item Weigh it.
+  \begin{enumerate}[label=(\alph*)]
+  \item If it is wet, dry it first.
+  \item If it is dry, go on.
+  \end{enumerate}
+\item Say the weight.
+\end{enumerate}
+\textbf{Output:} \texttt{\{"weight": <number>\}}
+\end{promptbox}
+\begin{mdframed}
+\textbf{Example 1.} A sack of 4.\\
+\textit{Answer:} 4
+\end{mdframed}
+\begin{algorithm}
+\caption{Old style}
+\begin{algorithmic}[1]
+\REQUIRE $n \ge 0$
+\STATE $k \leftarrow 0$
+\REPEAT
+\STATE $k \leftarrow k + 1$ \COMMENT{one more}
+\IF{$k = 3$} \STATE \textbf{skip} \ENDIF
+\UNTIL{$k = n$}
+\RETURN $k$
+\end{algorithmic}
+\end{algorithm}
+The call \lstinline|dry(sack)| and \texttt{lift\_all()} are the same.
+\end{document}

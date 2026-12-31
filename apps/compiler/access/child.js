@@ -10,12 +10,13 @@
  * log says a font dropped ({ char, font, times }), which the record does not
  * carry. `web`, when a web page is wanted: { out, font, until }, the page's
  * file, a font for its formulas and when to give it up. The last whole line it
- * prints is the answer, JSON: { ok, reason, error, report, compiled }; the
- * page comes after a first answer, so that nothing about it can cost the PDF.
+ * prints is the answer, JSON: { ok, reason, error, report, compiled, faults },
+ * `faults` for the log (guard.js); the page comes after a first answer, so that
+ * nothing about it can cost the PDF.
  */
 const fs = require('fs');
 const { getCompileCacheDir } = require('module');
-const { tag } = require('./tag.js');
+const { tagAnyway } = require('./tag.js');
 const { compareApart, TooLarge } = require('./compare.js');
 const { TooDeep } = require('./depth.js');
 
@@ -39,7 +40,7 @@ function recordOf(file, pdf, engine) {
 
 async function main({ dir, rootFile, runIn, engine, original, recorded, record, out, fonts, glyphs, missing, web }) {
   const pdf = fs.readFileSync(recorded);
-  const { pdf: tagged, report, standIns, web: made } = tag({ pdf, record: recordOf(record, pdf, engine), dir, rootFile, runIn, fonts, glyphs, missing });
+  const { pdf: tagged, report, standIns, web: made, faults } = tagAnyway({ pdf, dir, rootFile, runIn, fonts, glyphs, missing }, () => recordOf(record, pdf, engine));
   report.engine = engine;
   for (const key of ['figures', 'symbols', 'untagged', 'notes', 'fonts']) report[key] = report[key].slice(0, MAX_ROWS);
   fs.writeFileSync(out, tagged);
@@ -56,7 +57,7 @@ async function main({ dir, rootFile, runIn, engine, original, recorded, record, 
     const n = report.pages.different.length;
     return { ok: false, reason: 'changed', error: n ? `${n === 1 ? `Page ${report.pages.different[0]} of the accessible PDF does` : `${n} pages of the accessible PDF do`} not look like the original, so it is not offered.` : 'The accessible PDF could not be compared with the original, so it is not offered.', report };
   }
-  const done = { ok: true, reason: null, error: null, report };
+  const done = { ok: true, reason: null, error: null, report, ...(faults.length && { faults }) };
   if (!web) return done;
   report.web = { ...NO_PAGE, error: 'limit' };
   answer(done);

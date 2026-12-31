@@ -5,14 +5,14 @@
  * "superscript" is never false.
  */
 const { claimsPower, countOf } = require('./speech.js');
+const { flatRow, partsOf } = require('./nodes.js');
 
 const SCRIPTED = /^m(sub|sup|subsup)$/;
 const lowOf = (x) => (x?.type === 'msub' ? x.script : x?.type === 'msubsup' ? x.low : null);
 const highOf = (x) => (x?.type === 'msup' ? x.script : x?.type === 'msubsup' ? x.high : null);
 const stem = (x) => (SCRIPTED.test(x?.type) || (x?.type === 'mover' && x.accent) ? stem(x.base) : x?.type === 'mrow' && x.kids.length === 1 ? stem(x.kids[0]) : x);
 const isLetter = (x) => x?.type === 'mi' && !x.operator && /^\p{L}$/u.test(x.text);
-const partsOf = (x) => [...(x.kids || []), ...(x.rows || []).flat(), ...['base', 'script', 'low', 'high', 'top', 'bottom', 'to'].map((k) => x[k])].filter((y) => y && typeof y === 'object');
-const flat = (kids) => kids.flatMap((k) => (k.type === 'mspace' ? [] : k.type === 'mrow' ? flat(k.kids) : [k]));
+const flat = (kids) => flatRow(kids, () => true);
 const kidsOf = (x) => (!x ? [] : flat([x]));
 const signOf = (x) => (x?.type === 'mo' ? x.text : SCRIPTED.test(x?.type) ? signOf(x.base) : '') || '';
 const plain = (x) => (x?.text || '').normalize('NFKC');
@@ -50,6 +50,21 @@ function isInOrder(kids, i) {
   return false;
 }
 
+/** Letters that count the fields of a frame. */
+const FRAMES = /^[a-dijkμν]$/;
+/** What stands alone in a cell of a matrix. */
+function cellsAlone(tree) {
+  const found = new Set();
+  const visit = (x) => { if (isMatrix(x) && x.rows) for (const cell of x.rows.flat()) { const [only, ...more] = kidsOf(cell); if (only && !more.length) found.add(only); } for (const y of partsOf(x)) visit(y); };
+  if (tree) visit(tree);
+  return found;
+}
+/** α^k = (α_1^k, …, α_m^k), where the same stands above what the brackets hold. */
+function isTupleOf(x, kids, i) {
+  if (!/^[=≔]$/.test(signOf(kids[i + 1])) || !/^[([]$/.test(signOf(kids[i + 2]))) return false;
+  const first = kids[i + 3];
+  return !!highOf(first) && !!lowOf(first) && isLetter(stem(first)) && wordsOf(highOf(first)) === wordsOf(highOf(x)) && kids.slice(i + 4, i + 12).some((k) => signOf(k) === ',');
+}
 /** What the paper has above its letters: how often as a power, and how often not. */
 function highsIn(trees) {
   const exact = new Map();
@@ -57,30 +72,57 @@ function highsIn(trees) {
   const inBrackets = new Set();
   const bases = new Map();
   const held = new Map();
-  for (const tree of trees) eachRaised(tree, (x) => {
+  let hasFrame = false;
+  /** The letters v of a v^t that one place shows to be v turned. */
+  const turned = new Set();
+  /** α^k of an α^k = (α_1^k, …, α_m^k): the vector of a step. */
+  const tuples = new Set();
+  /** The letters whose first and second stand side by side, (p^1, p^2). */
+  const counted = new Set();
+  const numbered = new Set();
+  const listed = new Set();
+  /** T of T_j^i. */
+  const mixed = new Set();
+  for (const tree of trees) { const cells = cellsAlone(tree); const [ofDelta, ofFrame] = [new Set(), new Set()]; eachRaised(tree, (x, kids, i) => {
     const [base, high] = [stem(x.base), highOf(x)];
+    if (base?.type === 'mi' && x.type === 'msup' && !signOf(x) && plain(base) !== 'e' && kidsOf(high).length === 1 && plain(kidsOf(high)[0]) === 't' && ([kids[i + 1], kids[i + 2]].some(isMatrix) || isTurned(base, kids, i) || cells.has(x))) turned.add(plain(base));
+    // e^a(X_b) = δ^a_b
+    if (kidsOf(high).length === 1 && FRAMES.test(plain(kidsOf(high)[0]))) {
+      if (plain(base) === 'δ' && kidsOf(lowOf(x)).length === 1 && isLetter(kidsOf(lowOf(x))[0])) ofDelta.add(plain(kidsOf(high)[0]));
+      if (plain(base) === 'e' && signOf(kids[i + 1]) === '(') ofFrame.add(plain(kidsOf(high)[0]));
+    }
     const isPower = !high.upper && claimsPower(x);
+    if (isLetter(base) && kidsOf(high).length === 1 && isLetter(kidsOf(high)[0]) && isTupleOf(x, kids, i)) tuples.add(`${familyOf(x)}^${wordsOf(high)}`);
     // (XY)^t
     if (/^[\])]$/.test(signOf(x)) && kidsOf(high).length === 1 && isLetter(kidsOf(high)[0])) {
       const many = held.get(plain(kidsOf(high)[0])) || { up: 0, power: 0 };
       many[isPower ? 'power' : 'up']++;
       held.set(plain(kidsOf(high)[0]), many);
     }
+    // Eis^2_{mot,4}: the names that have a number of their kind above them
+    if (base?.type === 'mi' && [...base.text].length > 1 && high.type === 'mn' && high.upper === true) numbered.add(base.text);
+    // N^{e,p}, and then N^p and N^e; ℝ^{n,r} is the size of a matrix, and ℝ^n has n places
+    if (isLetter(base) && !/^[ℂℍℕℙℚℝℤ\u{1d538}-\u{1d551}]$/u.test(base.text) && isList(kidsOf(high)) && kidsOf(high).every((k) => isLetter(k) || signOf(k) === ',')) listed.add(base.text);
     if (!isLetter(base)) return;
     const key = `${familyOf(x)}^${wordsOf(high)}`;
     const count = exact.get(key) || { up: 0, power: 0 };
     count[isPower ? 'power' : 'up']++;
+    if (isPower && high.isSure) count.isSure = true;
     exact.set(key, count);
+    // (p^1, p^2): the second of several is no square
+    const other = signOf(kids[i + 1]) === ',' ? kids[i + 2] : null;
+    if (high.type === 'mn' && highOf(other)?.type === 'mn' && familyOf(other) === familyOf(x) && +plain(highOf(other)) === +plain(high) + 1 && /^[01]$/.test(plain(high))) counted.add(familyOf(x));
     if (isPower) return;
     const signs = kidsOf(high);
+    if (signs.length === 1 && /^[ijklabcdμνρσ]$/.test(plain(signs[0])) && /^[ijklabcdμνρσ]$/.test(plain(lowOf(x)))) mixed.add(base.text);
     if (isInBrackets(signs)) inBrackets.add(familyOf(x));
     if (signs.length !== 1 || !(isLetter(signs[0]) || signs[0].type === 'mn')) return;
     const own = above.get(base.text) || new Map();
     own.set(plain(signs[0]), (own.get(plain(signs[0])) || 0) + 1);
     above.set(base.text, own);
     if (isLetter(signs[0])) bases.set(plain(signs[0]), (bases.get(plain(signs[0])) || new Set()).add(base.text));
-  });
-  return { exact, above, inBrackets, bases, held };
+  }); hasFrame ||= [...ofFrame].some((text) => ofDelta.has(text)); }
+  return { exact, above, inBrackets, bases, held, hasFrame, turned, tuples, counted, numbered, listed, mixed };
 }
 
 /** What the bracket that closes at `i` holds. */
@@ -101,12 +143,49 @@ function isReckoned(held) {
   });
 }
 
+/** v^t M v, v^t adj(M) v, and v^t = (1, 0, 0). */
+function isTurned(base, kids, i) {
+  if (signOf(kids[i + 1]) === '=' && signOf(kids[i + 2]) === '(') {
+    let depth = 1;
+    for (const k of kids.slice(i + 3, i + 40)) { const sign = signOf(k); if (sign === ',' && depth === 1) return true; if (/^[([]$/.test(sign)) depth++; else if (/^[)\]]$/.test(sign) && !--depth) return false; }
+    return false;
+  }
+  let depth = 0;
+  let holdsMatrix = false;
+  for (const k of kids.slice(i + 1, i + 12)) {
+    const sign = signOf(k);
+    if (/^[([]$/.test(sign)) depth++; else if (/^[)\]]$/.test(sign)) { if (--depth < 0) return false; } else if (k.type === 'mo' && !depth && !/^[·⋅]$/.test(sign)) return false;
+    const name = plain(stem(k));
+    if (!depth && holdsMatrix && name === plain(base) && k.type !== 'msup') return true;
+    if (/^\p{Lu}$/u.test(name)) holdsMatrix = true;
+  }
+  return false;
+}
+/** v^t before a matrix or as a cell of one: v is a column. */
+const isMatrix = (k) => (k?.type === 'mtable' && !k.lines) || (k?.fenced && k.kids.some(isMatrix));
+/** e^{e,p}, the charges of e and p: a list outside of brackets is no exponent. */
+function isList(signs) {
+  let depth = 0;
+  return signs.some((k) => { const sign = signOf(k); if (/^[([{⟨]$/.test(sign)) depth++; else if (/^[)\]}⟩]$/.test(sign)) depth--; return !depth && sign === ','; });
+}
 /** Whether what stands above is an index, by what the paper has elsewhere. */
-function isIndexElsewhere(x, kids, i, { exact, above, inBrackets, bases, held: ofBrackets }, beside) {
+function isIndexElsewhere(x, kids, i, { exact, above, inBrackets, bases, held: ofBrackets, hasFrame, hasEulerClass, turned, tuples, counted, numbered, listed, mixed }, beside) {
   const [base, high] = [stem(x.base), highOf(x)];
   const signs = kidsOf(high);
   const text = plain(signs[0]);
   const isOne = signs.length === 1 && (isLetter(signs[0]) || signs[0].type === 'mn');
+  // ℝ^{n_h} has as many places as it says, whatever numbers n
+  if (/^[ℂℚℝℤℕ\u{1d53d}]$/u.test(base?.text || '') && isLetter(stem(signs[0])) && /^[dkmnpqrMNK]$/.test(plain(stem(signs[0])))) return false;
+  const next = kids[i + 1];
+  if (base?.type === 'mi' && isList(signs)) return true;
+  // v^t where the paper has v^t M v somewhere, and v^{\rm t}: turned
+  if (isOne && text === 't' && signs[0].upright && (/^[\])]$/.test(signOf(x)) || (base?.type === 'mi' && plain(base) !== 'e'))) return true;
+  if (isOne && text === 't' && !signOf(x) && base?.type === 'mi' && plain(base) !== 'e' && turned.has(plain(base))) return true;
+  // Λ̄(1520)^μ, a particle by its mass
+  if (isOne && /^[μνρσλαβ]$/.test(text) && signOf(x) === ')') { const own = heldBefore(kids, i); if (own.length === 1 && own[0].type === 'mn' && /^\d{3,4}$/.test(own[0].text) && isLetter(stem(kids[i - 3]))) return true; }
+  // e^a(X_b) = δ^a_b, and e^u(E) of an Euler class
+  if (isOne && hasFrame && plain(base) === 'e' && FRAMES.test(text)) return true;
+  if (isOne && isLetter(signs[0]) && plain(base) === 'e' && signOf(next) === '(' && ([...beside].some((key) => !key.startsWith('e^') && key.endsWith(`^${text}`) && /^[a-dijkμν]$/.test(text)) || (hasEulerClass && /^\p{Lu}$/u.test(plain(stem(kids[i + 2])))))) return true;
   // [ξ, η]^t of two fields: a component of what the bracket makes
   if (isOne && isLetter(signs[0]) && /^[\])]$/.test(signOf(x))) {
     // [X Y Z]^t beside (X Y)^t, whatever t does there
@@ -120,22 +199,30 @@ function isIndexElsewhere(x, kids, i, { exact, above, inBrackets, bases, held: o
     return from >= 0 && held.some((k) => signOf(k) === ',') && held.some((k) => isLetter(stem(k)) && [...(above.get(stem(k).text)?.keys() || [])].some((t) => /^\p{L}$/u.test(t))) && (bases.get(text)?.size || 0) > 0;
   }
   // sgn_k^σ beside s_i^σ
+  if (isOne && signs[0].type === 'mn' && base?.type === 'mi' && numbered.has(base.text) && !FUNCTIONS.test(base.text)) return true;
   if (base?.type === 'mi' && [...base.text].length > 1) return !FUNCTIONS.test(base.text) && signs.length === 1 && isLetter(stem(signs[0])) && (bases.get(plain(stem(signs[0])))?.size || 0) > 0;
   if (!isLetter(base) || plain(base) === 'e' || signOf(x)) return false;
+  if (tuples.has(`${familyOf(x)}^${wordsOf(high)}`)) return true;
   // 2k^ℓ and O(N^n): only what is an index everywhere is one here
   if (!(isOne && INDICES.test(text)) && (kids[i - 1]?.type === 'mn' || isInOrder(kids, i))) return false;
   const own = above.get(base.text) || new Map();
-  const { up = 0, power = 0 } = exact.get(`${familyOf(x)}^${wordsOf(high)}`) || {};
+  const { up = 0, power = 0, isSure = false } = exact.get(`${familyOf(x)}^${wordsOf(high)}`) || {};
+  if (isOne && /^[1-9]$/.test(text) && counted.has(familyOf(x))) return true;
+  // σ^{ε_k} is one thing in all of a paper, and no place shows that it is a power; of r^α most places decide
+  if (up && !isSure && (signs.some((k) => isLetter(stem(k)) && lowOf(k)) || (isOne && isLetter(signs[0]) && up > power))) return true;
   // a square stays one: dx² beside the x² of x¹ and x²
   if (up > 2 && up > 3 * power && !/^[2-9]$/.test(wordsOf(high))) return true;
   // Λ_n^{(r − 1)} beside Λ_n^{(r)}
   if (isInBrackets(signs)) return inBrackets.has(familyOf(x));
   if (isOne && isLetter(signs[0])) {
+    if (listed.has(base.text)) return true;
     // p^r beside p^θ and p^φ, or beside p^μ
     const others = [...own].filter(([t]) => t !== text && /^\p{L}$/u.test(t));
     if (own.has('μ') || own.has('ν')) return true;
     return power < 3 && others.length > 1 && others.reduce((n, [, many]) => n + many, 0) > 3 && others.length > up + power - 1;
   }
+  // T_4^4 and T_3^3 beside T_j^i
+  if (isOne && /^\d$/.test(text) && lowOf(x)?.type === 'mn' && plain(lowOf(x)) === text && mixed.has(base.text)) return true;
   // y^1 and y^0 beside y^i or y^2
   if (isOne && /^[01]$/.test(text)) return [...own.keys()].some((t) => /^(?:[ijkabμνλ]|\d)$/.test(t));
   // δ^{−l}_a beside δ^l_a, and a^i b a^{−i} in one formula; k^{−β} is a decay

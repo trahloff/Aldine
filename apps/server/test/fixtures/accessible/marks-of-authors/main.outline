@@ -1,6 +1,10 @@
 H1: Mills of the valley
 P: Ann Oar 1, ∗, Ben Reed 2, Cy Stone 1,3, and Dee Wood 2
-  Formula alt=star
+  Reference
+    Span alt=mark 1, star
+  Reference
+  Reference
+  Reference
 P: 1 Mill House, 12 Lane
 P: 2 School of Fields, Hill
 P: 3 Third Place, Hill
@@ -10,5 +14,6 @@ P: The wheels turn, and the water runs.
 L
   LI
     Lbl: ∗
+      Span alt=star
     LBody
       P: ann@mill.example

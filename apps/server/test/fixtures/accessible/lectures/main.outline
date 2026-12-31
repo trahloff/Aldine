@@ -41,9 +41,8 @@ L
     LBody
       P: v = 5 m/s.
         Formula alt=v igual a 5
-P: Solución. Por la definición, F = v2 (1.1) = 9, G 1 si v > 0, 0 en otro caso. = {︄ (1.2) Listo. ■
-  Formula alt=F mayúscula igual a v al cuadrado, ecuación (1.1); igual a 9; G mayúscula igual a 2 casos; caso 1: 1, si v mayor que 0; caso 2: 0, en otro caso; fin casos, ecuación (1.2)
-  Formula alt=cuadrado negro
+P: Solución. Por la definición, F = v2 (1.1) = 9, G 1 si v > 0, 0 en otro caso. = {︄ (1.2) Listo.
+  Formula alt=F mayúscula igual a v al cuadrado, ecuación (1.1); igual a 9; G mayúscula igual a un valor en 2 casos; caso 1: 1, si v mayor que 0; caso 2: 0, en otro caso; fin casos, ecuación (1.2)
 P: Nota: La fórmula vale siempre.
 P: Importante: no soplar.
 P: Demostración. Es claro que 1a = sen x.
@@ -65,15 +64,13 @@ Sect
   Caption: Cuadro 1.1: Datos
   Table
     TR
-      TH [2x1]: Peso
+      TH: Peso
       TH: Tipo
     TR
-      TD: 3,
-      TD: 14
+      TD: 3,14
       TD: a
     TR
-      TD: 2,
-      TD: 71
+      TD: 2,71
       TD: b
 P: x <- 3
   Code: x <- 3

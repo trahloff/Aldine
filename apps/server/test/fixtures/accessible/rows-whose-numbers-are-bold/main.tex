@@ -1,0 +1,26 @@
+\documentclass{article}
+\usepackage{booktabs,multirow}
+\title{Rows whose numbers are bold}\author{Anna Miller}\date{May 2030}
+\begin{document}\maketitle
+\begin{table}[h]\centering
+\caption{Sacks sent in a day. The best values are in bold.}
+\begin{tabular}{lccccc}\toprule
+Basket & Apples & Pears & Plums & Figs & Dates\\\midrule
+Large & 12.1 & 30.2 & 5.0 & 6.1 & 7.7\\
+Narrow & 11.0 & 28.4 & 4.9 & 7.3 & 6.2\\
+$S_{\mathrm{dry}}$ & \textbf{10.3} & \textbf{41.5} & \textbf{4.1} & \textbf{9.6} & \textbf{3.3}\\
+Small & \textbf{9.3} & \textbf{44.5} & \textbf{3.1} & \textbf{9.9} & \textbf{3.0}\\
+\textbf{Flat} & \textbf{9.1} & \textbf{46.0} & \textbf{3.0} & \textbf{10.2} & \textbf{2.8}\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]\centering
+\caption{Fruit asked for and sent.}
+\begin{tabular}{llccc}\toprule
+Shop & Fruit & Asked & Sent & Paid \\ \midrule
+\multirow{3}{*}{\textbf{North}} & Apples & 29 & 18 & 4 \\ & Pears & 57 & 30 & 9 \\ & Plums & 3 & 1 & 2 \\ \midrule
+\multirow{2}{*}{\textbf{South}} & Apples & 7 & 5 & 2 \\ & Figs & 28 & 19 & 9 \\ \midrule
+\textbf{Total} & / & 124 & 72 & 26 \\ \bottomrule
+\end{tabular}
+\end{table}
+\end{document}

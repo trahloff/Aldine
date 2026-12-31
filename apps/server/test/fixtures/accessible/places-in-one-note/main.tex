@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\makeatletter
+\newcommand{\num}[1]{\textsuperscript{#1}}
+\newcommand{\places}[1]{\begingroup\renewcommand\@makefntext[1]{\noindent##1}\footnotetext[0]{#1}\endgroup}
+\makeatother
+\title{Mills by the river}
+\author{Anna Miller\num{1} and Ben Baker\num{2} and Carl Oar\num{1}}
+\date{}
+\begin{document}
+\maketitle
+\places{\num{1}Mill House, 7 Upper Street, Upper Town\\
+\num{2}Bakery Hall, 9 Lower Street, Lower Town}
+\begin{abstract}
+We count the sacks of two mills.
+\end{abstract}
+\section{Sacks}
+The mill stands at the river, and 12 sacks are in it.
+\end{document}

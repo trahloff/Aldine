@@ -1,0 +1,116 @@
+H1: 1 Above
+L
+  LI
+    Lbl: •
+    LBody
+      P: rks and rks
+        Formula alt=r superscript k end superscript s
+        Formula alt=r superscript k s end superscript
+  LI
+    Lbl: •
+    LBody
+      P: Amx + Bny and Amx + Bny
+        Formula alt=capital A superscript m end superscript x plus capital B superscript n end superscript y
+        Formula alt=capital A superscript m x end superscript plus capital B superscript n y end superscript
+  LI
+    Lbl: •
+    LBody
+      P: ψαu v and ψαu v
+        Formula alt=psi superscript alpha end superscript the fraction u over v end fraction
+        Formula alt=psi superscript alpha the fraction u over v end fraction end superscript
+  LI
+    Lbl: •
+    LBody
+      P: hj ∑︁ i ci and hj ∑︁ i ci
+        Formula alt=h superscript j end superscript the sum over i of c sub i
+        Formula alt=h superscript j the sum over i of c sub i end superscript
+  LI
+    Lbl: •
+    LBody
+      P: wq√ b and wq √ b
+        Formula alt=w superscript q end superscript the square root of b
+        Formula alt=w superscript q the square root of b end superscript
+  LI
+    Lbl: •
+    LBody
+      P: rk + xns and rk+xn s
+        Formula alt=r superscript k end superscript plus x superscript n end superscript s
+        Formula alt=r superscript quantity k plus x superscript n end quantity s
+  LI
+    Lbl: •
+    LBody
+      P: L∞(M), T+X, yi = 0, yi, yj and yi != yj need no end.
+        Formula alt=capital L superscript infinity open paren capital M close paren
+        Formula alt=capital T superscript plus end superscript capital X
+        Formula alt=y superscript i equals 0
+        Formula alt=y superscript i comma y superscript j
+        Formula alt=y superscript i equals with exclamation mark above, y superscript j
+P: The lapse is N and the shift Ni; the sum is ∑︁ i bi, and 2i. Then Ki j = NiJj + 3N2. Turned are vtM and 1 2 vt
+  Formula alt=capital N
+  Formula alt=capital N to the i
+  Formula alt=the sum over i of b superscript i
+  Formula alt=2 to the i
+  Formula alt=capital K superscript i sub j equals capital N superscript i end superscript capital J sub j plus 3 capital N squared
+  Formula alt=v superscript t end superscript capital M
+  Formula alt=v superscript t open paren a table of 2 rows; row 1: 1; row 2: 2; end table close paren
+  Formula alt=e superscript a open paren capital X sub b close paren equals delta sub b superscript a
+H1: 2 Below
+L
+  LI
+    Lbl: •
+    LBody
+      P: aij and aij
+        Formula alt=a sub i end sub j
+        Formula alt=a sub i j end sub
+  LI
+    Lbl: •
+    LBody
+      P: xny + xmz and xny + xmz
+        Formula alt=x sub n end sub y plus x sub m end sub z
+        Formula alt=x sub n y end sub plus x sub m z end sub
+  LI
+    Lbl: •
+    LBody
+      P: βkt and βkt
+        Formula alt=beta sub k end sub t
+        Formula alt=beta sub k t end sub
+  LI
+    Lbl: •
+    LBody
+      P: Mαβv and Mαβv
+        Formula alt=capital M sub alpha end sub beta v
+        Formula alt=capital M sub alpha beta end sub v
+  LI
+    Lbl: •
+    LBody
+      P: cp u v and cpu v
+        Formula alt=c sub p end sub the fraction u over v end fraction
+        Formula alt=c sub p the fraction u over v end fraction end sub
+  LI
+    Lbl: •
+    LBody
+      P: b0 + b1x and b0+b1x
+        Formula alt=b sub 0 plus b sub 1 end sub x
+        Formula alt=b sub quantity 0 plus b sub 1 end quantity x
+  LI
+    Lbl: •
+    LBody
+      P: fsrtu and fsrtu
+        Formula alt=f sub s end sub r sub t end sub u
+        Formula alt=f sub quantity s r sub t end quantity u
+  LI
+    Lbl: •
+    LBody
+      P: ∂tu + ∇xf and A ⊗B M
+        Formula alt=partial sub t end sub u plus nabla sub x end sub f
+        Formula alt=capital A tensor sub capital B end sub capital M
+  LI
+    Lbl: •
+    LBody
+      P: fk(x), log2 n, H2O, ai = 0, ai, aj and ∑︁ i x need no end.
+        Formula alt=f sub k open paren x close paren
+        Formula alt=log sub 2 n
+        Formula alt=capital H sub 2 capital O
+        Formula alt=a sub i equals 0
+        Formula alt=a sub i comma a sub j
+        Formula alt=the sum over i of x

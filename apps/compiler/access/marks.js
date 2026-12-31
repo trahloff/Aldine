@@ -117,7 +117,7 @@ class Marker {
       for (const part of parts) {
         if (part.owner === undefined) { write(serialise(part.items)); write('TJ\n'); continue; }
         if (part.reads !== reads) {
-          if (isOwed && part.as !== NO_LETTER) blank();
+          if (isOwed && reads && part.as !== NO_LETTER) blank();
           endReads();
         }
         isOwed = false;
@@ -154,7 +154,8 @@ class Marker {
         if (text) write(`${font.text}\n`);
         // the line is drawn outside the text, which begins anew behind it
         for (const width of part.underscores || []) unseen('\\002', width);
-        if (part.breaks) unseen('\\003');
+        // behind an accent and its letter, which are read as one: within them nobody hears it
+        if (part.breaks) { endReads(); unseen('\\003'); }
         // a reader that finds blanks by the gaps takes one blank sign for a blank where the gap is exactly nothing, but not two;
         // behind the cedilla of ção there would be four with those of the tilde, which are a blank to all
         if (part.as === NO_LETTER && isBehind) isOwed = true; else if (part.as === NO_LETTER) blank();
@@ -175,6 +176,9 @@ class Marker {
         moved = false;
         keep();
       } else if (o.op === 'ET') {
+        // within the marks: what comes next may be another element
+        if (isOwed && reads) blank();
+        isOwed = false;
         endReads();
         if (openedInText) close();
         openedInText = false;

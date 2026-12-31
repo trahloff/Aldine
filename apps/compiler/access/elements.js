@@ -3,6 +3,8 @@
  * { role, kids, block, … }; a leaf is { pieces } and stands for page content.
  * Roles are those of PDF, and `H` for a heading whose level is not set yet.
  */
+const { about, atHand, backTo } = require('./guard.js');
+
 const isText = (p) => p.isText ?? (p.kind === 'G' && !p.repeated && !p.running);
 /** An image or a form of the page; what lies in a form is part of that one. */
 const isImage = (p) => p.kind === 'W' && (p.arg === 14 || p.arg === 12 || p.arg > 255) && !!p.stream?.page;
@@ -30,6 +32,8 @@ function lastText(list) {
   return undefined;
 }
 
+/** Blanks other than one between two words. */
+const ODD_BLANKS = /[^\S ]| {2}|^ | $/;
 /** The words of some pieces. */
 function wordsOf(pieces) {
   let s = '';
@@ -38,7 +42,7 @@ function wordsOf(pieces) {
     if (p.space && s) s += ' ';
     if (!p.soft) s += p.text;
   }
-  return s.replace(/\s+/g, ' ').trim();
+  return ODD_BLANKS.test(s) ? s.replace(/\s+/g, ' ').trim() : s;
 }
 /** The words of the elements met while nothing changes the document; null at other times. */
 let texts = null;
@@ -68,11 +72,16 @@ function joinedText(x) {
 
 /** Calls `visit(element, siblings)` for every element, parents first. */
 function each(list, visit) {
-  for (const x of [...list]) {
+  const before = atHand();
+  for (const x of list.slice()) {
     if (x.pieces) continue;
+    if (x.guarded) about(x);
     visit(x, list);
-    each(x.kids, visit);
+    const { kids } = x;
+    // most have one leaf
+    if (kids.length > 1 || (kids.length && !kids[0].pieces)) each(kids, visit);
   }
+  backTo(before);
 }
 function find(list, test) {
   for (const x of list) {

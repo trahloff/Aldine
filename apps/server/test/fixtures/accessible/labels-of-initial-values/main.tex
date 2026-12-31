@@ -1,0 +1,26 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb}
+\begin{document}
+
+\section{Flows}
+
+Let $w^0 = a^0 + b^0$ be the mass at the start, and $w$ its size later, where $\int w^2\, dx \le 4$ and $w^2 + 1 > 0$.
+We have $\int_{\mathbb R} w^0 |x|^2\,dx < \infty$, and $w^0 > 0$.
+
+\section{Coordinates}
+
+Let $(p^1, p^2)$ and $(q^1, q^2)$ be coordinates of two wells. Then $F(p^2 + 2 i q^1)$ is a function, and so is $F(p^2)$, and $F_{U^-U^+}(p^2) = 1$.
+We have $\sum_{i} \tau^{\delta_k}(x_i - x_k) = 1$, where $\tau^{\delta_k}(x)$ is a kernel of width $\delta_k$ and $\tau^{\delta_k} * u$ is smooth.
+But $x^2 + y^2 = 1$ is a circle.
+
+\section{Charges}
+
+The mass is $N^{e,p}=\frac{e^{e,p}B\,m_{e,p}}{2\pi^2}$, with $B_c^{e,p}=m_{e,p}^2/e^{e,p}$ and $N^p - N^e = 0$, but $e^{f(a, b)} = 2$.
+The tensor has $T_4^4=-E$, $T_3^3 = P$ and $T_j^i= -\Omega\delta_j^i$, but $x_1^2 + x_2^2 = 1$.
+
+\section{Rounds}
+
+The path is $\eta^{0:T}$, with $\eta^t$ the state and $\omega^t$ the noise in round $t$, and $P(\eta^{0:T}) = P(\eta^0) \prod_{t=1}^T P(\eta^t \mid \eta^{t-1}, \omega^t)$.
+Player $j$ gets $\pi_j^t$ in round $t$, so $V_j = \sum_{t=0}^\infty \beta^t \pi_j^t$ and $W_j = \sum_{t=0}^\infty \beta^t (\pi_j^t + 1)$ with $\beta < 1$.
+
+\end{document}

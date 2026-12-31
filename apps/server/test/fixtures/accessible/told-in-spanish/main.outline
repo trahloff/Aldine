@@ -9,7 +9,7 @@ P: El seto crece junto al muro, y su altura es x2 + y3 = zn con un número aij p
   Formula alt=x al cuadrado más y al cubo igual a z superíndice n
   Formula alt=a subíndice i j fin subíndice
   Formula alt=la suma desde i igual a 1 hasta n de a subíndice i menor o igual que la integral desde 0 hasta infinito de f abre paréntesis t cierra paréntesis d t igual a fracción a más b sobre c fin fracción,
-  Formula alt=f abre paréntesis x cierra paréntesis igual a 2 casos; caso 1: 1, si x mayor que 0; caso 2: menos 1 sobre 2, en otro caso; fin casos
+  Formula alt=f abre paréntesis x cierra paréntesis igual a un valor en 2 casos; caso 1: 1, si x mayor que 0; caso 2: menos 1 sobre 2, en otro caso; fin casos
   Formula alt=cantidad n más 1 fin cantidad binomial k
   Formula alt=n subíndice par
 H2: 2. El pozo

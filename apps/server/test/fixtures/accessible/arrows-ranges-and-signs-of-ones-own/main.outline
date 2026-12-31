@@ -5,7 +5,7 @@ P: The loss vanishes as S1 → S2, and the map is written as A1 → A2. A row of
   Formula alt=capital S sub 1 goes to capital S sub 2
   Formula alt=capital A sub 1 to capital A sub 2
   Formula alt=right arrow
-  Formula alt=the limit over v to infinity of the fraction g open paren c v close paren over g open paren v close paren end fraction goes to c superscript alpha
+  Formula alt=the limit as v goes to infinity of the fraction g open paren c v close paren over g open paren v close paren end fraction goes to c superscript alpha
   Formula alt=capital E open paren n close paren is greater than or equal to psi open paren n close paren equals capital L open paren u sub n close paren goes to infinity
 H2: 2 Ranges
 P: Stars move at 100 − 150 km s−1, pulses last (0 − 250) µs, and it is 3 − 630× faster, a ×3 − 630 gain. The span
@@ -18,12 +18,12 @@ P: Stars move at 100 − 150 km s−1, pulses last (0 − 250) µs, and it is 3 
 H2: 3 Curves
 P: We write f ∼ g if limn→∞ f(n)/g(n) = 1. Then |J(kn)| ∼ |kn|dim(J) on the curve C D, with x∈(C D)(k) χ(x)=ξ s :
   Formula alt=f is asymptotically equal to g
-  Formula alt=the limit over n to infinity of f open paren n close paren slash g open paren n close paren equals 1
+  Formula alt=the limit as n goes to infinity of f open paren n close paren slash g open paren n close paren equals 1
   Formula alt=vertical bar capital J open paren k sub n close paren vertical bar is asymptotically equal to vertical bar k sub n vertical bar to the power dim open paren capital J close paren end power
   Formula alt=capital C minus capital D
   Formula alt=s colon capital C minus open brace x sub 0 close brace to capital J comma, the sum over x in open paren capital C minus capital D close paren open paren k close paren; chi open paren x close paren equals xi of chi sub 2 open paren x close paren equals dim capital H sub c superscript 1 open paren capital C comma script capital L vertical bar open paren capital C minus capital D close paren close paren,
-  Formula alt=y maps to 2 cases; case 1: chi open paren x close paren, if y equals i open paren x close paren for some x in open paren capital C minus capital D close paren open paren k close paren; case 2: 0, otherwise; end cases
-  Formula alt=p plus blackboard capital T sub i superscript i slash 3
+  Formula alt=y maps to a value in 2 cases; case 1: chi open paren x close paren, if y equals i open paren x close paren for some x in open paren capital C minus capital D close paren open paren k close paren; case 2: 0, otherwise; end cases
+  Formula alt=p plus blackboard capital T sub i superscript i end superscript slash 3
 Sect
   Caption: Algorithm 1: Baking
   L

@@ -16,9 +16,11 @@ P: La distribution des granges friables dépend des diviseurs de n. On note µ(�
   Formula alt=K majuscule indice 0 égale K majuscule intersection Q majuscule ajouré indice p exposant n r fin exposant
   Formula alt=parenthèse gauche 0, virgule, 0, virgule, 1.00001 parenthèse droite
 P: Le foin est sec : 1 pour (a, b) = (n, n) ou si n est pair, 0 pour a = 1 à (b, c) près, de la même façon. F(n) 
-  Formula alt=F majuscule parenthèse gauche n parenthèse droite égale 2 cas; cas 1: 1, pour parenthèse gauche a virgule b parenthèse droite égale parenthèse gauche n virgule n parenthèse droite ou si n est pair; cas 2: 0, pour a égale 1 à parenthèse gauche b virgule c parenthèse droite près, de la même façon; fin cas
+  Formula alt=F majuscule parenthèse gauche n parenthèse droite égale une valeur en 2 cas; cas 1: 1, pour parenthèse gauche a virgule b parenthèse droite égale parenthèse gauche n virgule n parenthèse droite ou si n est pair; cas 2: 0, pour a égale 1 à parenthèse gauche b virgule c parenthèse droite près, de la même façon; fin cas
   Formula alt=il existe b supérieur ou égal à 0 virgule pour tout p virgule gamma parenthèse gauche p parenthèse droite inférieur ou égal à b. équation (B)
 Sect
+  Caption: Table 1. The weight of the hay in both barns of the valley.
+    Span lang=en-US: The weight of the hay in both barns of the valley.
   Table
     TR
       TH: Grange
@@ -29,7 +31,5 @@ Sect
     TR
       TH: du sud
       TD: 14
-  Caption: Table 1. The weight of the hay in both barns of the valley.
-    Span lang=en-US: The weight of the hay in both barns of the valley.
 P lang=en-US: Department of Barns, University of the Valley, 12 rue du Foin, 00100 Seigle (France)
 P lang=en-US: Email address: avoine@example.org

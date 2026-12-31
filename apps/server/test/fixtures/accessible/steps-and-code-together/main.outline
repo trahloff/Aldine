@@ -1,0 +1,171 @@
+H1: Mills and their code
+P: Ann Oar
+H2: 1 Steps and code
+Sect
+  Caption: Algorithm 1 Weigh all sacks
+  L
+    LI
+      Lbl: Require:
+      LBody
+        P: sacks S = {s1, . . . , sn}, limit τ > 0
+          Formula alt=capital S equals open brace s sub 1 comma dot dot dot comma s sub n close brace
+          Formula alt=tau is greater than 0
+    LI
+      Lbl: Ensure:
+      LBody
+        P: the weight w
+          Formula alt=w
+    LI
+      Lbl: 1:
+      LBody
+        P: w ← 0 ▷ nothing yet
+          Formula alt=w left arrow 0
+          Formula alt=comment:
+    LI
+      Lbl: 2:
+      LBody
+        P: ▷ go through all carts
+          Formula alt=comment:
+    LI
+      Lbl: 3:
+      LBody
+        P: for i = 1, . . . , n do
+          Formula alt=i equals 1 comma dot dot dot comma n
+        L
+          LI
+            Lbl: 4:
+            LBody
+              P: for each stone t ∈ Ti do
+                Formula alt=t in capital T sub i
+              L
+                LI
+                  Lbl: 5:
+                  LBody
+                    P: if t is wet and w < τ then
+                      Formula alt=t
+                      Formula alt=w is less than tau
+                    L
+                      LI
+                        Lbl: 6:
+                        LBody
+                          P: dry t; w ← w + 1 ▷ costs time
+                            Formula alt=t
+                            Formula alt=w left arrow w plus 1
+                            Formula alt=comment:
+                LI
+                  Lbl: 7:
+                  LBody
+                    P: else if t is broken then
+                      Formula alt=t
+                    L
+                      LI
+                        Lbl: 8:
+                        LBody
+                          P: continue
+                LI
+                  Lbl: 9:
+                  LBody
+                    P: else
+                    L
+                      LI
+                        Lbl: 10:
+                        LBody
+                          P: w ← w + si
+                            Formula alt=w left arrow w plus s sub i
+                LI
+                  Lbl: 11:
+                  LBody
+                    P: end if
+          LI
+            Lbl: 12:
+            LBody
+              P: end for
+          LI
+            Lbl: 13:
+            LBody
+              P: while w > τ do
+                Formula alt=w is greater than tau
+              L
+                LI
+                  Lbl: 14:
+                  LBody
+                    P: w ← w/2
+                      Formula alt=w left arrow w over 2
+          LI
+            Lbl: 15:
+            LBody
+              P: end while
+    LI
+      Lbl: 16:
+      LBody
+        P: end for
+    LI
+      Lbl: 17:
+      LBody
+        P: return w
+          Formula alt=w
+Sect
+  Caption: Listing 1: Weighing in code.
+  P: 10 class Mill:
+    Code: 10 class Mill:
+  P: 11 """A mill with a wheel."""
+    Code indent=4: 11 """A mill with a wheel."""
+      Span alt=indent 1, """A mill with a wheel."""
+  P: 12 def weigh(self, sacks, limit=9):
+    Code indent=4: 12 def weigh(self, sacks, limit=9):
+  P: 13 total = 0
+    Code indent=8: 13 total = 0
+      Span alt=indent 2, total
+  P: 14 for sack in sacks: # each one
+    Code indent=8 gaps=2: 14 for sack in sacks: # each one
+  P: 15 if sack.wet and total < limit:
+    Code indent=12: 15 if sack.wet and total < limit:
+      Span alt=indent 3, if
+  P: 16 total += 1
+    Code indent=16: 16 total += 1
+      Span alt=indent 4, total
+  P: 17
+    Code: 17
+  P: 18 return total # a very long comment that has to be broken over two lines because it does not fit
+    Code indent=8 gaps=2: 18 return total # a very long comment that has to be broken over two lines because it does not fit
+      Span alt=indent 2, return
+  P: 19
+    Code: 19
+  P: 20 def close(self):
+    Code indent=4: 20 def close(self):
+      Span alt=indent 1, def
+  P: 21 pass
+    Code indent=8: 21 pass
+      Span alt=indent 2, pass
+P: Prompt for the miller
+P: System: You are a miller. Answer in one word.
+P: User: How many sacks are there?
+P: Rules:
+L
+  LI
+    Lbl: •
+    LBody
+      P: Say only the number.
+  LI
+    Lbl: •
+    LBody
+      P: Never say "many".
+P: Answer: {number}
+P: A prompt as code
+P: 1 You are a miller.
+  Code: 1 You are a miller.
+P: 2 - Say {number} only.
+  Code indent=2: 2 - Say {number} only.
+    Span alt=indent 1, -
+P: 3 - Do not guess.
+  Code indent=2: 3 - Do not guess.
+P: 4 Sacks: {sacks}
+  Code: 4 Sacks: {sacks}
+    Span alt=indent 0, Sacks:
+P: Answer
+P: {"sacks": 4,
+  Code: {"sacks": 4,
+P: "carts": [1, 2]}
+  Code indent=1: "carts": [1, 2]}
+    Span alt=indent 1, "carts":
+P: Algorithm 1 and Listing 1 do the same.
