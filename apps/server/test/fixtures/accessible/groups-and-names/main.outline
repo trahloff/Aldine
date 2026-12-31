@@ -1,0 +1,65 @@
+H1: Groups and names
+P: Anna Miller
+P: May 2030
+Sect
+  Caption: Table 1: Sacks of a year.
+  Table
+    TR
+      TH: Village
+      TH: Mill
+      TH: Rye
+      TH: Oats
+    TR
+      TH [1x2]: Oldtown
+      TH: Upper
+      TD: 3
+      TD: 5
+    TR
+      TH: Lower
+      TD: 4
+      TD: 6
+    TR
+      TH [1x2]: Newtown
+      TH: Red
+      TD: 7
+      TD: 8
+    TR
+      TH: Blue
+      TD: 9
+      TD: 1
+Sect
+  Caption: Table 2: Sacks of a day.
+  Table
+    TR
+      TH: Mill
+      TH: Corn
+      TH: Sacks
+    TR
+      TH: Upper
+      TD: Rye
+      TD: 3
+    TR
+      TH: Lower
+      TD: Oats
+      TD: 4
+Sect
+  Caption: Table 3: Sacks and hours.
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+      TH: Hours
+    TR
+      TH [1x2]: Upper
+      TD: 3
+      TD: 5
+    TR
+      TD: 4
+      TD: 6
+    TR
+      TH [1x2]: Lower
+      TD: 7
+      TD: 8
+    TR
+      TD: 9
+      TD: 1

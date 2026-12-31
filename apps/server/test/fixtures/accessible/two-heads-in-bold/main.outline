@@ -14,3 +14,30 @@ Sect
     TR
       TD: rain came and was not told
       TD: no rain came and none was told
+Sect
+  Caption: Table 2: What was heard at the mill.
+  Table
+    TR
+      TH: Day (a)
+      TH: Mill-12
+    TR
+      TH: Miller
+      TD: rye oats bran
+    TR
+      TH: Baker
+      TD: rye oats corn
+    TR
+      TH: Old Ben
+      TD: oats bran
+    TR
+      TH: Day (b)
+      TH: Mill-7
+    TR
+      TH: Miller
+      TD: corn corn salt
+    TR
+      TH: Baker
+      TD: corn salt
+    TR
+      TH: Old Ben
+      TD: corn corn

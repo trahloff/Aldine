@@ -1,0 +1,18 @@
+H1: 1 Walls
+P: Lemma 1. Let the stones be laid on dry sand in autumn. Let be a wall of four rows, and let every row have the 
+  Figure alt=Figure: no description by the author yet
+P: Proof. We look at the lowest row first and go up from there. Suppose that is the lowest row. Then no stone of 
+  Figure alt=Figure: no description by the author yet
+  Span lang=en-US alt=end of proof
+H1: 2 Roofs
+P: A roof is harder to build than a wall. If we call
+Figure alt=Figure: no description by the author yet
+P: a roof with two sides, then the rain runs down on both. The next figure is a real one.
+Sect
+  Figure alt=Figure 1: no description by the author yet
+  Caption: Figure 1: A roof with one side.
+P: Behind it the text goes on with another sentence of its own.
+P: And this paragraph names as the third kind of roof.
+Sect
+  Figure alt=Figure 2: no description by the author yet
+  Caption: Figure 2: A roof with three sides.

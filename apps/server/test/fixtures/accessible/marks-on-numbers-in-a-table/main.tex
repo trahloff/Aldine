@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{booktabs,threeparttable}
+\title{Barns and their sacks}
+\author{A. Miller}
+\begin{document}
+\maketitle
+\begin{table}\begin{threeparttable}
+\caption{Barns by weight.}
+\begin{tabular}{lccc}\toprule
+Barn & Weight & Doors & Sacks \\ \midrule
+Hay & 0.53 & $11$ & $5^{a}$ \\
+Oats & 0.10 & 13 & $19^{a}$ \\
+Rye & 0.90 & $2^{b}$ & $5^{a}$ \\ \bottomrule
+\end{tabular}
+\begin{tablenotes}[flushleft]\footnotesize
+\item \textit{Note:}~$^{a}$~The sack at the door is counted, too. $^{b}$~One is closed.
+\end{tablenotes}\end{threeparttable}\end{table}
+Here $2^a$ is a power of two for a number $a$.
+\end{document}

@@ -17,20 +17,20 @@ Sect
       TH: Most
     TR
       TH [1x2]: Large
-      TD: Bean
+      TH: Bean
       TD: 5
       TD: 9
       TD: 12
       TD: 20
     TR
-      TD: Pea
+      TH: Pea
       TD: 6
       TD: 8
       TD: 10
       TD: 15
     TR
       TH: Small
-      TD: Poppy
+      TH: Poppy
       TD: 7
       TD: 11
       TD: 14

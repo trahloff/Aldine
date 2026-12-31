@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\title{Steps of a method}\author{A. Miller}\date{}
+\begin{document}\maketitle
+Let $T$ be the end of time, $0 \le t \le T$. The energy is
+$\sqrt{\mathrm{trace}(\mathbb{G}^T\mathbb{G})}$, and at the end it is $E^T$.
+One step of the method is
+\begin{align}
+\gamma^k &= r/ (nm|z^k|^{m-1} + r),\\
+\sigma^k &= \{z^k\}^{(1-\gamma^k)m+\gamma^k},\\
+\sigma^{k+1} &= \sigma^k - g_{\gamma^k}(\sigma^k)/g'_{\gamma^k}(\sigma^k).
+\end{align}
+A weight $0 < \gamma < 1$ has a power $\gamma^2$, and $z^m$ is a power, as $2^k$ is.
+\end{document}

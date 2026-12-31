@@ -106,7 +106,9 @@ function entriesOf(list, hasEmpty = false) {
 function lettersTyped(tex, source) {
   let isWhole = true;
   // TeX sets the upper index first
-  const upperFirst = source.expand(tex).replace(/\\\\(?:\[[^\]]*\])?/g, ' ').replace(/_(\{[^{}]*\}|[^{}\s\\])\s*\^(\{[^{}]*\}|\\[A-Za-z]+|[^{}\s\\])/g, '^$2_$1');
+  // \textcolor{red}{A} has no red in it
+  const plain = source.expand(tex).replace(/\\(?:text)?color\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}/g, ' ').replace(/\\(?:bm|boldsymbol|pmb|mathbf|mathrm|mathit|mathsf|mathtt|mathcal|mathbb|text|textbf|textit|textrm|textsf|texttt|emph|mbox|operatorname)\s*(?=\{)/g, ' ').replace(/\\[!,;:> ]/g, '');
+  const upperFirst = plain.replace(/\\\\(?:\[[^\]]*\])?/g, ' ').replace(/_(\{[^{}]*\}|[^{}\s\\])\s*\^(\{[^{}]*\}|\\[A-Za-z]+|[^{}\s\\])/g, '^$2_$1');
   const read = upperFirst.replace(/\\([A-Za-z]+)\s*(\{?)/g, (_, name, brace) => {
     if (SIGNS[name]) return `${SIGNS[name]}${brace}`;
     if (FUNCTIONS.test(name)) return `${name}${brace}`;
@@ -115,7 +117,7 @@ function lettersTyped(tex, source) {
   });
   return { want: letters(read), isWhole };
 }
-const lettersOnPage = (label) => letters(wordsOf(label.pieces.flat()).replace(/∆/g, 'Δ'));
+const lettersOnPage = (label) => letters(wordsOf(label.pieces.flat()).normalize('NFKC').replace(/∆/g, 'Δ'));
 
 /**
  * What stands in the environment `node` of a drawing, as typed, without its
@@ -128,7 +130,9 @@ function typedIn(node, labels, builder) {
   const end = builder.event(node.to) || node.event;
   const whole = (text) => text.split('\n').map(withoutComment).join('\n').replace(/^\s*\}/, '');
   const text = whole(source.inEnvironment(node.event, end, node.text));
-  const words = labels.map(lettersOnPage).filter((x) => /\p{L}/u.test(x));
+  const known = labels.map(lettersOnPage);
+  // the sets {1, 2} and {3} have no letters, but together they say which drawing it is
+  const words = known.some((x) => /\p{L}/u.test(x)) ? known.filter((x) => /\p{L}/u.test(x)) : known.join('').length > 5 ? known.filter(Boolean) : [];
   const has = (t) => { const { want } = lettersTyped(t, source); return words.filter((x) => want.includes(x)).length > 0.8 * words.length; };
   // LuaTeX and XeTeX tell no column
   source.environments ??= builder.record.events.filter((e) => e?.code === 'V');
@@ -372,7 +376,11 @@ function axesIn(labels, scales, builder) {
     nameAxes(own, text, isGroup, builder.source);
     if (LEGEND.test(text)) for (const x of own) if (x.inTable && x.kind && !x.role) x.role = 'legend';
     const groups = isGroup ? plotsIn(own) : [own];
+    // the numbers of two plots above each other are no one scale; where one plot of a group ends is only known when each has a name
     const [ofGroup, ...bodies] = isGroup ? text.split(/\\nextgroupplot(?![A-Za-z])/) : ['', text];
+    const areParted = !isGroup || groups.length === bodies.length;
+    for (const s of scales.filter((s) => s.some((x) => own.includes(x)))) scales.splice(scales.indexOf(s), 1);
+    if (areParted) scales.push(...groups.flatMap((plot) => scalesIn(plot.filter((x) => !x.isValue)))); else for (const x of own) if (x.kind === 'number') x.isValue = true;
     groups.forEach((plot, n) => {
       const said = (role) => [...new Set(plot.filter((x) => x.role === role).map((x) => x.words()))].join(', ');
       const names = Object.fromEntries(['title', 'x', 'y', 'z', 'colour bar', 'legend'].map((role) => [role, said(role)]));
@@ -380,7 +388,7 @@ function axesIn(labels, scales, builder) {
         const along = plot.filter((x) => x.role === `along ${name}`).sort((a, b) => (name === 'x' ? a.left - b.left : b.top - a.top));
         if (along.length) names[name] = [names[name], along.length > MOST_NAMES ? `${along.length} names` : `name${along.length > 1 ? 's' : ''} ${along.map((x) => x.words()).join(', ')}`].filter(Boolean).join(', ');
       }
-      if (STRAIGHT.test(axis.text)) giveScales(plot, scales, names, text);
+      if (STRAIGHT.test(axis.text) && areParted) giveScales(plot, scales, names, text);
       const line = Object.entries(names).filter(([, words]) => words).map(([role, words]) => `${role.length > 1 ? role : `${role} axis`}: ${words}`).join('; ');
       const what = bodies.length === groups.length ? plotted(bodies[n], optionsAtBegin(ofGroup), own, builder) : '';
       if (line || what) out.push([line, what].filter(Boolean).join('; '));
@@ -389,13 +397,18 @@ function axesIn(labels, scales, builder) {
   return [...new Set(out)];
 }
 
+const RANKS = new Map([['title', 0], ['y', 1], ['x', 2]]);
+
 /** The labels of each plot of a group: it sets its numbers first and its names last. */
 function plotsIn(labels) {
   const plots = [[]];
   let isNamed = false;
   for (const x of [...labels].sort((a, b) => a.last.moment - b.last.moment)) {
     const isName = !!x.role && !x.role.startsWith('along');
-    if (isNamed && !isName) plots.push([]);
+    // the title is set first, then the name upwards, then the one across; a plot without numbers has only names
+    const ranks = isName && isNamed ? plots.at(-1).filter((o) => RANKS.has(o.role)) : [];
+    const isNext = RANKS.has(x.role) && ranks.some((o) => RANKS.get(o.role) > RANKS.get(x.role) || (o.role === x.role && Math.max(...[0, 1].map((k) => Math.max(o.box[k] - x.box[k + 2], x.box[k] - o.box[k + 2]))) > x.size));
+    if (isNamed && (!isName || isNext)) plots.push([]);
     isNamed = isName;
     plots.at(-1).push(x);
   }
@@ -409,6 +422,9 @@ const powerOf = (words) => words.replace(/^10 squared$/, '10 to the 2').replace(
 function giveScales(plot, scales, names, text) {
   const factors = plot.filter((x) => /^[·×⋅]10/.test(x.text));
   const mine = [true, false].map((isAcross) => scales.filter((s) => s.isAcross === isAcross && plot.includes(s[0]) && !s.some((x) => x.role)));
+  // nor from where to where, when one more stands in its line: two numbers that touch each other are read as one
+  const isInLine = (x, s) => Math.abs(x.box[1] - s[0].box[1]) < 0.35 * x.size && Math.abs(x.size - s[0].size) < 0.1 * x.size;
+  if (scales.some((s) => s.isAcross && s.every((x) => plot.includes(x)) && plot.some((x) => !x.role && !s.includes(x) && /^[\d.,\-−–+·×]+$/.test(x.text) && isInLine(x, s)))) return;
   const give = (name, scale) => {
     // the power all of them are to be multiplied by stands above an axis upwards, below one across
     const own = factors.filter((x) => !x.role && (x.box[1] > maxOf(scale.map((y) => y.box[1]))) !== scale.isAcross);

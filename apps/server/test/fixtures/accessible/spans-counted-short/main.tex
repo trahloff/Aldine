@@ -1,0 +1,60 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,multirow}
+\begin{document}
+\section{Loads}
+\begin{table}[ht]
+\caption{Loads of two carts.}
+\begin{tabular}{llcc}
+\toprule
+Cart & Driver & June & July \\
+\midrule
+\multirow{4}{*}{\textbf{Long}} & Ada & 11 & 13 \\
+ & Ben & 21 & 23 \\
+ & Cem & 31 & 33 \\
+ & Dora & 41 & 43 \\
+ & Emil & 51 & 53 \\
+ & \textbf{Fay} & \textbf{61} & \textbf{63} \\
+\midrule
+\multirow{3}{*}{\textbf{Short}} & Ada & 12 & 14 \\
+ & Ben & 22 & 24 \\
+ & Cem & 32 & 34 \\
+ & Dora & 42 & 44 \\
+ & \textbf{Fay} & \textbf{62} & \textbf{64} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Loads of three boats.}
+\begin{tabular}{llcc}
+\toprule
+Boat & Crew & June & July \\
+\midrule
+\multirow{2}{*}{Red} & Gus & 71 & 73 \\
+ & Hal & 81 & 83 \\
+\cmidrule{2-4}
+ & Mean & 76 & 78 \\
+\midrule
+\multirow{2}{*}{Blue} & Gus & 72 & 74 \\
+ & Hal & 82 & 84 \\
+\midrule
+ & All & 77 & 79 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Loads of two mules.}
+\begin{tabular}{llcc}
+\toprule
+Mule & Load & June & July \\
+\midrule
+\multirow{2}{*}{Old} & Rye & 91 & 93 \\
+ & Oats & 101 & 103 \\
+Young & Rye & 92 & 94 \\
+ & Oats & 102 & 104 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

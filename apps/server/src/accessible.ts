@@ -248,12 +248,24 @@ function removeWork(dir: string): void {
 /** Pages from which a paper is called long before the run, and the most full ones the compiler has memory for (README.md there). */
 const LONG_PAPER = 300;
 const MOST_PAGES = 1200;
+const grouped = (n: number): string => n.toLocaleString('en-US');
 /** `pages`: 0 when it was not the size; `fit`: how many pages like these can be done, 0 when unknown. */
 const tooLarge = (pages: number, fit: number): string => (!pages
   ? 'Making the accessible PDF took too long, so it was given up. Try again when fewer people typeset, or make it of one part of the document at a time.'
   : !fit && pages <= LONG_PAPER
     ? `This document takes too much memory for an accessible PDF, although it has only ${pages} ${pages === 1 ? 'page' : 'pages'}. A very large page or drawing can be the reason. Take it out, or put it in as a picture.`
-  : `This document is too large for an accessible PDF: it has ${pages} pages, and about ${fit ? Math.floor(fit / 10) * 10 || fit : MOST_PAGES} like these can be done at once. Make one of each part, for example with \\includeonly.`);
+  : `This document is too large for an accessible PDF: it has ${grouped(pages)} pages, and about ${grouped(fit ? Math.floor(fit / 10) * 10 || fit : MOST_PAGES)} like these can be done at once. Make one of each part, for example with \\includeonly.`);
+
+/**
+ * What the compiler's container needs for a paper, in GB, as measured with full
+ * pages: the service, the writer and the comparison of the pages. 600 went in
+ * with 0.9 and 1000 with 1.3, 800 did not with 0.9 nor 1200 with 1.3.
+ */
+const memoryFor = (pages: number): string => (0.4 + (0.8 * pages) / 1000).toFixed(1);
+/** `pages`: 0 when they are not known. A short paper needs little: then it was the others. */
+const outOfMemory = (pages: number): string => `The server ran out of memory, so the accessible PDF was given up. ${pages > LONG_PAPER
+  ? `A paper of ${grouped(pages)} pages needs about ${memoryFor(pages)} GB. Try again when nobody else is typesetting, or make one part of the paper at a time with \\includeonly.`
+  : 'Try again when nobody else is typesetting.'}`;
 
 /** Why TeX made no whole PDF: how many errors, and the first with its place. */
 function noPdf(errors: Obj[]): string {
@@ -323,7 +335,7 @@ async function build(projectId: string, branch: string, jobId: string, author: g
     }
     // as many as the last typeset counted: said now, not after the minutes it takes to find out
     const long = outputOnDisk(projectId, branch, root)?.pages ?? 0;
-    progress(`Typesetting a copy and marking its parts${long > LONG_PAPER ? `. ${long} pages take several minutes, and about ${MOST_PAGES} full pages are the most this can do` : ''}`);
+    progress(`Typesetting a copy and marking its parts${long > LONG_PAPER ? `. ${grouped(long)} pages take several minutes, and about ${grouped(MOST_PAGES)} full pages are the most this can do` : ''}`);
     const answer = await ask(path.relative(config.dataDir, work), path.relative(config.dataDir, branchDir(projectId, branch)), root, meta.engine);
     const report = readReport(answer.report, files);
     if (answer.ok !== true) {
@@ -343,7 +355,7 @@ async function build(projectId: string, branch: string, jobId: string, author: g
       }
       if (answer.reason === 'busy') throw new AccessibleError('Another accessible PDF is being made on this server. Try again in a minute.', 503);
       if (answer.reason === 'disk') throw shortOfDisk();
-      if (answer.reason === 'memory') throw new AccessibleError('The server ran out of memory, so the accessible PDF was given up. Typesets come first. Try again when fewer people typeset.', 503);
+      if (answer.reason === 'memory') throw new AccessibleError(outOfMemory(count(answer.pages)), 503);
       if (answer.reason === 'stopped') throw new AccessibleError('It was stopped before the PDF was ready.', 422);
       if (answer.reason === 'direction') throw new AccessibleError('The document sets text from right to left, and with pdfLaTeX that would be read backwards. Choose LuaLaTeX or XeLaTeX under Compiler in the project settings.', 422);
       if (answer.reason === 'limit' && answer.nested === true) throw new AccessibleError('Boxes, tables or formulas stand in each other too deeply for an accessible PDF. Look for a command that puts itself into itself, and take some levels out.', 422);

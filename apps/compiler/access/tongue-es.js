@@ -1,5 +1,5 @@
 /** What is told of formulas and pictures in Spanish: tongue.js. The words are those MathCAT has where it says the same, and those of a lecture where it does not. */
-const FACES = { capital: 'mayúscula', bold: 'negrita', script: 'caligráfica', fraktur: 'gótica', blackboard: 'de doble trazo', variant: 'variante', 'sans-serif': 'sin remates', typewriter: 'de máquina', upright: 'recta', calligraphic: 'caligráfica', italic: 'cursiva', final: 'final' };
+const FACES = { mirrored: 'reflejada', capital: 'mayúscula', bold: 'negrita', script: 'caligráfica', handwritten: 'manuscrita', fraktur: 'gótica', blackboard: 'de doble trazo', variant: 'variante', 'sans-serif': 'sin remates', typewriter: 'de máquina', upright: 'recta', calligraphic: 'caligráfica', italic: 'cursiva', final: 'final' };
 const GREEK = { alpha: 'alfa', beta: 'beta', gamma: 'gamma', delta: 'delta', epsilon: 'épsilon', zeta: 'zeta', eta: 'eta', theta: 'theta', iota: 'iota', kappa: 'kappa', lambda: 'lambda', mu: 'mu', nu: 'nu', xi: 'xi', omicron: 'ómicron', pi: 'pi', rho: 'rho', sigma: 'sigma', tau: 'tau', upsilon: 'ípsilon', phi: 'phi', chi: 'chi', psi: 'psi', omega: 'omega' };
 /** The marks of a legend; whether they are feminine. */
 const SHAPES = { line: ['línea', true], square: ['cuadrado'], rectangle: ['rectángulo'], circle: ['círculo'], triangle: ['triángulo'], diamond: ['rombo'], 'check mark': ['marca de verificación', true], cross: ['cruz', true] };
@@ -28,12 +28,13 @@ module.exports = {
   drawn: { arrow: 'flecha', line: 'línea', from: 'de', and: 'y', dashed: 'discontinua', dotted: 'de puntos', hooked: 'con gancho', 'two-headed': 'de dos puntas', tailed: 'con cola', double: 'doble', 'two-way': 'en ambos sentidos', wavy: 'ondulada', 'maps-to': 'con barra' },
   tellsBoldDigits: true,
   /** What MathCAT has the name of another sign for, or none: tongue.js. */
-  misnamed: { letters: /[ℬℰℱℋℐℒℳℛℊℯℴℓ\u{1D49C}-\u{1D503}\u{1D6A8}-\u{1D6E1}\u{1D71C}-\u{1D755}ℍℙ\u{1D538}-\u{1D56B}\u{1D7D8}-\u{1D7E1}∇𝛁]/u, signs: /[∇⇔⟺↦⊤⨁⨂⪯⪰†‡★♯♭♮⌊⌋⌈⌉⟨⟩˙¨]/u, isOver: true, isLimit: true },
+  misnamed: { letters: /[ℬℰℱℋℐℒℳℛℊℯℴℓ\u{1D49C}-\u{1D503}\u{1D6A8}-\u{1D6E1}\u{1D71C}-\u{1D755}ℍℙ\u{1D538}-\u{1D56B}\u{1D7D8}-\u{1D7E1}∇𝛁]/u, signs: /[\\∇⇔⟺↦⊤⨁⨂⪯⪰†‡★♯♭♮⌊⌋⌈⌉⟨⟩˙¨]/u, isOver: true, isLimit: true },
   tends: 'tiende a',
   saysTimes: true,
   namesSlash: true,
   limits: { and: 'y', over: 'sobre', from: 'desde', to: 'hasta', as: 'cuando', goesTo: 'tiende a', above: 'encima de' },
   /** Behind how often a label stands there: (3 times). */
+  sign: 'signo',
   times: 'veces',
   alone: { equals: 'signo igual', 'composed with': 'composición' },
   root: (degree) => `raíz ${degree}-ésima de`,
@@ -82,6 +83,37 @@ is similar to|semejante a
 is similar or equal to|semejante o igual a
 is congruent to|congruente con
 is isomorphic to|isomorfo a
+is prime|es primo
+annuity symbol|símbolo de anualidad
+candrabindu|Candrabindu
+corner|esquina
+turned comma|coma invertida
+bridge|puente
+hook|gancho
+curved arrow|flecha curva
+double vertical bar double left turnstile|doble barra vertical doble torniquete izquierdo
+integral with square|integral con cuadrado
+open angle bracket with bar|abre paréntesis angular con barra
+close angle bracket with bar|cierra paréntesis angular con barra
+circle with horizontal bar|círculo con barra horizontal
+integral with double stroke|integral con doble trazo
+big double wedge|cuña doble grande
+big double vee|cuña doble invertida grande
+clockwise contour integral|integral de contorno en sentido horario
+anticlockwise contour integral|integral de contorno en sentido antihorario
+fat semicolon|punto y coma grueso
+barred left tack|tachuela izquierda con barra
+left multimap|multiaplicación hacia la izquierda
+left double arrow|flecha doble hacia la izquierda
+cent sign|signo de centavo
+dotless i|i sin punto
+dotless j|j sin punto
+stroke|trazo
+turned Y|Y invertida
+precedes or is similar to|precede o es semejante a
+succeeds or is similar to|sucede o es semejante a
+union with dot|unión con punto
+and is prime|y es primo
 is left adjoint to|adjunto a la izquierda de
 derives and is|demuestra y es
 derived from|demostrado por
@@ -263,13 +295,13 @@ the empty set|el conjunto vacío
 and|y lógico
 or|o lógico
 not|no
-double and|doble y
-double or|doble o
-double barred and|y con doble barra
-and with a dot|y con punto
-or with a dot|o con punto
-curly and|y curva
-curly or|o curva
+double wedge|cuña doble
+double vee|cuña doble invertida
+double barred wedge|cuña con doble barra
+wedge with a dot|cuña con punto
+vee with a dot|cuña invertida con punto
+curly wedge|cuña curva
+curly vee|cuña curva invertida
 nand|no y
 wedge|cuña
 vee|cuña invertida
@@ -303,6 +335,8 @@ maps onto|se aplica sobreyectivamente en
 embeds into|se incluye en
 restricted to|restringido a
 in equilibrium with|en equilibrio con
+yields|da
+does not yield|no da
 arrow|flecha
 right arrow|flecha hacia la derecha
 left arrow|flecha hacia la izquierda
@@ -415,6 +449,7 @@ multiple integral|integral múltiple
 surface integral|integral de superficie
 volume integral|integral de volumen
 mean integral|integral media
+slashed integral|integral con barra
 circulation integral|integral de circulación
 clockwise integral|integral en sentido horario
 anticlockwise integral|integral en sentido antihorario
@@ -588,6 +623,7 @@ with|con
 with dot above|con punto encima
 with arrow above|con flecha encima
 with left arrow above|con una flecha hacia la izquierda encima
+with right arrow above|con una flecha hacia la derecha encima
 with left right arrow above|con flecha hacia la izquierda y la derecha encima
 with diaeresis|con diéresis
 with acute accent|con acento agudo
@@ -609,6 +645,16 @@ limit|límite
 limit superior|límite superior
 limit inferior|límite inferior
 a table of|tabla de
+with a line after column|con una línea tras la columna
+with a line after row|con una línea tras la fila
+and after row|y tras la fila
+and column|y la columna
+and row|y la fila
+with a line between all columns|con una línea entre todas las columnas
+with a line between all rows|con una línea entre todas las filas
+and between all rows|y entre todas las filas
+between all columns|entre todas las columnas
+between all rows|entre todas las filas
 rows|filas
 row|fila
 columns|columnas
@@ -675,7 +721,7 @@ triple vertical bar|triple barra vertical
 white bar|barra blanca
 right turnstile|torniquete derecho
 left tack|tachuela izquierda
-barred turnstile|torniquete con barra
+turnstile with two vertical bars|torniquete con dos barras verticales
 Lie derivative|derivada de Lie
 pound sign|signo de libra
 double down tack|doble tachuela hacia abajo
@@ -762,6 +808,7 @@ alternating current|corriente alterna
 single bond|enlace simple
 double bond|enlace doble
 triple bond|enlace triple
+dotted bond|enlace de puntos
 end of proof|fin de la demostración
 tangential|tangencial
 sine|seno
@@ -855,9 +902,14 @@ an arrow|una flecha
 another arrow|otra flecha
 the arrow labelled|la flecha con la etiqueta
 the arrow from|la flecha de
+the first arrow from|la primera flecha de
+the second arrow from|la segunda flecha de
+the third arrow from|la tercera flecha de
+a point between|un punto entre
 arrow from|flecha de
 dashed arrow from|flecha discontinua de
 double arrow from|flecha doble de
+triple arrow from|flecha triple de
 hooked arrow from|flecha con gancho de
 arrow with a double head|flecha con punta doble
 arrow with a double head from|flecha con punta doble de
@@ -888,14 +940,19 @@ drawing with|dibujo con
 drawing without a description|dibujo sin descripción
 picture with the labels|imagen con las etiquetas
 picture with the label|imagen con la etiqueta
+picture with the words|imagen con las palabras
+picture with the word|imagen con la palabra
 picture with|imagen con
 the labels|las etiquetas
 the label|la etiqueta
+the words|las palabras
+the word|la palabra
 different labels|etiquetas distintas
 title:|título:
 legend:|leyenda:
 x axis:|eje x:
 y axis:|eje y:
+y axis on the right:|eje y a la derecha:
 z axis:|eje z:
 x axis|eje x
 y axis|eje y
@@ -955,7 +1012,81 @@ boxed text|texto enmarcado
 much-less-than sign|signo mucho menor
 much-greater-than sign|signo mucho mayor
 back to|volver a
+red|rojo
+all red|todo en rojo
+green|verde
+all green|todo en verde
+blue|azul
+all blue|todo en azul
+orange|naranja
+all orange|todo en naranja
+brown|marrón
+all brown|todo en marrón
+purple|morado
+all purple|todo en morado
+pink|rosa
+all pink|todo en rosa
+turquoise|turquesa
+all turquoise|todo en turquesa
+violet|violeta
+all violet|todo en violeta
+lavender|lavanda
+all lavender|todo en lavanda
+lilac|lila
+all lilac|todo en lila
+magenta|magenta
+all magenta|todo en magenta
+teal|verde azulado
+all teal|todo en verde azulado
+cyan|cian
+all cyan|todo en cian
+grey|gris
+all grey|todo en gris
+shaded|sombreado
+all shaded|todo sombreado
+olive|verde oliva
+all olive|todo en verde oliva
+yellow|amarillo
+all yellow|todo en amarillo
+light red|rojo claro
+all light red|todo en rojo claro
+light green|verde claro
+all light green|todo en verde claro
+light blue|azul claro
+all light blue|todo en azul claro
+light orange|naranja claro
+all light orange|todo en naranja claro
+light brown|marrón claro
+all light brown|todo en marrón claro
+light purple|morado claro
+all light purple|todo en morado claro
+light pink|rosa claro
+all light pink|todo en rosa claro
+light turquoise|turquesa claro
+all light turquoise|todo en turquesa claro
+light yellow|amarillo claro
+all light yellow|todo en amarillo claro
+dark red|rojo oscuro
+all dark red|todo en rojo oscuro
+dark green|verde oscuro
+all dark green|todo en verde oscuro
+dark blue|azul oscuro
+all dark blue|todo en azul oscuro
+dark orange|naranja oscuro
+all dark orange|todo en naranja oscuro
+dark brown|marrón oscuro
+all dark brown|todo en marrón oscuro
+dark purple|morado oscuro
+all dark purple|todo en morado oscuro
+dark pink|rosa oscuro
+all dark pink|todo en rosa oscuro
+dark turquoise|turquesa oscuro
+all dark turquoise|todo en turquesa oscuro
+dark yellow|amarillo oscuro
+all dark yellow|todo en amarillo oscuro
 all bold|todo en negrita
+struck out|tachado
+end struck out|fin de lo tachado
 the same author|mismo autor
 reference|referencia
 references|referencias
@@ -973,6 +1104,11 @@ below all:|debajo de todo:
 on the left:|a la izquierda:
 in the middle:|en el centro:
 on the right:|a la derecha:
+at the top left:|arriba a la izquierda:
+at the top right:|arriba a la derecha:
+at the bottom left:|abajo a la izquierda:
+at the bottom right:|abajo a la derecha:
+above:|arriba:
 below:|abajo:
 numbers in|números en
 other number|otro número
@@ -987,6 +1123,28 @@ lines|líneas
 other line|otra línea
 other lines|otras líneas
 other lines are not told|hay otras líneas que no se describen
+the lines and arrows are not told|las líneas y flechas no se describen
+other lines and arrows are not told|hay otras líneas y flechas que no se describen
+other signs are not told|hay otros signos que no se describen
+other parts are not told|hay otras partes que no se describen
+name not told|nombre no descrito
+the legend is not told|la leyenda no se describe
+there may be more words|puede haber más palabras
+up to|hasta
+loops from a label to itself|bucles de una etiqueta a sí misma
+loop from a label to itself|bucle de una etiqueta a sí misma
+the numbers are not told|los números no se describen
+other numbers are not told|hay otros números que no se describen
+other words are not told|hay otras palabras que no se describen
+the lines are not told|las líneas no se describen
+arrow is not told|flecha no se describe
+arrows are not told|flechas no se describen
+other arrow is not told|flecha más no se describe
+other arrows are not told|flechas más no se describen
+arrow and other lines are not told|flecha y otras líneas no se describen
+arrows and other lines are not told|flechas y otras líneas no se describen
+other arrow and other lines are not told|flecha más y otras líneas no se describen
+other arrows and other lines are not told|flechas más y otras líneas no se describen
 arrows|flechas
 other arrow|otra flecha
 other arrows|otras flechas
@@ -1011,9 +1169,14 @@ arrow to the left|flecha hacia la izquierda
 arrow upwards|flecha hacia arriba
 arrow downwards|flecha hacia abajo
 at its end|en su extremo
+accepting|aceptación
+accepting:|aceptación:
 node:|nodo:
 nodes:|nodos:
 vertical line|línea vertical
+inverted capital U|U mayúscula invertida
+inverted capital V|V mayúscula invertida
+inverted capital T|T mayúscula invertida
 horizontal line|línea horizontal
 `,
 };

@@ -1,0 +1,63 @@
+H1: 1 The mill
+P: A P − P bimodule Y and the Q − Q bimodules in Y; HomP−P(P → Y) and the L(P) − L(Q) domain wall. The functor ⟨⟨
+  Formula alt=capital P dash capital P
+  Formula alt=capital Y
+  Formula alt=capital Q dash capital Q
+  Formula alt=capital Y
+  Formula alt=Hom sub capital P dash capital P end sub open paren capital P to capital Y close paren
+  Formula alt=capital L open paren capital P close paren dash capital L open paren capital Q close paren
+  Formula alt=open angle bracket open angle bracket dash close angle bracket close angle bracket sub capital B
+  Formula alt=capital F open paren dash close paren
+  Formula alt=capital F open paren dash comma capital P close paren
+  Formula alt=1 sub Hom open paren dash to capital C close paren end sub
+  Formula alt=capital E sub 1 dash algebra
+  Formula alt=Ob open paren capital C close paren
+  Formula alt=capital O
+  Formula alt=b
+  Formula alt=the rule dash gives s equals s end rule
+  Formula alt=p dot dash
+  Formula alt=p
+  Formula alt=End sub capital P dash capital Q sub capital B end sub open paren capital Q sub capital B close paren
+  Formula alt=open brace nice capital E sub 1 dash algebras in capital C close brace is isomorphic to capital D
+  Formula alt=End sub capital P minus 1 end sub open paren capital Q close paren
+  Formula alt=capital P minus capital Q
+  Formula alt=capital P minus capital P equals 0
+  Formula alt=5 minus 3
+Table
+  TR
+    TH: Name
+    TH: First
+    TH: Second
+  TR
+    TH: σ
+      Formula alt=sigma
+    TD: −
+      Formula alt=dash
+    TD: 3 ⊕ 7
+      Formula alt=3 circled plus 7
+  TR
+    TH: τ
+      Formula alt=tau
+    TD: −
+      Formula alt=dash
+    TD: −
+      Formula alt=dash
+Table
+  TR
+    TH: Mill
+    TH: Left
+    TH: Right
+  TR
+    TH: a
+      Formula alt=a
+    TD: −
+      Formula alt=minus
+    TD: +
+      Formula alt=plus
+  TR
+    TH: b
+      Formula alt=b
+    TD: +
+      Formula alt=plus
+    TD: −
+      Formula alt=minus

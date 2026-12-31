@@ -19,14 +19,15 @@ Sect
   Caption: Figure 1: The barn
 P: Beside this paragraph stands a picture of the barn with its caption. The words go around it, line after line, 
 H2: 2 Lines that end early
-P: The wheel goes round,
-P: the water sings,
-P: the lark has found
-P: its pair of wings.
-P: The night is near,
-P: the miller sleeps,
-P: and what we hear
-P: the river keeps.
+BlockQuote
+  P: The wheel goes round,
+  P: the water sings,
+  P: the lark has found
+  P: its pair of wings.
+  P: The night is near,
+  P: the miller sleeps,
+  P: and what we hear
+  P: the river keeps.
 P: def listen(bird):
   Code: def listen(bird):
 P: if bird.loud:

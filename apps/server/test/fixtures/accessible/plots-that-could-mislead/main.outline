@@ -1,0 +1,70 @@
+P: Plots that are put in from files, each with something that is easily told wrongly.
+Sect
+  Figure alt=Figure 1: picture with (a): x axis: Day, numbers 0 to 15; y axis: Baked, numbers 0 to 6; legend: Rolls (blue line), Buns (orange dashed line); (b): x axis: Day, numbers 0 to 15; y axis: Sold, numbers 0 to 6; legend: Oats (blue line), Rye (green line); no description by the author yet
+  Caption: Figure 1: Each has a legend.
+Sect
+  Figure alt=Figure 2: picture with (a): x axis: Day, numbers 0 to 15; y axis: Baked, numbers 0 to 6; (b): x axis: Day, numbers 0 to 15; y axis: Sold, numbers 0 to 6; the legend is not told; other words are not told; no description by the author yet
+  Caption: Figure 2: A legend above both.
+Sect
+  Figure alt=Figure 3: picture with x axis: Time from 6.2, numbers 0 to 15; y axis: Weight, numbers 0 to 6; no description by the author yet
+  Caption: Figure 3: A point that is read as a colon.
+Sect
+  Figure alt=Figure 4: no description by the author yet
+  Caption: Figure 4: A sign that is read as another.
+Sect
+  Figure alt=Figure 5: picture with x axis: Day, numbers 0 to 15; y axis: Sold, numbers 0 to 6; the legend is not told; other words are not told; no description by the author yet
+  Caption: Figure 5: A name in two lines.
+Sect
+  Figure alt=Figure 6: picture with x axis: Day, numbers 0 to 15; y axis: Sold, numbers 0 to 6; legend: Rolls (blue line), Buns (orange line); other words are not told; no description by the author yet
+  Caption: Figure 6: A legend with a name.
+Sect
+  Figure alt=Figure 7: picture with the words Sieve the flour, Knead, Heat the oven, Bake; no description by the author yet
+  Caption: Figure 7: Boxes and arrows.
+Sect
+  Figure alt=Figure 8: picture with on the left: title: Rolls; x axis: numbers 0 to 15; y axis: Sold, numbers 0 to 6; in the middle: title: Buns; x axis: Day, numbers 0 to 15; y axis: Sold, numbers 0 to 6; on the right: title: Cakes; x axis: Day, numbers 0 to 15; y axis: numbers 0 to 6; no description by the author yet
+  Caption: Figure 8: Three with titles.
+Sect
+  Figure alt=Figure 9: picture with x axis: Day, numbers 0 to 15; y axis: Sold, numbers 0 to 6; no description by the author yet
+  Caption: Figure 9: Words that are covered.
+Sect
+  Figure alt=Figure 10: picture with x axis: Day, numbers 0 to 15; y axis: Half-baked loaves, numbers 0 to 6; no description by the author yet
+  Caption: Figure 10: A hyphen.
+Sect
+  Figure alt=Figure 11: picture with (a): x axis: Day, numbers 0 to 15; y axis: Baked, numbers 0 to 6; (b): x axis: Night, numbers 0 to 15; y axis: numbers 0 to 6; no description by the author yet
+  Caption: Figure 11: Two that stand close.
+Sect
+  Figure alt=Figure 12: no description by the author yet
+  Caption: Figure 12: A second axis without numbers.
+Sect
+  Figure alt=Figure 13: no description by the author yet
+  Caption: Figure 13: A plot beside a drawing.
+Sect
+  Figure alt=Figure 14: picture with (a): x axis: Day, numbers 0 to 15; y axis: Baked, numbers 0 to 6; (b): x axis: Day, numbers 0 to 15; y axis: Sold, numbers 0 to 6; no description by the author yet
+  Caption: Figure 14: Letters below.
+Sect
+  Figure alt=Figure 15: picture with legend: Rolls (blue line), Buns (orange line), Cakes (green line); no description by the author yet
+  Caption: Figure 15: A legend alone.
+Sect
+  Figure alt=Figure 16: picture with at the top left: title: Rolls; x axis: Day, numbers 0 to 15; y axis: Sold, numbers 0 to 6; at the top right: title: Buns; x axis: Day, numbers 0 to 15; y axis: Sold, numbers 0 to 6; at the bottom left: title: Cakes; x axis: Day, numbers 0 to 15; y axis: Sold, numbers 0 to 6; at the bottom right: title: Pies; x axis: Day, numbers 0 to 15; y axis: Sold, numbers 0 to 6; no description by the author yet
+  Caption: Figure 16: Four in two rows.
+Sect
+  Figure alt=Figure 17: picture with above: x axis: Day, numbers 0 to 15; y axis: Dough, numbers 0 to 6; below: x axis: Day, numbers 0 to 15; y axis: Loaves, numbers 0 to 6; no description by the author yet
+  Caption: Figure 17: Two below each other.
+Sect
+  Figure alt=Figure 18: no description by the author yet
+  Caption: Figure 18: Three in no even rows.
+Sect
+  Figure alt=Figure 19: picture with x axis: Day, numbers 0 to 15; y axis: Sold, numbers 0 to 6; legend: Wet hay (orange square), Dry hay (blue square); no description by the author yet
+  Caption: Figure 19: A legend in one line above.
+Sect
+  Figure alt=Figure 20: picture with x axis: Sacks; y axis: Sold, numbers 0 to 6; other words are not told; no description by the author yet
+  Caption: Figure 20: A last mark with a word.
+Sect
+  Figure alt=Figure 21: no description by the author yet
+  Caption: Figure 21: A ground that comes after its word.
+Sect
+  Figure alt=Figure 22: no description by the author yet
+  Caption: Figure 22: A name that is a bitmap.
+Sect
+  Figure alt=Figure 23: picture with the words Before, After; there may be more words; no description by the author yet
+  Caption: Figure 23: Two photographs.

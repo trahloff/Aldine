@@ -2,6 +2,8 @@
 const { BOLD_ELL, GREEK_ORDER, OLDER, plainLetter } = require('./mathchars.js');
 const { unitOverPoint, holdsSubstance } = require('./meaning.js');
 const { WIDEST, barsBefore, kept } = require('./brackets.js');
+const { partsOf } = require('./nodes.js');
+const { nameOfSign } = require('./signnames.js');
 
 const SIGNS = {
   '⏦': 'alternating current',
@@ -24,30 +26,30 @@ const SIGNS = {
   '⊲': 'left triangle', '⊳': 'right triangle', '⊴': 'left triangle or equal', '⊵': 'right triangle or equal', '▹': 'right triangle', '◃': 'left triangle', '⊑': 'square subset or equal', '⊒': 'square superset or equal', '✓': 'check mark', '✗': 'cross',
   '▷': 'right triangle', '◁': 'left triangle', '▶': 'black right triangle', '◀': 'black left triangle', '▽': 'down triangle', '▿': 'down triangle', '▾': 'black down triangle', '▵': 'triangle', '▴': 'black triangle',
   '∴': 'therefore', '∵': 'because', '⩴': 'is defined as', '␣': 'visible space', '≔': 'is defined as', '≕': 'defines', '≜': 'is defined as', '≍': 'is of the same order as', '≼': 'curly less than or equal to', '≽': 'curly greater than or equal to',
-  '≾': 'precedes or is about', '≿': 'succeeds or is about', '≦': 'is less than or equal to', '≧': 'is greater than or equal to', '⋘': 'is very much less than', '⋙': 'is very much greater than',
+  '≾': 'precedes or is similar to', '≿': 'succeeds or is similar to', '≦': 'is less than or equal to', '≧': 'is greater than or equal to', '⋘': 'is very much less than', '⋙': 'is very much greater than',
   '∄': 'there is no',   '⊊': 'is a proper subset of', '⊋': 'is a proper superset of', '⊖': 'circled minus', '⊘': 'circled slash', '⊛': 'circled star', '⊚': 'circled ring', '⊓': 'square intersection', '⊔': 'square union',
   '⊎': 'disjoint union', '⨆': 'square union', '⨅': 'square intersection', '⨄': 'disjoint union', '⨀': 'circled dot', '⊞': 'boxed plus', '⊟': 'boxed minus', '⊠': 'boxed times', '⊡': 'boxed dot',
-  '⋉': 'left semidirect product', '⋊': 'right semidirect product', '⊣': 'left tack', '⊩': 'forces', '⫣': 'left double tack', '⇀': 'right harpoon', '↼': 'left harpoon', '⇁': 'right harpoon down',
+  '⋉': 'left semidirect product', '⋊': 'right semidirect product', '⊣': 'left tack', '⊩': 'forces', '⫣': 'barred left tack', '⇀': 'right harpoon', '↼': 'left harpoon', '⇁': 'right harpoon down',
   '↽': 'left harpoon down', '⇌': 'right and left harpoons', '⇋': 'left and right harpoons', '⇉': 'two right arrows', '⇇': 'two left arrows', '⇆': 'left and right arrows', '⇄': 'right and left arrows',
   '⇑': 'double up arrow', '⇓': 'double down arrow', '↕': 'up down arrow', '⇕': 'double up down arrow', '↖': 'up left arrow', '↙': 'down left arrow', '♯': 'sharp', '♭': 'flat', '♮': 'natural',
   '∬': 'double integral', '∭': 'triple integral', '⨌': 'quadruple integral', '∯': 'surface integral', '∰': 'volume integral', '⟦': 'open double bracket', '⟧': 'close double bracket', '⦇': 'open double paren', '⦈': 'close double paren',
   '∦': 'is not parallel to',
-  '∁': 'complement', '⩕': 'double and', '⩔': 'double or', '⩀': 'intersection with dot', '⨙': 'integral with intersection', '⨚': 'integral with union', '⌣': 'smile', '⌢': 'frown', '∳': 'contour integral', '∲': 'contour integral', '⨏': 'mean integral', '⨐': 'circulation integral', '⨖': 'integral', '⟮': 'open paren', '⟯': 'close paren',
-  '↤': 'maps from', '⟻': 'maps from', '⤇': 'maps to', '⤆': 'maps from', '⟾': 'maps to', '⟽': 'is implied by', '↩': 'left arrow with hook', '↫': 'left arrow with loop', '↬': 'right arrow with loop', '↭': 'left right wave arrow', '⇜': 'wavy left arrow', '↶': 'arrow turning left', '↷': 'arrow turning right',
-  '↰': 'up arrow with tip left', '↱': 'up arrow with tip right', '⇅': 'up and down arrows', '⇵': 'down and up arrows', '⇈': 'two up arrows', '⇊': 'two down arrows', '⇗': 'double up right arrow', '⇘': 'double down right arrow', '⇖': 'double up left arrow', '⇙': 'double down left arrow', '⟜': 'multimap',
-  '↿': 'up harpoon', '↾': 'restricted to', '⇃': 'down harpoon left', '⇂': 'down harpoon', '⥍': 'up and down harpoon', '⥌': 'up and down harpoon', '⨉': 'times', '⨇': 'and', '⨈': 'or', '⨃': 'disjoint union', '∱': 'clockwise integral', '⨑': 'anticlockwise integral', '⨍': 'mean integral', '⨎': 'mean integral', '⨋': 'sum integral', '∫⋯∫': 'multiple integral',
-  '∕': 'over', '⧸': 'slash', '⟋': 'slash', '⟍': 'backslash', '⋄': 'diamond', '◆': 'black diamond', '♢': 'diamond', '∸': 'monus', '∔': 'dot plus', '⨰': 'times with a dot', '⋇': 'division times', '⋏': 'curly and', '⋎': 'curly or', '⊼': 'nand', '⊻': 'exclusive or', '⨝': 'join', '≀': 'wreath product', '⋋': 'left semidirect product', '⋌': 'right semidirect product',
+  '∁': 'complement', '⩕': 'double wedge', '⩔': 'double vee', '⩀': 'intersection with dot', '⨙': 'integral with intersection', '⨚': 'integral with union', '⌣': 'smile', '⌢': 'frown', '∳': 'anticlockwise contour integral', '∲': 'clockwise contour integral', '⨏': 'mean integral', '⨐': 'circulation integral', '⨖': 'integral with square', '⟮': 'open paren', '⟯': 'close paren',
+  '↤': 'maps from', '⟻': 'maps from', '⤇': 'maps to', '⤆': 'maps from', '⟾': 'maps to', '⟽': 'maps from', '↩': 'left arrow with hook', '↫': 'left arrow with loop', '↬': 'right arrow with loop', '↭': 'left right wave arrow', '⇜': 'wavy left arrow', '↶': 'arrow turning left', '↷': 'arrow turning right',
+  '↰': 'up arrow with tip left', '↱': 'up arrow with tip right', '⇅': 'up and down arrows', '⇵': 'down and up arrows', '⇈': 'two up arrows', '⇊': 'two down arrows', '⇗': 'double up right arrow', '⇘': 'double down right arrow', '⇖': 'double up left arrow', '⇙': 'double down left arrow', '⟜': 'left multimap',
+  '↿': 'up harpoon', '↾': 'restricted to', '⇃': 'down harpoon left', '⇂': 'down harpoon', '⥍': 'up and down harpoon', '⥌': 'up and down harpoon', '⨉': 'times', '⨇': 'big double wedge', '⨈': 'big double vee', '⨃': 'disjoint union', '∱': 'clockwise integral', '⨑': 'anticlockwise integral', '⨍': 'mean integral', '⨎': 'integral with double stroke', '⨋': 'sum integral', '∫⋯∫': 'multiple integral',
+  '∕': 'over', '⧸': 'slash', '⟋': 'slash', '⟍': 'backslash', '⋄': 'diamond', '◆': 'black diamond', '♢': 'diamond', '∸': 'monus', '∔': 'dot plus', '⨰': 'times with a dot', '⋇': 'division times', '⋏': 'curly wedge', '⋎': 'curly vee', '⊼': 'nand', '⊻': 'exclusive or', '⨝': 'join', '≀': 'wreath product', '⋋': 'left semidirect product', '⋌': 'right semidirect product',
   '⋒': 'double intersection', '⋓': 'double union', '⊝': 'circled dash', '◯': 'circle', '⌀': 'diameter', '∡': 'measured angle', '∢': 'spherical angle', '℘': 'Weierstrass p', '⅁': 'turned G', '⋔': 'is transverse to', '≬': 'between', '◫': 'box divided in two', '⧆': 'boxed star', '⧅': 'boxed backslash', '⧄': 'boxed slash',
-  '≗': 'equals, with a ring above,', '≖': 'equals, with a ring in it,', '≑': 'is geometrically equal to', '≒': 'is approximately equal to or the image of', '≓': 'is the image of or approximately equal to', '⊫': 'double vertical bar double right turnstile', '⊪': 'triple vertical bar right turnstile', '⫤': 'left double tack', '⫥': 'is independent of',
+  '≗': 'equals, with a ring above,', '≖': 'equals, with a ring in it,', '≑': 'is geometrically equal to', '≒': 'is approximately equal to or the image of', '≓': 'is the image of or approximately equal to', '⊫': 'double vertical bar double right turnstile', '⊪': 'triple vertical bar right turnstile', '⫤': 'left double tack', '⫥': 'double vertical bar double left turnstile',
   '≶': 'is less than or greater than', '≷': 'is greater than or less than', '⋚': 'is less than equal to or greater than', '⋛': 'is greater than equal to or less than', '⪋': 'less than above double line equal above greater than', '⪌': 'greater than above double line equal above less than', '⋖': 'is less than with dot', '⋗': 'is greater than with dot',
   '⪅': 'is less than or about', '⪆': 'is greater than or about', '⪇': 'is less than, not equal to', '⪈': 'is greater than, not equal to', '≨': 'is less than but not equal to', '≩': 'is greater than but not equal to', '⋦': 'is less than but not equivalent to', '⋧': 'is greater than but not equivalent to', '⪉': 'is less than and not approximate', '⪊': 'is greater than and not approximate', '⪕': 'slanted equal to or less than', '⪖': 'slanted equal to or greater than',
   '⫋': 'is a proper subset of', '⫌': 'is a proper superset of', '⫅': 'is a subset of or equal to', '⫆': 'is a superset of or equal to', '⋐': 'double subset', '⋑': 'double superset', '⋤': 'square subset, not equal', '⋥': 'square superset, not equal',
   '⋞': 'equals or precedes', '⋟': 'equals or succeeds', '⪱': 'precedes, not equal to,', '⪲': 'succeeds, not equal to,', '⪳': 'precedes or equals', '⪴': 'succeeds or equals', '⋨': 'precedes but is not equivalent to', '⋩': 'succeeds but is not equivalent to', '⪷': 'precedes or is about', '⪸': 'succeeds or is about', '⪹': 'precedes above not almost equal to', '⪺': 'succeeds above not almost equal to',
-  '⦀': 'triple vertical bar', '⌜': 'upper left corner', '⌝': 'upper right corner', '⌞': 'lower left corner', '⌟': 'lower right corner', '⟅': 'open bag', '⟆': 'close bag', '⦉': 'open angle bracket', '⦊': 'close angle bracket', '☆': 'star', '✶': 'star', '✱': 'star', '■': 'black square', '●': 'black circle', '▲': 'black triangle', '▼': 'black down triangle', '⬬': 'black ellipse', '⬭': 'ellipse', '✔': 'check mark', '✘': 'cross', '✕': 'cross', '✠': 'Maltese cross', '☡': 'dangerous bend',
+  '⦀': 'triple vertical bar', '⌜': 'upper left corner', '⌝': 'upper right corner', '⌞': 'lower left corner', '⌟': 'lower right corner', '⟅': 'open bag', '⟆': 'close bag', '⦉': 'open angle bracket with bar', '⦊': 'close angle bracket with bar', '☆': 'star', '✶': 'star', '✱': 'star', '■': 'black square', '●': 'black circle', '▲': 'black triangle', '▼': 'black down triangle', '⬬': 'black ellipse', '⬭': 'ellipse', '✔': 'check mark', '✘': 'cross', '✕': 'cross', '✠': 'Maltese cross', '☡': 'dangerous bend',
   '♣': 'clubs', '♡': 'hearts', '♠': 'spades', '☾': 'moon', '☽': 'moon', '¶': 'paragraph sign', '€': 'euro', '£': 'pound sign',
-  '⊸': 'linear implication', '⅋': 'par', '◇': 'diamond', '♦': 'black diamond', '◊': 'lozenge', '⧫': 'black lozenge', '▯': 'rectangle', '⊬': 'does not prove', '⊭': 'does not model', '⩞': 'double barred and', '⊺': 'intercal', '⬝': 'dot', '⨾': 'semicolon', '⑊': 'double backslash',
+  '⊸': 'linear implication', '⅋': 'par', '◇': 'diamond', '♦': 'black diamond', '◊': 'lozenge', '⧫': 'black lozenge', '▯': 'rectangle', '⊬': 'does not prove', '⊭': 'does not model', '⩞': 'double barred wedge', '⊺': 'intercal', '⬝': 'dot', '⨾': 'fat semicolon', '⑊': 'double backslash',
   '⫽': 'double slash', '⫴': 'interleaved with', '⫼': 'interleaving', '⫾': 'white bar', '↣': 'right arrow with tail', '⇾': 'open right arrow', '⇽': 'open left arrow', '⇿': 'open left right arrow', '⇢': 'dashed right arrow', '⇠': 'dashed left arrow', '⤏': 'dashed right arrow', '⤎': 'dashed left arrow', '↻': 'clockwise circle arrow', '↺': 'anticlockwise circle arrow',
-  '⟲': 'anticlockwise circle arrow', '⟳': 'clockwise circle arrow', '⇛': 'triple right arrow', '⇚': 'triple left arrow', '↯': 'lightning bolt', '○': 'circle', 'Ⓢ': 'circled capital S', '⌽': 'circled bar', '⦶': 'circled bar', '⦵': 'circled minus', '⦸': 'circled backslash', '⧀': 'circled less than', '⧁': 'circled greater than', '⧈': 'boxed square',
+  '⟲': 'anticlockwise circle arrow', '⟳': 'clockwise circle arrow', '⇛': 'triple right arrow', '⇚': 'triple left arrow', '↯': 'lightning bolt', '○': 'circle', 'Ⓢ': 'circled capital S', '⌽': 'circled bar', '⦶': 'circled bar', '⦵': 'circle with horizontal bar', '⦸': 'circled backslash', '⧀': 'circled less than', '⧁': 'circled greater than', '⧈': 'boxed square',
   '⧇': 'boxed circle', '⧹': 'backslash', '℧': 'mho', '¥': 'yen', 'Ⅎ': 'turned F', 'ð': 'eth', 'ϝ': 'digamma', '𝟋': 'digamma', '϶': 'such that', '≏': 'equals, with a bump,', '≎': 'equals, with two bumps,', '≊': 'is approximately or equal to', 'ℵ': 'aleph', 'ℶ': 'beth',
   '⎰': 'open moustache', '⎱': 'close moustache', '⟪': 'open double angle bracket', '⟫': 'close double angle bracket', '⦅': 'open double paren', '⦆': 'close double paren', '⦃': 'open double brace', '⦄': 'close double brace',
   '❲': 'open tortoise shell bracket', '❳': 'close tortoise shell bracket', '⪵': 'precedes, not equal to,', '⪶': 'succeeds, not equal to,', '≆': 'is congruent, not equal to,', '∽': 'reversed similar to', '≂': 'minus over tilde',
@@ -57,12 +59,13 @@ const SIGNS = {
   '⤤': 'up right arrow with hook', '⤣': 'up left arrow with hook', '⤥': 'down right arrow with hook', '⤦': 'down left arrow with hook', '↲': 'down arrow turning left', '↳': 'down arrow turning right', '⥊': 'left up right down harpoon',
   '⥋': 'left down right up harpoon', '⥮': 'up and down harpoons', '⥯': 'down and up harpoons', '⥢': 'two left harpoons', '⥤': 'two right harpoons', '⥣': 'two up harpoons', '⥥': 'two down harpoons', '⊦': 'asserts',
   '⫪': 'double down tack', '⧟': 'double multimap', '⥽': 'strictly implies', '⥼': 'is strictly implied by', '⊶': 'original of', '⊷': 'image of', '⧢': 'shuffle product', '⊹': 'Hermitian conjugate', '⌐': 'reversed not',
-  '⨼': 'interior product', '⨽': 'right interior product', '‵': 'reversed prime', '⟑': 'and with a dot', '⟇': 'or with a dot', '⩓': 'double and', '⩖': 'double or',
+  '⨼': 'interior product', '⨽': 'right interior product', '‵': 'reversed prime', '⟑': 'wedge with a dot', '⟇': 'vee with a dot', '⩓': 'double wedge', '⩖': 'double vee',
   '⊍': 'disjoint union', '⩎': 'double square intersection', '⩏': 'double square union', '⨊': 'sum modulo two', '⨸': 'circled division', '⟐': 'diamond with a dot', '⨪': 'minus with a dot below',
   '⁐': 'close up', '⨘': 'integral with a times sign', '⨛': 'upper integral', '⨜': 'lower integral', '⩿': 'is less than or equal to, with a dot,',
-  '⪀': 'is greater than or equal to, with a dot,', '∊': 'in', '∍': 'contains', '♥': 'black hearts', '♧': 'white clubs', '♤': 'white spades', '✡': 'star of David', '∟': 'right angle', '▸': 'right triangle', '◂': 'left triangle',
+  '⪀': 'is greater than or equal to, with a dot,', '∊': 'in', '∍': 'contains', '♥': 'black hearts', '♧': 'white clubs', '♤': 'white spades', '✡': 'star of David', '∟': 'right angle', '▸': 'black right triangle', '◂': 'black left triangle',
   '▪': 'black square', '▫': 'square', '⬤': 'black circle', '⚬': 'circle', '☉': 'sun', '☿': 'Mercury', '♀': 'Venus', '♁': 'Earth', '♂': 'Mars', '♃': 'Jupiter', '♄': 'Saturn', '♅': 'Uranus', '♆': 'Neptune', '♇': 'Pluto', 'ƛ': 'lambda bar',
   'ℷ': 'gimel', 'ℸ': 'daleth', 'ב': 'beth', 'ג': 'gimel', 'ד': 'daleth',
+  '⧵': 'set minus', '⨯': 'cross', 'ħ': 'h bar', '?': 'question mark', 'ı': 'dotless i', 'ȷ': 'dotless j', '⅄': 'turned Y', '¢': 'cent sign', 'Ⓡ': 'circled capital R',
 };
 const GREEK = {
   α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', ϵ: 'epsilon', ε: 'epsilon', ζ: 'zeta', η: 'eta', θ: 'theta', ϑ: 'theta', ι: 'iota', κ: 'kappa', λ: 'lambda', μ: 'mu', µ: 'mu', ν: 'nu', ξ: 'xi', π: 'pi', ϖ: 'pi',
@@ -70,10 +73,11 @@ const GREEK = {
 };
 /** The name of an operator less the accents Spanish gives it: lím, máx; with `only` no other word. */
 const withoutAccents = (word, only) => (!only || only.test(word) ? word.normalize('NFD').replace(/\p{M}/gu, '') : word);
-const OPERATORS = { sin: 'sine', sen: 'sine', tg: 'tangent', ctg: 'cotangent', cotg: 'cotangent', cos: 'cosine', tan: 'tangent', lim: 'limit', ln: 'natural log', det: 'determinant' };
+const OPERATORS = { injlim: 'direct limit', projlim: 'inverse limit', sin: 'sine', sen: 'sine', tg: 'tangent', ctg: 'cotangent', cotg: 'cotangent', cos: 'cosine', tan: 'tangent', lim: 'limit', ln: 'natural log', det: 'determinant' };
 const ACCENTS = {
   '^': 'hat', '\u030c': 'check', '\u0306': 'breve', '\u20d7': 'vector', 'ˆ': 'hat', '\u0302': 'hat', '~': 'tilde', '˜': 'tilde', '\u0303': 'tilde', '¯': 'bar', '\u0304': 'bar', '\u0301': 'acute', '\u0300': 'grave', '\u0308': 'double dot', _: 'underlined', '˙': 'dot', '\u0307': 'dot', '¨': 'double dot',
-  '⃗': 'vector', '→': 'vector', '⟶': 'vector', '←': 'left arrow', '↔': 'left right arrow', '⟷': 'left right arrow', '˘': 'breve', ˇ: 'check', '˚': 'ring', '´': 'acute', '`': 'grave', '⃛': 'triple dot', '⃜': 'four dots', '⌢': 'arc', '⇀': 'right harpoon', '↼': 'left harpoon',
+  '⃗': 'vector', '→': 'vector', '⟶': 'vector', '←': 'left arrow', '↔': 'left right arrow', '⟷': 'left right arrow', '˘': 'breve', ˇ: 'check', '˚': 'ring', '´': 'acute', '`': 'grave', '⃛': 'triple dot', '⃜': 'four dots', '⌢': 'arc', '⇀': 'right harpoon', '↼': 'left harpoon', '△': 'triangle',
+  '\u20d5': 'curved arrow', '\u20e7': 'annuity symbol', '\u20f0': 'asterisk', '\u0310': 'candrabindu', '\u031a': 'corner', '\u0315': 'comma', '\u0312': 'turned comma', '\u0309': 'hook', '\u20e9': 'bridge', '\u20d0': 'left harpoon', '\u20d1': 'right harpoon', '\u0335': 'stroke', '\u0338': 'slash', triangle: 'triangle',
 };
 
 /** A word whose letters are all of one alphabet of Unicode's math letters: bold Signature. '' for others. */
@@ -83,8 +87,8 @@ function wordInFace(text) {
   return [...text].length > 1 && faceWord(first) && /^[A-Za-z]+$/.test(plain) && new Set([...text].map(faceWord)).size === 1 ? `${faceWord(first)}${plain}` : '';
 }
 
-/** Δ with a doubled stroke, which has no character of its own, is another letter than Δ. */
-const isDoubleStruck = (x) => x.type === 'mi' && x.face === 'bb' && /^\p{Script=Greek}$/u.test(x.text);
+/** Δ with a doubled stroke, which has no character of its own, is another letter than Δ. The fonts of 𝕜 have a plain ϝ and ϰ. */
+const isDoubleStruck = (x) => x.type === 'mi' && x.face === 'bb' && /^(?![ϝϰ])\p{Script=Greek}$/u.test(x.text);
 
 /** ℋℴm: a word begun with letters of the script alphabet, the sheaf of Homs. '' for others. */
 const sheafName = (text) => { const plain = text.normalize('NFKC'); return plain !== text && /^[A-Z][a-z]{2,}$/.test(plain) && faceWord([...text][0]) === 'script ' && !wordInFace(text) ? `script ${plain}` : ''; };
@@ -134,25 +138,31 @@ const faceSaid = (c) => (isAlwaysBold(c) ? '' : faceWord(c));
 
 const isEmptyPart = (x) => !x || x.type === 'mspace' || (x.type === 'mtext' && !x.text.trim()) || (x.type === 'mrow' && x.kids.every(isEmptyPart));
 const proves = (x) => !!x && ((x.type === 'mo' && /^[⊢⊨⊩]$/.test(x.text)) || [...(x.kids || []), x.base].some(proves));
+/** What follows may say that two things are alike, s ∼ t; 10 ∼ 20 is a range and ∼ 5 a guess. */
+const ALIKE = /^[∼≈≃≅≍≐≗≜]$/;
 /** Whether a line has a statement above or below it, Γ ⊢ A, a = b or A → B, or nothing above it: a rule, by which one follows from the other. No number holds a relation, but in brackets. */
 function isRule(x) {
-  const states = (part) => {
+  const states = (part, signs = /^[⊢⊨⊩⇒⟹→⟶⊸=≡∈≤≥⇓⊑]$/) => {
     while (part?.type === 'mrow' && !part.named && part.kids.length === 1) [part] = part.kids;
     // one premise above the other
-    if (part?.type === 'mtable') return part.rows.flat().some(states);
+    if (part?.type === 'mtable') return part.rows.flat().some((y) => states(y, signs));
     let depth = 0;
-    return (part?.type === 'mrow' ? part.kids : [part]).some((k) => {
-      if (k?.type === 'mrow' && !k.named && k !== part) return !depth && states(k);
+    return (part?.type === 'mrow' ? part.kids : [part]).some((k, i, kids) => {
+      if (k?.type === 'mrow' && !k.named && k !== part) return !depth && states(k, signs);
       const sign = k?.type === 'mo' ? k.text : /^m(?:sub|sup|subsup|over|under)$/.test(k?.type) && k.base?.type === 'mo' ? k.base.text : '';
       if (/^[([{⟨⌊⌈⟦]$/.test(sign)) depth++; else if (/^[)\]}⟩⌋⌉⟧]$/.test(sign)) depth--;
-      return !depth && /^[⊢⊨⊩⇒⟹→⟶⊸=≡∈≤≥⇓⊑]$/.test(sign) && k !== part;
+      return !depth && signs.test(sign) && k !== part && !(ALIKE.test(sign) && (!i || [kids[i - 1], kids[i + 1]].some((y) => !y || y.type === 'mn')));
     });
   };
   // two premises beside each other are no number
   const isParted = (part) => part?.type === 'mrow' && !part.named && part.kids.some((k, i) => k.type === 'mspace' && i && wordsOrNone(part.kids[i - 1]) && part.kids.slice(i + 1).some((y) => wordsOrNone(y)));
   // π = Γ ⊢ A over Γ ⊢ B names a derivation; of other relations a fraction in the midst of a formula is none
-  if (x.isPart && !x.isInference && ![x.top, x.bottom].every(proves)) return false;
-  return !!x.bar && (!!x.isInference || isParted(x.top) || (isEmptyPart(x.top) && !isEmptyPart(x.bottom)) || states(x.top) || states(x.bottom));
+  // but u ∼ v below s ∼ t or below a dash is no number anywhere, nor is Γ, A → Δ; ker(δ: A → B) over im(δ: C → A) is a quotient
+  const listsPremises = (part) => { let depth = 0; return part?.type === 'mrow' && part.kids.some((k) => { const sign = k.type === 'mo' ? k.text : ''; if (/^[([{⟨]$/.test(sign)) depth++; else if (/^[)\]}⟩]$/.test(sign)) depth--; return !depth && sign === ','; }); };
+  const isStated = (part) => states(part) || states(part, ALIKE);
+  const isLoneDash = (part) => (part?.type === 'mrow' && part.kids.length === 1 ? isLoneDash(part.kids[0]) : part?.type === 'mo' && /^[−-]$/.test(part.text));
+  if (x.isPart && !x.isInference && ![x.top, x.bottom].every(proves) && !((isStated(x.top) || isLoneDash(x.top)) && (states(x.bottom, ALIKE) || (isStated(x.bottom) && [x.top, x.bottom].some(listsPremises))))) return false;
+  return !!x.bar && (!!x.isInference || isParted(x.top) || (isEmptyPart(x.top) && !isEmptyPart(x.bottom)) || states(x.top) || states(x.bottom) || states(x.bottom, ALIKE));
 }
 
 /** "is not better than", "does not dominate", "not tilde". */
@@ -163,13 +173,15 @@ function negated(word) {
 }
 function sign(c) {
   if (SIGNS[c]) return SIGNS[c];
+  // ‶ and ⩵, which are two of one sign to Unicode
+  if (c.normalize('NFKC').length > 1 && nameOfSign(c)) return nameOfSign(c);
   if (isVariant(c) && plainFace(c)) return `${plainFace(c)} ${sign(c.normalize('NFKC'))}`;
   if (isVariant(c)) return `${faceSaid(c)}variant ${GREEK[c] || GREEK[c.normalize('NFKC')]}`;
   const parts = c.normalize('NFD');
   if (parts.length > 1 && parts.endsWith('\u0338')) {
     const struck = parts.slice(0, -1);
     if (/^[\p{L}∂∇]$/u.test(struck.normalize('NFC'))) return `${sign(struck.normalize('NFC'))} slash`;
-    const word = SIGNS[struck] || struck;
+    const word = SIGNS[struck] || nameOfSign(struck) || struck;
     return negated(word);
   }
   if (parts.length === 2 && ACCENTS[parts[1]] && /^\p{L}/u.test(parts)) return `${sign(parts[0])} ${ACCENTS[parts[1]]}`;
@@ -178,11 +190,14 @@ function sign(c) {
   const small = letter.toLowerCase();
   if (small !== letter && GREEK[small]) return `${letter === c ? '' : faceSaid(c)}capital ${GREEK[small]}`;
   const face = letter !== c && /^[A-Za-z0-9∇∂ℓ]$/.test(letter) ? faceSaid(c) : '';
-  return face + (/^[A-Z]$/.test(letter) ? `capital ${letter}` : SIGNS[letter] || letter);
+  return face + (/^[A-Z]$/.test(letter) ? `capital ${letter}` : SIGNS[letter] || nameOfSign(letter) || letter);
 }
 
-/** Characters one by one, each with its stroke or accent. */
-const signs = (text) => (text === '∫⋯∫' ? [text] : text.match(/.\p{M}*/gsu) || []).map(sign).join(' ');
+/** What the second half of a sign is called that is made of two, □→ and :∼: it maps and compares nothing by itself. */
+const FIRST = { '⇐': 'left double arrow' };
+const BEHIND = { '→': 'right arrow', '⇒': 'right double arrow', '⇐': 'left double arrow', '∼': 'tilde', '≈': 'approximately' };
+/** Characters one by one, each with its stroke or accent; the name of a sign without a character as it is. */
+const signs = (text) => (/^(?:[A-Za-z]{2,}|a)(?:[ ,-]+[A-Za-z]+)*,?$/.test(text) && text.length > 3 ? text : (text === '∫⋯∫' ? [text] : text.match(/.\p{M}*/gsu) || []).map((c, i) => (i ? BEHIND[c] : text.length > 1 && FIRST[c]) || sign(c)).join(' '));
 
 const isSimple = (x) => !x || ['mi', 'mn', 'mo'].includes(x.type) || (x.type === 'mrow' && x.kids.length < 2 && x.kids.every(isSimple));
 const bars = kept(barsBefore);
@@ -198,7 +213,7 @@ const isFactor = (list, i) => {
   if (x?.text === '/' && list[i - 1]?.type !== 'mfrac') return true;
   if (x?.type !== 'mo' || /^[\p{L}\p{N}]$/u.test(x.text)) return !!x && !['mtext', 'mspace'].includes(x.type);
   // a bar opens when those before it are in pairs
-  if (/^[|∣‖∥]$/.test(x.text)) return bars(list)[i] % 2 === 0;
+  if (/^[|∣‖∥⦀]$/.test(x.text)) return bars(list)[i] % 2 === 0;
   return /^[#([{⟨⌊⌈⟦⟪⦃⦇⌜∂∇∫∬∭∮∑∏√]$/.test(x.text);
 };
 /** The same of a sum: "1 over 3 plus x" is also said of 1/(3 + x). */
@@ -276,7 +291,10 @@ function converges(...sides) {
   const flat = (x) => (x ? (x.text || '') + ['base', 'script', 'low', 'high', 'top', 'bottom'].map((p) => (x[p] ? `${p[0]}(${flat(x[p])})` : '')).join('') + (x.kids || []).map(flat).join('') : '');
   // y′ → y⁺, from the right; ℕ⁺ → ℕ⁺ is a map
   if (here.length === 1 && there.length === 1 && isSmall(here[0]) && !/^[+−-]$/.test(partsAt(here[0]).high?.text || '') && letterOf(here[0]) === letterOf(there[0]) && !partsAt(there[0]).low && /^[+−-]$/.test(partsAt(there[0]).high?.text || '')) return true;
-  const isCounter = (x) => x?.type === 'mi' && [...x.text].length === 1;
+  // k, and (j) as in n^{(j)}
+  const isCounter = (x) => (x?.type === 'mi' && [...x.text].length === 1) || (x?.type === 'mrow' && x.kids.length === 3 && x.kids[0].text === '(' && x.kids[2].text === ')' && isCounter(x.kids[1]));
+  // d_k → d_∗
+  if (here.length === 1 && there.length === 1 && isSmall(here[0]) && letterOf(here[0]) === letterOf(there[0]) && /^[i-n]$/.test(partsAt(here[0]).low?.text?.normalize('NFKC') || '') && /^[∗*⋆∞]$/.test(partsAt(there[0]).low?.text || '') && flat(partsAt(here[0]).high) === flat(partsAt(there[0]).high)) return true;
   /** Whether `a` is `b` with one more index. */
   const isIndexed = (a, b) => {
     if (!letterOf(a) || letterOf(a) !== letterOf(b)) return false;
@@ -290,7 +308,7 @@ function converges(...sides) {
   }
   if (here.length > 1 && here.length < 5 && there.length === 1 && isSmall(there[0]) && flat(here.at(-1)) === flat(there[0]) && isCounter(partsAt(here[0]).low)) return true;
   // −(log v)/n → λ, ‖f_n‖ → c and ∑ c_n y → ∑ c y; G/H → K is a map, and so are B|_X → Z and ⟨a/p⟩ → …, a generator to its image
-  const isReckoned = (k) => (k.type === 'mfrac' && !isRule(k) && ![k.top, k.bottom].every((y) => /^\p{Lu}/u.test(letterOf(y)))) || /^[∫∬∭∮∑‖∥]$/.test((/^m(under|over|underover)$/.test(k.type) ? k.base : stemOf(k))?.text || '') || /^(log|ln|exp|det|sup|inf|max|min|lim)$/.test(letterOf(k));
+  const isReckoned = (k) => (k.type === 'mfrac' && !isRule(k) && ![k.top, k.bottom].every((y) => /^\p{Lu}/u.test(letterOf(y)))) || /^[∫∬∭∮∑‖∥⦀]$/.test((/^m(under|over|underover)$/.test(k.type) ? k.base : stemOf(k))?.text || '') || /^(log|ln|exp|det|sup|inf|max|min|lim)$/.test(letterOf(k));
   const signAt = (n) => (stemOf(here.at(n))?.type === 'mo' ? stemOf(here.at(n)).text : '');
   const isInBars = here.length > 2 && [0, -1].every((n) => /^[|∣]$/.test(signAt(n)));
   const isStatement = here.some((k) => /^[∀∃∄¬∧∨⇒⟹]$/.test(stemOf(k)?.text || '') || (isRelation(k) && k.text !== '='));
@@ -368,6 +386,14 @@ const isAdded = (list, i) => {
   const last = list[sign < 0 ? -1 : before(sign)];
   return /^[+−±∓-]$/.test(list[sign]?.text || '') && !!last && last.type !== 'mtext' && (last.type !== 'mo' || /^[)\]}⟩!|∣‖∞…⋯%]$/.test(last.text));
 };
+/** The next thing before or behind the place `i` that is no blank. */
+const besideBlanks = (list, i, step) => { let k = i + step; while (list[k]?.type === 'mspace') k += step; return list[k]; };
+/** 1½ and 1 · ½ set with a line: "1 1 over 2" would be 11/2, and "1 dot 1 over 2" 1.1/2. */
+const isBehindNumber = (list, i) => {
+  if (list[i]?.type !== 'mfrac' || !list[i].bar || edge(list[i].top)?.type !== 'mn') return false;
+  const last = besideBlanks(list, i, -1);
+  return (/^[·⋅.]$/.test(last?.text || '') ? besideBlanks(list, list.indexOf(last, Math.max(0, i - WIDEST)), -1) : last)?.type === 'mn';
+};
 /** What an index before it could seem to hold as well: a letter or a number, with or without scripts of its own. */
 const isLetterOrNumber = (x) => (/^m(sub|sup|subsup)$/.test(x?.type) ? !isEmptyBase(x) && isLetterOrNumber(x.base) : x?.type === 'mn' || (x?.type === 'mi' && !x.operator && [...x.text].length === 1));
 /** 48 + 48/2: "48 plus 48 over 2" would be (48 + 48)/2 as well. */
@@ -431,6 +457,10 @@ function endsUnheard(script, next) {
 }
 /** The sign of an element: H, Li, U, with its charge or its number. */
 const isElement = (x) => { const y = stemOf(x); return (y?.type === 'mi' || y?.type === 'mtext') && (y.type === 'mtext' || !!y.upright) && /^[A-Z][a-z]?$/.test(y.text.trim()); };
+/** The n of ¹₀n. */
+const isParticle = (x) => { const y = stemOf(x); return (y?.type === 'mtext' || (y?.type === 'mi' && !!y.upright)) && /^[npeγαβ]$/.test(y.text.trim()); };
+/** The h of ᵗh v: "the transpose of h v" would be that of the product. */
+const isTransposedFactor = (list, i) => isOwner(list[i]) && (isLetterOrNumber(list[i + 1]) || list[i + 1]?.text === '(');
 function inRow(part, i, list) {
   const x = i && !limits && part?.type === 'mrow' && !part.fenced && !part.named && /^[→⟶]$/.test(edge(part)?.text || '') ? goesOnTo(part, list[i - 1]) : part;
   // √2 :cos φ:, where the root ends before what stands in normal order
@@ -439,14 +469,17 @@ function inRow(part, i, list) {
   // log(a/b) is not (log a)/b
   const name = /^m(sub|sup|subsup)$/.test(list[i - 1]?.type) ? list[i - 1].base : list[i - 1];
   const isOfFunction = x?.type === 'mfrac' && name?.type === 'mi' && /^(log|ln|lg|exp|a?(rc)?(sin|cos|tan)h?|min|max|det)$/.test(name.text) && isSimple(x.top) && isSimple(x.bottom);
-  if (isOfFunction || isAdded(list, i) || (mayGoOn && goesOn(list, i + 1))) return words({ ...x, hasEnd: true });
+  if (isOfFunction || isAdded(list, i) || isBehindNumber(list, i) || (mayGoOn && goesOn(list, i + 1))) return words({ ...x, hasEnd: true });
   // ᵗh is the transpose of h, whatever stands before it; ʷΠ has its index on the left
   // _𝒱 Cat: behind a ∈ or a ×_𝒮 the index would be heard as that of the sign
   if (x?.type === 'msub' && isEmptyBase(x) && !x.said && x.script && !(x.script.type === 'mn' && isElement(list[i + 1])) && stemOf(list[i + 1])?.type === 'mi' && !stemOf(list[i + 1]).operator && !x.hangs && /^\p{L}/u.test(stemOf(list[i + 1]).text)) return `left sub ${words(x.script)}${isShort(x.script) ? '' : ' end sub'}`;
   if (x?.type === 'msup' && isEmptyBase(x) && !x.said && !isMark(x.script) && isOwner(list[i + 1])) {
-    if (!x.isPlaced && /^[tT]$/.test(x.script.text?.normalize('NFKC') || '')) return 'the transpose of';
+    if (!x.isPlaced && /^[tT]$/.test(x.script.text?.normalize('NFKC') || '')) return isTransposedFactor(list, i + 1) ? '' : 'the transpose of';
     if (x.script.type !== 'mn' && (x.isPlaced || !i || list[i - 1].type === 'mo' || /^m(sup|subsup)$/.test(list[i - 1].type))) return `left superscript ${words(x.script)}${isShort(x.script) ? '' : ' end superscript'}`;
   }
+  // ᵗh v is no ᵗ(hv)
+  const left = list[i - 1];
+  if (left?.type === 'msup' && isEmptyBase(left) && !left.said && !left.isPlaced && /^[tT]$/.test(left.script.text?.normalize('NFKC') || '') && isTransposedFactor(list, i)) return `${words(x)} transpose`;
   // c_max n is no c_{max n}, nor w^{(m)}(n) a w^{(m)(n)}
   const next = list[i + 1];
   if (x?.type === 'msub' && !isEmptyBase(x) && (isWord(x.script) || (x.script.type === 'mi' && /^\p{L}{2,}$/u.test(x.script.text))) && !takesLimits(x.base) && isLetterOrNumber(next)) return words({ ...x, script: { ...x.script, isLong: true } });
@@ -455,7 +488,10 @@ function inRow(part, i, list) {
   if (raised?.upper && !raised.isLong && isWordy(raised) && /\p{L}{2}/u.test(words(raised)) && (isLetterOrNumber(next) || (next?.type === 'mo' && next.text === '(') || next?.fenced)) return words({ ...x, [x.script ? 'script' : 'high']: { ...raised, isLong: true } });
   if (x?.type === 'msup' && isInBrackets(x.script) && x.script.upper && next?.type === 'mo' && next.text === '(') return words({ ...x, script: { ...x.script, isLong: true } });
   // ⁶₃Li and ₃Li⁶: what stands before the sign of an element is no index of what stands before that
-  if (/^msub(sup)?$/.test(x?.type) && isEmptyBase(x) && !x.said && [x.low || x.script, x.high || x.script].every((y) => y.type === 'mn') && isElement(list[i + 1])) return `${x.high ? `presuperscript ${words(x.high)} ` : ''}presubscript ${words(x.low || x.script)}`;
+  const isFigure = (y) => y.type === 'mn' || (y.type === 'mtext' && /^\d+$/.test(y.text.trim()));
+  if (/^msub(sup)?$/.test(x?.type) && isEmptyBase(x) && !x.said && [x.low || x.script, x.high || x.script].every(isFigure) && (isElement(list[i + 1]) || isParticle(list[i + 1]))) return `${x.high ? `presuperscript ${words(x.high)} ` : ''}presubscript ${words(x.low || x.script)}`;
+  // ᵃ_bM, and the scripts \sideset puts before a sum
+  if (x?.type === 'msubsup' && isEmptyBase(x) && !x.said && (isOwner(list[i + 1]) || stemOf(list[i + 1])?.large)) return `presuperscript ${words(x.high)}${isShort(x.high) ? '' : ' end superscript'} presubscript ${words(x.low)}${isShort(x.low) ? '' : ' end sub'}`;
   // x \,{}_2F_1: the 2 is no index of x
   if (i && x?.type === 'msub' && isEmptyBase(x) && list[i - 1].type !== 'mo') return `, ${words(x)}`;
   // 2^s s is no 2^{ss}, and 2^{−i}(r−1) no 2^{−i(r−1)}
@@ -464,6 +500,8 @@ function inRow(part, i, list) {
   if (/^m(sup|subsup)$/.test(x?.type) && !x.said && endsUnheard(x.script || x.high, list[i + 1])) return words({ ...x, hasEnd: 'sum' });
   // n^{−1} 2^j: "1 2" would be a number
   if (/^m(sup|subsup)$/.test(x?.type) && !x.said && /^\d/.test(stemOf(list[i + 1])?.type === 'mn' ? stemOf(list[i + 1]).text : '') && edge(x.script || x.high, true)?.type === 'mn' && !/ (squared|cubed)$/.test(words(x))) return words({ ...x, hasEnd: 'sum' });
+  // 2^{11} − 1 is no 2^{11−1}
+  if (x?.type === 'msup' && !x.said && !list[i + 1]?.said && x.base?.type === 'mn' && x.script.type === 'mn' && !/^[23]$/.test(x.script.text) && /^[+−±∓-]$/.test(list[i + 1]?.text || '')) return words({ ...x, hasEnd: 'sum' });
   // x^{−r} − 1 is no x^{−r−1}
   if (isBeforeSum(x, list[i + 1], list[i + 2]) || endsWithProduct(list, i)) return words({ ...x, hasEnd: 'sum' });
   // log^K m, where K is a name
@@ -471,7 +509,7 @@ function inRow(part, i, list) {
   // log⁴ n is no log^{4n}
   if (x?.type === 'msup' && x.base?.operator && !x.said && !/^(minus 1|[23])$/.test(words(x.script)) && !x.script.upper && (isLetterOrNumber(next) || next?.text === '(')) return words({ ...x, hasEnd: 'sum' });
   // Σ⁺ + A is no Σ⁺⁺ A
-  if (/^m(sup|subsup)$/.test(x?.type) && /^[+−±]$/.test((x.script || x.high)?.text || '') && /^[+−±]$/.test(list[i + 1]?.text || '') && !x.said && !isEmptyBase(x)) {
+  if (/^m(sup|subsup)$/.test(x?.type) && /^[+−±]$/.test((x.script || x.high)?.text || '') && (/^[+−±]$/.test(list[i + 1]?.text || '') || stemOf(list[i + 1])?.type === 'mn') && !x.said && !isEmptyBase(x)) {
     const s = words(x);
     return /[\p{L}\d)] superscript (plus|minus|plus or minus)$/u.test(s) ? `${s} end superscript` : s;
   }
@@ -483,7 +521,7 @@ function inRow(part, i, list) {
   if (/^[→⟶]$/.test(x?.text || '') && i && !limits && !x.said && isOfLogic(list)) return 'right arrow';
   // "K to the minus 1 over 2" is also said of a root
   if (list[i + 1]?.text === '/' && (x?.type === 'msup' || x?.type === 'msubsup') && !x.said) return words({ ...x, hasEnd: true });
-  if (x?.text === '/' && !x.said && saysSlash(list)) return 'slash';
+  if (x?.text === '/' && !x.said && (saysSlash(list) || !besideBlanks(list, i, 1))) return 'slash';
   // ×_i X_i at the start of a row or behind an =: it joins nothing before it
   if (x?.type === 'munder' && !x.accent && x.base?.type === 'mo' && isJoining(x.base) && list[i + 1] && (!i || takesLimits(SCRIPTS.test(list[i - 1].type) || /^m(under|over|underover)$/.test(list[i - 1].type) ? list[i - 1].base : list[i - 1]) || (list[i - 1].type === 'mo' && !/^[)\]}⟩!]$/.test(list[i - 1].text)))) return over(x);
   // the brace and its lines are one group in 2 \begin{cases}
@@ -499,17 +537,27 @@ function inRow(part, i, list) {
   }
   if (x?.type === 'mtable' && casesAt(list, i)) return casesWords(casesAt(list, i));
   // nothing closes the brace on the page, and what stands behind it, A = …, is none of its lines
+  if (x?.type === 'mtable' && x.lines && x.rows.length > 1 && isBehindBrace(list, i) && x.rows.every((r) => r.some((c) => holdsRelation(c) || isRelation(edge(c))))) return `${words(x).replace(/(?:\s*[.,;]|,? (?:comma|period|semicolon))+\s*$/, '')}; end brace`;
   if (x?.type === 'mtable' && isSystem(list, i)) return joinLines(x.rows, x.rows.map((r) => r.map(wordsOrNone).filter(Boolean).join(', ').replace(/ comma,/g, ','))).replace(/(?:\s*[.,;]|,? (?:comma|period|semicolon))*(\s*,? equation \([^()]*\))?\s*$/, (_, number) => `; end brace${number || ''}`);
   if (x?.type === 'mtable' && list[i - 1]?.fence && list[i + 1]?.fence) return tableWords(x, true);
   // R_{\text{max}} \text{speed}: only what ends with its script lets the next word run into that
   const last = /^m(sub|sup|subsup)$/.test(x?.type) && !x.said && (x.high || x.script);
   if (last?.type === 'mtext' && isWord(last) && /^\s*\p{L}{2}/u.test(list[i + 1]?.text || '') && !list[i + 1].operator) return `${words(x)},`;
+  // x maps-to arrow with E above, r: without the pause the label would be "E above r"
+  if (/^m(under|over|underover)$/.test(x?.type) && !x.accent && !x.said && list[i + 1] && !/^(mspace|mtext)$/.test(list[i + 1].type) && !(list[i + 1].type === 'mo' && /^[)\]}⟩|∣‖∥,;:.!]$/.test(list[i + 1].text))) { const said = words(x); return / (?:above|below)$/.test(said) ? `${said},` : said; }
   return words(x);
 }
-const all = (list) => (slashes.delete(list), list).map(inRow).filter(Boolean).join(' ')
+/** Whether a wide blank behind the thing at `i` ends what a slash divides by: r/2πR² ẑ is no r/(2πR²ẑ). */
+function endsDenominator(list, i) {
+  if (!list[i]?.blankBehind || !isFactor(list, i + 1) || list[i + 1].text === '/') return false;
+  let from = i;
+  while (from >= 0 && list[from].type !== 'mo' && list[from].type !== 'mtext' && list[from].type !== 'mspace' && (from === i || !list[from].blankBehind)) from--;
+  return list[from]?.text === '/' && !list[from].said;
+}
+const all = (list) => (slashes.delete(list), list).map((x, i) => { const said = inRow(x, i, list); return said && endsDenominator(list, i) ? `${said},` : said; }).filter(Boolean).join(' ')
   .replace(/\barg the (max|min|sup|inf)\b/g, 'the arg $1')
   // \perp\!\!\!\perp
-  .replace(/\bdegrees capital ([CF])$/, (_, c) => `degrees ${c === 'C' ? 'Celsius' : 'Fahrenheit'}`)
+  .replace(/\bdegrees capital ([CF])(?=$| (?:to|minus|plus or minus)\b)/g, (_, c) => `degrees ${c === 'C' ? 'Celsius' : 'Fahrenheit'}`)
   .replace(/\bright and left harpoons\b/g, (said) => (holdsSubstance(list) ? 'in equilibrium with' : said));
 
 /** One word typed in \text, which ends as one in \mathrm does; and a word alone in its row. */
@@ -549,7 +597,7 @@ const binomialWords = (x) => (x.kids[0].text === '(' ? ['quantity', 'choose', 'e
 const isClosedBinomial = (x) => x.isRaised || isLongBinomial(x) || (x.kids[0].text !== '(' && !x.chooses);
 /** Closes the binomials of a formula that stand side by side or are part of a sum in another one: in "N choose k minus a choose b" nobody hears where one is over. */
 function closeBinomials(x) {
-  const parts = [...(x.kids || []), ...(x.rows || []).flat(), ...['base', 'script', 'low', 'high', 'top', 'bottom', 'to'].map((k) => x[k])].filter((y) => y && typeof y === 'object');
+  const parts = partsOf(x);
   const list = (x.kids || []).filter((k) => k.type !== 'mspace');
   // of ρ (x α) and (r j) j^m, a list with a sign between its things or a function before them, one would not hear what is in the binomial
   const isOf = (y) => !!y && (y.type === 'mo' ? /^[⊗⊙⊠⊕·⋅∘×*∗⋆/]$/.test(y.text) : y.type !== 'mtext');
@@ -574,17 +622,17 @@ const chosen = (y) => (isSumIn(y) ? `quantity ${words(delimited(y))} end quantit
 const endOf = (x) => (isBinomial(x) ? { ...x, isRaised: true } : x?.type === 'mrow' && !x.named && x.kids.length === 1 && (!x.fenced || x.kids[0].named) ? endOf(x.kids[0]) : x?.named || /^m(frac|sqrt|root)$/.test(x?.type) ? { ...x, hasEnd: true } : x);
 /** Stars, daggers and primes, one or more. */
 const isMark = (x) => /^[∗*⋆★†‡′]$/.test(x?.text || '') || (x?.type === 'mrow' && x.kids.length > 1 && x.kids.every((k) => k.type === 'mo' && isMark(k)));
-/** What has degrees with a ring above it: 30, θ and θ₁. A set S, S₁ or (A × B) has an interior, a function f a dual, and a measure ν is no angle. */
-const isAngle = (x) => (/^m(sub|over)$/.test(x?.type) ? isAngle(x.base) : x?.type === 'mn' || x?.type === 'mtext' || (x?.type === 'mi' && /^[αβγδθλφϕψωϑ]$/u.test(x.text.normalize('NFKC'))));
+/** What has degrees with a ring above it: 30, θ and θ₁. So has R45, a turn to the right. A set S, S₁ or (A × B) has an interior, a function f a dual, and a measure ν is no angle. */
+const isAngle = (x) => (/^m(sub|over)$/.test(x?.type) ? isAngle(x.base) : x?.type === 'mn' || /^\p{L}{1,2}\d+$/u.test(x?.text || '') || (x?.type === 'mrow' && !x.fenced && x.kids.at(-1)?.type === 'mn' && x.kids.slice(0, -1).every((k) => k.type === 'mi' && k.upright)) || x?.type === 'mtext' || (x?.type === 'mi' && /^[αβγδθλφϕψωϑ]$/u.test(x.text.normalize('NFKC'))));
 function power(base, script, hasEnd = false) {
   // V$^\textnormal{-}$
   if (script.type === 'mtext' && /^\s*[-+−–]\s*$/.test(script.text)) script = { type: 'mo', text: script.text.trim() === '+' ? '+' : '−' };
-  const b = words(endOf(base));
+  const b = arrowOr(base);
   // the 4th, the j-th
   if (b && isOrdinal(base, script)) return `${b}${/\d$/.test(b) ? '' : / paren$/.test(b) ? ' ' : '-'}${words(script).replace(' ', '')}`;
   if (script.upper && isStated(base, script)) return `${b} superscript quantity ${upperIndex(script)} end quantity`;
   if (script.upper) return `${b}${b ? ' ' : ''}superscript ${upperIndex(script)}${isOpen(script) || (hasEnd === 'sum' && script.type !== 'mo' && !isInBrackets(script)) ? ' end superscript' : ''}`;
-  if (/^[∘°]$/.test(script.text || '')) return `${b} ${script.text === '∘' && b && (script.isInterior || !isAngle(base)) ? 'circle' : 'degrees'}`;
+  if (/^[∘°]$/.test(script.text || '')) return `${b} ${script.text === '∘' && b && (script.isInterior || !isAngle(base)) ? 'superscript circle' : 'degrees'}`;
   // z star sub i: "z sub i star" is also what z has with an i star below it; a longer index says where it ends, and no sign alone has a star
   if (base?.type === 'msub' && isMark(script) && isShort(base.script) && base.script.type !== 'mo') return index({ ...base.base, said: power(base.base, script) }, base.script);
   const s = below(script).replace(/^is (?=(less|greater) than)/, '').replace(/^prime( prime){1,2}$/, (m) => (m.length > 11 ? 'triple prime' : 'double prime'));
@@ -620,11 +668,11 @@ function claimsPower(x) {
 const remark = (x) => (x?.type === 'mo' && !x.said && /^[∧∨]$/.test(x.text) ? (x.text === '∧' ? 'wedge' : 'vee') : x?.type === 'mrow' && x.kids.length === 3 && x.kids[1].type === 'mn' && signsOnly(x.kids[0], '(') && signsOnly(x.kids[2], ')') ? `(${x.kids[1].text})` : words(x));
 const signsOnly = (x, c) => x.type === 'mo' && x.text === c;
 /** What takes limits: in the text of a line they stand beside it as scripts. */
-const takesLimits = (x) => (x?.type === 'mo' ? /^([∑∏∐⨿∫∬∭⨌∮∯∰⨋⨍⨏∱∲∳⋃⋂⨄⨆⨅⨁⨂⨀⋀⋁]|∫⋯∫|[=∼][∫∬∭])$/.test(x.text) : x?.type === 'mi' && !x.isQuantity && /^(lim|(lim|arg|ess) ?(sup|inf|max|min)|sup|inf|max|min|colim)$/.test(withoutAccents(x.text).replace(/\s/g, ' ')));
+const takesLimits = (x) => (/^m(over|under)$/.test(x?.type) && x.accent ? x.base?.text === 'lim' : x?.type === 'mo' ? /^([∑∏∐⨿∫∬∭⨌∮∯∰⨋⨍⨏∱∲∳⋃⋂⨄⨆⨅⨁⨂⨀⋀⋁]|∫⋯∫|[=∼][∫∬∭])$/.test(x.text) : x?.type === 'mi' && !x.isQuantity && /^(lim|(lim|arg|ess) ?(sup|inf|max|min)|sup|inf|max|min|colim)$/.test(withoutAccents(x.text).replace(/\s/g, ' ')));
 const ARROWS = { '→': 'right arrow', '⟶': 'right arrow', '←': 'left arrow', '⟵': 'left arrow', '↔': 'left right arrow', '⟷': 'left right arrow' };
 const areArrows = (x) => x?.type === 'mrow' && x.kids.length === 2 && x.kids.every((k) => ARROWS[k.text]);
-const isRelation = (x) => areArrows(x) || x?.type === 'mo' && /^[=<>≤≥⩽⩾∼≈≡≅≃≐→⟶←⟵⇒⟹⇐⟸↔⟷⇔⟺⇌↦⟼↪↠∈⊂⊆≺≻⪯⪰≷≶⋛⋚≪≫≲≳⫝]\u0338?$/.test(x.text);
-const NAMED = { '→': 'arrow', '⟶': 'arrow', '⇒': 'double arrow', '⟹': 'double arrow', '⇐': 'double left arrow', '⟸': 'double left arrow', '⇌': 'equilibrium arrow', '↪': 'hooked arrow', '↠': 'two-headed arrow', '↞': 'two-headed left arrow', '↦': 'maps-to arrow' };
+const isRelation = (x) => areArrows(x) || x?.type === 'mo' && /^[=<>≤≥⩽⩾∼≈≡≅≃≐→⟶←⟵⇒⟹⇐⟸↔⟷⇔⟺⇌⇋⇀⇁↼↽⊢⊨⊩⊫⊪↦⟼↪↠∈⊂⊆≺≻⪯⪰≷≶⋛⋚≪≫≲≳⫝]\u0338?$/.test(x.text);
+const NAMED = { '→': 'arrow', '⟶': 'arrow', '⇒': 'double arrow', '⟹': 'double arrow', '⇐': 'double left arrow', '⟸': 'double left arrow', '⇌': 'equilibrium arrow', '↪': 'hooked arrow', '↠': 'two-headed arrow', '↞': 'two-headed left arrow', '↦': 'maps-to arrow', '⟼': 'maps-to arrow' };
 const named = (x) => (areArrows(x) ? x.kids.map((k) => ARROWS[k.text]).join(' and ') : NAMED[x.text] || (x.text?.endsWith('\u0338') && NAMED[x.text.slice(0, -1)] ? `not ${NAMED[x.text.slice(0, -1)]}` : '') || (/^=+$/.test(x.type === 'mrow' ? x.kids.map((k) => k.text).join('') : x.text) ? 'equals' : words(x)));
 /** What no sign that takes limits is in: something below it is a remark, as below the bracket of \underbracket. */
 /** The × of X × Y, also with an arrow above. */
@@ -647,15 +695,23 @@ const isStated = (base, script) => {
   let depth = 0;
   return script.kids.some((k, i) => { const sign = k.text || ''; if (/^[([{⟨]$/.test(sign)) depth++; else if (/^[)\]}⟩]$/.test(sign)) depth--; return !depth && i > 0 && i < script.kids.length - 1 && isRelation(k); });
 };
-const index = (base, script) => (signsOnly(script, '!') ? `${words(base)} lower shriek` : `${words(endOf(base))} sub ${isStated(base, script) ? `quantity ${below(withInnerEnds(script))} end quantity` : `${below(withInnerEnds(script))}${isShort(script) ? '' : ' end sub'}`}`);
+/** Whether an index in an index has its end said before the outer one goes on: then the outer one says where it begins and ends as well, T_{η_R Ξ η_R}. */
+const hasInnerEnds = (script) => script?.type === 'mrow' && !script.fenced && withInnerEnds(script).kids.some((k, i) => k !== script.kids[i]);
+/** An arrow with an index or a star: "s to star t" would be a map to a star. */
+const arrowOr = (x) => (x?.type === 'mo' && !x.said && ARROWS[x.text]) || words(endOf(x));
+const index = (base, script) => (signsOnly(script, '!') ? `${words(base)} lower shriek` : `${arrowOr(base)} sub ${isStated(base, script) || hasInnerEnds(script) ? `quantity ${below(withInnerEnds(script))} end quantity` : `${below(withInnerEnds(script))}${isShort(script) ? '' : ' end sub'}`}`);
 
 const edge = (x, last) => (x?.kids?.length ? edge(x.kids.at(last ? -1 : 0), last) : x?.type === 'mspace' ? undefined : x);
 /** Whether a sign goes on with what stands before it. One alone in a cell stands in braces, so that TeX has no role for it. */
 const isJoint = (x) => x?.role === 'rel' || x?.role === 'bin' || (x?.role === 'ord' && isRelation(x));
+/** A cell of nothing but a sign that joins two things, ∝ or ⊃; dots and brackets join none. */
+const isSignAlone = (x) => { const own = x?.type === 'mrow' ? x.kids.filter((k) => k.type !== 'mspace' && !(k.type === 'mrow' && !k.kids.length)) : [x]; return own.length === 1 && (own[0]?.type === 'mrow' ? isSignAlone(own[0]) : own[0]?.type === 'mo' && !/^[…⋯⋮⋱,;.:()[\]{}⟨⟩|∣‖!′]$/.test(own[0].text)); };
 /** Whether a second formula begins in cell `i` of a display's line: a &= b & c &= d. */
 function startsFormula(cells, i) {
   const next = i % 2 === 0 && i > 1 && i + 1 < cells.length && (wordsOrNone(cells[i]) ? cells[i] : cells[i + 1]);
-  return !!next && !!wordsOrNone(next) && cells.slice(0, i).some(Boolean) && !isJoint(edge(next)) && !isJoint(edge(cells[i - 1], true));
+  const last = edge(cells[i - 1], true);
+  // the relation may have a column of its own: A & \propto & B is one formula
+  return !!next && !!wordsOrNone(next) && cells.slice(0, i).some(Boolean) && !isJoint(edge(next)) && !isJoint(last) && !isSignAlone(cells[i - 1]);
 }
 const holdsArrow = (list) => list.some((x) => /^[→⟶]$/.test(x?.text || '') || (x?.type === 'mrow' && holdsArrow(x.kids)) || (/^m(under|over)/.test(x?.type) && /^[→⟶]$/.test(x.base?.text || '')));
 /** A line that goes on with an arrow: ψ = a, → b r². In a sequence, A → B, → C, it is a map as the others. */
@@ -718,11 +774,19 @@ const isBrokenLine = (x) => [x.top, x.bottom].some((y) => [y, ...(y?.kids || [])
 function holdsValues(rows) {
   const signs = (x) => (x?.type === 'mrow' ? x.kids.flatMap(signs) : wordsOrNone(x) ? [x] : []);
   return rows.length > 2 && rows[0].length > 2 && rows.filter((r) => wordsOrNone(r[0])).length > 0.8 * rows.length
-    && rows.flat().every((c) => { const all = signs(c); return ![all[0], all.at(-1)].some((x) => x?.type === 'mo' && !/^[…⋯⋮⋱∗*()[\]{}⟨⟩|∣‖∥]$/.test(x.text)); });
+    && rows.flat().every((c) => { const all = signs(c); return ![all[0], all.at(-1)].some((x) => x?.type === 'mo' && !/^[…⋯⋮⋱∗*()[\]{}⟨⟩|∣‖∥⦀]$/.test(x.text)); });
 }
 
 /** `isMatrix`: its places without an entry are told, or the entries behind them would be heard too far left. */
-function tableWords({ rows, lines, boxed, isOfSquares }, isMatrix) {
+/** Where the lines of an array are drawn: "with a line after column 2 and row 1". */
+function linesDrawn({ rows, columnLines = [], rowLines = [] }) {
+  const all = (list, count) => list.length > 1 && list.length === count - 1;
+  const told = [[columnLines, 'column', 'between all columns', rows[0].length], [rowLines, 'row', 'between all rows', rows.length]].filter(([list]) => list.length)
+    .map(([list, what, every, count]) => (all(list, count) ? every : `after ${what} ${list.map((n) => n + 1).join(` and ${what} `)}`));
+  return told.length ? `, with a line ${told.join(' and ')}` : '';
+}
+function tableWords(table, isMatrix) {
+  const { rows, lines, boxed, isOfSquares } = table;
   if (isOfSquares) return `a diagram of boxes; ${rows.map((r, i) => `row ${i + 1}: ${r.map((x) => (isPlace(x) ? 'blank' : words(x))).join(', ')}`).join('; ')}; end diagram`;
   if (rows.length * rows[0].length > 1 && rows.some((r) => r.some(isPlace)) && rows.every((r) => r.every((x) => isPlace(x) || !wordsOrNone(x)))) {
     // a skew diagram leaves places free
@@ -731,7 +795,7 @@ function tableWords({ rows, lines, boxed, isOfSquares }, isMatrix) {
   }
   // a tableau: numbers in boxes, and no matrix
   if (boxed) return `a diagram of ${rows.length} row${rows.length === 1 ? '' : 's'}; ${rows.map((r, i) => { const to = r.findLastIndex((c) => wordsOrNone(c)); return `row ${i + 1}: ${r.slice(0, Math.max(1, to + 1)).map((c) => words(c) || 'blank').join(', ')}`; }).join('; ')}; end diagram`;
-  if (rows.length === 1) return rows[0].map(words).filter(Boolean).join(', ');
+  if (rows.length === 1) return rows[0].map((c, n) => `${words(c)}${table.columnLines?.includes(n) ? ', vertical line' : ''}`).filter(Boolean).join(', ');
   // a column of a matrix says so: a pause alone would make a product of it; a long line may be broken in brackets too
   if ((!isMatrix || isBroken(rows)) && rows.every((r) => r.length === 1)) return joinLines(rows, rows.map((r) => words(r[0])));
   if (lines) return joinLines(rows, rows.map(lineWords));
@@ -747,14 +811,14 @@ function tableWords({ rows, lines, boxed, isOfSquares }, isMatrix) {
   const isGrid = isMatrix || isSquare || holdsValues(told);
   // c, ⋯, a over b below the a alone: heard without the two free places it would stand below the c
   const startsLate = (r) => r.length > 2 && r.findIndex((c) => wordsOrNone(c)) > 1;
-  return `a table of ${rows.length} rows; ${told.map((r, i) => { const last = r.findLastIndex((c) => wordsOrNone(c)); return `row ${i + 1}: ${r.map((c, n) => words(c) || (isMatrix || ((isGrid || startsLate(r)) && n < last) ? 'blank' : '')).join(', ')}`; }).join('; ')}; end table`;
+  return `a table of ${rows.length} rows${linesDrawn(table)}; ${told.map((r, i) => { const last = r.findLastIndex((c) => wordsOrNone(c)); return `row ${i + 1}: ${r.map((c, n) => words(c) || (isMatrix || ((isGrid || startsLate(r)) && n < last) ? 'blank' : '')).join(', ')}`; }).join('; ')}; end table`;
 }
 
 /** What a cell begins with, a word or a sign. */
 const startOf = (x) => (x?.type === 'mrow' ? startOf(x.kids.find((k) => k && k.type !== 'mspace' && !(k.type === 'mtext' && !k.text.trim()))) : x);
 /** Whether a sign states something of its sides, outside of brackets: x = 0, not p(· | x). */
 const holdsRelation = (x) => {
-  if (x?.type !== 'mrow') return x?.type === 'mo' ? isRelation(x) || (x.role === 'rel' && !/^[|∣‖∥:]$/.test(x.text)) : /^m(sub|sup|subsup)$/.test(x?.type) && holdsRelation(x.base);
+  if (x?.type !== 'mrow') return x?.type === 'mo' ? isRelation(x) || (x.role === 'rel' && !/^[|∣‖∥⦀:]$/.test(x.text)) : /^m(sub|sup|subsup)$/.test(x?.type) && holdsRelation(x.base);
   let depth = 0;
   return x.kids.some((k) => { const sign = (k?.base || k)?.text; if (/^[([{⟨]$/.test(sign || '')) depth++; else if (/^[)\]}⟩]$/.test(sign || '')) depth--; return !depth && !k?.fenced && holdsRelation(k); });
 };
@@ -842,8 +906,8 @@ const fromTo = (x) => (isPowerOfWedge(x) ? `${words(x.base)} sub ${words(x.low)}
 
 /** The counts of {y_mj}_{m=1,j=1}^{M,J}, one for each letter: [{ of, from, to }], or null. */
 function countsOf(low, high) {
-  const partsOf = (x) => (x.type === 'mrow' ? x.kids : [x]).filter((k) => k.type !== 'mspace').reduce((all, k) => { if (k.text === ',') all.push([]); else all.at(-1).push(k); return all; }, [[]]);
-  const [starts, ends] = [low, high].map(partsOf);
+  const thingsOf = (x) => (x.type === 'mrow' ? x.kids : [x]).filter((k) => k.type !== 'mspace').reduce((all, k) => { if (k.text === ',') all.push([]); else all.at(-1).push(k); return all; }, [[]]);
+  const [starts, ends] = [low, high].map(thingsOf);
   const isOne = (k) => k.length === 1 && k[0].type !== 'mo';
   if (starts.length < 2 || starts.length !== ends.length || !ends.every(isOne) || !starts.every((k) => k.length === 3 && k[1].text === '=' && isOne([k[0]]) && isOne([k[2]]))) return null;
   return starts.map(([of, , from], i) => ({ of, from, to: ends[i][0] }));
@@ -888,7 +952,7 @@ const counted = (x, count) => count.within ? `${words(x.base)}, for ${count.with
 function barOf(x) {
   if (x.type !== 'msubsup' || !x.low || !x.high || x.base?.type !== 'mo' && !(x.base?.type === 'mrow' && x.base.kids.length > 2)) return '';
   const bar = x.base.type === 'mrow' ? x.base.kids.at(-1) : x.base;
-  if (bar.type !== 'mo' || !/^[|∣‖∥]$/.test(bar.text)) return '';
+  if (bar.type !== 'mo' || !/^[|∣‖∥⦀]$/.test(bar.text)) return '';
   const leftOf = (y) => { const at = (y.kids || []).findIndex((k) => k.text === '='); return at < 0 ? null : words({ type: 'mrow', kids: y.kids.slice(0, at) }); };
   const [low, high] = [leftOf(x.low), leftOf(x.high)];
   if (x.pair || x.base.type === 'mrow') return low !== null && x.high.type === 'mn' ? 'power' : '';
@@ -920,7 +984,7 @@ function wordsOf(x) {
   const limit = drawnLimit(x);
   if (limit) return limit;
   switch (x.type) {
-    case 'mi': if (isDoubleStruck(x)) return `blackboard ${words({ ...x, face: '' })}`; return (x.isUnit && x.text) || sheafName(x.text) || micro(x.text) || wordInFace(x.text) || ([...x.text].length > 1 && /^-?_*\p{Script=Latin}+(([ .-]|_+)\p{Script=Latin}+)*_*$/u.test(x.text) ? (x.operator && OPERATORS[withoutAccents(x.text)]) || withoutAccents(x.text, /^(máx|mín|ínf|sup)$/) : signs(x.text));
+    case 'mi': if (isDoubleStruck(x)) return `blackboard ${words({ ...x, face: '' })}`; return (x.isUnit && x.text) || sheafName(x.text) || micro(x.text) || wordInFace(x.text) || ([...x.text].length > 1 && /^(?:-?_*\p{Script=Latin}+(([ .-]|_+)\p{Script=Latin}+)*_*|[A-Za-z]{2,4}\d{1,2})$/u.test(x.text) ? (x.operator && OPERATORS[withoutAccents(x.text)]) || withoutAccents(x.text, /^(máx|mín|ínf|sup)$/) : signs(x.text));
     case 'mn': { const plain = x.text.normalize('NFKC'); return plain === x.text ? plain : faceWord([...x.text][0]) + plain; }
     case 'mo':
       // a sign that has a name but no character
@@ -981,8 +1045,10 @@ function wordsOf(x) {
       if (!x.accent && x.base?.type === 'mover' && !x.base.accent && isRelation(x.base.base)) return `${named(x.base.base)} with ${remark(x.base.script)} above and ${remark(x.script)} below`;
       if (!x.accent && isSum(x.base)) return `the part ${words(x.base)} end part, labelled ${words(x.script)},`;
       if (x.accent && !/^[_\u0332\u00af\u203e\u2015]?$/.test(x.script?.text || '')) return accented(x.base, `with ${ACCENTS[x.script.text] || words(x.script)} below`);
-      return x.accent && x.base?.type === 'mo' ? `underlined ${words(x.base)}` : x.accent ? accented(x.base, 'underlined') : (isRelation(x.base) || x.base.role === 'rel' || !((runsOver(x.base) && goesOver(x)) || runsOverAll(x)) ? `${named(x.base)} with ${remark(x.script)} below` : over(x));
+      return x.accent && (x.base?.type === 'mo' || isFigures(x.base)) ? `underlined ${words(x.base)}` : x.accent ? accented(x.base, 'underlined') : (isRelation(x.base) || x.base.role === 'rel' || !((runsOver(x.base) && goesOver(x)) || runsOverAll(x)) ? `${named(x.base)} with ${remark(x.script)} below` : over(x));
     case 'mover':
+      // \hat{\imath}: the mark stands where the dot was
+      if (x.accent && /^[ıȷ]$/.test(x.base?.text || '')) return words({ ...x, base: { ...x.base, text: x.base.text === 'ı' ? 'i' : 'j' } });
       if (x.hasEnd && isDotted(x)) return `${words(x.base)} with dot above`;
       // A \vec{\times} B: "times vector B" would be of the vector B
       if (isJoining(x) && /^[→⟶\u20d7⃗←⟵]$/.test(x.script.text || '')) return `${words(x.base)} ${/[←⟵]/.test(x.script.text) ? 'with left arrow above' : 'with arrow above'}`;
@@ -999,11 +1065,14 @@ function wordsOf(x) {
 }
 
 /** An accent over more than one sign says where it begins and ends: x ⊗ ȳ is not the bar over x ⊗ y. */
+/** A number of several digits, by itself: 81.5. */
+const isFigures = (x) => (x?.type === 'mrow' && x.kids.length === 1 ? isFigures(x.kids[0]) : /^m(n|text)$/.test(x?.type || '') && /^\s*\d[\d.,]*\d%?\s*$/.test(x.text));
 function accented(base, name) {
   const one = isSimple(base) || (/^m(over|under)$/.test(base.type) && base.accent && isSimple(base.base));
-  if (one) return `${words(base)} ${/arrow$/.test(name) ? `with ${name} above` : name}`;
+  const isSign = /(?:arrow|harpoon|triangle|star|asterisk|comma|annuity symbol)$/.test(name);
+  if (one) return `${words(base)} ${isSign ? `with ${name} above` : name}`;
   // "dot" behind the end would multiply it with what follows
-  return `quantity ${words(base)} end quantity ${name === 'dot' ? 'with dot above' : /arrow$/.test(name) ? `with ${name} above` : name}`;
+  return `quantity ${words(base)} end quantity ${name === 'dot' ? 'with dot above' : isSign ? `with ${name} above` : name}`;
 }
 
 /** The formula in words; \farcs types the unit and its point alone, between digits of the text. */

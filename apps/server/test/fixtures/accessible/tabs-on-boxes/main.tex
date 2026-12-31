@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage{bm}
+\usepackage[most]{tcolorbox}
+\newtcolorbox{side}[1]{enhanced, title=#1, overlay={\draw[red, line width=2pt] (frame.north west) -- (frame.south west); \node[fill=red, text=white] at (frame.north east) {Tab};}}
+\begin{document}
+A box with a tab that is drawn over its frame.
+\begin{side}{Oats}Oats are a plant.\end{side}
+A drawing of the author in a box is one.
+\begin{tcolorbox}\begin{tikzpicture}\node (a) at (0,0) {Rye}; \node (b) at (3,0) {\textcolor{red}{Bread}}; \node (c) at (6,0) {$\bm{x}$}; \draw[->] (a) -- (b); \draw[->] (b) -- (c);\end{tikzpicture}\end{tcolorbox}
+\end{document}

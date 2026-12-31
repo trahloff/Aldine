@@ -1,0 +1,31 @@
+H1: Lines beside steps
+P: Anna Miller
+P: May 2030
+Sect
+  Caption: Algorithm 1 Grinding
+  L
+    LI
+      Lbl: Require:
+      LBody
+        P: corn
+    LI
+      Lbl: 1:
+      LBody
+        P: while there is corn do
+        L
+          LI
+            Lbl: 2:
+            LBody
+              P: take a sack ▷ a full one
+                Formula alt=comment:
+          LI
+            Lbl: 3:
+            LBody
+              P: if it is rye then
+              L
+                LI
+                  Lbl: 4:
+                  LBody
+                    P: grind it
+P: The mill is shut at night.
+P: The baker comes at noon.

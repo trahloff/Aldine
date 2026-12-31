@@ -12,6 +12,8 @@ const KINDS = ['G', 'S', 'R', 'W', 'L'];
 /** Bit of a flag that is set, and of one that is true. */
 const FLAGS = ['soft', 'space', 'newline', 'cell', 'repeated', 'running', 'empty', 'shown'];
 const [START, END, TURNED] = [0, 1, 2].map((n) => 1 << 2 * FLAGS.length + n);
+/** The flags of a character that is told elsewhere or not at all. */
+const UNTOLD = ['repeated', 'running'].reduce((all, name) => all | 2 << 2 * FLAGS.indexOf(name), 0);
 
 /** Values that many pieces share, by number; 0 is undefined. */
 class Shared {
@@ -69,6 +71,8 @@ function columns(expected) {
     constructor(i) { this.i = i; }
 
     get kind() { return KINDS[kind[this.i]]; }
+    /** Whether it is a character of the text (elements.js), which is asked oftener than all else. */
+    get isText() { return kind[this.i] === 0 && (flags[this.i] & UNTOLD) === 0; }
     get offset() { return offset[this.i]; }
     get moment() { return moment[this.i]; }
     set moment(v) { moment[this.i] = v; }

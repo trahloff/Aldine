@@ -1,0 +1,12 @@
+H1: Steps of a method
+P: A. Miller
+P: Let T be the end of time, 0 ≤ t ≤ T. The energy is √︁ trace(GTG), and at the end it is ET. One step of the met
+  Formula alt=capital T
+  Formula alt=0 is less than or equal to t is less than or equal to capital T
+  Formula alt=the square root of trace open paren blackboard capital G transpose blackboard capital G close paren end root
+  Formula alt=capital E superscript capital T
+  Formula alt=gamma superscript k equals r over open paren n m vertical bar z superscript k vertical bar to the power m minus 1 end power plus r close paren, equation (1); sigma superscript k equals open brace z superscript k close brace to the power open paren 1 minus gamma superscript k close paren m plus gamma superscript k end power, equation (2); sigma superscript k plus 1 end superscript equals sigma superscript k end superscript minus g sub gamma superscript k end sub open paren sigma superscript k close paren slash g sub gamma superscript k end sub prime open paren sigma superscript k close paren. equation (3)
+  Formula alt=0 is less than gamma is less than 1
+  Formula alt=gamma squared
+  Formula alt=z superscript m
+  Formula alt=2 to the k

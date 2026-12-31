@@ -1,0 +1,35 @@
+\documentclass{IEEEtran}
+\usepackage{threeparttable,hyperref}
+\hypersetup{pdflang=en-US}
+\begin{document}
+\title{Tables in three parts}
+\author{Anna Miller}
+\maketitle
+\section{Mills}
+Table~\ref{a} has the sacks of the mills.
+\begin{table}[t]
+\centering
+\begin{threeparttable}
+\caption{Sacks of Different Mills}
+\label{a}
+\begin{tabular}{lc}
+\hline
+Mill & Sacks\\ \hline
+Upper mill & 12\\
+Lower mill & 14\\ \hline
+\end{tabular}
+\begin{tablenotes}
+\item Note: The numbers are those of May.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+\begin{table}[t]
+\centering
+\caption{Hours of Different Mills}
+\begin{tabular}{lc}
+\hline
+Mill & Hours\\ \hline
+Upper mill & 7\\
+\end{tabular}
+\end{table}
+\end{document}

@@ -1,0 +1,35 @@
+H1: Des cailloux et des parenthèses
+P: Une jardinière
+P: 14 novembre 2023
+H2: Résumé
+P: Nous comptons les cailloux du jardin, et nous disons ce que les parenthèses veulent dire pour ceux qui les ent
+P lang=en-US: We count the pebbles of the garden, that is the set of what p divides {n ∈ A; p|n =⇒ p ≤ y}, and we say what t
+  Formula alt=p
+  Formula alt=open brace n in capital A semicolon p divides n implies p is less than or equal to y close brace
+H2: 1 Les anneaux
+P: Dans l’anneau C[z] l’idéal est I = (π), et le nombre des cailloux est (nm)! pour chaque jour. Le crochet du ta
+  Formula alt=C majuscule ajouré crochet gauche z crochet droit
+  Formula alt=I majuscule égale parenthèse gauche pi parenthèse droite
+  Formula alt=parenthèse gauche n m parenthèse droite factorielle
+  Formula alt=crochet gauche D majuscule crochet droit égale parenthèse gauche moins A majuscule exposant 2 moins A majuscule exposant moins 2 parenthèse droite chevron gauche D majuscule chevron droit
+  Formula alt=m parenthèse gauche moins 1 parenthèse droite au carré égale m
+  Formula alt=W majuscule parenthèse gauche R majuscule parenthèse droite crochet gauche 1 sur p crochet droit
+  Formula alt=gamma indice n parenthèse gauche gamma indice m parenthèse gauche x parenthèse droite parenthèse droite
+  Formula alt=1 indice A majuscule parenthèse gauche k m parenthèse droite t
+  Formula alt=accolade gauche a plus b accolade droite x
+H2: 2 Les intervalles
+P: La mesure du mur est µ1(u, v) = mes(]0, 1[ ∩ ]u − 1, u − v[). Pour la fonction µ(., v) du jardin, la condition
+  Formula alt=mu indice 1 parenthèse gauche u virgule v parenthèse droite égale mes parenthèse gauche crochet droit 0 virgule 1 crochet gauche intersection crochet droit u moins 1 virgule u moins v crochet gauche parenthèse droite.
+  Formula alt=mu parenthèse gauche point médian virgule v parenthèse droite
+  Formula alt=barre verticale r barre verticale inférieur ou égal à y, équation (C majuscule, indice thêta)
+  Formula alt=A majuscule privé de accolade gauche 0 accolade droite
+  Formula alt=A majuscule barre oblique inverse B majuscule
+Sect lang=en-US
+  Caption: Table 1 – The pebbles of the players and what they are for
+  Table
+    TR
+      TH: Joueur
+      TD: Cailloux
+    TR
+      TH: Premier
+      TD: Dix

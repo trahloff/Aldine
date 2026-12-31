@@ -3,9 +3,9 @@ P: Ada Example
 H2: A Vectors
 P: (A.1) x = y (A.1) (A.1) (A.2) x = z ≤ w u = v by (A.2) (A.3) (A.1) = q (A.4) Also x (3.12) = y and = (A.1) , b
   Formula alt=x equals y, equation (A.1)
-  Formula alt=x equals with (A.1) above z is less than or equal to with (A.1) above w, equation (A.2)
-  Formula alt=u equals v, by (A.2), equation (A.3); equals with (A.1) above q, equation (A.4)
-  Formula alt=x equals with (3.12) above y
+  Formula alt=x equals with (A.1) above, z is less than or equal to with (A.1) above, w, equation (A.2)
+  Formula alt=u equals v, by (A.2), equation (A.3); equals with (A.1) above, q, equation (A.4)
+  Formula alt=x equals with (3.12) above, y
   Formula alt=equals with (A.1) below
   Formula alt=the limit over x to 0 of
-  Formula alt=f arrow with (2.1) above and n below g
+  Formula alt=f arrow with (2.1) above and n below, g

@@ -10,13 +10,13 @@
 
 const { WIDEST, bracketsIn, endsOfPairs, kept } = require('./brackets.js');
 const { closeBinomials, wordOf } = require('./speech.js');
+const { partsOf } = require('./nodes.js');
 
 const SCRIPTED = /^m(sub|sup|subsup)$/;
 const lowOf = (x) => (x.type === 'msub' ? x.script : x.type === 'msubsup' ? x.low : null);
 const highOf = (x) => (x.type === 'msup' ? x.script : x.type === 'msubsup' ? x.high : null);
 const bodyOf = (x) => (SCRIPTED.test(x?.type) || (x?.type === 'mover' && x.accent) ? bodyOf(x.base) : x);
 const isNothing = (x) => !x || (x.type === 'mrow' && !x.kids.length);
-const partsOf = (x) => [...(x.kids || []), ...(x.rows || []).flat(), ...['base', 'script', 'low', 'high', 'top', 'bottom', 'to'].map((k) => x[k])].filter((y) => y && typeof y === 'object');
 const each = (x, visit) => { visit(x); for (const y of partsOf(x)) each(y, visit); };
 
 const plain = (x) => (x?.text || '').normalize('NFKC');

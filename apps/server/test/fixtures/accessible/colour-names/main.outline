@@ -1,0 +1,156 @@
+H1: 1 Visits
+Sect
+  Caption: Table 1: Visits to four gardens. Lavender/lilac cells mark visits in the rain, pink/magenta cells mark visits 
+  Table
+    TR
+      TH: Garden
+      TH: May
+      TH: June
+      TH: July
+    TR
+      TH: North
+      TD: 12
+        Span alt=lavender 12
+      TD: 15
+        Span alt=magenta 15
+      TD: 17
+    TR
+      TH: South
+      TD: 21
+        Span alt=magenta 21
+      TD: 24
+      TD: 26
+        Span alt=lavender 26
+    TR
+      TH: East
+      TD: 31
+      TD: 33
+        Span alt=cyan 33
+      TD: 38
+        Span alt=cyan 38
+Sect
+  Caption: Table 2: Guests of three houses. Lavender marks a full house, pink marks an empty one. Light yellow marks a ho
+  Table
+    TR
+      TH: House
+      TH: Monday
+      TH: Tuesday
+      TH: Friday
+    TR
+      TH: Mill
+      TD: 41
+        Span alt=lavender 41
+      TD: 43
+        Span alt=pink 43
+      TD: 47
+        Span alt=light yellow 47
+    TR
+      TH: Barn
+      TD: 52
+        Span alt=pink 52
+      TD: 54
+        Span alt=light green 54
+      TD: 58
+        Span alt=lavender 58
+    TR
+      TH: Tower
+      TD: 61
+      TD: 63
+        Span alt=light yellow 63
+      TD: 69
+        Span alt=light green 69
+Sect
+  Caption: Table 3: Loaves of two bakers. Pink cells mark burnt loaves.
+  Table
+    TR
+      TH: Baker
+      TH: White
+      TH: Brown
+      TH: Rye
+    TR
+      TH: Ada
+      TD: 71
+      TD: 73
+        Span alt=pink 73
+      TD: 77
+    TR
+      TH: Ben
+      TD: 82
+        Span alt=pink 82
+      TD: 84
+      TD: 88
+Sect
+  Caption: Table 4: Boats on two lakes. Purple cells mark old boats and violet cells mark new ones.
+  Table
+    TR
+      TH: Lake
+      TH: Red
+      TH: Blue
+      TH: Green
+    TR
+      TH: Long
+      TD: 91
+      TD: 93
+      TD: 97
+    TR
+      TH: Round
+      TD: 92
+      TD: 94
+      TD: 98
+Sect
+  Caption: Table 5: Letters in two offices. Numbers in teal mark late letters, numbers in brown mark lost ones, and numbe
+  Table
+    TR
+      TH: Office
+      TH: Spring
+      TH: Summer
+      TH: Autumn
+    TR
+      TH: Harbour
+      TD: 101
+        Span alt=teal 101
+      TD: 103
+        Span alt=brown 103
+      TD: 107
+    TR
+      TH: Market
+      TD: 112
+        Span alt=orange 112
+      TD: 114
+      TD: 118
+        Span alt=teal 118
+Sect
+  Table
+    TR
+      TH: Barn
+      TH: North
+      TH: South
+      TH: East
+      TH: West
+    TR
+      TH: Hay
+      TD: 121
+      TD: 128
+        Span alt=bold pink 128
+      TD: 107
+        Span alt=cyan 107
+      TD: 116
+    TR
+      TH: Corn
+      TD: 122
+        Span alt=yellow 122
+      TD: 151
+        Span alt=bold yellow 151
+      TD: 99
+      TD: 58
+        Span alt=light green 58
+    TR
+      TH: Rye
+      TD: 105
+      TD: 42
+        Span alt=lavender 42
+      TD: 17
+        Span alt=lavender 17
+      TD: 191
+        Span alt=bold 191
+  Caption: Table 6: Carts in four barns. Bold entries denote the largest number of a row. Pink marks the fullest barn (wi

@@ -33,24 +33,34 @@ December 2026: arXiv papers that had not been used to build it, each read
 whole. One misleading place anywhere, in a formula, a table, a note
 or a label, counts against the whole paper.
 
-| | Until the third round | Fourth round | Fifth round | Sixth round | Seventh round |
-|---|---|---|---|---|---|
-| Papers in English, by lot, without a misleading place | 34 of 97 | 20 of 42 | 23 of 48 | 16 of 48 | 14 of 24 |
-| Papers with four tables or more without one | not counted apart | 9 of 11 | not counted again | not counted again | not counted again |
-| Papers in other languages without one | not counted | 5 of 18 | 0 of 8 | not counted | 0 of 8 |
-| Papers that get an accessible PDF, in another count | 450 of 450 | 450 of 450 | 170 of 170 | 170 of 170 | 170 of 170 |
-| Letters lost in those | none | none | none | none | none |
+| | Until the third round | Fourth round | Fifth round | Sixth round | Seventh round | Eighth round |
+|---|---|---|---|---|---|---|
+| Papers in English, by lot, without a misleading place | 34 of 97 | 20 of 42 | 23 of 48 | 16 of 48 | 14 of 24 | 23 of 48 |
+| Papers with four tables or more without one | not counted apart | 9 of 11 | not counted again | not counted again | not counted again | not counted again |
+| Papers in other languages without one | not counted | 5 of 18 | 0 of 8 | not counted | 0 of 8 | 4 of 16 |
+| Papers that get an accessible PDF, in another count | 450 of 450 | 450 of 450 | 170 of 170 | 170 of 170 | 170 of 170 | 450 of 450 |
+| Letters lost in those | none | none | none | none | none | none |
 
 The fifth round was counted while it was being built: its first versions had 7
 of 18, its last two 16 of 24 from all fields and none of 6 in pure mathematics.
 In pure mathematics 31 in 1,000 formulas misled at first, now 6. The seventh was
 counted on its finished version: papers of April to November 2026, typeset by
-pdfLaTeX, up to 80 pages. With so few papers the lot decides much: 14 of 24 can
-stand for anything from four to seven in ten.
+pdfLaTeX, up to 80 pages. The version before had 11 of the same 24.
 
-Ten of those 24 failed, eight of them by one kind of fault alone. Three told a
-name of several letters letter by letter. Of the 8 in other languages, five
-failed by one kind.
+The eighth was counted the same way on more papers, and a doubtful place counted
+against the paper. Of the 48, 23 had nothing that misleads, 7 were doubtful and
+18 were not free. The version before had 20 of the same 48. Two more groups were
+counted apart: 12 of 24 outside mathematics and physics, and 8 of 24 in pure
+mathematics, where 49 of 27,342 formulas misled. Of 96 faults put in on purpose
+93 were found, so the numbers are rather too high than too low. That the seventh
+round had 14 of 24 and the eighth 23 of 48 is within chance.
+
+What spoiled the 18: names of several letters told letter by letter (9, the only
+cause in 7), an upper index told as a power (4), a sign that means something else
+there (3), a label told as "transpose" (2), a condition after "for all" (1) and
+rows of data told as heads of a table (1). Some had several. Five of the 12
+in other languages failed by one kind. One had no accessible PDF at all, for an
+interval written ]a, f(x)[; that is mended.
 
 The automatic check passes more papers than a reader does, so its number alone
 says too little. Most faults were upper indices told as powers and signs that

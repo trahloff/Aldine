@@ -5,7 +5,7 @@ P: The proof is mill_turns_iff and oven_isWarm, as xi says.
   Formula alt=x sub i
 H3: Turning the Mills.
 P: The wind turns them, − a→∗ b and a ̸|= b. A grammar has p | =(q), and b a ∪ is marked, ⇀↽ a b.
-  Formula alt=a to star b
+  Formula alt=a right arrow star b
   Formula alt=a does not model b
   Formula alt=p vertical bar equals open paren q close paren
   Formula alt=a union b

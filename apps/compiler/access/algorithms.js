@@ -25,10 +25,13 @@ function leftmost(body) {
   return all.filter((p) => Math.abs(p.y - letter.y) < 0.3 * letter.size).reduce((a, p) => (p.x < a.x ? p : a), letter);
 }
 
+/** Where TeX stood in the source when it set `p`. */
+const typedAt = (p) => (p?.file ? `${p.file} ${p.place}` : null);
+
 /** Puts LI elements into each other by their indentation, seen from their numbers, which all end at one place. */
 function nest(items) {
   const top = [];
-  /** The lists that are open, the outermost first: { at, kids }. */
+  /** The lists that are open, the outermost first: { at, kids, head }, `head` where the step was typed that it belongs to. */
   let open = [];
   let edge = null;
   let stream = null;
@@ -44,6 +47,8 @@ function nest(items) {
     else if (first.stream !== stream) { edge = edge === null ? 0 : edge; stream = first.stream; }
     // a line with nothing but a comment, which stands at the right margin
     const isRemark = /^\s*(▷|▹|⊳|►|\/\/)/.test(textOf(body)) && open.length > 0;
+    // \If{…}{…} is read as a whole: what was typed at another place stands behind it
+    if (isRemark && first.file) while (open.length > 1 && open.at(-1).head && typedAt(first) !== open.at(-1).head) open.pop();
     const seen = first.x - (edge ?? 0);
     const at = isRemark && seen > open.at(-1).at + FAR * first.size ? open.at(-1).at : seen;
     const step = DEEPER * first.size;
@@ -55,7 +60,8 @@ function nest(items) {
     if (at > list.at + step && last) {
       const kids = [item];
       last.kids.find((x) => x.role === 'LBody').kids.push(block('L', kids, { numbered: true }));
-      open.push({ at, kids });
+      const head = typedAt(leftmost(last.kids.find((x) => x.role === 'LBody')));
+      open.push({ at, kids, head: head === typedAt(first) ? head : null });
     } else list.kids.push(item);
   }
   return top;

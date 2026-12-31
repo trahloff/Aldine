@@ -8,14 +8,14 @@ Sect
       TH: Weight
     TR
       TH: North
-      TD: Oats
+      TH: Oats
       TD: 1
     TR
       TH [1x2]: South
-      TD: Hay
+      TH: Hay
       TD: 2
     TR
-      TD: Rye
+      TH: Rye
       TD: 3
 Sect
   Caption: Table 2: one row first, gaps
@@ -26,24 +26,24 @@ Sect
       TH: Weight
     TR
       TH: North
-      TD: Oats
+      TH: Oats
       TD: 1
     TR
       TH [1x2]: South
-      TD: Hay
+      TH: Hay
       TD: 2
     TR
-      TD: Rye
+      TH: Rye
       TD: 3
     TR
       TH [1x3]: East
-      TD: Hay
+      TH: Hay
       TD: 4
     TR
-      TD: Hay
+      TH: Hay
       TD: 5
     TR
-      TD: Rye
+      TH: Rye
       TD: 6
 Sect
   Caption: Table 3: one row first, nothing
@@ -54,24 +54,24 @@ Sect
       TH: Weight
     TR
       TH [1x2]: North
-      TD: Oats
+      TH: Oats
       TD: 1
     TR
-      TD: Hay
+      TH: Hay
       TD: 2
     TR
       TH [1x3]: South
-      TD: Rye
+      TH: Rye
       TD: 3
     TR
-      TD: Hay
+      TH: Hay
       TD: 4
     TR
-      TD: Hay
+      TH: Hay
       TD: 5
     TR
       TH: East
-      TD: Rye
+      TH: Rye
       TD: 6
 Sect
   Caption: Table 4: middle, nothing
@@ -113,23 +113,23 @@ Sect
       TH: Weight
     TR
       TH [1x3]: North
-      TD: Oats
+      TH: Oats
       TD: 1
     TR
-      TD: Hay
+      TH: Hay
       TD: 2
     TR
-      TD: Rye
+      TH: Rye
       TD: 3
     TR
       TH [1x3]: South
-      TD: Hay
+      TH: Hay
       TD: 4
     TR
-      TD: Rye
+      TH: Rye
       TD: 5
     TR
-      TD: Oats
+      TH: Oats
       TD: 6
 Sect
   Caption: Table 6: middle, cmidrule
@@ -140,23 +140,23 @@ Sect
       TH: Weight
     TR
       TH [1x3]: North
-      TD: Oats
+      TH: Oats
       TD: 1
     TR
-      TD: Hay
+      TH: Hay
       TD: 2
     TR
-      TD: Rye
+      TH: Rye
       TD: 3
     TR
       TH [1x3]: South
-      TD: Hay
+      TH: Hay
       TD: 4
     TR
-      TD: Rye
+      TH: Rye
       TD: 5
     TR
-      TD: Oats
+      TH: Oats
       TD: 6
 Sect
   Caption: Table 7: label last, cline of rest
@@ -167,20 +167,20 @@ Sect
       TH: Weight
     TR
       TH [1x3]: North
-      TD: Oats
+      TH: Oats
       TD: 1
     TR
-      TD: Hay
+      TH: Hay
       TD: 2
     TR
-      TD: Rye
+      TH: Rye
       TD: 3
     TR
       TH [1x2]: South
-      TD: Hay
+      TH: Hay
       TD: 4
     TR
-      TD: Oats
+      TH: Oats
       TD: 6
 Sect
   Caption: Table 8: first with rules
@@ -191,17 +191,17 @@ Sect
       TH: Weight
     TR
       TH [1x2]: North
-      TD: Oats
+      TH: Oats
       TD: 1
     TR
-      TD: Hay
+      TH: Hay
       TD: 2
     TR
       TH [1x2]: South
-      TD: Rye
+      TH: Rye
       TD: 3
     TR
-      TD: Hay
+      TH: Hay
       TD: 4
 Sect
   Caption: Table 9: multicol label row last
@@ -212,23 +212,23 @@ Sect
       TH: Weight
     TR
       TH [1x3]: North
-      TD: Oats
+      TH: Oats
       TD: 1
     TR
-      TD: Hay
+      TH: Hay
       TD: 2
     TR
-      TD: Rye
+      TH: Rye
       TD: 3
     TR
       TH [1x3]: South
-      TD: Hay
+      TH: Hay
       TD: 4
     TR
-      TD: Rye
+      TH: Rye
       TD: 5
     TR
-      TD: Oats
+      TH: Oats
       TD: 6
 Sect
   Table

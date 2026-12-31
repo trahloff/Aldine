@@ -1,5 +1,5 @@
 /** What is told of formulas and pictures in German: tongue.js. The words are those MathCAT has where it says the same, and those of a lecture where it does not. */
-const FACES = { capital: 'groß', bold: 'fett', script: 'kalligrafisch', fraktur: 'Fraktur', blackboard: 'mit Doppelstrich', variant: 'Variante', 'sans-serif': 'serifenlos', typewriter: 'Schreibmaschine', upright: 'aufrecht', calligraphic: 'kalligrafisch', italic: 'kursiv', final: 'Schluss-' };
+const FACES = { mirrored: 'gespiegelt', capital: 'groß', bold: 'fett', script: 'kalligrafisch', handwritten: 'in Schreibschrift', fraktur: 'Fraktur', blackboard: 'mit Doppelstrich', variant: 'Variante', 'sans-serif': 'serifenlos', typewriter: 'Schreibmaschine', upright: 'aufrecht', calligraphic: 'kalligrafisch', italic: 'kursiv', final: 'Schluss-' };
 const GREEK = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota', 'kappa', 'lambda', 'mu', 'nu', 'xi', 'omicron', 'pi', 'rho', 'sigma', 'tau', 'upsilon', 'phi', 'chi', 'psi', 'omega'];
 const DIE = /^(?:direkte )?(?:Summe|Vereinigung|disjunkte|eckige)|^vereinigt/;
 const NOUNS = { 'vereinigt mit': 'die Vereinigung', 'geschnitten mit': 'der Durchschnitt', 'disjunkt vereinigt mit': 'die disjunkte Vereinigung', und: 'das Und', oder: 'das Oder', Limes: 'der Limes', 'Limes superior': 'der Limes superior', 'Limes inferior': 'der Limes inferior', 'direkter Limes': 'der direkte Limes', 'inverser Limes': 'der inverse Limes', 'eingekreister Punkt': 'das Produkt mit eingekreistem Punkt', 'eckiger Durchschnitt': 'der eckige Durchschnitt', Tensor: 'das Tensorprodukt' };
@@ -16,8 +16,8 @@ module.exports = {
     const inner = mark && `mit ${SHAPES[mark.shape][2]} ${mark.looks.map((l) => `${LOOKS[l]}en `).join('')}${SHAPES[mark.shape][0]}`;
     return [colour && `${{ light: 'hell', dark: 'dunkel' }[shade] || ''}${COLOURS[colour]}${ending}`, ...looks.map((l) => LOOKS[l] + ending), noun, inner].filter(Boolean).join(' ');
   },
-  greek: (word) => (GREEK.includes(word) ? word[0].toUpperCase() + word.slice(1) : null),
-  letter: (name, faces) => [...faces.filter((f) => f !== 'blackboard').map((f) => FACES[f]), name, ...(faces.includes('blackboard') ? [FACES.blackboard] : [])].join(' '),
+  greek: (word) => ({ mu: 'Mü', nu: 'Nü', upsilon: 'Ypsilon' }[word] || (GREEK.includes(word) ? word[0].toUpperCase() + word.slice(1) : null)),
+  letter: (name, faces) => [...faces.filter((f) => !/^(?:blackboard|handwritten)$/.test(f)).map((f) => FACES[f]), name, ...faces.filter((f) => /^(?:blackboard|handwritten)$/.test(f)).map((f) => FACES[f])].join(' '),
   withArticle: (noun) => NOUNS[noun] || `${DIE.test(noun) ? 'die' : 'das'} ${noun}`,
   /** The article behind a word: "von der Summe", "gleich dem Integral". */
   joined: (word, noun) => {
@@ -31,11 +31,12 @@ module.exports = {
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'Pfeil', line: 'Linie', from: 'von', and: 'und', dashed: 'gestrichelt', dotted: 'gepunktet', hooked: 'mit Haken', 'two-headed': 'mit zwei Spitzen', tailed: 'mit Schaft', double: 'doppelt', 'two-way': 'in beide Richtungen', wavy: 'gewellt', 'maps-to': 'mit Querstrich' },
   /** What MathCAT has the name of another sign for, or none: tongue.js. */
-  misnamed: { letters: /[ℬℰℱℋℐℒℳℛℊℯℴℓ\u{1D49C}-\u{1D503}\u{1D400}-\u{1D433}\u{1D468}-\u{1D49B}\u{1D6A8}-\u{1D6E1}\u{1D71C}-\u{1D755}ℍℙ\u{1D538}-\u{1D56B}\u{1D7D8}-\u{1D7E1}]/u, signs: /[⊤⨁⨂⪯⪰↦⟨⟩¨]/u, isOver: true },
+  misnamed: { letters: /[ℬℰℱℋℐℒℳℛℊℯℴℓ\u{1D49C}-\u{1D503}\u{1D400}-\u{1D433}\u{1D468}-\u{1D49B}\u{1D6A8}-\u{1D6E1}\u{1D71C}-\u{1D755}ℍℙ\u{1D538}-\u{1D56B}\u{1D7D8}-\u{1D7E1}]/u, signs: /[\\⊤⨁⨂⪯⪰↦⟨⟩¨]/u, isOver: true },
   tends: 'geht gegen',
   saysTimes: true,
   limits: { and: 'und', over: 'über', from: 'von', to: 'bis', as: 'für', goesTo: 'gegen', above: 'oberhalb von' },
   /** Behind how often a label stands there: (3 times). */
+  sign: 'Zeichen',
   times: 'mal',
   /** How a sign is called that stands by itself, (∪, ∩). */
   alone: { union: 'Vereinigung', intersection: 'Durchschnitt', 'disjoint union': 'disjunkte Vereinigung', equals: 'Gleichheitszeichen', 'composed with': 'Verknüpfung' },
@@ -86,6 +87,37 @@ is similar to|ähnlich zu
 is similar or equal to|ähnlich oder gleich
 is congruent to|kongruent zu
 is isomorphic to|isomorph zu
+is prime|ist prim
+annuity symbol|Annuitätszeichen
+candrabindu|Candrabindu
+corner|Ecke
+turned comma|umgedrehtes Komma
+bridge|Brücke
+hook|Haken
+curved arrow|gebogener Pfeil
+double vertical bar double left turnstile|doppelter senkrechter Strich mit doppeltem Turnstile nach links
+integral with square|Integral mit Quadrat
+open angle bracket with bar|spitze Klammer mit Strich auf
+close angle bracket with bar|spitze Klammer mit Strich zu
+circle with horizontal bar|Kreis mit waagerechtem Strich
+integral with double stroke|Integral mit doppeltem Strich
+big double wedge|großer doppelter Keil
+big double vee|großer doppelter umgekehrter Keil
+clockwise contour integral|Kurvenintegral im Uhrzeigersinn
+anticlockwise contour integral|Kurvenintegral gegen den Uhrzeigersinn
+fat semicolon|fettes Semikolon
+barred left tack|gestrichener Reißnagel nach links
+left multimap|Multiabbildung nach links
+left double arrow|Doppelpfeil nach links
+cent sign|Centzeichen
+dotless i|i ohne Punkt
+dotless j|j ohne Punkt
+stroke|Querstrich
+turned Y|umgedrehtes Y
+precedes or is similar to|liegt vor oder ist ähnlich zu
+succeeds or is similar to|liegt nach oder ist ähnlich zu
+union with dot|Vereinigung mit Punkt
+and is prime|und ist prim
 is left adjoint to|linksadjungiert zu
 derives and is|leitet ab und ist
 derived from|abgeleitet aus
@@ -267,13 +299,13 @@ the empty set|die leere Menge
 and|und
 or|oder
 not|nicht
-double and|doppeltes Und
-double or|doppeltes Oder
-double barred and|doppelt gestrichenes Und
-and with a dot|Und mit Punkt
-or with a dot|Oder mit Punkt
-curly and|geschwungenes Und
-curly or|geschwungenes Oder
+double wedge|doppelter Keil
+double vee|doppelter umgekehrter Keil
+double barred wedge|doppelt gestrichener Keil
+wedge with a dot|Keil mit Punkt
+vee with a dot|umgekehrter Keil mit Punkt
+curly wedge|geschwungener Keil
+curly vee|geschwungener umgekehrter Keil
 nand|Nicht-und
 wedge|Keil
 vee|umgekehrter Keil
@@ -307,6 +339,8 @@ maps onto|bildet surjektiv ab auf
 embeds into|bettet ein in
 restricted to|eingeschränkt auf
 in equilibrium with|im Gleichgewicht mit
+yields|ergibt
+does not yield|ergibt nicht
 arrow|Pfeil
 right arrow|Pfeil nach rechts
 left arrow|Pfeil nach links
@@ -419,6 +453,7 @@ multiple integral|Mehrfachintegral
 surface integral|Oberflächenintegral
 volume integral|Volumenintegral
 mean integral|Mittelwertintegral
+slashed integral|Integral mit Strich
 circulation integral|Umlaufintegral
 clockwise integral|Integral im Uhrzeigersinn
 anticlockwise integral|Integral gegen den Uhrzeigersinn
@@ -482,7 +517,7 @@ interleaved with|verschachtelt mit
 interleaving|Verschachtelung
 par|Par
 proportion|Verhältnis
-dash colon|Strich Doppelpunkt
+dash colon|Gedankenstrich Doppelpunkt
 restricted|eingeschränkt
 dual|dual
 transpose|transponiert
@@ -592,6 +627,7 @@ with|mit
 with dot above|mit Punkt darüber
 with arrow above|mit Pfeil darüber
 with left arrow above|mit Pfeil nach links darüber
+with right arrow above|mit Pfeil nach rechts darüber
 with left right arrow above|mit Pfeil nach links und rechts darüber
 with diaeresis|mit Trema
 with acute accent|mit Akut
@@ -613,6 +649,16 @@ limit|Limes
 limit superior|Limes superior
 limit inferior|Limes inferior
 a table of|Tabelle mit
+with a line after column|mit einem Strich nach Spalte
+with a line after row|mit einem Strich nach Zeile
+and after row|und nach Zeile
+and column|und Spalte
+and row|und Zeile
+with a line between all columns|mit einem Strich zwischen allen Spalten
+with a line between all rows|mit einem Strich zwischen allen Zeilen
+and between all rows|und zwischen allen Zeilen
+between all columns|zwischen allen Spalten
+between all rows|zwischen allen Zeilen
 rows|Zeilen
 row|Zeile
 columns|Spalten
@@ -679,7 +725,7 @@ triple vertical bar|dreifacher senkrechter Strich
 white bar|weißer Balken
 right turnstile|Turnstile nach rechts
 left tack|Reißnagel nach links
-barred turnstile|gestrichenes Turnstile
+turnstile with two vertical bars|Turnstile mit zwei senkrechten Strichen
 Lie derivative|Lie-Ableitung
 pound sign|Pfundzeichen
 double down tack|doppelter Reißnagel nach unten
@@ -698,7 +744,7 @@ semicolon|Semikolon
 colon|Doppelpunkt
 period|Punkt
 point|Komma
-dash|Strich
+dash|Gedankenstrich
 section sign|Paragrafzeichen
 paragraph sign|Absatzzeichen
 visible space|sichtbares Leerzeichen
@@ -766,6 +812,7 @@ alternating current|Wechselstrom
 single bond|Einfachbindung
 double bond|Doppelbindung
 triple bond|Dreifachbindung
+dotted bond|punktierte Bindung
 end of proof|Ende des Beweises
 tangential|tangential
 sine|Sinus
@@ -859,9 +906,14 @@ an arrow|ein Pfeil
 another arrow|ein anderer Pfeil
 the arrow labelled|dem Pfeil mit der Beschriftung
 the arrow from|dem Pfeil von
+the first arrow from|dem ersten Pfeil von
+the second arrow from|dem zweiten Pfeil von
+the third arrow from|dem dritten Pfeil von
+a point between|einem Punkt zwischen
 arrow from|Pfeil von
 dashed arrow from|gestrichelter Pfeil von
 double arrow from|Doppelpfeil von
+triple arrow from|Dreifachpfeil von
 hooked arrow from|Hakenpfeil von
 arrow with a double head|Pfeil mit doppelter Spitze
 arrow with a double head from|Pfeil mit doppelter Spitze von
@@ -892,14 +944,19 @@ drawing with|Zeichnung mit
 drawing without a description|Zeichnung ohne Beschreibung
 picture with the labels|Bild mit den Beschriftungen
 picture with the label|Bild mit der Beschriftung
+picture with the words|Bild mit den Wörtern
+picture with the word|Bild mit dem Wort
 picture with|Bild mit
 the labels|die Beschriftungen
 the label|die Beschriftung
+the words|die Wörter
+the word|das Wort
 different labels|verschiedene Beschriftungen
 title:|Titel:
 legend:|Legende:
 x axis:|x-Achse:
 y axis:|y-Achse:
+y axis on the right:|y-Achse rechts:
 z axis:|z-Achse:
 x axis|x-Achse
 y axis|y-Achse
@@ -959,7 +1016,81 @@ boxed text|eingerahmter Text
 much-less-than sign|Zeichen für viel kleiner
 much-greater-than sign|Zeichen für viel größer
 back to|zurück zu
+red|rot
+all red|alles rot
+green|grün
+all green|alles grün
+blue|blau
+all blue|alles blau
+orange|orangefarben
+all orange|alles orangefarben
+brown|braun
+all brown|alles braun
+purple|violett
+all purple|alles violett
+pink|pinkfarben
+all pink|alles pinkfarben
+turquoise|türkis
+all turquoise|alles türkis
+violet|violett
+all violet|alles violett
+lavender|lavendelfarben
+all lavender|alles lavendelfarben
+lilac|lila
+all lilac|alles lila
+magenta|magentafarben
+all magenta|alles magentafarben
+teal|petrolfarben
+all teal|alles petrolfarben
+cyan|cyanfarben
+all cyan|alles cyanfarben
+grey|grau
+all grey|alles grau
+shaded|schattiert
+all shaded|alles schattiert
+olive|olivgrün
+all olive|alles olivgrün
+yellow|gelb
+all yellow|alles gelb
+light red|hellrot
+all light red|alles hellrot
+light green|hellgrün
+all light green|alles hellgrün
+light blue|hellblau
+all light blue|alles hellblau
+light orange|hellorangefarben
+all light orange|alles hellorangefarben
+light brown|hellbraun
+all light brown|alles hellbraun
+light purple|hellviolett
+all light purple|alles hellviolett
+light pink|hellpinkfarben
+all light pink|alles hellpinkfarben
+light turquoise|helltürkis
+all light turquoise|alles helltürkis
+light yellow|hellgelb
+all light yellow|alles hellgelb
+dark red|dunkelrot
+all dark red|alles dunkelrot
+dark green|dunkelgrün
+all dark green|alles dunkelgrün
+dark blue|dunkelblau
+all dark blue|alles dunkelblau
+dark orange|dunkelorangefarben
+all dark orange|alles dunkelorangefarben
+dark brown|dunkelbraun
+all dark brown|alles dunkelbraun
+dark purple|dunkelviolett
+all dark purple|alles dunkelviolett
+dark pink|dunkelpinkfarben
+all dark pink|alles dunkelpinkfarben
+dark turquoise|dunkeltürkis
+all dark turquoise|alles dunkeltürkis
+dark yellow|dunkelgelb
+all dark yellow|alles dunkelgelb
 all bold|alles fett
+struck out|durchgestrichen
+end struck out|Ende durchgestrichen
 the same author|dieselbe Person
 reference|Quelle
 references|Quellen
@@ -977,6 +1108,11 @@ below all:|unter allem:
 on the left:|links:
 in the middle:|in der Mitte:
 on the right:|rechts:
+at the top left:|oben links:
+at the top right:|oben rechts:
+at the bottom left:|unten links:
+at the bottom right:|unten rechts:
+above:|oben:
 below:|unten:
 numbers in|Zahlen in
 other number|weitere Zahl
@@ -991,6 +1127,28 @@ lines|Linien
 other line|weitere Linie
 other lines|weitere Linien
 other lines are not told|weitere Linien sind nicht genannt
+the lines and arrows are not told|die Linien und Pfeile sind nicht genannt
+other lines and arrows are not told|weitere Linien und Pfeile sind nicht genannt
+other signs are not told|weitere Zeichen sind nicht genannt
+other parts are not told|weitere Teile sind nicht genannt
+name not told|Name nicht genannt
+the legend is not told|die Legende ist nicht genannt
+there may be more words|es kann mehr Wörter geben
+up to|bis
+loops from a label to itself|Schleifen von einer Beschriftung zu sich selbst
+loop from a label to itself|Schleife von einer Beschriftung zu sich selbst
+the numbers are not told|die Zahlen sind nicht genannt
+other numbers are not told|weitere Zahlen sind nicht genannt
+other words are not told|weitere Wörter sind nicht genannt
+the lines are not told|die Linien sind nicht genannt
+arrow is not told|Pfeil ist nicht genannt
+arrows are not told|Pfeile sind nicht genannt
+other arrow is not told|weiterer Pfeil ist nicht genannt
+other arrows are not told|weitere Pfeile sind nicht genannt
+arrow and other lines are not told|Pfeil und weitere Linien sind nicht genannt
+arrows and other lines are not told|Pfeile und weitere Linien sind nicht genannt
+other arrow and other lines are not told|weiterer Pfeil und weitere Linien sind nicht genannt
+other arrows and other lines are not told|weitere Pfeile und weitere Linien sind nicht genannt
 arrows|Pfeile
 other arrow|weiterer Pfeil
 other arrows|weitere Pfeile
@@ -1015,9 +1173,14 @@ arrow to the left|Pfeil nach links
 arrow upwards|Pfeil nach oben
 arrow downwards|Pfeil nach unten
 at its end|am Ende
+accepting|akzeptierend
+accepting:|akzeptierend:
 node:|Knoten:
 nodes:|Knoten:
 vertical line|senkrechte Linie
+inverted capital U|umgekehrtes großes U
+inverted capital V|umgekehrtes großes V
+inverted capital T|umgekehrtes großes T
 horizontal line|waagerechte Linie
 `,
 };

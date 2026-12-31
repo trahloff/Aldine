@@ -1,0 +1,45 @@
+H1: The best of the barns
+P: A. Miller
+P: November 14, 2023
+Sect
+  Caption: Table 1: The barns. Rank-1 and Rank-2 denote the best and second-best results.
+  Table
+    TR
+      TH: Barn
+      TH: Hay
+      TH: Corn
+      TH: Rye
+    TR
+      TH: North
+      TD: 0.0678(±0.00310)
+        Formula alt=plus or minus
+      TD: 1.45(±0.0214)
+        Span alt=Rank-2 1.45
+        Formula alt=plus or minus
+      TD: 5.61(±0.311)
+        Formula alt=plus or minus
+    TR
+      TH: South
+      TD: 0.0512(±0.00240)
+        Span alt=Rank-2 0.0512
+        Formula alt=plus or minus
+      TD: 1.95(±0.0314)
+        Formula alt=plus or minus
+      TD: 4.99(±0.301)
+        Span alt=Rank-2 4.99
+        Formula alt=plus or minus
+    TR
+      TH: Ours
+      TD: 0.0468(±0.00170)↓3%
+        Span alt=Rank-1 bold 0.0468
+          Formula alt=bold 0.0468
+        Formula alt=plus or minus
+        Formula alt=down arrow
+        Span alt=Rank-1 3%
+      TD: 1.22(±0.0598)
+        Span alt=Rank-1 bold 1.22
+          Formula alt=bold 1.22
+        Formula alt=plus or minus
+      TD: 4.61(±0.275)
+        Span alt=Rank-1 4.61
+        Formula alt=plus or minus

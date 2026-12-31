@@ -291,6 +291,15 @@ const between = (a, b) => (b.x - (a.x2 ?? b.x)) / Math.max(a.size, b.size);
 /** Whether two characters stand on one line, close enough for what is one number: 1\,000 or 0.125. */
 const isBeside = (a, b) => !!a && !!b && a.y === b.y && between(a, b) > -0.1 && between(a, b) < 0.25;
 
+/** Whether two digits with a thin space between them are of one number that is set in groups of three. */
+function isOneNumber(last, p, rest) {
+  let before = '';
+  for (let q = last; q && /^[\d.,]$/.test(q.text); q = isBeside(q.follows, q) ? q.follows : null) before = (q.follows && isBeside(q.follows, q) && between(q.follows, q) > 0.13 ? ' ' : '') + q.text + before;
+  let after = 0;
+  for (let q = p, i = 0; q && /^\d$/.test(q.text); i++) { after++; const beside = rest.filter(isText)[i]; q = isBeside(q, beside) && between(q, beside) < 0.1 ? beside : null; }
+  return (after === 3 && /^\s*[1-9]\d{0,2}(?: \d{3})*$/.test(before)) || (after < 4 && /[.,]\d{3}(?: \d{3})*$/.test(before));
+}
+
 /**
  * Whether a gap of a thin space between two letters, or before a digit, parts
  * them where nothing around is spread: mA\,cm, Table\,3, boat@0\,1.36. Digits in
@@ -302,14 +311,10 @@ function isTypedGap(last, p, rest) {
   const next = rest.find((q) => isText(q) && q.y !== undefined);
   if (ALPHABETIC.test(last.text) && (ALPHABETIC.test(p.text) || /^\d$/.test(p.text))) {
     const isClose = (a, b) => !a || !b || a.y !== b.y || Math.abs(between(a, b)) < 0.1 || between(a, b) > 0.25;
-    return last.font === p.font && isClose(last.follows, last) && isClose(p, next);
+    // the blanks around Sec.~I\,A are nearly as narrow as this gap in a tight line
+    return last.font === p.font && (!!last.space || isClose(last.follows, last)) && (!!next?.space || isClose(p, next));
   }
-  if (!/^\d$/.test(last.text) || !/^\d$/.test(p.text)) return false;
-  let before = '';
-  for (let q = last; q && /^[\d.,]$/.test(q.text); q = isBeside(q.follows, q) ? q.follows : null) before = (q.follows && isBeside(q.follows, q) && between(q.follows, q) > 0.13 ? ' ' : '') + q.text + before;
-  let after = 0;
-  for (let q = p, i = 0; q && /^\d$/.test(q.text); i++) { after++; const beside = rest.filter(isText)[i]; q = isBeside(q, beside) && between(q, beside) < 0.1 ? beside : null; }
-  return !(after === 3 && /^\s*[1-9]\d{0,2}(?: \d{3})*$/.test(before)) && !(after < 4 && /[.,]\d{3}(?: \d{3})*$/.test(before));
+  return /^\d$/.test(last.text) && /^\d$/.test(p.text) && !isOneNumber(last, p, rest);
 }
 
 /** H\,\textsc{i} and Fe\,\textsc{xv}: an element and how far it is ionised, two words. */
@@ -326,7 +331,7 @@ const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3001-\u303f\
  * Decides from the places where words end; the record's own spaces hold in
  * between, in a listing's cells wherever the gap is not very wide.
  */
-function findBlanks(pieces) {
+function findBlanks(pieces, isInFormula) {
   const isUnknown = (p) => p.isLost || p.isAdopted || p.moment < 0;
   let last = null;
   let lead = true; // whether these letters of one size begin a line or stand behind a blank
@@ -342,10 +347,12 @@ function findBlanks(pieces) {
       else if (Math.abs(p.y - last.y) > 0.6 * size) { p.newline = true; p.space = !goesOn(last, pieces.slice(i, i + 8).filter(isText)); } else if (Math.abs(p.y - last.y) < 0.2 * p.size) {
         const gap = (p.x - (last.x2 ?? p.x)) / size;
         if (p.cell && last.cell) p.space ||= gap > 1;
-        // for a character without a place in the record no blank is told either
-        else if (gap < 1.2 && CJK.test(p.text) && CJK.test(last.text)) p.space = false;
+        // for a character without a place in the record no blank is told either; the source tells whether a gap was typed
+        else if (gap < 1.2 && CJK.test(p.text) && CJK.test(last.text)) { p.isGap = p.space && gap > 0.15 && !isUnknown(p) && !isUnknown(last); p.space = false; }
         else if (gap > (isUnknown(p) || isUnknown(last) ? 0.15 : 0.25) || (gap > 0.13 && (isThinSpace(last.text, p.text) || (!p.cell && isTypedGap(last, p, pieces.slice(i + 1, i + 12)))))) p.space = true;
         else if (gap < 0.1 && gap > -1) p.space = false;
+        // 0.001\,70 as siunitx groups it, with a blank of its own: heard as two numbers. In a formula no blank parts words, and in a tight line that of "class 3 100" is as narrow
+        else if (p.space && p.moment === last.moment && isInFormula(p.moment) && gap > 0.155 && gap < 0.2 && last.y === p.y && last.font === p.font && /^\d$/.test(last.text) && /^\d$/.test(p.text) && isOneNumber(last, p, pieces.slice(i + 1, i + 12))) p.space = false;
         // 3\,m is no 3m, which some say as three million
         else if (gap > 0.12 && /^\d$/.test(last.text) && /^[\p{L}°%‰]/u.test(p.text)) p.space = true;
         else if (gap > 0.12 && isIonised(last, pieces.slice(i, i + 8).filter(isText))) p.space = true;
@@ -536,6 +543,9 @@ function turnHebrew(pieces, isHebrew) {
   }
 }
 
+/** A letter smaller than this, in points, is not seen. */
+const NO_SIZE = 0.01;
+
 /** Gives a character the engine side could not place (moment -1) to its neighbours when both are of one moment. */
 function adopt(pieces) {
   const text = pieces.filter(isText);
@@ -583,6 +593,9 @@ function readTogether(pieces) {
   }
 }
 
+/** Letters: what is said between quotation marks is no longer. */
+const LONGEST_QUOTED = 600;
+
 /** Makes an accent drawn over or under a letter one character with it: `reads` on both, { text }. */
 function joinAccents(pieces) {
   const text = pieces.filter((p) => isText(p) && p.x !== undefined);
@@ -616,9 +629,19 @@ function joinAccents(pieces) {
     }
     const [before, beside] = [text[i - 1], text[i + 1]];
     // \glqq of babel: the closing quotes, set as low as a comma
-    if (/^[”’]$/.test(p.text) && !p.reads && /^[\p{L}\p{N}]/u.test(beside?.text || '') && !beside.space && beside.size > 0.9 * p.size && beside.y - p.y > 0.3 * p.size && beside.y - p.y < 0.8 * p.size && Math.abs(beside.x - p.x2) < 0.3 * p.size) {
+    if (/^[”’]$/.test(p.text) && !p.reads && /^[\p{L}\p{N}]/u.test(beside?.text || '') && (!beside.space || beside.x - p.x2 < 0.05 * p.size) && beside.size > 0.9 * p.size && beside.y - p.y > 0.3 * p.size && beside.y - p.y < 0.8 * p.size && Math.abs(beside.x - p.x2) < 0.3 * p.size) {
       p.text = p.text === '”' ? '„' : '‚';
       p.reads = { text: p.text };
+      // csquotes has a blank of no width there
+      beside.space = false;
+      return;
+    }
+    // ,,rund`` as many type it, which an old font leaves two commas
+    if (p.text === ',' && beside?.text === ',' && !p.reads && !beside.space && beside.y === p.y && (!before || p.space || p.newline || before.text === '(') && /^\p{L}/u.test(text[i + 2]?.text || '') && !text[i + 2].space && text.slice(i + 3, i + LONGEST_QUOTED).some((q) => /^[“”]$/.test(q.text))) {
+      p.reads = beside.reads = { text: '„' };
+      p.text = p.as = '„';
+      beside.text = '';
+      beside.as = NO_LETTER;
       return;
     }
     const join = (letter, whole) => {
@@ -958,6 +981,8 @@ function place(pdf, fonts, record, at) {
     adopt(s.pieces);
     if (record.engine === 'pdftex') adoptTurned(s.pieces, isHebrew);
     walk(pdf, s, state, fonts, counter, record.engine === 'pdftex');
+    // the blanks of no size that hyperref sets at the corners of a picture in a link, for XeTeX
+    for (const p of s.pieces) if (isText(p) && p.moment < 0 && p.size < NO_SIZE) p.running = true;
     if (record.engine === 'pdftex') for (const p of s.pieces) if (isText(p) && (inCells(p, { at, events: record.events }) || !TEX_FILE.test(record.files[p.file] || ''))) p.cell = true;
   }
   dropUnseen(pdf, streams);
@@ -966,7 +991,7 @@ function place(pdf, fonts, record, at) {
     // the lines that strike a word out are characters of a font, but none of the word's
     const isStroke = (p) => isText(p) && STROKES.test(record.fonts[p.font] || '');
     for (const p of s.pieces) if (isStroke(p)) p.space = false;
-    findBlanks(s.pieces.filter((p) => !isStroke(p)));
+    findBlanks(s.pieces.filter((p) => !isStroke(p)), (moment) => record.events[moment]?.code === 'M');
     joinSpaced(s.pieces);
     holdTogether(s.pieces, at);
   }

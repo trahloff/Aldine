@@ -9,7 +9,37 @@ const { optionsIn } = require('./options.js');
 const CM = { '': 1, cm: 1, mm: 0.1, pt: 2.54 / 72.27, bp: 2.54 / 72, in: 2.54 };
 const LENGTH = /^\{?\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*(cm|mm|pt|bp|in)?\s*\}?$/;
 /** A typed length in centimetres, or null; `unit`: what a bare number has. */
-const lengthOf = (text, unit = '') => { const [, n, u] = LENGTH.exec(text.trim()) || []; return n === undefined ? null : Number(n) * CM[u || unit]; };
+function lengthOf(text, unit = '') {
+  const [, n, u] = LENGTH.exec(text.trim()) || [];
+  if (n !== undefined) return Number(n) * CM[u || unit];
+  const value = unit === '' ? reckon(text) : null;
+  return value;
+}
+
+const RECKONED = { sin: (d) => Math.sin(d * Math.PI / 180), cos: (d) => Math.cos(d * Math.PI / 180), tan: (d) => Math.tan(d * Math.PI / 180), sqrt: Math.sqrt, abs: Math.abs, int: Math.trunc, floor: Math.floor, mod: (a, b) => a % b };
+/** What a sum or product of typed numbers comes to, {90-60*2}, as TikZ reckons it; null where anything else stands in it. */
+function reckon(text) {
+  if (text.length > 200) return null;
+  const all = text.replace(/[{}]/g, ' ').match(/\d+\.?\d*|\.\d+|[a-z]+|\S/g) || [];
+  let i = 0;
+  let depth = 0;
+  const value = () => {
+    const t = all[i++];
+    if (t === '-') return -value();
+    if (t === '+') return value();
+    if (t === '(') { if (++depth > 20) return NaN; const v = sum(); depth--; return all[i++] === ')' ? v : NaN; }
+    if (t === 'pi') return Math.PI;
+    if (t === 'mod') { if (all[i++] !== '(' || ++depth > 20) return NaN; const a = sum(); const b = all[i++] === ',' ? sum() : NaN; depth--; return all[i++] === ')' ? RECKONED.mod(a, b) : NaN; }
+    // TeX is a little off with decimals, which may be one less when it is cut
+    if (/^(?:int|floor)$/.test(t || '') && all.some((x) => x.includes('.'))) return NaN;
+    if (Object.hasOwn(RECKONED, t || '')) return all[i] === '(' ? RECKONED[t](value()) : NaN;
+    return /^[\d.]/.test(t || '') ? Number(t) : NaN;
+  };
+  const product = () => { let v = value(); while (/^[*/]$/.test(all[i] || '')) v = all[i++] === '*' ? v * value() : v / value(); return v; };
+  const sum = () => { let v = product(); while (/^[-+]$/.test(all[i] || '')) v = all[i++] === '+' ? v + product() : v - product(); return v; };
+  const v = sum();
+  return i === all.length && Number.isFinite(v) ? v : null;
+}
 
 /** Options with those of the styles they name in their place. */
 function expanded(text, styles, depth = 0) {
@@ -59,4 +89,4 @@ const round = (n) => { const r = Math.round(n * 1e6) / 1e6; return r === 0 ? 0 :
 /** The same for the same place. */
 const keyOf = (place) => (place ? `${place.id}@${round(place.x)},${round(place.y)}` : null);
 
-module.exports = { expanded, frameOf, placeOf, keyOf, lengthOf };
+module.exports = { expanded, frameOf, placeOf, keyOf, lengthOf, reckon };

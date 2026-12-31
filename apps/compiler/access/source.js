@@ -194,7 +194,7 @@ class Source {
       // \begin{verbatim} cannot be typed in a definition, but \verbatim can
       const own = [...text.matchAll(OWN)].filter((m) => /\\(?:[BL]?[Vv]erbatim|alltt|lstlisting)(?![A-Za-z@])/.test(argumentsFrom(text, m.index + m[0].length, 1).braces[0] || ''));
       return [...[...text.matchAll(DEFINED)].map((m) => m[1] || m[2]), ...own.map((m) => m[1])];
-    }));
+    }).concat(this.uses('moreverb') ? ['listing', 'listingcont'] : [], this.uses('spverbatim') ? ['spverbatim'] : []));
     return this.code;
   }
 
@@ -621,7 +621,9 @@ class Source {
   /** Whether the paper explains bold letters: "bold upper case letters denote matrices", "vectors are denoted by \\mathbf{x}". Then each has to be heard. */
   saysBold() {
     const text = this.own().map((file) => this.lines(file).map(withoutComment).join(' ')).join(' ');
-    for (const [sentence] of text.matchAll(/[^.]{0,200}\b(?:vectors?|matri(?:x|ces))\b[^.]{0,200}/gi)) {
+    // looked for at every letter of the paper, the words around "vector" took longer than all else asked of the source
+    const about = text.split('.').filter((part) => /bold|\\mathbf|\\bm/i.test(part) && /vector|matri/i.test(part)).join('.');
+    for (const [sentence] of about.matchAll(/[^.]{0,200}\b(?:vectors?|matri(?:x|ces))\b[^.]{0,200}/gi)) {
       if (/\bbold(?:-?faced?)?\b/i.test(sentence) && /\b(?:letters?|case|fonts?|symbols?|characters?|denot\w+|typed|written|typeset|represent\w*)\b/i.test(sentence)) return true;
       if (/\b(?:vectors?|matrices)\b[^.]{0,60}\b(?:are|is)\s+(?:denoted|represented|written|typeset)\b[^.]{0,60}\\(?:mathbf|boldsymbol|bm)\b/i.test(sentence)) return true;
     }
@@ -1175,6 +1177,28 @@ class Source {
 
   /** What a command of the author's own stands for; '' for others. */
   bodyOf(name) { return this.definitions().get(name)?.body || ''; }
+
+  /** Whether ln typed as two letters is the logarithm: the paper has \ln too, or no l by itself. */
+  typesLogarithm() {
+    if (this.hasLogarithm === undefined) {
+      const parts = [...this.partsInFormulas(false)].join('\n');
+      this.hasLogarithm = /\\ln(?![A-Za-z])/.test(parts) || !/(?<![A-Za-z\\])l(?![A-Za-z])/.test(parts);
+    }
+    return this.hasLogarithm;
+  }
+
+  /** The names the commands in a formula write, with those of the commands they hold. */
+  namesInCalls(tex, depth = 3) {
+    const given = this.namesGiven();
+    const found = new Set();
+    for (const [, name] of tex.matchAll(/\\([A-Za-z]+)/g)) {
+      const body = this.definitions().get(name)?.body;
+      if (!body || body.length > 400) continue;
+      for (const [word] of body.replace(/\\[A-Za-z@]+\*?/g, ' ').matchAll(/(?<![A-Za-z])[A-Za-z]{2,5}(?![A-Za-z])/g)) if (given.has(word)) found.add(word);
+      if (depth) for (const word of this.namesInCalls(body, depth - 1)) found.add(word);
+    }
+    return found;
+  }
 
   /** The words the author's commands without a parameter stand for, as the Norm of \newcommand{\Normi}{Norm_i}. */
   wordsInDefinitions() {

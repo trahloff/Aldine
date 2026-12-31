@@ -30,7 +30,8 @@ const read = (tree) => {
   interpret(tree);
   const xml = mathml(tree, false);
   sameSigns(tree, xml);
-  return [speech(tree), [...xml.matchAll(/intent="([^"]*)"/g)].map((m) => m[1])];
+  // the parts of a pair of brackets are no words
+  return [speech(tree), [...xml.matchAll(/intent="(?!_\(\$open,)([^"]*)"/g)].map((m) => m[1])];
 };
 const eq = (tree, words, intents, what) => assert.deepEqual(read(tree), [words, intents], what);
 
@@ -86,13 +87,13 @@ eq(row(mo('{'), mi('x'), mo('∣'), mi('x'), mo('>'), mn('0'), mo('}')), 'open b
 }
 eq(row(mo('{'), mi('x'), mo(':'), mo('|'), mi('x'), mo('|'), mo('<'), mn('1'), mo('}')), 'open brace x such that vertical bar x vertical bar is less than 1 close brace', ['_such-that'], 'a colon in a set, before an absolute value');
 eq(row(mi('a'), mo('⋠', { role: 'rel' }), mi('b')), 'a not curly less than or equal to b', ['_not-curly-less-than-or-equal-to'], 'a struck relation that is a verb');
-eq(row(mi('x'), { type: 'munder', base: { type: 'mover', base: mo('≶', { role: 'rel' }), script: mi('p') }, script: mi('q') }, mi('t')), 'x is less than or greater than with p above and q below t', [], 'a relation with something above and below');
+eq(row(mi('x'), { type: 'munder', base: { type: 'mover', base: mo('≶', { role: 'rel' }), script: mi('p') }, script: mi('q') }, mi('t')), 'x is less than or greater than with p above and q below, t', [], 'a relation with something above and below');
 eq(row(mi('𝔼'), mo('{'), mi('x'), mo('|'), mi('y'), mo('}')), 'blackboard capital E open brace x given y close brace', ['_given'], 'a mean in braces');
 // what MathCAT would take for a set, a word or a function
 {
   const signs = (s) => [...s].map((c) => (/\p{L}/u.test(c) ? mi(c) : /\d/.test(c) ? mn(c) : mo(c)));
   const xml = (...kids) => mathml(row(...kids), false).replace(/^<math[^>]*>|<\/math>$/g, '');
-  const PLAIN = '<mrow><mo>\u2063</mo>';
+  const PLAIN = ' intent="_($open,$held,$shut)"';
   for (const [text, isPlain] of [['v{4}', true], ['v{a,b}', true], ['{x,y}', false], ['u={x,y}', false]]) assert.equal(mathml(interpret(row(...signs(text))), false).includes(PLAIN), isPlain, text);
   assert.ok(xml(...signs('dxdy')).includes('<mi>d</mi><mo>\u2062</mo><mi>x</mi><mo>\u2062</mo><mi>d</mi>'), 'four letters in a row are no word');
   assert.ok(xml(...signs('abc')).includes('<mi>a</mi><mi>b</mi>'), 'three are read as letters');
@@ -103,7 +104,7 @@ eq(row(mi('𝔼'), mo('{'), mi('x'), mo('|'), mi('y'), mo('}')), 'blackboard cap
   assert.ok(xml(mi('i'), sub(mi('m'), mi('l')), mi('φ')).includes('<mi>i</mi><mo>\u2062</mo><msub>'), 'and with an index');
   const both = (base, low, high) => ({ type: 'msubsup', base, low, high });
   const over = (top, bottom) => ({ type: 'mfrac', bar: true, top, bottom });
-  const said = (x) => [...xml(interpret(x)).matchAll(/intent="([^"]*)"/g)].map((m) => m[1]);
+  const said = (x) => [...xml(interpret(x)).matchAll(/intent="(?!_\(\$open,)([^"]*)"/g)].map((m) => m[1]);
   assert.deepEqual(said(both(mi('P'), mi('n'), mi('m'))), ['_($b,_sub,$l,_superscript,$h)'], 'no permutations of m things');
   // what brackets hold is lost where only the closing one has the scripts
   for (const [open, close] of ['⟦⟧', '⟪⟫', '⦃⦄', '⦇⦈', '⌜⌝', '⟨⟩']) assert.match(xml(interpret(row(mo(open), mi('x'), both(mo(close), mi('S'), mi('Z'))))), /<msubsup[^>]*><mrow[^>]*><mo[^>]*>.<\/mo><mi[^>]*>x<\/mi><mo/, `${open}x${close} is one thing`);
@@ -193,7 +194,7 @@ eq(row(mi('F'), mo('('), mo('|'), mi('a'), mo('⟩'), mo('⟨'), mi('b'), mo('|'
   assert.ok(said.includes('<msup><mrow><mo>|</mo><mi>a</mi><mo>|</mo></mrow>'), `a bar behind a sum begins a pair: ${said}`);
 }
 {
-  const isNoInterval = (before, open, a, b, close) => mathml(interpret(row(...before, mo(open), a, mo(','), b, mo(close))), false).includes('<mo>\u2063</mo><mo>,</mo>');
+  const isNoInterval = (before, open, a, b, close) => mathml(interpret(row(...before, mo(open), a, mo(','), b, mo(close))), false).includes('$held');
   assert.deepEqual([isNoInterval([mi('X'), mo('⊆')], '(', mi('ℝ'), mi('d'), ')'), isNoInterval([mi('x'), mo('∈')], '(', mi('a'), mi('b'), ')')], [true, false], 'a set with a distance is a pair, a and b may be ends');
   const [a, b] = [mi('a'), mi('b')];
   assert.ok(isNoInterval([mi('μ'), mo('=')], '(', a, b, ')') && isNoInterval([mi('𝔼')], '[', a, b, ']') && isNoInterval([], '[', a, b, ']') && isNoInterval([mi('J')], '(', a, mi('∞'), ')'), 'a vector, a mean, a commutator and what a function takes');
@@ -217,7 +218,7 @@ eq(sup(mn('0.1'), row(mo('∗'), mo('∗'))), '0.1 star star', ['_($b,_star-star
 eq(sup(mi('x'), row(mo('('), mi('k'), mo(')'))), 'x superscript open paren k close paren', ['_($b,_superscript,$h)'], 'an index in parentheses');
 eq(sup(mi('x'), mi('nom', { upright: true })), 'x superscript nom', ['_($b,_superscript,$h)'], 'a word above');
 eq(sup(mi('T'), row(mi('μ'), mi('ν'))), 'capital T superscript mu nu end superscript', ['_($b,_superscript,$h,_end-superscript)'], 'the indices of a tensor');
-for (const [sign, name] of [['∼', 'tilde'], ['≅', 'isomorphism sign'], ['≃', 'equivalence sign']]) assert.equal(speech(interpret(row(mi('a'), { type: 'mover', base: mo('⟶'), script: mo(sign) }, mi('b')))), `a arrow with ${name} above b`, 'a relation at an arrow is a sign');
+for (const [sign, name] of [['∼', 'tilde'], ['≅', 'isomorphism sign'], ['≃', 'equivalence sign']]) assert.equal(speech(interpret(row(mi('a'), { type: 'mover', base: mo('⟶'), script: mo(sign) }, mi('b')))), `a arrow with ${name} above, b`, 'a relation at an arrow is a sign');
 eq(sup(mi('x'), mn('2')), 'x squared', [], 'a power');
 eq({ type: 'msubsup', base: mn('1.2'), low: row(mo('−'), mn('0.2')), high: row(mo('+'), mn('0.3')) }, '1.2 with plus 0.3 above and minus 0.2 below', ['_($b,_with-plus,$h,_above-and-minus,$l,_below)'], 'the errors of a number');
 eq(row(mn('5.1'), mo('±'), mn('0.3'), mo('('), { type: 'mtext', text: 'stat' }, mo(')')), '5.1 plus or minus 0.3 open paren stat close paren', [], 'which error it is');
@@ -239,7 +240,7 @@ assert.match(before(row(sup(row(), mn('3')), { type: 'msub', base: mi('P'), scri
 assert.ok(!before(row(mo('∏'), { type: 'msubsup', base: row(), low: mi('k'), high: mi('m') }, { type: 'msub', base: mi('x'), script: mi('k') })).includes('mmultiscripts'), 'the limits of a product that stand beside it');
 assert.match(before({ type: 'msub', base: mi('x'), script: row(mn('21'), mi('R', { upright: true })) }), /<mn>21<\/mn><mo>\u2063<\/mo><mi/, 'a letter behind a number in an index, no unit');
 assert.match(before(sup(mi('e'), row(mi('μ'), { type: 'msub', base: mo('⋃'), script: mi('i') }, mi('B')))), /_to-the-power/, 'all of an exponent with a union');
-assert.ok(mathml(interpret(row(mi('x'), mo('='), mo('('), mi('a'), mo(','), mi('b'), { type: 'msup', base: mo(')'), script: mi('⊤') })), false).includes('intent="_($b,_transpose)"><mrow arg="b"><mo>(</mo><mrow><mi>a</mi>'), 'the brackets and what they hold are the base');
+assert.match(mathml(interpret(row(mi('x'), mo('='), mo('('), mi('a'), mo(','), mi('b'), { type: 'msup', base: mo(')'), script: mi('⊤') })), false), /intent="_\(\$b,_transpose\)"><mrow arg="b"[^>]*><mo[^>]*>\(<\/mo><mrow[^>]*><mi>a<\/mi>/, 'the brackets and what they hold are the base');
 
 {
   const range = (...kids) => { const tree = row(...kids); interpret(tree); readRange(tree); return speech(tree); };
@@ -406,7 +407,7 @@ eq(row(mn('5'), mi('m', { upright: true })), '5 m', [], 'a unit stays one');
 
 {
   // ({\\bf u, I}): the comma stands in a group, and a reader takes u and I for the ends of an interval where it is not set apart
-  const pair = (before, ...behind) => mathml(interpret(row(...before, mo('('), row(mi('u'), mo(','), mi('I')), mo(')'), ...behind)), false).includes('<mo>\u2063</mo><mo>,</mo>');
+  const pair = (before, ...behind) => mathml(interpret(row(...before, mo('('), row(mi('u'), mo(','), mi('I')), mo(')'), ...behind)), false).includes('$held');
   assert.deepEqual([pair([], mo('='), mn('1')), pair([mi('g'), mo('=')]), pair([mi('x'), mo('∈')])], [true, true, false], 'a pair in a group');
 }
 
@@ -505,7 +506,7 @@ const paper = (...formulas) => {
 }
 {
   const ring = (...others) => paper([sup(mi('θ'), mo('∘'))], ...others.map((x) => [sup(x, mo('∘'))]))[0].alt;
-  assert.deepEqual([ring(), ring(mi('b')), paper([sup(mn('30'), mo('∘'))])[0].alt], ['theta circle', 'theta circle', '30 degrees'], 'a letter no word calls an angle, and a number');
+  assert.deepEqual([ring(), ring(mi('b')), paper([sup(mn('30'), mo('∘'))])[0].alt], ['theta superscript circle', 'theta superscript circle', '30 degrees'], 'a letter no word calls an angle, and a number');
 }
 {
   const square = (n) => paper([sup(mi('w'), row(mo('∗'), mn('2')))], [sup(mi('w'), row(mo('∗'), mi(n)))])[0].alt;
@@ -676,7 +677,7 @@ assert.ok(!told(...signsOf('L(t,a)P'))[1].includes('</mrow><mo>\u2063</mo><mi>P<
 {
   const words = (...kids) => paper(kids)[0].alt;
   const over = { type: 'mover', base: mo('∼'), script: { type: 'mtext', text: 'i.i.d.' } };
-  assert.equal(words(mi('x'), over, mi('P')), 'x is distributed as with i.i.d. above capital P', 'i.i.d.');
+  assert.equal(words(mi('x'), over, mi('P')), 'x is distributed as with i.i.d. above, capital P', 'i.i.d.');
   assert.equal(words(mi('x'), mo('∣'), mi('y'), mo('∼'), { type: 'mtext', text: 'Dirichlet' }, ...signsOf('(a)')), 'x given y is distributed as Dirichlet open paren a close paren', 'a law with a name');
   assert.ok(!/given/.test(words(...signsOf('x∣y∼z'))), 'no law, no condition');
 }
@@ -760,7 +761,7 @@ assert.deepEqual([...'𝛍𝝁μ𝜇𝚪Γ𝛁∇𝗔'].map((c) => speech(mi(c))
 }
 assert.deepEqual([told(sup(mi('Γ'), mo('≠')))[0], told(at(mi('X'), mo('≤')))[0], told(sup(mi('x'), mo('∗')))[0]], ['capital gamma superscript not equal to', 'capital X sub less than or equal to end sub', 'x star'], 'a relation as an index');
 {
-  assert.deepEqual(['(a,b)⊆(c,d)', 'A⊆(c,d)', 'x∈(c,d)'].map((s) => told(...signsOf(s))[1].split('<mo>\u2063</mo><mo>,</mo>').length - 1), [2, 0, 0], 'pairs that are parts of pairs, and intervals');
+  assert.deepEqual(['(a,b)⊆(c,d)', 'A⊆(c,d)', 'x∈(c,d)'].map((s) => told(...signsOf(s))[1].split('$held').length - 1), [2, 0, 0], 'pairs that are parts of pairs, and intervals');
 }
 assert.deepEqual([told(...signsOf('x⊕y'))[0], told(...signsOf('V⊕W'))[0]], ['x circled plus y', 'capital V direct sum capital W'], '⊕');
 {
@@ -780,7 +781,7 @@ assert.deepEqual([told(...signsOf('x⊕y'))[0], told(...signsOf('V⊕W'))[0]], [
   assert.deepEqual([numbers([to('x', '2'), mo('+'), to('m', '2')]), numbers([to('ℝ', '2')], [to('ℝ', 'n')]), numbers([to('B', '3')], [to('B', 'k')], signsOf('B>1')), numbers([to('K', '2')], [to('K', 'q')], signsOf('K>1')), numbers([to('P', '2')], [{ ...to('P', '1'), script: mi('∞') }], signsOf('P>1'))], [all('power', 2), ...all(['power'], 4)], 'powers beside other powers');
 }
 assert.deepEqual([told(sup(row(mo('{'), mn('0'), mo(','), mn('1'), mo('}')), mi('H')))[0], told(at(mo('∑'), row(mi('i'), mo('='), mn('1')), mi('G')), mi('x'))[0].replace(/^the /, ''), told(sup(mi('V'), mi('G')))[0]], ['open brace 0 comma 1 close brace to the capital H', 'sum from i equals 1 to capital G of x', 'capital V superscript capital G'], 'words of length H, a sum up to G, and what G leaves as it is');
-assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, mo('∘')))[0]), ['f circle', 'capital S circle', 'theta degrees', '45 degrees'], 'a dual and an interior are no angles');
+assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, mo('∘')))[0]), ['f superscript circle', 'capital S superscript circle', 'theta degrees', '45 degrees'], 'a dual and an interior are no angles');
 // a value and what stands beside it, and signs above that are no powers
 {
   const apart = (...kids) => /\u2063/.test(told(...kids)[1]);
@@ -867,6 +868,9 @@ assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, m
   assert.ok(isIn('_end-power', mo('['), ...signsOf('0,1'), sup(mo(']'), at(mi('n'), mi('b')))), 'and where it ends');
   assert.ok(isIn('_open-bracket', mo('['), mn('3'), mo(','), mn('224'), mo(','), mn('224'), mo(']')), 'sizes are no interval');
   const applies = (...kids) => isIn('\u2061', ...kids);
+  // ]a, f(x)[ as a whole row was made a row of its own again and again
+  const interval = [mo(']'), mi('a'), mo(','), mi('f'), mo('('), mi('x'), mo(')'), mo('[')];
+  for (const kids of [interval, [mo('{'), ...interval, mo('}')], [mi('t'), mo('∈'), ...interval], [...interval.slice(0, -1), { type: 'msup', base: mo('['), script: mn('2') }], [mo('['), ...interval.slice(1)]]) assert.ok(told(...kids)[1].includes('<mi>a</mi>'), 'an interval that is all of a row');
   const hat = (base) => ({ type: 'mover', base, script: mo('^'), accent: true });
   assert.deepEqual([applies(at(mn('𝟏'), mi('A')), ...signsOf('(x)')), applies(...signsOf('(Sμ)(A)')), applies(hat(row(mi('P'), mi('I'))), ...signsOf('(s)')), applies(...signsOf('(a+b)(c+d)'))], [true, true, true, false], 'what stands before an argument');
   assert.ok(isIn('form="infix"', at(mo('∂'), mi('t')), mo('−'), mi('A')), 'a minus behind a derivative');
@@ -1182,7 +1186,7 @@ assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, m
   const entry = (of, below, above) => [mo('['), ...of, { type: 'msubsup', base: mo(']'), low: below, high: mn(above) }];
   const root = (c) => ({ type: 'msqrt', base: mi(c) });
   const words = (...f) => told('A mill', f)[0];
-  assert.match(words(mi('u'), limit, power('z', mn('3'))), /^u tilde sign with z goes to 0 above z/);
+  assert.match(words(mi('u'), limit, power('z', mn('3'))), /^u tilde sign with z goes to 0 above, z/);
   assert.match(words(...signsOf('P∼λP')), /tilde sign/);
   assert.match(words({ type: 'mfrac', top: mn('1'), bottom: maximum(mn('3')), bar: true }), /max sub t cubed/);
   assert.match(words(maximum(), mo('≡'), mi('b')), /^max sub t is/);

@@ -1,8 +1,14 @@
 H1: Capítulo 1 El viento
-P: El molino gira 1 con sen x y límx→0 f, si máx f = 12
+P: El molino gira 1 con sen x y límx→0 f, si máx f = 1 2
+  Reference
   Formula alt=seno x
   Formula alt=el límite cuando x tiende a 0 de f
   Formula alt=max f igual a 1
+  Reference
 H2: Notas
-P: 1 Una nota.
-P: 2 Otra nota.
+Note: 1 Una nota.
+  Lbl: 1
+  P: Una nota.
+Note: 2 Otra nota.
+  Lbl: 2
+  P: Otra nota.

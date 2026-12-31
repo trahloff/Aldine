@@ -1,0 +1,39 @@
+H1: Barns and their sacks
+P: A. Miller
+P: November 14, 2023
+Sect
+  Caption: Table 1: Barns by weight.
+  Table
+    TR
+      TH: Barn
+      TH: Weight
+      TH: Doors
+      TH: Sacks
+    TR
+      TH: Hay
+      TD: 0.53
+      TD: 11
+      TD: 5a
+        Formula alt=5 superscript a
+    TR
+      TH: Oats
+      TD: 0.10
+      TD: 13
+      TD: 19a
+        Formula alt=19 superscript a
+    TR
+      TH: Rye
+      TD: 0.90
+      TD: 2b
+        Formula alt=2 superscript b
+      TD: 5a
+        Formula alt=5 superscript a
+  L
+    LI
+      LBody
+        P: Note: a The sack at the door is counted, too. b One is closed.
+          Formula alt=superscript a
+          Formula alt=superscript b
+P: Here 2a is a power of two for a number a.
+  Formula alt=2 to the a
+  Formula alt=a

@@ -1,0 +1,92 @@
+H1: Looks told elsewhere
+P: Anna Miller
+P: May 2030
+Sect
+  Caption: Table 1: Sacks in an hour. The best values are in bold, the second best are underlined.
+  Table
+    TR
+      TH: Mill
+      TH: Rye
+      TH: Oats
+      TH: Bran
+    TR
+      TH: Upper mill
+      TD: 1.2
+      TD: 1.4
+        Span alt=bold 1.4
+      TD: 3
+    TR
+      TH: Lower mill
+      TD: 1.9
+        Span alt=bold 1.9
+      TD: 1.3
+        Span alt=underlined 1.3
+      TD: 4
+    TR
+      TH: New mill
+      TD: 1.3
+        Span alt=underlined 1.3
+      TD: 1.1
+      TD: 5
+        Span alt=bold 5
+Sect
+  Caption: Table 2: Sacks in an hour of the old mills.
+  Table
+    TR
+      TH: Mill
+      TH: Rye
+      TH: Oats
+      TH: Corn
+    TR
+      TH: Hill mill
+      TD: 1.5 ±0.1
+        Formula alt=underlined 1.5 plus or minus 0.1
+      TD: 1.6
+        Span alt=bold 1.6
+      TD: 2
+    TR
+      TH: Lake mill
+      TD: 1.8
+        Span alt=bold 1.8
+      TD: 1.2
+      TD: 4
+        Span alt=underlined 4
+Sect
+  Caption: Table 3: Hours of work.
+  Table
+    TR
+      TH: Worker
+      TH: Days
+      TH: Nights
+    TR
+      TH: Ben
+      TD: 12
+      TD: 3
+    TR
+      TH: Eva
+      TD: 10
+      TD: 5
+Sect
+  Caption: Table 4: Sacks in an hour of the new mill. Ours is highlighted in bold.
+  Table
+    TR
+      TH: Mill
+      TH: Rye (sacks)
+      TH: Oats ↑
+        Formula alt=up arrow
+    TR
+      TH: Without the wheel
+      TD: 1.5
+      TD: 1.6
+        Span alt=underlined 1.6
+    TR
+      TH: Without the stone
+      TD: 1.7
+        Span alt=underlined 1.7
+      TD: 1.2
+    TR
+      TH: Mill Wheel
+      TD: 1.9
+        Span alt=bold 1.9
+      TD: 1.8
+        Span alt=bold 1.8

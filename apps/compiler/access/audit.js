@@ -97,7 +97,7 @@ const UNNAMED = /(?![−<>=+|~^`¬±×÷□■◇◆○●△▵▲▽▼☆★�
 /** Signs that fonts and Unicode have under several names, each row as its first. */
 const SAME = new Map(['≤⩽≦', '≥⩾≧', '∪⋃', '∩⋂', '⊕⨁', '⊗⨂', '⊙⨀', '∧⋀', '∨⋁', '⊎⨄', '∫∮⨍⨏⨎⨖∱∲∳⨑', '×⨉', '*∗⋆★☆', '∅⌀', '\\∖⧵', '⊥⟂⫫', '△▵▲', '▽▿▼', '◇⋄♢◊◆', '▷▹⊳▶', '◁◃⊲◀', '□◻▢■', '•∙·⋅●', '◦∘○°◯', '≺⪯≼', '≻⪰≽'].flatMap((row) => [...row].map((c) => [c, row[0]])));
 /** What may be drawn as part of another sign or of several: strokes, arrows, roots, dots, signs with one over the other. ∆ is a letter. */
-const PARTS = /[-−=/|∣‖∥\u2190-\u21ff\u27f0-\u27ff\u2900-\u297f╌∼≅≃≐≑≔≕≗≜≝≞≟⊢⊨∆√⌜⌝⌞⌟\u239b-\u23b9\u20d3⋯⋮⋱⋰⋈▷◁…∅∶∷⊩⊓⊔⊏⊐⌣⫝•◦‹<>⟨⟩^~¯_\\\p{Sk}]/u;
+const PARTS = /[-−=/|∣‖∥⦀\u2190-\u21ff\u27f0-\u27ff\u2900-\u297f╌∼≅≃≐≑≔≕≗≜≝≞≟⊢⊨∆√⌜⌝⌞⌟\u239b-\u23b9\u20d3⋯⋮⋱⋰⋈▷◁…∅∶∷⊩⊓⊔⊏⊐⌣⫝•◦‹<>⟨⟩^~¯_\\\p{Sk}]/u;
 const firmIn = (text) => [...text.normalize('NFKD')].map((c) => SAME.get(c) || c).filter((c) => /[\p{Sm}\p{So}*]/u.test(c) && !PARTS.test(c));
 
 /** Whether a letter has an accent of its own: its place may be that of the accent. */
@@ -119,7 +119,7 @@ function scriptsOnPage(chars) {
 /** Greek letters by the names they are told with. */
 const NAMES_OF_LETTERS = new Map(Object.entries({ alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', ell: 'l', Celsius: 'C', Fahrenheit: 'F', squared: '2', cubed: '3', cube: '3' }));
 /** What the words say about the formula's build, with letters and numbers that are none of its own. */
-const FRAMEWORK = /\ba diagram of boxes;(?: (?:one row|\d+ rows) of[^;]*;)?|\b\d+ cases(?=;)|\bcase \d+:|\bend cases\b|\ba (?:table|diagram) of (?:\d+|one) rows?\b|\b(?:is|not) a (?=(?:proper )?su[bp]|normal|partition of)|\brow \d+(?: column \d+)?:|\bWeierstrass p\b|\bexists a(?= unique\b)|(?<=\bat (?:most|least) )a(?= constant\b)|\bturned [FG]\b|, with (?:an?|two) [a-z ]+,|(?<=\bcircled )capital S\b|-(?:th|st|nd|rd)\b|(?<=\d)(?:th|st|nd|rd)\b/g;
+const FRAMEWORK = /\ba diagram of boxes;(?: (?:one row|\d+ rows) of[^;]*;)?|\b\d+ cases(?=;)|\bcase \d+:|\bend cases\b|\ba (?:table|diagram) of (?:\d+|one) rows?\b|, with a line (?:after|between all) (?:columns?|rows?)[^;]*(?=;)|, vertical line(?=,)|\b(?:is|not) a (?=(?:proper )?su[bp]|normal|partition of)|\brow \d+(?: column \d+)?:|\bWeierstrass p\b|\bexists a(?= unique\b)|(?<=\bat (?:most|least) )a(?= constant\b)|\bturned [FG]\b|, with (?:an?|two) [a-z ]+,|(?<=\bcircled )capital S\b|-(?:th|st|nd|rd)\b|(?<=\d)(?:th|st|nd|rd)\b/g;
 
 /** The T or other sign of a transposed matrix, which is told by what it means. */
 const TRANSPOSE = 'transpose';
@@ -140,6 +140,8 @@ const writtenIn = (leaves) => leaves.flatMap((l) => {
   if (l.tag === 'mtext') return saidIn(l.text.replace(/[①-⑳Ⓐ-⓪]/gu, (c) => ` ${c.normalize('NFKC')} `));
   // µm is told as micrometers
   if (/^[μµ]\p{Script=Latin}+$/u.test(l.text)) return [];
+  // dk1, a name with its number
+  if (/^[A-Za-z]{2,4}\d{1,2}$/.test(l.text) && l.tag === 'mi') return saidIn(l.text);
   // aleph and its like are signs with names of their own
   const letters = [...l.text.normalize('NFKC')].filter((c) => /\p{L}/u.test(c) && !/\p{Script=Hebrew}/u.test(c));
   if (/\p{Script=Hebrew}|[ℵℶℷℸ]/u.test(l.text)) return [];
@@ -211,6 +213,8 @@ function checkFormula(x, note, fonts, words) {
   const digitOf = (p) => { const [digit, told] = { '⊬': ['0', '𝟘'], '⊮': ['1', '𝟙'] }[p.text] || []; return digit && leaves.some((l) => l.text.includes(told)) ? digit : ''; };
   const page = letters.flatMap((p) => (digitOf(p) ? [digitOf(p)] : p.text === '/0' ? [] : signsIn(p.text)));
   const told = leaves.flatMap((l) => signsIn(l.text));
+  // ∪-shaped is told as the letter it looks like
+  if (letters.length === 1 && /^[∪∩∨∧⊂⊥⊤]$/.test(letters[0].text) && /^[UVCT]$/.test(told.join(''))) return;
   // small capitals are capitals on the page
   const fold = (list) => countOf(page.length === told.length ? list.map((c) => c.toLowerCase()) : list);
   // a 1 and an l or another 1 in one another are one sign, the identity
@@ -858,9 +862,10 @@ function checkBlanks(doc, note) {
     for (const { pieces } of x.kids.filter((k) => k.pieces)) {
       const chars = pieces.filter(isPlaced);
       const gapAt = (i) => (chars[i - 1]?.stream === chars[i]?.stream && chars[i] ? (chars[i].x - chars[i - 1].x2 - (chars[i - 1].underscores || []).reduce((sum, width) => sum + width, 0)) / chars[i].size : 0);
+      const areWords = chars.map(isWord);
       for (const [i, p] of chars.entries()) {
         const a = chars[i - 1];
-        if (!a || a.stream !== p.stream || p.turned || a.turned || p.cell || a.soft || p.reads || a.reads || !isWord(p) || !isWord(a) || p.size !== a.size || Math.abs(p.y - a.y) > 0.02 * p.size) continue;
+        if (!a || !areWords[i] || !areWords[i - 1] || a.stream !== p.stream || p.turned || a.turned || p.cell || a.soft || p.reads || a.reads || p.size !== a.size || Math.abs(p.y - a.y) > 0.02 * p.size) continue;
         const gap = gapAt(i);
         // letters set apart have wide gaps on both sides
         const isWide = gap > 0.3 && gap < 3 && Math.max(gapAt(i - 1), gapAt(i + 1)) < 0.5 * gap;

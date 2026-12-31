@@ -4,10 +4,14 @@
  * the rules and checks read it so. Here, behind them, it is put into another
  * language phrase by phrase: English tells a formula from left to right, and
  * so do the others. Where one word has no other, all of it stays English: a
- * mixture is worse to hear than either.
+ * mixture is worse to hear than either. Only the name of a rare sign may be
+ * English in it, told as a name: "a Zeichen left wave arrow b".
  */
 const { piecesOf, wordsOf } = require('./elements.js');
 const { speech } = require('./speech.js');
+const { forTheEar } = require('./listener.js');
+const { namesOfSigns } = require('./signnames.js');
+const { namesInFonts } = require('./mathsigns.js');
 
 const LANGUAGES = { de: require('./tongue-de.js'), es: require('./tongue-es.js'), fr: require('./tongue-fr.js'), it: require('./tongue-it.js'), pt: require('./tongue-pt.js') };
 
@@ -17,7 +21,9 @@ const OWN = '\ua78c';
 const PART = '\ue000';
 /** What has no words of its own: a letter, a number, a sign that stays, (2.3). */
 const NAME = /^(?:.|[′‵!?]+|\p{L}\p{M}+|\ue000\w+|\(?\p{L}\.?\p{N}[\p{L}\p{N}.′’'–-]*\)?|\(?[\p{N}][\p{L}\p{N}.,:/⁄\u202f\u00a0’'′–-]*\)?%?|\p{L}[.’'](?:\p{L}\.?)*)$/su;
-const FACES = new Set(['capital', 'bold', 'script', 'fraktur', 'blackboard', 'variant', 'sans-serif', 'typewriter', 'upright', 'calligraphic', 'italic', 'final']);
+/** Whether the document has \mathscr beside \mathcal: then "script" needs a word of its own, which the other languages use for both. */
+let hasTwoScripts = false;
+const FACES = new Set(['mirrored', 'capital', 'bold', 'script', 'fraktur', 'blackboard', 'variant', 'sans-serif', 'typewriter', 'upright', 'calligraphic', 'italic', 'final']);
 const languageOf = (tag) => LANGUAGES[(tag || '').slice(0, 2).toLowerCase()];
 
 /** A text in words and the pauses behind them. */
@@ -78,6 +84,22 @@ function swapped(tokens) {
   return list;
 }
 
+let signs;
+/** The names of rare signs, which only English has, by their first word: the longest first. */
+function rareSigns() {
+  if (signs) return signs;
+  signs = new Map();
+  // the struck ones of two are told as "does not precede …"
+  const names = [...namesOfSigns().values(), ...namesInFonts()].flatMap((n) => (/^(?:precedes|succeeds) /.test(n) ? [n, `does not ${n.replace('s ', ' ')}`] : [n]));
+  for (const name of new Set(names)) {
+    const parts = tokensOf(name).map((t) => t.text);
+    if (!signs.has(parts[0])) signs.set(parts[0], []);
+    signs.get(parts[0]).push(parts);
+  }
+  for (const list of signs.values()) list.sort((a, b) => b.length - a.length);
+  return signs;
+}
+
 class Teller {
   constructor(language, tokens, names, isPlain, decimals = null) {
     Object.assign(this, { language, tokens, names, isPlain, decimals, phrases: phrasesOf(language, isPlain), out: [], ranges: 0 });
@@ -93,7 +115,7 @@ class Teller {
   /** Whether the comma at `i` stands between two numbers of a list: in brackets, in an index, or with another. x = 0,5 may be one number. */
   isInList(i) {
     const { tokens } = this;
-    const isNumber = (n) => /^\p{N}+$/u.test(tokens[n]?.text || '');
+    const isNumber = (n) => /^\p{N}+(?:\.\p{N}+)?$/u.test(tokens[n]?.text || '');
     if (!isNumber(i - 1) || !isNumber(i + 1) || this.decimals.has(`${tokens[i - 1].text} comma ${tokens[i + 1].text}`)) return false;
     if ([i - 2, i + 2].some((n) => tokens[n]?.text === 'comma')) return true;
     // x ≠ 0, 1
@@ -114,6 +136,15 @@ class Teller {
 
   /** The longest phrase that begins at `i`. */
   phraseAt(i) { return this.phrases.get(this.tokens[i]?.text)?.find(({ parts }) => parts.every((p, n) => this.tokens[i + n]?.text === p)); }
+
+  /** The name of a rare sign that begins at `i` and has no words in the language: { said, to }. */
+  signAt(i, isBare = false) {
+    const parts = rareSigns().get(this.tokens[i].text)?.find((list) => list.every((p, n) => this.tokens[i + n]?.text === p));
+    if (!parts || (!isBare && parts.length < 2)) return null;
+    const tokens = this.tokens.slice(i, i + parts.length);
+    const isKnown = tokens.length <= (this.phraseAt(i)?.parts.length || 0) || Object.assign(new Teller(this.language, tokens, new Set(), this.isPlain), { isPart: true }).tell() !== null;
+    return isKnown ? null : { said: `${this.language.sign} ${parts.join(' ')}`, to: i + parts.length };
+  }
 
   isName(t) { return !!t && !isPause(t) && (isOwn(t) || NAME.test(t.text) || this.names.has(t.text)); }
 
@@ -167,7 +198,7 @@ class Teller {
     const phrase = !greek && !isOwn(t) && faces.length ? this.phrases.get(t.text)?.find(({ parts }) => parts.length === 1) : null;
     const name = greek || (this.isName(t) ? bare(t.text) : phrase?.other);
     if (!name) return null;
-    return { said: language.letter(name, faces), to: at + 1 };
+    return { said: language.letter(name, hasTwoScripts ? faces.map((f) => (f === 'script' ? 'handwritten' : f)) : faces), to: at + 1 };
   }
 
   /** All in the language, or null. */
@@ -175,10 +206,13 @@ class Teller {
     const { tokens, language } = this;
     for (let i = 0; i < tokens.length;) {
       const t = tokens[i];
-      if (isPause(t)) { this.push(t.text, t.glued); i++; continue; }
+      if (isPause(t)) { this.isBetween = false; this.push(t.text, t.glued); i++; continue; }
       if (isOwn(t)) { this.push(bare(t.text)); i++; continue; }
+      const sign = !this.isPart && this.signAt(i);
+      if (sign) { this.push(sign.said); i = sign.to; continue; }
       if (t.text === 'the') {
-        const noun = this.nounAt(i + 1);
+        // "the arrow labelled f to" is no sum
+        const noun = !/ arrow\b/.test(this.phraseAt(i)?.english || '') && this.nounAt(i + 1);
         if (noun) {
           const word = tokens[noun.to].text;
           if (noun.isName) this.push(noun.said); else this.pushNoun(language.withArticle(noun.said));
@@ -208,7 +242,9 @@ class Teller {
       if (relation) { this.push(relation.said); i = relation.to; continue; }
       const letter = this.letterAt(i);
       if (letter) { this.push(letter.said); i = letter.to; continue; }
-      const phrase = this.phraseAt(i);
+      let phrase = this.phraseAt(i);
+      // "with left arrow above" before "short right arrow above", which is one sign with the arrow
+      if (phrase?.parts.length > 1 && t.text === 'with' && !this.isPart && this.signAt(i + 1)?.to > i + phrase.parts.length) phrase = this.phrases.get('with').find(({ parts }) => parts.length === 1);
       // "greater than or about 3" with nothing before it
       const stated = phrase && /^(?:greater|less)$/.test(t.text) && this.relationAt(i);
       if (stated && stated.to > i + phrase.parts.length) { this.push(stated.said); i = stated.to; continue; }
@@ -226,6 +262,8 @@ class Teller {
         if (phrase.english === 'from' || phrase.english === 'evaluated from') this.ranges++;
         // n above k has no "with" before it, as an arrow with f above has
         if (phrase.english === 'above' && !this.isWith) { this.push(language.limits.above); i++; continue; }
+        // μ(·, v): "point virgule" is a semicolon in French, and "punto virgola" as good as one in Italian
+        if ((phrase.english === 'dot' || (phrase.english === 'period' && [tokens[i - 1], tokens[i + 1]].every((t) => /^(?:comma|paren|open|close|bracket)$/.test(t?.text)))) && language.place && [i - 1, i + 1].some((n) => tokens[n]?.text === 'comma')) { this.push(language.place); i++; continue; }
         // [0, 1] is no number
         if (phrase.english === 'comma' && this.decimals && this.isInList(i)) {
           this.push(',', true);
@@ -236,6 +274,8 @@ class Teller {
         }
         // "with f above and g below", "for i from 1 to n and j": it joins words and no statements
         if (phrase.english === 'and' && (this.isWith || this.isCounted || (/^\d+$/.test(tokens[i + 1]?.text) && /^(?:other|numbers?|lines?|arrows?|two-way|plots?)$/.test(tokens[i + 2]?.text)))) { this.push(language.limits.and); i++; continue; }
+        if (phrase.english === 'and' && this.isBetween) { this.isBetween = false; this.push(language.limits.and); i++; continue; }
+        if (/^(?:a point )?between$/.test(phrase.english)) this.isBetween = true;
         if (phrase.english === 'for' || phrase.english === 'evaluated at') this.isCounted = true;
         else if (phrase.english === 'end range') this.isCounted = false;
         if (phrase.english === 'with' || phrase.english === 'equals with') this.isWith = (this.isWith || 0) + 1;
@@ -253,6 +293,8 @@ class Teller {
       }
       const other = !this.names.has(t.text) && this.otherAt(i);
       if (other) { this.push(other.said); i = other.to; continue; }
+      const rare = !this.isName(t) && !this.isPart && this.signAt(i, true);
+      if (rare) { this.push(rare.said); i = rare.to; continue; }
       if (!this.isName(t)) { this.missing = t.text; return null; }
       // the comma of thousands is that of decimals in the other languages
       this.push(/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(t.text) ? t.text.replaceAll(',', '') : t.text);
@@ -333,6 +375,7 @@ const partsOf = (x) => [...(x.kids || []), ...(x.rows || []).flat(), ...['base',
 /** The words a formula itself has: of its text, and names of several letters. */
 function wordsIn(x, found = { text: new Set(), names: new Set(), decimals: new Set() }) {
   if (x.type === 'mn' && x.said) found.decimals.add(x.said);
+  if (x.number && x.type === 'mtext') for (const w of (x.text || '').trim().split(/\s+/)) found.names.add(w);
   if (x.type === 'mtext' && !x.number) for (const w of [...((x.text || '').match(/[^\s,;:.]+/gu) || []), ...(x.text || '').split(/\s+/).filter(Boolean)]) found.text.add(w);
   else if (/^m[ino]$/.test(x.type) && x.text) for (const w of x.text.split(/[\s,;:]+/)) for (const form of [w.normalize('NFKC'), w.normalize('NFD').replace(/\p{M}/gu, '')]) found.names.add(form);
   if (wordOf(x)) found.names.add(x.said);
@@ -356,15 +399,16 @@ const COUNTED = '(?:\\d+ )?(?:other )?(?:two-way )?(?:lines?|arrows?|plots?|bars
 const STATEMENTS = [
   `^(${LOOKING}(?:arrow|line) from (?:${NTH})?)`,
   '(, labelled )', '( and labelled )', '^.+( joined to )', `^${LOOKING}(?:arrow|line) from .+ to .+( through )`, `^(${LOOKING}line through )`,
-  '^(arrow (?:to the (?:left|right)|upwards|downwards), with ).*( at its end)$',
+  '^(arrow (?:to the (?:left|right)|upwards|downwards), with ).*( at its end)$', '^(accepting: )',
   '^((?:vertical|horizontal) line).*( at )[^,;]*$',
   '^(line|plot|bars|points|arrow|two-way arrow)\\b.*?(, values? )(?:(?! at ).)*( at )',
   '^(line|plot|arrow|two-way arrow)\\b.*?( through \\d+ points)$', '^\\d+ (bars|points)\\b', '^(arrow|two-way arrow)\\b.*?( from )x .*( to )x ',
   `^(${COUNTED}(?: and ${COUNTED})*(?: between the labels)?)$`,
   '^((?:labels )?(?:on the left|on the right|in the middle|above all|below all|above|below|row \\d+|column \\d+|in \\d+ (?:rows|columns))(?::|$))',
   '^(numbers in \\d+ rows:)', '^numbers .*( from (?:left to right|top to bottom|bottom to top))(?: \\(\\d+ times\\))?$',
-  '(\\(\\d+ times\\))', '^(\\d+ labels:)', '^under .*(, \\d+ nodes?:)', '^(other lines are not told)$',
+  '(\\(\\d+ times\\))', '^\\d+ (loops? from a label to itself)$', '^(\\d+ labels:)', '^under .*(, \\d+ nodes?:)', '^((?:the lines(?: and arrows)?|other lines(?: and arrows)?|other parts|other signs|(?:\\d+ )?(?:other )?arrows?(?: and other lines)?) (?:is|are) not told)$',
 ].map((statement) => new RegExp(statement, 'dgu'));
+const PLACED = /^(?:on the left|on the right|in the middle|above|below|row \d+|column \d+): /;
 const FROM_TO = new RegExp(`^${LOOKING}(?:arrow|line) from (?:${NTH})?(?=\\S)`, 'u');
 const TO = new RegExp(` to (?:itself|${NTH})?`, 'gu');
 /** The " to " of a line from one label to another: behind the words that are a label, "salt to taste". */
@@ -378,10 +422,16 @@ function oursIn(text) {
   const out = [];
   let at = text.startsWith(' with ') ? 6 : 0;
   if (at) out.push([1, 5]);
+  const mark = (said, start) => {
+    for (const statement of STATEMENTS) for (const { indices } of said.matchAll(statement)) for (const [from, to] of indices.slice(1).filter(Boolean)) out.push([start + from, start + to]);
+    const goal = goalOf(said, text.slice(0, start));
+    if (goal) out.push([start + goal.index, start + goal.index + goal[0].length]);
+  };
   for (const said of text.slice(at).split('; ')) {
-    for (const statement of STATEMENTS) for (const { indices } of said.matchAll(statement)) for (const [from, to] of indices.slice(1).filter(Boolean)) out.push([at + from, at + to]);
-    const goal = goalOf(said, text.slice(0, at));
-    if (goal) out.push([at + goal.index, at + goal.index + goal[0].length]);
+    mark(said, at);
+    // "on the left: arrow from A to B": the statement behind the place too
+    const own = PLACED.exec(said)?.[0].length;
+    if (own) mark(said.slice(own), at + own);
     at += said.length + 2;
   }
   return out;
@@ -400,7 +450,7 @@ function marked(x, has, page) {
   if (Array.isArray(x)) return x.map((y) => marked(y, has, page));
   if (!x || typeof x !== 'object') return x;
   const y = Object.fromEntries(Object.entries(x).map(([key, value]) => [key, value && typeof value === 'object' ? marked(value, has, page) : value]));
-  if (x.type === 'mtext' && !x.number && !x.said) y.text = OURS.test(x.text) ? markedByPage(x.text, page) : x.text.replace(/\p{L}+/gu, (w) => w + OWN);
+  if (x.type === 'mtext' && !x.number && !x.said) y.text = OURS.test(x.text) ? markedByPage(x.text, page) : x.text.replace(/\p{L}{2,}/gu, (w) => w + OWN); // one letter has no row, and MathCAT is told by it what follows
   else if (x.type === 'mi' && !x.said && !x.operator && [...x.text].length > 1 && has(x.text)) y.text = x.text + OWN;
   else if (wordOf(x)) y.said = x.said + OWN;
   return y;
@@ -435,7 +485,8 @@ function formulaInTongue(x, tag, { speech, mathml }, onMissing) {
   });
   if (!isWhole) return false;
   x.alt = bare(said);
-  if (x.mathml) x.mathml = bare(told);
+  // words of ours that stand in the MathML as text
+  if (x.mathml) x.mathml = bare(told).replace(/(<mtext(?: arg="[^"]*")?>\s*)(drawing without a description)(?=\s*<\/mtext>)/g, (_, before, words) => before + inTongue(words, tag));
   return true;
 }
 
@@ -471,39 +522,6 @@ function chosenInTongue(xml, tag) {
     OPEN.lastIndex = from;
   }
   return out.length ? out.join('') + xml.slice(from) : xml;
-}
-/** How many commas stand between the elements from `at` to `to`. */
-function commasIn(xml, at, to) {
-  let commas = 0;
-  for (let next; at < to && (next = endOfElement(xml, at)) > at && next < to; at = next) if (/^<mo>,<\/mo>$/.test(xml.slice(at, next))) commas++;
-  return commas;
-}
-/** P_s(L, P_b) is P_s of two things and no product, whatever it is; MathCAT says "times". */
-function partArguments(xml) {
-  const NAME = /<(?:msub|msup|msubsup)(?: [^>]*)?>(?=<mi)|<msub(?: [^>]*)?>(?=<mn)|<mi>\p{Lu}<\/mi>(?=<mrow><mo>\(<\/mo><mrow><msub>)/gu;
-  const OPENING = '<mrow><mo>(</mo>';
-  const cuts = [];
-  for (let m; (m = NAME.exec(xml));) {
-    const at = m[0].startsWith('<mi>') ? NAME.lastIndex : endOfElement(xml, m.index);
-    const from = at + OPENING.length;
-    // nor are 1_A(x) and L^∞(X) products
-    const isOf = /^<msub(?: [^>]*)?><mn[ >]|^<msup(?: [^>]*)?><mi(?: [^>]*)?>\p{Lu}<\/mi><mi(?: [^>]*)?>∞<\/mi><\/msup>$/u.test(xml.slice(m.index, at));
-    if (at > 0 && xml.startsWith(OPENING, at) && (isOf || (xml.startsWith('<mrow>', from) && commasIn(xml, from + '<mrow>'.length, endOfElement(xml, from))))) cuts.push(at);
-  }
-  return cuts.length ? [0, ...cuts.sort((a, b) => a - b)].map((at, i, all) => xml.slice(at, all[i + 1])).join('<mo>\u2061</mo>') : xml;
-}
-/** (1, 2, 3) with parted numbers would be "the interval from 1 to 2, 3": one more separator behind the bracket and it is a list. */
-function partLists(xml, isNested = false) {
-  const OPEN = /<mo>[([]<\/mo>(?=<mrow>)/g;
-  const cuts = [];
-  for (let m; (m = OPEN.exec(xml));) {
-    const from = m.index + m[0].length;
-    const to = endOfElement(xml, from);
-    const commas = commasIn(xml, from + '<mrow>'.length, to);
-    // its Portuguese leaves the brackets of A(ρ(k)) out
-    if (commas > 1 || (isNested && xml.slice(from, to).includes('<mo>(</mo>'))) cuts.push(from + '<mrow>'.length);
-  }
-  return cuts.length ? [0, ...cuts].map((at, i) => xml.slice(at, cuts[i])).join('<mo>\u2063</mo>') : xml;
 }
 /** The sums and their like. */
 const LARGE = /^[∑∏∐∫∬∭∮⋃⋂⨄⨆⨁⨂⨀⋀⋁]$/;
@@ -548,15 +566,20 @@ function mendNames(xml, tag) {
 }
 /** Says where a root ends that has a sum in it and brackets or fractions besides: MathCAT leaves the end to a pause, as it does every part. */
 function endRoots(xml, tag) {
-  const ROOT = /<msqrt(?: [^>]*)?>/g;
-  const ends = [];
+  const ROOT = /<msqrt((?: arg="[^"]*")?)>(?!<[a-z]+ arg=)/g;
+  const words = ['the square root of', 'end root'].map((said) => literal(inTongue(said, tag)));
+  const signs = [];
   for (let m; (m = ROOT.exec(xml));) {
     const end = endOfElement(xml, m.index) - '</msqrt>'.length;
     const inside = xml.slice(ROOT.lastIndex, end);
-    if (/<mo>[+−]<\/mo>/.test(inside) && /<mo>\(<\/mo>|<mfrac|<msqrt/.test(inside) && !/^(?:<\/[a-z]+>)*$/.test(xml.slice(end))) ends.push(end);
+    if (!/<mo>[+−]<\/mo>/.test(inside) || !/<mo>\(<\/mo>|<mfrac|<msqrt/.test(inside) || /^(?:<\/[a-z]+>)*$/.test(xml.slice(end))) continue;
+    signs.push([m.index + '<msqrt'.length, ` intent="_(${words[0]},$root,${words[1]})"`]);
+    if (endOfElement(xml, ROOT.lastIndex) === end) signs.push([ROOT.lastIndex + /^<[a-z]+/.exec(inside)[0].length, ' arg="root"']);
+    else signs.push([ROOT.lastIndex, '<mrow arg="root">'], [end, '</mrow>']);
   }
-  const end = ends.length && `<mo intent="${literal(inTongue('end root', tag))}">\u2063</mo>`;
-  return end ? [0, ...ends.sort((a, b) => a - b)].map((at, i, all) => xml.slice(at, all[i + 1])).join(end) : xml;
+  let [out, done] = ['', 0];
+  for (const [at, sign] of signs.sort((a, b) => a[0] - b[0])) { out += xml.slice(done, at) + sign; done = at; }
+  return out + xml.slice(done);
 }
 
 /**
@@ -568,10 +591,19 @@ function endRoots(xml, tag) {
 function forListener(xml, tag, document) {
   const language = tag && languageOf(tag);
   let told = xml.replace(/<mn>(\d*\.\d+)<\/mn>/g, (_, number) => `<mn intent="_${number}">${number}</mn>`)
-    .replace(/(<mn(?: [^>]*)?>\d+<\/mn><mo>,<\/mo>)(?=(?:<mspace[^>]*\/>)?<mn(?: [^>]*)?>\d)/g, '$1<mo>\u2063</mo>');
-  if (told !== xml || languageOf(document)?.dropsBrackets) told = partLists(told, languageOf(document)?.dropsBrackets);
-  told = partArguments(told);
+    .replace(/(<mn(?: [^>]*)?>\d+<\/mn><mo>,<\/mo>)(?=<mn(?: [^>]*)?>\d)/g, '$1<mspace width="0em"/>');
+  told = forTheEar(told, !!languageOf(document), languageOf(document)?.dropsBrackets);
   if (languageOf(document)) told = mendNames(endRoots(told, document), document);
+  if (language?.place) {
+    const dot = literal(inTongue('dot', tag));
+    const place = literal(language.place);
+    const UNSEEN = '(?:<mo>[\\u2061-\\u2064]</mo>)*';
+    const EDGE = `<mo(?: [^>]*)?>[(\\[)\\],]</mo>`;
+    // a dot of its own, of (., v): two of them are three dots someone typed
+    told = told.replace(new RegExp(`(?<=${EDGE}(?:<mrow(?: [^>]*)?>)?${UNSEEN})<mo>\\.(?=</mo>${UNSEEN}<mo>,</mo>)|(?<=<mo>,</mo>${UNSEEN})<mo>\\.(?=</mo>${UNSEEN}(?:</mrow>)?${EDGE})`, 'gu'), `<mo intent="${place}">.`)
+      .replace(new RegExp(`(<mo intent=")${dot}(">[^<]</mo>(?:<mo>[\\u2061-\\u2064]</mo>)*<mo>,</mo>)`, 'gu'), `$1${place}$2`)
+      .replace(new RegExp(`(<mo>,</mo>(?:<mo>[\\u2061-\\u2064]</mo>)*<mo intent=")${dot}(">[^<]</mo>)`, 'gu'), `$1${place}$2`);
+  }
   // its Spanish has no word for a bold 1 or 4 and leaves the number out
   if (language?.tellsBoldDigits) told = told.replace(/<mn mathvariant="bold">(\d)<\/mn>/g, (_, digit) => `<mn intent="${literal(language.letter(digit, ['bold']))}">${digit}</mn>`);
   // "h barra" is ħ
@@ -586,6 +618,9 @@ function forListener(xml, tag, document) {
  */
 function tellInTongues(doc, document, tellers, onMissing) {
   const count = { told: 0, stays: 0 };
+  const says = (x, face) => (x.role === 'Formula' && !!x.alt?.includes(`${face} `)) || (x.kids || []).some((k) => !k.pieces && says(k, face));
+  hasTwoScripts = ['script', 'calligraphic'].every((face) => doc.some((x) => says(x, face)));
+  const forAny = (xml) => (/^en/i.test(document) ? forTheEar(xml) : forListener(xml, null, document));
   const visit = (x, tag) => {
     // a mark the class sets in every entry of a list is told as the paper speaks, not as the entry
     const to = x.isOfPaper ? document : x.passage || tag;
@@ -595,14 +630,15 @@ function tellInTongues(doc, document, tellers, onMissing) {
       else if (isTold && /^en/i.test(x.language || '')) delete x.language;
       if (x.role === 'Formula') count[isTold ? 'told' : 'stays']++;
       if (isTold && x.mathml) x.mathml = forListener(x.mathml, to, document);
-      else if (x.mathml && !/^en/i.test(document)) x.mathml = forListener(x.mathml, null, document);
-    } else if (x.mathml && !/^en/i.test(document)) x.mathml = forListener(x.mathml, null, document);
+      else if (x.mathml) x.mathml = forAny(x.mathml);
+    } else if (x.mathml) x.mathml = forAny(x.mathml);
     // "bold 0.21" in a table is English where the writer has no words of the language
     if (x.isNumberInLook && !languageOf(to) && !/^en/i.test(tag)) x.language = 'en-US';
     const own = x.language && !(x.alt && /^en/i.test(x.language)) ? x.language : tag;
     for (const k of x.kids || []) if (!k.pieces) visit(k, own);
   };
   for (const x of doc) visit(x, document);
+  hasTwoScripts = false;
   return count;
 }
 const KEY = /^(?:(light|dark) )?(red|orange|yellow|green|turquoise|blue|purple|pink|brown)?((?: ?(?:open|dashed|dotted|dash-dotted))*) ?(line|square|rectangle|circle|triangle|diamond|check mark|cross)(?: with an? (.*))?$/;
@@ -620,7 +656,8 @@ function otherInTongue(x, tag, onMissing) {
   const key = keyIn(x.alt);
   // the labels of a drawing are the author's, and so are the name of the figure and that of its file
   const isDrawing = x.role === 'Figure';
-  const text = isDrawing ? x.alt.replace(/ with .*?(?=; no description by the author yet$|$)/su, (labels) => markedByPage(labels, wordsOnPage(x))) : x.isNumberInLook ? x.alt.replace(/(?<=^all bold: ).*/su, (words) => words.replace(/\p{L}[\p{L}\p{M}]*/gu, (w) => w + OWN)) : x.alt;
+  const given = x.marked?.includes(OWN) ? x.marked.replace(/ \(([a-z -]+)\)/g, (all, look) => (keyIn(look) ? ` (${language.key(keyIn(look)).replace(/\p{L}+/gu, (w) => w + OWN)})` : all)) : null;
+  const text = given || (isDrawing ? x.alt.replace(/ with .*?(?=; no description by the author yet$|$)/su, (labels) => markedByPage(labels, wordsOnPage(x))) : x.isNumberInLook ? x.alt.replace(/(?<=^all [a-z]+(?:, all [a-z]+)*: ).*/su, (words) => words.replace(/\p{L}[\p{L}\p{M}]*/gu, (w) => w + OWN)) : x.alt);
   const onPage = isDrawing ? wordsOf(piecesOf(x)) : '';
   const names = new Set((isDrawing ? [onPage, /^[^:]*/.exec(x.alt)[0], x.named || ''] : []).flatMap((words) => tokensOf(words).map((t) => t.text)));
   // G_pub stands on the page as Gpub, T^up as Tup; "up" begins phrases of ours, but is none

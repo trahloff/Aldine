@@ -1,0 +1,30 @@
+H1: Tables in three parts
+P: Anna Miller
+H2: I. MILLS
+P: Table I has the sacks of the mills.
+  Link: I
+Sect
+  Caption: TABLE I SACKS OF DIFFERENT MILLS
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+    TR
+      TH: Upper mill
+      TD: 12
+    TR
+      TH: Lower mill
+      TD: 14
+  L
+    LI
+      LBody
+        P: Note: The numbers are those of May.
+Sect
+  Caption: TABLE II HOURS OF DIFFERENT MILLS
+  Table
+    TR
+      TH: Mill
+      TH: Hours
+    TR
+      TH: Upper mill
+      TD: 7

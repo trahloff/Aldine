@@ -1,0 +1,101 @@
+H1: Marks of a table note
+P: Anna Miller
+P: May 2030
+P: The mills are in Table 1.
+  Link: 1
+Sect
+  Caption: Table 1: What each mill does with the corn.
+  Table
+    TR
+      TH: Mill
+      TH: Corn
+      TH: Work
+    TR
+      TH: Upper mill
+      TD: Rye
+      TD: Put into (sacks) small a
+        Reference
+    TR
+      TH: Lower mill b
+        Reference
+      TD: Oats
+      TD: 120 c
+        Reference
+    TR
+      TH: New mill
+      TD: Bran a
+        Reference
+      TD: 300
+  L
+    LI
+      Lbl: a
+      LBody
+        P: Of ten kilos each.
+    LI
+      Lbl: b
+      LBody
+        P: Closed in winter.
+    LI
+      Lbl: c
+      LBody
+        P: Sacks in a day.
+Sect
+  Caption: Table 2: Prices of the corn.
+  Table
+    TR
+      TH: Corn
+      TH: May 1
+        Reference
+      TH: June
+    TR
+      TH: Rye
+      TD: 12
+      TD: 14 2
+        Reference
+    TR
+      TH: Oats *
+        Reference
+      TD: 11
+      TD: 13
+    TR
+      TH: Bran 1, 2 (5 km2)
+        Reference
+        Reference
+      TD: 3 1, 2
+        Reference
+        Reference
+      TD: 42
+        Formula alt=4 squared
+  L
+    LI
+      Lbl: 1
+      LBody
+        P: Without the first week.
+    LI
+      Lbl: 2
+      LBody
+        P: Guessed.
+    LI
+      Lbl: *
+      LBody
+        P: Only from the hills.
+Sect
+  Caption: Table 3: Hours of work.
+  Table
+    TR
+      TH: Mill
+      TH: Hours
+    TR
+      TH: Upper mill a
+        Reference
+      TD: 12
+    TR
+      TH: Lower mill
+      TD: 14 b
+        Reference
+  Note: a With the lunch.
+    Lbl: a
+    P: With the lunch.
+  Note: b Without Sundays.
+    Lbl: b
+    P: Without Sundays.

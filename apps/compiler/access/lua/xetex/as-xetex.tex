@@ -107,6 +107,8 @@
   \@for\a@x:=jp2,JP2,jpf,JPF,bmp,BMP\do{\expandafter\edef\csname Gin@rule@.\a@x\endcsname##1{{bmp}{.\a@x}{##1}}}%
 \fi}
 \AddToHook{package/graphics/after}{\a@pictures}
+% luatex.def loads it where the document begins, and a class may set a picture right there
+\AddToHook{package/epstopdf-base/after}{\a@pictures}
 \AddToHook{begindocument/end}{\a@pictures}
 
 % Xy-pic draws with the commands of pdfTeX where a PDF is made, which this engine

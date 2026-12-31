@@ -137,8 +137,10 @@
   \AddToHook{cmd/underline/before}[aldine]{\a@et{X}{UL}}%
   \AddToHook{cmd/item/before}[aldine]{\a@et{X}{I}}\AddToHook{cmd/bibitem/before}[aldine]{\a@et{X}{B}}}
 
-% lineno sets the numbers of the lines in an output routine of its own
-\AddToHook{begindocument/end}{\@ifundefined{MakeLineNo}{}{\let\a@MakeLineNo\MakeLineNo \def\MakeLineNo{\a@e{O}\a@MakeLineNo\a@e{o}}}}
+% lineno sets the numbers of the lines in an output routine of its own, or in a box behind each paragraph
+\AddToHook{begindocument/end}{\@for\a@x:=MakeLineNo,makeinternalLinenumbers\do{\@ifundefined{\a@x}{}{%
+  \expandafter\let\csname a@\a@x\expandafter\endcsname\csname\a@x\endcsname
+  \expandafter\edef\csname\a@x\endcsname{\noexpand\a@et{O}{line number}\expandafter\noexpand\csname a@\a@x\endcsname\noexpand\a@e{o}}}}}
 
 % with formulas at the left, one too wide for its number stands in the first row of an
 % alignment and the number in the second. The formula is done by then, and in no cell

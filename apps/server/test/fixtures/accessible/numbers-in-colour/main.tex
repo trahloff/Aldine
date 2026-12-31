@@ -1,0 +1,43 @@
+\documentclass{article}
+\usepackage{xcolor,hyperref}
+\hypersetup{pdflang=en-US}
+\title{Numbers in colour}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\begin{table}[h]
+\centering
+\caption{Sacks in an hour. The numbers in red are exact, those in \textcolor{blue}{blue} are the best, and the best mill is bold.}
+\begin{tabular}{lccc}
+Mill & Rye & Oats & Bran\\ \hline
+Upper mill & 1.2 & \textcolor{red}{1.4} & \textcolor{red}{12} (34)\\
+Lower mill & \textcolor{blue}{\textbf{1.9}} & 1.5 & \textcolor{red}{11 $\pm$ 2}\\
+New mill & \textcolor{red}{1.3} & \textcolor{red}{1.6} & \textcolor{red}{13}\\
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\centering
+\caption{Hours of work. A line in the picture is red.}
+\begin{tabular}{lc}
+Mill & Hours\\ \hline
+Upper mill & \textcolor{red}{7}\\
+Lower mill & 8\\
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\centering
+\caption{What the baker wrote. We use different colors to represent \textcolor{green!60!black}{changes} and \textcolor{blue}{losses}.}
+\begin{tabular}{l|c}
+Who & Words\\ \hline
+The mill & RYE OATS BRAN CORN\\
+Baker & RYE \textcolor{blue}{OATS} BRAN \textcolor{green!60!black}{SALT}\\
+\end{tabular}
+\end{table}
+The mill turns to the right by $\mathrm{R45}^{\circ}$ and up by $\mathrm{U30}^{\circ}$, and $A^{\circ}$ is the inside of $A$.
+\begin{tabular}{ll}
+Kind & Answers\\ \hline
+Open & $\rightarrow$ ``Nobody knows''\\
+Closed & $\rightarrow$ yes or no\\
+\end{tabular}
+\end{document}

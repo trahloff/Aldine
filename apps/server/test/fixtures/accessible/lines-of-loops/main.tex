@@ -1,0 +1,91 @@
+\documentclass{article}
+\usepackage{tikz}
+\usetikzlibrary{decorations.markings,fit}
+\tikzset{ends/.style args={#1}{-#1}, two/.style args={#1 and #2}{#1-#2}, half/.style={postaction={decorate,decoration={markings,mark=at position .5 with {\arrow{>}}}}}}
+\begin{document}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\foreach \n/\m in {0/Rye,1/Oats,2/Bran,3/Malt,4/Salt} \node[circle] (n\n) at (2*\n,0) {\m};
+\foreach \n [evaluate=\n as \k using int(\n+1)] in {0,...,3} \draw[->] (n\n) -- (n\k);
+\end{tikzpicture}
+\caption{Each with the next one.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\foreach \m [count=\i from 0] in {Hay,Corn,Peas,Kale} \node (p\i) at (2*\i,0) {\m};
+\foreach \i [remember=\i as \last (initially 3)] in {0,2,1} \draw[->] (p\last) to[bend left] (p\i);
+\foreach \i in {1,2} { \pgfmathtruncatemacro{\k}{mod(\i+2,4)} \draw[dashed] (p\i) to[bend right] (p\k); }
+\end{tikzpicture}\\
+\begin{tikzpicture}
+\foreach \n in {0,...,3} \node (q\n) at (2*\n,0) {$h_{\n}$};
+\foreach \n [evaluate=\n as \k using int(0.1*\n*10+1)] in {0,1,2} \draw[->] (q\n) -- (q\k);
+\end{tikzpicture}
+\caption{Counted, and with the one before.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\def\far{3.5} \pgfmathsetmacro{\high}{1+1}
+\node[left] at (0,0) {Dora}; \node[right] at (\far,0) {Eve}; \node[above] at (\far,\high) {Fay};
+\draw[->] (0,0) -- (\far,0); \draw[dashed] (\far,0) -- (3.5,2);
+\foreach \n in {1,2,3} { \ifnum\n=2 \draw[->] (\far,2) -- (0,0); \fi }
+\end{tikzpicture}
+\caption{Places that have a name.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\foreach \s in {0,6} \foreach \a/\m in {90/Ada,210/Bea,330/Cyd} \node (\m\s) at ({\s+1.5*cos(\a)},{1.5*sin(\a)}) {\m};
+\draw[->] (Ada0) -- (Bea0); \draw[->] (Bea0) -- (Cyd0); \draw[->] (Cyd0) -- node[right] {tea} (Ada0);
+\draw[->] (Ada6) -- (Cyd6); \draw[->] (Cyd6) -- (Bea6); \draw[->,dashed] (Bea6) -- node[left] {tea} (Ada6);
+\end{tikzpicture}
+\caption{Round one way, and round the other.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node (a) at (0,0) {Barn}; \node (b) at (3,0) {Yard}; \draw[->] (a) -- (b);
+\draw[->] (0,1) -- (1,2); \draw[->] (1,1) -- (2,2); \draw[->] (2,1) -- (3,2);
+\end{tikzpicture}\qquad
+\begin{tikzpicture}
+\node at (0,0) {Pond}; \draw[->] (1,1) -- (2,2); \draw (1,0) -- (2,-1);
+\end{tikzpicture}
+\caption{Arrows from nowhere.}
+\end{figure}
+\newcommand{\fence}[1]{\begin{tikzpicture}\draw (0,0) -- (2,0) -- (3,1); \node at (0,1) {#1};\end{tikzpicture}}
+\begin{figure}[h]\centering
+\fence{Gate}\qquad
+\begin{tikzpicture} \draw (0,0) -- (2,0) -- (3,1); \end{tikzpicture}\qquad
+\begin{tikzpicture} \node at (0,0) {$\frac{\mathrm{wet\ hay}}{\mathrm{dry\ hay}}$}; \node[draw] at (3,0) {Roof}; \end{tikzpicture}
+\caption{By a command, without words, and with no line but a bar.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node[left] at (0,0) {Mill}; \node[right] at (4,0) {Shop};
+\pgfmathsetmacro{\some}{4+0*rnd} \draw[->] (0,0) -- (\some,0);
+\end{tikzpicture}
+\caption{A place by chance.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\clip (-1,-1) rectangle (9,1); \node (a) at (0,0) {Wool}; \node (b) at (3,0) {Yarn}; \node (c) at (6,0) {Cloth};
+\draw[ends={>}] (a) -- (b); \draw[two={< and >}] (b) -- (c); \draw (5,-.5) rectangle (7,.5);
+\end{tikzpicture}\\[1ex]
+\begin{tikzpicture}
+\node at (0,1) {Loom}; \draw[half] (0,0) -- (3,1); \draw[->] (3,0) -- (4,1);
+\end{tikzpicture}
+\caption{Styles with a value, and a head in the middle.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node[draw] (a) at (0,0) {Lamb}; \node[draw] (b) at (2,0) {Goat}; \node (c) at (5,0) {Gate};
+\node[draw,dashed,fit=(a)(b)] (herd) {}; \draw[->] (herd) -- (c); \draw[->] (c) to[bend left] (b);
+\end{tikzpicture}\quad
+\begin{tikzpicture}
+\node[draw] (a) at (0,0) {Lamb}; \node[draw] (b) at (2,0) {Goat}; \node (c) at (5,0) {Gate};
+\node[draw,dashed,fit=(a)(b),label=above:Herd] (herd) {}; \draw[->] (herd) -- (c);
+\end{tikzpicture}\\[1ex]
+\begin{tikzpicture}
+\node[draw,minimum width=4cm,minimum height=1.6cm] (yard) at (0,0) {}; \node[draw] at (0,0) {Hen}; \node[circle,fill,inner sep=1pt] (p) at (4,0) {}; \node[right] at (4,0) {Pond};
+\draw[->] (yard) -- (p);
+\end{tikzpicture}
+\caption{Boxes around others.}
+\end{figure}
+\end{document}

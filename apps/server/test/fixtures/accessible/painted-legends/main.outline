@@ -1,0 +1,78 @@
+H1: 1 Races
+Sect
+  Caption: Table 1: Points of four boats. Rank-1 and Rank-2 denote the best and the second best of a day.
+  Table
+    TR
+      TH: Boat
+      TH: Monday
+      TH: Tuesday
+      TH: Friday
+    TR
+      TH: Swan
+      TD: 12
+        Span alt=Rank-1 12
+      TD: 15
+      TD: 17
+        Span alt=Rank-2 17
+    TR
+      TH: Gull
+      TD: 21
+      TD: 24
+        Span alt=Rank-1 24
+      TD: 26
+    TR
+      TH: Crow
+      TD: 31
+        Span alt=Rank-2 31
+      TD: 33
+        Span alt=Rank-2 33
+      TD: 38
+        Span alt=Rank-1 38
+Sect
+  Caption: Table 2: Hours of three boats. The boats of our town are shaded.
+  Table
+    TR
+      TH: Boat
+      TH: Monday
+      TH: Tuesday
+      TH: Friday
+    TR
+      TH: Swan
+      TD: 41
+      TD: 43
+      TD: 47
+    TR
+      TH: Gull
+        Span alt=all shaded: Gull
+      TD: 52
+      TD: 54
+      TD: 58
+    TR
+      TH: Crow
+      TD: 61
+      TD: 63
+        Span alt=shaded 63
+      TD: 69
+Sect
+  Caption: Table 3: Ropes of three boats. The boats of our town are shaded.
+  Table
+    TR
+      TH: Boat
+      TH: Old
+      TH: New
+      TH: Lost
+    TR
+      TH: Swan
+      TD: 71
+      TD: 73
+      TD: 77
+    TR
+      TH: Gull
+      TD: 82
+      TD: 84
+      TD: 88
+    TR
+      TH: Crow
+      TD: 91
+      TD: 93
+      TD: 97

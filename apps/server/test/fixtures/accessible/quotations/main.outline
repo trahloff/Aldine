@@ -1,0 +1,55 @@
+H1: Quotations
+P: Anna Miller
+P: May 2030
+H2: Abstract
+P: We count the sacks of a mill.
+P: Dedicated to the baker of the village.
+H2: 1 What was said
+P: The miller said it:
+BlockQuote
+  P: The wheel turns when the river wants it.1
+    Reference
+      Link: 1
+Note: 1 In a letter.
+  Lbl: 1
+  P: In a letter.
+P: He wrote more in his book.
+BlockQuote
+  P: At night the oats are ground.
+  P: In the morning it is the turn of the rye.
+  BlockQuote
+    P: The bran is left for the horses.
+BlockQuote
+  P: The bread is of rye. (Ben Baker)
+BlockQuote
+  P: Nobody eats bran.
+BlockQuote
+  P: The wheel goes round,
+  P: the river sings.
+L
+  LI
+    Lbl: •
+    LBody
+      P: One of them said:
+      BlockQuote
+        P: I have seen no oats.
+H2: 2 What is only set in
+P: The sum is
+P: a + b = c
+  Formula alt=a plus b equals c
+P: and the kinds of corn are
+L
+  LI
+    Lbl: •
+    LBody
+      P: rye
+  LI
+    Lbl: •
+    LBody
+      P: oats
+P: and the code is
+P: open mill now
+  Code: open mill now
+P: The parts are
+P: A.1 Rye of the hills A.2 Oats of the lake A.3 Bran of the wood
+P: That was all.

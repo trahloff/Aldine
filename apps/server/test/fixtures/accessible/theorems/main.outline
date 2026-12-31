@@ -42,7 +42,7 @@ P: In particular, lim−→ ∼=n Xn HomC(X, Y)∨.
 P: Proof of ?? 1.1. (i)⇒(ii). We have − −−→ 0→ A f B ↠ C → 0 and thus i=0 i even a b c d □ (1.1) ∞∑︂ (︃ n i )︃ = 
   Link: (i)
   Formula alt=implies
-  Formula alt=0 to capital A arrow with f above capital B maps onto capital C to 0
+  Formula alt=0 to capital A arrow with f above, capital B maps onto capital C to 0
   Formula alt=the sum from i equals 0; i even to infinity of n choose i equals open paren a table of 2 rows; row 1: a, b; row 2: c, d; end table close paren to the minus 1 the product over p vertical bar n of open paren 1 minus the fraction 1 over p end fraction close paren. equation (1.1)
 P: Definition 1.2. A map ϕ : A ↪→ B with ker ϕ = {0} and A ⊊ B \ ⋃︁ i Ai is loud.
   Formula alt=phi colon capital A embeds into capital B

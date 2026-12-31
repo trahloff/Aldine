@@ -35,27 +35,27 @@ Sect
       TH: Hours
     TR
       TH [1x4]: Low tide
-      TD: small
+      TH: small
       TD: 2
     TR
-      TD: wide
+      TH: wide
       TD: 5
     TR
-      TD: long
+      TH: long
       TD: 7
     TR
-      TD: old
+      TH: old
       TD: 8
     TR
       TH [1x4]: High tide (at most 5 m)
-      TD: small
+      TH: small
       TD: 3
     TR
-      TD: wide
+      TH: wide
       TD: 4
     TR
-      TD: long
+      TH: long
       TD: 6
     TR
-      TD: old
+      TH: old
       TD: 9

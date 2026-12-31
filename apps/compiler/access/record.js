@@ -13,6 +13,9 @@ function utf8(s) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(s, 'latin1')); } catch { return older && !/[^\0-\xff]/.test(s) ? older.decode(Buffer.from(s, 'latin1')) : s; }
 }
 
+/** A letter that a font draws with its accent beside it is one character, as who searches for it types it: í of ı and an acute. */
+const composed = (s) => s.replace(/(\p{Script=Latin})(\p{Mn}+)/gu, (_, letter, marks) => ((/^[\u0300-\u0315]/.test(marks) && { ı: 'i', ȷ: 'j' }[letter]) || letter).concat(marks).normalize('NFC'));
+
 /** The names inputenc has for encodings from before UTF-8. */
 const ENCODINGS = {
   cp1251: 'windows-1251', cp1250: 'windows-1250', cp1252: 'windows-1252', cp1257: 'windows-1257', ansinew: 'windows-1252', cp866: 'ibm866', 'koi8-r': 'koi8-r', 'koi8-u': 'koi8-u', 'koi8-ru': 'koi8-u',
@@ -74,6 +77,17 @@ function repeat({ events, formulas }, at, from, to) {
   for (let i = from + 1; i <= to; i++) if (formulas[i]) formulas[at + i - from] = JSON.parse(JSON.stringify(formulas[i], moved));
 }
 
+/**
+ * Whether the box shown at `at` is the page itself, as one is taken for when a
+ * \usebox without its box went before: it holds the call of the output that
+ * shows it. Nothing of it happens again.
+ */
+function isPage({ events }, at, from, to) {
+  let depth = 0;
+  for (let i = at - 1; i > from; i--) { const { code } = events[i]; if (code === 'o') depth++; else if (code === 'O' && !depth--) return i <= to; }
+  return false;
+}
+
 const LINK_ENDS = 17; // pdf_end_link_node
 
 /** A link over several lines has an annotation on each; all are from one moment. */
@@ -120,24 +134,34 @@ function readRecord(bytes) {
   let whole = false;
   let together = null;
   let left = 0;
+  // what a page's own moments are counted on from, where it was taken for a box made earlier
+  const pages = [];
+  const momentOf = (n) => { const page = pages.findLast((x) => n >= x.at && n <= x.end); return page ? n - page.at + page.from : n; };
   for (const line of lines) {
     const f = line.split(' ', 10);
     switch (line[0]) {
       case 'G':
-        pieces.push(all.letter(+f[1], +f[2], +f[3], +f[4], placeOf(+f[4], +f[5]), +f[6], +f[7], f[8] === '1', f[9]));
+        pieces.push(all.letter(+f[1], momentOf(+f[2]), +f[3], +f[4], placeOf(+f[4], +f[5]), +f[6], +f[7], f[8] === '1', f[9]));
         if (left && left--) pieces.at(-1).reads = together;
         break;
       case 'A': pieces.at(-1).isLost = true; break;
-      case 'C': together = { text: utf8(unescape(line.slice(f[1].length + f[2].length + 4))) }; left = +f[2]; break;
+      case 'C': together = { text: composed(utf8(unescape(line.slice(f[1].length + f[2].length + 4)))) }; left = +f[2]; break;
       case 'S': case 'R': case 'W': case 'L':
-        pieces.push(all.other(f[0], +f[1], +f[2], f[3] === undefined ? 0 : +f[3]));
+        pieces.push(all.other(f[0], +f[1], momentOf(+f[2]), f[3] === undefined ? 0 : +f[3]));
         break;
       case 'E': {
         const m = /^E (\d+) (.) (-?\d+) (\d+) (\d+) (\d+) ?(.*)$/.exec(line);
         // a document can write into its own record: a number of its choice would make the list of events huge
         if (!m || +m[1] !== record.events.length) throw new Error('damaged record');
         record.events[+m[1]] = { code: m[2], arg: +m[3], file: +m[4], line: +m[5], column: +m[6], place: placeOf(+m[5], +m[6]), text: m[7].trim() };
-        if (m[2] === 'U') repeat(record, +m[1], +m[3], +m[7]);
+        if (m[2] === 'U') {
+          const [at, from, to] = [+m[1], +m[3], +m[7]];
+          if (from >= 0 && from <= to && to < at && isPage(record, at, from, to)) {
+            if (at + to - from > MOST_MOMENTS) throw new RangeError('too many moments');
+            pages.push({ at, end: at + to - from, from });
+            for (let i = at; i <= at + to - from; i++) record.events[i] = { ...record.events[at], code: '-', text: '' };
+          } else repeat(record, at, from, to);
+        }
         break;
       }
       case 'T':
@@ -149,7 +173,7 @@ function readRecord(bytes) {
       case 'K': record.links.push({ from: +f[1], to: +f[2], isBare: f[3] === '1' }); break;
       case 'N': record.files[+f[1]] = unescape(line.slice(f[1].length + 3)); break;
       case 'F': record.fonts[+f[1]] = line.slice(f[1].length + 3); break;
-      case 'U': record.meanings.set(`${f[1]} ${f[2]}`, utf8(unescape(line.slice(f[1].length + f[2].length + 4)))); break;
+      case 'U': record.meanings.set(`${f[1]} ${f[2]}`, composed(utf8(unescape(line.slice(f[1].length + f[2].length + 4))))); break;
       case 'J': record.emoji.set(+f[1], utf8(unescape(line.slice(f[1].length + 3)))); break;
       case 'Z': whole = true; break;
       default:

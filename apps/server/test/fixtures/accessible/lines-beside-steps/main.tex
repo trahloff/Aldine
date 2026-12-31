@@ -1,0 +1,23 @@
+\documentclass{article}
+\usepackage{algorithm,algpseudocodex,fancybox}
+\title{Lines beside steps}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\begin{algorithm}[h]
+\caption{Grinding}
+\begin{algorithmic}[1]
+\Require corn
+\While{there is corn}
+\State take a sack\Comment{a full one}
+\If{it is rye}
+\State grind it
+\EndIf
+\EndWhile
+\end{algorithmic}
+\end{algorithm}
+\ovalbox{The mill is shut at night.}
+
+\ovalbox{\begin{minipage}{5cm}The baker comes at noon.\end{minipage}}
+\end{document}

@@ -1,0 +1,34 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\definecolor{b}{HTML}{CDE7D8}
+\definecolor{s}{HTML}{E4EEF9}
+\begin{document}
+\section{Races}
+\begin{table}[ht]
+\caption{Points of three boats. The best is \colorbox{b}{\textbf{bold}}, the second best is \colorbox{s}{\underline{underlined}}.}
+\begin{tabular}{lccc}
+\toprule
+Boat & Monday & Tuesday & Friday \\
+\midrule
+Swan & \cellcolor{b}\textbf{79.53} & \cellcolor{s}\underline{15.21} & 17.34 \\
+Gull & \cellcolor{s}\underline{79.26} & 14.35 & \cellcolor{b}\textbf{26.12} \\
+Crow & 31.41 & \cellcolor{b}\textbf{33.17} & \cellcolor{s}\underline{18.52} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Hours of three boats. The best is \colorbox{b}{Bold}, the second best is \colorbox{s}{underline}.}
+\begin{tabular}{lccc}
+\toprule
+Boat & Monday & Tuesday & Friday \\
+\midrule
+Swan & \cellcolor{b}\textbf{41} & \cellcolor{b}\textbf{43} & \cellcolor{b}\textbf{47} \\
+Gull & \cellcolor{s}52 & 54 & 58 \\
+Crow & 61 & \cellcolor{s}\underline{63} & \cellcolor{s}69 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

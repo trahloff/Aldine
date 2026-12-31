@@ -29,11 +29,13 @@ Sect
     TR
       TH: Barge
       TD: 1.2
+        Span alt=green 1.2
       TD: 0.8
     TR
       TH: Canoe
       TD: 3.4
       TD: 1.1
+        Span alt=green 1.1
 Sect
   Caption: Table 3: Die besten Werte sind fett gedruckt.
   Table
@@ -66,3 +68,19 @@ Sect
       TH: Canoe
       TD: 5
       TD: 4
+Sect
+  Caption: Table 5: Hours of the boats. Cells in gray indicate a loss.
+  Table
+    TR
+      TH: Boat
+      TH: Elm
+      TH: Ash
+    TR
+      TH: Barge
+      TD: 7
+        Span alt=grey 7
+      TD: 6
+    TR
+      TH: Canoe
+      TD: 3
+      TD: 9

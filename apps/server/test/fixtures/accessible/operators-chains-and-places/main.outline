@@ -52,12 +52,12 @@ P: The paper has a ∧ b, b ∧ c, c ∧ d, a ∧ d in a lattice, and it is absu
   Formula alt=blackboard capital E open bracket capital X squared close bracket blackboard capital E open bracket capital Y squared close bracket
   Formula alt=capital X superscript 1
   Formula alt=capital X superscript 2
-  Formula alt=a arrow with Paris fit slash record above b
+  Formula alt=a arrow with Paris fit slash record above, b
 H1: 4 Chains
 P: ∫︂1 0 f(x) dx + sup x g(x) ≤ C ∫︂1 0 |f(x)| dx. (1) (︁ P A ≥ (c − δ) )︁(1 − e−c)K ≥ 1 − C. (2) i∂tu = ∆u, u(0)
   Formula alt=the integral from 0 to 1 of f open paren x close paren d x plus the sup over x of g open paren x close paren; is less than or equal to capital C the integral from 0 to 1 of vertical bar f open paren x close paren vertical bar d x. equation (1)
   Formula alt=capital P open paren capital A is greater than or equal to open paren c minus delta close paren open paren 1 minus e to the minus c close paren capital K close paren; is greater than or equal to 1 minus capital C. equation (2)
-  Formula alt=open brace i partial sub t u equals capital delta u; u open paren 0 close paren equals u sub 0, equation (3)
+  Formula alt=open brace i partial sub t u equals capital delta u; u open paren 0 close paren equals u sub 0; end brace, equation (3)
   Formula alt=f open paren x close paren equals 2 cases; case 1: 1, if x is greater than 0; case 2: 0, if x is less than or equal to 0; end cases, equation (4)
 Sect
   Table

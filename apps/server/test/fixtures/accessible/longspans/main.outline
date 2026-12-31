@@ -11,18 +11,18 @@ Sect
       TH: Hours
     TR
       TH [1x2]: Rye
-      TD: Dark loaf
+      TH: Dark loaf
       TD: 9
     TR
-      TD: Flat loaf
+      TH: Flat loaf
       TD: 4
     TR
       TH [1x3]: Wheat
-      TD: White loaf
+      TH: White loaf
       TD: 3
     TR
-      TD: Roll
+      TH: Roll
       TD: 1
     TR
-      TD: Cake
+      TH: Cake
       TD: 2

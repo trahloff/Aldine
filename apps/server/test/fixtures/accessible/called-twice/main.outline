@@ -19,6 +19,6 @@ P: The spread is Cov(X, Y), ˆ︃Cov(X, Y) and Var(X), over C.
   Formula alt=blackboard Var open paren capital X close paren
   Formula alt=blackboard capital C
 P: Over the arrow: − Q q→ P and − q Q→ P, ∗ a → b.
-  Formula alt=capital Q arrow with q above capital P
-  Formula alt=capital Q arrow with, q above capital P
+  Formula alt=capital Q arrow with q above, capital P
+  Formula alt=capital Q arrow with, q above, capital P
   Formula alt=a to b with star above

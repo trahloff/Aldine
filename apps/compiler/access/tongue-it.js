@@ -1,5 +1,5 @@
 /** What is told of formulas and pictures in Italian: tongue.js. The words are those of a lecture; MathCAT has no Italian yet. */
-const FACES = { capital: 'maiuscola', bold: 'grassetto', script: 'calligrafica', fraktur: 'gotica', blackboard: 'a doppio tratto', variant: 'variante', 'sans-serif': 'senza grazie', typewriter: 'da macchina', upright: 'dritta', calligraphic: 'calligrafica', italic: 'inclinata', final: 'finale' };
+const FACES = { mirrored: 'speculare', capital: 'maiuscola', bold: 'grassetto', script: 'calligrafica', handwritten: 'manoscritta', fraktur: 'gotica', blackboard: 'a doppio tratto', variant: 'variante', 'sans-serif': 'senza grazie', typewriter: 'da macchina', upright: 'dritta', calligraphic: 'calligrafica', italic: 'inclinata', final: 'finale' };
 const GREEK = { alpha: 'alfa', beta: 'beta', gamma: 'gamma', delta: 'delta', epsilon: 'epsilon', zeta: 'zeta', eta: 'eta', theta: 'teta', iota: 'iota', kappa: 'cappa', lambda: 'lambda', mu: 'mu', nu: 'nu', xi: 'csi', omicron: 'omicron', pi: 'pi', rho: 'ro', sigma: 'sigma', tau: 'tau', upsilon: 'upsilon', phi: 'fi', chi: 'chi', psi: 'psi', omega: 'omega' };
 /** The marks of a legend; whether they are feminine. */
 const SHAPES = { line: ['linea', true], square: ['quadrato'], rectangle: ['rettangolo'], circle: ['cerchio'], triangle: ['triangolo'], diamond: ['rombo'], 'check mark': ['segno di spunta'], cross: ['croce', true] };
@@ -26,10 +26,13 @@ module.exports = {
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'freccia', line: 'linea', from: 'da', and: 'e', dashed: 'tratteggiata', dotted: 'a puntini', hooked: 'con uncino', 'two-headed': 'a due punte', tailed: 'con coda', double: 'doppia', 'two-way': 'nei due sensi', wavy: 'ondulata', 'maps-to': 'con barra' },
   isAboveOf: true,
+  /** The dot that stands for a thing left open, beside a comma. */
+  place: 'punto centrale',
   tends: 'tende a',
   saysTimes: true,
   limits: { and: 'e', over: 'su', from: 'da', to: 'a', as: 'per', goesTo: 'che tende a', above: 'sopra a' },
   /** Behind how often a label stands there: (3 times). */
+  sign: 'segno',
   times: 'volte',
   alone: { equals: 'segno di uguale', 'composed with': 'composizione' },
   root: (degree) => `radice ${degree}-esima di`,
@@ -78,6 +81,37 @@ is similar to|simile a
 is similar or equal to|simile o uguale a
 is congruent to|congruente a
 is isomorphic to|isomorfo a
+is prime|è primo
+annuity symbol|simbolo di annualità
+candrabindu|Candrabindu
+corner|spigolo
+turned comma|virgola capovolta
+bridge|ponte
+hook|uncino
+curved arrow|freccia curva
+double vertical bar double left turnstile|doppia barra verticale doppio tornello a sinistra
+integral with square|integrale con quadrato
+open angle bracket with bar|parentesi angolare con barra aperta
+close angle bracket with bar|parentesi angolare con barra chiusa
+circle with horizontal bar|cerchio con barra orizzontale
+integral with double stroke|integrale con doppio tratto
+big double wedge|cuneo doppio grande
+big double vee|cuneo doppio rovesciato grande
+clockwise contour integral|integrale curvilineo in senso orario
+anticlockwise contour integral|integrale curvilineo in senso antiorario
+fat semicolon|punto e virgola spesso
+barred left tack|puntina sinistra con barra
+left multimap|multiapplicazione a sinistra
+left double arrow|doppia freccia a sinistra
+cent sign|simbolo del centesimo
+dotless i|i senza punto
+dotless j|j senza punto
+stroke|tratto
+turned Y|Y capovolta
+precedes or is similar to|precede o è simile a
+succeeds or is similar to|segue o è simile a
+union with dot|unione con punto
+and is prime|ed è primo
 is left adjoint to|aggiunto sinistro di
 derives and is|dimostra ed è
 derived from|dimostrato da
@@ -259,13 +293,13 @@ the empty set|l'insieme vuoto
 and|e logico
 or|o logico
 not|non
-double and|doppia e
-double or|doppia o
-double barred and|e con doppia barra
-and with a dot|e con punto
-or with a dot|o con punto
-curly and|e curva
-curly or|o curva
+double wedge|cuneo doppio
+double vee|cuneo doppio rovesciato
+double barred wedge|cuneo con doppia barra
+wedge with a dot|cuneo con punto
+vee with a dot|cuneo rovesciato con punto
+curly wedge|cuneo curvo
+curly vee|cuneo curvo rovesciato
 nand|non e
 wedge|cuneo
 vee|cuneo rovesciato
@@ -299,6 +333,8 @@ maps onto|viene mandato suriettivamente in
 embeds into|si immerge in
 restricted to|ristretto a
 in equilibrium with|in equilibrio con
+yields|dà
+does not yield|non dà
 arrow|freccia
 right arrow|freccia a destra
 left arrow|freccia a sinistra
@@ -411,6 +447,7 @@ multiple integral|integrale multiplo
 surface integral|integrale di superficie
 volume integral|integrale di volume
 mean integral|integrale medio
+slashed integral|integrale barrato
 circulation integral|integrale di circolazione
 clockwise integral|integrale in senso orario
 anticlockwise integral|integrale in senso antiorario
@@ -584,6 +621,7 @@ with|con
 with dot above|con punto sopra
 with arrow above|con freccia sopra
 with left arrow above|con una freccia verso sinistra sopra
+with right arrow above|con una freccia verso destra sopra
 with left right arrow above|con freccia a sinistra e a destra sopra
 with diaeresis|con dieresi
 with acute accent|con accento acuto
@@ -605,6 +643,16 @@ limit|limite
 limit superior|limite superiore
 limit inferior|limite inferiore
 a table of|tabella di
+with a line after column|con una linea dopo la colonna
+with a line after row|con una linea dopo la riga
+and after row|e dopo la riga
+and column|e la colonna
+and row|e la riga
+with a line between all columns|con una linea tra tutte le colonne
+with a line between all rows|con una linea tra tutte le righe
+and between all rows|e tra tutte le righe
+between all columns|tra tutte le colonne
+between all rows|tra tutte le righe
 rows|righe
 row|riga
 columns|colonne
@@ -671,7 +719,7 @@ triple vertical bar|tripla barra verticale
 white bar|barra bianca
 right turnstile|tornello destro
 left tack|puntina sinistra
-barred turnstile|tornello con barra
+turnstile with two vertical bars|tornello con due barre verticali
 Lie derivative|derivata di Lie
 pound sign|segno di sterlina
 double down tack|doppia puntina in giù
@@ -758,6 +806,7 @@ alternating current|corrente alternata
 single bond|legame singolo
 double bond|legame doppio
 triple bond|legame triplo
+dotted bond|legame a puntini
 end of proof|fine della dimostrazione
 tangential|tangenziale
 sine|seno
@@ -851,9 +900,14 @@ an arrow|una freccia
 another arrow|un'altra freccia
 the arrow labelled|la freccia con l'etichetta
 the arrow from|la freccia da
+the first arrow from|la prima freccia da
+the second arrow from|la seconda freccia da
+the third arrow from|la terza freccia da
+a point between|un punto tra
 arrow from|freccia da
 dashed arrow from|freccia tratteggiata da
 double arrow from|freccia doppia da
+triple arrow from|freccia tripla da
 hooked arrow from|freccia con uncino da
 arrow with a double head|freccia con punta doppia
 arrow with a double head from|freccia con punta doppia da
@@ -884,14 +938,19 @@ drawing with|disegno con
 drawing without a description|disegno senza descrizione
 picture with the labels|immagine con le etichette
 picture with the label|immagine con l'etichetta
+picture with the words|immagine con le parole
+picture with the word|immagine con la parola
 picture with|immagine con
 the labels|le etichette
 the label|l'etichetta
+the words|le parole
+the word|la parola
 different labels|etichette diverse
 title:|titolo:
 legend:|legenda:
 x axis:|asse x:
 y axis:|asse y:
+y axis on the right:|asse y a destra:
 z axis:|asse z:
 x axis|asse x
 y axis|asse y
@@ -951,7 +1010,81 @@ boxed text|testo incorniciato
 much-less-than sign|segno molto minore
 much-greater-than sign|segno molto maggiore
 back to|torna a
+red|rosso
+all red|tutto in rosso
+green|verde
+all green|tutto in verde
+blue|blu
+all blue|tutto in blu
+orange|arancione
+all orange|tutto in arancione
+brown|marrone
+all brown|tutto in marrone
+purple|viola
+all purple|tutto in viola
+pink|rosa
+all pink|tutto in rosa
+turquoise|turchese
+all turquoise|tutto in turchese
+violet|violetto
+all violet|tutto in violetto
+lavender|lavanda
+all lavender|tutto in lavanda
+lilac|lilla
+all lilac|tutto in lilla
+magenta|magenta
+all magenta|tutto in magenta
+teal|verde petrolio
+all teal|tutto in verde petrolio
+cyan|ciano
+all cyan|tutto in ciano
+grey|grigio
+all grey|tutto in grigio
+shaded|ombreggiato
+all shaded|tutto ombreggiato
+olive|verde oliva
+all olive|tutto in verde oliva
+yellow|giallo
+all yellow|tutto in giallo
+light red|rosso chiaro
+all light red|tutto in rosso chiaro
+light green|verde chiaro
+all light green|tutto in verde chiaro
+light blue|blu chiaro
+all light blue|tutto in blu chiaro
+light orange|arancione chiaro
+all light orange|tutto in arancione chiaro
+light brown|marrone chiaro
+all light brown|tutto in marrone chiaro
+light purple|viola chiaro
+all light purple|tutto in viola chiaro
+light pink|rosa chiaro
+all light pink|tutto in rosa chiaro
+light turquoise|turchese chiaro
+all light turquoise|tutto in turchese chiaro
+light yellow|giallo chiaro
+all light yellow|tutto in giallo chiaro
+dark red|rosso scuro
+all dark red|tutto in rosso scuro
+dark green|verde scuro
+all dark green|tutto in verde scuro
+dark blue|blu scuro
+all dark blue|tutto in blu scuro
+dark orange|arancione scuro
+all dark orange|tutto in arancione scuro
+dark brown|marrone scuro
+all dark brown|tutto in marrone scuro
+dark purple|viola scuro
+all dark purple|tutto in viola scuro
+dark pink|rosa scuro
+all dark pink|tutto in rosa scuro
+dark turquoise|turchese scuro
+all dark turquoise|tutto in turchese scuro
+dark yellow|giallo scuro
+all dark yellow|tutto in giallo scuro
 all bold|tutto in grassetto
+struck out|barrato
+end struck out|fine del testo barrato
 the same author|stesso autore
 reference|riferimento
 references|riferimenti
@@ -969,6 +1102,11 @@ below all:|sotto tutto:
 on the left:|a sinistra:
 in the middle:|al centro:
 on the right:|a destra:
+at the top left:|in alto a sinistra:
+at the top right:|in alto a destra:
+at the bottom left:|in basso a sinistra:
+at the bottom right:|in basso a destra:
+above:|in alto:
 below:|in basso:
 numbers in|numeri su
 other number|altro numero
@@ -983,6 +1121,28 @@ lines|linee
 other line|altra linea
 other lines|altre linee
 other lines are not told|altre linee non sono descritte
+the lines and arrows are not told|le linee e le frecce non sono descritte
+other lines and arrows are not told|altre linee e frecce non sono descritte
+other signs are not told|altri segni non sono riportati
+other parts are not told|altre parti non sono descritte
+name not told|nome non riportato
+the legend is not told|la legenda non è descritta
+there may be more words|possono esserci altre parole
+up to|fino a
+loops from a label to itself|cappi da un'etichetta a sé stessa
+loop from a label to itself|cappio da un'etichetta a sé stessa
+the numbers are not told|i numeri non sono riportati
+other numbers are not told|altri numeri non sono riportati
+other words are not told|altre parole non sono riportate
+the lines are not told|le linee non sono descritte
+arrow is not told|freccia non è descritta
+arrows are not told|frecce non sono descritte
+other arrow is not told|altra freccia non è descritta
+other arrows are not told|altre frecce non sono descritte
+arrow and other lines are not told|freccia e altre linee non sono descritte
+arrows and other lines are not told|frecce e altre linee non sono descritte
+other arrow and other lines are not told|altra freccia e altre linee non sono descritte
+other arrows and other lines are not told|altre frecce e altre linee non sono descritte
 arrows|frecce
 other arrow|altra freccia
 other arrows|altre frecce
@@ -1007,9 +1167,14 @@ arrow to the left|freccia verso sinistra
 arrow upwards|freccia verso l'alto
 arrow downwards|freccia verso il basso
 at its end|all'estremità
+accepting|accettante
+accepting:|accettante:
 node:|nodo:
 nodes:|nodi:
 vertical line|linea verticale
+inverted capital U|U maiuscola rovesciata
+inverted capital V|V maiuscola rovesciata
+inverted capital T|T maiuscola rovesciata
 horizontal line|linea orizzontale
 `,
 };

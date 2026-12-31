@@ -1,0 +1,27 @@
+\documentclass{article}
+\usepackage[normalem]{ulem}
+\usepackage{soul,changes,booktabs,hyperref}
+\definechangesauthor[name={Anna}]{AM}
+\hypersetup{pdflang=en-US}
+\title{Words struck out}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+The mill grinds \sout{rye} oats, and it \st{was shut} is open. We \uline{always} eat bread.
+\sout{The baker comes at night and brings the corn himself.} He comes at noon.
+
+The miller has \replaced{seven}{six} sacks, \added{all} full, and \deleted[id=AM]{no} \emph{one} helper; it costs \sout{12} 11.
+\begin{table}[h]
+\centering
+\caption{Sacks.}
+\begin{tabular}{lr}
+\toprule
+Mill & Sacks\\
+\midrule
+Upper & \sout{4} 5\\
+\sout{Lower} & 6\\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

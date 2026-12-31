@@ -1,0 +1,117 @@
+H1: 1 Harvest
+Sect
+  Caption: Table 1: Sacks of three farms. Lavender cells mark wet days, light blue cells mark cold days and pink cells ma
+  Table
+    TR
+      TH: Farm
+      TH: Monday
+      TH: Tuesday
+      TH: Friday
+    TR
+      TH: Hill
+      TD: 12
+        Span alt=lavender 12
+      TD: 15
+        Span alt=light blue 15
+      TD: 17
+    TR
+      TH: Lake
+      TD: 21
+        Span alt=pink 21
+      TD: 24
+      TD: 26
+        Span alt=lavender 26
+    TR
+      TH: Wood
+      TD: 31
+      TD: 33
+        Span alt=light blue 33
+      TD: 38
+        Span alt=pink 38
+Sect
+  Caption: Table 2: Guests of three inns. Rows shaded in light gray mark inns that closed in winter.
+  Table
+    TR
+      TH: Inn
+      TH: May
+      TH: June
+      TH: July
+    TR
+      TH: Star
+      TD: 41
+      TD: 43
+      TD: 47
+    TR
+      TH: Moon
+        Span alt=all grey: Moon
+      TD: 52
+      TD: 54
+      TD: 58
+    TR
+      TH: Sun
+      TD: 61
+      TD: 63
+      TD: 69
+Sect
+  Caption: Table 3: Loaves of four bakers. Gray cells mark burnt loaves.
+  Table
+    TR
+      TH: Baker
+      TH: White
+      TH: Brown
+      TH: Rye
+    TR
+      TH: Ada
+      TD: 71
+      TD: 73
+      TD: 77
+    TR
+      TH: Ben
+      TD: 82
+      TD: 84
+      TD: 88
+    TR
+      TH: Cem
+      TD: 91
+      TD: 93
+      TD: 97
+    TR
+      TH: Dora
+      TD: 102
+      TD: 104
+      TD: 108
+Sect
+  Caption: Table 4: Hours of two clerks. Numbers in gray mark hours that were not paid.
+  Table
+    TR
+      TH: Clerk
+      TH: Spring
+      TH: Summer
+      TH: Autumn
+    TR
+      TH: Emil
+      TD: 101
+        Span alt=grey 101
+      TD: 103
+      TD: 107
+    TR
+      TH: Fay
+      TD: 112
+      TD: 114
+        Span alt=grey 114
+      TD: 118
+Sect
+  Caption: Table 5: Boats of two towns.
+  Table
+    TR
+      TH: Town
+      TH: Old
+      TH: New
+    TR
+      TH: Port
+      TD: 121
+      TD: 123
+    TR
+      TH: Bay
+      TD: 132
+      TD: 134

@@ -90,7 +90,15 @@ function readKeys(doc) {
 /** The blanks in a line of code are those of the source, where the line is all there: a font that is not for code hides some. */
 function blanksAsTyped(text, typed) {
   const signs = [...typed.trim()];
-  if (signs.filter((c) => !/\s/.test(c)).join('') !== text.map((p) => p.text).join('')) return;
+  const wanted = signs.filter((c) => !/\s/.test(c)).join('');
+  if (wanted !== text.map((p) => p.text).join('')) {
+    // listings shows a blank in a string by a sign, for which some fonts have a stroke
+    const isBlank = (p) => /^[\u2423\u0337]$/.test(p.text);
+    const signsOfBlanks = text.filter(isBlank);
+    text = text.filter((p) => !isBlank(p));
+    if (!signsOfBlanks.length || wanted !== text.map((p) => p.text).join('')) return;
+    for (const p of signsOfBlanks) Object.assign(p, { text: '', space: false, reads: { text: '' } });
+  }
   let i = 0;
   let isBehind = false;
   for (const p of text) {

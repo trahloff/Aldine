@@ -1,0 +1,29 @@
+\documentclass{article}
+\usepackage{float}
+\newtheorem{example}{Example}
+\newenvironment{extras}{\par\addvspace{6pt}}{\par}
+\title{Figures within}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\section{The mill}
+\begin{example}
+The river turns the wheel.
+\begin{figure}[H]
+\centering
+\setlength{\unitlength}{1cm}\begin{picture}(2,1)\put(0,0){\line(1,0){2}}\put(1,.5){\circle{1}}\end{picture}
+\caption{The wheel.}
+\end{figure}
+The wheel turns the stone.
+\end{example}
+\begin{extras}
+More of the mill stands here.
+\begin{figure}[H]
+\centering
+\begin{tabular}{ll}rye & 3\\oats & 4\end{tabular}
+\caption{What it grinds.}
+\end{figure}
+It grinds all day.
+\end{extras}
+\end{document}

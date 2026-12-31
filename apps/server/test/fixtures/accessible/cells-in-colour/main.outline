@@ -1,0 +1,66 @@
+H1: Cells in colour
+P: Anna Miller
+P: May 2030
+Sect
+  Caption: Table 1: Sacks in an hour. The best mill is highlighted in green , the second best in light green, and the bes
+  Table
+    TR
+      TH: Mill
+      TH: Rye
+      TH: Oats
+      TH: Bran
+    TR
+      TH: Upper mill
+      TD: 1.2
+      TD: 1.4
+        Span alt=green 1.4
+      TD: 12 (34)
+        Span alt=blue 12 (34)
+    TR
+      TH: Lower mill
+      TD: 1.9
+        Span alt=green 1.9
+      TD: 1.3
+        Span alt=light green 1.3
+      TD: 11 ± 2
+        Formula alt=plus or minus
+    TR
+      TH: New mill
+      TD: 1.3
+        Span alt=light green 1.3
+      TD: −2.5
+        Span alt=blue −2.5
+      TD: 13
+Sect
+  Caption: Table 2: Hours of work. Green cells are better than last year.
+  Table
+    TR
+      TH: Mill
+      TH: Hours
+      TH: Days
+    TR
+      TH: Upper mill
+      TD: 7
+        Span alt=green 7
+      TD: 3
+    TR
+      TH: Lower mill
+        Span alt=all green: Lower mill
+      TD: 8
+      TD: 4
+    TR
+      TH: New mill
+      TD: 8
+      TD: 5
+Sect
+  Caption: Table 3: Days of rest.
+  Table
+    TR
+      TH: Mill
+      TH: Days
+    TR
+      TH: Upper mill
+      TD: 7
+    TR
+      TH: Lower mill
+      TD: 8

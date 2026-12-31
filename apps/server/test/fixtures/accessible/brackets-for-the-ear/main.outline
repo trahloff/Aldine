@@ -1,0 +1,14 @@
+H1: Counting Hay by Its Brackets
+P: A Farmer
+P: November 14, 2023
+P: We stack n rows of m bales, so there are (nm)! orders to carry them and each has the chance 1/(nm) to be ours.
+  Formula alt=n
+  Formula alt=m
+  Formula alt=open paren n m close paren factorial
+  Formula alt=1 over open paren n m close paren
+  Formula alt=k
+  Formula alt=w superscript open paren k close paren
+  Formula alt=blackboard capital Z open bracket u close bracket
+  Formula alt=1 sub capital D open paren x close paren
+  Formula alt=w hat sub a open paren x comma t close paren
+  Formula alt=f open paren x close paren

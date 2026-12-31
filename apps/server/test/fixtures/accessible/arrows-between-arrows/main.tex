@@ -1,0 +1,40 @@
+\documentclass{article}
+\usepackage{mathtools}
+\usepackage{tikz-cd}
+\usetikzlibrary{decorations.pathmorphing}
+\usepackage[all,2cell]{xy}
+\UseAllTwocells
+\begin{document}
+A map between two maps, and one that leads back.
+\[\xymatrix{A \rtwocell^f_g{\alpha} & B \rtwocell<5>^h_k{^\beta} & C}\]
+Equal ones, and two without a name.
+\[\xymatrix{A \rtwocell^{f_1}_{g_1}{=} & B \rtwocell & C}\]
+A square with a double arrow in it.
+\[\xymatrix{A \ar[r]^f \ar[d]_g \drtwocell<\omit>{\gamma} & B \ar[d]^h \\ C \ar[r]_k & D}\]
+Two halves over and under a third map.
+\[\xymatrix{A \ruppertwocell^f{\alpha} \rlowertwocell_h{\beta} \ar[r]|g & B}\]
+Arrows by their names.
+\[\xymatrix{A \ar@/^1pc/[rr]^f="a" \ar@/_1pc/[rr]_g^{}="b" && B \ar@{=>}^\alpha "a"+<0pt,-2pt>;"b"}\]
+The same with other tools.
+\[\begin{tikzcd}
+  A && B
+  \arrow[""{name=0, anchor=center, inner sep=0}, "f", bend left=40, from=1-1, to=1-3]
+  \arrow[""{name=1, anchor=center, inner sep=0}, "g"', bend right=40, from=1-1, to=1-3]
+  \arrow["\alpha", shorten <=3pt, shorten >=3pt, Rightarrow, from=0, to=1]
+\end{tikzcd}\]
+\[\begin{tikzcd}[row sep=large]
+  |[alias=P]| P \arrow[r, bend left=50, ""{name=U, below}] \arrow[r, bend right=50, ""{name=L}] \arrow[r, phantom, ""{name=M}] & |[alias=Q]| Q \\
+  R & S \arrow[Rightarrow, from=U, to=L] \arrow[from=2-1, to=M, dashed]
+  \arrow[from=P, to=2-2, "q"' name=N]
+\end{tikzcd}\]
+A frame of which nothing is told.
+\[\xymatrix{A \ar[r]^f & B \save[].[l]*[F-:<3pt>]\frm{}\restore}\]
+Arrows that lead back by their names.
+\[\begin{tikzcd}
+  A \arrow[r, leftharpoondown, "f"] \arrow[d, dashleftarrow, "g"] & B \arrow[l, rightharpoonup, "h"] \arrow[d, Mapsfrom] \\
+  C \arrow[r, leftrightsquigarrow] & D \arrow[u, bend right, leftharpoonup, "k"']
+\end{tikzcd}\]
+Half arrows with words at them, one or two of them:
+$A \xleftrightharpoons{k} B$, $A \xleftrightharpoons[l]{} B$, $A \xrightleftharpoons[l]{k} B$,
+$A \xrightharpoonup{f} B$ and $A \xleftharpoondown{f} B$.
+\end{document}

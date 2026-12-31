@@ -159,6 +159,7 @@ if (health.accessible) {
     if (!r?.ok || !r.report?.passed) fail(`accessible (${engine}): ${JSON.stringify({ status: res.status, ...r })}`);
     const { headings, formulas, tables } = r.report.counts;
     if (headings !== 2 || formulas !== 1 || tables !== 1) fail(`accessible (${engine}): tags missing: ${JSON.stringify(r.report.counts)}`);
+    if (r.compiled === false) fail(`accessible (${engine}): the writer did not take its compiled programs (access/compiled, made in the Dockerfile for the user the service runs as)`);
     ok(`accessible PDF (${engine}): ${r.report.pages.total} page(s) look like the original, nothing left to do`);
   }
 }

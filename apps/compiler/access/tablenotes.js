@@ -17,7 +17,10 @@ function marksIn(kids) {
   const out = [];
   // most paragraphs have one size, and no mark
   let [small, large] = [Infinity, 0];
-  for (const p of kids.flatMap((k) => (k.pieces ? k.pieces : k.role === 'Formula' ? [] : piecesOf(k)))) if (isText(p) && p.text) { const { size } = p; if (size < small) small = size; if (size > large) large = size; }
+  for (const k of kids) {
+    if (k.role === 'Formula' && !k.pieces) continue;
+    for (const p of piecesOf(k)) if (isText(p) && p.text) { const { size } = p; if (size < small) small = size; if (size > large) large = size; }
+  }
   if (!(small < 0.85 * large) && !kids.some(markOfFormula)) return out;
   let last = null;
   kids.forEach((k, n) => {

@@ -1,0 +1,73 @@
+\documentclass{article}
+\usepackage{amsmath,pgfplots}
+\usepgfplotslibrary{groupplots}
+\usetikzlibrary{positioning,shapes.multipart}
+\pgfplotsset{compat=1.18}
+\newcommand\gate{\begin{tikzpicture}[scale=.5,baseline=-3pt]\draw (0,0) -- (.5,0) -- (.5,.4) -- cycle;\node at (.35,.15) {$\scriptscriptstyle 1$};\end{tikzpicture}}
+\newcommand\etag{\begin{tikzpicture}[scale=.5,baseline=-3pt]\draw (0,0) -- (-.5,0) -- (-.5,.4) -- cycle;\node at (-.35,.15) {$\scriptscriptstyle 1$};\end{tikzpicture}}
+\title{Boxes of lines}\author{Otto Oar}\date{}
+\begin{document}\maketitle
+A box is read from its first line to its last, before the next one begins.
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node[draw,rectangle split,rectangle split parts=2] at (0,0) {Refuse \nodepart{two} keep a};
+\node[draw,rectangle split,rectangle split parts=2] at (3,0) {Take \nodepart{two} use b};
+\foreach \x/\a/\b in {6/Wait/bake c} {\draw (\x-1,-.7) rectangle (\x+1,.7);\node at (\x,.3) {\a};\node at (\x,-.3) {\b};}
+\end{tikzpicture}
+\caption{Boxes of two parts.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node[draw] at (0,0) {\begin{tabular}{l|l}Rye & Sack \\\hline Oats & Loaf\end{tabular}};
+\node[draw] at (5,0) {\begin{tabular}{l|l}Hay & Barn \\\hline Wool & Loft\end{tabular}};
+\end{tikzpicture}
+\caption{Two tables as boxes.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}[every node/.style={draw,align=center}]
+\node (a) {Mill};\node[right=5mm of a] (b) {Dough \\ of rye \\ and salt};\node[right=5mm of b] (c) {Oven \\ of clay};
+\end{tikzpicture}
+\caption{Boxes of one line and of more.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}[act/.style={draw,fill=white,align=center,text width=3cm,inner sep=4pt}]
+\node[act] at (0,0) {\textbf{Refuse rye}\\ keep $(a_g^{n},a_h^{n})$};
+\node[act] at (3.5,0) {\textbf{Wait \& write}\\ print $(a_g^{n},a_h^{n})$ as \\ a paper};
+\node[act] at (7,0) {\textbf{Take rye}\\ use $(a_g',a_h')$};
+\end{tikzpicture}
+\caption{Boxes whose lines end with an index.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\foreach \y in {0,1} {\node at (0,\y) {Rye \y};\node at (1.5,\y) {Oats};\node at (4,\y) {Rye \y};\node at (5.5,\y) {Oats};}
+\draw (-.7,-.5) rectangle (2.2,1.5);\draw (3.3,-.5) rectangle (6.2,1.5);\node at (.7,2) {Kind A};\node at (4.7,2) {Kind B};\draw[->] (2.3,.5) -- (3.2,.5);
+\end{tikzpicture}
+\caption{Two frames with the same words.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 2,vertical sep=1.4cm,horizontal sep=1.6cm},width=5cm]
+\nextgroupplot[ymode=log,ytick={1,10,100,1000},ymin=1,ymax=1000,xtick=\empty,ylabel=Crumbs]\addplot coordinates {(1,1) (3,1000)};
+\nextgroupplot[ytick={0,5,10},ymin=0,ymax=10,xtick=\empty,ylabel=Sacks]\addplot coordinates {(1,0) (3,10)};
+\nextgroupplot[ytick={1.3,1.35,1.4},ymin=1.3,ymax=1.4,xtick={1,2,3},xlabel=Day,ylabel=Loaves]\addplot coordinates {(1,1.3) (3,1.4)};
+\nextgroupplot[ytick={2,4,6},ymin=2,ymax=6,xtick={5,6,7},xlabel=Night,ylabel=Mills]\addplot coordinates {(5,2) (7,6)};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Four plots, each with numbers of its own.}
+\end{figure}
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=1 by 2,vertical sep=1cm},width=5cm]
+\nextgroupplot[ymode=log,ytick={1,10,100,1000},ymin=1,ymax=1000,xtick=\empty]\addplot coordinates {(1,1) (3,1000)};
+\nextgroupplot[ytick={1.3,1.35,1.4},ymin=1.3,ymax=1.4,xtick={1,2,3},ylabel=Loaves]\addplot coordinates {(1,1.3) (3,1.4)};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Two plots, one of them without a name.}
+\end{figure}
+
+The mirrored gate is another one: $b' = \etag$ if $b = \gate$, and it is not
+$c = \begin{tikzpicture}[baseline=-3pt]\draw (0,-.25) -- (.4,-.25) -- (.4,.25) -- cycle;\node at (.28,-.1) {$\scriptstyle 1$};\end{tikzpicture}$.
+Letters at places of their own are no product:
+$\frac{c}{2}\;\begin{tikzpicture}[scale=.7,baseline]\node at (.2,0) {$\scriptstyle r$};\node at (.2,1) {$\scriptstyle s$};\end{tikzpicture}$.
+A number in a box is read as it is, $x + \begin{tikzpicture}[baseline=-3pt]\node[draw] {$2$};\end{tikzpicture}$.
+\end{document}

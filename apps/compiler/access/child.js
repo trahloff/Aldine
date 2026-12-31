@@ -10,10 +10,11 @@
  * log says a font dropped ({ char, font, times }), which the record does not
  * carry. `web`, when a web page is wanted: { out, font, until }, the page's
  * file, a font for its formulas and when to give it up. The last whole line it
- * prints is the answer, JSON: { ok, reason, error, report }; the page comes
- * after a first answer, so that nothing about it can cost the PDF.
+ * prints is the answer, JSON: { ok, reason, error, report, compiled }; the
+ * page comes after a first answer, so that nothing about it can cost the PDF.
  */
 const fs = require('fs');
+const { getCompileCacheDir } = require('module');
 const { tag } = require('./tag.js');
 const { compareApart, TooLarge } = require('./compare.js');
 const { TooDeep } = require('./depth.js');
@@ -25,7 +26,8 @@ const NO_PAGE = { bytes: 0, pictures: null, references: null };
 /** Node says with a RangeError that a string or an array became too large, but also that calls went too deep, which is a fault here. */
 const isTooLarge = (err) => err instanceof RangeError && !/call stack/.test(err.message);
 
-const answer = (o) => fs.writeSync(1, `\n${JSON.stringify(o)}\n`);
+/** `compiled`: whether it runs from the programs index.js names (COMPILED). Node has no folder where they are of another version or user, as it cannot make one here. */
+const answer = (o) => fs.writeSync(1, `\n${JSON.stringify({ ...o, compiled: !!getCompileCacheDir?.() })}\n`);
 
 /** The record's bytes, which nobody here holds on to: they are many. */
 function recordOf(file, pdf, engine) {

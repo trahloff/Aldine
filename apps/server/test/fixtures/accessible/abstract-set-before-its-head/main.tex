@@ -1,0 +1,27 @@
+\documentclass[twocolumn]{article}
+% a journal's class that sets the abstract first and its head when the title is made
+\usepackage{hyperref}
+\hypersetup{pdflang=en-US}
+\makeatletter
+\newbox\absbox \newbox\keybox
+\renewenvironment{abstract}{\global\setbox\absbox=\vbox\bgroup\hsize=\textwidth\@parboxrestore\normalsize\noindent\ignorespaces}{\egroup}
+\newenvironment{keyword}{\global\setbox\keybox=\vbox\bgroup\hsize=\textwidth\@parboxrestore\noindent\textit{Keywords:} \ignorespaces}{\egroup}
+\renewcommand{\maketitle}{\twocolumn[\begin{center}{\LARGE\@title\par}\medskip\@author\par\medskip{\small The mill by the river, Oldtown}\par\end{center}
+  \hrule\medskip\noindent\textbf{\large Abstract}\par\smallskip\noindent\box\absbox\par\medskip\noindent\box\keybox\par\medskip\hrule\bigskip]}
+\makeatother
+\title{An abstract before its head}
+\author{Anna Miller}
+\begin{document}
+\begin{abstract}
+We count the sacks of a mill for a year and tell which of its stones is the best one. The oats are
+ground at night, the rye in the morning, and the bran is what is left of both of them.
+\end{abstract}
+\begin{keyword}
+mill, oats, rye
+\end{keyword}
+\maketitle
+\section{The mill}
+The mill stands by the river. It has two stones and one wheel, and it grinds all that is brought to it.
+\section{The oats}
+They are ground at night.
+\end{document}

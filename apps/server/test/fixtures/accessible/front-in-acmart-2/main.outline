@@ -83,18 +83,18 @@ Sect
       TH: Night
     TR
       TH [1x2]: Old
-      TD: Wheel
+      TH: Wheel
       TD: 40 (3.1)
       TD: 41 (2.0)
     TR
-      TD: Stone
+      TH: Stone
       TD: 60 (1.2)∗
         Formula alt=superscript star
       TD: 62 (1.1)∗∗
         Formula alt=star star
     TR
       TH: New
-      TD: Wheel
+      TH: Wheel
       TD: 100 (0.2)
       TD: 30 (0.3)
 H3: Noise.

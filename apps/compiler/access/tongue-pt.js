@@ -1,5 +1,5 @@
 /** What is told of formulas and pictures in Portuguese: tongue.js. The words are those MathCAT has where it says the same, and those of a lecture where it does not. */
-const FACES = { capital: 'maiúsculo', bold: 'negrito', script: 'caligráfico', fraktur: 'gótico', blackboard: 'vazado', variant: 'variante', 'sans-serif': 'sem serifa', typewriter: 'de máquina', upright: 'reto', calligraphic: 'caligráfico', italic: 'itálico', final: 'final' };
+const FACES = { mirrored: 'espelhado', capital: 'maiúsculo', bold: 'negrito', script: 'caligráfico', handwritten: 'manuscrito', fraktur: 'gótico', blackboard: 'vazado', variant: 'variante', 'sans-serif': 'sem serifa', typewriter: 'de máquina', upright: 'reto', calligraphic: 'caligráfico', italic: 'itálico', final: 'final' };
 const GREEK = { alpha: 'alfa', beta: 'beta', gamma: 'gama', delta: 'delta', epsilon: 'épsilon', zeta: 'zeta', eta: 'eta', theta: 'teta', iota: 'iota', kappa: 'capa', lambda: 'lambda', mu: 'mi', nu: 'ni', xi: 'csi', omicron: 'ômicron', pi: 'pi', rho: 'rô', sigma: 'sigma', tau: 'tau', upsilon: 'ípsilon', phi: 'fi', chi: 'qui', psi: 'psi', omega: 'ômega' };
 /** The marks of a legend; whether they are feminine. */
 const SHAPES = { line: ['linha', true], square: ['quadrado'], rectangle: ['retângulo'], circle: ['círculo'], triangle: ['triângulo'], diamond: ['losango'], 'check mark': ['marca de verificação', true], cross: ['cruz', true] };
@@ -28,12 +28,15 @@ module.exports = {
   drawn: { arrow: 'seta', line: 'linha', from: 'de', and: 'e', dashed: 'tracejada', dotted: 'pontilhada', hooked: 'com gancho', 'two-headed': 'de duas pontas', tailed: 'com cauda', double: 'dupla', 'two-way': 'nos dois sentidos', wavy: 'ondulada', 'maps-to': 'com barra' },
   /** What MathCAT has the name of another sign for, or none: tongue.js. */
   misnamed: { letters: /[ℑ]/u, signs: /[⨁⨂¨]/u, isOver: false },
+  /** The dot that stands for a thing left open, beside a comma. */
+  place: 'ponto médio',
   tends: 'tende a',
   saysTimes: true,
   namesSlash: true,
   dropsBrackets: true,
   limits: { and: 'e', over: 'sobre', from: 'de', to: 'até', as: 'quando', goesTo: 'tende a', above: 'acima de' },
   /** Behind how often a label stands there: (3 times). */
+  sign: 'sinal',
   times: 'vezes',
   alone: { equals: 'sinal de igual', 'composed with': 'composição' },
   root: (degree) => `raiz ${degree}-ésima de`,
@@ -82,6 +85,37 @@ is similar to|semelhante a
 is similar or equal to|semelhante ou igual a
 is congruent to|congruente a
 is isomorphic to|isomorfo a
+is prime|é primo
+annuity symbol|símbolo de anuidade
+candrabindu|Candrabindu
+corner|canto
+turned comma|vírgula invertida
+bridge|ponte
+hook|gancho
+curved arrow|seta curva
+double vertical bar double left turnstile|barra vertical dupla com catraca dupla à esquerda
+integral with square|integral com quadrado
+open angle bracket with bar|abre parêntese angular com barra
+close angle bracket with bar|fecha parêntese angular com barra
+circle with horizontal bar|círculo com barra horizontal
+integral with double stroke|integral com duplo traço
+big double wedge|cunha dupla grande
+big double vee|cunha dupla invertida grande
+clockwise contour integral|integral de contorno no sentido horário
+anticlockwise contour integral|integral de contorno no sentido anti-horário
+fat semicolon|ponto e vírgula grosso
+barred left tack|tachinha à esquerda com barra
+left multimap|multiaplicação para a esquerda
+left double arrow|seta dupla para a esquerda
+cent sign|símbolo de cêntimo
+dotless i|i sem ponto
+dotless j|j sem ponto
+stroke|traço
+turned Y|Y invertido
+precedes or is similar to|precede ou é semelhante a
+succeeds or is similar to|sucede ou é semelhante a
+union with dot|união com ponto
+and is prime|e é primo
 is left adjoint to|adjunto à esquerda de
 derives and is|prova e é
 derived from|provado por
@@ -263,13 +297,13 @@ the empty set|o conjunto vazio
 and|e lógico
 or|ou lógico
 not|não
-double and|duplo e
-double or|duplo ou
-double barred and|e com dupla barra
-and with a dot|e com ponto
-or with a dot|ou com ponto
-curly and|e curvo
-curly or|ou curvo
+double wedge|cunha dupla
+double vee|cunha dupla invertida
+double barred wedge|cunha com dupla barra
+wedge with a dot|cunha com ponto
+vee with a dot|cunha invertida com ponto
+curly wedge|cunha curva
+curly vee|cunha curva invertida
 nand|não e
 wedge|cunha
 vee|cunha invertida
@@ -303,6 +337,8 @@ maps onto|é levado sobrejetivamente em
 embeds into|mergulha em
 restricted to|restrito a
 in equilibrium with|em equilíbrio com
+yields|dá
+does not yield|não dá
 arrow|seta
 right arrow|seta para a direita
 left arrow|seta para a esquerda
@@ -415,6 +451,7 @@ multiple integral|integral múltipla
 surface integral|integral de superfície
 volume integral|integral de volume
 mean integral|integral média
+slashed integral|integral com barra
 circulation integral|integral de circulação
 clockwise integral|integral no sentido horário
 anticlockwise integral|integral no sentido anti-horário
@@ -588,6 +625,7 @@ with|com
 with dot above|com ponto acima
 with arrow above|com seta acima
 with left arrow above|com uma seta para a esquerda acima
+with right arrow above|com uma seta para a direita acima
 with left right arrow above|com seta para a esquerda e a direita acima
 with diaeresis|com trema
 with acute accent|com acento agudo
@@ -609,6 +647,16 @@ limit|limite
 limit superior|limite superior
 limit inferior|limite inferior
 a table of|tabela de
+with a line after column|com um traço após a coluna
+with a line after row|com um traço após a linha
+and after row|e após a linha
+and column|e a coluna
+and row|e a linha
+with a line between all columns|com um traço entre todas as colunas
+with a line between all rows|com um traço entre todas as linhas
+and between all rows|e entre todas as linhas
+between all columns|entre todas as colunas
+between all rows|entre todas as linhas
 rows|linhas
 row|linha
 columns|colunas
@@ -675,7 +723,7 @@ triple vertical bar|barra vertical tripla
 white bar|barra branca
 right turnstile|catraca à direita
 left tack|tachinha à esquerda
-barred turnstile|catraca com barra
+turnstile with two vertical bars|catraca com duas barras verticais
 Lie derivative|derivada de Lie
 pound sign|sinal de libra
 double down tack|tachinha dupla para baixo
@@ -762,6 +810,7 @@ alternating current|corrente alternada
 single bond|ligação simples
 double bond|ligação dupla
 triple bond|ligação tripla
+dotted bond|ligação pontilhada
 end of proof|fim da demonstração
 tangential|tangencial
 sine|seno
@@ -855,9 +904,14 @@ an arrow|uma seta
 another arrow|outra seta
 the arrow labelled|a seta com o rótulo
 the arrow from|a seta de
+the first arrow from|a primeira seta de
+the second arrow from|a segunda seta de
+the third arrow from|a terceira seta de
+a point between|um ponto entre
 arrow from|seta de
 dashed arrow from|seta tracejada de
 double arrow from|seta dupla de
+triple arrow from|seta tripla de
 hooked arrow from|seta com gancho de
 arrow with a double head|seta com ponta dupla
 arrow with a double head from|seta com ponta dupla de
@@ -888,14 +942,19 @@ drawing with|desenho com
 drawing without a description|desenho sem descrição
 picture with the labels|imagem com os rótulos
 picture with the label|imagem com o rótulo
+picture with the words|imagem com as palavras
+picture with the word|imagem com a palavra
 picture with|imagem com
 the labels|os rótulos
 the label|o rótulo
+the words|as palavras
+the word|a palavra
 different labels|rótulos diferentes
 title:|título:
 legend:|legenda:
 x axis:|eixo x:
 y axis:|eixo y:
+y axis on the right:|eixo y à direita:
 z axis:|eixo z:
 x axis|eixo x
 y axis|eixo y
@@ -955,7 +1014,81 @@ boxed text|texto emoldurado
 much-less-than sign|sinal de muito menor
 much-greater-than sign|sinal de muito maior
 back to|voltar a
+red|vermelho
+all red|tudo em vermelho
+green|verde
+all green|tudo em verde
+blue|azul
+all blue|tudo em azul
+orange|laranja
+all orange|tudo em laranja
+brown|marrom
+all brown|tudo em marrom
+purple|roxo
+all purple|tudo em roxo
+pink|rosa
+all pink|tudo em rosa
+turquoise|turquesa
+all turquoise|tudo em turquesa
+violet|violeta
+all violet|tudo em violeta
+lavender|lavanda
+all lavender|tudo em lavanda
+lilac|lilás
+all lilac|tudo em lilás
+magenta|magenta
+all magenta|tudo em magenta
+teal|verde-azulado
+all teal|tudo em verde-azulado
+cyan|ciano
+all cyan|tudo em ciano
+grey|cinza
+all grey|tudo em cinza
+shaded|sombreado
+all shaded|tudo sombreado
+olive|verde-oliva
+all olive|tudo em verde-oliva
+yellow|amarelo
+all yellow|tudo em amarelo
+light red|vermelho-claro
+all light red|tudo em vermelho-claro
+light green|verde-claro
+all light green|tudo em verde-claro
+light blue|azul-claro
+all light blue|tudo em azul-claro
+light orange|laranja-claro
+all light orange|tudo em laranja-claro
+light brown|marrom-claro
+all light brown|tudo em marrom-claro
+light purple|roxo-claro
+all light purple|tudo em roxo-claro
+light pink|rosa-claro
+all light pink|tudo em rosa-claro
+light turquoise|turquesa-claro
+all light turquoise|tudo em turquesa-claro
+light yellow|amarelo-claro
+all light yellow|tudo em amarelo-claro
+dark red|vermelho-escuro
+all dark red|tudo em vermelho-escuro
+dark green|verde-escuro
+all dark green|tudo em verde-escuro
+dark blue|azul-escuro
+all dark blue|tudo em azul-escuro
+dark orange|laranja-escuro
+all dark orange|tudo em laranja-escuro
+dark brown|marrom-escuro
+all dark brown|tudo em marrom-escuro
+dark purple|roxo-escuro
+all dark purple|tudo em roxo-escuro
+dark pink|rosa-escuro
+all dark pink|tudo em rosa-escuro
+dark turquoise|turquesa-escuro
+all dark turquoise|tudo em turquesa-escuro
+dark yellow|amarelo-escuro
+all dark yellow|tudo em amarelo-escuro
 all bold|tudo em negrito
+struck out|riscado
+end struck out|fim do texto riscado
 the same author|mesmo autor
 reference|referência
 references|referências
@@ -973,6 +1106,11 @@ below all:|abaixo de tudo:
 on the left:|à esquerda:
 in the middle:|no meio:
 on the right:|à direita:
+at the top left:|em cima à esquerda:
+at the top right:|em cima à direita:
+at the bottom left:|embaixo à esquerda:
+at the bottom right:|embaixo à direita:
+above:|em cima:
 below:|embaixo:
 numbers in|números em
 other number|outro número
@@ -987,6 +1125,28 @@ lines|linhas
 other line|outra linha
 other lines|outras linhas
 other lines are not told|há outras linhas que não são descritas
+the lines and arrows are not told|as linhas e setas não são descritas
+other lines and arrows are not told|há outras linhas e setas que não são descritas
+other signs are not told|há outros sinais que não são ditos
+other parts are not told|há outras partes que não são descritas
+name not told|nome não dito
+the legend is not told|a legenda não é descrita
+there may be more words|pode haver mais palavras
+up to|até
+loops from a label to itself|laços de um rótulo para si mesmo
+loop from a label to itself|laço de um rótulo para si mesmo
+the numbers are not told|os números não são ditos
+other numbers are not told|há outros números que não são ditos
+other words are not told|há outras palavras que não são ditas
+the lines are not told|as linhas não são descritas
+arrow is not told|seta não é descrita
+arrows are not told|setas não são descritas
+other arrow is not told|outra seta não é descrita
+other arrows are not told|outras setas não são descritas
+arrow and other lines are not told|seta e outras linhas não são descritas
+arrows and other lines are not told|setas e outras linhas não são descritas
+other arrow and other lines are not told|outra seta e outras linhas não são descritas
+other arrows and other lines are not told|outras setas e outras linhas não são descritas
 arrows|setas
 other arrow|outra seta
 other arrows|outras setas
@@ -1011,9 +1171,14 @@ arrow to the left|seta para a esquerda
 arrow upwards|seta para cima
 arrow downwards|seta para baixo
 at its end|na ponta
+accepting|aceitação
+accepting:|aceitação:
 node:|nó:
 nodes:|nós:
 vertical line|linha vertical
+inverted capital U|U maiúsculo invertido
+inverted capital V|V maiúsculo invertido
+inverted capital T|T maiúsculo invertido
 horizontal line|linha horizontal
 `,
 };

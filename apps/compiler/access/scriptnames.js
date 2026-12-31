@@ -4,6 +4,8 @@
  * "to the power a n" for a product. Where the paper has no word for such a
  * name, the letters stay letters.
  */
+const { partsOf } = require('./nodes.js');
+
 const SCRIPTED = /^m(?:sub|sup|subsup)$/;
 /** What the paper has to speak of for a name of two or three letters to be one. */
 const NAMES = {
@@ -15,7 +17,6 @@ const NAMES = {
 const ROMAN = /^(?:II|III|IV|VI{1,3}|IX)$/;
 const MAPS = /^[fghφϕψπ]$/u;
 
-const partsOf = (x) => [...(x.kids || []), ...(x.rows || []).flat(), ...['base', 'script', 'low', 'high', 'top', 'bottom', 'to'].map((k) => x[k])].filter((y) => y && typeof y === 'object');
 const each = (x, visit) => { visit(x); partsOf(x).forEach((y) => each(y, visit)); };
 const scriptsOf = (x) => (x.type === 'msup' || x.type === 'msub' ? ['script'] : x.type === 'msubsup' ? ['low', 'high'] : []);
 const isAbove = (x, key) => key === 'high' || x.type === 'msup';

@@ -1,0 +1,30 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb,mathpartir,nicematrix,tikz}
+\newcommand{\wheel}{\begin{tikzpicture}[scale=0.3]\draw (0,0) circle (0.5); \fill (0,0) circle (0.1);\end{tikzpicture}}
+\begin{document}
+\section{The mill}
+Two sacks are alike by these rules:
+\[ \inferrule*[right=($\textsc{R}$)]{-}{t \dot{\sim} t} \qquad \inferrule*[right=($\textsc{S}$)]{t_1 \dot{\sim} t_2}{t_2 \dot{\sim} t_1} \]
+\[ \inferrule*[right=($\mathbb{PB}$)]{c =_{B} d}{\bar{c} \doteq \bar{d}} \]
+\begin{equation}
+\begin{array}{c@{\qquad}c}
+\inferrule*[right=($\textsc{R}$)]{-}{t \doteq t} & \inferrule*[right=($\textsc{S}$)]{t_1 \doteq t_2}{t_2 \doteq t_1} \\
+\inferrule*[right=($+$)]{t_1 \doteq t_2 \quad s_1 \doteq s_2}{t_1 + s_1 \doteq t_2 + s_2} & \inferrule*[right=($\cdot$)]{t_1 \doteq t_2}{p \cdot t_1 \doteq p \cdot t_2}
+\end{array}
+\end{equation}
+Two moves are given at once:
+\[ \begin{array}{cc}
+\begin{array}{l} \delta_{A} \colon A \to A + A \\ \delta_{B} = \delta_{A} \, \delta_{A} \end{array} &
+\begin{array}{l} \sigma_{A} \colon A \to B \\ \sigma_{B} = \sigma_{A} \end{array}
+\end{array} \]
+But $\frac{a}{10 \sim 20}$ and $\frac{\sim 5}{b}$ and $M = \frac{x \approx y}{2}$ are numbers, and $H = \frac{\ker \delta \colon C \to D}{\mathrm{im}\, \delta \colon B \to C}$ is a quotient. The rule is $\exists\text{-left}\colon \frac{\Gamma, A \to B}{\Gamma, \exists x A \to B}$.
+
+The wheels stand in
+\begin{equation*}
+\begin{pNiceMatrix}[first-col,first-row]
+ & A & B \\
+C & p\cdot \wheel & 0\cdot q \\
+D & (1-p)\cdot \wheel & 1
+\end{pNiceMatrix}
+\end{equation*}
+\end{document}

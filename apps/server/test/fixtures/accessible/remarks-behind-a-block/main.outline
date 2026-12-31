@@ -1,0 +1,68 @@
+H1: Filling the barns
+P: A. Miller
+P: November 14, 2023
+Sect
+  Caption: Algorithm 1: The barns
+  L
+    LI
+      Lbl: Input:
+      LBody
+        P: a barn
+    LI
+      Lbl: 1
+      LBody
+        P: t ← 1
+          Formula alt=t left arrow 1
+    LI
+      Lbl: 2
+      LBody
+        P: if t < T then
+          Formula alt=t is less than capital T
+        L
+          LI
+            Lbl: 3
+            LBody
+              P: u ← 2
+                Formula alt=u left arrow 2
+          LI
+            Lbl: 4
+            LBody
+              P: v ← 3
+                Formula alt=v left arrow 3
+    LI
+      LBody
+        P: // the first sacks
+    LI
+      Lbl: 5
+      LBody
+        P: w ← 4
+          Formula alt=w left arrow 4
+    LI
+      Lbl: 6
+      LBody
+        P: for m = 1 to M do
+          Formula alt=m equals 1
+          Formula alt=capital M
+        L
+          LI
+            Lbl: 7
+            LBody
+              P: if t > T then
+                Formula alt=t is greater than capital T
+              L
+                LI
+                  Lbl: 8
+                  LBody
+                    P: v ← m
+                      Formula alt=v left arrow m
+                LI
+                  LBody
+                    P: // the inner barn
+    LI
+      LBody
+        P: // the last sacks
+    LI
+      Lbl: 9
+      LBody
+        P: x ← 5 // the door
+          Formula alt=x left arrow 5

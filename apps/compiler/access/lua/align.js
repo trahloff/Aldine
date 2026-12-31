@@ -130,6 +130,7 @@ function match(pdf, run) {
   const countAgain = () => { used.fill(0); for (const j of to) if (j >= 0) used[j] = 1; };
   if (ownBeginnings(a, b, to, same)) countAgain();
   headsAgain(pdf, a, to, numbers);
+  headsOfNewPages(pdf, a, to);
   tornOff(a, b, to, used);
   if (cutAtPieces(a, b, to, same)) { countAgain(); tornOff(a, b, to, used); }
   rightToLeft(a, b, to);
@@ -278,6 +279,33 @@ function headsAgain(pdf, a, to, numbers) {
       if (q < farthest) continue;
       for (let d = 0; d < n; d++) to[i + d] = to[q + d];
       return;
+    }
+  });
+}
+
+/**
+ * The head or foot of a page the run does not have, as it has fewer: it says
+ * the same as that of a page beside it, but for its number.
+ */
+function headsOfNewPages(pdf, a, to) {
+  const starts = pdf.reduce((all, page) => { all.push(all.at(-1) + page.length); return all; }, [0]);
+  const isDigit = (c) => /^\d$/.test(c.meaning);
+  const isSame = (x, y) => x.code === y.code || (isDigit(x) && isDigit(y));
+  pdf.forEach((page, p) => {
+    for (const isFoot of [false, true]) {
+      const at = (q, d) => (isFoot ? starts[q + 1] - 1 - d : starts[q] + d);
+      if (page.length < SHORTEST_HEAD || !Array.from({ length: SHORTEST_HEAD }, (_, d) => to[at(p, d)]).some((j) => j < 0)) continue;
+      let best = null;
+      for (const q of [p - 1, p + 1, p - 2, p + 2]) {
+        if (!pdf[q]) continue;
+        let n = 0;
+        while (n < Math.min(LONGEST_HEAD, page.length, pdf[q].length) && isSame(a[at(p, n)], a[at(q, n)]) && to[at(q, n)] >= 0) n++;
+        if (n >= SHORTEST_HEAD && n > (best?.n || 0)) best = { q, n };
+      }
+      if (!best) continue;
+      let lost = 0;
+      for (let d = 0; d < best.n; d++) if (to[at(p, d)] < 0) lost++;
+      if (lost > best.n / 2) for (let d = 0; d < best.n; d++) to[at(p, d)] = to[at(best.q, d)];
     }
   });
 }
