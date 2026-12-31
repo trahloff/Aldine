@@ -635,6 +635,12 @@ eq(made.copies.report.notes.map((n) => n.kind), ['order'], 'a formula in a box m
   const pdf = new Pdf(made['links-without-words'].pdf);
   const drawn = pdf.pages().flatMap((p) => { const all = pdf.get(p.dict.get('Contents')); return (Array.isArray(all) ? all : [all]).map((s) => pdf.data(pdf.get(s)).toString('latin1')); }).join('\n');
   eq(drawn.match(/\/Artifact BMC\nq 1 0 0 RG 1 w [\d. ]+ re S Q\nEMC/g)?.length, 1, 'the red frame of a link in the repeated head of a table is drawn, or the pages would not look the same');
+  const { StructureWriter } = require(path.join(access, 'structure.js'));
+  const frame = (more) => StructureWriter.prototype.frameOf.call({ pdf: { get: (v) => v } }, { annotation: new Map(Object.entries({ Rect: [10, 20, 30, 40], C: [1, 0, 0], ...more })) });
+  const style = (S, more = {}) => ({ BS: new Map(Object.entries({ S: new Name(S), W: 1, ...more })) });
+  eq([frame({ Border: [0, 0, 2, [3, 2]] }), frame(style('D', { D: [3, 2], W: 2 }))].map((s) => s.split('\n')[1]), Array(2).fill('q 1 0 0 RG 2 w [3 2] 0 d 11 21 18 18 re S Q'), 'a frame of dashes, by both ways to ask for one');
+  eq([frame({ Border: [0, 0, 0] }), frame({ C: [] }), frame(style('S', { W: 0 }))], ['', '', ''], 'no frame, nothing to draw');
+  eq([frame(style('U')), frame(style('B')), frame({ Border: [5, 5, 1] }), frame({ AP: new Map() })], [null, null, null, null], 'a line below, a raised edge, round corners and a look of its own differ from program to program: the link stays');
 }
 {
   const pdf = new Pdf(made.theorems.pdf);

@@ -148,29 +148,38 @@ class StructureWriter {
     return links.length > 2 && !!links[0].target && !/^[a-z][a-z0-9+.-]*:/i.test(links[0].target) && new Set(links.map((link) => link.page)).size === links.length && !links.some(hasFrame);
   }
 
-  /** Draws the frame that hyperref gives a link, as part of the page: the page has to look the same without the link. */
-  keepFrame({ page, annotation }) {
+  /**
+   * The frame of a link as lines of the page, '' where nothing of it is seen, or null for a look that they do not have
+   * in every program: an appearance of its own, a line below it (which Ghostscript draws as a frame), a raised edge.
+   */
+  frameOf({ annotation }) {
     const numbers = (value) => (this.pdf.get(value) || []).map((v) => this.pdf.get(v));
-    const [, , width = 1, dash] = numbers(annotation.get('Border'));
+    if (annotation.has('AP')) return null;
     const style = this.pdf.get(annotation.get('BS'));
-    const wide = style ? this.pdf.get(style.get('W')) ?? 1 : width;
+    const [round = 0, high = 0, thick = 1, parts] = numbers(annotation.get('Border'));
+    const kind = style ? this.pdf.get(style.get('S'))?.name || 'S' : round || high ? '' : parts ? 'D' : 'S';
+    const wide = style ? this.pdf.get(style.get('W')) ?? 1 : thick;
     const colour = annotation.has('C') ? numbers(annotation.get('C')) : [0];
+    if (wide === 0 || !colour.length) return '';
+    const dashes = kind !== 'D' ? [] : style ? (style.has('D') ? numbers(style.get('D')) : [3]) : numbers(parts);
     const paint = { 1: 'G', 3: 'RG', 4: 'K' }[colour.length];
     const rect = numbers(annotation.get('Rect'));
-    if (annotation.has('AP') || !(wide > 0) || !paint || ![...rect, ...colour].every(Number.isFinite) || rect.length !== 4) return;
+    if (!/^[SD]$/.test(kind) || !paint || rect.length !== 4 || ![wide, ...rect, ...colour, ...dashes].every((v) => Number.isFinite(v)) || wide < 0 || dashes.some((v) => v < 0)) return null;
     const [x0, x1, y0, y1] = [Math.min(rect[0], rect[2]), Math.max(rect[0], rect[2]), Math.min(rect[1], rect[3]), Math.max(rect[1], rect[3])];
-    const dashes = Array.isArray(dash) ? numbers(dash).filter((v) => Number.isFinite(v) && v >= 0) : [];
     const n = (v) => +v.toFixed(4);
-    const lines = `/Artifact BMC\nq ${colour.map(n).join(' ')} ${paint} ${n(wide)} w ${dashes.some((v) => v > 0) ? `[${dashes.map(n).join(' ')}] 0 d ` : ''}${n(x0 + wide / 2)} ${n(y0 + wide / 2)} ${n(Math.max(0, x1 - x0 - wide))} ${n(Math.max(0, y1 - y0 - wide))} re S Q\nEMC\n`;
-    const contents = page.dict.get('Contents');
-    const all = this.pdf.get(contents);
-    page.dict.set('Contents', [...(Array.isArray(all) ? all : [contents]), this.pdf.addStream({}, Buffer.from(lines, 'latin1'))]);
+    return `/Artifact BMC\nq ${colour.map(n).join(' ')} ${paint} ${n(wide)} w ${dashes.some((v) => v > 0) ? `[${dashes.map(n).join(' ')}] 0 d ` : ''}${n(x0 + wide / 2)} ${n(y0 + wide / 2)} ${n(Math.max(0, x1 - x0 - wide))} ${n(Math.max(0, y1 - y0 - wide))} re S Q\nEMC\n`;
   }
 
-  /** Takes a link off its page: what is on a page has to be told, and there is nothing to tell. */
+  /** Takes a link off its page: what is on a page has to be told, and there is nothing to tell. The page keeps its frame, or it would not look the same; a link whose look cannot be kept stays and is told. */
   leaveOut(link) {
+    const frame = this.frameOf(link);
+    if (frame === null) return;
     link.written = true;
-    this.keepFrame(link);
+    if (frame) {
+      const contents = link.page.dict.get('Contents');
+      const own = this.pdf.get(contents);
+      link.page.dict.set('Contents', [...(Array.isArray(own) ? own : [contents]), this.pdf.addStream({}, Buffer.from(frame, 'latin1'))]);
+    }
     const all = this.pdf.get(link.page.dict.get('Annots')) || [];
     link.page.dict.set('Annots', all.filter((ref) => ref.num !== link.ref.num));
   }
