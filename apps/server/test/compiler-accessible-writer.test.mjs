@@ -56,7 +56,8 @@ for (const name of fs.readdirSync(papers).filter((d) => fs.existsSync(path.join(
   before.pages().forEach((page, i) => {
     // the writer parts strings, adds blanks in a font without ink and has hyphens at a line's end in a copy of their font
     // letters in cells are written narrow in a wide space, from their own place and back to the line's
-    const text = (s) => s.replace(/10 Tz (-?[\d.]+ ){6}Tm/g, '').replace(/100 Tz\s+(-?[\d.]+ ){6}Tm/g, '').replace(/\s1 0 0 1 [\d.]+ [\d.]+ Tm/g, '').replace(/\/\w+ *(<<(?:[^<>]|<[^<>]*>)*>>)? *BDC|\/\w+ BMC|EMC/g, '').replace(/\/AldSp [\d.]+ Tf\s*\((?:\\00[123])+\)\s*Tj/g, '').replace(/\/AldSp [\d.]+ Tf\[(-?\d+)\(\\003\)-?\d+\]TJ/g, '')
+    // and draws the frame of a link that it takes off the page
+    const text = (s) => s.replace(/\/Artifact BMC\nq [\d. ]+ (?:G|RG|K) [\d.]+ w [\d. ]+ re S Q\nEMC\n/g, '').replace(/10 Tz (-?[\d.]+ ){6}Tm/g, '').replace(/100 Tz\s+(-?[\d.]+ ){6}Tm/g, '').replace(/\s1 0 0 1 [\d.]+ [\d.]+ Tm/g, '').replace(/\/\w+ *(<<(?:[^<>]|<[^<>]*>)*>>)? *BDC|\/\w+ BMC|EMC/g, '').replace(/\/AldSp [\d.]+ Tf\s*\((?:\\00[123])+\)\s*Tj/g, '').replace(/\/AldSp [\d.]+ Tf\[(-?\d+)\(\\003\)-?\d+\]TJ/g, '')
       .replace(/\/\w+ [\d.]+ Tf/g, '').replace(/\\([0-7]{3})/g, (_, n) => String.fromCharCode(parseInt(n, 8))).replace(/TJ|Tj|[\s\\[\]()]/g, '');
     eq(text(drawing(after, after.pages()[i])), text(drawing(before, page)), `${name}: page ${i + 1} draws the same`);
   });
@@ -630,6 +631,11 @@ eq(speech(math([ord(0x1d465, 1), { t: 'rel', n: { c: 0x2264, f: 1 }, u: null, b:
 
 // ---- what the writer finds in the PDF and the source beside the record ----
 eq(made.copies.report.notes.map((n) => n.kind), ['order'], 'a formula in a box made elsewhere is reported');
+{
+  const pdf = new Pdf(made['links-without-words'].pdf);
+  const drawn = pdf.pages().flatMap((p) => { const all = pdf.get(p.dict.get('Contents')); return (Array.isArray(all) ? all : [all]).map((s) => pdf.data(pdf.get(s)).toString('latin1')); }).join('\n');
+  eq(drawn.match(/\/Artifact BMC\nq 1 0 0 RG 1 w [\d. ]+ re S Q\nEMC/g)?.length, 1, 'the red frame of a link in the repeated head of a table is drawn, or the pages would not look the same');
+}
 {
   const pdf = new Pdf(made.theorems.pdf);
   const links = pdf.pages().flatMap((p) => pdf.get(p.dict.get('Annots')) || []).map((v) => pdf.get(v)).filter((a) => pdf.get(a.get('Subtype')).name === 'Link');

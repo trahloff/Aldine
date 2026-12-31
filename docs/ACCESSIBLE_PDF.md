@@ -42,16 +42,19 @@ first word to the last and held against their source:
 
 One such place anywhere, in a formula, a table or a note, counts against the
 whole paper, and so does a doubtful one. In pure mathematics about 2 in 1,000
-formulas misled. The version before had 23 of the same 48 and 4 of the same 12,
-so on whole papers the two are level.
+formulas misled. The version before, judged by the places that differ, had 23 of
+the same 48. Of the same 12 it had 4. So on whole papers the two are level.
+
+The reading was done by software. No person has listened to these papers yet.
 
 The most common fault in English is a raised label told as a power, such as the
 a in m^a: 7 of the 48. Next come names of several letters, such as CV, told
-letter by letter: 5 of the 48. Most papers that fail in other languages do so
+letter by letter: 6 of the 48. Most papers that fail in other languages do so
 in one place.
 
 All 60 papers of the last count got their accessible PDF. In another count of
-450 papers each got one too, and no letter was lost.
+450 papers each got one too, and in the version before none of them lost a
+letter.
 
 The kinds of fault found there are mended round by round. What is left shows
 only in papers nobody has read yet, so the count goes on.

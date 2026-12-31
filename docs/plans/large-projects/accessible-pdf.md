@@ -30,7 +30,7 @@ low-vision readers have to test the result; no checker replaces that.
 ## First result
 
 December 2026: arXiv papers that had not been used to build it, each read
-whole. One misleading place anywhere, in a formula, a table, a note
+whole, by software and not by people. One misleading place anywhere, in a formula, a table, a note
 or a label, counts against the whole paper.
 
 | | Until the third round | Fourth round | Fifth round | Sixth round | Seventh round | Eighth round | Ninth round |
@@ -39,7 +39,7 @@ or a label, counts against the whole paper.
 | Papers with four tables or more without one | not counted apart | 9 of 11 | not counted again | not counted again | not counted again | not counted again | not counted again |
 | Papers in other languages without one | not counted | 5 of 18 | 0 of 8 | not counted | 0 of 8 | 4 of 16 | 3 of 12 |
 | Papers that get an accessible PDF, in another count | 450 of 450 | 450 of 450 | 170 of 170 | 170 of 170 | 170 of 170 | 450 of 450 | 450 of 450 |
-| Letters lost in those | none | none | none | none | none | none | none |
+| Letters lost in those | none | none | none | none | none | none | not counted again |
 
 The fifth round was counted while it was being built: its first versions had 7
 of 18, its last two 16 of 24 from all fields and none of 6 in pure mathematics.
@@ -66,13 +66,15 @@ interval written ]a, f(x)[; that is mended.
 
 The ninth was counted on 48 new papers in English and 12 in other languages. Of
 the 48, 25 had nothing that misleads, 3 were doubtful and 20 were not free.
-Again 93 of 96 faults put in on purpose were found. The version before was
-judged by every place that differs, without knowing which version was which: it
-had 23 of the same 48, and 4 of the same 12. Both differences are within chance.
+Of 96 faults put in on purpose 93 were found, and the other three were taken for
+harmless. The version before was judged by the kinds of places that differ,
+without knowing which version was which: it had 23 of the same 48, 6 were
+doubtful and 19 not free. The 12 were read whole in both versions, and the one
+before had 4 of them. Both differences are within chance.
 With 48 papers the true share may be anywhere from 38 to 66 %.
 
 What spoiled the 20: an upper index told as a power (7), names told letter by
-letter (5), a sign that means something else there (3), tables and their notes
+letter (6), a sign that means something else there (4), tables and their notes
 (3), a raised number told as if it stood on the line (1), two letters taken for
 a name (1), conditions told after both of their values (1) and two rows of a
 table told as one (1). Some had several. The last was new in this version and
