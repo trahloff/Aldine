@@ -4,7 +4,7 @@
  * it. Without them a listener who goes from heading to heading passes it by.
  * A sentence in bold is none, nor is a label, a name or the head of a box.
  */
-const { block, leaf, textOf, textPieces, wordsOf } = require('./elements.js');
+const { block, isText, leaf, textOf, textPieces, wordsOf } = require('./elements.js');
 
 /** What may be open around such a line: anything else gives its words another meaning. */
 const PLAIN = /^(?:document|center|flushleft|flushright|raggedright|spacing|singlespace|onehalfspace|doublespace|appendices|appendix|subappendices|multicols\*?|sloppypar|CJK\*?|landscape|supplement|main|refsection|adjustwidth\*?|small|normalsize|large|otherlanguage\*?|german|ngerman|english|french|spanish|portuguese|italian)$/i;
@@ -34,8 +34,21 @@ function joinTitleLines(doc, first, { shown, headOf }) {
 
 /** Finds them; `fonts`: the names of the fonts, `at`: what was open when, `level`: that of the document's sections. */
 function nameHandmade(doc, { inContents, fonts, at, isBoldPiece, source, level }) {
-  const shown = (x) => textPieces(x).filter((p) => p.text && p.py !== undefined && p.size);
-  const isBold = (p) => isBoldPiece(p, fonts);
+  const isShown = (p) => p.text && p.py !== undefined && p.size;
+  const shown = (x) => textPieces(x).filter(isShown);
+  const firstShown = (x) => {
+    if (x.pieces) return x.pieces.find((p) => isText(p) && isShown(p));
+    for (const k of x.kids) { const p = firstShown(k); if (p) return p; }
+    return undefined;
+  };
+  // asked of every letter of the paper: the answer is the font's
+  const bold = new Map();
+  const isBold = (p) => {
+    let own = bold.get(p.pdfFont);
+    if (!own) bold.set(p.pdfFont, own = new Map());
+    if (!own.has(p.font)) own.set(p.font, isBoldPiece(p, fonts));
+    return own.get(p.font);
+  };
   const paragraphs = doc.filter((x) => x.role === 'P').map(shown);
   const count = new Map();
   for (const own of paragraphs) for (const p of own) if (!isBold(p)) count.set(Math.round(p.size * 10), (count.get(Math.round(p.size * 10)) || 0) + 1);
@@ -47,13 +60,17 @@ function nameHandmade(doc, { inContents, fonts, at, isBoldPiece, source, level }
   if (first < 0) return;
   // whoever signs a declaration stands on the title page as well
   const names = new Set(doc.slice(0, first).filter((x) => x.role === 'P').map((x) => textOf(x).trim()));
+  const isHead = (p) => (isBold(p) || p.size > 1.3 * body) && p.size > 0.95 * body;
+  const isOther = (p) => !isHead(p) && /[\p{L}\p{N}]/u.test(p.text);
   /** How many letters from the start make a heading: all of them, those of the first line, or 0. */
   const headOf = (x, isLoose = false) => { // isLoose: whatever sign it ends with, as the first line of a longer title may
+    // most paragraphs begin with a letter like all others
+    const begin = firstShown(x);
+    if (!begin || isOther(begin)) return 0;
     if (x.isTitle || inContents(x) || names.has(textOf(x).trim()) || x.float || x.notice || x.isAfloat || x.kids.some((k) => !k.pieces && !['Formula', 'Link', 'Span', 'Reference', 'Note'].includes(k.role))) return 0;
     const own = shown(x);
-    if (!own.length || !isPlainPlace(own[0]) || own.some((p) => p.cell)) return 0;
-    const isHead = (p) => (isBold(p) || p.size > 1.3 * body) && p.size > 0.95 * body;
-    const end = own.findIndex((p) => !isHead(p) && /[\p{L}\p{N}]/u.test(p.text));
+    if (!isPlainPlace(own[0]) || own.some((p) => p.cell)) return 0;
+    const end = own.findIndex(isOther);
     const n = end < 0 ? own.length : end;
     if (!n || !own[0].text.trim()) return 0;
     const lines = new Set(own.slice(0, n).map((p) => Math.round(p.py)));
@@ -65,7 +82,7 @@ function nameHandmade(doc, { inContents, fonts, at, isBoldPiece, source, level }
       if (own.length - n < 60) return 0;
     }
     const text = wordsOf(own.slice(0, n)).trim();
-    if (text.length < 5 || text.length > LONGEST || !/^[\p{Lu}\p{N}(“"]/u.test(text) || (!isLoose && /[-–—.,;:]$/.test(text.replace(/^\S{1,8}\.$/, ''))) || !/\p{L}{3}/u.test(text) || LABEL.test(text)) return 0;
+    if (text.length < 3 || text.length > LONGEST || !/^[\p{Lu}\p{N}(“"]/u.test(text) || (!isLoose && /[-–—.,;:]$/.test(text.replace(/^\S{1,8}\.$/, ''))) || !/\p{L}{3}/u.test(text) || LABEL.test(text)) return 0;
     return n;
   };
   const isPassage = (x) => x?.role === 'P' && shown(x).filter((p) => !isBold(p)).length > 60;
@@ -73,28 +90,41 @@ function nameHandmade(doc, { inContents, fonts, at, isBoldPiece, source, level }
   const found = [];
   joinTitleLines(doc, first, { shown, headOf });
   doc.forEach((x, i) => {
-    if (i <= first + 1 || x.role !== 'P') return; // right behind the first one may stand who wrote it
+    if (i <= first || x.role !== 'P') return;
     const n = headOf(x);
-    if (n) found.push({ x, n, own: shown(x) });
+    if (!n) return;
+    const own = shown(x);
+    // right behind the first one may stand who wrote it, and a word as short as "End" may be anything
+    found.push({ x, n, own, isWeak: i === first + 1 || wordsOf(own.slice(0, n)).trim().length < 5 });
   });
-  const heads = new Set(found.map(({ x }) => x));
   const isInMiddle = (p) => { for (let n = at[p.moment]; n; n = n.up) if (n.kind === 'V' && /^center$/.test(n.text)) return true; return false; };
   const look = ({ own }) => `${fonts[own[0].font].replace(/[+-]\d+$/, '')} ${Math.round(own[0].size * 10)} ${isInMiddle(own[0])}`;
+  // beside two of the same look, one of them a sure one, they are what those are
+  for (const all of Map.groupBy(found, look).values()) if (all.length < 3 || all.every((one) => one.isWeak)) for (const one of all) if (one.isWeak) found.splice(found.indexOf(one), 1);
+  const heads = new Set(found.map(({ x }) => x));
   const looks = Map.groupBy(found, look);
   /** The size of the letters of each level that TeX knows. */
   const sizes = new Map();
   for (const x of doc) if (isTyped(x) && x.heading.level && shown(x).length) sizes.set(x.heading.level, Math.max(sizes.get(x.heading.level) || 0, shown(x)[0].size));
+  /** Whether a line in the middle, larger or bolder than the text, begins a part of its own: "Supplementary material" before section S1, or on a new page. */
+  const beginsPart = ({ own }, next) => {
+    if (!isInMiddle(own[0]) || !own.every((p) => isHead(p)) || !(own.every(isBold) || own[0].size > 1.1 * body)) return false;
+    const typed = source.lines(own[0].file)?.slice(Math.max(0, own[0].line - 5), own[0].line + 1).join('\n') || '';
+    return (isTyped(next) && /^(?:[A-Z]?\d|[A-Z][.\d]?\s|[IVX]+[.\s])/.test(textOf(next).trim())) || /\\(?:clear(?:double)?page|newpage|pagebreak)(?![A-Za-z])/.test(typed);
+  };
   for (const one of found) {
     const { x, n, own } = one;
     const i = doc.indexOf(x);
     const next = doc[i + 1];
     const isWhole = n === own.length;
     // behind it stands the text it is the head of, or a head of a part of that
-    if (isWhole && !(isPassage(next) || (heads.has(next) && isPassage(doc[i + 2])) || (next?.role === 'L' && textOf(next).length > 60) || isCode(next) || (next?.role === 'H' && own[0].size > 1.3 * body))) continue;
+    if (isWhole && !(isPassage(next) || (heads.has(next) && isPassage(doc[i + 2])) || (next?.role === 'L' && textOf(next).length > 60) || isCode(next) || (next?.role === 'H' && own[0].size > 1.3 * body) || beginsPart(one, next))) continue;
     const before = doc[i - 1];
     // nor does a sentence stop before it
-    if (before?.role === 'P' && !isCode(before) && !heads.has(before) && !/[.!?:)”"\]]\s*$/.test(textOf(before)) && !before.isNumber) continue;
+    if (before?.role === 'P' && !beginsPart(one, next) && !isCode(before) && !heads.has(before) && !/[.!?:)”"\]]\s*$/.test(textOf(before)) && !before.isNumber) continue;
     if (own[0].size < 1.15 * body && looks.get(look(one)).length < 2 && !BEGINS.test(wordsOf(own.slice(0, n)).trim())) continue;
+    // a supplement and its numbered sections stand side by side
+    if (isWhole && next?.role === 'H' && beginsPart(one, next)) { one.depth = next.heading.level; continue; }
     const above = doc.slice(0, i).findLast(isTyped);
     const same = [...sizes].filter(([, size]) => size < own[0].size + 0.3).map(([l]) => l);
     const depth = own[0].size > 1.15 * body && same.length ? Math.min(...same) : Math.min(6, (above?.heading.level || level) + 1);

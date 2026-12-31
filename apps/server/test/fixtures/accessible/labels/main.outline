@@ -4,11 +4,11 @@ Sect
   Table
     TR
       TH: Name
-      TH: Year1
-        Formula alt=superscript 1
+      TH: Year 1
+        Reference
     TR
-      TH: Old†
-        Formula alt=superscript dagger
+      TH: Old †
+        Reference
       TD: 1700
   L
     LI

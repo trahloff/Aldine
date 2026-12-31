@@ -4,7 +4,7 @@ P: Definitions a ≔ b, a :− b, a ::− b, a condition A □→ B, two strokes
   Formula alt=a is defined as b
   Formula alt=a colon minus b
   Formula alt=a colon colon minus b
-  Formula alt=capital A square to capital B
+  Formula alt=capital A square right arrow capital B
   Formula alt=a is not much less than b
   Formula alt=a strictly implies b
 P: Large signs ∭ f, ∯ g, ⟦a b ⟧ .

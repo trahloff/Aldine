@@ -5,7 +5,9 @@
 import { createRequire } from 'node:module';
 import { eq, throws } from './assert.mjs';
 
-const { columns } = createRequire(import.meta.url)('../../compiler/access/letters.js');
+const require = createRequire(import.meta.url);
+const { columns } = require('../../compiler/access/letters.js');
+const { isText, leaf, element, reading, textOf } = require('../../compiler/access/elements.js');
 
 const all = columns(1);
 const letter = (n, language) => all.letter(n * 10, n, 1, 7, 7 * 1048576 + n, 21, 65 + n % 26, n % 3 === 0, language);
@@ -63,6 +65,27 @@ eq([other.moment, letters[0].moment], [2, 0], 'every record has columns of its o
   eq([all.other('W', 1, 2, -3).arg, says(pieces[1])[6]], [-3, 65535], 'also one below nothing');
   for (let n = 0; n < 70000; n++) all.letter(1, 1, 1, 1, 1, 1, 1, false, undefined).text = `w${n}`;
   eq(says(pieces[2])[11], 't65536', 'and with more words than a narrow column counts');
+}
+
+// what is told elsewhere or not at all is no text, for a piece of a record and for a plain one
+{
+  const p = columns(1).letter(1, 1, 1, 1, 1, 1, 1, false, undefined);
+  const plain = { kind: 'G' };
+  for (const [repeated, running, is] of [[undefined, undefined, true], [false, false, true], [true, false, false], [false, true, false], [true, true, false]]) {
+    for (const x of [p, plain]) eq(isText(Object.assign(x, { repeated, running })), is, `repeated ${repeated}, running ${running}`);
+  }
+  eq(isText(columns(1).other('W', 1, 1, 14)), false, 'nor is a drawing');
+}
+// words are put together once while nothing changes them, and anew afterwards
+{
+  const word = { kind: 'G', text: 'oats' };
+  const list = [element('Span', [leaf([word])])];
+  const x = element('P', list);
+  const said = reading(() => { const first = textOf(x); word.text = 'rye'; return [first, textOf(x), reading(() => textOf(list[0]))]; });
+  eq([...said, textOf(x)], ['oats', 'oats', 'oats', 'rye'], 'the words of a paragraph');
+  await throws(async () => reading(() => { throw new Error('a fault'); }), 'a fault', 'a pass that fails');
+  word.text = 'hay';
+  eq(textOf(x), 'hay', 'leaves nothing behind');
 }
 
 console.log('compiler-accessible-letters: ok');

@@ -1,0 +1,47 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\newcommand{\first}[1]{\cellcolor{pink!90}#1}
+\newcommand{\second}[1]{\cellcolor{pink!40}#1}
+\begin{document}
+\section{Races}
+\begin{table}[ht]
+\caption{Points of four boats. \colorbox{pink!90}{Rank-1} and \colorbox{pink!40}{Rank-2} denote the best and the second best of a day.}
+\begin{tabular}{lccc}
+\toprule
+Boat & Monday & Tuesday & Friday \\
+\midrule
+Swan & \first{12} & 15 & \second{17} \\
+Gull & 21 & \first{\textbf{24}} & 26 \\
+Crow & \second{31} & \second{33} & \first{38} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Hours of three boats. The boats of our town are shaded.}
+\begin{tabular}{lccc}
+\toprule
+Boat & Monday & Tuesday & Friday \\
+\midrule
+Swan & 41 & 43 & 47 \\
+\rowcolor{gray!15} Gull & 52 & 54 & 58 \\
+Crow & 61 & \cellcolor{gray!15}63 & 69 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Ropes of three boats. The boats of our town are shaded.}
+\begin{tabular}{lccc}
+\toprule
+Boat & Old & New & Lost \\
+\midrule
+\rowcolor{black!5} Swan & 71 & 73 & 77 \\
+Gull & 82 & \cellcolor{blue!15}84 & 88 \\
+\rowcolor{black!5} Crow & 91 & 93 & 97 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

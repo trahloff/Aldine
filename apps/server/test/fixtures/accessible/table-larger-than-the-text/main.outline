@@ -1,0 +1,24 @@
+Table
+  TR
+    TH: Mill
+    TH: Mon
+    TH: Tue
+    TH: Wed
+  TR
+    TH: North
+    TD: 12
+    TD: 14
+    TD: 9
+  TR
+    TH: South
+    TD: 7
+    TD: 8
+    TD: 11
+  TR
+    TH: East
+    TD: 3
+    TD: 5
+    TD: 6
+H1: 1 Corn
+P: The mill stands by the river and turns all day. It grinds the rye of the whole valley, and in a dry summer the
+P: It turns again when the water is let go.

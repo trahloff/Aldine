@@ -1,5 +1,5 @@
 /** What is told of formulas and pictures in French: tongue.js. The words are those MathCAT has where it says the same, and those of a lecture where it does not. */
-const FACES = { capital: 'majuscule', bold: 'gras', script: 'calligraphique', fraktur: 'gothique', blackboard: 'ajouré', variant: 'variante', 'sans-serif': 'sans empattement', typewriter: 'machine à écrire', upright: 'droit', calligraphic: 'calligraphique', italic: 'italique', final: 'final' };
+const FACES = { mirrored: 'en miroir', capital: 'majuscule', bold: 'gras', script: 'calligraphique', handwritten: 'manuscrit', fraktur: 'gothique', blackboard: 'ajouré', variant: 'variante', 'sans-serif': 'sans empattement', typewriter: 'machine à écrire', upright: 'droit', calligraphic: 'calligraphique', italic: 'italique', final: 'final' };
 const GREEK = { alpha: 'alpha', beta: 'bêta', gamma: 'gamma', delta: 'delta', epsilon: 'epsilon', zeta: 'zêta', eta: 'êta', theta: 'thêta', iota: 'iota', kappa: 'kappa', lambda: 'lambda', mu: 'mu', nu: 'nu', xi: 'xi', omicron: 'omicron', pi: 'pi', rho: 'rhô', sigma: 'sigma', tau: 'tau', upsilon: 'upsilon', phi: 'phi', chi: 'chi', psi: 'psi', omega: 'oméga' };
 const LE = /^(?:produit|coproduit|et|ou|non|point|max|min|sup|inf)/;
 
@@ -26,13 +26,16 @@ module.exports = {
   /** What the web page and the links of the PDF say by themselves. */
   page: { contents: 'Table des matières', skip: 'Aller au texte', notes: 'Notes', note: 'Note', back: 'Retour au texte', cited: (i, n) => `Retour à la citation ${i} sur ${n}`, formula: 'Formule', code: 'Code', table: 'Tableau', description: 'Description de l’image', untitled: 'Sans titre', field: 'Champ', linkTo: 'Lien vers', link: 'Lien', here: 'destination dans ce document' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
-  drawn: { arrow: 'flèche', line: 'ligne', from: 'de', and: 'et', dashed: 'pointillée', dotted: 'en points', hooked: 'à crochet', 'two-headed': 'à deux pointes', tailed: 'à queue', double: 'double', 'two-way': 'à double sens', wavy: 'ondulée', 'maps-to': 'à talon' },
+  drawn: { arrow: 'flèche', line: 'ligne', from: 'de', and: 'et', dashed: 'à tirets', dotted: 'pointillée', hooked: 'à crochet', 'two-headed': 'à deux pointes', tailed: 'à queue', double: 'double', 'two-way': 'à double sens', wavy: 'ondulée', 'maps-to': 'à talon' },
   /** What MathCAT has the name of another sign for, or none: tongue.js. */
-  misnamed: { letters: /[ℑ]/u, signs: /[⊤⨁⨂↦¨]/u, isOver: false },
+  misnamed: { letters: /[ℑ]/u, signs: /[\\⊤⨁⨂↦¨]/u, isOver: false },
+  /** The dot that stands for a thing left open, beside a comma. */
+  place: 'point médian',
   tends: 'tend vers',
   saysTimes: true,
   limits: { and: 'et', over: 'sur', from: 'de', to: 'à', as: 'quand', goesTo: 'tend vers', above: 'au-dessus de' },
   /** Behind how often a label stands there: (3 times). */
+  sign: 'signe',
   times: 'fois',
   alone: { equals: 'signe égal', 'composed with': 'composition' },
   // C(n, k) is "k parmi n"
@@ -83,6 +86,37 @@ is similar to|semblable à
 is similar or equal to|semblable ou égal à
 is congruent to|congru à
 is isomorphic to|isomorphe à
+is prime|est premier
+annuity symbol|symbole d’annuité
+candrabindu|Candrabindu
+corner|coin
+turned comma|virgule retournée
+bridge|pont
+hook|crochet
+curved arrow|flèche courbe
+double vertical bar double left turnstile|double barre verticale double taquet gauche
+integral with square|intégrale avec carré
+open angle bracket with bar|chevron gauche avec barre
+close angle bracket with bar|chevron droit avec barre
+circle with horizontal bar|cercle avec barre horizontale
+integral with double stroke|intégrale à double trait
+big double wedge|grand double wedge
+big double vee|grand double wedge renversé
+clockwise contour integral|intégrale de contour dans le sens horaire
+anticlockwise contour integral|intégrale de contour dans le sens antihoraire
+fat semicolon|point-virgule gras
+barred left tack|taquet gauche barré
+left multimap|multi-application vers la gauche
+left double arrow|flèche double vers la gauche
+cent sign|symbole du cent
+dotless i|i sans point
+dotless j|j sans point
+stroke|trait
+turned Y|Y retourné
+precedes or is similar to|précède ou est semblable à
+succeeds or is similar to|succède à ou est semblable à
+union with dot|union avec point
+and is prime|et est premier
 is left adjoint to|adjoint à gauche de
 derives and is|prouve et est
 derived from|prouvé par
@@ -264,13 +298,13 @@ the empty set|l'ensemble vide
 and|et logique
 or|ou logique
 not|non
-double and|double et
-double or|double ou
-double barred and|et à double barre
-and with a dot|et avec point
-or with a dot|ou avec point
-curly and|et courbe
-curly or|ou courbe
+double wedge|double wedge
+double vee|double wedge renversé
+double barred wedge|wedge à double barre
+wedge with a dot|wedge avec point
+vee with a dot|wedge renversé avec point
+curly wedge|wedge courbe
+curly vee|wedge courbe renversé
 nand|non-et
 wedge|wedge
 vee|wedge renversé
@@ -304,6 +338,8 @@ maps onto|se surjecte sur
 embeds into|s'injecte dans
 restricted to|restreint à
 in equilibrium with|en équilibre avec
+yields|donne
+does not yield|ne donne pas
 arrow|flèche
 right arrow|flèche vers la droite
 left arrow|flèche vers la gauche
@@ -332,11 +368,11 @@ triple down arrow|flèche triple vers le bas
 right arrow with stroke|flèche barrée vers la droite
 left arrow with stroke|flèche barrée vers la gauche
 left right arrow with stroke|flèche barrée vers la gauche et la droite
-dashed arrow|flèche pointillée
-dashed right arrow|flèche pointillée vers la droite
-dashed left arrow|flèche pointillée vers la gauche
-dashed up arrow|flèche pointillée vers le haut
-dashed down arrow|flèche pointillée vers le bas
+dashed arrow|flèche à tirets
+dashed right arrow|flèche à tirets vers la droite
+dashed left arrow|flèche à tirets vers la gauche
+dashed up arrow|flèche à tirets vers le haut
+dashed down arrow|flèche à tirets vers le bas
 hooked arrow|flèche à crochet
 two-headed arrow|flèche à deux pointes
 two-headed left arrow|flèche à deux pointes vers la gauche
@@ -416,6 +452,7 @@ multiple integral|intégrale multiple
 surface integral|intégrale de surface
 volume integral|intégrale de volume
 mean integral|intégrale moyenne
+slashed integral|intégrale barrée
 circulation integral|intégrale de circulation
 clockwise integral|intégrale dans le sens horaire
 anticlockwise integral|intégrale dans le sens antihoraire
@@ -589,6 +626,7 @@ with|avec
 with dot above|avec point au-dessus
 with arrow above|avec flèche au-dessus
 with left arrow above|avec une flèche vers la gauche au-dessus
+with right arrow above|avec une flèche vers la droite au-dessus
 with left right arrow above|avec flèche vers la gauche et la droite au-dessus
 with diaeresis|avec tréma
 with acute accent|avec accent aigu
@@ -610,6 +648,16 @@ limit|limite
 limit superior|limite supérieure
 limit inferior|limite inférieure
 a table of|tableau de
+with a line after column|avec un trait après la colonne
+with a line after row|avec un trait après la ligne
+and after row|et après la ligne
+and column|et la colonne
+and row|et la ligne
+with a line between all columns|avec un trait entre toutes les colonnes
+with a line between all rows|avec un trait entre toutes les lignes
+and between all rows|et entre toutes les lignes
+between all columns|entre toutes les colonnes
+between all rows|entre toutes les lignes
 rows|lignes
 row|ligne
 columns|colonnes
@@ -676,7 +724,7 @@ triple vertical bar|triple barre verticale
 white bar|barre blanche
 right turnstile|taquet droit
 left tack|taquet gauche
-barred turnstile|taquet barré
+turnstile with two vertical bars|taquet à deux barres verticales
 Lie derivative|dérivée de Lie
 pound sign|signe livre
 double down tack|double taquet vers le bas
@@ -763,6 +811,7 @@ alternating current|courant alternatif
 single bond|liaison simple
 double bond|liaison double
 triple bond|liaison triple
+dotted bond|liaison en pointillés
 end of proof|fin de la démonstration
 tangential|tangentiel
 sine|sinus
@@ -856,9 +905,14 @@ an arrow|une flèche
 another arrow|une autre flèche
 the arrow labelled|la flèche étiquetée
 the arrow from|la flèche de
+the first arrow from|la première flèche de
+the second arrow from|la deuxième flèche de
+the third arrow from|la troisième flèche de
+a point between|un point entre
 arrow from|flèche de
-dashed arrow from|flèche pointillée de
+dashed arrow from|flèche à tirets de
 double arrow from|flèche double de
+triple arrow from|flèche triple de
 hooked arrow from|flèche à crochet de
 arrow with a double head|flèche à pointe double
 arrow with a double head from|flèche à pointe double de
@@ -867,7 +921,7 @@ two-way arrow from|flèche à double sens de
 wavy arrow from|flèche ondulée de
 maps-to arrow from|flèche d'application de
 line from|ligne de
-dashed line from|ligne pointillée de
+dashed line from|ligne à tirets de
 double line from|ligne double de
 wavy line from|ligne ondulée de
 equal sign from|signe égal de
@@ -889,23 +943,28 @@ drawing with|dessin avec
 drawing without a description|dessin sans description
 picture with the labels|image avec les étiquettes
 picture with the label|image avec l'étiquette
+picture with the words|image avec les mots
+picture with the word|image avec le mot
 picture with|image avec
 the labels|les étiquettes
 the label|l'étiquette
+the words|les mots
+the word|le mot
 different labels|étiquettes différentes
 title:|titre :
 legend:|légende :
 x axis:|axe x :
 y axis:|axe y :
+y axis on the right:|axe y à droite :
 z axis:|axe z :
 x axis|axe x
 y axis|axe y
 z axis|axe z
 numbers|nombres
 number|nombre
-dotted arrow|flèche en points
-dotted arrow from|flèche en points de
-dotted line from|ligne en points de
+dotted arrow|flèche pointillée
+dotted arrow from|flèche pointillée de
+dotted line from|ligne pointillée de
 colour bar:|échelle de couleurs :
 colour bar|échelle de couleurs
 names|noms
@@ -956,7 +1015,81 @@ boxed text|texte encadré
 much-less-than sign|signe très inférieur
 much-greater-than sign|signe très supérieur
 back to|retour à
+red|rouge
+all red|tout en rouge
+green|vert
+all green|tout en vert
+blue|bleu
+all blue|tout en bleu
+orange|orange
+all orange|tout en orange
+brown|marron
+all brown|tout en marron
+purple|violet
+all purple|tout en violet
+pink|rose
+all pink|tout en rose
+turquoise|turquoise
+all turquoise|tout en turquoise
+violet|violet
+all violet|tout en violet
+lavender|lavande
+all lavender|tout en lavande
+lilac|lilas
+all lilac|tout en lilas
+magenta|magenta
+all magenta|tout en magenta
+teal|bleu canard
+all teal|tout en bleu canard
+cyan|cyan
+all cyan|tout en cyan
+grey|gris
+all grey|tout en gris
+shaded|grisé
+all shaded|tout grisé
+olive|vert olive
+all olive|tout en vert olive
+yellow|jaune
+all yellow|tout en jaune
+light red|rouge clair
+all light red|tout en rouge clair
+light green|vert clair
+all light green|tout en vert clair
+light blue|bleu clair
+all light blue|tout en bleu clair
+light orange|orange clair
+all light orange|tout en orange clair
+light brown|marron clair
+all light brown|tout en marron clair
+light purple|violet clair
+all light purple|tout en violet clair
+light pink|rose clair
+all light pink|tout en rose clair
+light turquoise|turquoise clair
+all light turquoise|tout en turquoise clair
+light yellow|jaune clair
+all light yellow|tout en jaune clair
+dark red|rouge foncé
+all dark red|tout en rouge foncé
+dark green|vert foncé
+all dark green|tout en vert foncé
+dark blue|bleu foncé
+all dark blue|tout en bleu foncé
+dark orange|orange foncé
+all dark orange|tout en orange foncé
+dark brown|marron foncé
+all dark brown|tout en marron foncé
+dark purple|violet foncé
+all dark purple|tout en violet foncé
+dark pink|rose foncé
+all dark pink|tout en rose foncé
+dark turquoise|turquoise foncé
+all dark turquoise|tout en turquoise foncé
+dark yellow|jaune foncé
+all dark yellow|tout en jaune foncé
 all bold|tout en gras
+struck out|barré
+end struck out|fin du texte barré
 the same author|même auteur
 reference|référence
 references|références
@@ -974,6 +1107,11 @@ below all:|au-dessous de tout :
 on the left:|à gauche :
 in the middle:|au milieu :
 on the right:|à droite :
+at the top left:|en haut à gauche :
+at the top right:|en haut à droite :
+at the bottom left:|en bas à gauche :
+at the bottom right:|en bas à droite :
+above:|en haut :
 below:|en bas :
 numbers in|nombres sur
 other number|autre nombre
@@ -988,6 +1126,28 @@ lines|lignes
 other line|autre ligne
 other lines|autres lignes
 other lines are not told|d'autres lignes ne sont pas décrites
+the lines and arrows are not told|les lignes et les flèches ne sont pas décrites
+other lines and arrows are not told|d'autres lignes et flèches ne sont pas décrites
+other signs are not told|d'autres signes ne sont pas donnés
+other parts are not told|d'autres parties ne sont pas décrites
+name not told|nom non donné
+the legend is not told|la légende n'est pas décrite
+there may be more words|il peut y avoir d’autres mots
+up to|à
+loops from a label to itself|boucles d'une étiquette à elle-même
+loop from a label to itself|boucle d'une étiquette à elle-même
+the numbers are not told|les nombres ne sont pas donnés
+other numbers are not told|d'autres nombres ne sont pas donnés
+other words are not told|d'autres mots ne sont pas donnés
+the lines are not told|les lignes ne sont pas décrites
+arrow is not told|flèche n'est pas décrite
+arrows are not told|flèches ne sont pas décrites
+other arrow is not told|autre flèche n'est pas décrite
+other arrows are not told|autres flèches ne sont pas décrites
+arrow and other lines are not told|flèche et d'autres lignes ne sont pas décrites
+arrows and other lines are not told|flèches et d'autres lignes ne sont pas décrites
+other arrow and other lines are not told|autre flèche et d'autres lignes ne sont pas décrites
+other arrows and other lines are not told|autres flèches et d'autres lignes ne sont pas décrites
 arrows|flèches
 other arrow|autre flèche
 other arrows|autres flèches
@@ -1012,9 +1172,14 @@ arrow to the left|flèche vers la gauche
 arrow upwards|flèche vers le haut
 arrow downwards|flèche vers le bas
 at its end|à son extrémité
+accepting|acceptant
+accepting:|acceptant :
 node:|nœud :
 nodes:|nœuds :
 vertical line|ligne verticale
+inverted capital U|U majuscule renversé
+inverted capital V|V majuscule renversé
+inverted capital T|T majuscule renversé
 horizontal line|ligne horizontale
 `,
 };

@@ -1,0 +1,14 @@
+H1: Conditions in braces
+P: A. Miller
+P: The chance of an outcome under a treatment is Pr{Zi = z|do(s)}, and the effect of the treatment is E{Zi|do(s =
+  Formula alt=Pr open brace capital Z sub i equals z given do open paren s close paren close brace
+  Formula alt=capital E open brace capital Z sub i given do open paren s equals 1 close paren close brace minus capital E open brace capital Z sub i given do open paren s equals 0 close paren close brace.
+  Formula alt=Av open brace capital Z given do open paren s equals 0 close paren close brace
+  Formula alt=capital E open paren capital Z given s equals 1 close paren
+  Formula alt=Pr open brace capital Z equals z given s close brace
+  Formula alt=blackboard capital P open brace capital Z is greater than 1 given s close brace
+  Formula alt=Var open brace capital Z given s close brace
+  Formula alt=open brace z such that z is greater than 0 close brace
+  Formula alt=capital S open brace z such that z is greater than 0 close brace
+  Formula alt=capital E equals open brace i such that s sub i equals 1 close brace
+  Formula alt=max open brace z such that z is less than s close brace

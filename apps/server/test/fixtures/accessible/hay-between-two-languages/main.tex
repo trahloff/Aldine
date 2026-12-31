@@ -1,0 +1,40 @@
+\documentclass{amsart}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amssymb}
+\usepackage[french]{babel}
+% A French paper with parts in English of which the source says nothing: half of
+% the title, a caption with its line in the list, and the address
+\begin{document}
+\title{Le foin des granges et la pluie dans les vallées\\ The hay of the barns and the rain in the valleys}
+\author{Anne Avoine}
+\address{Department of Barns, University of the Valley, 12 rue du Foin, 00100 Seigle (France)}
+\email{avoine@example.org}
+\maketitle
+\listoftables
+
+\section{La distribution des granges}
+La distribution des granges friables dépend des diviseurs de $n$. On note $\mu(\cdot,v)$ la densité et $\nu(u,\cdot)$ son ombre. Les deux nombres sont asymptotiquement équivalents, ce qui s'écrit
+\begin{equation}
+\Psi(x,x^{1/u}) \sim x\varrho(u),
+\end{equation}
+et la distribution des granges donne $\Psi_A(y) \sim \varrho(u)\#A$. On pose $H=\{n\in A;\, p|n \Longrightarrow p\leq y\}$ et $K_0=K\cap\mathbb{Q}_p^{nr}$, avec le point $(0,0,1.00001)$.
+
+Le foin est sec :
+\[
+F(n)=\left\{\begin{array}{ll} 1 & \mbox{pour $(a,b)=(n,n)$ ou si $n$ est pair,}\\ 0 & \mbox{pour $a=1$ à $(b,c)$ près, de la même façon.} \end{array}\right.
+\]
+Il existe une grange telle que
+\begin{equation}\tag{B}
+\exists b\geq 0,\ \forall p,\ \gamma(p)\leq b.
+\end{equation}
+
+\begin{table}[h]
+\begin{tabular}{lc}
+Grange & Poids \\ \hline
+du nord & 12 \\
+du sud & 14
+\end{tabular}
+\caption{The weight of the hay in both barns of the valley.}
+\end{table}
+\end{document}

@@ -1,0 +1,82 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\definecolor{ours}{RGB}{232,244,255}
+\begin{document}
+\section{Mills}
+\begin{table}[ht]
+\caption{Flour of four mills. \colorbox{gray!15}{\textbf{Gray cells}} are the results of our mill.}
+\begin{tabular}{lccc}
+\toprule
+Mill & Rye & Oats & Bran \\
+\midrule
+Upper & 12 & 15 & 17 \\
+\rowcolor{gray!15} Lower & 21 & 24 & 26 \\
+Old & 31 & 33 & \cellcolor{gray!15}38 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Hours of three wheels. Blue cells highlight our wheels.}
+\begin{tabular}{lccc}
+\toprule
+Wheel & May & June & July \\
+\midrule
+North & 41 & 43 & 47 \\
+\rowcolor{ours} South & 52 & 54 & 58 \\
+\rowcolor{ours} East & 61 & 63 & 69 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Stones of two quarries. Stones that were removed are shown in {\color{olive}olive}, the change since last year in {\color{gray}gray}.}
+\begin{tabular}{lccc}
+\toprule
+Quarry & Spring & Summer & Autumn \\
+\midrule
+Hill & 71 & \textcolor{olive}{73} & 77 \textcolor{gray}{(+3)} \\
+Lake & \textcolor{olive}{82} & 84 & 88 \textcolor{gray}{(+5)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Carts of two farms. Our own carts are shown in blue.}
+\begin{tabular}{lcc}
+\toprule
+Farm & Old & New \\
+\midrule
+Port & 91 & \cellcolor{ours}93 \\
+Bay & \cellcolor{ours}102 & 104 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Sheep of two farms. The Blue River runs between them.}
+\begin{tabular}{lcc}
+\toprule
+Farm & White & Black \\
+\midrule
+\rowcolor{ours} Port & 111 & 113 \\
+Bay & 122 & 124 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Rules of the inn, with the rows of the kitchen shaded in light gray and those of the stable with a green background.}
+\begin{tabular}{lll}
+\toprule
+Rule & Who & When \\
+\midrule
+Bell & guests & at night \\
+\rowcolor{gray!20} Stove & cooks & at noon \\
+\rowcolor{green!15} Hay & grooms & in the morning \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

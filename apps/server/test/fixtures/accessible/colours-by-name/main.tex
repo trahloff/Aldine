@@ -1,0 +1,73 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\definecolor{lavender}{RGB}{226,214,250}
+\definecolor{lightblue}{HTML}{DCE9FF} % \definecolor{pink}{HTML}{DCE9FF}
+\definecolor{pink}{rgb}{1,0.86,0.93}
+\begin{document}
+\section{Harvest}
+\begin{table}[ht]
+\caption{Sacks of three farms. Lavender cells mark wet days, light blue cells mark cold days and pink cells mark feast days.}
+\begin{tabular}{lccc}
+\toprule
+Farm & Monday & Tuesday & Friday \\
+\midrule
+Hill & \cellcolor{lavender}12 & \cellcolor{lightblue}15 & 17 \\
+Lake & \cellcolor{pink}21 & 24 & \cellcolor{lavender}26 \\
+Wood & 31 & \cellcolor{lightblue}33 & \cellcolor{pink}38 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Guests of three inns. Rows shaded in light gray mark inns that closed in winter.}
+\begin{tabular}{lccc}
+\toprule
+Inn & May & June & July \\
+\midrule
+Star & 41 & 43 & 47 \\
+\rowcolor{gray!20} Moon & 52 & 54 & 58 \\
+Sun & 61 & 63 & 69 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Loaves of four bakers. Gray cells mark burnt loaves.}
+\begin{tabular}{lccc}
+\toprule
+Baker & White & Brown & Rye \\
+\midrule
+\rowcolor{black!5} Ada & 71 & 73 & 77 \\
+Ben & \cellcolor{gray!40}82 & 84 & 88 \\
+\rowcolor{black!5} Cem & 91 & 93 & \cellcolor{gray!40}97 \\
+Dora & 102 & 104 & 108 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Hours of two clerks. Numbers in gray mark hours that were not paid.}
+\begin{tabular}{lccc}
+\toprule
+Clerk & Spring & Summer & Autumn \\
+\midrule
+Emil & \textcolor{gray}{101} & 103 & 107 \\
+Fay & 112 & \textcolor{gray}{114} & 118 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Boats of two towns.}
+\begin{tabular}{lcc}
+\toprule
+Town & Old & New \\
+\midrule
+\rowcolor{gray!20} Port & 121 & 123 \\
+Bay & 132 & 134 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

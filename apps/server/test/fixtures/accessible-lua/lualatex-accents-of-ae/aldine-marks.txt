@@ -1,0 +1,306 @@
+aldine-marks 1
+N 1 ./main.tex
+N 2 /usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/base/fontenc.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/lm/t1lmr.fd
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/ae/ae.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/generic/babel/babel.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/generic/babel/locale/es/babel-spanish.tex
+N 14 /usr/local/texlive/2026/texmf-dist/tex/generic/babel-spanish/spanish.ldf
+N 15 /usr/local/texlive/2026/texmf-dist/tex/latex/ae/t1aer.fd
+N 16 /usr/local/texlive/2026/texmf-dist/tex/latex/l3backend/l3backend-luatex.def
+E 1 V 0 1 7 16 0 document
+E 2 X 0 1 7 0 0 lang spanish
+E 3 X 0 1 8 0 0 T
+E 4 X 0 1 8 0 0 title La cosecha de maíz en el jardín
+E 5 V 0 1 8 0 0 center
+E 6 X 0 1 8 0 0 I
+E 7 Y 0 1 8 0 0 title
+E 8 P 0 1 8 0 1 
+E 9 y 0 1 8 0 1 
+E 10 p 0 1 8 0 1 
+E 11 V 0 1 8 0 0 tabular
+E 12 P 0 1 8 0 1 
+E 13 - 0 1 8 0 3 
+E 14 c 0 1 8 0 6 
+E 15 r 0 1 8 0 5 
+E 16 - 0 1 8 0 3 
+E 17 v 0 1 8 0 1 
+E 18 p 0 1 8 0 1 
+E 19 P 0 1 8 0 1 
+E 20 p 0 1 8 0 1 
+E 21 v 0 1 8 0 0 
+E 22 P 0 1 9 0 1 
+E 23 V 0 1 10 0 1 equation*
+E 24 D 0 1 10 0 1 
+F 36 cmmi10
+U 36 68 D
+F 33 cmr10
+U 33 61 =
+F 17 aer10
+U 17 109 m
+U 17 97 a
+U 17 237 ı́
+U 17 122 z
+U 17 115 s
+U 17 105 i
+U 17 110 n
+U 17 106 j
+U 17 114 r
+U 17 100 d
+T 24 [{"t":"ord","s":0,"n":{"c":68,"f":36,"k":1},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":33,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"m":[{"t":"ch","l":[{"t":"ord","s":0,"n":{"x":[{"t":"hb","l":[{"c":109,"f":17},{"c":97,"f":17},{"c":237,"f":17},{"c":122,"f":17},{"t":"sp","s":13,"w":218232},{"c":115,"f":17},{"c":105,"f":17},{"c":110,"f":17},{"t":"sp","s":13,"w":218232},{"c":106,"f":17},{"c":97,"f":17},{"c":114,"f":17},{"c":100,"f":17},{"c":237,"f":17},{"c":110,"f":17}]}]},"u":null,"b":null}]}]},"u":null,"b":null}]
+E 25 d 0 1 10 0 1 
+E 26 v 0 1 10 0 1 
+E 27 p 0 1 11 0 1 
+E 28 O 0 1 11 0 1 
+B 1
+s 7 0
+s 6 0
+F 20 aer17
+U 20 76 L
+n 1 8
+l -1
+F 22 cmr17
+g 8 20 76 76 0
+U 20 97 a
+g 8 20 97 97 0
+s 8 1
+U 20 99 c
+g 8 20 99 99 0
+U 20 111 o
+g 8 20 111 111 0
+U 20 115 s
+g 8 20 115 115 0
+U 20 101 e
+g 8 20 101 101 0
+g 8 20 99 99 0
+U 20 104 h
+g 8 20 104 104 0
+g 8 20 97 97 0
+s 8 1
+U 20 100 d
+g 8 20 100 100 0
+g 8 20 101 101 0
+s 8 1
+U 20 109 m
+g 8 20 109 109 0
+g 8 20 97 97 0
+U 20 237 ı́
+F 21 cmr17
+g 8 20 237 19 0
+g 8 20 237 16 0 +
+U 20 122 z
+g 8 20 122 122 0
+s 8 1
+g 8 20 101 101 0
+U 20 110 n
+g 8 20 110 110 0
+s 8 1
+g 8 20 101 101 0
+U 20 108 l
+g 8 20 108 108 0
+s 8 1
+U 20 106 j
+g 8 20 106 106 0
+g 8 20 97 97 0
+U 20 114 r
+g 8 20 114 114 0
+g 8 20 100 100 0
+g 8 20 237 19 0
+g 8 20 237 16 0 +
+g 8 20 110 110 0
+s 10 0
+s 8
+s 11 0
+s 13 0
+s 13 0
+s 18 0
+s 18 0
+F 27 aer12
+U 27 49 1
+F 28 cmr12
+g 19 27 49 49 0
+U 27 52 4
+g 19 27 52 52 0
+s 19 1
+U 27 100 d
+g 19 27 100 100 0
+U 27 101 e
+g 19 27 101 101 0
+s 19 1
+U 27 110 n
+g 19 27 110 110 0
+U 27 111 o
+g 19 27 111 111 0
+U 27 118 v
+g 19 27 118 118 0
+U 27 105 i
+g 19 27 105 105 0
+g 19 27 101 101 0
+U 27 109 m
+g 19 27 109 109 0
+U 27 98 b
+g 19 27 98 98 0
+U 27 114 r
+g 19 27 114 114 0
+g 19 27 101 101 0
+s 19 1
+g 19 27 100 100 0
+g 19 27 101 101 0
+s 19 1
+U 27 50 2
+g 19 27 50 50 0
+U 27 48 0
+g 19 27 48 48 0
+g 19 27 50 50 0
+U 27 51 3
+g 19 27 51 51 0
+s 20 0
+s 19
+U 17 65 A
+n 1 9
+F 8 cmr10
+g 22 17 65 65 0
+U 17 113 q
+g 22 17 113 113 0
+U 17 117 u
+g 22 17 117 117 0
+g 22 17 237 19 0
+g 22 17 237 16 0 +
+s 22 1
+U 17 101 e
+g 22 17 101 101 0
+U 17 108 l
+g 22 17 108 108 0
+s 22 1
+g 22 17 109 109 0
+g 22 17 97 97 0
+g 22 17 237 19 0
+g 22 17 237 16 0 +
+g 22 17 122 122 0
+s 22 1
+U 17 99 c
+g 22 17 99 99 0
+g 22 17 114 114 0
+g 22 17 101 101 0
+g 22 17 99 99 0
+g 22 17 101 101 0
+s 22 1
+g 22 17 101 101 0
+g 22 17 110 110 0
+s 22 1
+g 22 17 101 101 0
+g 22 17 108 108 0
+s 22 1
+g 22 17 106 106 0
+g 22 17 97 97 0
+g 22 17 114 114 0
+g 22 17 100 100 0
+g 22 17 237 19 0
+g 22 17 237 16 0 +
+g 22 17 110 110 0
+U 17 44 ,
+g 22 17 44 44 0
+s 22 1
+g 22 17 97 97 0
+g 22 17 115 115 0
+g 22 17 237 19 0
+g 22 17 237 16 0 +
+s 22 1
+g 22 17 113 113 0
+g 22 17 117 117 0
+g 22 17 101 101 0
+s 22 1
+g 22 17 101 101 0
+g 22 17 108 108 0
+s 22 1
+g 22 17 109 109 0
+U 17 111 o
+g 22 17 111 111 0
+g 22 17 108 108 0
+g 22 17 105 105 0
+g 22 17 110 110 0
+g 22 17 111 111 0
+s 22 1
+g 22 17 101 101 0
+g 22 17 115 115 0
+U 17 116 t
+g 22 17 116 116 0
+U 17 225 á
+g 22 17 225 19 0
+g 22 17 225 97 0 +
+s 22 1
+g 22 17 97 97 0
+g 22 17 108 108 0
+g 22 17 108 108 0
+g 22 17 237 19 0
+g 22 17 237 16 0 +
+U 17 46 .
+g 22 17 46 46 0
+s 22 1
+U 17 69 E
+g 22 17 69 69 0
+g 22 17 108 108 0
+s 22 1
+g 22 17 99 99 0
+g 22 17 97 97 0
+U 17 102 f
+g 22 17 102 102 0
+U 17 233 é
+g 22 17 233 19 0
+g 22 17 233 101 0 +
+s 22 1
+U 17 121 y
+g 22 17 121 121 0
+s 22 1
+g 22 17 108 108 0
+g 22 17 97 97 0
+s 22 1
+U 17 112 p
+g 22 17 112 112 0
+g 22 17 105 105 0
+U 17 241 ñ
+g 22 17 241 126 0
+g 22 17 241 110 0 +
+g 22 17 97 97 0
+g 22 17 116 116 0
+g 22 17 97 97 0
+g 22 17 46 46 0
+s 22
+n 1 10
+g 24 36 68 68 0
+s 24 0
+g 24 33 61 61 0
+s 24 0
+g 24 17 109 109 0
+g 24 17 97 97 0
+g 24 17 237 19 0
+g 24 17 237 16 0 +
+g 24 17 122 122 0
+s 24 1
+g 24 17 115 115 0
+g 24 17 105 105 0
+g 24 17 110 110 0
+s 24 1
+g 24 17 106 106 0
+g 24 17 97 97 0
+g 24 17 114 114 0
+g 24 17 100 100 0
+g 24 17 237 19 0
+g 24 17 237 16 0 +
+g 24 17 110 110 0
+s 28 0
+U 17 49 1
+n 1 11
+g 28 17 49 49 0
+s 28 0
+E 29 o 0 1 11 0 1 
+N 17 /tmp/tmp.JzjqrNZOmY/out/main.aux
+E 30 X 0 17 8 0 0 lang spanish
+Z

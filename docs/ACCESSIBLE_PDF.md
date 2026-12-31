@@ -28,24 +28,29 @@ replace a test by someone who uses a screen reader.
 
 ## How well it reads
 
-Many papers still have a place that misleads: about four in ten in English, and
-most in pure mathematics and in other languages. In December 2026, arXiv papers
-that had not been used to build this were read from the first word to the last
-and held against their source:
+Many papers still have a place that misleads: about half of those in English,
+and most in pure mathematics and in other languages. At the end of December
+2026, arXiv papers that had not been used to build this were read from the
+first word to the last and held against their source:
 
-- Of the last 24 papers in English from all fields, drawn by lot, 14 had
-  nothing that misleads. The versions before had 34 of 97, 20 of 42,
-  23 of 48 and 16 of 48. With so few papers the lot decides much.
-- Pure mathematics is the hardest: of 6 papers read apart, with 8,000 formulas,
-  none was without one. There 6 in 1,000 formulas misled, before 31.
-- Of 11 more, picked because they have four tables or more, 9 had nothing.
-- Papers in other languages do worse: 5 of 18 had nothing that misleads. Of 16
-  more, read since formulas are told in their language, none was without one.
-  In most of the last 8 it was one kind of fault, such as an English title that
-  is not marked as English.
+| Papers | Nothing that misleads |
+|---|---|
+| In English, from all fields, drawn by lot | 23 of 48 |
+| In English, outside mathematics and physics | 12 of 24 |
+| In English, pure mathematics | 8 of 24 |
+| In French, Spanish, Portuguese, German and Italian | 4 of 16 |
 
-In another count of 450 papers each got its accessible PDF, and no letter was
-lost.
+One such place anywhere, in a formula, a table or a note, counts against the
+whole paper, and so does a doubtful one. In pure mathematics about 2 in 1,000
+formulas misled. The version before had 20 of the same 48.
+
+The most common fault in English is a name of several letters, such as CV,
+told letter by letter. In 7 of the 48 it was the only one. In other languages
+each paper has another one, such as an accent inside a formula or a source
+that is taken for English.
+
+One of these 112 papers got no accessible PDF. That is mended. In another count
+of 450 papers each got one, and no letter was lost.
 
 The kinds of fault found there are mended round by round. What is left shows
 only in papers nobody has read yet, so the count goes on.
@@ -180,9 +185,10 @@ Each entry says what you can do, and leads to the line when it is known.
 - A table whose header row was not recognised, with a link to the line. Say
   what it has in a comment line above the table: `% !header = none`,
   `% !header = first row` or `% !header = first column`.
-- A table whose caption or note says that italics or a colour marks something.
-  A listener does not hear that, so say it in the text too. Numbers in bold or
-  underlined are read as such, where the caption or a note says what it means.
+- A table whose caption or note says that italics marks something, or a colour
+  Aldine cannot tell for sure. A listener does not hear that, so say it in the
+  text too. Bold, underlined and coloured entries are read as such where the
+  caption or a note says what that means.
 - A heading that was not found on the page.
 - Drawings around or over the letters of a formula or a line, which have no
   words. They are one entry with their number.
@@ -214,7 +220,8 @@ The dialog says why, and what helps:
 | Boxes, tables or formulas stand in each other too deeply | Take some levels out |
 | Too large, or it took too long | Make one of each part, see [below](#long-papers-and-books) |
 | Another one is being made | Try again in a minute. A server makes one at a time |
-| The server is short of memory or disk space | Try again later, or tell whoever runs the server |
+| The server ran out of memory | Try again when nobody else is typesetting. A paper of more than 300 pages may need more than the server has: make one of each part, see [below](#long-papers-and-books) |
+| The server is short of disk space | Tell whoever runs the server |
 
 ## Long papers and books
 
@@ -250,6 +257,20 @@ accessible PDFs. With an older one the dialog says so. The interface is in
 
 Nobody's typeset waits for an accessible PDF. It is made beside them, one at a
 time, with what they leave of the processor, so on a busy server it takes
-longer. It needs up to 1.5 GB of memory for a long paper; when there is not
-enough, the accessible PDF is given up, not a typeset, and the dialog says so. What a killed server
-left of a run, in `accessible-work`, is cleared away when it starts.
+longer. When there is not enough memory, the accessible PDF is given up, not a
+typeset, and the dialog says so. What a killed server left of a run, in
+`accessible-work`, is cleared away when it starts.
+
+How long a paper may be depends on the memory the compiler container can have.
+As a rule it needs 0.4 GB, and 0.8 GB more for each 1000 full pages:
+
+| Memory for the compiler | Full pages at once |
+|---|---|
+| 0.7 GB | 300 |
+| 0.9 GB | 600 |
+| 1.3 GB | 1000 |
+| 1.6 GB | 1500 |
+
+A server with 2 GB in all has about 1.3 to 1.5 GB left for the compiler while
+nobody typesets. On a slow processor the time ends first: with half a core,
+800 pages took four minutes, and 1000 did not fit into `ACCESSIBLE_TIMEOUT_MS`.

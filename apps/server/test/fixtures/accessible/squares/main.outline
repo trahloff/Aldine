@@ -17,9 +17,9 @@ P: An option with a sign for cells: A B a b E F G H f g α ⌟
 P: P a b QR
   Formula alt=a diagram of 1 row; row 1: capital P, capital Q, capital R; arrow from capital P to capital Q, labelled a; arrow from capital P to capital Q, labelled b; dashed arrow from capital Q to capital R; end diagram
 P: A drawing nobody can read from its source:
-Figure alt=Figure: drawing with the labels f, capital A, capital B; no description by the author yet
+Figure alt=Figure: drawing with the labels f, capital A, capital B; the lines and arrows are not told; no description by the author yet
 H2: 3. Squares of amscd
 P: 0 −−−−→ K −−−−→ M N ↑ ⏐ ⏐ ⃦ ⃦ ⃦ ⏐ ⏐ ↓h L−−−− ← P−−−−→ α Q Beside each other, and with a hook: a = b c = d e = 
   Formula alt=a diagram of 2 rows; row 1: 0, capital K, capital M, capital N; row 2: empty, capital L, capital P, capital Q; arrow from 0 to capital K; arrow from capital K to capital M; equal sign from capital M to capital N; arrow from capital L to capital K; equal sign from capital M to capital P; arrow from capital N to capital Q, labelled h; arrow from capital P to capital L; arrow from capital P to capital Q, labelled alpha; end diagram
   Formula alt=a equals b, c equals d; e equals f, g equals h
-  Formula alt=capital X hooked arrow with i above capital Y
+  Formula alt=capital X hooked arrow with i above, capital Y

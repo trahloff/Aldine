@@ -3,7 +3,7 @@
  * { role, kids, block, … }; a leaf is { pieces } and stands for page content.
  * Roles are those of PDF, and `H` for a heading whose level is not set yet.
  */
-const isText = (p) => p.kind === 'G' && !p.repeated && !p.running;
+const isText = (p) => p.isText ?? (p.kind === 'G' && !p.repeated && !p.running);
 /** An image or a form of the page; what lies in a form is part of that one. */
 const isImage = (p) => p.kind === 'W' && (p.arg === 14 || p.arg === 12 || p.arg > 255) && !!p.stream?.page;
 
@@ -40,8 +40,22 @@ function wordsOf(pieces) {
   }
   return s.replace(/\s+/g, ' ').trim();
 }
+/** The words of the elements met while nothing changes the document; null at other times. */
+let texts = null;
+/** What `read` returns, which asks for words again and again and changes none: those of an element are put together once. */
+function reading(read) {
+  if (texts) return read();
+  texts = new Map();
+  try { return read(); } finally { texts = null; }
+}
 /** The words of an element. Between blocks stands a blank, between parts of a line only where the page has one. */
 function textOf(x) {
+  if (!texts) return joinedText(x);
+  let s = texts.get(x);
+  if (s === undefined) texts.set(x, s = joinedText(x));
+  return s;
+}
+function joinedText(x) {
   if (x.pieces) return wordsOf(x.pieces);
   let s = '';
   x.kids.forEach((k, i) => {
@@ -73,4 +87,4 @@ function remove(list, x) {
   if (i >= 0) list.splice(i, 1);
 }
 
-module.exports = { isText, isImage, element, block, leaf, isInline, piecesOf, textPieces, firstText, lastText, wordsOf, textOf, each, find, remove };
+module.exports = { isText, isImage, element, block, leaf, isInline, piecesOf, textPieces, firstText, lastText, wordsOf, textOf, reading, each, find, remove };

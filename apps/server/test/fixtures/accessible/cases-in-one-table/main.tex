@@ -1,0 +1,66 @@
+\documentclass{article}
+\usepackage{booktabs,array,graphicx,hyperref}
+\hypersetup{pdflang=en-US}
+\title{Cases in one table}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\begin{table}[h]
+\centering
+\caption{What the two helpers did.}
+\begin{tabular}{p{5cm}p{5cm}}
+\toprule
+\multicolumn{2}{p{10cm}}{\textbf{Case A --- Home.} Set the clock of the mill to noon.}\\
+\midrule
+\textbf{Text} & \textbf{Video}\tabularnewline
+\includegraphics[width=2cm]{example-image-a} & \includegraphics[width=2cm]{example-image-b}\\
+The helper opens the clock and turns the hand to the top. & The helper looks for the clock and then waits.\\
+\midrule
+\multicolumn{2}{p{10cm}}{\textbf{Case B --- Yard.} Check whether the gate is shut.}\\
+\midrule
+\textbf{Text} & \textbf{Video}\tabularnewline
+\includegraphics[width=2cm]{example-image-a} & \includegraphics[width=2cm]{example-image-b}\\
+The helper walks to the gate and pulls at it. & The helper says that it is shut and stays where he is.\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\centering
+\caption{What the two helpers did in the evening.}
+\begin{tabular}{p{5cm}p{5cm}}
+\toprule
+\multicolumn{2}{p{10cm}}{\textbf{Case A --- Home.} Set the clock of the mill to noon}\\
+\midrule
+\textbf{Text} & \textbf{Video}\tabularnewline
+\includegraphics[width=2cm]{example-image-a} & \includegraphics[width=2cm]{example-image-b}\\
+{[Helper]} opens the clock, turns the hand to the top, and says ``it is noon'' & {[Helper]} looks for the clock, does not find it, and then waits (for an hour)\\
+\midrule
+\multicolumn{2}{p{10cm}}{\textbf{Case B ---.} Check the gate}\\
+\midrule
+\textbf{Text} & \textbf{Video}\tabularnewline
+\includegraphics[width=2cm]{example-image-a} & \includegraphics[width=2cm]{example-image-b}\\
+{[Helper]} walks to the gate, pulls at it, and says that ``it is shut'' & {[Helper]} says that it is shut, though nobody has been there (since noon)\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\centering
+\caption{Two mills in two parts.}
+\begin{tabular}{lrr}
+\toprule
+\multicolumn{3}{l}{Panel A: Rye}\\
+\midrule
+Mill & May & June\\
+Upper & 12 & 13\\
+Lower & 14 & 15\\
+\midrule
+\multicolumn{3}{l}{Panel B: Oats}\\
+\midrule
+Mill & May & June\\
+Upper & 2 & 3\\
+Lower & 4 & 5\\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

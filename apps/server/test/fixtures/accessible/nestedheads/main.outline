@@ -15,20 +15,20 @@ Sect
       TH: Carts
     TR
       TH [1x2]: Rope
-      TD: Old Anna
+      TH: Old Anna
       TD: 12
       TD: 14
       TD: 30
       TD: 2
     TR
-      TD: Tern
+      TH: Tern
       TD: 10
       TD: 11
       TD: 28
       TD: 1
     TR
       TH: Steam
-      TD: Heron
+      TH: Heron
       TD: 40
       TD: 44
       TD: 90

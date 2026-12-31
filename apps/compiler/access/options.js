@@ -38,10 +38,16 @@ const COLOUR = /^(?:red|green|blue|cyan|magenta|yellow|black|gray|grey|darkgray|
 function stylesIn(text, before = null) {
   const out = new Map(before);
   out.colours = new Set([...(before?.colours || []), ...[...text.matchAll(/\\(?:definecolor|colorlet|providecolor)\s*\{([^{}]+)\}/g)].map((m) => m[1].trim())]);
-  for (const m of text.matchAll(/(?<![\w-])([A-Za-z][\w \-]{0,60}?)\s{0,20}\/\.(append )?style(?: args)?\s*=\s*(\{)?/g)) {
+  for (const m of text.matchAll(/(?<![\w-])([A-Za-z][\w \-]{0,60}?)\s{0,20}\/\.(append )?style( args)?\s*=\s*(\{)?/g)) {
     let value;
     const from = m.index + m[0].length;
-    if (m[3]) { const end = endOf(text, from - 1); if (end < 0) continue; value = text.slice(from, end); } else value = /^[^,\]\n}]*/.exec(text.slice(from, from + 200))[0];
+    if (m[4]) {
+      const end = endOf(text, from - 1);
+      if (end < 0) continue;
+      value = text.slice(from, end);
+      // "way/.style args={#1}{-#1}": the first group says how its value is typed, and only #1 alone is read
+      if (m[3]) { const next = /^\s*\{/.exec(text.slice(end + 1, end + 100)); const last = next && endOf(text, end + next[0].length); value = next && last > 0 && value.trim() === '#1' ? text.slice(end + next[0].length + 1, last) : 'style args'; }
+    } else value = /^[^,\]\n}]*/.exec(text.slice(from, from + 200))[0];
     const name = m[1].trim();
     out.set(name, m[2] && out.has(name) ? `${out.get(name)},${value}` : value);
   }

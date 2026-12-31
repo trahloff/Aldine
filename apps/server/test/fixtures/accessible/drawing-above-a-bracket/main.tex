@@ -1,0 +1,27 @@
+\documentclass{article}
+\usepackage{amsmath,tikz}
+\newcommand{\onpage}[2][]{\vcenter{\hbox{\begin{tikzpicture}[#1]#2\end{tikzpicture}}}}
+\begin{document}
+\section{The mill}
+The drums of the mill are
+\begin{align*}
+A =& \frac{a}{2} \; \onpage[scale=0.75]{
+  \draw[thick] (.5,-.6) -- (.5,1); \draw[thick] (-.5,-.6) -- (-.5,1);
+  \draw[thick] (0,1) ellipse (.5 and .2); \draw[thick] (.5,-.6) arc(0:-180:.5 and .2);
+  \node[right] at (.5,.6) {$\scriptstyle u$}; \node[right] at (.5,.1) {$\scriptstyle r$}; \node[right] at (.5,-.4) {$\scriptstyle r u$};
+} + \frac{b}{2} \; \onpage[scale=0.75]{
+  \draw[thick] (.5,-.6) -- (.5,1); \draw[thick] (-.5,-.6) -- (-.5,1);
+  \draw[thick] (0,1) ellipse (.5 and .2); \draw[thick] (.5,-.6) arc(0:-180:.5 and .2);
+  \node[right] at (.5,.6) {$\scriptstyle u$}; \node[right] at (.5,.1) {$\scriptstyle w$}; \node[right] at (.5,-.4) {$\scriptstyle w u$};
+}
+\\[-3pt] &+ \epsilon_a \left( \frac{a}{2} \; \onpage[scale=0.75]{
+  \draw[thick] (.5,-.6) -- (.5,1); \draw[thick] (-.5,-.6) -- (-.5,1);
+  \draw[thick] (0,1) ellipse (.5 and .2); \draw[thick] (.5,-.6) arc(0:-180:.5 and .2);
+  \node[right] at (.5,.6) {$\scriptstyle u$}; \node[right] at (.5,.1) {$\scriptstyle v$}; \node[right] at (.5,-.4) {$\scriptstyle v u$};
+} + \frac{b}{2} \; \onpage[scale=0.75]{
+  \draw[thick] (.5,-.6) -- (.5,1); \draw[thick] (-.5,-.6) -- (-.5,1);
+  \draw[thick] (0,1) ellipse (.5 and .2); \draw[thick] (.5,-.6) arc(0:-180:.5 and .2);
+  \node[right] at (.5,.6) {$\scriptstyle u$}; \node[right] at (.5,.1) {$\scriptstyle r$}; \node[right] at (.5,-.4) {$\scriptstyle r u$};
+} \right).
+\end{align*}
+\end{document}

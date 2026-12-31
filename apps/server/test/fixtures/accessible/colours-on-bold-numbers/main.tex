@@ -1,0 +1,25 @@
+\documentclass{article}
+\usepackage{amsmath,siunitx,booktabs}
+\usepackage[table]{xcolor}
+\definecolor{firstbg}{HTML}{F4B6C2}
+\definecolor{secondbg}{HTML}{FBE3E8}
+\sisetup{round-mode=figures,round-precision=3,detect-weight=true,detect-inline-weight=math}
+\newcommand{\std}[1]{\text{\scriptsize(\(\pm\)\,\num{#1})}}
+\title{The best of the barns}
+\author{A. Miller}
+\begin{document}
+\maketitle
+\begin{table}
+\centering
+\caption{The barns. \colorbox{firstbg}{Rank-1} and \colorbox{secondbg}{Rank-2} denote the best and second-best results. }
+\begin{tabular}{lccc}
+\toprule
+Barn & Hay & Corn & Rye \\
+\midrule
+North & \num{0.0678}\std{0.0031} & \cellcolor{secondbg}\num{1.45}\std{0.0214} & \num{5.61}\std{0.311} \\
+South & \cellcolor{secondbg}\num{0.0512}\std{0.0024} & \num{1.95}\std{0.0314} & \cellcolor{secondbg}\num{4.99}\std{0.301} \\
+Ours & \cellcolor{firstbg}\textbf{\num{0.0468}}\std{0.0017}{\scriptsize$\downarrow$3\%} & \cellcolor{firstbg}\textbf{\num{1.22}}\std{0.0598} & \cellcolor{firstbg}\num{4.61}\std{0.275} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

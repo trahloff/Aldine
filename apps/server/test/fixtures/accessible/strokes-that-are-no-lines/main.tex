@@ -1,0 +1,21 @@
+\documentclass{article}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\begin{document}
+A marker behind two words, and an arrow.
+
+\begin{tikzpicture}\node (a) at (0,0) {Rye}; \node (b) at (3,0) {Oats}; \draw[line width=12pt, opacity=.2] (a) -- (b); \draw[->] (a) -- (b);\end{tikzpicture}
+
+A tip that is an area of its own.
+
+\begin{tikzpicture}\node (a) at (0,0) {Sack}; \node (b) at (3,0) {Mill}; \draw (0.5,0) -- (2.4,0); \draw[shift={(2.4,0)}, rotate=180, fill=black, line width=0.08, draw opacity=0] (.2,-.1) -- (0,0) -- (.2,.1) -- cycle;\end{tikzpicture}
+
+Tips in braces, and an arrow whose end has a name that is not found.
+
+\begin{tikzpicture}\node (a) at (0,0) {Barn}; \node (b) at (3,0) {$\spadesuit$}; \node (c) at (3,1) {Hay}; \draw[-{Stealth[length=2mm]}] (a) -- (c); \draw[->] (a) -- (b); \draw[->] (0,1) -- (1,1);\end{tikzpicture}
+
+Signs in a picture by hand.
+
+\setlength{\unitlength}{1mm}
+\begin{picture}(50,8)\put(0,2){Dough}\put(15,2){@}\put(22,2){$\rightarrow$}\put(30,2){Bread}\put(0,0){\line(1,0){40}}\end{picture}
+\end{document}

@@ -1,0 +1,91 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[table,dvipsnames]{xcolor}
+\usepackage{booktabs}
+\definecolor{calm}{HTML}{E6D7F2}
+\definecolor{blush}{HTML}{FFD1DC}
+\definecolor{straw}{HTML}{FFF6C2}
+\definecolor{mint}{HTML}{D5F0D5}
+\definecolor{lake}{HTML}{CFF3F7}
+\begin{document}
+\section{Visits}
+\begin{table}[ht]
+\caption{Visits to four gardens. Lavender/lilac cells mark visits in the rain, pink/magenta cells mark visits in the sun, and cells in cyan mark visits in snow.}
+\begin{tabular}{lccc}
+\toprule
+Garden & May & June & July \\
+\midrule
+North & \cellcolor{violet!30}12 & \cellcolor{magenta!30}15 & 17 \\
+South & \cellcolor{magenta!30}21 & 24 & \cellcolor{violet!30}26 \\
+East & 31 & \cellcolor{lake}33 & \cellcolor{lake}38 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Guests of three houses. Lavender marks a full house, pink marks an empty one. Light yellow marks a house with a cat, light green marks a house with a dog.}
+\begin{tabular}{lccc}
+\toprule
+House & Monday & Tuesday & Friday \\
+\midrule
+Mill & \cellcolor{calm}41 & \cellcolor{blush}43 & \cellcolor{straw}47 \\
+Barn & \cellcolor{blush}52 & \cellcolor{mint}54 & \cellcolor{calm}58 \\
+Tower & 61 & \cellcolor{straw}63 & \cellcolor{mint}69 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Loaves of two bakers. Pink cells mark burnt loaves.}
+\begin{tabular}{lccc}
+\toprule
+Baker & White & Brown & Rye \\
+\midrule
+Ada & \cellcolor{calm}71 & \cellcolor{blush}73 & 77 \\
+Ben & \cellcolor{blush}82 & 84 & \cellcolor{calm}88 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Boats on two lakes. Purple cells mark old boats and violet cells mark new ones.}
+\begin{tabular}{lccc}
+\toprule
+Lake & Red & Blue & Green \\
+\midrule
+Long & \cellcolor{violet!30}91 & \cellcolor{violet!30}93 & 97 \\
+Round & 92 & 94 & \cellcolor{violet!30}98 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\caption{Letters in two offices. Numbers in teal mark late letters, numbers in brown mark lost ones, and numbers in orange mark torn ones.}
+\begin{tabular}{lccc}
+\toprule
+Office & Spring & Summer & Autumn \\
+\midrule
+Harbour & \textcolor{teal}{101} & \textcolor{brown}{103} & 107 \\
+Market & \textcolor{orange}{112} & 114 & \textcolor{teal}{118} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\begin{tabular}{lcccc}
+\toprule
+Barn & North & South & East & West \\
+\midrule
+Hay & 121 & \cellcolor{blush}\textbf{128} & \cellcolor{lake}107 & 116 \\
+Corn & \cellcolor{straw}122 & \cellcolor{straw}\textbf{151} & 99 & \cellcolor{mint}58 \\
+Rye & 105 & \cellcolor{calm}42 & \cellcolor{calm}17 & \cellcolor{green!50}\textbf{191} \\
+\bottomrule
+\end{tabular}
+\caption{Carts in four barns. Bold entries denote the largest number of a row.
+\colorbox{blush}{\scriptsize\,Pink\,} marks the fullest barn (widest door);
+\colorbox{lake}{\scriptsize\,Cyan\,} marks the emptiest barn;
+\colorbox{straw}{\scriptsize\,Yellow\,} flags corn that grows and
+\colorbox{mint}{\scriptsize\,Lightgreen\,} flags corn that shrinks;
+\colorbox{calm}{\scriptsize\,Lavender\,} flags a loss.}
+\end{table}
+\end{document}

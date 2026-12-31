@@ -1,0 +1,126 @@
+H1: 1 Mills
+Sect
+  Caption: Table 1: Flour of four mills. Gray cells are the results of our mill.
+  Table
+    TR
+      TH: Mill
+      TH: Rye
+      TH: Oats
+      TH: Bran
+    TR
+      TH: Upper
+      TD: 12
+      TD: 15
+      TD: 17
+    TR
+      TH: Lower
+        Span alt=all grey: Lower
+      TD: 21
+      TD: 24
+      TD: 26
+    TR
+      TH: Old
+      TD: 31
+      TD: 33
+      TD: 38
+        Span alt=grey 38
+Sect
+  Caption: Table 2: Hours of three wheels. Blue cells highlight our wheels.
+  Table
+    TR
+      TH: Wheel
+      TH: May
+      TH: June
+      TH: July
+    TR
+      TH: North
+      TD: 41
+      TD: 43
+      TD: 47
+    TR
+      TH: South
+        Span alt=all blue: South
+      TD: 52
+      TD: 54
+      TD: 58
+    TR
+      TH: East
+        Span alt=all blue: East
+      TD: 61
+      TD: 63
+      TD: 69
+Sect
+  Caption: Table 3: Stones of two quarries. Stones that were removed are shown in olive, the change since last year in gr
+  Table
+    TR
+      TH: Quarry
+      TH: Spring
+      TH: Summer
+      TH: Autumn
+    TR
+      TH: Hill
+      TD: 71
+      TD: 73
+        Span alt=olive 73
+      TD: 77 (+3)
+        Span alt=grey (+3)
+    TR
+      TH: Lake
+      TD: 82
+        Span alt=olive 82
+      TD: 84
+      TD: 88 (+5)
+        Span alt=grey (+5)
+Sect
+  Caption: Table 4: Carts of two farms. Our own carts are shown in blue.
+  Table
+    TR
+      TH: Farm
+      TH: Old
+      TH: New
+    TR
+      TH: Port
+      TD: 91
+      TD: 93
+        Span alt=blue 93
+    TR
+      TH: Bay
+      TD: 102
+        Span alt=blue 102
+      TD: 104
+Sect
+  Caption: Table 5: Sheep of two farms. The Blue River runs between them.
+  Table
+    TR
+      TH: Farm
+      TH: White
+      TH: Black
+    TR
+      TH: Port
+      TD: 111
+      TD: 113
+    TR
+      TH: Bay
+      TD: 122
+      TD: 124
+Sect
+  Caption: Table 6: Rules of the inn, with the rows of the kitchen shaded in light gray and those of the stable with a gr
+  Table
+    TR
+      TH: Rule
+      TH: Who
+      TH: When
+    TR
+      TH: Bell
+      TD: guests
+      TD: at night
+    TR
+      TH: Stove
+        Span alt=all grey: Stove
+      TD: cooks
+      TD: at noon
+    TR
+      TH: Hay
+        Span alt=all green: Hay
+      TD: grooms
+      TD: in the morning

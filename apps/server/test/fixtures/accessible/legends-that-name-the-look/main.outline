@@ -1,0 +1,57 @@
+H1: 1 Races
+Sect
+  Caption: Table 1: Points of three boats. The best is bold , the second best is underlined .
+  Table
+    TR
+      TH: Boat
+      TH: Monday
+      TH: Tuesday
+      TH: Friday
+    TR
+      TH: Swan
+      TD: 79.53
+        Span alt=bold 79.53
+      TD: 15.21
+        Span alt=underlined 15.21
+      TD: 17.34
+    TR
+      TH: Gull
+      TD: 79.26
+        Span alt=underlined 79.26
+      TD: 14.35
+      TD: 26.12
+        Span alt=bold 26.12
+    TR
+      TH: Crow
+      TD: 31.41
+      TD: 33.17
+        Span alt=bold 33.17
+      TD: 18.52
+        Span alt=underlined 18.52
+Sect
+  Caption: Table 2: Hours of three boats. The best is Bold , the second best is underline .
+  Table
+    TR
+      TH: Boat
+      TH: Monday
+      TH: Tuesday
+      TH: Friday
+    TR
+      TH: Swan
+        Span alt=all bold: Swan
+      TD: 41
+      TD: 43
+      TD: 47
+    TR
+      TH: Gull
+      TD: 52
+        Span alt=underlined 52
+      TD: 54
+      TD: 58
+    TR
+      TH: Crow
+      TD: 61
+      TD: 63
+        Span alt=underlined 63
+      TD: 69
+        Span alt=underlined 69

@@ -30,7 +30,7 @@ P: Ready ← 1, and ¬Ready stops the wheel. Then totalFlour is told, whatever i
   Formula alt=x sub m
 H1: 3 Signs
 P: f(z) z→0∼ z3, ∫︂∞ maxt g(z) dz = 2, C = bn[σn]2 k + ∫︂1 0 g(z) dz. The points PA ∼ λPA are one. The sizes Pin,
-  Formula alt=f open paren z close paren tilde sign with z goes to 0 above z cubed comma, the integral from max sub t to infinity of g open paren z close paren d z equals 2 comma, capital C equals b sub n open bracket sigma sub n close bracket sub k squared plus the integral from 0 to 1 of g open paren z close paren d z.
+  Formula alt=f open paren z close paren tilde sign with z goes to 0 above, z cubed comma, the integral from max sub t to infinity of g open paren z close paren d z equals 2 comma, capital C equals b sub n open bracket sigma sub n close bracket sub k squared plus the integral from 0 to 1 of g open paren z close paren d z.
   Formula alt=capital P superscript capital A tilde sign lambda capital P superscript capital A
   Formula alt=capital P sub in, r slash m end sub
   Formula alt=capital P sub in, circle, out end sub

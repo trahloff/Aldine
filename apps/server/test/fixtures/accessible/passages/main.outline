@@ -9,7 +9,8 @@ Note: 1 A note.
   P: A note.
 P lang=de-DE: Ein deutscher Satz steht hier.
 P: After the group these words are English again.
-P lang=fr-FR: Une phrase en langue belle.
+BlockQuote
+  P lang=fr-FR: Une phrase en langue belle.
 P: This is how to do it:
 P: \selectlanguage{ngerman}
   Code: \selectlanguage{ngerman}

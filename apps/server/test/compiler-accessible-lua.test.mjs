@@ -25,7 +25,7 @@ const read = (name, file) => fs.readFileSync(path.join(papers, name, file));
 const made = {};
 for (const engine of fs.readdirSync(papers).filter((name) => fs.existsSync(path.join(papers, name, 'main.pdf')))) {
   const written = writeRecord(read(engine, 'aldine-marks.txt'), read(engine, 'main.pdf'), { sameEngine: !['xelatex', 'xelatex-rules', 'xelatex-dots'].includes(engine) });
-  const result = tag({ pdf: read(engine, 'main.pdf'), record: Buffer.from(written.record, 'latin1'), dir: path.join(papers, engine), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null });
+  const result = tag({ pdf: read(engine, 'main.pdf'), record: Buffer.from(written.record, 'latin1'), dir: path.join(papers, engine), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null, tellsFiles: true });
   made[engine] = { ...written, ...result };
   const file = path.join(papers, engine, 'main.outline');
   if (process.env.UPDATE) fs.writeFileSync(file, result.outline);
@@ -83,8 +83,19 @@ eq(made['lualatex-boxes'].report.notes.filter((n) => n.kind === 'glyph').map((n)
   eq(await marked({ code: 1, out: line(4, 'Undefined control sequence.') }, had), path.join(outAbs, 'aldine-marks.txt'), 'those with the errors of the ordinary typeset are taken');
   await throws(() => marked({ code: 1, out: line(4, 'Undefined control sequence.') + line(9, 'Undefined control sequence.') }, had), 'not once more', 'but not with one at another place');
   await throws(() => marked({ code: 1, out: line(4, 'Undefined control sequence.') + line(4, 'Missing $ inserted.') }, had), 'not once more', 'or of another kind');
+  const generated = [{ message: 'main.aux (generated) line 8: Package natbib Error: Bibliography not compatible with author-year citations.', file: null, line: null }];
+  eq(await marked({ code: 1, out: '/data/p/.aldine-out/main.aux:8: Package natbib Error: Bibliography not compatible with author-year citations.\n' }, generated), path.join(outAbs, 'aldine-marks.txt'), 'nor does one in a file TeX made count as new');
   await throws(() => marked({ code: null, out: '' }), 'not once more', 'nor of one that was ended');
   fs.rmSync(outAbs, { recursive: true });
+}
+
+// ---- a document with errors of its own, as one whose class is not made for XeLaTeX ----
+{
+  const { withErrors } = require(path.join(access, 'index.js'));
+  const why = 'Only 60 of 100 characters of the PDF could be told apart in a second typeset with LuaLaTeX.';
+  eq(withErrors(why, []), why, 'without an error nothing is added');
+  eq(withErrors(why, [{ message: 'Undefined control sequence.', file: 'journal.cls', line: 4 }, { message: 'x' }]), `${why} The document has 2 errors, which may be the reason: fix them, then try again. First error: Undefined control sequence. (journal.cls, line 4)`, 'the refusal tells its first error');
+  eq(withErrors('The document changed.', [{ message: 'x' }]), 'The document changed.', 'but not where that is no reason');
 }
 
 // ---- another document's marks ----
@@ -124,6 +135,16 @@ for (const [word, where] of [['bridges', 'before the dots of the contents'], ['F
   eq(share([above, 'it has the ef-', `fect of ${below}`], [above, `it has the e\ufb00ect of ${below}`]), 1, 'also within a ligature');
   eq(share([above, `it has the e\ufb00ect of ${below}`], [above, 'it has the ef-', `fect of ${below}`]), 1, 'and the other way round');
   check(share([above, 'a well-known pipe', below], [above, 'a wellknown pipe', below]) < 1, 'a hyphen in it');
+}
+
+// ---- a page more than in the run ----
+{
+  const signs = (rows) => rows.flatMap((text, line) => [...text].map((c) => ({ code: c.codePointAt(0), meaning: c, line })));
+  const share = (pdf, run) => shares(pdf.flatMap(signs), run.flatMap(signs), match(pdf.map(signs), run.map(signs))).letters;
+  const head = (n) => `Version of May 2030, handed in to the Journal of Corn, ${n} of 3`;
+  const [first, second, third] = ['a mill grinds the rye', 'by the quiet river', 'until dusk falls, vexed'];
+  eq(share([[head(1), first], [head(2), second], [head(3), third]], [[head(1), first], [head(2), second, third]]), 1, 'the head of a page the run does not have is that of the page before');
+  check(share([[head(1), first], [head(2), second], ['Another head, which no other page has', third]], [[head(1), first], [head(2), second, third]]) < 1, 'but not another one');
 }
 
 // ---- a ligature the PDF has letter by letter is no loss, a letter beside it is ----

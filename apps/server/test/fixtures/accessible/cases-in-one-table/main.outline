@@ -1,0 +1,92 @@
+H1: Cases in one table
+P: Anna Miller
+P: May 2030
+Sect
+  Caption: Table 1: What the two helpers did.
+  Table
+    TR
+      TH [2x1]: Case A — Home. Set the clock of the mill to noon.
+    TR
+      TH: Text
+      TH: Video
+    TR
+      TD: 
+        Figure alt=Table 1, part 1 of 4: no description by the author yet
+      TD: 
+        Figure alt=Table 1, part 2 of 4: no description by the author yet
+    TR
+      TD: The helper opens the clock and turns the hand to the top.
+      TD: The helper looks for the clock and then waits.
+    TR
+      TH [2x1]: Case B — Yard. Check whether the gate is shut.
+    TR
+      TH: Text
+      TH: Video
+    TR
+      TD: 
+        Figure alt=Table 1, part 3 of 4: no description by the author yet
+      TD: 
+        Figure alt=Table 1, part 4 of 4: no description by the author yet
+    TR
+      TD: The helper walks to the gate and pulls at it.
+      TD: The helper says that it is shut and stays where he is.
+Sect
+  Caption: Table 2: What the two helpers did in the evening.
+  Table
+    TR
+      TH [2x1]: Case A — Home. Set the clock of the mill to noon
+    TR
+      TH: Text
+      TH: Video
+    TR
+      TD: 
+        Figure alt=Table 2, part 1 of 4: no description by the author yet
+      TD: 
+        Figure alt=Table 2, part 2 of 4: no description by the author yet
+    TR
+      TD: [Helper] opens the clock, turns the hand to the top, and says “it is noon”
+      TD: [Helper] looks for the clock, does not find it, and then waits (for an hour)
+    TR
+      TH [2x1]: Case B —. Check the gate
+    TR
+      TH: Text
+      TH: Video
+    TR
+      TD: 
+        Figure alt=Table 2, part 3 of 4: no description by the author yet
+      TD: 
+        Figure alt=Table 2, part 4 of 4: no description by the author yet
+    TR
+      TD: [Helper] walks to the gate, pulls at it, and says that “it is shut”
+      TD: [Helper] says that it is shut, though nobody has been there (since noon)
+Sect
+  Caption: Table 3: Two mills in two parts.
+  Table
+    TR
+      TH [3x1]: Panel A: Rye
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH: Upper
+      TD: 12
+      TD: 13
+    TR
+      TH: Lower
+      TD: 14
+      TD: 15
+    TR
+      TH [3x1]: Panel B: Oats
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH: Upper
+      TD: 2
+      TD: 3
+    TR
+      TH: Lower
+      TD: 4
+      TD: 5

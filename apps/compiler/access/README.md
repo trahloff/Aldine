@@ -83,7 +83,7 @@ be made. `error` is a sentence for the reader.
 | `typeset` | The document gave no whole PDF. `errors` holds why as `/compile` does (`[{type, message, file, line}]`). Errors in spite of which TeX went to the end become a note (`errors`, those of BibTeX or Biber `sources`) |
 | `changed` | The tagged PDF does not look like the original. `report.pages.different` names the pages. The PDF is not given out |
 | `limit` | Too large, nested too deeply (depth.js), or out of time or memory. When it is the size, `pages` is there, and `fit` when it is known: how many pages like these can be done. `nested` is true when it is the depth |
-| `memory` | The kernel ended it because the container ran out of memory: it is the first to go, before any typeset |
+| `memory` | The kernel ended it because the container ran out of memory: it is the first to go, before any typeset. `pages` is there when the document was typeset before that |
 | `disk` | It would take the disk space that has to stay free (`ACCESSIBLE_KEEP_FREE_MB`, 200), or a file could not be written |
 | `busy` | Another accessible PDF was being made for longer than this one could wait |
 | `stopped` | `/stop` ended it |
@@ -176,6 +176,29 @@ unknown. Pages count from 1.
   what (`trees.js`), one of single nodes and lines does not, nor a mindmap, one
   that does not hang from the top down, or one with arrows of its own. A sign alone in a
   node is told by its look ("cross"). Nothing is said of what is shown.
+- A picture put in from a PDF file without a description is told by what is
+  written in it (`written.js`; `graphics.js` reads the file, `lettering.js` its
+  lines, `charts.js` the plots), "picture with x axis: Day, numbers 0 to 15".
+  The numbers of an axis are three or more that stand evenly by their worth or
+  by its powers beside a straight edge, its name is the one line in the middle
+  of that edge. A legend is words behind samples that stand alike, at one
+  distance and in the frame of its plot; one more word or sample among them
+  that was not made out, and there is no legend. The looks of its samples are told
+  when each has one of its own. Of several plots each is told
+  by its letter, (a), (b), or without letters by its place when they stand in
+  even rows, "on the left", "at the top right"; and none at all when an axis, a plot
+  or a drawing beside them was not made out: what is told of one would be taken
+  for all. "The words" are those of a picture without plots, or beside one that
+  stands alone, 40 of them at most, and all or none; the letters of its parts
+  alone, "(a), (b)", are none. A sign is what the name of its drawing in the font
+  and the file's own word for it agree on (`readsigns.js`): "1" from a font of
+  signs is the ∞ with this code, or nothing. A name with such a sign, one that
+  begins with "=", and one beside or in which something is drawn that is as large
+  as a letter is not told at all, "x axis: name not told". Nothing is said of text
+  that is covered or cut off and of a file past the bounds in `graphics.js`. Where
+  words can be seen that are not told, this is said, "other words are not told",
+  "the legend is not told", and "there may be more words" beside a bitmap or rows
+  of outlines. It stays without a description in the report.
 - What the author typed is told besides the words (`links.js`, `plots.js`): a
   path or an edge of TikZ from one named node to another, "arrow from Rye to
   Mill, labelled two sacks", up to 16 of them, of more how many; also one from
@@ -184,10 +207,22 @@ unknown. Pages count from 1.
   and through which other nodes a straight line goes, "line from A to B through
   C", where another line begins there; an arrow typed with numbers and a word
   at its end, "arrow upwards, with h at its end"; the lines, bars and points of
-  an axis, with their values where these are typed and few. Never what is
-  computed, what a loop counts, or what is drawn between places without a name.
+  an axis, with their values where these are typed and few. Loops over a typed
+  list are written out, "{0,...,5}" and "evaluate" too, and sums of typed
+  numbers reckoned, never by chance. A command of the author that draws is
+  written out when it is defined once, and the cells of a `matrix of nodes` have
+  their names, m-1-2.
+  Of an automaton the arrow at its start and the states typed as `accepting` are
+  told, and those with a double border where the paper speaks of final states.
+  What is drawn but not told is said, with the number of the arrows where that
+  is certain, "3 other arrows are not told"; "the lines are not told" where
+  what is typed is not found or not understood. Bars of fractions and frames
+  round a label are no such lines.
+  A box around others (`fit`) is told by a label of its own or not at all, as
+  its arrows are not those of what stands in it.
   A style that is not known makes two things "joined". Drawings beside or below
-  each other in one have their labels apart, "on the left", "row 1"; a label
+  each other in one have their labels apart, "on the left", "row 1", and their
+  arrows too when the same labels are in both; a label
   that comes twice is told once, with "(2 times)".
 - `tikzpicture` and `circuitikz` take the same among their options, as
   `alt={…}` or, for PGF without LaTeX's tagging, `alt/.try={…}`.

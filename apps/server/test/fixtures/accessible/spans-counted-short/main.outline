@@ -1,0 +1,116 @@
+H1: 1 Loads
+Sect
+  Caption: Table 1: Loads of two carts.
+  Table
+    TR
+      TH: Cart
+      TH: Driver
+      TH: June
+      TH: July
+    TR
+      TH [1x6]: Long
+      TH: Ada
+      TD: 11
+      TD: 13
+    TR
+      TH: Ben
+      TD: 21
+      TD: 23
+    TR
+      TH: Cem
+      TD: 31
+      TD: 33
+    TR
+      TH: Dora
+      TD: 41
+      TD: 43
+    TR
+      TH: Emil
+      TD: 51
+      TD: 53
+    TR
+      TH: Fay
+      TD: 61
+      TD: 63
+    TR
+      TH [1x5]: Short
+      TH: Ada
+      TD: 12
+      TD: 14
+    TR
+      TH: Ben
+      TD: 22
+      TD: 24
+    TR
+      TH: Cem
+      TD: 32
+      TD: 34
+    TR
+      TH: Dora
+      TD: 42
+      TD: 44
+    TR
+      TH: Fay
+      TD: 62
+      TD: 64
+Sect
+  Caption: Table 2: Loads of three boats.
+  Table
+    TR
+      TH: Boat
+      TH: Crew
+      TH: June
+      TH: July
+    TR
+      TH [1x3]: Red
+      TH: Gus
+      TD: 71
+      TD: 73
+    TR
+      TH: Hal
+      TD: 81
+      TD: 83
+    TR
+      TH: Mean
+      TD: 76
+      TD: 78
+    TR
+      TH [1x2]: Blue
+      TH: Gus
+      TD: 72
+      TD: 74
+    TR
+      TH: Hal
+      TD: 82
+      TD: 84
+    TR
+      TD: 
+      TD: All
+      TD: 77
+      TD: 79
+Sect
+  Caption: Table 3: Loads of two mules.
+  Table
+    TR
+      TH: Mule
+      TH: Load
+      TH: June
+      TH: July
+    TR
+      TH [1x2]: Old
+      TH: Rye
+      TD: 91
+      TD: 93
+    TR
+      TH: Oats
+      TD: 101
+      TD: 103
+    TR
+      TH [1x2]: Young
+      TH: Rye
+      TD: 92
+      TD: 94
+    TR
+      TH: Oats
+      TD: 102
+      TD: 104

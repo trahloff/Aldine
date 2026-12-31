@@ -1,0 +1,16 @@
+H1: Code in other environments
+P: Anna Miller
+P: May 2030
+P: The code of the mill:
+P: open(mill)
+  Code: open(mill)
+P: close(mill)
+  Code indent=2: close(mill)
+P: The numbered one:
+P: 1 turn(wheel)
+  Code: 1 turn(wheel)
+P: 2 stop(wheel)
+  Code: 2 stop(wheel)
+P: The one in a box: sleep(1)
+  Code: sleep(1)
+P: That was all.

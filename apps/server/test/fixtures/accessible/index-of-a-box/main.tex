@@ -1,0 +1,13 @@
+% \boldsymbol in an index makes a small formula in a box, as chemformula does for its own indices.
+\documentclass{article}
+\usepackage{amsmath,chemformula}
+\title{Amounts}
+\author{A. Writer}
+\begin{document}
+\maketitle
+\section{The least energy}
+The least energy is
+\[ \min_{\textsf{A} \boldsymbol{\textsf{n}} = \textsf{f}} \sum_i n_i G_i . \]
+Without a condition it is $\min_{\boldsymbol{\textsf{n}}} G$, and $\min_{\boldsymbol{\textsf{n}},k} G$ with one more.
+A mixture holds $\ch{CO2}$, $\ch{SO4^2-}$ \ch{C12H22O11} and $\ch{^{14}C}$, in the amount $x_{\ch{CO2}}$.
+\end{document}

@@ -1,0 +1,92 @@
+H1: Hay and straw
+P: November 14, 2023
+P: Each table has names for its rows, but for the last two.
+Sect
+  Caption: Table 1: The people of the mill
+  Table
+    TR
+      TH [1x4]: Years of work with hay and straw
+      TD: up to 2 years
+      TD: 13
+    TR
+      TD: 3–4 years
+      TD: 10
+    TR
+      TD: 5–6 years
+      TD: 9
+    TR
+      TD: 7–8 years
+      TD: 6
+    TR
+      TH [1x2]: Region
+      TD: North
+      TD: 12
+    TR
+      TD: South
+      TD: 26
+Sect
+  Caption: Table 2: The groups of the ring
+  Table
+    TR
+      TH: b | a
+        Formula alt=b vertical bar a
+      TH: -3
+      TH: -1
+      TH: 1
+    TR
+      TH: 7
+      TD: 
+      TD: 
+      TD: Z
+        Formula alt=blackboard capital Z
+    TR
+      TH: 3
+      TD: 
+      TD: Z
+        Formula alt=blackboard capital Z
+      TD: 
+    TR
+      TH: -1
+      TD: Z
+        Formula alt=blackboard capital Z
+      TD: 
+      TD: 
+Sect
+  Caption: Table 3: Loaves of each year
+  Table
+    TR
+      TH: Mill
+      TH: Loaves
+      TH: 2019
+    TR
+      TH: 
+      TH: and rolls
+      TH: 2020
+    TR
+      TH: Oat
+      TD: white
+      TD: 12
+    TR
+      TD: 
+      TD: brown
+      TD: 26
+Sect
+  Caption: Table 4: Share of the grain
+  Table
+    TR
+      TH: a/b
+        Formula alt=a over b
+      TH: weight
+      TH: height
+    TR
+      TD: 2
+      TD: 20
+      TD: 3
+    TR
+      TD: 5
+      TD: 24
+      TD: 5
+    TR
+      TD: 9
+      TD: 25
+      TD: 8

@@ -11,17 +11,17 @@ Sect
       TH: Mean distance
     TR
       TH [1x2]: Wooden
-      TD: Two wheels in a row
+      TH: Two wheels in a row
       TD: 1.1659
     TR
-      TD: Ref. [1]
+      TH: Ref. [1]
       TD: 1.0898
     TR
       TH [1x2]: Stone
-      TD: Two wheels in a row
+      TH: Two wheels in a row
       TD: 0.1606
     TR
-      TD: Ref. [2]
+      TH: Ref. [2]
       TD: 1.0013
 H2: References
 L

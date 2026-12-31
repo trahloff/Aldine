@@ -7,18 +7,18 @@ Sect
       TH: New mill
       TH: Red mill
     TR
-      TH: 12
+      TD: 12
       TD: 15
       TD: 9
     TR
-      TH: It has 4 sails.
+      TD: It has 4 sails.
       TD: It has 4 sails.
       TD: It has 2 sails.
     TR
-      TH: This mill grinds rye for you.
+      TD: This mill grinds rye for you.
       TD: This mill grinds oats for you.
       TD: This mill grinds bran for you.
     TR
-      TH: 7 sacks wait here.
+      TD: 7 sacks wait here.
       TD: 0 sacks wait here.
       TD: 3 sacks wait here.

@@ -8,6 +8,7 @@ const { Fonts } = require('../fonts.js');
 const { weave } = require('./events.js');
 const { asDrawn, readTogether, ARABIC_SHAPE } = require('./order.js');
 const { follow, match } = require('./align.js');
+const { numbersOfRun, numbersOfPdf } = require('./line-numbers.js');
 const { Refused } = require('./refused.js');
 const { tagOf } = require('../languages.js');
 const { append } = require('../lists.js');
@@ -154,7 +155,7 @@ function readMarks(bytes) {
 const escape = (s) => Buffer.from(s).toString('latin1').replace(/[\0-\x1f\x7f\\]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
 const unescape = (s = '') => Buffer.from(s.replace(/\\x([0-9a-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))), 'latin1').toString();
 
-/** The characters and the drawing operators of each page: [{ objects, glyphs, paints }]; `part`: which of the page's streams. */
+/** The characters and the drawing operators of each page: [{ objects, glyphs, paints, digits }]; `part`: which of the page's streams; `digits`: line-numbers.js. */
 function readPages(pdf, fontDir) {
   const fonts = new Fonts(pdf, fontDir);
   const letter = rowsOf(['code', 'offset', 'part', 'step'], ['meaning', 'isLine', 'isCorner', 'line']);
@@ -171,6 +172,7 @@ function readPages(pdf, fontDir) {
     const state = new TextState(fontOf);
     const glyphs = [];
     const paints = [];
+    const digits = [];
     let step = 0;                             // operators that are neither text nor a move
     let path;                                 // where the path begins that is painted next
     const latest = [];                        // the last eight operators
@@ -182,15 +184,19 @@ function readPages(pdf, fontDir) {
         if (o.op === 'Tj' || o.op === 'TJ') {
           const size = state.font?.twoBytes ? 2 : 1;
           const line = Math.round(state.matrix()[5]);
+          const before = glyphs.length;
+          let width = 0;
           for (const s of o.op === 'TJ' ? o.args[0] : o.args) {
             if (!(s instanceof Str)) continue;
             for (let i = 0; i + size <= s.length; i += size) {
               const code = size === 2 ? s.at(i) * 256 + s.at(i + 1) : s.at(i);
               const meaning = state.font?.meaning.get(code);
+              if (width >= 0) width = DIGIT.test(meaning) ? width + state.font.width(code) : -1;
               // luaotfload writes U+FFFD for a glyph that only means something with others
               glyphs.push(letter(code, s.places[i], part, step, meaning === '\ufffd' ? undefined : meaning, XY_LINES.exec(state.font?.dict?.get('BaseFont')?.name || '')?.[1].toLowerCase(), isCorner(state.font, code), line));
             }
           }
+          if (width > 0) addDigits(digits, state, before, glyphs, width);
         } else {
           if (!MOVES.test(o.op)) step++;
           if (latest.push(o.op) > 8) latest.shift();
@@ -200,7 +206,7 @@ function readPages(pdf, fontDir) {
         }
       }
     });
-    return { objects: refs.map((ref) => ref.num), glyphs, paints, steps: step };
+    return { objects: refs.map((ref) => ref.num), glyphs, paints, digits, steps: step };
   });
 }
 
@@ -228,8 +234,33 @@ function dropStrays(to, run) {
   }
 }
 
+const DIGIT = /^\d$/;
+
+/** Adds the characters from `first` on, a number of `width` em, to `digits`, or to the number it goes on with. */
+function addDigits(digits, state, first, glyphs, width) {
+  const [a, , , d, x1, y] = state.matrix();
+  const x2 = x1 + width * state.size * a;
+  const size = Math.round(state.size * Math.abs(d) * 10);
+  const text = glyphs.slice(first).map((g) => g.meaning).join('');
+  const last = digits.at(-1);
+  if (last && last.from + last.count === first && last.y === y && Math.abs(last.x2 - x1) < 0.5) Object.assign(last, { count: last.count + text.length, value: Number(last.value + text), x2 });
+  else digits.push({ from: first, count: text.length, value: Number(text), x1, x2, y, size, font: state.font.dict.get('BaseFont')?.name });
+}
+
 /** The blanks hyperref sets at the corners of a picture in a link, for XeTeX's driver to see it: of Dingbats, which has no other use for this character, and of no size. */
 const isCorner = (font, code) => code === 32 && /Dingbats$/.test(font?.dict?.get('BaseFont')?.name || '');
+
+/** At the end of a page the hyphen of a divided word may have taken the one of "subject-specific" behind it, which stands between its own letters. */
+function takeOwnHyphens(to, pdf, run) {
+  const back = new Map();
+  to.forEach((j, i) => { if (j >= 0 && HYPHEN.test(run[j].meaning)) back.set(j, i); });
+  for (let i = 1; i + 1 < to.length; i++) {
+    const j = to[i - 1] + 1;
+    if (to[i] >= 0 || to[i - 1] < 0 || to[i + 1] !== j + 1 || !HYPHEN.test(pdf[i].meaning) || !HYPHEN.test(run[j].meaning)) continue;
+    if (back.has(j)) to[back.get(j)] = -1;
+    to[i] = j;
+  }
+}
 
 /** Digits within a line of text that were taken for the number of a page: the run lacks them. */
 function dropFeet(to, pdf, run, events) {
@@ -259,14 +290,19 @@ const isDot = (pdf, i) => pdf[i].meaning === '.' && [-1, 1].some((d) => [1, 2, 3
  * of the letters alone. XeTeX sets more or fewer dots before a page number, and
  * draws the lines of Xy-pic with characters: these are no letters, and are left
  * out also where they were found, so that a page full of dots hides no letter
- * that is lost. isLost(i): whether the run lacks this character.
+ * that is lost. isLost(i): whether the run lacks this character. `beside`:
+ * the numbers of lines, a Map from their characters.
  */
-function shares(pdf, run, to) {
+function shares(pdf, run, to, beside = new Map()) {
   const ligatures = findLigatures(pdf, run, to);
   // a stroke of a long arrow, of which the one engine repeats more than the other, and a hyphen where only one of them divides a word
   const isStroke = (i) => {
     if (to[i] >= 0 || !/^[-\u2212=\u2010]$/.test(pdf[i].meaning)) return false;
-    if (HYPHEN.test(pdf[i].meaning) && pdf[i + 1]?.line !== pdf[i].line) return true;
+    if (HYPHEN.test(pdf[i].meaning)) {
+      let next = i + 1;
+      while (beside.has(next)) next++;
+      if (pdf[next]?.line !== pdf[i].line) return true;
+    }
     return [-1, 1].some((d) => {
       let n = i + d, reach = STROKE_REACH;
       while (to[n] < 0 && pdf[n].meaning === pdf[i].meaning && reach-- > 0) n += d;
@@ -277,7 +313,7 @@ function shares(pdf, run, to) {
   // LaTeX's own tagging puts a character for each space between words
   const isSpace = (i) => to[i] < 0 && /^[ \u00a0]$/.test(pdf[i].meaning || '');
   const isDrawn = (i) => pdf[i].isLine || pdf[i].isCorner || isSpace(i) || isDot(pdf, i) || isStroke(i);
-  const isFound = (i) => to[i] >= 0 || ligatures.has(i);
+  const isFound = (i) => to[i] >= 0 || ligatures.has(i) || beside.has(i);
   const share = (list) => (list.length ? list.filter(isFound).length / list.length : 1);
   const all = [...pdf.keys()];
   const isLost = (i) => !isFound(i) && !isDrawn(i);
@@ -332,6 +368,22 @@ function findLigatures(pdf, run, to) {
   return out;
 }
 
+/** The place in all of the first character of each page, and how many there are. */
+const startsOf = (pages) => pages.reduce((all, page) => { all.push(all.at(-1) + page.length); return all; }, [0]);
+
+/** What match() tells, but the numbers of lines are not compared: `beside` in the PDF, `numbers` in the run. */
+function matchWithout(pdf, run, beside, numbers, events) {
+  const drop = (to, inPdf, inRun) => { dropStrays(to, inRun); dropFeet(to, inPdf, inRun, events); takeOwnHyphens(to, inPdf, inRun); return to; };
+  if (!beside.size) return drop(match(pdf, run), pdf.flat(), run.flat());
+  const isNumber = new Set(numbers.flatMap(({ from, count }) => Array.from({ length: count }, (_, d) => from + d)));
+  const without = (pages, set) => { const at = startsOf(pages); return pages.map((page, p) => page.filter((_, i) => !set.has(at[p] + i))); };
+  const [inPdf, inRun] = [without(pdf, beside), without(run, isNumber)];
+  const kept = [...Array(startsOf(run).at(-1)).keys()].filter((j) => !isNumber.has(j));
+  const to = drop(match(inPdf, inRun), inPdf.flat(), inRun.flat());
+  let i = 0;
+  return Int32Array.from({ length: to.length + beside.size }, (_, k) => { if (beside.has(k)) return -1; const j = to[i++]; return j < 0 ? -1 : kept[j]; });
+}
+
 /**
  * marks, pdf: the bytes of aldine-marks.txt and of the finished PDF.
  * sameEngine: the PDF comes from the engine that made the marks. anyShare:
@@ -361,13 +413,14 @@ function writeRecord(marks, pdfBytes, { sameEngine = false, fontDir, anyShare = 
   const [pdfGlyphs, runGlyphs] = [inPdf.flat(), inRun.flat()];
   let to = follow(inPdf, inRun);
   const exact = to !== null;
-  if (!to) to = match(inPdf, inRun);
-  const total = to.length;
+  let beside = new Map();
   if (!exact) {
-    dropStrays(to, runGlyphs);
-    dropFeet(to, pdfGlyphs, runGlyphs, run.events);
+    const numbers = numbersOfRun(run.events, inRun);
+    beside = numbersOfPdf(pages.map((p) => p.digits), startsOf(inPdf), numbers);
+    to = matchWithout(inPdf, inRun, beside, beside.size ? numbers : [], run.events);
   }
-  const { placed, letters, lost, isLost } = shares(pdfGlyphs, runGlyphs, to);
+  const total = to.length;
+  const { placed, letters, lost, isLost } = shares(pdfGlyphs, runGlyphs, to, beside);
   if (!anyShare && !areTheSame(letters, lost)) {
     throw new Refused(`Only ${Math.floor(letters * 100)} of 100 characters of the PDF could be told apart in a second typeset with LuaLaTeX.`);
   }
@@ -388,8 +441,7 @@ function writeRecord(marks, pdfBytes, { sameEngine = false, fontDir, anyShare = 
   const lastOf = [];
   run.pages.forEach((page, p) => { lastOf[p] = (lastOf[p - 1] ?? 0) + inRun[p].length; });
 
-  const starts = [0];
-  for (const page of inPdf) starts.push(starts.at(-1) + page.length);
+  const starts = startsOf(inPdf);
   const taken = new Uint8Array(glyphs.length + 2);
   for (const j of to) if (j >= 0) taken[j] = 1;
   /** Which character of the PDF one of the run is, or -1. */
@@ -429,6 +481,11 @@ function writeRecord(marks, pdfBytes, { sameEngine = false, fontDir, anyShare = 
       while (paint < page.paints.length && page.paints[paint].after <= k) waiting.push(page.paints[paint++]);
       // the run does not have these corners, and what is drawn between them stands before the next character
       if (g?.isCorner && j < 0) { corners.push({ to: g, line: `G ${g.offset} -1 0 0 0 0 ${g.code} 0` }); continue; }
+      if (beside.has(i)) {
+        const c = glyphs[beside.get(i)];
+        corners.push({ to: g, line: `G ${g.offset} ${piece[c.moment]} ${typed(c, run.events[c.moment])} 0 ${c.font} ${c.char} 0` });
+        continue;
+      }
       const [drawn, unread] = [waiting, corners];
       [waiting, corners] = [[], []];
       // the run's pieces between this character and the one before it
@@ -569,7 +626,7 @@ function writeRecord(marks, pdfBytes, { sameEngine = false, fontDir, anyShare = 
     }
     if (e - a > 6 || to[e] - to[a] > 6) return -1;
     const say = (list) => list.map((x) => x.meaning ?? '?').join('').normalize('NFKC');
-    const pdf = say(pdfGlyphs.slice(a + 1, e));
+    const pdf = say(pdfGlyphs.slice(a + 1, e).filter((_, n) => !beside.has(a + 1 + n)));
     const other = say(glyphs.slice(to[a] + 1, to[e]));
     const plain = (t) => t.replace(/[-\u00ad\u2010]/g, '');
     if (pdf !== other && plain(pdf) !== plain(other)) return -1;

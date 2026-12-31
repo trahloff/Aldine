@@ -1,0 +1,129 @@
+H1: Names in two columns
+P: Anna Miller
+P: May 2030
+Sect
+  Caption: Table 1: The voices of the mill.
+  Table
+    TR
+      TD: Zeta 3
+      TD: Aladdin
+    TR
+      TD: Anna
+      TD: Bert
+    TR
+      TD: Audrey
+      TD: Blanche
+    TR
+      TD: Carl
+      TD: Clara
+    TR
+      TD: Dora
+      TD: Emil
+    TR
+      TD: Fritz
+      TD: Greta
+    TR
+      TD: Hans
+      TD: Ida
+Sect
+  Caption: Table 2: Who grinds what.
+  Table
+    TR
+      TH: Miller
+      TH: Corn
+    TR
+      TH: Anna
+      TD: Rye
+    TR
+      TH: Bert
+      TD: Oats
+    TR
+      TH: Carl
+      TD: Bran
+Sect
+  Caption: Table 3: All voices.
+  Table
+    TR
+      TD: Zeta 3
+      TD: Aladdin
+    TR
+      TD: Anna Lind
+      TD: Bert Oar
+    TR
+      TD: Audrey Hill
+      TD: Blanche van Reed
+    TR
+      TD: Carl
+      TD: Clara Moor
+    TR
+      TD: Dora Marsh
+      TD: Emil Stone
+    TR
+      TD: Fritz (old)
+      TD: Greta
+    TR
+      TD: Hans Field
+      TD: Ida Wood
+    TR
+      TD: Karl Mill
+      TD: Lena Lake
+    TR
+      TD: Mary Ann Wheel
+      TD: Nora
+    TR
+      TD: Otto Rye
+      TD: 
+Sect
+  Caption: Table 4: What we asked.
+  Table
+    TR
+      TH: Question
+      TH: Points
+    TR
+      TH: How old is the mill of the village?
+      TD: 12
+    TR
+      TH: Who has built the wheel by the river?
+      TD: 7
+    TR
+      TH: What is ground there in the winter?
+      TD: 9
+    TR
+      TH: Why is the old gate always shut?
+      TD: 3
+Sect
+  Caption: Table 5: All helpers.
+  Table
+    TR
+      TD: 4D Wheel
+      TD: Alba
+    TR
+      TD: Bran
+      TD: npm
+    TR
+      TD: Corn-learn
+      TD: Dusty
+    TR
+      TD: iMill
+      TD: Emil
+    TR
+      TD: Flour
+      TD: Gate 7
+    TR
+      TD: Hay
+      TD: Iris
+Sect
+  Caption: Table 6: All sizes.
+  Table
+    TR
+      TH: 3D
+      TD: 4 mm
+    TR
+      TH: 2D
+      TD: 5 mm
+    TR
+      TH: 1D
+      TD: 6 mm
+    TR
+      TH: 2D
+      TD: 7 mm

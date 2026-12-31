@@ -6,7 +6,7 @@
  */
 const { placeOf } = require('./record.js');
 const { withoutComment, letters } = require('./source.js');
-const { hasOthersLetters, hasWordsOf, hasYear, languageOfFew, otherLanguage, tagOf } = require('./languages.js');
+const { hasOthersLetters, hasWordsOf, hasYear, languageOfFew, otherLanguage, tagOf, titleOf } = require('./languages.js');
 const { isText, element, leaf, isInline, piecesOf, textOf, wordsOf, each } = require('./elements.js');
 
 const CALL = /\\foreignlanguage\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}\s*\{|\\text([a-z]+)\s*(?:\[[^\]]*\])?\s*\{|\\selectlanguage\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}|\\begin\s*\{(otherlanguage|[a-z]+)(\*?)\}(?:\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\})?/g;
@@ -230,7 +230,7 @@ function markLanguages(doc, passages) {
   };
   doc.forEach(visit);
   // an abstract in another language, of which the source says nothing
-  const paragraphs = (x) => (/^(P|H\d)$/.test(x.role) ? [x] : /^(L|LI|LBody)$/.test(x.role) ? x.kids.filter((k) => k.role).flatMap(paragraphs) : []);
+  const paragraphs = (x) => (/^(P|H\d)$/.test(x.role) ? [x] : /^(L|LI|LBody|BlockQuote)$/.test(x.role) ? x.kids.filter((k) => k.role).flatMap(paragraphs) : []);
   const mark = (x, i, of) => {
     if (x.language || x.kids.some((k) => k.language && !k.alt)) return;
     // the key words below it have no small words to tell their language
@@ -246,6 +246,7 @@ function markLanguages(doc, passages) {
   doc.forEach((x, i) => paragraphs(x).forEach((p) => mark(p, i, x.role === 'L' ? 'list' : /^H/.test(x.role) ? 'heading' : '')));
   each(doc, (x) => { if (x.role === 'Note') x.kids.filter((k) => k.role === 'P').forEach((p) => mark(p, undefined, hasYear(textOf(p)) ? 'list' : '')); });
   markShort(doc, passages.document);
+  if (primary(passages.document) !== 'en') markShown(doc, passages.document);
   // formulas, keys of colours and pictures without the author's words are described in English
   const describe = (x, language) => {
     if (x.alt && (x.role === 'Formula' || x.key || x.isUndescribed || x.isBox) && primary(language) !== 'en') x.language = 'en-US';
@@ -277,6 +278,7 @@ function markShort(doc, document) {
     // the key words of amsart
     else if (x.role === 'Note') for (const k of x.kids) { if (k.role === 'P') collect(k, 'note'); }
     else if (/^(L|LI|LBody)$/.test(x.role)) for (const k of x.kids) { if (k.role) collect(k, 'list'); }
+    else if (x.role === 'BlockQuote') for (const k of x.kids) { if (k.role) collect(k, of); }
     // a table or a picture with its caption
     else if (/^(Sect|Table)$/.test(x.role)) {
       blocks.push({ x, of: 'float', words: wordsAt(x) });
@@ -329,6 +331,53 @@ function markShort(doc, document) {
     if (isOf(behind) && ((!!before && primary(before) === primary(behind)) || hasWordsOf(own, behind, document))) tell(b, behind);
     else if (b.of === 'float' && isOf(before) && !hasWordsOf(b.words, document, before) && hasWordsOf(b.words, before, document)) tell(b, before);
   });
+}
+
+/** An address in English, which begins with what the place is, and the words amsart sets before one: also that of an author who writes in another language. */
+const ADDRESS = /^[\d\s*∗†‡§,]{0,6}(?:(?:Department|Dept\.?|Faculty|School|Institute|Division|Laborator(?:y|ies)|Cent(?:er|re)|College|University) (?:of|for)|(?:\p{Lu}[\p{L}-]+ ){1,3}University)(?!\p{L})|^(?:E-?mail|Current) address(?:es)?:/u;
+/** "Tabla 2:", "Fig. 3." and "2." before what a caption or a line of the contents says. */
+const LABEL = /^(?:\p{L}+\.?\s*)?[\dIVX]+(?:\.\d+)*\s*[:.–-]?\s+/u;
+
+/**
+ * Marks what is English in a paper of another language and stands by itself: a
+ * heading, a caption, a line of the contents and an address. Of a title in two
+ * languages the half that is.
+ */
+function markShown(doc, document) {
+  const isOpen = (x) => !x.language && !x.kids.some((k) => k.language && !k.alt);
+  const isEnglish = (words) => !!titleOf(words.replace(LABEL, ''), document, true);
+  const wordsIn = (kids) => wordsAt({ kids });
+  const halve = (x) => {
+    for (const [n, k] of x.kids.entries()) for (let i = 0; i < (k.pieces?.length || 0); i++) {
+      if (!(n || i) || !k.pieces[i].newline) continue;
+      const [one, other] = [[...x.kids.slice(0, n), leaf(k.pieces.slice(0, i))], [leaf(k.pieces.slice(i)), ...x.kids.slice(n + 1)]];
+      const [before, behind] = [one, other].map(wordsIn);
+      if (!/^["“(]?\p{Lu}/u.test(behind) || before.split(' ').length < 3 || !isEnglish(behind) || isEnglish(before)) continue;
+      x.kids = [...one.filter((y) => !y.pieces || y.pieces.length), element('Span', other, { language: 'en-US' })];
+      return;
+    }
+  };
+  // "Tabla 2:" is the paper's own, whatever follows it
+  const markCaption = (x) => {
+    const [first] = x.kids;
+    let said = '';
+    for (const [i, p] of (first?.pieces || []).entries()) {
+      if (said && (p.space || p.newline) && LABEL.exec(`${said.trim()} `)?.[0].trim() === said.trim()) {
+        x.kids = [leaf(first.pieces.slice(0, i)), element('Span', [leaf(first.pieces.slice(i)), ...x.kids.slice(1)], { language: 'en-US' })];
+        return;
+      }
+      said += (p.newline || p.space ? ' ' : '') + (p.text || '');
+    }
+    x.language = 'en-US';
+  };
+  const visit = (x, isInContents) => {
+    if (x.language) return;
+    if (/^(?:H\d|Caption)$/.test(x.role) || (x.role === 'P' && isInContents)) {
+      if (isOpen(x) && isEnglish(wordsAt(x))) { if (x.role === 'Caption') markCaption(x); else x.language = 'en-US'; } else if (isOpen(x) && !isInContents) halve(x);
+    } else if (x.role === 'P' && isOpen(x) && ADDRESS.test(wordsAt(x)) && wordsAt(x).split(' ').length < 45) x.language = 'en-US';
+    for (const k of x.kids || []) if (k.role && !k.alt) visit(k, isInContents || x.role === 'TOCI');
+  };
+  for (const x of doc) visit(x, false);
 }
 
 /** title={…}*{language={english}}, as package amsrefs has it. */

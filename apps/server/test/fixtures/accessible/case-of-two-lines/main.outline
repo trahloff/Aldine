@@ -1,0 +1,4 @@
+H1: A case over two lines
+P: A. Miller
+P: The time of the event is T0 if a > 0 min {t ∈ (0, T0) : u(t) = E, and t is no minimum of u} otherwise, if it e
+  Formula alt=capital T equals 3 cases; case 1: capital T sub 0, if a is greater than 0; case 2: min open brace t in open paren 0 comma capital T sub 0 close paren such that u open paren t close paren equals capital E comma and, t is no minimum of u close brace, otherwise if it exists; case 3: capital T sub 1, otherwise; end cases

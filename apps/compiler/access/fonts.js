@@ -64,7 +64,7 @@ function writeToUnicode(map, size = 1) {
 }
 
 /** Glyph names TeX Live's list does not have. */
-const MORE_GLYPHS = { vec: '\u20d7', hatwide: '^', tildewide: '~', openbullet: '∘', Box: '□', sqsupset: '⊐', Colonequal: '⩴', latticetop: '⊤', reflexsubset: '⊆', reflexsuperset: '⊇' };
+const MORE_GLYPHS = { minus: '−', vec: '\u20d7', hatwide: '^', tildewide: '~', openbullet: '∘', Box: '□', sqsupset: '⊐', Colonequal: '⩴', latticetop: '⊤', reflexsubset: '⊆', reflexsuperset: '⊇' };
 
 /** Pieces of large brackets, which TeX Live's list has in the private area as Adobe once did: from U+F8E5 on. */
 const PIECES = '√⏐⎯®©™⎛⎜⎝⎡⎢⎣⎧⎨⎩⎪⎮⎞⎟⎠⎤⎥⎦⎫⎬⎭';
@@ -227,6 +227,9 @@ function readType1(bytes) {
   };
 }
 
+/** The widths of the letters of Helvetica from the blank to the tilde. */
+const HELVETICA = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+
 /** The fonts PDF readers used to bring along, and the free ones of the same widths: regular, bold, italic, both. */
 const FREE = [
   [/^(helvetica|arial)[-_ ]?(narrow|condensed)/i, 'NimbusSansNarrow', ['Regular', 'Bold', 'Oblique', 'BoldOblique']],
@@ -315,6 +318,20 @@ class Fonts {
     return (code) => (get(widths[code - first]) || 0) * scale;
   }
 
+  /**
+   * How wide the letters of a font are that is not in the file and does not say
+   * it, in em, as the free one that will stand in for it has them: a function
+   * of the code, undefined where that is not known; null for other fonts.
+   */
+  widthsOutside(font) {
+    if (font.has('Widths') || !this.missing(font)) return null;
+    const choice = standInFor(baseName(font));
+    const free = choice && !choice.signs && this.file(choice.file);
+    const names = free && this.glyphNames(font);
+    const isPlain = /^(?:Helvetica|Arial)(?:-Oblique|-Italic|,Italic|MT)?$/.test(baseName(font));
+    return (code) => (free ? free.widths.get(names[code]) : isPlain ? HELVETICA[code - 32] : undefined) / 1000 || undefined;
+  }
+
   wideWidths(font) {
     const get = (v) => this.pdf.get(v);
     const descendant = get(get(font.get('DescendantFonts'))?.[0]);
@@ -340,14 +357,16 @@ class Fonts {
     const encoding = get(font.get('Encoding'));
     const base = encoding instanceof Name ? encoding : encoding?.get('BaseEncoding');
     const descriptor = get(font.get('FontDescriptor'));
-    const program = get(descriptor?.get('FontFile'));
+    // Symbol, that a picture only names: b is a β from the start, not only once the free one stands in for it
+    const choice = !base && this.missing(font) ? standInFor(baseName(font)) : null;
+    const program = get(choice?.signs ? this.file(choice.file)?.ref : descriptor?.get('FontFile'));
     let out = [];
     if (!base && program instanceof Stream) {
       const text = this.pdf.data(program).latin1Slice(0, get(program.dict.get('Length1')) || 0);
       for (const [, code, glyph] of text.matchAll(/\bdup\s+(\d+)\s*\/(\S+)\s+put\b/g)) out[code] = glyph;
     }
     // a font of signs has an order of its own, which a code alone does not tell
-    const signs = (get(descriptor?.get('Flags')) || 0) & 4;
+    const signs = choice?.signs || (get(descriptor?.get('Flags')) || 0) & 4;
     if (!out.length && font.get('Subtype')?.name !== 'Type3' && (base || !signs)) {
       out = Array(32).concat(ASCII_NAMES);
       if (!base) { out[39] = 'quoteright'; out[96] = 'quoteleft'; }
@@ -405,6 +424,28 @@ class Fonts {
       info.derived.set(code, pieceOf(text) || text || undefined);
     }
     return info.derived.get(code);
+  }
+
+  /** What the name of the drawing of a code in the font means, whatever the file says of the code: '' where nobody knows it, null where it has none. */
+  glyphMeaning(info, code) {
+    if (info.twoBytes || info.dict.get('Subtype')?.name === 'Type3') return null;
+    info.drawn ??= this.namesInProgram(info.dict);
+    // g12 is a number and no name
+    return /^[A-Za-z]{2}/.test(info.drawn[code] || '') || /^[A-Za-z]$/.test(info.drawn[code] || '') ? this.meaningOfGlyph(info.drawn[code]) : null;
+  }
+
+  /** Whether the codes of a font are those of its own file, and none that the program chose which put it in. */
+  hasOwnOrder(info) { return !info.twoBytes && !this.pdf.get(info.dict.get('Encoding')) && !!this.pdf.get(info.dict.get('FontDescriptor'))?.has('FontFile'); }
+
+  /** The names in the font's own file, or in the list of differences of its encoding: no guess from the keyboard. */
+  namesInProgram(font) {
+    const encoding = this.pdf.get(font.get('Encoding'));
+    const names = this.glyphNames(font);
+    const own = new Set();
+    if (encoding instanceof Map) { let code = 0; for (const x of this.pdf.get(encoding.get('Differences')) || []) { if (typeof x === 'number') code = x; else own.add(code++); } }
+    const program = this.pdf.get(this.pdf.get(font.get('FontDescriptor'))?.get('FontFile'));
+    const isBuiltIn = program instanceof Stream && !(encoding instanceof Name) && !encoding?.get?.('BaseEncoding');
+    return names.map((n, code) => (own.has(code) || isBuiltIn ? n : undefined));
   }
 
   /** The character the base encoding of a font has at a code; '' for none. */

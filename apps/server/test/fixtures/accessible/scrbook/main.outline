@@ -37,7 +37,8 @@ P: Der Bach ist kurz und führt nur im Frühjahr genug Wasser für zwei Räder.
 Note: Zwei Räder!
   P: Zwei Räder!
 H4: 1.1. Ein ziemlich langer Titel über die Räder und die Steine der Mühlen im Tal
-P: Wasser ist das Blut der Mühle, sagte der Müller, und Steine sind ihr Herz.
+BlockQuote
+  P: Wasser ist das Blut der Mühle, sagte der Müller, und Steine sind ihr Herz.
 L
   LI
     Lbl: Rad

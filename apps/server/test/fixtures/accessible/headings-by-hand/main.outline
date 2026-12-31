@@ -14,5 +14,6 @@ P: This one is a real section with some words that go on for more than a line, s
 P: Remark. This is a run-in head, and the text goes on in the same paragraph as usual for more than one line, as 
 P: All hay must be dry before it is stored.
 P: Whoever stores it wet will lose it, and the barn with it, as everybody in the village knows since the summer o
-P: Wanted: a new barn
-P: It has to be dry, and it has to stand on the hill, where the water of the river does not reach it in the sprin
+BlockQuote
+  P: Wanted: a new barn
+  P: It has to be dry, and it has to stand on the hill, where the water of the river does not reach it in the sprin

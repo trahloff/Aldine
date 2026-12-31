@@ -35,7 +35,8 @@ L
 P: Theorem 1 (Miller). Every stone wears out.
 P: Proof. Turn it.
   Span lang=en-US alt=end of proof
-P: Said by a miller.
+BlockQuote
+  P: Said by a miller.
 Sect
   P: turn(stone)
     Code: turn(stone)

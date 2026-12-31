@@ -1,0 +1,37 @@
+H1: Items of tasks
+P: Anna Miller
+P: May 2030
+H2: 1 Questions
+P: What does the mill grind?
+L
+  LI
+    Lbl: a)
+    LBody
+      P: Rye and oats
+  LI
+    Lbl: b)
+    LBody
+      P: x2 + 1 sacks of bran
+        Formula alt=x squared plus 1
+  LI
+    Lbl: c)
+    LBody
+      P: The corn of last year, which the baker has brought with a cart from the other side of the river
+  LI
+    Lbl: d)
+    LBody
+      P: Nothing
+P: Say it soon.
+L
+  LI
+    Lbl: 1.
+    LBody
+      P: one
+  LI
+    Lbl: 2.
+    LBody
+      P: two
+  LI
+    Lbl: 3.
+    LBody
+      P: three

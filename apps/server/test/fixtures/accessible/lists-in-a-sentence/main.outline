@@ -1,0 +1,39 @@
+H1: Lists in a sentence
+P: Anna Miller
+P: May 2030
+H2: Contents
+TOC
+  TOCI
+    P: 1 The mill 1
+      Link: The mill
+  TOCI
+    P: 2 The end 1
+      Link: The end
+H2: 1 The mill
+P: We grind
+L
+  LI
+    Lbl: (a)
+    LBody
+      P: rye, and
+  LI
+    Lbl: (b)
+    LBody
+      P: oats.
+P: We bake
+L
+  LI
+    Lbl: (a)
+    LBody
+      P: bread, and
+  LI
+    Lbl: (b)
+    LBody
+      P: cake,
+P: all from it.
+H2: 2 The end
+P: That was all of the rye. ... Then came the oats, 3. ... and 4-6. ... of them.
+P: run (fun k => .....)
+  Code: run (fun k => .....)
+P: ok n := ......
+  Code: ok n := ......

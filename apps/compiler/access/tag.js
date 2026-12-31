@@ -30,8 +30,9 @@ const { tellInTongues, pageWords } = require('./tongue.js');
 const { areNear, languageByLetters, languageOf, languageName, tagOf, languageByWords, isEnglish, outweighs } = require('./languages.js');
 const { Passages, markLanguages, markTitles } = require('./passages.js');
 const { wordsOfForm } = require('./included.js');
+const { wordsOfGraphic } = require('./written.js');
 const { mathChar } = require('./mathchars.js');
-const { isText, isImage, piecesOf, firstText, wordsOf, textOf, each, isInline } = require('./elements.js');
+const { isText, isImage, piecesOf, firstText, wordsOf, textOf, reading, each, isInline } = require('./elements.js');
 
 /** What ∇ is in a paper on geometry, in the languages told. */
 const CONNECTION = ['covariant deriv', 'dérivée covariante', 'kovariante ableitung', 'derivada covariante', 'derivata covariante', 'affine connection', 'the connection', 'connexion', 'zusammenhang auf', 'conexión', 'conexão', 'connessione'];
@@ -118,9 +119,16 @@ function outline(doc, depth = 0) {
 }
 
 /**
+ * Whether what is written in a picture that is a file of its own is told: its
+ * axes, legends and other words. Off: too often it cannot be known what of it
+ * is missing. What is drawn in the paper itself is told in any case.
+ */
+const TELLS_FILES = false;
+
+/**
  * `pdf`, `record`: the files' bytes; `dir`: the project; `rootFile`: its main
  * file; `runIn`: the folder in it that TeX ran in, when that is not the main file's; `fonts`: the folder of the free fonts; `glyphs`: TeX Live's
- * glyphtounicode.tex. Returns { pdf, report, outline, standIns, web }: the report is
+ * glyphtounicode.tex; `tellsFiles`: for tests, in place of TELLS_FILES. Returns { pdf, report, outline, standIns, web }: the report is
  * README.md's without what the comparison adds, `standIns` where on each page
  * stand-in fonts are ({ box, crop }), for the comparison; `web` is what web.js
  * makes the page from.
@@ -142,6 +150,8 @@ function tag(given) {
   findRunningHeads(placed.streams, tree.at);
   readInked(placed.streams);
   const builder = new Builder({ record, tree, placed, source, notes, wordsOfForm: (form) => wordsOfForm(pdf, fonts, form, 6000) });
+  const budget = { bytes: 0 };
+  if (given.tellsFiles ?? TELLS_FILES) builder.wordsOfGraphic = (p) => wordsOfGraphic(pdf, fonts, p, (tree) => builder.sayMark(tree), budget);
   const { doc, title, figures, links } = finish(builder, placed, pdf);
   const saidByFile = pdf.get(pdf.root().get('Lang'));
   const language = languageOf(builder.language || (source.uses('polski') ? 'polish' : source.uses('vietnam') ? 'vietnamese' : ''), saidByFile instanceof Str ? textOfString(saidByFile) : '');
@@ -175,7 +185,7 @@ function tag(given) {
   const doubts = [];
   try {
     const aux = path.join(dir, path.dirname(rootFile), '.aldine-out', `${path.basename(rootFile).replace(/\.tex$/i, '')}.aux`);
-    const found = audit({ doc, title, links, placed, record, at: tree.at, dir, aux, lines: (file) => source.lines(file), wordsOfForm: builder.wordsOfForm });
+    const found = reading(() => audit({ doc, title, links, placed, record, at: tree.at, dir, aux, lines: (file) => source.lines(file), wordsOfForm: builder.wordsOfForm }));
     for (const note of found) (ON_TRIAL.has(note.check) ? doubts : notes).push(note);
   } catch {
     notes.push({ kind: 'unsure', text: 'This PDF could not be compared with its pages a second time. Look through it before you give it to others' });
@@ -228,7 +238,7 @@ function tag(given) {
   if (backward.length > MAX_BACKWARD) throw new Refused('The document sets text from right to left, which would be read backwards. Typeset it with LuaLaTeX or XeLaTeX for an accessible PDF.', 'direction');
   const backwards = backward.find((p) => !p.isTurned);
   if (backwards) notes.push({ kind: 'order', text: 'Text set from right to left is read backwards here. LuaLaTeX and XeLaTeX tell its order', event: backwards, page: placed.pages.indexOf(backwards.stream.page) + 1 });
-  for (const { text, piece } of outOfOrder(doc, title.element)) {
+  for (const { text, piece } of reading(() => outOfOrder(doc, title.element))) {
     notes.push({ kind: 'order', text: `"${shortened(text)}" is read in another place than the page has it`, event: piece, page: placed.pages.indexOf(piece.stream.page) + 1 });
   }
   // glyph 0 of a font is what it shows for a character it does not have

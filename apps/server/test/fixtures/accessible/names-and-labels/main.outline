@@ -1,0 +1,62 @@
+H1: 1 Rules of the house
+L
+  LI
+    Lbl: Doors
+    LBody
+      P: are closed at night.
+  LI
+    Lbl: The windows of the upper rooms in winter
+    LBody
+      P: stay shut until the snow is gone.
+  LI
+    Lbl: Guests who come late and have no key of their own yet
+    LBody
+      P: ring the bell and wait for the porter, who comes down with a lamp.
+  LI
+    Lbl: Dogs that sleep in the hall when it rains.
+    LBody
+      P: They get a blanket each.
+  LI
+    Lbl: Every guest who wants to have breakfast before the sun is up, or who wants to leave before the porter is awake
+    LBody
+      P: writes a note.
+Sect
+  Caption: Table 1: Hours of sun in four valleys.
+  Table
+    TR
+      TH: Valley
+      TH: Side
+      TH: June
+      TH: July
+    TR
+      TH [1x2]: Long
+      TH: North
+      TD: 201
+      TD: 203
+    TR
+      TH: South
+      TD: 211
+      TD: 213
+    TR
+      TH: Round
+      TH: West
+      TD: 221
+      TD: 223
+    TR
+      TH [1x3]: Deep
+      TH: North
+      TD: 231
+      TD: 233
+    TR
+      TH: South
+      TD: 241
+      TD: 243
+    TR
+      TH: East
+      TD: 251
+      TD: 253
+    TR
+      TH: Flat
+      TH: South
+      TD: 261
+      TD: 263

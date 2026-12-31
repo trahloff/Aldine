@@ -1,0 +1,42 @@
+\documentclass{article}
+\usepackage[table]{xcolor}
+\usepackage{hyperref}
+\hypersetup{pdflang=en-US}
+\title{Cells in colour}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\begin{table}[h]
+\centering
+\caption{Sacks in an hour. The best mill is highlighted in \colorbox{green!30}{green}, the second best in light green, and the best day in blue.}
+\begin{tabular}{lccc}
+\hline
+\rowcolor{blue!10} Mill & Rye & Oats & Bran\\ \hline
+Upper mill & 1.2 & \cellcolor{green!50}1.4 & \cellcolor{blue!30}12 (34)\\
+Lower mill & \cellcolor{green!50}1.9 & \cellcolor{green!20}1.3 & 11 $\pm$ 2\\
+New mill & \cellcolor{green!20}1.3 & \cellcolor{blue!30}$-2.5$ & 13\\ \hline
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\centering
+\caption{Hours of work. Green cells are better than last year.}
+\begin{tabular}{lcc}
+\hline
+Mill & Hours & Days\\ \hline
+Upper mill & \cellcolor{green!20}7 & 3\\
+\rowcolor{green!20}Lower mill & 8 & 4\\
+New mill & 8 & 5\\ \hline
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\centering
+\caption{Days of rest.}
+\begin{tabular}{lc}
+\hline
+Mill & Days\\ \hline
+Upper mill & \cellcolor{green!20}7\\
+Lower mill & 8\\ \hline
+\end{tabular}
+\end{table}
+\end{document}

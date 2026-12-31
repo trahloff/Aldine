@@ -1,0 +1,64 @@
+\documentclass{article}
+\usepackage{threeparttable,booktabs,hyperref}
+\hypersetup{pdflang=en-US}
+\title{Marks of a table note}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+The mills are in Table~\ref{t}.
+\begin{table}[h]
+\centering
+\begin{threeparttable}
+\caption{What each mill does with the corn.}\label{t}
+\begin{tabular}{lll}
+\toprule
+Mill & Corn & Work\\
+\midrule
+Upper mill & Rye & Put into \texttt{(sacks) small}\tnote{a}\\
+Lower mill\tnote{b} & Oats & 120\tnote{c}\\
+New mill & Bran\tnote{a} & 300\\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}
+\item[a] Of ten kilos each.
+\item[b] Closed in winter.
+\item[c] Sacks in a day.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+\begin{table}[h]
+\centering
+\begin{threeparttable}
+\caption{Prices of the corn.}
+\begin{tabular}{lrr}
+\toprule
+Corn & May\tnote{1} & June\\
+\midrule
+Rye & 12 & 14\tnote{2}\\
+Oats\tnote{*} & 11 & 13\\
+Bran$^{1,2}$ (5 km\textsuperscript{2}) & 3\tnote{1,2} & $4^{2}$\\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}
+\item[1] Without the first week.
+\item[2] Guessed.
+\item[*] Only from the hills.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+\begin{table}[h]
+\centering
+\caption{Hours of work.}
+\begin{tabular}{lr}
+\toprule
+Mill & Hours\\
+\midrule
+Upper mill\textsuperscript{a} & 12\\
+Lower mill & 14\textsuperscript{b}\\
+\bottomrule
+\end{tabular}
+
+\textsuperscript{a} With the lunch. \textsuperscript{b} Without Sundays.
+\end{table}
+\end{document}

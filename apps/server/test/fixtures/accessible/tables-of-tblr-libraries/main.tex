@@ -1,0 +1,32 @@
+\documentclass{article}
+\usepackage{tabularray,hyperref}
+\UseTblrLibrary{booktabs}
+\hypersetup{pdflang=en-US}
+\title{Tables of a library}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\begin{table}[h]
+\centering
+\caption{Sacks of a year.}
+\begin{booktabs}{lcc}
+\toprule
+\SetCell[r=2]{l} Mill & \SetCell[c=2]{c} Corn & \\
+\cmidrule{2-3}
+ & Rye & Oats\\
+\midrule
+Upper & 3 & 5\\
+Lower & 4 & 6\\
+\bottomrule
+\end{booktabs}
+\end{table}
+\begin{talltabs}[caption={Hours of a day.},note{a}={In May only.}]{colspec={lr}}
+\toprule
+Mill & Hours\\
+\midrule
+Upper & 7\TblrNote{a}\\
+Lower & 8\\
+\bottomrule
+\end{talltabs}
+\end{document}

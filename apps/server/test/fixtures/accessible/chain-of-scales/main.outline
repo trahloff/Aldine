@@ -1,0 +1,16 @@
+H1: Distances that shrink
+P: A. Writer
+P: November 14, 2023
+H2: 1 Lengths
+P: The entropy scales as S ∼ L.
+  Formula alt=capital S scales as capital L
+P: We draw the couplings as random variables, and the distance d ∼ T−1/2 ∼ q−L/2 falls with the length L. For ran
+  Formula alt=d scales as capital T to the power minus 1 over 2 end power scales as q to the power minus capital L over 2 end power
+  Formula alt=capital L
+  Formula alt=capital T scales as q superscript capital L
+P: A random variable X ∼ f has the density f, and random vectors X ∼ Y ∼ h have one in common. Here U ∼ πP µ and 
+  Formula alt=capital X is distributed as f
+  Formula alt=f
+  Formula alt=capital X is distributed as capital Y is distributed as h
+  Formula alt=capital U tilde sign pi sub mu superscript capital P
+  Formula alt=capital V is distributed as f superscript open paren 1 close paren

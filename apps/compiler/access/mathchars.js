@@ -90,9 +90,10 @@ const FACES = [
   ['bb', /^(boondox-\w-ds|msbm|xccbm|cmbrbs|bbm|bbold|dsrom|dsss|ds|bboldx|doublestroke|.*bb($|\d)|(ntx|zpl)sym|(tx|px|jkp)syb|md\w+ma|stix2?-mathbb.*)|msb/],
   ['frak', /^eu[fm](?!s)|frak|eufm|^(tx|px|jkp)mia/],
   ['cal', /^z?eus|^(cmsy|cmbsy|cmbrsy|cmssb?sy|x?ccsy|oasy|rsfs|lmb?sy|zxxr|(ntx|zpl|tx|px|jkpl?(ss)?)b?sy(?!c)|fncsy|bsksy|npxsy|txuprcal|libertinust1mathsym|zplsc|zpzccmry|futsy|boondox|r?dutchcal|esstixcal|mathpzc|pzc|urwchancal|xcal|mnsymbols|.*[ks]cr|.*-math(cal|scr)|\w+7y)/],
-  ['bi', /^(cmmib|cmbrmb|lmmib|ntxbmi|zplmbi|txbmi|.*mib|.*bmi|.*-mathit-bold|lin(libertine|biolinum)m?t[bz]i)/],
-  ['bf', /^(lin(libertine|biolinum)m?t[bz]|cmbx|cmb(?!r)|ptmb|.*-bx|.*bx\d*|.*-b-|.*b8t|.*b7t|lmbx|eccbx|ecbx|.*-bold|([tp]|t1|p1)xb\d*$|(?:rm-|ec-|ot1-)lmbx|jkpb|(\w+-)?q(tm|pl|hv|cr|bk|cs|ag)b)/],
-  ['sf', /^((?:rm-|ec-|ot1-)?(?:cm|lm|llcm)ss|cmsmf|[tp]1?xb?ss|jkpl?ss|stix2?-?(?:math)?sf|libertinust1mathsf|(?:rm-|ec-|ot1-)?[pqu]hv|.*ss\d)/],
+  // names of three letters have the weight behind them, zplmb7m and mdputbi7m; in others it is a word, or the letters before the size
+  ['bi', /^(cmmib|cmbrmb|lmmib|ntxbmi|zplmbi|txbmi|.*mib|.*bmi|z?eurb|(fut|fnc)miib|.*-mathit-bold|lin(libertine|biolinum)m?t[bz]i|\w{3,}[bs]i?7m|mi-(antt|iwona|kurier)c?[bhm]i|.*(bold(?!style)|black|heavy)(italic|-?it(?![a-z])|oblique))/],
+  ['bf', /^((\w+-)?(antt|iwona|kurier)c?[bhm]|(\w+-)?(cm|lm)b(?!r)|\w{3}b[a-z]{0,5}[789][a-z]|[pu](ag|bk)d[a-z]{0,2}\d|(t1|p1|n?t|n?p|ty)xb(i|sl|sc)?$|jkp(?!l?(ss|tt))[a-z]*b(n|it|sl|sc)|(artemisia|bodoni|didot|neohellenic)b|\w+-bo?ld?(ita)?(?![a-z])|\w{3,}b[io]?[789][rtyc]|.*(bold(?!style)|black|heavy)|lin(libertine|biolinum)m?t[bz]|cmbx|cmb(?!r)|ptmb|.*-bx|.*bx\d*|.*-b-|.*b8t|.*b7t|lmbx|eccbx|ecbx|.*-bold|([tp]|t1|p1)xb\d*$|(?:rm-|ec-|ot1-)lmbx|jkpb|(\w+-)?q(tm|pl|hv|cr|bk|cs|ag)b)/],
+  ['sf', /^((?:rm-|ec-|ot1-)?(?:cm|lm|llcm)ss|cmsmf|[tp]1?xb?ss|jkpl?ss|stix2?-?(?:math)?sf|libertinust1-?mathsf|linbiolinum|noto-?sans|\w+sans(?![a-z])|roboto(?!serif|slab|mono)|(?:rm-|ec-|ot1-)?[pqu]hv|.*ss\d)/],
   ['tt', /^(cmtt|cmtl|cmsltl|llcmtt|(?:rm-)?lmt[tkl]|[tp]1?xb?tt|jkpl?tt|.*tt\d)/],
   // a text italic font (\\mathit, \\textit in a formula) is a word font, not math italic (cmmi): its letters in a row read as the word, not a product
   ['ti', /^(cmti|lmri|ecti|.*-mathit|.*-textit|(rm-|ec-|ot1-)?(cm|lm)ti)/],
@@ -132,6 +133,9 @@ function unicodeChar(text, font = '') {
   const isBold = (/bold|demi(?![a-z])|^lin(libertine|biolinum)o[bz]/i.test(font) || faceOf(font) === 'bf') && !/math/i.test(font);
   const face = isBold ? (/italic|oblique|^lin\w+i$/i.test(font) ? 'bi' : 'bf') : 'rm';
   const bold = face !== 'rm' && inAlphabet(text, face);
+  // \textsf in a formula: LMSans10-Regular, and TeXGyreCursor or lmmono for \texttt
+  const own = face === 'rm' && !/math/i.test(font) && /^[A-Za-z]$/.test(text) && (/sans|heros|helvet|arial/i.test(font) ? 'sf' : /mono|cursor|courier|typewriter/i.test(font) ? 'tt' : '');
+  if (own) return { text: inAlphabet(text, own), face: own };
   return bold && bold !== text ? { text: bold, face } : { text: SAME[text] || text.replace(/[\ufe00-\ufe0f]/g, ''), face: 'rm' };
 }
 
@@ -147,6 +151,8 @@ const TYPED_AS_ITSELF = new Map([[172, '¬'], [176, '°'], [177, '±'], [181, '�
 function mathChar({ font: named, code, family, large }, known) {
   const font = named.replace(CONCRETE, 'cm');
   const sign = signsOf(font)?.get(code) || (/^cm(r|bx|ti|sl|ss|tt)\d*$/.test(font) && TYPED_AS_ITSELF.get(code));
+  // the 7 of STIX has its place in the list of signs, and there is a bold one
+  if (/^[A-Za-z\d]$/.test(sign || '') && faceOf(font) === 'bf') return { text: inAlphabet(sign, 'bf'), face: 'bf' };
   if (sign) return { text: sign === NO_CHARACTER ? '' : SAME[sign] || sign, face: 'rm' };
   const small = String.fromCharCode(code);
   if (SMALL_CAPS.test(font) && /[A-Za-z]/.test(small)) return { text: small, face: 'rm' };
@@ -203,4 +209,4 @@ const CIRCLE = /^[○◯\u20dd]$/;
 /** A letter without its face. */
 const plainLetter = (c) => (c === BOLD_ELL ? 'ℓ' : c.normalize('NFKC'));
 
-module.exports = { BOLD_ELL, plainLetter, GREEK_ORDER, circled, CIRCLE, inAlphabet, mathChar, accentOf, unicodeChar, faceOf, hasKnownFace, accentedLetter, OLDER, ON_LETTER, DOTLESS, STROKES, XY_FONT };
+module.exports = { OML, OMS, OMX, BOLD_ELL, plainLetter, GREEK_ORDER, circled, CIRCLE, inAlphabet, mathChar, accentOf, unicodeChar, faceOf, hasKnownFace, accentedLetter, OLDER, ON_LETTER, DOTLESS, STROKES, XY_FONT };

@@ -1,0 +1,31 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tikz}
+\begin{document}
+A sentence in two nodes.
+
+\begin{tikzpicture}
+\node[draw,circle] at (0,6) {1}; \node[draw,circle] at (1,6) {5}; \node[draw,circle] at (2,6) {6}; \node[draw,circle] at (0,5) {7};
+\node at (0,3.5) {Rye}; \node at (1.5,3.5) {Oats}; \node at (0,3) {Barn}; \node at (1.5,3) {Mill};
+\node at (4,6) [right] {$k=2:$ Points $\mathbf 1$ and $\mathbf 7$ are best,};
+\node at (4,5.5) [right] {giving parts $\{\mathbf 1,\mathbf 6\}$};
+\node at (4,4.5) [right] {$k=3:$ Points $\mathbf 1$ and $\mathbf 5$ are best,};
+\node at (4,4) [right] {giving parts $\{\mathbf 1,\mathbf 6\},\{\mathbf 3,\mathbf 5\}$};
+\end{tikzpicture}
+
+Two rows, one with a fraction.
+
+\begin{tikzpicture}
+\draw (0,0) -- (12,0);
+\node () at (4.5,0) [label={[label distance=-1.5mm]right:{$B_u=(1-r)^2$}}] {};
+\node () at (9,0) [label={[label distance=-1.5mm]right:{$B_u=\tfrac{(1-r)^2}{2}$}}] {};
+\node () at (0,0) [label={[label distance=-1.5mm]right:{$B_u=(1-r)$}}] {};
+\node () at (0,.5) [label={[label distance=-1.5mm]right:{$A_u=1$}}] {};
+\node () at (4.5,.5) [label={[label distance=-1.5mm]right:{$A_u=\tfrac{r^2+1}{2}$}}] {};
+\node () at (9,.5) [label={[label distance=-1.5mm]right:{$A_u=1$}}] {};
+\end{tikzpicture}
+
+A plot with a colour bar.
+\begin{figure}[h]\centering\includegraphics[width=8cm]{bar}\caption{Visits to the mills.}\end{figure}
+\end{document}

@@ -62,10 +62,19 @@ function languageByLetters(text) {
 
 /** Endings only one of the languages has. */
 const ENDINGS = { 'pt-PT': /\p{L}(?:ão|ões)$/u };
+/** The lists each small word stands in, and those of the languages with such endings, by their numbers. */
+const LISTED = new Map();
+const WITH_ENDINGS = LISTS.flatMap(([tag], n) => (ENDINGS[tag] ? [n] : []));
 /** How many of `words` are small words of each language, the most first: [{ tag, share, kinds }]. */
 function sharesOf(words) {
-  return LISTS.map(([tag, list]) => { const hits = words.filter((w) => list.has(w) || ENDINGS[tag]?.test(w)); return { tag, share: hits.length / words.length, kinds: new Set(hits).size }; })
-    .sort((a, b) => b.share - a.share);
+  if (!LISTED.size) LISTS.forEach(([, list], n) => { for (const word of list) LISTED.set(word, [...(LISTED.get(word) || []), n]); });
+  const hits = LISTS.map(() => []);
+  for (const w of words) {
+    const own = LISTED.get(w) || [];
+    for (const n of own) hits[n].push(w);
+    for (const n of WITH_ENDINGS) if (!own.includes(n) && ENDINGS[LISTS[n][0]].test(w)) hits[n].push(w);
+  }
+  return LISTS.map(([tag], n) => ({ tag, share: hits[n].length / words.length, kinds: new Set(hits[n]).size })).sort((a, b) => b.share - a.share);
 }
 
 /** The one language that has a small word, by word; null for one that several have. */
@@ -188,14 +197,19 @@ function languageOfFew(text, own, needed = 3) {
   const first = /^.{20,}?\p{Ll}?[.](?=\s)/su.exec(unnamed)?.[0];
   return titleOf(said, own) || titleOf(unnamed, own) || ofFew(unnamed, own, needed) || (first && kindsOf(unnamed.slice(first.length), own) < 2 ? ofFew(first, own, needed) : null);
 }
-/** English for a title of eight words and more that has three of its small words, also those others share, and none of `own`: no title of the other languages goes that far without one. */
-function titleOf(said, own) {
+/**
+ * English for a title of eight words and more that has three of its small
+ * words, also those others share, and none of `own`: no title of the other
+ * languages goes that far without one. `isShown`: it stands by itself, as a
+ * heading and a caption do, and six words with two of them are enough.
+ */
+function titleOf(said, own, isShown = false) {
   const [en, list] = ['en', own.split('-')[0]].map((l) => ALL_WORDS.find(([tag]) => tag.split('-')[0] === l)?.[1]);
   const words = said.replace(BETWEEN_NAMES, ' ').replace(INITIAL, ' ').toLowerCase().match(/\p{L}+/gu) || [];
-  if (!list || list === en || words.length < 8 || words.some((w) => list.has(w) && !en.has(w)) || hasOthersLetters(said, 'en-US')) return null;
+  if (!list || list === en || words.length < (isShown ? 6 : 8) || words.some((w) => list.has(w) && !en.has(w)) || hasOthersLetters(said, 'en-US')) return null;
   const kinds = (of) => new Set(words.filter((w) => of.has(w))).size;
   const isOnlyIts = (w) => en.has(w) && ALL_WORDS.every(([, other]) => other === en || !other.has(w));
-  return kinds(en) > 2 && words.some(isOnlyIts) && ALL_WORDS.every(([, other]) => other === en || kinds(other) < kinds(en)) ? 'en-US' : null;
+  return kinds(en) > (isShown ? 1 : 2) && words.some(isOnlyIts) && ALL_WORDS.every(([, other]) => other === en || kinds(other) < kinds(en)) ? 'en-US' : null;
 }
 const kindsOf = (text, tag) => { const list = ALL_WORDS.find(([name]) => name.split('-')[0] === tag.split('-')[0])?.[1]; return new Set((text.toLowerCase().match(/\p{L}+/gu) || []).filter((w) => list?.has(w))).size; };
 function ofFew(said, own, needed) {
@@ -203,7 +217,8 @@ function ofFew(said, own, needed) {
   const isOwn = ([tag]) => tag.split('-')[0] === own.split('-')[0];
   const ownList = ALL_WORDS.find(isOwn)?.[1];
   if (words.length < 5 || (!ownList && !isInOtherLetters(own))) return null;
-  const found = ALL_WORDS.filter((x) => !isOwn(x)).map(([tag]) => { const hits = words.filter((w) => (tag === 'en-US' && THANKS.has(w)) || onlyIn(w) === tag); return { tag, hits: hits.length, kinds: new Set(hits).size }; }).sort((a, b) => b.hits - a.hits);
+  const told = words.map(onlyIn);
+  const found = ALL_WORDS.filter((x) => !isOwn(x)).map(([tag]) => { const hits = words.filter((w, i) => told[i] === tag || (tag === 'en-US' && THANKS.has(w))); return { tag, hits: hits.length, kinds: new Set(hits).size }; }).sort((a, b) => b.hits - a.hits);
   const [first, second] = found;
   const list = ALL_WORDS.find(([tag]) => tag === first.tag)[1];
   if (first.kinds < needed || first.hits < words.length / 10 || first.hits <= 3 * second.hits || areNear(first.tag.split('-')[0], own.split('-')[0].toLowerCase())) return null;
@@ -250,4 +265,4 @@ function isEnglish(text) {
   return first.tag === 'en-US' && first.share > 0.1 && first.share > 1.25 * second.share;
 }
 
-module.exports = { hasOthersLetters, areNear, outweighs, hasWordsOf, hasYear: (text) => YEAR.test(text), languageName, languageOfFew, languageByLetters, languageOf, tagOf, languageByWords, otherLanguage, isEnglish };
+module.exports = { titleOf, hasOthersLetters, areNear, outweighs, hasWordsOf, hasYear: (text) => YEAR.test(text), languageName, languageOfFew, languageByLetters, languageOf, tagOf, languageByWords, otherLanguage, isEnglish };

@@ -1,0 +1,38 @@
+H1: Tables of a library
+P: Anna Miller
+P: May 2030
+Sect
+  Caption: Table 1: Sacks of a year.
+  Table
+    TR
+      TH [1x2]: Mill
+      TH [2x1]: Corn
+    TR
+      TH: Rye
+      TH: Oats
+    TR
+      TH: Upper
+      TD: 3
+      TD: 5
+    TR
+      TH: Lower
+      TD: 4
+      TD: 6
+Sect
+  Caption: Table 2: Hours of a day.
+  Table
+    TR
+      TH: Mill
+      TH: Hours
+    TR
+      TH: Upper
+      TD: 7 a
+        Link: a
+    TR
+      TH: Lower
+      TD: 8
+L
+  LI
+    Lbl: a
+    LBody
+      P: In May only.

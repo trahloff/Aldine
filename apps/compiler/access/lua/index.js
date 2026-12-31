@@ -14,6 +14,8 @@ const { Refused, Unmarked } = require('./refused.js');
 const HERE = __dirname + path.sep;
 /** So much of two messages has to agree for one error: what stands behind it is told in other words here and in /compile's list. */
 const SAME = 60;
+/** What stands before a message from a file TeX made, as the .aux (server.js). */
+const GENERATED = /^\S+ \(generated\)(?: line \d+)?: /;
 
 /** TeX's date and time for the second typeset: those of the first, for \today. With SOURCE_DATE_EPOCH the engine has taken that one's already. */
 function dateOf(file) {
@@ -50,7 +52,7 @@ async function markWithLua({ base, main, engine, outAbs, original, known = [], r
   if (code !== 0) {
     const errors = [...(out || '').replace(/^! /gm, '!: ').matchAll(/^(?:(?:\.\/)?(.+?):(\d+)|!): (.+)/gm)].map(([, file, line, message]) => ({ message, file: file || null, line: Number(line) || null }));
     const isKnown = ({ message, line }) => known.some((k) => {
-      const said = String(k.message).slice(0, SAME);
+      const said = String(k.message).replace(GENERATED, '').slice(0, SAME);
       return (message.startsWith(said) || said.startsWith(message)) && (!k.line || k.line === line);
     });
     const added = errors.find((e) => !isKnown(e));

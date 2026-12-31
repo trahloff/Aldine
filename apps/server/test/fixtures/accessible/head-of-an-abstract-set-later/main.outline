@@ -1,0 +1,16 @@
+H1: Grinding of corn
+P: Anna Miller a,∗, Ben Baker b
+  Reference
+P: a Mill House, Oldtown
+P: b Bakery Hall, Newtown
+H2: Abstract
+P: We count the sacks of a mill for a year and tell which of its stones is the best one. The oats are ground at n
+P: Keywords: mill, stone, wheel
+Note: ∗ Corresponding author: anna@mill.example
+  Lbl: ∗
+  P: Corresponding author: anna@mill.example
+    Link: anna@mill.example
+H2: 1. The mill
+P: The mill stands by the river. It has two stones and one wheel, and it grinds all that is brought to it.
+H2: 2. The oats
+P: They are ground at night.

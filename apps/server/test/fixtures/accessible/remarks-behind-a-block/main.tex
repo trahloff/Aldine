@@ -1,0 +1,24 @@
+\documentclass{article}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\title{Filling the barns}
+\author{A. Miller}
+\begin{document}
+\maketitle
+\begin{algorithm}
+\caption{The barns}
+\DontPrintSemicolon
+\KwIn{a barn}
+$t \leftarrow 1$\;
+\If{$t < T$}{
+  $u \leftarrow 2$\;
+  $v \leftarrow 3$\;
+}
+\tcp*{the first sacks}
+$w \leftarrow 4$\;
+\For{$m = 1$ \KwTo $M$}{
+  \If{$t > T$}{ $v \leftarrow m$\; \tcp*{the inner barn} }
+}
+\tcp*{the last sacks}
+$x \leftarrow 5$ \tcp*{the door}
+\end{algorithm}
+\end{document}

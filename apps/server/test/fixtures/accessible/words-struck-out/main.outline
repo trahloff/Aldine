@@ -1,0 +1,25 @@
+H1: Words struck out
+P: Anna Miller
+P: May 2030
+P: The mill grinds rye oats, and it was shut is open. We always eat bread. The baker comes at night and brings th
+  Span alt=struck out rye
+  Span alt=struck out was shut
+  Span alt=struck out The baker comes at night and brings the corn himself., end struck out
+P: The miller has seven six sacks, all full, and no AM one helper; it costs 12 11.
+  Span alt=struck out six
+  Span alt=struck out no
+  Span alt=struck out 12
+Sect
+  Caption: Table 1: Sacks.
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+    TR
+      TH: Upper
+      TD: 4 5
+        Span alt=struck out 4
+    TR
+      TH: Lower
+        Span alt=struck out Lower
+      TD: 6

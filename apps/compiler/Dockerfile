@@ -203,6 +203,17 @@ WORKDIR /srv
 COPY server.js catalog.js preamble.js record.js thumbnail.js format.js latexdiff.js sandbox.js sandbox.pl topfolder.js pdfcheck.js pdfcheck-child.js pdfcheck-engine.js parcache.js live.js livedoc.js livepdf.js livexdv.js liveminted.py ./
 COPY --from=live /src/live.so ./
 COPY access ./access
+# The writer's programs, compiled (access/index.js). Node keeps them apart by the
+# user who runs it, so aldine makes them, and then only root may change them.
+# With nothing to write child.js says so and ends. The last run has to take what
+# the first two left: the smoke tests run on one platform only, this on each.
+RUN mkdir access/compiled && chown 10001:0 access/compiled \
+    && for run in "access/child.js {}" "-e require('/srv/access/web.js');require('/srv/access/lua/record.js')"; do \
+         setpriv --reuid=10001 --regid=0 --clear-groups env NODE_COMPILE_CACHE=/srv/access/compiled \
+           node --max-old-space-size=1024 --max-semi-space-size=8 $run >/dev/null || exit 1; done \
+    && test -n "$(find access/compiled -type f)" && chown -R root:root access/compiled && chmod -R u=rwX,go=rX access/compiled \
+    && setpriv --reuid=10001 --regid=0 --clear-groups env NODE_COMPILE_CACHE=/srv/access/compiled NODE_DEBUG_NATIVE=COMPILE_CACHE \
+         node --max-old-space-size=1024 --max-semi-space-size=8 access/child.js {} 2>&1 | grep -q 'access/tag.js was accepted'
 # beside TeX Live's own pdfTeX, by whose place it finds the TeX tree; it must load that one's formats
 RUN --mount=type=bind,from=recorder,source=/src,target=/recorder \
     dir="$(dirname "$(readlink -f "$(command -v pdftex)")")" && cp /recorder/aldine-pdftex "$dir/" \

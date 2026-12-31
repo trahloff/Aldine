@@ -22,7 +22,7 @@ const { operators } = require(path.join(access, 'content.js'));
 const { Fonts, glyphWidths, withWidths, readToUnicode } = require(path.join(access, 'fonts.js'));
 const { readRecord } = require(path.join(access, 'record.js'));
 const { MathList, row } = require(path.join(access, 'mathlist.js'));
-const { mathChar, unicodeChar } = require(path.join(access, 'mathchars.js'));
+const { mathChar, unicodeChar, faceOf } = require(path.join(access, 'mathchars.js'));
 const { signsOf } = require(path.join(access, 'mathsigns.js'));
 const { mathml } = require(path.join(access, 'mathml.js'));
 const { interpret } = require(path.join(access, 'meaning.js'));
@@ -39,7 +39,7 @@ const made = {};
 for (const name of fs.readdirSync(papers).filter((d) => fs.existsSync(path.join(papers, d, 'main.record')))) {
   // read-*: what a person expects to hear, written by hand
   const spokenFile = path.join(papers, name, 'spoken.txt');
-  const result = tag({ pdf: read(name, 'main.pdf'), record: read(name, 'main.record'), dir: path.join(papers, name), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null });
+  const result = tag({ pdf: read(name, 'main.pdf'), record: read(name, 'main.record'), dir: path.join(papers, name), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null, tellsFiles: true });
   made[name] = result;
   const file = path.join(papers, name, 'main.outline');
   if (fs.existsSync(spokenFile)) eq(spoken(result.pdf), fs.readFileSync(spokenFile, 'utf8').trim().split('\n'), `${name}: the words in the order they are read`);
@@ -65,6 +65,18 @@ for (const name of fs.readdirSync(papers).filter((d) => fs.existsSync(path.join(
   check(after.get(root.get('StructTreeRoot')) instanceof Map, `${name}: has a structure tree`);
 }
 
+// what is written in a picture that is a file of its own is kept back until it is certain what of it is missing
+for (const name of ['plots-put-in-from-files', 'plots-that-could-mislead', 'axes-of-plots']) {
+  const { outline } = tag({ pdf: read(name, 'main.pdf'), record: read(name, 'main.record'), dir: path.join(papers, name), rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null });
+  eq(outline.includes('picture with'), false, `${name}: nothing is told from a file`);
+  eq(outline.split('\n').filter((l) => !l.includes(' alt=Figure')).join('\n'), made[name].outline.split('\n').filter((l) => !l.includes(' alt=Figure')).join('\n'), `${name}: and all else is as it was`);
+  eq(outline.includes('drawing with'), made[name].outline.includes('drawing with'), `${name}: what is drawn in the paper is told`);
+}
+
+// the names TeX Live's font definitions give to bold fonts and to those of usual weight
+for (const name of 'zplmb7m zplmb7t pplb9t pplbo7t zppleb7m futmiib futmib futb8t fncmiib zeurb10 eurb7 mdputbi7m mdputb7m mdbchbi7m mdpgds7m zavmbi7m mi-anttbi mi-iwonabi mi-iwonacbi mi-kurierhi rm-iwonab qx-anttb cs-iwonab pagd8t pbkd8t txbi t1xb jkpbn jkposnbit artemisiab10 Inter-Black-lf-oml NotoSans-CondensedExtraBold-lf-t1 Junicode-SmBoldItalic-osf-sc-t1 cmmib10 cmbx10 lmbx10'.split(' ')) check(/^b[fi]$/.test(faceOf(name)), `${name} is a bold font`);
+for (const name of 'zplmr7m zplmr7t pplr9t pplri7t futmii futr8t fncmii zeurm10 eurm7 mdputri7m mdbchr7m zavmri7m mi-anttri mi-iwonari rm-iwonar qx-anttr pagk8t pbkl8t txi t1xr jkpn artemisiarg10 MFBOldstyle-Regular-lf-ot1 ocrb10 linb10 dvnb10 ethb10 Inter-Regular-lf-ot1 cmmi10 cmr10 cmbr10'.split(' ')) check(!/^b[fi]$/.test(faceOf(name)), `${name} is no bold font`);
+
 // ---- letters and signs of the common packages of math fonts ----
 // font, family, code, what the PDF says, what it is.
 for (const [font, family, code, known, text, face] of [
@@ -88,7 +100,7 @@ for (const [font, family, code, known, text, face] of [
   // the shape, where the name of the command says something else
   ['txsyc', 8, 68, 'D', ':−', 'rm'], ['txexa', 9, 16, '(', '⨉', 'rm'], ['MnSymbolE10', 3, 116, '', '⟪', 'rm'], ['mdputrma', 6, 120, '', '↷', 'rm'],
   // struck out, one glyph; a sign of two; those no character is for, by a plain name or not at all
-  ['jkpsyc', 7, 51, '3', '≪\u0338', 'rm'], ['txsyc', 8, 128, '', '□→', 'rm'], ['SVRsymbols', 4, 97, 'a', 'electron', 'rm'], ['txexa', 9, 64, '', 'anticlockwise surface integral', 'rm'], ['txsyc', 8, 101, 'e', '', 'rm'], ['esrelation', 4, 40, '(', '', 'rm'],
+  ['jkpsyc', 7, 51, '3', '≪\u0338', 'rm'], ['txsyc', 8, 128, '', '□→', 'rm'], ['SVRsymbols', 4, 97, 'a', 'electron', 'rm'], ['txexa', 9, 64, '', 'anticlockwise surface integral', 'rm'], ['txsyc', 8, 101, 'e', 'dashed left right arrow', 'rm'], ['esrelation', 4, 40, '(', '', 'rm'],
   // a font nobody knows: letters, and what the PDF says; Knuth's order is no answer
   ...[[1, 11], [2, 17], [3, 88], [0, 6], [4, 65]].map(([family, code]) => ['strange10', family, code, '', '', family === 1 ? 'it' : 'rm']),
   ['strange10', 1, 120, '', 'x', 'it'], ['strange10', 0, 49, '', '1', 'rm'], ['strange10', 0, 47, '', '/', 'rm'], ['strange10', 2, 17, '⊕', '⊕', 'rm'],
@@ -140,9 +152,9 @@ eq([made.figures.report.described, made.figures.report.decorative], [3, 4], 'des
 eq([made.icons.report.named, made.icons.report.described, made.icons.report.figures.length], [[{ text: 'ORCID', times: 2 }], 0, 2], 'signs that say what they are ask nothing of the author, but are told');
 eq(made['table-said'].report.notes.map((n) => [n.kind, n.line]), [['table', 14], ['table', 46]], 'a table whose author says what its headers are has no note; words nobody knows change nothing');
 eq(made['signs-in-pictures'].report.notes.filter((n) => n.kind === 'drawing').map((n) => [n.text.slice(0, 10), n.line]), [['3 drawings', 13]], 'a circle around one sign is told; a box, an oval and a circle with a line to it are the author\'s to explain');
-eq(made['marks-in-tables'].report.notes.map((n) => [n.kind, n.line, n.text.split(' says that ')[1].split('.')[0]]), [
-  ['advice', 9, 'a colour marks something'],
-], 'a caption that gives a meaning to a colour is told to the author; numbers in bold and with a line below are heard as such; bold boats on a red river are not');
+eq(made['marks-in-tables'].report.notes.length, 0, 'numbers in bold, with a line below and in green or grey cells are heard as such; bold boats on a red river are not');
+eq(made['colours-by-name'].report.notes.filter((n) => n.kind === 'advice').map((n) => [n.kind, n.line, n.text.split(' says that ')[1]?.split('.')[0]]), [['advice', 37, 'a colour marks something']], 'a table with grey stripes beside the grey cells of its caption: the author is told that nobody hears which are which');
+eq(made['looks-told-elsewhere'].report.notes.filter((n) => n.kind === 'advice').map((n) => [n.line, n.text.split(', and ')[0]]), [[32, 'Table 3 has numbers in bold and with a line below']], 'where a caption of another kind of table explains bold, the author is asked');
 eq(made['frames-in-cells'].report.notes.filter((n) => n.kind === 'advice').map((n) => [n.kind, n.line, n.text.split('. ')[0]]), [['advice', 7, 'The text gives a meaning to frames, and a table has words in them']], 'frames that the text gives a meaning to');
 eq([made['looks-told-in-the-text'].report.notes.filter((n) => n.kind === 'advice').length, made['looks-told-in-the-text'].outline.match(/alt=underlined \d$/gm)?.length], [0, 4], 'what the running text says of the look of a table is told in it');
 {
@@ -157,6 +169,7 @@ eq([made['bold-of-libertine'].report.notes, made['bold-of-libertine'].outline.in
 eq(made['head-with-drawing'].report.notes, [], 'a sign in the head of each page is no drawing without words');
 eq(made['calculation-in-array'].report.notes.filter((n) => n.kind === 'table'), [], 'neither the lines of a calculation nor a list of names and what they mean lack a head');
 eq([made.drawnparts.report.notes, made.drawnparts.report.figures.map((f) => f.line)], [[], [22, 24, 32, 34, 36]], 'each drawing in a formula or in the text is a figure the author can describe');
+check(made['mark-drawn-in-a-formula'].outline.includes('Formula alt=n plus red square'), 'a coloured mark drawn in a formula has its name there, and does not stop the writer');
 eq([made['drawn-cells'].outline.match(/drawing: (wire|gate)/g).length, /row 1: [^,]*, 1; row 2: 0, [^;]*;/.test(made['drawn-cells'].outline)], [12, true], 'each drawing in the cells of a formula is told once, and so are the cells beside it');
 const asked = (name) => made[name].report.figures.map((f) => (f.command ? [f.line, f.command, f.times, f.inFormula] : [f.line]));
 eq([asked('drawn-cells'), asked('drawn-kept')], [[[3, 'wire', 8, true], [4, 'gate', 4, true]], [[3, 'kept', 4, true], [4]]], "a command's drawing is asked about once, where it is defined");
@@ -212,6 +225,10 @@ eq([...made['english-half-of-a-french-paper'].outline.matchAll(/^\s*(H\d|Sect) l
 eq(made['hundred-notes-and-more'].outline.match(/^ +Lbl: \d+/gm)?.map((l) => l.trim()), ['Lbl: 99', 'Lbl: 100', 'Lbl: 101'], 'marks of three digits lead to their notes');
 eq(['superscript perp perp', 's superscript 4 minus d', 'e superscript k', 'superscript capital C union'].map((words) => made['indices-and-complements'].outline.includes(words)), [true, true, true, true], 'what stands above is no power');
 eq(['1 virgule 482', 'n indice 1, virgule, 0 fin indice'].map((words) => made['comma-of-the-decimals'].outline.includes(words)), [true, true], 'the comma of decimals and the one of indices');
+eq(['Span lang=en-US: THE HAY OF THE BARNS', 'P lang=en-US: 1 The weight', 'Caption: Table 1.', 'Span lang=en-US: The weight of the hay in both', 'P lang=en-US: Department of Barns', 'P lang=en-US: Email address', 'point médian virgule v', 'u virgule point médian', 'asymptotiquement équivalent à x rhô', 'point-virgule p divise n', 'indice p exposant n r', '0, virgule, 0, virgule, 1.00001', 'ou si n est pair', 'équation (B)'].filter((words) => !made['hay-between-two-languages'].outline.includes(words)), [], 'English parts of a French paper, and its formulas');
+eq(['p divides n implies p is less than', 'chevron gauche D majuscule chevron droit', 'mu parenthèse gauche point médian virgule v', 'crochet droit 0 virgule 1 crochet gauche intersection'].filter((words) => !made['brackets-in-french'].outline.includes(words)), [], 'brackets, dots and arrows of a French paper');
+eq(['  P lang=en-US: The hay of this summer', '  P lang=la: Foenum siccum', 'x Gedankenstrich y', 'alt=y Strich'].filter((words) => !made['quotations-in-other-languages'].outline.includes(words)), [], 'quotations have their language, and y′ is no y-z');
+eq(['suit la loi', 'Formula lang=en-US'].filter((words) => made['hay-between-two-languages'].outline.includes(words)), [], 'no law, and nothing left in English');
 eq(['P lang=la: Horreorum', 'P lang=la: Pars altera', 'P: Avena sativa', '−3,39 gradi', '6 virgola 62', 'graffa aperta 0, virgola, 1', 'i uguale a 1, virgola, 2'].filter((words) => !made['hay-in-latin'].outline.includes(words)), [], 'Latin, plants, one decimal and the lists beside it');
 eq(made['written-in-koi8-r'].report.title.text, 'Мельницы у реки', 'a title typed in an old encoding');
 eq(made['brazilian-by-words'].report.language.tag, 'pt-BR', 'Portuguese by its words is that of Brazil where they say so');
@@ -292,7 +309,13 @@ eq(made['hebrew-words'].report.notes.filter((n) => n.kind === 'order').length, 0
   fs.writeFileSync(path.join(folder, 'StandardSymbolsPS.t1'), Buffer.concat([Buffer.from('%!\n/FontName /StandardSymbolsPS def\n/FontBBox {0 0 1000 1000} def\n/Encoding 256 array\ndup 98 /beta put\ncurrentfile eexec\n'), body, Buffer.from(`\n${'0'.repeat(512)}\ncleartomark\n`)]));
   const pdf = new Pdf(pdfOf(['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 99 99]/Resources<</Font<</F1 4 0 R>>>>>>', '<</Type/Font/Subtype/Type1/BaseFont/Symbol>>']));
   const font = pdf.get(pdf.get(pdf.get(pdf.pages()[0].dict.get('Resources')).get('Font')).get('F1'));
-  eq(new Fonts(pdf, folder, null).standIn(font), { name: 'Symbol', standIn: 'StandardSymbolsPS' }, 'the free font of signs');
+  fs.writeFileSync(path.join(folder, 'glyphs.tex'), '\\pdfglyphtounicode{beta}{03B2}\n');
+  const own = new Fonts(pdf, folder, path.join(folder, 'glyphs.tex'));
+  const reads = () => own.meaning(own.info(font), 98);
+  eq(new Fonts(pdf, '/nonexistent', null).meaning({ dict: new Map(font), meaning: new Map() }, 98), undefined, 'without the free font nobody knows what b is');
+  eq(reads(), 'β', 'who reads a picture before the free font stands in hears a beta');
+  eq(own.standIn(font), { name: 'Symbol', standIn: 'StandardSymbolsPS' }, 'the free font of signs');
+  eq([reads(), new Fonts(pdf, folder, path.join(folder, 'glyphs.tex')).meaning(own.info(font), 98)], ['β', 'β'], 'and so does who reads it afterwards');
   eq(pdf.get(font.get('Widths'))[98], 549, 'b is a beta there, as wide as one');
   fs.rmSync(folder, { recursive: true });
 }

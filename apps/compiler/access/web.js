@@ -259,7 +259,8 @@ class Page {
         case 'Code': html += this.blank(x, state) + `<code>${this.inline(x.kids, { ...state, begun: false, code: true })}</code>`; break;
         case 'Span':
           // the page shows it bold
-          if (x.alt && !x.isNumberInLook) { html += `${state.begun ? ' ' : ''}<span class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</span>`; state.begun = true; state.space = false; } else html += this.inline(x.kids, state);
+          if (x.isStruck) html += `${this.blank(x, state)}<del>${this.inline(x.kids, { ...state, begun: false })}</del>`;
+          else if (x.alt && !x.isNumberInLook) { html += `${state.begun ? ' ' : ''}<span class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</span>`; state.begun = true; state.space = false; } else html += this.inline(x.kids, state);
           break;
         default: html += this.inline(x.kids, state);
       }
@@ -296,7 +297,8 @@ class Page {
     const inner = this.inline(x.kids, { begun: false, linked: true });
     if (state.linked) return blank + inner;
     const id = this.idOf(x, 'mark');
-    this.note(x.note);
+    // an item of the list behind a table stands where it is
+    if (x.note.role !== 'LI') this.note(x.note);
     const mark = /^<sup>/.test(inner) ? inner : `<sup>${inner}</sup>`;
     return `${blank}<a href="#${this.idOf(x.note, 'note')}" id="${id}" role="doc-noteref"${this.isTold && this.blockLanguages.size ? languageAttribute(this.language) : this.english} aria-label="${this.says.note} ${text(textOf(x))}">${mark}</a>`;
   }
@@ -400,6 +402,7 @@ class Page {
       case 'Sect': return x.float ? this.float(x) : this.blocks(x.kids);
       case 'Note': this.note(x); return '';
       case 'TOC': return '';
+      case 'BlockQuote': return `<blockquote>\n${this.blocks(x.kids)}\n</blockquote>`;
       case 'Span': return x.alt && !x.isNumberInLook ? `<p class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</p>` : this.blocks(x.kids);
       default: return /^H\d$/.test(x.role) ? this.heading(x) : this.blocks(x.kids);
     }
@@ -492,9 +495,10 @@ class Page {
 
   /** From an entry of the references back to where it is cited. */
   backLinks(item) {
-    const from = this.cited.get(item);
+    const cited = this.cited.get(item);
+    const from = cited || (this.marked.has(item) && this.marksOf(item));
     if (!from) return '';
-    const link = (id, i) => `<a href="#${id}" aria-label="${this.says.cited(i + 1, from.length)}">${from.length > 1 ? i + 1 : '↩'}</a>`;
+    const link = (id, i) => `<a href="#${id}" aria-label="${cited ? this.says.cited(i + 1, from.length) : this.says.back}">${from.length > 1 ? i + 1 : '↩'}</a>`;
     return ` <span class="back"${this.ownIn(item)}>${from.length > 1 ? '<span aria-hidden="true">↩</span> ' : ''}${from.slice(0, MAX_BACK).map(link).join(' ')}</span>`;
   }
 
@@ -641,9 +645,14 @@ ${body}
     return html;
   }
 
+  /** The names of the marks that call for a note. */
+  marksOf(note) {
+    return [...this.ids].filter(([r]) => r.role === 'Reference' && r.note === note).map(([, id]) => id);
+  }
+
   endNote(x) {
     const label = x.kids.find((k) => k.role === 'Lbl');
-    const marks = [...this.ids].filter(([r]) => r.role === 'Reference' && r.note === x).map(([, id]) => id);
+    const marks = this.marksOf(x);
     const back = marks.map((id) => `<a href="#${id}" role="doc-backlink" aria-label="${this.says.back}">↩</a>`).join(' ');
     return `<li id="${this.idOf(x, 'note')}">${this.inItem(x.kids.filter((k) => k !== label), label ? `<span class="lbl">${this.line(label, { plain: true })}</span> ` : '')} <span class="back"${this.english}>${back}</span></li>`;
   }

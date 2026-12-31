@@ -1,0 +1,13 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb}
+\usepackage[all]{xy}
+\begin{document}
+A label before the way of its arrow, in a chain that runs back:
+$$\xymatrix{ \frac{G}{qG} & \ar_{\sigma}[l] \frac{G}{qG} & \ar_{\sigma}[l] \cdots & \ar_{\sigma}[l] \frac{G}{qG} \cdots }$$
+Above, below and beside, before and behind:
+\[\xymatrix{ X^\flat \ar^{\tau^\flat}[r] & Y'^\flat \\ E \ar^{j}[u] \ar@{-->}_-{j'}[ur] \ar|{m}[r] & Z \ar[u]_{n} }\]
+Ways in numbers, a cell by its place, and beside a cell:
+\[\xymatrix{ K \ar[0,1]^{a} \ar"2,2" & L \ar[1,-1] \\ M \ar[]+R;[r]+L_{b} & N }\]
+Stems of two and three lines, a label with a shape, and one that another crosses:
+\[\xymatrix{ P \ar@2{->}[r] \ar[rd]|!{[d];[r]}\hole & Q \ar@3{->}[r] \ar[ld] & R \\ S \ar^-*{c}[r] & T \ar@2{-}[r] & U }\]
+\end{document}

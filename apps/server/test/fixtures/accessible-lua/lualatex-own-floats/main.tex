@@ -1,0 +1,20 @@
+\documentclass{article}
+\usepackage{newfloat}
+\DeclareFloatingEnvironment[fileext=los,name=Scheme]{scheme}
+\title{Floats of one's own}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\section{The mill}
+The wheel is in Scheme~\ref{s}.
+\begin{scheme}[h]
+\centering
+river, wheel, stone
+\caption{How the mill works.}\label{s}
+\end{scheme}
+The miller said:
+\begin{quote}
+The river does all the work.
+\end{quote}
+\end{document}

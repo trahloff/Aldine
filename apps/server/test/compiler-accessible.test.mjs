@@ -164,7 +164,8 @@ try {
     fs.symlinkSync(path.join(dataDir, victim.projectDir, '.aldine-out'), path.join(dataDir, linked.projectDir, '.aldine-out'));
     check(!(await post('/accessible', linked)).body.ok && isThere(victim), 'nothing is removed through a link to another project');
 
-    eq((await post('/accessible', project('killed', { files: ['killed'] }))).body.reason, 'memory', 'a run the kernel ends');
+    const killed = async (name, ...more) => { const { body } = await post('/accessible', project(name, { files: ['killed', ...more] })); return [body.reason, body.pages]; };
+    eq([await killed('killed'), await killed('killed-book', 'book')], [['memory', undefined], ['memory', 1002]], 'a run the kernel ends, with the pages where TeX counted them');
     const sources = (await post('/accessible', project('sources', { files: ['sources'] }))).body;
     eq([sources.ok, sources.report?.passed, sources.report?.notes.map((n) => [n.kind, n.text])], [true, false, [['sources', '2 sources that are cited are not in the list, so the page shows a question mark for them. BibTeX could not find mill.bst. Add it to the project or choose another \\bibliographystyle']]], 'an error of BibTeX alone is a note');
     eq((await post('/accessible', project('listed', { files: ['sources', 'listed'] }))).body.report?.notes, [], 'and none when every citation has its entry all the same');

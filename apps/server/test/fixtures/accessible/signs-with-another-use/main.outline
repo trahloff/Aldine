@@ -1,0 +1,42 @@
+H1: 1 The mill
+P: A long belt has 12K ∼ 15K links, a short one 3K ∼ 6K; it is n ∼ 5K, and the oven has T1 ∼ 400K.
+  Formula alt=12 capital K to 15 capital K
+  Formula alt=3 capital K to 6 capital K
+  Formula alt=n is about 5 capital K
+  Formula alt=capital T sub 1 is about 400 capital K
+Table
+  TR
+    TH: Belt
+    TH: 2k ∼3k
+      Formula alt=to
+    TH: 4k∼5k
+      Formula alt=to
+  TR
+    TH: Long
+    TD: 1
+    TD: 2
+P: The probability of a net. We define the products of the fields by a(z)a(w) ∼ − log(z − w), (1) a(z)b(w) ∼ 0, (
+  Formula alt=a open paren z close paren a open paren w close paren tilde sign minus log open paren z minus w close paren, equation (1); a open paren z close paren b open paren w close paren tilde sign 0, equation (2); b open paren z close paren b open paren w close paren tilde sign the fraction 1 over z minus w end fraction. equation (3)
+  Formula alt=capital A scales as r squared
+  Formula alt=capital S is distributed as capital K sub r superscript m
+P: The path integral along the belt is I = ⨏b a dr ±r √︁ R(r) . The ordered product −−−→∏︁j k=iBk := BiBi+1 . . .
+  Formula alt=capital I equals the slashed integral from a to b of the fraction d r over plus or minus sub r the square root of capital R open paren r close paren end root end fraction.
+  Formula alt=quantity the product from k equals i to j of end quantity with right arrow above capital B sub k is defined as capital B sub i capital B sub i plus 1 end sub dot dot dot capital B sub j
+  Formula alt=quantity the product from k equals i to j of end quantity with left arrow above capital B sub k
+  Formula alt=the product from l equals j to quantity k minus 1 end quantity with right arrow above of capital C sub l
+  Formula alt=quantity capital A capital B end quantity vector
+  Formula alt=capital B vector sub k
+P: The simple ones are (︁[n] r )︁ ; all of the mill are e ∈ (︂(︁[n] r )︁)︂ (multi-choose notation), and {0, 1}(([
+  Formula alt=open bracket n close bracket choose r
+  Formula alt=e in open bracket n close bracket multichoose r
+  Formula alt=open brace 0 comma 1 close brace to the power open bracket n close bracket multichoose r end power
+P: We write (︁[n] r)︁ N :=(︁ )︁ and (︁n r)︁ e ∈(︁ )︁ .
+  Formula alt=capital N is defined as open bracket n close bracket multichoose r
+  Formula alt=e in n multichoose r
+P: The double cosets H \ G/K, but S \ T. The action M(P ⊳ M → M ⊲ P), and a normal subgroup N ⊲ G. The kernel KβS
+  Formula alt=capital H backslash capital G slash capital K
+  Formula alt=capital S set minus capital T
+  Formula alt=capital M open paren capital P right triangle capital M to capital M left triangle capital P close paren
+  Formula alt=capital N is a normal subgroup of capital G
+  Formula alt=capital K sub quantity beta sub capital S end sub capital theta beta sub capital S end quantity e to the minus capital Z
+  Formula alt=capital K sub beta sub capital S end sub capital theta

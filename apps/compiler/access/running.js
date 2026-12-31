@@ -11,6 +11,48 @@ const mayMove = (node) => {
   return false;
 };
 
+const DIGIT = /^\d$/;
+
+/** So many numbers below each other on a page are those of its lines. */
+const NUMBERED = 3;
+
+/**
+ * The digits of the numbers lineno sets behind each paragraph of a box, as
+ * \internallinenumbers of a class does: in the font of those the output
+ * routine makes, which has no letter anywhere, and one more or less than another.
+ */
+function numbersInBoxes(streams, at) {
+  const shown = streams.filter((s) => s.page);
+  const fonts = new Map();
+  for (const s of shown) {
+    let last = null;
+    for (const p of s.pieces) {
+      if (!isText(p) || !DIGIT.test(p.text) || p.px === undefined) continue;
+      if (last?.font === p.font && last.size === p.size && last.py === p.py && Math.abs(last.px2 - p.px) < 0.1 * p.size) last.digits.push(p);
+      else {
+        last = { font: p.font, size: p.size, digits: [p], page: s.page, py: p.py, isOfPage: inOutput(at[p.moment]) };
+        const key = `${p.font} ${p.size}`;
+        if (!fonts.has(key)) fonts.set(key, []);
+        fonts.get(key).push(last);
+      }
+      last.px2 = p.px2;
+    }
+  }
+  const out = [];
+  const valueOf = (x) => Number(x.digits.map((p) => p.text).join(''));
+  const goesOn = (a, b) => a.page === b?.page && b.py !== a.py && Math.abs(b.px2 - a.px2) < 1 && valueOf(b) === valueOf(a) + 1;
+  for (const numbers of fonts.values()) {
+    const ofPage = numbers.filter((x) => x.isOfPage);
+    let n = 1;
+    if (ofPage.length === numbers.length || !ofPage.some((x, i) => { n = goesOn(x, ofPage[i + 1]) ? n + 1 : 1; return n === NUMBERED; })) continue;
+    const [{ font, size }] = numbers;
+    if (shown.some((s) => s.pieces.some((p) => isText(p) && p.font === font && p.size === size && p.text?.trim() && !DIGIT.test(p.text)))) continue;
+    const values = new Set(numbers.map(valueOf));
+    for (const x of numbers) if (!x.isOfPage && (values.has(valueOf(x) - 1) || values.has(valueOf(x) + 1))) append(out, x.digits);
+  }
+  return out;
+}
+
 /**
  * Marks as `running` such line numbers, and the single lines above or below everything else on a
  * page that were made before half of the page before it: a page's own first
@@ -19,8 +61,9 @@ const mayMove = (node) => {
  */
 function findRunningHeads(streams, at) {
   // the package lineno sets the numbers of these lines behind their paragraph, the others in the output routine
-  const isLineNumber = (p) => isText(p) && /^\d$/.test(p.text) && /^internallinenumbers/.test((at[p.moment]?.kind === 'V' && at[p.moment].text) || '');
+  const isLineNumber = (p) => isText(p) && DIGIT.test(p.text) && /^internallinenumbers/.test((at[p.moment]?.kind === 'V' && at[p.moment].text) || '');
   for (const s of streams) for (const p of s.pieces) if (isLineNumber(p)) p.running = true;
+  for (const p of numbersInBoxes(streams, at)) p.running = true;
   const pages = streams.filter((s) => s.page && s.pieces.length)
     .map((s) => s.pieces.filter((p) => isText(p) && p.y !== undefined && !inOutput(at[p.moment])));
   const middle = pages.map((text) => {

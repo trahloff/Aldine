@@ -1,0 +1,51 @@
+\documentclass{article}
+\usepackage{multirow,booktabs,hyperref}
+\hypersetup{pdflang=en-US}
+\title{Groups and names}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\begin{table}[h]
+\centering
+\caption{Sacks of a year.}
+\begin{tabular}{llrr}
+\toprule
+Village & Mill & Rye & Oats\\
+\midrule
+\multirow{2}{*}{Oldtown} & Upper & 3 & 5\\
+ & Lower & 4 & 6\\
+\midrule
+\multirow{2}{*}{Newtown} & Red & 7 & 8\\
+ & Blue & 9 & 1\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\centering
+\caption{Sacks of a day.}
+\begin{tabular}{llr}
+\toprule
+Mill & Corn & Sacks\\
+\midrule
+Upper & Rye & 3\\
+Lower & Oats & 4\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]
+\centering
+\caption{Sacks and hours.}
+\begin{tabular}{lrr}
+\toprule
+Mill & Sacks & Hours\\
+\midrule
+\multirow{2}{*}{Upper} & 3 & 5\\
+ & 4 & 6\\
+\midrule
+\multirow{2}{*}{Lower} & 7 & 8\\
+ & 9 & 1\\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

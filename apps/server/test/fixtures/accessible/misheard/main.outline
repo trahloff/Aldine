@@ -1,5 +1,5 @@
 H1: A Survey of 1000 arcmin2 of Sky
-  Formula alt=superscript 2
+  Formula alt=arcmin squared
 P: Ada Example
 P: November 14, 2023
 H2: 1 Signs
@@ -40,7 +40,7 @@ P: µµ, SS, ȧb, a · b, z∗w, f ∗ g, K−2, K−2, |α−⟩, |α⟩−, |a
   Formula alt=a dot b
   Formula alt=z star w
   Formula alt=f asterisk g
-  Formula alt=capital K superscript minus 2
+  Formula alt=capital K superscript minus end superscript 2
   Formula alt=capital K superscript minus 2
   Formula alt=vertical bar alpha sub minus close angle bracket
   Formula alt=vertical bar alpha close angle bracket sub minus
@@ -82,4 +82,4 @@ Sect
   Caption: Figure 1: A dose of ions/cm2 in ∼1000 arcmin2 of images.
     Formula alt=superscript 2
     Formula alt=about
-    Formula alt=superscript 2
+    Formula alt=arcmin squared

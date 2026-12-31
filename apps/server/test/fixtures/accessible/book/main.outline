@@ -54,7 +54,8 @@ TOC
       Link: 1.1 Counts
 H1: Part I Water
 H2: Chapter 1 Wheels and their many blades in the river
-P: Water runs. — A miller
+BlockQuote
+  P: Water runs. — A miller
 P: Wheels turn. See Section 1.1 and Appendix A.
   Link: 1.1
   Link: A

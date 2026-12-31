@@ -109,7 +109,7 @@ Sect
       TH: β
         Formula alt=beta
       TH: τ0/day
-        Formula alt=tau sub 0 over
+        Formula alt=tau sub 0 slash
       TH: y0
         Formula alt=y sub 0
       TH: χ2/N

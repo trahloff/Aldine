@@ -9,6 +9,12 @@ const fs = require('fs');
 const path = require('path');
 
 const CHILD = path.join(__dirname, 'child.js');
+/**
+ * The writer's programs as V8 has compiled them, made with the image: a tenth
+ * of the time of a short paper went into that. Its own process can only read
+ * it, and V8 compiles again what is of another version or was changed.
+ */
+const COMPILED = path.join(__dirname, 'compiled');
 /** Free fonts of the same widths as the 35 every PDF reader has. Ghostscript draws with them too. */
 const FONTS = process.env.ACCESSIBLE_FONTS || '/usr/share/fonts/type1/urw-base35';
 const TIMEOUT_MS = Number(process.env.ACCESSIBLE_TIMEOUT_MS || 300_000);
@@ -146,11 +152,14 @@ function sourcesNote({ message, file = null, line = null }, log) {
 }
 /** What the author is told when TeX went on after errors. */
 function errorsNote(errors) {
-  const [{ message, file = null, line = null }] = errors;
-  const place = [file, line && `line ${line}`].filter(Boolean).join(', ');
-  const count = errors.length === 1 ? 'an error' : `${errors.length} errors`;
-  return { kind: 'errors', text: `The document has ${count}. The accessible PDF shows what the ordinary PDF shows; something may be missing in both. First error: ${String(message).slice(0, 300)}${place && ` (${place})`}`, file, line, page: null };
+  const [{ file = null, line = null }] = errors;
+  return { kind: 'errors', text: `The document has ${countOf(errors)}. The accessible PDF shows what the ordinary PDF shows; something may be missing in both. ${firstOf(errors)}`, file, line, page: null };
 }
+const countOf = (errors) => (errors.length === 1 ? 'an error' : `${errors.length} errors`);
+const firstOf = ([{ message, file, line }]) => {
+  const place = [file, line && `line ${line}`].filter(Boolean).join(', ');
+  return `First error: ${String(message).slice(0, 300)}${place && ` (${place})`}`;
+};
 const TOO_LONG = 'Making the accessible PDF took too long.';
 const TOO_LARGE = 'The document is too large for an accessible PDF.';
 const DISK = 'The server is short of disk space.';
@@ -199,14 +208,15 @@ async function watched(request) {
   const before = killedForMemory();
   let killed = false;
   const run = async (...command) => { const done = await request.run(...command); killed ||= done.killed; return done; };
-  const answer = await make({ ...request, run });
+  const seen = { pages: 0 };
+  const answer = await make({ ...request, run, seen });
   // a file that could not grow, or a program the kernel ended, looks like any other failure: of the document, or of ours
   if (!['typeset', 'marks', 'failed', 'limit'].includes(answer.reason)) return answer;
-  if (killed || killedForMemory() > before) return no('memory', MEMORY);
+  if (killed || killedForMemory() > before) return no('memory', MEMORY, seen.pages ? { pages: seen.pages } : {});
   return room(request.absDir) < MB ? no('disk', DISK) : answer;
 }
 
-async function make({ absDir, rootFile, engine, web = false, typeset, run, stopped }) {
+async function make({ absDir, rootFile, engine, web = false, typeset, run, stopped, seen }) {
   const deadline = Date.now() + TIMEOUT_MS;
   const left = () => deadline - Date.now();
   if (!info()[engine]) return no('unavailable', 'This compiler cannot make accessible PDFs.');
@@ -230,6 +240,7 @@ async function make({ absDir, rootFile, engine, web = false, typeset, run, stopp
   for (const f of [original, record, out, page].filter(Boolean)) fs.rmSync(f, { recursive: true, force: true });
 
   const pages = pagesOf(typesetDone.log);
+  seen.pages = pages;
   if (needed(pages, fs.statSync(typesetPdf).size) > room(absDir)) return no('disk', DISK);
 
   let last = null;
@@ -268,7 +279,7 @@ async function make({ absDir, rootFile, engine, web = false, typeset, run, stopp
   const child = await run('prlimit', [
     `--data=${MEM_MB * 1024 * 1024 + codeRange()}`, '--', process.execPath, `--max-old-space-size=${HEAP_MB}`, `--max-semi-space-size=${YOUNG_MB}`, CHILD,
     JSON.stringify({ dir: absDir, rootFile, runIn, engine, ...files, out, fonts: FONTS, glyphs: inTeX(GLYPHS), missing: lostCharacters(log), web: page && { out: page, font: inTeX(MATH_FONT), until: deadline - LEFT_FOR_ANSWER_MS } }),
-  ], { cwd: outAbs, env: {}, read: [absDir, __dirname, process.execPath, FONTS, '/proc/self/limits', '/proc/meminfo'], write: [outAbs], timeoutMs: left() });
+  ], { cwd: outAbs, env: fs.existsSync(COMPILED) ? { NODE_COMPILE_CACHE: COMPILED } : {}, read: [absDir, __dirname, process.execPath, FONTS, '/proc/self/limits', '/proc/meminfo'], write: [outAbs], timeoutMs: left() });
   if (stopped()) return no('stopped', null);
   const answer = lastAnswer(child.out);
   if (!answer && child.timedOut) return no('limit', TOO_LONG);
@@ -282,8 +293,18 @@ async function make({ absDir, rootFile, engine, web = false, typeset, run, stopp
   }
   if (detail) console.warn(`[compiler] accessible PDF: ${detail}`);
   const size = rest.reason !== 'limit' ? {} : rest.nested ? { nested: true } : { pages };
-  if (!answer.ok) return { ...no(rest.reason, rest.error || 'The accessible PDF could not be made.', size), ...(rest.report ? { report: rest.report } : {}) };
-  return { ok: true, reason: null, error: null, pdf: path.relative(absDir, out), web: page && !rest.report.web?.error && isFile(page) ? path.relative(absDir, page) : null, report: rest.report };
+  if (!answer.ok) return { ...no(rest.reason, withErrors(rest.error, errors) || 'The accessible PDF could not be made.', size), ...(rest.report ? { report: rest.report } : {}) };
+  return { ok: true, reason: null, error: null, pdf: path.relative(absDir, out), web: page && !rest.report.web?.error && isFile(page) ? path.relative(absDir, page) : null, report: rest.report, compiled: rest.compiled === true };
+}
+
+/**
+ * Why the letters of the PDF and of its second typeset are not the same: a
+ * class or package that is not made for the engine says so in an error, and
+ * may print what it wants to say on the page.
+ */
+function withErrors(why, errors) {
+  if (!errors.length || !/could be told apart/.test(why || '')) return why;
+  return `${why} The document has ${countOf(errors)}, which may be the reason: fix ${errors.length === 1 ? 'it' : 'them'}, then try again. ${firstOf(errors)}`;
 }
 
 /** The last whole line of JSON the writer printed, or null. */
@@ -297,4 +318,4 @@ function lastAnswer(printed) {
 
 const isFile = (f) => !!fs.lstatSync(f, { throwIfNoEntry: false })?.isFile();
 
-module.exports = { accessible, info, find, room, lastAnswer, lostCharacters, settingsFirst, SETTINGS };
+module.exports = { accessible, info, find, room, lastAnswer, lostCharacters, settingsFirst, withErrors, SETTINGS };

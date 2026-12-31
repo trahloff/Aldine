@@ -43,20 +43,20 @@ Sect
       TH: Price
     TR
       TH [1x2]: Oak
-      TD: May
+      TH: May
       TD: 6
       TD: 7
     TR
-      TD: June
+      TH: June
       TD: 5
       TD: 6
     TR
       TH [1x2]: Ash
-      TD: June
+      TH: June
       TD: 4
       TD: 8
     TR
-      TD: July
+      TH: July
       TD: 7
       TD: 9
 Sect

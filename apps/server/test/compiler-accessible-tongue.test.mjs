@@ -40,10 +40,10 @@ const LOOKS = 'how an arrow looks, told with "arrow" behind it';
 const EVIDENCE = 'names of rules and settings, never told';
 const TEX = 'packages and macros of TeX, never told';
 const NOT_TOLD = {
-  [KINDS]: 'mrow mfrac mtext mspace mover munder munderover msup msub msubsup msqrt mroot mtable menclose mmultiscripts rel bin ord base low high object said alt apart role pair Formula Span Link Figure var artifact drawing style string comment false kern en-US mod',
+  [KINDS]: 'columnlines rowlines solid none open held shut mrow mfrac mtext mspace mover munder munderover msup msub msubsup msqrt mroot mtable menclose mmultiscripts rel bin ord base low high object said alt apart role pair Formula Span Link Figure TOCI var artifact drawing style string comment false kern en-US mod',
   [FORMS]: 'NFC NFD NFKC digits',
-  [PIECES]: 'bold capital script fraktur blackboard sans-serif typewriter upright variant slanted micro range lim cal calligraphic sign essential supremum infimum scale power light dark Celsius Fahrenheit other cube superior inferior satisfy Zero end',
-  [LOOKS]: 'phantom dashed dotted hooked tailed double two-way wavy maps-to two-headed line squiggly hook tail',
+  [PIECES]: 'bold mirrored capital script fraktur blackboard sans-serif typewriter upright variant slanted micro range lim cal calligraphic sign essential supremum infimum scale power light dark Celsius Fahrenheit other cube superior inferior satisfy Zero end',
+  [LOOKS]: 'phantom dashed dotted hooked tailed double triple two-way wavy maps-to two-headed line squiggly hook tail',
   [EVIDENCE]: 'composes maps partitions aloud plainly spaces sphere spheres pictures picture badge title legend begin description swap right left link back down equal sup ufffd',
   [TEX]: 'siunitx SIunits siunits units physunits unitsdef sfmath tikzcd',
 };
@@ -79,7 +79,7 @@ const seen = new Set();
 const missing = [];
 const NOTHING_TOLD = {
   audit: 'notes to the author', compare: 'notes', index: 'notes', pictures: 'errors', languages: 'names of languages', metadata: 'fields of a PDF', place: 'operators of a PDF',
-  iconnames: 'names of icons, English as their fonts have them', mathsigns: 'names of fonts, and rare signs of theirs: a formula with one stays English',
+  signnames: 'names of rare signs, as Unicode has them, told in English as names', iconnames: 'names of icons, English as their fonts have them', mathsigns: 'names of fonts, and rare signs of theirs, told in English as names',
   web: 'its labels are in PAGE', structure: 'links: PAGE',
 };
 for (const file of fs.readdirSync(access).filter((name) => /^(?!tongue).*\.js$/.test(name)).map((name) => name.slice(0, -3)).filter((name) => !NOTHING_TOLD[name])) {
@@ -139,6 +139,7 @@ assert.equal(inTongue('x equals the max over c of f', 'fr', { names: new Set(['m
 assert.equal(inTongue('x und y est the 2nd of j-th', 'fr', { names: new Set(['und', 'est']) }), null);
 assert.deepEqual(['und', 'est', 'Ind', 'length'].map((word) => inTongue(`x ${word} y`, 'fr', { names: new Set([word]) })), ['x und y', 'x est y', 'x Ind y', 'x length y']);
 assert.deepEqual([say('end')[0], say('the j-th of x')[0], say('2nd')[0]], [null, null, '2-te']);
+assert.deepEqual(say('x left wave arrow y squared'), ['x Zeichen left wave arrow y Quadrat', 'x signo left wave arrow y al cuadrado', 'x signe left wave arrow y au carré', 'x segno left wave arrow y al quadrato', 'x sinal left wave arrow y ao quadrado'], 'a rare sign has its English name, and the rest is told');
 assert.deepEqual(say('x equals frobnicated y'), TAGS.map(() => null), 'one word that is not known, and nothing is told');
 assert.equal(inTongue('x equals y', 'nl'), null, 'a language without a table');
 assert.equal(intentInTongue('_($b,_sub,$l,_end-sub)', 'de'), '_($b,_Index,$l,_Ende-Index)');
@@ -188,7 +189,7 @@ for (const name of ['axes-of-plots', 'trees-in-drawings', 'plots-of-authors', 'p
 // what MathCAT's rules of these languages leave out, join or turn round
 assert.equal(forListener('<mn>1.57</mn><mo>%</mo>', 'de-DE', 'de-DE'), '<mn intent="_1.57">1.57</mn><mo>%</mo>', 'the point of a decimal');
 assert.equal(forListener('<mn>1,57</mn>', 'de-DE', 'de-DE'), '<mn>1,57</mn>', 'a comma of its own stays');
-assert.equal(forListener('<mn>1</mn><mo>,</mo><mn>2</mn>', null, 'es-ES'), '<mn>1</mn><mo>,</mo><mo>\u2063</mo><mn>2</mn>', 'two numbers of a list');
+assert.equal(forListener('<mn>1</mn><mo>,</mo><mn>2</mn>', null, 'es-ES'), '<mn>1</mn><mo>,</mo><mspace width="0em"/><mn>2</mn>', 'two numbers of a list');
 assert.equal(forListener('<mn mathvariant="bold">4</mn>', 'es-ES', 'es-ES'), '<mn intent="_4-negrita">4</mn>', 'a bold digit');
 {
   const binomial = '<mo>(</mo><mfrac linethickness="0"><mi>n</mi><mi>k</mi></mfrac><mo>)</mo>';
@@ -198,10 +199,9 @@ assert.equal(forListener('<mn mathvariant="bold">4</mn>', 'es-ES', 'es-ES'), '<m
 }
 {
   const list = (numbers, brackets = '()') => `<mo>${brackets[0]}</mo><mrow>${numbers.map((n) => `<mn>${n}</mn>`).join('<mo>,</mo>')}</mrow><mo>${brackets[1]}</mo>`;
-  assert.equal(forListener(list([1, 2, 3]), 'fr-FR', 'fr-FR'), '<mo>(</mo><mrow><mo>\u2063</mo><mn>1</mn><mo>,</mo><mo>\u2063</mo><mn>2</mn><mo>,</mo><mo>\u2063</mo><mn>3</mn></mrow><mo>)</mo>', 'three numbers are no interval');
-  assert.equal(forListener(list([1, 2], '[]'), 'fr-FR', 'fr-FR'), '<mo>[</mo><mrow><mn>1</mn><mo>,</mo><mo>\u2063</mo><mn>2</mn></mrow><mo>]</mo>', 'two may be one');
-  const nested = '<mo>(</mo><mrow><mi>r</mi><mrow><mo>(</mo><mi>k</mi><mo>)</mo></mrow></mrow><mo>)</mo>';
-  assert.equal(forListener(nested, 'pt-PT', 'pt-PT'), nested.replace('<mrow>', '<mrow><mo>\u2063</mo>'), 'the brackets of A(r(k)) in Portuguese');
+  assert.equal(forListener(list([1, 2, 3]), 'fr-FR', 'fr-FR'), '<mo>(</mo><mrow><mn>1</mn><mo>,</mo><mspace width="0em"/><mn>2</mn><mo>,</mo><mspace width="0em"/><mn>3</mn></mrow><mo>)</mo>', 'three numbers, and no decimal');
+  const nested = '<mrow><mo>(</mo><mrow><mi>r</mi><mrow><mo>(</mo><mi>k</mi><mo>)</mo></mrow></mrow><mo>)</mo></mrow>';
+  assert.match(forListener(nested, 'pt-PT', 'pt-PT'), /^<mrow intent="_\(\$open,\$held,\$shut\)">/, 'the brackets of A(r(k)) in Portuguese');
 }
 {
   const taken = '<mrow><mo>(</mo><mrow><mi>L</mi><mo>,</mo><mi>b</mi></mrow><mo>)</mo></mrow>';
@@ -209,6 +209,35 @@ assert.equal(forListener('<mn mathvariant="bold">4</mn>', 'es-ES', 'es-ES'), '<m
   assert.equal(forListener(name + taken, 'es-ES', 'es-ES'), `${name}<mo>\u2061</mo>${taken}`, 'P_s of two things');
   const power = '<msup><mn>10</mn><mn>2</mn></msup>';
   assert.equal(forListener(power + taken, 'es-ES', 'es-ES'), power + taken, 'a number is no name');
+}
+{
+  const leaf = (type, text) => `<m${type}>${text}</m${type}>`;
+  const held = (inside, [open, close] = '()') => `<mrow>${leaf('o', open)}${inside}${leaf('o', close)}</mrow>`;
+  const kept = (inside, [open, close] = '()') => `<mrow intent="_($open,$held,$shut)"><mo arg="open">${open}</mo>${inside.replace(/^<[a-z]+/, '$& arg="held"')}<mo arg="shut">${close}</mo></mrow>`;
+  const row = (...kids) => `<mrow>${kids.join('')}</mrow>`;
+  const [Z, OF] = ['<mo>\u2063</mo>', '<mo>\u2061</mo>'];
+  const [n, x, one] = [leaf('i', 'n'), leaf('i', 'x'), leaf('n', 1)];
+  const sub = (a, b) => `<msub>${a}${b}</msub>`;
+  const nx = row(n, x);
+  const minus = row(leaf('o', '−'), one);
+  const sum = row(n, leaf('o', '+'), x);
+  for (const [xml, told, why] of [
+    [n + held(x, '[]'), n + kept(x, '[]'), 'n[x]'],
+    [held(nx) + leaf('o', '!'), kept(nx) + leaf('o', '!'), '(nx)!'],
+    [n + leaf('o', '=') + held(x), n + leaf('o', '=') + kept(x), 'the ideal n = (x)'],
+    [n + held(x) + held(one, '[]'), n + held(x) + Z + kept(one, '[]'), 'n(x)[1]'],
+    [`${n}<msup>${held(minus)}${n}</msup>`, `${n}<msup>${kept(minus)}${n}</msup>`, 'n(−1)^n is no product for certain'],
+    [n + held(nx) + x, n + kept(nx) + x, 'n(nx)x'],
+    [held(sum, '{}') + x, kept(sum, '{}') + x, '{n + x}x is no set'],
+    [held(sum, '{}') + leaf('o', '='), held(sum, '{}') + leaf('o', '='), 'a set stays one'],
+    [sub(n, x) + held(row(sub(n, one), held(x))), sub(n, x) + OF + held(row(sub(n, one), OF, held(x))), 'what holds itself is a function'],
+    [sub(n, x) + held(row(sub(n, x), leaf('o', '−'), one)), sub(n, x) + held(row(sub(n, x), leaf('o', '−'), one)), 'a product of two such'],
+    [n + held(row(n, leaf('o', ','), x), '[]'), n + held(row(n, leaf('o', ','), x), '[]'), 'an interval or a list'],
+  ]) for (const l of ['de-DE', 'es-ES', 'fr-FR']) assert.equal(forListener(xml, l, l), told, `${why} in ${l}`);
+  const place = `${leaf('i', 'μ')}<mrow><mo>(</mo><mrow><mo>.</mo>${Z}<mo>,</mo>${n}</mrow><mo>)</mo></mrow>`;
+  assert.equal(inTongue('mu open paren period comma v close paren', 'fr-FR'), 'mu parenthèse gauche point médian virgule v parenthèse droite', 'also in words');
+  assert.equal(inTongue('u comma period period comma v', 'fr-FR'), 'u virgule point point virgule v', 'two dots are typed for three');
+  assert.match(forListener(place, 'fr-FR', 'fr-FR'), /<mo intent="_point-médian">\.<\/mo>/, 'μ(., v) holds a place');
 }
 // signs for which MathCAT has the name of another one: its Spanish calls ℒ "h barra L" and ℓ "grados Fahrenheit l"
 tellBold(null); // the paper told last has bold letters only, which go without the word
@@ -230,10 +259,20 @@ assert.equal(forListener('<mo>∇</mo><mi>f</mi>', 'es-ES', 'es-ES'), '<mrow int
 {
   const root = (inside, behind = '<mo>)</mo>') => `<msqrt><mrow>${inside}</mrow></msqrt>${behind}`;
   const taken = '<mi>x</mi><mrow><mo>(</mo><mi>k</mi><mo>)</mo></mrow><mo>+</mo><mi>y</mi>';
-  assert.equal(forListener(root(taken), 'pt-PT', 'pt-PT'), root(taken).replace('</msqrt>', '<mo intent="_fim-raiz">\u2063</mo></msqrt>'), 'where a root ends');
+  assert.match(forListener(root(taken), 'pt-PT', 'pt-PT'), /^<msqrt intent="_\(_raiz-quadrada-de,\$root,_fim-raiz\)"><mrow arg="root">/, 'where a root ends');
   assert.equal(forListener(root(taken, ''), 'pt-PT', 'pt-PT'), root(taken, ''), 'nothing comes behind it');
   assert.equal(forListener(root('<mi>x</mi><mo>+</mo><mn>1</mn>'), 'pt-PT', 'pt-PT'), root('<mi>x</mi><mo>+</mo><mn>1</mn>'), 'a short one ends with the pause');
   const one = '<msub><mn>1</mn><mi>A</mi></msub>';
   const of = '<mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow>';
   assert.equal(forListener(one + of, 'fr-FR', 'fr-FR'), `${one}<mo>\u2061</mo>${of}`, '1_A(x) is no product');
+}
+// "point virgule" is the French semicolon: the dot for a thing left open has another name beside a comma
+assert.equal(inTongue('mu open paren dot comma v close paren', 'fr'), 'mu parenthèse gauche point médian virgule v parenthèse droite');
+assert.equal(inTongue('mu open paren dot close paren', 'fr'), 'mu parenthèse gauche point parenthèse droite');
+assert.equal(forListener('<mo intent="_punto">·</mo><mo>\u2063</mo><mo>,</mo>', 'it-IT', 'it-IT'), '<mo intent="_punto-centrale">·</mo><mo>\u2063</mo><mo>,</mo>');
+// \\mathscr beside \\mathcal: two words, also where a language uses one for either
+{
+  const told = (alts) => { const doc = alts.map((alt) => ({ role: 'Formula', alt, text: 'C D', kids: [] })); tellInTongues(doc, 'de-DE', { speech, mathml: () => '' }); return doc.map((x) => x.alt); };
+  assert.deepEqual(told(['script capital C', 'calligraphic capital C']), ['groß C in Schreibschrift', 'kalligrafisch groß C']);
+  assert.deepEqual(told(['script capital C']), ['kalligrafisch groß C']);
 }

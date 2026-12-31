@@ -2,7 +2,7 @@ Sect
   Figure alt=Figure 1: drawing with the labels Mill, Loaf, Rye, Oven; line from Rye to Mill; line from Mill to Oven; dashed arrow from Rye to Oven; arrow from Oven to Loaf; line from Loaf to Mill, labelled way back; no description by the author yet
   Caption: Figure 1: Ways that end where a name is typed.
 Sect
-  Figure alt=Figure 2: drawing with the labels Malt, Salt, Bran, Hops, Beer; no description by the author yet
+  Figure alt=Figure 2: drawing with the labels Malt, Salt, Bran, Hops, Beer; line from Salt to Beer; other lines are not told; no description by the author yet
   Caption: Figure 2: Ends that are near, or computed.
 Sect
   Figure alt=Figure 3, part 1 of 2: drawing with the labels a, 0, 1, b; dashed line from a to b; arrow to the right, with t at its end; arrow upwards, with h at its end; other lines are not told; no description by the author yet
@@ -19,6 +19,6 @@ Sect
   Figure alt=Figure 6: drawing with the labels Bran, two sacks, Oats, Mill, Malt, Beer, Rye, Ada, Bea, Cyd; arrow from Bran to Rye through Oats; line from Oats to Mill; arrow from Malt to Beer; line through Ada, Bea, Cyd; other lines are not told; no description by the author yet
   Caption: Figure 6: Branches, words above a line, and three on a line.
 Sect
-  Figure alt=Figure 7, part 1 of 2: drawing with the labels Loaves, 6, 5, 1; numbers minus 1, 1, 3, 5 from left to right; no description by the author yet
+  Figure alt=Figure 7, part 1 of 2: drawing with the labels Loaves, 6, 5, 1; numbers minus 1, 1, 3, 5 from left to right; the lines are not told; no description by the author yet
   Figure alt=Figure 7, part 2 of 2: drawing with the labels 11, Trays, 12, 22; numbers 14, 24, 34, 44 from left to right; numbers 13, 23, 33 from left to right; no description by the author yet
   Caption: Figure 7: Numbers that leave some out, and that are names.

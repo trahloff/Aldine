@@ -1,0 +1,35 @@
+H1: LE FOIN DES GRANGES ET LA PLUIE DANS LES VALLÉES THE HAY OF THE BARNS AND THE RAIN IN THE VALLEYS
+  Span lang=en-US: THE HAY OF THE BARNS AND THE RAIN IN THE VALLEYS
+P: ANNE AVOINE
+P: Liste des tableaux
+TOC
+  TOCI
+    P lang=en-US: 1 The weight of the hay in both barns of the valley. 1
+H2: 1. La distribution des granges
+P: La distribution des granges friables dépend des diviseurs de n. On note µ(·, v) la densité et ν(u, ·) son ombr
+  Formula alt=n
+  Formula alt=mu parenthèse gauche point médian virgule v parenthèse droite
+  Formula alt=nu parenthèse gauche u virgule point médian parenthèse droite
+  Formula alt=psi majuscule parenthèse gauche x virgule x puissance 1 sur u fin puissance parenthèse droite asymptotiquement équivalent à x rhô parenthèse gauche u parenthèse droite, équation (1)
+  Formula alt=psi majuscule indice A majuscule parenthèse gauche y parenthèse droite asymptotiquement équivalent à rhô parenthèse gauche u parenthèse droite dièse A majuscule
+  Formula alt=H majuscule égale accolade gauche n dans A majuscule point-virgule p divise n implique p inférieur ou égal à y accolade droite
+  Formula alt=K majuscule indice 0 égale K majuscule intersection Q majuscule ajouré indice p exposant n r fin exposant
+  Formula alt=parenthèse gauche 0, virgule, 0, virgule, 1.00001 parenthèse droite
+P: Le foin est sec : 1 pour (a, b) = (n, n) ou si n est pair, 0 pour a = 1 à (b, c) près, de la même façon. F(n) 
+  Formula alt=F majuscule parenthèse gauche n parenthèse droite égale 2 cas; cas 1: 1, pour parenthèse gauche a virgule b parenthèse droite égale parenthèse gauche n virgule n parenthèse droite ou si n est pair; cas 2: 0, pour a égale 1 à parenthèse gauche b virgule c parenthèse droite près, de la même façon; fin cas
+  Formula alt=il existe b supérieur ou égal à 0 virgule pour tout p virgule gamma parenthèse gauche p parenthèse droite inférieur ou égal à b. équation (B)
+Sect
+  Table
+    TR
+      TH: Grange
+      TH: Poids
+    TR
+      TH: du nord
+      TD: 12
+    TR
+      TH: du sud
+      TD: 14
+  Caption: Table 1. The weight of the hay in both barns of the valley.
+    Span lang=en-US: The weight of the hay in both barns of the valley.
+P lang=en-US: Department of Barns, University of the Valley, 12 rue du Foin, 00100 Seigle (France)
+P lang=en-US: Email address: avoine@example.org

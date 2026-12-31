@@ -67,18 +67,18 @@ Sect
       TH: Hours
     TR
       TH [1x2]: Old
-      TD: by boat
+      TH: by boat
       TD: 1.2
     TR
-      TD: by ox
+      TH: by ox
       TD: 1.1
     TR
       TH [1x2]: New
-      TD: by boat
+      TH: by boat
       TD: 0.2 ± 0.1
         Formula alt=0.2 plus or minus 0.1
     TR
-      TD: by ox
+      TH: by ox
       TD: 1.0
 Sect
   Caption: Table 4: Sums by step.

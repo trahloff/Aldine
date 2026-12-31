@@ -1,0 +1,20 @@
+\documentclass{article}
+\usepackage{paralist,titletoc,hyperref}
+\hypersetup{pdflang=en-US}
+\titlecontents{section}[0pt]{}{\contentslabel{1em}}{}{\titlerule*{.}\contentspage}
+\title{Lists in a sentence}
+\author{Anna Miller}
+\date{May 2030}
+\begin{document}
+\maketitle
+\tableofcontents
+\section{The mill}
+We grind \begin{inparaenum}[(a)]\item rye, and \item oats\end{inparaenum}.
+We bake \begin{inparaenum}[(a)]\item bread, and \item cake\end{inparaenum}, all from it.
+\section{The end}
+That was all of the rye. ... Then came the oats, 3. ... and 4-6. ... of them.
+\begin{verbatim}
+run (fun k => .....)
+ok n := ......
+\end{verbatim}
+\end{document}

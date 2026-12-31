@@ -1,0 +1,49 @@
+\documentclass{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,tikz}
+\usetikzlibrary{decorations.markings,arrows.meta}
+\title{What goes on}\author{Otto Oar}\date{}
+\begin{document}\maketitle
+Dots say that a row goes on, and an arrow may have its head in its middle.
+\begin{figure}[ht]\centering
+\begin{tikzpicture}\foreach \x/\t in {0/$\{1\}$,1.5/$\{4\}$,3/$\dots$,4.5/$\{n-1\}$} \node at (\x,0) {\t};\draw (0,-.5) -- (4,-.5);\end{tikzpicture}
+\caption{Boxes of which some are left out.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}\node at (0,0) {$f_2$};\node at (1.5,0) {$f_4$};\node at (3,0) {$\cdots$};\node at (0,-1) {$g_2$};\node at (1.5,-1) {$g_4$};\node at (3,-1) {\dots};\node at (0,-2) {$\vdots$};\end{tikzpicture}
+\caption{Rows that go on.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[mid/.style={postaction={decorate},decoration={markings,mark=at position .5 with {\arrow{>}}}}]\draw[mid] (0,0) node[left] {$p$} -- (1,1);\draw[mid] (0,2) node[left] {$q$} -- (1,1);\draw[mid] (1,1) -- (3,1) node[right] {$k$};\end{tikzpicture}
+\caption{Arrows with their heads in the middle.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}\draw (0,0) -- (3,0);\foreach \x in {0,1,2,3} \draw (\x,-.08) -- (\x,.08) node[above] {$x_\x$};\draw (1.4,-.1) rectangle (1.6,.1);\end{tikzpicture}
+\caption{A line with marks and no arrow.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[scale=.9]
+\foreach \s/\n in {0/a,4/b,9/c} {\draw (\s,0)--(\s+1,1.6)--(\s+2,0)--cycle;\draw[thick] (\s-.3,0)--(\s+2.3,0);\node at (\s+1,1.8) {$w$};\node at (\s+.1,1.1) {$D$};\node at (\s-.2,-.25) {$u$};\node at (\s+2.2,-.25) {$v$};\node at (\s+.1,-.6) {$S$};}
+\node at (1,2.4) {(a) Whole edge $uv$};\node at (5,2.4) {(b) Cut $uvw$};\node at (10,2.4) {(c) New edge};
+\draw (4,0)--(5,.6)--(6,0);\draw (5,.6)--(5,1.6);\node at (4.7,.9) {$p$};\draw (9,0)--(10,.6)--(11,0);\node at (9.7,.9) {$p$};
+\draw[->] (2.7,.7)--(3.5,.7);\draw[->] (6.6,.7)--(8.4,.7);\node[align=center] at (7.5,1.2) {remove $E$\\from $D$};
+\node at (1,-1.3) {$uv\subset D$};\node at (5,-1.3) {$E=uvp$};\node at (10,-1.3) {$E\subset S$};
+\node at (5.5,-1.9) {all of them share $S$ and nothing else of it};
+\end{tikzpicture}
+\caption{Three drawings with arrows from one to the next.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[scale=.8]
+\foreach \x in {0,...,12} \foreach \y in {0,1} \node at (\x,\y) {$h_{\x\y}$};
+\foreach \y in {0,1} \node at (13,\y) {$\cdots$};\node at (0,2) {4};\node at (3,2) {9};
+\end{tikzpicture}
+\caption{Too many to be told, in rows that go on.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[inner sep=0pt]
+\foreach \x in {0,.2,.4} \node[circle,fill=black,minimum size=2] (p\x) at (\x,0) {.};
+\draw (0,0) -- (.4,0);\node at (0,1) {$x$};\node at (2,1) {$y$};\node at (3,1) {$\vdots$};\node at (4,1) {$\ddots$};
+\end{tikzpicture}
+\caption{Three points of a line, and dots.}
+\end{figure}
+\end{document}

@@ -1,0 +1,10 @@
+H1: One logic
+P: A. Miller
+P: A step is taken when x ∈ C ∧ y > 0 holds. The state is s = 1 ∧ t = 2, and ¬p ∨ q is kept. The clause a ∨ b is 
+  Formula alt=x in capital C and y is greater than 0
+  Formula alt=s equals 1 and t equals 2
+  Formula alt=not p or q
+  Formula alt=a or b
+  Formula alt=c in capital C and theta open paren c close paren
+  Formula alt=n is less than or equal to 1 and the and over i of phi sub i
+  Formula alt=u and v

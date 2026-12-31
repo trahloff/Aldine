@@ -1,0 +1,8 @@
+H1: A name in its definition
+P: A. Miller
+P: An equation is eq. We define eq ::= out(e) | con(c) and P ::= ∅ | eq · P, so that eq = e + q is one, and e ↦→ 
+  Formula alt=eq
+  Formula alt=eq is defined as out open paren e close paren vertical bar con open paren c close paren
+  Formula alt=capital P is defined as the empty set vertical bar eq dot capital P
+  Formula alt=eq equals e plus q
+  Formula alt=e maps to c plus e q
