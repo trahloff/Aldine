@@ -118,16 +118,16 @@ Sect
         Formula alt=chi sub nu squared
     TR
       TD: 4/3
-      TD: 0.88
-      TD: 0.92
-      TD: 30.54/5
-      TD: 6.11
+      TD: 0.25
+      TD: 0.98
+      TD: 30.73/5
+      TD: 2.76
     TR
-      TD: 3.48
-      TD: 0.22
-      TD: 0.90
-      TD: 9.53/4
-      TD: 2.38
+      TD: 4.99
+      TD: 0.26
+      TD: 0.87
+      TD: 4.25/4
+      TD: 6.71
     TR
       TH [5x1]: (b) Lamp post
     TR
@@ -142,14 +142,14 @@ Sect
       TH: χ2 ν
         Formula alt=chi sub nu squared
     TR
-      TD: 1.7
-      TD: 0.92
+      TD: 4.3
+      TD: 0.66
       TD: 17
-      TD: 38.99/4
-      TD: 9.75
+      TD: 87.91/4
+      TD: 5.74
     TR
-      TD: 2.4
-      TD: 0.81
+      TD: 5.4
+      TD: 0.36
       TD: 16
-      TD: 38.95/5
-      TD: 7.79
+      TD: 33.51/5
+      TD: 5.06

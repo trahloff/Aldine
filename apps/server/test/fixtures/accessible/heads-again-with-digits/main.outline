@@ -13,91 +13,91 @@ Sect
         Formula alt=down arrow
       TH: 
       TH: North
-      TH: 2D
-      TH: 2.5D
-      TH: 3D
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
       TH: North
-      TH: 2D
-      TH: 2.5D
-      TH: 3D
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
     TR
       TD: 
       TH: 32
-      TD: 26.4
-      TD: 54.0
-      TD: 38.3
-      TD: 59.4
-      TD: 61.3
-      TD: 10.9
-      TD: 6.2
-      TD: 80.4
+      TD: 55.2
+      TD: 36.8
+      TD: 16.9
+      TD: 17.9
+      TD: 16.7
+      TD: 12.4
+      TD: 8.4
+      TD: 15.5
     TR
       TD: 
       TH: 64
-      TD: 28.3
-      TD: 26.1
-      TD: 94.6
-      TD: 47.3
-      TD: 80.3
-      TD: 47.9
-      TD: 62.5
-      TD: 18.6
+      TD: 48.6
+      TD: 52.8
+      TD: 41.5
+      TD: 33.2
+      TD: 34.7
+      TD: 67.9
+      TD: 99.6
+      TD: 29.3
     TR
       TD: 
       TH: 128
-      TD: 62.1
-      TD: 83.1
-      TD: 52.1
-      TD: 71.7
-      TD: 65.4
-      TD: 10.8
-      TD: 73.2
-      TD: 58.2
+      TD: 75.1
+      TD: 72.8
+      TD: 27.3
+      TD: 98.5
+      TD: 62.4
+      TD: 82.7
+      TD: 51.3
+      TD: 53.6
     TR
       TH: Wool ↑
         Formula alt=up arrow
       TH: 
       TH: North
-      TH: 2D
-      TH: 2.5D
-      TH: 3D
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
       TH: North
-      TH: 2D
-      TH: 2.5D
-      TH: 3D
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
     TR
       TD: 
       TH: 32
-      TD: 32.1
-      TD: 7.8
-      TD: 82.9
-      TD: 47.5
-      TD: 69.7
-      TD: 84.1
-      TD: 69.3
-      TD: 87.9
+      TD: 31.7
+      TD: 3.6
+      TD: 60.2
+      TD: 81.3
+      TD: 71.8
+      TD: 17.2
+      TD: 96.5
+      TD: 38.7
     TR
       TD: 
       TH: 64
-      TD: 40.5
-      TD: 77.1
-      TD: 45.0
-      TD: 89.2
-      TD: 84.1
-      TD: 13.8
-      TD: 17.2
-      TD: 24.5
+      TD: 73.6
+      TD: 59.4
+      TD: 85.4
+      TD: 46.6
+      TD: 14.4
+      TD: 53.7
+      TD: 22.7
+      TD: 71.5
     TR
       TD: 
       TH: 128
-      TD: 91.9
-      TD: 44.3
-      TD: 61.4
-      TD: 32.1
-      TD: 50.7
-      TD: 39.7
-      TD: 36.6
-      TD: 57.7
+      TD: 62.9
+      TD: 25.8
+      TD: 80.9
+      TD: 10.8
+      TD: 47.3
+      TD: 99.3
+      TD: 24.6
+      TD: 59.4
 Sect
   Caption: Table 2: Yield, other sizes
   Table
@@ -111,88 +111,88 @@ Sect
         Formula alt=down arrow
       TH: 
       TH: North
-      TH: 2D
-      TH: 2.5D
-      TH: 3D
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
       TH: North
-      TH: 2D
-      TH: 2.5D
-      TH: 3D
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
     TR
       TD: 
       TD: 32
-      TD: 26.4
-      TD: 54.0
-      TD: 38.3
-      TD: 59.4
-      TD: 61.3
+      TD: 42.2
+      TD: 73.4
+      TD: 85.8
+      TD: 90.1
+      TD: 42.1
+      TD: 64.8
+      TD: 4.9
       TD: 10.9
-      TD: 6.2
-      TD: 80.4
     TR
       TD: 
       TD: 64
-      TD: 28.3
-      TD: 26.1
-      TD: 94.6
-      TD: 47.3
-      TD: 80.3
-      TD: 47.9
-      TD: 62.5
-      TD: 18.6
+      TD: 51.1
+      TD: 54.7
+      TD: 18.1
+      TD: 93.5
+      TD: 90.8
+      TD: 92.4
+      TD: 48.5
+      TD: 42.3
     TR
       TD: 
       TD: 128
-      TD: 62.1
-      TD: 83.1
-      TD: 52.1
-      TD: 71.7
-      TD: 65.4
-      TD: 10.8
-      TD: 73.2
-      TD: 58.2
+      TD: 86.8
+      TD: 98.9
+      TD: 56.6
+      TD: 29.2
+      TD: 76.6
+      TD: 13.2
+      TD: 21.1
+      TD: 97.6
     TR
       TH: Wool ↑
         Formula alt=up arrow
       TH: 
       TH: North
-      TH: 2D
-      TH: 2.5D
-      TH: 3D
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
       TH: North
-      TH: 2D
-      TH: 2.5D
-      TH: 3D
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
     TR
       TD: 
       TD: 12
-      TD: 32.1
-      TD: 7.8
-      TD: 82.9
-      TD: 47.5
-      TD: 69.7
-      TD: 84.1
-      TD: 69.3
+      TD: 71.7
+      TD: 7.9
+      TD: 70.2
+      TD: 93.8
       TD: 87.9
+      TD: 54.6
+      TD: 46.7
+      TD: 99.9
     TR
       TD: 
       TD: 24
-      TD: 40.5
-      TD: 77.1
-      TD: 45.0
-      TD: 89.2
-      TD: 84.1
-      TD: 13.8
-      TD: 17.2
-      TD: 24.5
+      TD: 24.2
+      TD: 13.3
+      TD: 25.8
+      TD: 55.1
+      TD: 48.4
+      TD: 43.8
+      TD: 12.6
+      TD: 35.9
     TR
       TD: 
       TD: 48
-      TD: 91.9
-      TD: 44.3
-      TD: 61.4
-      TD: 32.1
-      TD: 50.7
-      TD: 39.7
-      TD: 36.6
-      TD: 57.7
+      TD: 72.9
+      TD: 78.9
+      TD: 51.7
+      TD: 12.1
+      TD: 47.6
+      TD: 26.2
+      TD: 93.1
+      TD: 73.5

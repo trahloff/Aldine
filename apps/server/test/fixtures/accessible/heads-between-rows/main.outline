@@ -49,8 +49,8 @@ Sect
       TH [2x1]: South mill
     TR
       TH: Share without wind
-      TD [2x1]: 41.42%
-      TD [2x1]: 63.20%
+      TD [2x1]: 91.74%
+      TD [2x1]: 60.35%
     TR
       TH: Way
       TH: Share
@@ -59,16 +59,16 @@ Sect
       TH: Loss
     TR
       TH: Slow
-      TD: 34.14%
-      TD: 0.53%
-      TD: 60.17%
-      TD: 3.16%
+      TD: 52.32%
+      TD: 0.71%
+      TD: 75.18%
+      TD: 8.53%
     TR
       TH: Fast
-      TD: 35.72%
-      TD: 2.21%
-      TD: 60.59%
-      TD: 6.22%
+      TD: 17.95%
+      TD: 8.91%
+      TD: 33.49%
+      TD: 6.28%
 Sect
   Caption: Table 3: Numbers that name columns
   Table
@@ -84,13 +84,13 @@ Sect
       TH: 5
     TR
       TH: Slow
-      TD: 34.14
-      TD: 0.53
-      TD: 60.17
-      TD: 3.16
+      TD: 81.13
+      TD: 0.78
+      TD: 94.37
+      TD: 7.19
     TR
       TH: Fast
-      TD: 35.72
-      TD: 2.21
-      TD: 60.59
-      TD: 6.22
+      TD: 49.96
+      TD: 5.31
+      TD: 22.83
+      TD: 8.25

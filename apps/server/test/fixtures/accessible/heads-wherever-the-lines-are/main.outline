@@ -48,74 +48,74 @@ Sect
       TH: Gain
       TH: Loss
     TR
-      TH: OAT
-      TD: 5.5
-      TD: −324.5
+      TH: FLAX
+      TD: 8.3
+      TD: −41.7
     TR
-      TH: RYE + OAT
-      TD: 7.2
-      TD: −328.9
+      TH: FLAX + RYE
+      TD: 6.4
+      TD: −58.2
     TR
-      TH: RYO
-      TD: 13.5
-      TD: −91.6
+      TH: BARLEY
+      TD: 7.9
+      TD: −12.6
     TR
-      TH: Amount [kg]
-      TH: HAY
-      TH: RYO
+      TH: Weight [kg]
+      TH: WHEAT
+      TH: BARLEY
     TR
-      TH: Ed
-        Formula alt=capital E sub d
-      TD: 1715
-      TD: 3535
+      TH: wa
+        Formula alt=w sub a
+      TD: 47
+      TD: 83
     TR
-      TH: Td
-        Formula alt=capital T sub d
-      TD: 30
-      TD: 68
+      TH: wb
+        Formula alt=w sub b
+      TD: 21
+      TD: 54
     TR
-      TH: Tf (0.5)
-        Formula alt=capital T sub f
-      TD: 15
-      TD: 32
+      TH: wc (late)
+        Formula alt=w sub c
+      TD: 76
+      TD: 19
 Sect
   Caption: Table 3: K6b with end
   Table
     TR
       TH: Measure
-      TH [2x1]: Way D
-      TH [2x1]: Way L
-      TH: GC
+      TH [2x1]: Old wheel
+      TH [2x1]: New wheel
+      TH: Cart
     TR
       TH: 
-      TH: ML
-      TH: SL
-      TH: ML
-      TH: SL
-      TH: SL
+      TH: Low
+      TH: High
+      TH: Low
+      TH: High
+      TH: High
     TR
-      TH: g
-        Formula alt=g
-      TD: 1.6
-      TD: 1.6
-      TD: 0.1
-      TD: 0.5
-      TD: 0.1
+      TH: s
+        Formula alt=s
+      TD: 2.7
+      TD: 4.9
+      TD: 0.8
+      TD: 3.6
+      TD: 7.3
     TR
-      TH: Time (s)
-      TD: 15.19
-      TD: 186.4
-      TD: 84.3
-      TD: 12.9
-      TD: 953.1
+      TH: Turns (h)
+      TD: 18.4
+      TD: 77.1
+      TD: 36.9
+      TD: 52.8
+      TD: 94.2
     TR
-      TH: e
-        Formula alt=e
-      TD: 0.13
-      TD: 0.12
-      TD: 0.07
-      TD: 0.37
-      TD: 0.05
+      TH: v
+        Formula alt=v
+      TD: 0.17
+      TD: 0.34
+      TD: 0.28
+      TD: 0.46
+      TD: 0.63
 Sect
   Caption: Table 4: K8 stacked, no line on top
   Table
@@ -124,33 +124,33 @@ Sect
       TH: Gain
       TH: Loss
     TR
-      TH: OAT
-      TD: 5.5
-      TD: −324.5
+      TH: FLAX
+      TD: 8.3
+      TD: −41.7
     TR
-      TH: RYE + OAT
-      TD: 7.2
-      TD: −328.9
+      TH: FLAX + RYE
+      TD: 6.4
+      TD: −58.2
     TR
-      TH: RYO
-      TD: 13.5
-      TD: −91.6
+      TH: BARLEY
+      TD: 7.9
+      TD: −12.6
     TR
-      TH: Amount [kg]
-      TH: HAY
-      TH: RYO
+      TH: Weight [kg]
+      TH: WHEAT
+      TH: BARLEY
     TR
-      TH: Ed
-        Formula alt=capital E sub d
-      TD: 1715
-      TD: 3535
+      TH: wa
+        Formula alt=w sub a
+      TD: 47
+      TD: 83
     TR
-      TH: Td
-        Formula alt=capital T sub d
-      TD: 30
-      TD: 68
+      TH: wb
+        Formula alt=w sub b
+      TD: 21
+      TD: 54
     TR
-      TH: Tf (0.5)
-        Formula alt=capital T sub f
-      TD: 15
-      TD: 32
+      TH: wc (late)
+        Formula alt=w sub c
+      TD: 76
+      TD: 19

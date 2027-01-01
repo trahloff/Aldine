@@ -26,7 +26,7 @@ P: We prove that the laws converge, Pε → P. The rest follows from Pε → P. 
   Formula alt=capital P sub epsilon goes to capital P
   Formula alt=capital P sub epsilon goes to capital P
 H1: 4 Maps
-P: The square is strongly cartesian and its base change along the diagonal map W → Wn is a weakly closed brick. T
+P: The square is cartesian in the strong sense, and pulled back along the diagonal map W → Wn is a weakly closed 
   Formula alt=capital W to capital W superscript n
   Formula alt=capital W to capital W superscript n
   Formula alt=capital B sub n goes to capital B

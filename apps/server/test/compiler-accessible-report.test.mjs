@@ -128,9 +128,9 @@ eq(write('marks-of-notes-in-rows').outline.match(/Formula alt=.*/g).slice(0, 4),
   const journal = write('captions-of-a-journal').outline;
   eq([journal.match(/Caption: .*/g), journal.match(/^ *Table$/gm).length], [['Caption: TABLE 1 Fruit weights per orchard', 'Caption: TABLE 2 Fruit weights per hill'], 2], 'a deluxetable whose class sets the caption as a row, and longtable*');
   const again = rowsOf('heads-again-with-digits');
-  eq([again[5], again[6].slice(0, 10), again[11].slice(0, 10)], ['H: Wool ↑ | H: | H: North | H: 2D | H: 2.5D | H: 3D | H: North | H: 2D | H: 2.5D | H: 3D', 'D: | H: 32', 'D: | D: 32'], 'the names again for another first name, though some begin with digits; numbers name rows only where the same come back');
+  eq([again[5], again[6].slice(0, 10), again[11].slice(0, 10)], ['H: Wool ↑ | H: | H: North | H: 4D | H: 4.5D | H: 5D | H: North | H: 4D | H: 4.5D | H: 5D', 'D: | H: 32', 'D: | D: 32'], 'the names again for another first name, though some begin with digits; numbers name rows only where the same come back');
   const days = rowsOf('heads-again-below-a-name');
-  eq([days[1], days[2].slice(0, 10), days[5].slice(0, 25), days[6].slice(0, 10)], ['H: Milk ↓ | H: | H: North | H: 2D | H: 2.5D | H: 3D | H: North | H: 2D | H: 2.5D | H: 3D', 'D: | H: 32', 'H: Wool ↑ | H: | H: North', 'D: | H: 32'], 'the same where Days stands beside the spans, and two lines below each head');
+  eq([days[1], days[2].slice(0, 10), days[5].slice(0, 25), days[6].slice(0, 10)], ['H: Milk ↓ | H: | H: North | H: 4D | H: 4.5D | H: 5D | H: North | H: 4D | H: 4.5D | H: 5D', 'D: | H: 32', 'H: Wool ↑ | H: | H: North', 'D: | H: 32'], 'the same where Days stands beside the spans, and two lines below each head');
   eq(write('title-parted-behind-a-sign').outline.match(/^H1: .*/m)[0], 'H1: goat360: Uma Ferramenta para Videos 360\u25e6 com Cabras', 'a title of two lines with a sign between them');
   const long = rowsOf('long-tblr-with-indices');
   eq([long.length, long[0], long[60]], [61, 'H: Tree | H: May | H: June', long[60]], 'x_1^2, set as x, 2, 1, is still the cell the source types, and the caption is no row');
@@ -188,7 +188,7 @@ eq(write('cases-set-by-aligned').outline.match(/alt=.*/g).map((l) => / cases;/.t
   const over = rowsOf('spans-over-the-columns-below');
   eq(over.filter((r) => /q|K\d/.test(r)).map((r) => /D: /.test(r)), [false, false, false, false], 'q = 6 over all columns, (K1) and (K2) over two each are heads');
   const kinds = rowsOf('names-of-several-kinds');
-  eq(kinds.slice(1, 4).map((r) => r.replace(/ \| D: .*/, '')), ['H: Q | H: 1.5', 'H: 1.4', 'H: 1.3'], 'numbers under Setting, which stands over both columns');
+  eq(kinds.slice(1, 4).map((r) => r.replace(/ \| D: .*/, '')), ['H: Q | H: 7.8', 'H: 3.6', 'H: 3.5'], 'numbers under Setting, which stands over both columns');
   eq([kinds[7].slice(0, 11), kinds[10].slice(0, 11)], ['D: | H: Ash', 'D: | H: Oak'], 'a name beside the middle of its rows, with nothing before it');
   eq(kinds[14], 'H: Ash | H: 30% data | H: Joint | H: By hand | D: 3.1', 'what changes between two names is one too');
   const grids = rowsOf('grids-in-floats').map((r) => r.split(' | ').map((c) => c[0]).join(''));

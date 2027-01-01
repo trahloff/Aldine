@@ -11,13 +11,13 @@ Sect
         Formula alt=down arrow
       TH: 
       TH: North
-      TH: 2D
-      TH: 2.5D
-      TH: 3D
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
       TH: North
-      TH: 2D
-      TH: 2.5D
-      TH: 3D
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
     TR
       TD: 
       TH: 32
@@ -80,13 +80,13 @@ Sect
         Formula alt=up arrow
       TH: 
       TH: North
-      TH: 2D
-      TH: 2.5D
-      TH: 3D
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
       TH: North
-      TH: 2D
-      TH: 2.5D
-      TH: 3D
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
     TR
       TD: 
       TH: 32
