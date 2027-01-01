@@ -1,0 +1,35 @@
+H1: Murs et pierres ∗
+  Reference
+    Span alt=repère étoile
+P: Une jardinière
+Note: ∗ Electronic address: jardin@pierres.example 2020 Mathematics Subject Classification : 00A05 Keywords and phra
+  Lbl: ∗
+    Span alt=étoile
+  P lang=en-US: Electronic address: jardin@pierres.example 2020 Mathematics Subject Classification : 00A05 Keywords and phrase
+H2 lang=en-US: Abstract
+P lang=en-US: The walls of the garden are made of grey stones, and they are as old as the house.
+P lang=en-US: JEL Classification : C22, E32.
+H2: 1 Murs
+P: L’analytification Xan d’un mur X est un espace, et An,an et SLan 2 aussi sont dans le jardin. L’application id
+  Formula alt=X majuscule exposant an
+  Formula alt=X majuscule
+  Formula alt=A majuscule exposant n virgule an fin exposant
+  Formula alt=SL indice 2 exposant an
+  Formula alt=p signe cercle q égale Id indice U majuscule
+  Formula alt=M majuscule indice n égale Id
+  Formula alt=pi fois id
+  Formula alt=parenthèse gauche pi fois id parenthèse droite puissance moins 1 parenthèse gauche x parenthèse droite
+  Formula alt=P majuscule parenthèse gauche coeff de x indice n parenthèse droite
+  Formula alt=accolade gauche x deux-points x pierre du mur accolade droite
+  Formula alt=d e x indice n
+P: Les murs sont E = {{0, 1}, {1, 2}} ∪ {{2p − 1, 2q − 1} : 1 ≤ p} et H1,2n1,2n2, avec les pierres (0, 2p) et (2q
+  Formula alt=E majuscule égale accolade gauche accolade gauche 0, virgule, 1 accolade droite virgule accolade gauche 1, virgule, 2 accolade droite accolade droite union accolade gauche accolade gauche 2 p moins 1, virgule, 2 q moins 1 accolade droite tel que 1 inférieur ou égal à p accolade droite
+  Formula alt=H majuscule indice quantité 1, virgule, 2 n indice 1, virgule, 2 n indice 2 fin quantité
+  Formula alt=parenthèse gauche 0, virgule, 2 p parenthèse droite
+  Formula alt=parenthèse gauche 2 q plus 1, virgule, 2 p parenthèse droite
+  Formula alt=2 p
+  Formula alt=2 q
+  Formula alt=U majuscule somme directe V majuscule
+  Formula alt=fraction 1 sur n fin fraction la partie la somme de j égale 1 à n de h indice j fin partie, avec l'étiquette égale n h,
+  Formula alt=Hauteur’ parenthèse gauche H majuscule prime parenthèse droite égale 2
+  Formula alt=N majuscule est un sous-groupe distingué de G majuscule

@@ -6,6 +6,9 @@
  * from being read at all; a table is told as paragraphs, a drawing without its
  * words. A paper without such a rule is made once, as ever.
  *
+ * The run of a long paper takes a good part of the time there is: when a rule
+ * for the whole paper throws there, all of them are left out at once.
+ *
  * What reads the whole paper for what it means by its signs (gathered()) is
  * about no single thing: where it throws, that one kind of evidence is
  * missing, and the paper goes on.
@@ -20,6 +23,8 @@ const { TooDeep } = require('./depth.js');
 const MOST_THINGS = 3;
 /** Runs in all. */
 const MOST_RUNS = 7;
+/** With a run that takes more than this share of the time left there is none to put one thing aside after the other. */
+const SHORT = 1 / 5;
 /** Lines for the log. */
 const MOST_LINES = 20;
 /** How far a thing is put aside: without the rules that need the whole paper, or not read at all. */
@@ -162,10 +167,10 @@ function noteFault(error, key) {
   if (faults.size < MOST_LINES || faults.has(line)) faults.set(line, (faults.get(line) || 0) + 1);
 }
 
-/** Puts aside what rules were about when one threw; whether that can help. */
-function putAside(error) {
+/** Puts aside what rules were about when one threw; whether that can help. `isLong`: there is no time to try one thing after the other. */
+function putAside(error, isLong) {
   const level = error?.isOfPaper && kindOf(last || '') !== 'table' ? PLAIN : UNREAD;
-  if (last && levelOf(last) < level) {
+  if (last && levelOf(last) < level && !(isLong && error?.isOfPaper && !isBare)) {
     aside.set(last, level);
     guessed.add(last);
     if (guessed.size <= MOST_THINGS || isBare) return true;
@@ -179,9 +184,9 @@ function putAside(error) {
 /**
  * What make() returns, made again without the thing a rule threw at, as often
  * as that helps; { made, faults }, a line for the log each. The first error is
- * thrown when nothing helps.
+ * thrown when nothing helps. `until`: when it has to be done, in ms as of Date.now().
  */
-function anyway(make) {
+function anyway(make, until = Infinity) {
   let first = null;
   faults = new Map();
   try {
@@ -189,6 +194,7 @@ function anyway(make) {
       last = null;
       told = new Map();
       isHalfDone = false;
+      const start = Date.now();
       try {
         const made = make();
         if (!isHalfDone) return { made, faults: [...faults].map(([line, n]) => (n > 1 ? `${line}, ${n} times` : line)) };
@@ -197,7 +203,7 @@ function anyway(make) {
           first ??= error;
           if (isOfDocument(error)) throw first;
           noteFault(error, last);
-          if (!putAside(error)) throw first;
+          if (!putAside(error, Date.now() - start > SHORT * (until - start))) throw first;
         }
       }
       if (run === MOST_RUNS) throw first || new Error(`rules throw again and again: ${[...faults.keys()].join('; ')}`);

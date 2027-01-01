@@ -1,0 +1,33 @@
+\documentclass[journal]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage{listings,booktabs,graphicx}
+\usepackage[hidelinks]{hyperref}
+\makeatletter
+\def\@makefnmark{\hbox{\@textsuperscript{\normalfont\ifnum\c@footnote=1 *\else\dag\fi}}}
+\long\def\@makefntext#1{\parindent 1em\noindent$^{\ifnum\c@footnote=1 \ast\else\dagger\fi}$#1}
+\makeatother
+\title{\raisebox{-0.5ex}{\includegraphics[height=1em]{example-image-a}}The Mills of the Valley\\and Their Wheels}
+\author{Ada Example}
+\begin{document}
+\maketitle
+\section{Wheels}
+A wheel turns slowly when the water is low, and the miller waits.\footnote{In summer the mill stands still.} The second wheel is newer than the first.\footnote{It was built by the baker.}
+We take a number $u$ of sacks that is small, $n < u << (p * q = m)$, so that all of them have room in the yard.
+The best mill is told by the code that follows, which TeX puts at the top of a column.
+\begin{lstlisting}[numbers=none,float,basicstyle=\ttfamily\small]
+  mill(rye, oats) -> flour {
+    if (rye > 0) {
+      grind(rye);
+    }
+  }
+\end{lstlisting}
+The code says what the wheel does with the rye, and nothing of the oats, which are for the horses.
+\begin{table}[h]\centering\caption{Rye of each mill. The best is in bold.}
+\begin{tabular}{lrr}\toprule Mill & May & June\\\midrule Old & 14 & \textbf{23}\\ New & \textbf{17} & 21\\\bottomrule\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Hands of each mill, and their sum.}
+\begin{tabular}{lrr}\toprule Mill & May & June\\\midrule Old & 4 & 3\\ New & 7 & 1\\ \textbf{Sum} & \textbf{11} & \textbf{4}\\\bottomrule\end{tabular}\end{table}
+\begin{appendices}
+\section{}\label{hands}
+The hands of the mills are counted in Table~2, and in this appendix we say who they are.
+\end{appendices}
+\end{document}

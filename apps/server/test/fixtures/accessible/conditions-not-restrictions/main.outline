@@ -1,0 +1,22 @@
+H1: Conditions, Not Restrictions
+P: A. Writer
+P: November 14, 2023
+H2: 1 Sets
+P: Let K : X → Y and M : A → B and f : X → Y with K ⊂ V, P ⊂ V, S ⊂ X. The safe beds are {B | B : P(G), B ⊂ F}, a
+  Formula alt=capital K colon capital X to capital Y
+  Formula alt=capital M colon capital A to capital B
+  Formula alt=f colon capital X to capital Y
+  Formula alt=capital K is a subset of capital V
+  Formula alt=capital P is a subset of capital V
+  Formula alt=capital S is a subset of capital X
+  Formula alt=open brace capital B such that capital B colon script capital P open paren capital G close paren comma capital B is a subset of capital F close brace
+  Formula alt=open brace capital B such that capital B colon capital G close brace
+  Formula alt=open brace r open paren capital B close paren such that capital B colon script capital P open paren capital G close paren close brace
+  Formula alt=open brace capital K restricted to capital V such that capital K in capital F close brace
+  Formula alt=blackboard capital P open bracket capital R equals 1 given capital W sub k equals 0 close bracket
+  Formula alt=blackboard capital P open bracket capital R equals 1 given capital R equals capital C close bracket
+  Formula alt=blackboard capital E open bracket f given capital S close bracket
+  Formula alt=open brace f restricted to capital S such that f in capital F close brace
+  Formula alt=open brace eta vertical bar capital R such that eta in capital S close brace
+  Formula alt=f restricted to capital S equals g
+  Formula alt=open brace g colon capital A to capital B comma g restricted to capital C equals h close brace

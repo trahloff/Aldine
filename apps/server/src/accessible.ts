@@ -93,7 +93,8 @@ export interface AccessibleReport {
   symbols: Array<AccessiblePlace & { font: string }>;
   /** Words of a page that no part of the document's structure holds. */
   untagged: Array<{ page: number | null; text: string }>;
-  notes: Array<AccessiblePlace & { kind: string; text: string }>;
+  /** `mend`: what to do about it; `open`: whether something is left to do; `places`: all of them, when there is more than one. */
+  notes: Array<AccessiblePlace & { kind: string; text: string; mend: string; open: boolean; places: AccessiblePlace[] }>;
   /** Options that would stop this paper from typesetting, so a description goes into a comment instead: see avoidIn. */
   avoid: Array<'graphicx' | 'tikz'>;
   /** Why there is no web page: too large or too slow, or a fault. Null when there is one, or this compiler makes none. */
@@ -150,6 +151,9 @@ const bareLine = (line: string) => line
   .replace(/(?:\balt(?:\/\.try)?=\{(?:[^{}\\]|\\.|\{[^{}]*\})*\}|\bartifact\/\.try)(?:,[ \t]*)?/g, '')
   .replace(/\[\s*\]/g, '').replace(/\s+/g, '');
 
+/** A compiler from before `open` and `mend` does not say that the author's own choice, or a name taken from the page, leaves nothing to do. */
+const isChosen = (n: Obj): boolean => n.kind === 'decoration' || (n.kind === 'title' && /named after the largest text/.test(String(n.text)));
+
 /** The compiler's report in the shape the browser relies on, whatever it sent. `files`: the source it is about. */
 export function readReport(raw: unknown, files: Files = {}): AccessibleReport {
   const lines = new Map<string, string[]>();
@@ -195,7 +199,7 @@ export function readReport(raw: unknown, files: Files = {}): AccessibleReport {
     fonts: list(r.fonts).map((f) => ({ name: text(f.name) ?? 'unnamed', standIn: text(f.standIn), pages: pageList(f.pages), graphic: text(f.graphic) })),
     symbols: list(r.symbols).map((s) => ({ ...place(s), font: text(s.font) ?? 'unnamed' })),
     untagged: list(r.untagged).map((u) => ({ page: count(u.page) || null, text: text(u.text) ?? '' })),
-    notes: list(r.notes).flatMap((n) => { const t = text(n.text); return t ? [{ ...place(n), kind: text(n.kind) ?? '', text: t }] : []; }),
+    notes: list(r.notes).flatMap((n) => { const t = text(n.text); return t ? [{ ...place(n), kind: text(n.kind) ?? '', text: t, mend: text(n.mend) ?? '', open: typeof n.open === 'boolean' ? n.open : !isChosen(n), places: list(n.places).map(place) }] : []; }),
     avoid: avoidIn(files),
     webError: webError === 'limit' ? 'limit' : webError ? 'failed' : null,
   };

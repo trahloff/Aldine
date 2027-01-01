@@ -1,0 +1,28 @@
+\documentclass{article}
+\usepackage{booktabs,multirow}
+\title{Many groups}\author{Ada Example}
+\begin{document}\maketitle
+\section{Sacks}
+The last row sums up.
+\begin{table}[h]\centering\caption{Sacks of sixteen mills.}
+\begin{tabular}{l|lcc}\toprule
+Valley & Mill & Rye & Oats\\\midrule
+\multirow{4}{*}{North} & Old & 61.1 & 71.1 \\
+ & New & 62.2 & 72.2 \\
+ & Far & 63.3 & 73.3 \\
+ & Red & 64.4 & 74.4 \\\midrule
+\multirow{4}{*}{South} & Old & 65.5 & 75.0 \\
+ & New & 66.6 & 76.1 \\
+ & Far & 67.0 & 77.2 \\
+ & Red & 68.1 & 78.3 \\\midrule
+\multirow{4}{*}{East} & Old & 69.2 & 79.4 \\
+ & New & 70.3 & 80.0 \\
+ & Far & 71.4 & 81.1 \\
+ & Red & 72.5 & 82.2 \\\midrule
+\multirow{4}{*}{West} & Old & 73.6 & 83.3 \\
+ & New & 74.0 & 84.4 \\
+ & Far & 75.1 & 85.0 \\
+ & Red & 76.2 & 86.1 \\\midrule
+\multicolumn{2}{l|}{\textbf{Mean of all}} & \textbf{68.5} & \textbf{78.5}\\\bottomrule
+\end{tabular}\end{table}
+\end{document}

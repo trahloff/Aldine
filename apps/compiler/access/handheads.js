@@ -78,7 +78,7 @@ function nameHandmade(doc, { inContents, fonts, at, isBoldPiece, source, level }
     if (end >= 0) {
       // the author ends the line behind it
       const [last, next] = [own[n - 1], own[n]];
-      if (lines.size > 1 || !next.newline || !x.kids[0].pieces?.includes(next) || !/\\\\|\\newline|\\par\b|\\smallskip|\\medskip|\\vspace|^\s*\}?\s*$/.test(source.lines(last.file)?.[last.line]?.slice(last.place % 1048576) || '')) return 0;
+      if (lines.size > 1 || !next.newline || !x.kids[0].pieces?.includes(next) || !/\\\\|\\newline|\\par\b|\\smallskip|\\medskip|\\vspace|^\s*(?:\}\s*)?$/.test(source.lines(last.file)?.[last.line]?.slice(last.place % 1048576) || '')) return 0;
       if (own.length - n < 60) return 0;
     }
     const text = wordsOf(own.slice(0, n)).trim();

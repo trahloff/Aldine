@@ -2,12 +2,18 @@ H1: Kept boxes in cells
 P: Ada Example
 P: November 14, 2023
 P: Before the tables.
-P: Drawn
-P: Said
-Figure alt=Figure: no description by the author yet
-P: kept words
-P: one
-Figure alt=Figure: no description by the author yet
+Table
+  TR
+    TH: Drawn
+    TH: Said
+  TR
+    TH: 
+      Figure alt=Figure: no description by the author yet
+    TD: kept words
+  TR
+    TH: one
+    TD: 
+      Figure alt=Figure: no description by the author yet
 P: No strut:
 Table
   TR

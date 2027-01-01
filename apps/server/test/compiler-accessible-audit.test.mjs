@@ -36,8 +36,8 @@ const notesOf = (name, aux = null) => {
   return audit({ doc, title, links, placed, record: builder.record, at: builder.tree.at, aux, dir: aux && path.dirname(aux), wordsOfForm: builder.wordsOfForm, lines: (file) => builder.source.lines(file) });
 };
 // LaTeX prints nothing for a × typed as itself: its author has to know
-const LEFT_OUT = { 'signs-typed-as-they-are': ['letters: A formula is told with the sign ×, which the page does not show there'] };
-for (const name of Object.keys(made)) eq(notesOf(name).map((n) => `${n.check}: ${n.text}`), LEFT_OUT[name] || [], `${name}: nothing to say`);
+const LEFT_OUT = { 'signs-typed-as-they-are': [['unprinted', '×', '\\times'], ['unprinted', '±', '\\pm'], ['unprinted', '°', '^\\circ'], ['unprinted', '÷', '\\div']], 'what-the-author-is-told': [['unprinted', '×', '\\times'], ['unprinted', '±', '\\pm'], ['unprinted', '×', '\\times']] };
+for (const name of Object.keys(made)) eq(notesOf(name).map((n) => (n.check === 'unprinted' ? [n.check, n.sign, n.command] : `${n.check}: ${n.text}`)), LEFT_OUT[name] || [], `${name}: nothing to say`);
 
 const find = (name, test) => { let hit = null; each(made[name].doc, (x, siblings) => { if (!hit && test(x)) hit = { x, siblings }; }); check(hit, `${name} has what the test breaks`); return hit; };
 /** Changes a paper, asks for the notes, and changes it back. */
@@ -158,6 +158,14 @@ const { x: caption } = find('tables', (y) => y.role === 'Caption');
 eq(textOf(caption), 'Table 1: Sacks by month', 'the caption the test breaks');
 fs.writeFileSync(aux, '\\relax \n\\@writefile{lot}{\\contentsline {table}{\\numberline {1}{\\ignorespaces Sacks by month}}{1}{}\\protected@file@percent }\n\\@writefile{lot}{\\contentsline {table}{\\numberline {2}{\\ignorespaces A short form nobody reads}}{1}{}}\n\\newlabel{a}{{1');
 eq(notesOf('tables', aux), [], 'a list that agrees, a line that is cut off and a short form say nothing');
+{
+  const toc = path.join(folder, 'toc.aux');
+  const line = (kind, number, words) => `\\@writefile{toc}{\\contentsline {${kind}}{${number && `\\numberline {${number}}`}${words}}{1}{}\\protected@file@percent }\n`;
+  fs.writeFileSync(toc, `\\relax \n${line('subsection', '1.1', 'Wheels')}${line('paragraph', '', 'Water.')}${line('paragraph', '', 'Funding')}${line('paragraph', '', 'Interests')}`);
+  eq(notesOf('authors-marked-in-one-way', toc), [], 'a \\paragraph below \\section*{Declarations}, which no list has, stands on another level than one below a \\subsection');
+  const { x } = find('authors-marked-in-one-way', (y) => /^H/.test(y.role) && /^Interests/.test(textOf(y)));
+  broken('authors-marked-in-one-way', ['levels'], () => put(x, { role: 'H4' }), 'but two there are on the same', toc);
+}
 broken('tables', ['caption'], () => put(caption, { role: 'P' }), 'a caption is told as ordinary text', aux);
 fs.rmSync(folder, { recursive: true });
 eq(piecesOf(caption).length > 5, true, 'the paper is as it was');

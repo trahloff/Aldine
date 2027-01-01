@@ -29,7 +29,7 @@ figcaption,.caption{font-size:1rem;line-height:1.5;margin:.6em 0}
 img{max-width:100%;height:auto;background:#fff}
 .pics img{padding:.35rem;border-radius:3px}
 .in{vertical-align:middle;max-height:3em;width:auto}
-.scroll{overflow-x:auto}
+.scroll{overflow-x:auto}.scroll,.wide,.eq,td{position:relative}
 table{border-collapse:collapse;font-size:1rem;line-height:1.4;margin:0 auto;border-top:2px solid var(--line);border-bottom:2px solid var(--line);overflow-wrap:normal}
 td,th{padding:.35em .6em;border-top:1px solid var(--rule);text-align:left;vertical-align:top;font-weight:400}
 thead{border-bottom:1px solid var(--line)}thead th,thead td{vertical-align:bottom;font-weight:600}
@@ -53,4 +53,5 @@ math .thin{padding-left:.17em}math .gap{padding-left:.33em}math .quad{padding-le
 .back{font-size:1rem;color:var(--soft)}
 @media (max-width:40rem){body{font-size:1.0625rem}h1{font-size:1.55rem}h2{font-size:1.3rem}h3{font-size:1.15rem}main{hyphens:auto}}
 @media (min-width:82rem){body.side main{margin-left:max(22rem,calc(50vw - 18rem))}body.side nav{position:fixed;left:max(1rem,calc(50vw - 40rem));top:1.5rem;width:18rem;max-height:calc(100vh - 3rem);overflow-y:auto;margin:0;border:0;font-size:.95rem}}
-@media print{:root{color-scheme:light;--paper:#fff;--ink:#000;--soft:#333;--link:#000;--shade:#f3f3f1;--rule:#bbb}body{font-size:10.5pt}body.side main,main{max-width:none;margin:0;padding:0}nav,.skip,.back{display:none}figure,.float,tr,img,.eq{break-inside:avoid}h1,h2,h3,h4{break-after:avoid}.scroll,.eq,.wide,pre{overflow:visible}pre{white-space:pre-wrap}}
+@media print{:root{color-scheme:light;--paper:#fff;--ink:#000;--soft:#333;--link:#000;--shade:#f3f3f1;--rule:#bbb}body{font-size:10.5pt}body.side main,main{max-width:none;margin:0;padding:0}nav,.skip,.back{display:none}figure,.float,tr,img,.eq{break-inside:avoid}h1,h2,h3,h4{break-after:avoid}.scroll,.eq,.wide,pre{overflow:visible}.eq{flex-wrap:wrap}.eq[tabindex]{font-size:85%}pre{white-space:pre-wrap}}
+@media print{details::details-content{content-visibility:visible;block-size:auto}}

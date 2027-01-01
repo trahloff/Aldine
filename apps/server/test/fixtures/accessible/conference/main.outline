@@ -4,6 +4,7 @@ P: Ada Example 1,*
     Span alt=mark 1, star
 P: Bob Sample 2
   Reference
+    Span alt=mark 2
 P: 1 House of Birds 2 Wood of Birds
 P: ada@example.org
 H2: Abstract
@@ -85,7 +86,7 @@ Sect
 H3: 1.1 Method
 P: Let fθ : Rd → R and (︁ )︁ s.t. (1) θ̂ = arg min θ∈Θ 1 n n∑︂ i=1 ℓ fθ(xi), yi +λ∥θ∥2 2, θj ≥ 0 ∀j. E [X | Y] = 
   Formula alt=f sub theta colon blackboard capital R to the d to blackboard capital R
-  Formula alt=theta hat equals the argmin over theta in capital theta of the fraction 1 over n end fraction the sum from i equals 1 to n of ell open paren f sub theta open paren x sub i close paren comma y sub i close paren plus lambda double vertical bar theta double vertical bar sub 2 squared comma, s.t. theta sub j is greater than or equal to 0 for all j. equation (1)
+  Formula alt=theta hat equals the argmin over theta in capital theta of the fraction 1 over n end fraction the sum from i equals 1 to n of ell open paren f sub theta open paren x sub i close paren comma y sub i close paren plus lambda double vertical bar theta double vertical bar sub 2 squared comma, subject to theta sub j is greater than or equal to 0 for all j. equation (1)
   Formula alt=blackboard capital E open bracket capital X given capital Y close bracket equals integral x p open paren x given y close paren d x; is less than or equal to with open paren a close paren above, the max over 1 is less than or equal to i is less than or equal to n of vertical bar x sub i vertical bar ( star sign )
   Formula alt=nabla sub theta end sub script capital L equals 0
   Formula alt=bold capital W transpose bold x in open brace 0 comma 1 close brace to the k

@@ -76,7 +76,7 @@ function leavesOf(xml) {
     const script = !up || up.script === 0 ? own : up.script;
     // a power in an index may stand above the line
     const deep = !!up && (up.deep || (!!up.script && !!own));
-    if (/^m(i|n|o|text)$/.test(tag)) out.push({ tag, script, deep: deep || tag === 'mtext', isUnit: /intent="_(?:teslas|liters)"/.test(attributes), isTranspose: attributes.includes('intent="_transpose"') || (!!up?.isTransposed && own === 1) || (!!up?.isInverse && /^[T⊤⊺]$/.test(text.normalize('NFKC'))), isDegree: !!up?.isDegree && own === 1, text: text.replace(/&(\w+);/g, (all, name) => entities[name] || all) });
+    if (/^m(i|n|o|text)$/.test(tag)) out.push({ tag, script, deep: deep || tag === 'mtext', isUnit: /intent="_(?:teslas|liters)"/.test(attributes), isMeant: tag === 'mtext' && /intent="_(?:subject-to|such-that|with-respect-to)"/.test(attributes), isTranspose: attributes.includes('intent="_transpose"') || (!!up?.isTransposed && own === 1) || (!!up?.isInverse && /^[T⊤⊺]$/.test(text.normalize('NFKC'))), isDegree: !!up?.isDegree && own === 1, text: text.replace(/&(\w+);/g, (all, name) => entities[name] || all) });
     if (!alone) open.push({ tag, script, deep, accent: attributes.includes('accent="true"'), isTransposed: /[_-]transpose\)"/.test(attributes), isDegree: /[_-]degrees\)"/.test(attributes), isInverse: tag === 'mrow' && !!up?.isTransposed && own === 1, kids: 0 });
   }
   return out;
@@ -97,7 +97,7 @@ const UNNAMED = /(?![−<>=+|~^`¬±×÷□■◇◆○●△▵▲▽▼☆★�
 /** Signs that fonts and Unicode have under several names, each row as its first. */
 const SAME = new Map(['≤⩽≦', '≥⩾≧', '∪⋃', '∩⋂', '⊕⨁', '⊗⨂', '⊙⨀', '∧⋀', '∨⋁', '⊎⨄', '∫∮⨍⨏⨎⨖∱∲∳⨑', '×⨉', '*∗⋆★☆', '∅⌀', '\\∖⧵', '⊥⟂⫫', '△▵▲', '▽▿▼', '◇⋄♢◊◆', '▷▹⊳▶', '◁◃⊲◀', '□◻▢■', '•∙·⋅●', '◦∘○°◯', '≺⪯≼', '≻⪰≽'].flatMap((row) => [...row].map((c) => [c, row[0]])));
 /** What may be drawn as part of another sign or of several: strokes, arrows, roots, dots, signs with one over the other. ∆ is a letter. */
-const PARTS = /[-−=/|∣‖∥⦀\u2190-\u21ff\u27f0-\u27ff\u2900-\u297f╌∼≅≃≐≑≔≕≗≜≝≞≟⊢⊨∆√⌜⌝⌞⌟\u239b-\u23b9\u20d3⋯⋮⋱⋰⋈▷◁…∅∶∷⊩⊓⊔⊏⊐⌣⫝•◦‹<>⟨⟩^~¯_\\\p{Sk}]/u;
+const PARTS = /[-−=/|∣‖∥⦀⫴\u2190-\u21ff\u27f0-\u27ff\u2900-\u297f╌∼≅≃≐≑≔≕≗≜≝≞≟⊢⊨∆√⌜⌝⌞⌟\u239b-\u23b9\u20d3⋯⋮⋱⋰⋈▷◁…∅∶∷⊩⊓⊔⊏⊐⌣⫝•◦‹<>⟨⟩^~¯_\\\p{Sk}]/u;
 const firmIn = (text) => [...text.normalize('NFKD')].map((c) => SAME.get(c) || c).filter((c) => /[\p{Sm}\p{So}*]/u.test(c) && !PARTS.test(c));
 
 /** Whether a letter has an accent of its own: its place may be that of the accent. */
@@ -134,6 +134,8 @@ const writtenIn = (leaves) => leaves.flatMap((l) => {
   if (l.isTranspose) return [TRANSPOSE];
   // \\SI{1.2}{T}
   if (l.isUnit) return [];
+  // s.t. is told as "subject to"
+  if (l.isMeant) return [];
   // the o of 54.7^o
   if (l.isDegree) return [];
   // ① is told as a circled 1
@@ -181,6 +183,17 @@ function checkFaces(doc, note) {
   }
 }
 
+/** What to type for a sign that LaTeX leaves out where it is typed as itself in a formula. */
+const TYPED_AS = new Map([['×', '\\times'], ['±', '\\pm'], ['÷', '\\div'], ['·', '\\cdot'], ['¬', '\\neg'], ['°', '^\\circ'], ['µ', '\\mu']]);
+/** The signs typed as themselves in a formula that its page does not show: LaTeX says nothing of them, and all who read miss them. */
+function unprintedIn(x) {
+  const typed = [...TYPED_AS.keys()].filter((c) => (x.tex || '').includes(c));
+  if (!typed.length) return [];
+  const same = (text) => [...text.normalize('NFKD')].map((c) => SAME.get(c) || c);
+  const shown = new Set(piecesOf(x).filter(isText).flatMap((p) => same(p.text || '')));
+  return typed.filter((c) => !same(c).some((s) => shown.has(s)));
+}
+
 /** Compares the letters and digits a formula shows with those it is told with. */
 function checkFormula(x, note, fonts, words) {
   const said = x.alt || '';
@@ -212,6 +225,8 @@ function checkFormula(x, note, fonts, words) {
   const letters = chars.filter((p) => p.reads || !LARGE.test(fonts[p.font] || ''));
   // blackboard digits have the places of signs in their fonts
   const digitOf = (p) => { const [digit, told] = { '⊬': ['0', '𝟘'], '⊮': ['1', '𝟙'] }[p.text] || []; return digit && leaves.some((l) => l.text.includes(told)) ? digit : ''; };
+  // << is ≪ typed as two signs
+  const isTwice = (c) => /[≪≫]/.test(c) && letters.some((p, i) => p.text === (c === '≪' ? '<' : '>') && letters[i + 1]?.text === p.text);
   const page = letters.flatMap((p) => (digitOf(p) ? [digitOf(p)] : p.text === '/0' ? [] : signsIn(p.text)));
   const told = leaves.flatMap((l) => signsIn(l.text));
   // ∪-shaped is told as the letter it looks like
@@ -236,10 +251,10 @@ function checkFormula(x, note, fonts, words) {
   }
   const under = chars.find((p) => /[\u0316-\u0319\u031c-\u0320\u0323-\u0333]/.test(p.text.normalize('NFD')));
   if (under && !/<munder|<msub|[\u0316-\u0333]/.test(x.mathml.normalize('NFD'))) { note('letters', x, `A formula shows a mark below "${[...under.text.normalize('NFKD')][0]}" on the page, but is told with one above it or none`); return; }
-  // the parts of large signs have no names of their own
-  if (!chars.some((p) => LARGE.test(fonts[p.font] || '') && !p.reads)) {
+  // the parts of large signs have no names of their own, and ∪ upside down is told as ∩
+  if (!letters.some((p) => p.frame?.[3] < 0) && !chars.some((p) => LARGE.test(fonts[p.font] || '') && !p.reads)) {
     const [drawn, named] = [new Set(letters.flatMap((p) => firmIn(p.text))), new Set(leaves.flatMap((l) => firmIn(l.text)))];
-    const [gone, instead] = [[...drawn].find((c) => !named.has(c)), [...named].find((c) => !drawn.has(c))];
+    const [gone, instead] = [[...drawn].find((c) => !named.has(c)), [...named].find((c) => !drawn.has(c) && !isTwice(c))];
     if (gone) { note('letters', x, `A formula shows the sign ${gone} on the page, but is told ${instead ? `with ${instead} instead` : 'without it'}`); return; }
     // other signs may be drawn with lines
     if (instead && (drawn.size || /[+×≤≥∈⊂⊆∪∩∞∂∇≈]/u.test(instead))) { note('letters', x, `A formula is told with the sign ${instead}, which the page does not show there`); return; }
@@ -484,6 +499,8 @@ function checkContents(doc, title, { contents }, note) {
     const reached = isHeading ? last : -1;
     const at = [...fits.map((is) => list.findIndex((h, i) => i > reached && is(h))), ...fits.map((is) => list.findIndex(is))].find((i) => i >= 0) ?? -1;
     const own = list[at];
+    // \section*{Declarations} is in no list, but what follows it stands under it and not under the section before
+    if (own && isHeading) for (const h of headings.slice(last + 1, at)) { const level = Number(h.x.role[1]); if (level) while (open.length && open.at(-1).level >= level) open.pop(); }
     if (own && isHeading) last = at;
     if (own) {
       own.used = true;
@@ -1122,6 +1139,12 @@ function audit({ doc, title, links = [], placed, record, at, aux, dir, lines = (
   /** Words of the text that a formula may spell. */
   const vocabulary = new Set(doc.filter((x) => x.role === 'P').flatMap((x) => wordsOf(charsOf(x).filter((p) => !owner.get(p)?.told)).toLowerCase().match(/\p{L}{5,}/gu) || []));
   each(doc, (x) => {
+    const unprinted = x.role === 'Formula' ? unprintedIn(x) : [];
+    for (const sign of unprinted) {
+      const first = charsOf(x).find((p) => p.file) || piecesOf(x)[0];
+      notes.push({ kind: 'glyph', check: 'unprinted', same: 'unprinted', sign, command: TYPED_AS.get(sign), text: `The sign ${sign} stands in a formula of the source, but not on the page: LaTeX does not print it there when it is typed directly`, mend: `Write ${TYPED_AS.get(sign)} instead`, event: first, page: pageOf(first) });
+    }
+    if (unprinted.length) return;
     if (x.role === 'Formula') { checkFormula(x, note, record.fonts, vocabulary); checkOddFormula(x, note, record.fonts); }
     else if (x.role === 'Table') checkTable(x, note, { fonts: record.fonts, byPage, owner, rules, hidden });
   });

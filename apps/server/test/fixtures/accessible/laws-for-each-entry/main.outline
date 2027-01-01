@@ -1,0 +1,16 @@
+H1: A Law for Each Entry
+P: A. Writer
+P: November 14, 2023
+H2: 1 Bricks
+P: Let b ∼ ∏︁d i=1 BRq(w, h) be the wall. Its bricks are i.i.d. random variables bi ∼ BRq(w, h) from the same kil
+  Formula alt=bold b is distributed as the product from i equals 1 to d of script BR sub q open paren w comma h close paren
+  Formula alt=b sub i is distributed as script BR sub q open paren w comma h close paren
+  Formula alt=bold xi is distributed as the product from i equals 1 to d of script BR sub q open paren 0 comma 2 close paren
+  Formula alt=bold x is distributed as the product over i of p sub i
+  Formula alt=bold z is distributed as the tensor product from i equals 1 to d of script capital N open paren 0 comma 1 close paren
+  Formula alt=bold y is distributed as the product from i equals 1 to n of capital P sub i
+  Formula alt=bold y is distributed as the product from i equals 1 to n of p open paren y sub i close paren
+H2: 2 Sizes
+P: A number grows as an ∼ ∏︁n i=1(1 + xi), and n! ∼ ∏︁ k k.
+  Formula alt=a sub n scales as the product from i equals 1 to n of open paren 1 plus x sub i close paren
+  Formula alt=n factorial tilde sign the product over k of k

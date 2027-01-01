@@ -1,0 +1,282 @@
+H1: Deep heads and names
+P: Anna Miller
+P: May 2030
+P: The mills are compared.
+Sect
+  Caption: Table 1: Three rows of heads, a line below each row.
+  Table
+    TR
+      TH: 
+      TH [4x1]: Mills of the north
+    TR
+      TH: 
+      TH [2x1]: Hill
+      TH [2x1]: Vale
+    TR
+      TH: Corn
+      TH: Mass
+      TH: Price
+      TH: Mass
+      TH: Price
+    TR
+      TH: Rye
+      TD: 1.5
+      TD: 2.5
+      TD: 3.5
+      TD: 4.5
+    TR
+      TH: Oats
+      TD: 5.1
+      TD: 6.1
+      TD: 7.1
+      TD: 8.1
+Sect
+  Caption: Table 2: Columns that are counted.
+  Table
+    TR
+      TH: 
+      TH: (1)
+      TH: (2)
+      TH: (3)
+    TR
+      TH: 
+      TH: Mass
+      TH: Price
+      TH: Time
+    TR
+      TH: Rye
+      TD: 1.5
+      TD: 2.5
+      TD: 3
+    TR
+      TH: Oats
+      TD: 5.1
+      TD: 6.1
+      TD: 7
+Sect
+  Caption: Table 3: A name beside two rows of heads, no line.
+  Table
+    TR
+      TH [1x2]: Corn
+      TH [2x1]: Hill
+      TH [2x1]: Vale
+    TR
+      TH: Mass
+      TH: Price
+      TH: Mass
+      TH: Price
+    TR
+      TH: Rye
+      TD: 1.5
+      TD: 2.5
+      TD: 3.5
+      TD: 4.5
+    TR
+      TH: Oats
+      TD: 5.1
+      TD: 6.1
+      TD: 7.1
+      TD: 8.1
+Sect
+  Caption: Table 4: Heads again, no line.
+  Table
+    TR
+      TH: Corn
+      TH: Mass
+      TH: Price
+      TH: Time
+    TR
+      TH: Rye
+      TD: 1.5
+      TD: 2.5
+      TD: 3
+    TR
+      TH: Oats
+      TD: 5.1
+      TD: 6.1
+      TD: 7
+    TR
+      TH: Corn
+      TH: Length
+      TH: Width
+      TH: Height
+    TR
+      TH: Rye
+      TD: 1.5
+      TD: 2.5
+      TD: 3
+    TR
+      TH: Oats
+      TD: 5.1
+      TD: 6.1
+      TD: 7
+Sect
+  Caption: Table 5: Groups in groups.
+  Table
+    TR
+      TH: Place
+      TH: Mill
+      TH: Corn
+      TH: Mass
+      TH: Price
+    TR
+      TH [1x4]: Hill
+      TH [1x2]: Upper
+      TH: Rye
+      TD: 1.5
+      TD: 2.5
+    TR
+      TH: Oats
+      TD: 5.1
+      TD: 6.1
+    TR
+      TH [1x2]: Lower
+      TH: Rye
+      TD: 2.1
+      TD: 3.1
+    TR
+      TH: Oats
+      TD: 4.1
+      TD: 5.1
+    TR
+      TH [1x2]: Vale
+      TH [1x2]: Lower
+      TH: Rye
+      TD: 2.1
+      TD: 3.1
+    TR
+      TH: Oats
+      TD: 4.1
+      TD: 5.1
+Sect
+  Caption: Table 6: Boxes left blank.
+  Table
+    TR
+      TH: Place
+      TH: Corn
+      TH: Mass
+      TH: Price
+    TR
+      TH: Hill
+      TH: Rye
+      TD: 1.5
+      TD: 2.5
+    TR
+      TD: 
+      TH: Oats
+      TD: 5.1
+      TD: 6.1
+    TR
+      TH: Vale
+      TH: Rye
+      TD: 2.1
+      TD: 3.1
+    TR
+      TD: 
+      TH: Oats
+      TD: 4.1
+      TD: 5.1
+Sect
+  Caption: Table 7: Groups over pages.
+  Table
+    TR
+      TH: Place
+      TH: Corn
+      TH: Mass
+      TH: Price
+    TR
+      TH [1x2]: Hill
+      TH: Rye
+      TD: 1.5
+      TD: 2.5
+    TR
+      TH: Oats
+      TD: 5.1
+      TD: 6.1
+    TR
+      TH [1x2]: Vale
+      TH: Rye
+      TD: 2.1
+      TD: 3.1
+    TR
+      TH: Oats
+      TD: 4.1
+      TD: 5.1
+Sect
+  Caption: Table 8: New tables: groups.
+  Table
+    TR
+      TH: Place
+      TH: Corn
+      TH: Mass
+      TH: Price
+    TR
+      TH [1x2]: Hill
+      TH: Rye
+      TD: 1.5
+      TD: 2.5
+    TR
+      TH: Oats
+      TD: 5.1
+      TD: 6.1
+    TR
+      TH [1x2]: Vale
+      TH: Rye
+      TD: 2.1
+      TD: 3.1
+    TR
+      TH: Oats
+      TD: 4.1
+      TD: 5.1
+Sect
+  Caption: Table 9: New tables: years.
+  Table
+    TR
+      TH: Year
+      TH: Mass
+      TH: Price
+      TH: Time
+    TR
+      TH [4x1]: In the hills
+    TR
+      TD: 2019
+      TD: 1.5
+      TD: 2.5
+      TD: 3
+    TR
+      TD: 2020
+      TD: 5.1
+      TD: 6.1
+      TD: 7
+    TR
+      TH [4x1]: In the vale
+    TR
+      TD: 2019
+      TD: 2.1
+      TD: 3.1
+      TD: 4
+    TR
+      TD: 2020
+      TD: 4.1
+      TD: 5.1
+      TD: 6
+Sect
+  Caption: Table 10: New tables: a title.
+  Table
+    TR
+      TH [4x1]: Mills of the north
+    TR
+      TH: Corn
+      TH: Mass
+      TH: Price
+      TH: Time
+    TR
+      TH: Rye
+      TD: 1.5
+      TD: 2.5
+      TD: 3
+    TR
+      TH: Oats
+      TD: 5.1
+      TD: 6.1
+      TD: 7

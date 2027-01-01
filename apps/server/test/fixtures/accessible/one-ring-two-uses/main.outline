@@ -1,0 +1,15 @@
+H1: One Ring, Two Uses
+P: A. Writer
+P: November 14, 2023
+H2: 1 Beds
+P: Let τ be the map that moves each tree to the next bed, and let ρ move it back. Then ρ ◦ τ leaves every tree wh
+  Formula alt=tau
+  Formula alt=rho
+  Formula alt=rho circle sign tau
+  Formula alt=tau circle sign rho
+H2: 2 Water
+P: The water of a day is mixed by wn = h(Apn), (1) vn = wn ◦ vn−1, (2) where ◦ denotes the element-wise product o
+  Formula alt=w sub n equals h open paren capital A p sub n close paren, equation (1); v sub n equals w sub n elementwise times v sub n minus 1 end sub, equation (2)
+  Formula alt=circle sign
+  Formula alt=v sub 2 equals w sub 2 elementwise times v sub 1
+  Formula alt=w sub 3 elementwise times v sub 3 plus open paren 2 minus w sub 3 close paren elementwise times z

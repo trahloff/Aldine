@@ -58,7 +58,7 @@ function givenBeside(options) {
   return out;
 }
 
-const NUMBERS = /\\(?:def\s*(\\[A-Za-z]+)|pgfmath(?:set|truncate)macro\s*\{?\s*(\\[A-Za-z]+)\s*\}?)\s*\{([^{}]{1,80})\}/g;
+const NUMBERS = /\\(?:def\s*(\\[A-Za-z]+)|pgfmath(?:set|truncate)macro\s*(?:\{\s*)?(\\[A-Za-z]+)\s*\}?)\s*\{([^{}]{1,80})\}/g;
 /** Puts in what macros stand for that are typed as numbers in the drawing, \def\K{3.5}, each up to where it is defined anew. `isFirst`: only those that hold for all of it, before a loop. */
 function withNumbers(text, isFirst = false) {
   let out = text;
@@ -70,7 +70,7 @@ function withNumbers(text, isFirst = false) {
     const loop = out.indexOf('\\foreach');
     if (isFirst && loop >= 0 && loop < m.index) break;
     const name = m[1] || m[2];
-    const again = [...out.matchAll(new RegExp(`\\\\(?:def|pgfmath(?:set|truncate)macro)\\s*\\{?\\s*\\${name}(?![A-Za-z])`, 'g'))].map((x) => x.index).find((i) => i > m.index) ?? out.length;
+    const again = [...out.matchAll(new RegExp(`\\\\(?:def|pgfmath(?:set|truncate)macro)\\s*(?:\\{\\s*)?\\${name}(?![A-Za-z])`, 'g'))].map((x) => x.index).find((i) => i > m.index) ?? out.length;
     const value = m[1] ? (/^\s*[-+]?[\d.]+\s*$/.test(m[3]) ? m[3].trim() : null) : computed(m[3], m[0].includes('truncate'));
     from = m.index + (value === null || (isFirst && again < out.length) ? m[0].length : 0);
     if (from > m.index) continue;
@@ -200,7 +200,7 @@ function wayOf(a, b) {
 /** A node that is set beside its place, not on it. */
 const BESIDE = /^(?:above|below|left|right|anchor|north|south|east|west)\b/;
 /** Its place is not that where it is typed; a box around others, fit=(a)(b), stands where they do and is none of them. */
-const MOVED = /^(?:[xy]?shift|at|fit)\s*=|\bof\b|^(?:above|below|left|right)[a-z ]*=\s*\{?(?:\d*[1-9]\d*(?:\.\d+)?|0?\.(?:[6-9]\d*|5\d*[1-9]\d*))\s*(?:cm)?\s*\}?$/;
+const MOVED = /^(?:[xy]?shift|at|fit)\s*=|\bof\b|^(?:above|below|left|right)[a-z ]*=\s*\{?(?:\d*[1-9]\d*(?:\.\d+)?|0?\.(?:[6-9]\d*|5\d*[1-9]\d*))\s*(?:(?:cm)\s*)?\}?$/;
 const isMark = (typed) => /^\$?\s*(?:\\(?:bullet|circ|cdot|ast|star|times|textbullet)|[•·*])\s*\$?$/.test(typed);
 const isNumber = (typed) => /^\$?\s*[-−]?[\d.,]+\s*\$?$/.test(typed);
 const isOrigin = (typed) => isNumber(typed) || /^\$?\s*[Oo]\s*\$?$/.test(typed);
@@ -347,7 +347,7 @@ class Reading {
     /** The point typed in brackets, behind `sign`, + or ++. */
     const pointOf = (inner, sign = '') => {
       // [xshift=4mm]a.south is a place at a
-      const typed = inner.trim().replace(/^\[\s*[xy]shift\s*=\s*-?[\d.]+\s*(?:pt|mm|cm|em|ex)?\s*(?:,\s*[xy]shift\s*=\s*-?[\d.]+\s*(?:pt|mm|cm|em|ex)?\s*)?\]\s*(?=[A-Za-z])/, '');
+      const typed = inner.trim().replace(/^\[\s*[xy]shift\s*=\s*-?[\d.]+\s*(?:(?:pt|mm|cm|em|ex)\s*)?(?:,\s*[xy]shift\s*=\s*-?[\d.]+\s*(?:(?:pt|mm|cm|em|ex)\s*)?)?\]\s*(?=[A-Za-z])/, '');
       const name = NAME.exec(typed)?.[1];
       if (!sign && name !== undefined && this.nodes.has(name)) return { name, place: name === typed ? this.nodes.get(name).place : null, key: null };
       // a line to a node that is not known ends there, and another begins
@@ -679,20 +679,23 @@ function allThatDraw(source) {
   return out;
 }
 
+/** A head drawn as a path of its own, as Mathcha writes it: \draw [shift={(256,79)}, rotate = 180] … (10.93,-3.29) .. controls (6.95,-1.4) … */
+const OWN_HEAD = /\[\s*shift\s*=\s*\{\([^()]*\)\}\s*,?\s*rotate[\s\S]{0,300}?\.\.\s*controls/;
+
 /** Whether neither a drawing nor a style that it names has an arrow. */
 function typesNoHead(text, source) {
   const used = [...source.stylesForAll].filter(([name]) => name.startsWith('every ') || text.includes(name)).map(([, value]) => String(value));
-  return ![text, ...used].some((t) => HEADS.test(t));
+  return ![text, ...used].some((t) => HEADS.test(t)) && !OWN_HEAD.test(text);
 }
 
 /** The text of a drawing with such commands written out, but for those that it defines or counts itself. */
 function withDrawn(text, source) {
   // \edge {a, b} {c} of tikz-bayesnet
-  if (!source.definitions().has('edge')) text = text.replace(/\\edge\s*(?:\[([^\][]*)\])?\s*\{([^{}]{1,300})\}\s*\{([^{}]{1,300})\}\s*;?/g, (_, options = '', from, to) => from.split(',').slice(0, 30).flatMap((a) => to.split(',').slice(0, 30).map((b) => `\\draw[->,${options}] (${a.trim()}) -- (${b.trim()});`)).join(' '));
+  if (!source.definitions().has('edge')) text = text.replace(/\\edge\s*(?:(?:\[([^\][]*)\])\s*)?\{([^{}]{1,300})\}\s*\{([^{}]{1,300})\}\s*;?/g, (_, options = '', from, to) => from.split(',').slice(0, 30).flatMap((a) => to.split(',').slice(0, 30).map((b) => `\\draw[->,${options}] (${a.trim()}) -- (${b.trim()});`)).join(' '));
   source.drawnBy ??= commandsThatDraw(source);
   source.drawing ??= allThatDraw(source);
   if (!source.drawnBy.size || text.length > LONGEST) return text;
-  const own = new Set([...text.matchAll(/\\(?:def|let|(?:re)?newcommand\*?|pgfmath[a-z]+macro)\s*\{?\s*\\([A-Za-z]+)/g)].map((m) => m[1]));
+  const own = new Set([...text.matchAll(/\\(?:def|let|(?:re)?newcommand\*?|pgfmath[a-z]+macro)\s*(?:\{\s*)?\\([A-Za-z]+)/g)].map((m) => m[1]));
   for (const m of text.matchAll(/\\foreach([^{]{1,300})/g)) for (const [, name] of m[1].matchAll(/\\([A-Za-z]+)/g)) own.add(name);
   return source.writeOut(text, new Map([...source.drawnBy].filter(([name]) => !own.has(name))));
 }
@@ -713,7 +716,7 @@ function linksIn(labels, builder, tips = []) {
   for (const [drawing, own] of drawings) {
     const text = typedIn(drawing, own, builder);
     if (!text || /\\begin\s*\{(?:semilog|loglog|polar|ternary|smith)?[xy]?axis|\{groupplot\}/.test(text)) continue;
-    source.stylesForAll ??= stylesForAll(source.own().map((file) => source.lines(file).map(withoutComment).join('\n')).join('\n'));
+    source.stylesForAll ??= stylesForAll(source.own().map((file) => source.bare(file)).join('\n'));
     const written = withDrawn(text, source);
     if (drawings.size === 1) labels.isWithoutHeads = typesNoHead(written, source);
     const reading = readLinks(written, source.stylesForAll);
@@ -790,6 +793,10 @@ function linksIn(labels, builder, tips = []) {
         return `${words}${on.length ? `, labelled ${on.join(' and labelled ')}` : ''}`;
       });
       for (const id of new Set(told.flatMap((l) => [l.from, l.to, ...l.through]))) for (const x of (id !== null && find(typedNameOf(id, reading.nodes) || '')) || []) x.isNamed = true;
+      // two lines or more from one part to another: these are one drawing; of names that stand there twice nobody knows which is meant
+      const isOnlyOne = (x) => !labels.some((y) => y !== x && y.text === x.text);
+      const ends = told.filter((l) => l.from !== null).map((l) => [l.from, l.to].map((id) => labelOf.get(id)));
+      labels.isJoined = ends.filter(([a, b]) => a && b && a.part !== b.part && isOnlyOne(a) && isOnlyOne(b)).length > 1;
       lines.forEach((words, i) => said.push({ words, part: partOf(told[i]) }));
     }
     for (const x of reading.nodes.values()) {

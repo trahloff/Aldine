@@ -129,7 +129,7 @@ function clean(pdf, fonts, pages, guess) {
     alone(f);
     alone(pdf.get(pdf.get(f.get('DescendantFonts'))?.[0]));
     if (info.twoBytes && info.used.has(0)) {
-      if (!firstGlyph(pdf.get(pdf.get(f.get('DescendantFonts'))?.[0]))) empty.add(f);
+      if (!firstGlyph(pdf.get(pdf.get(f.get('DescendantFonts'))?.[0])) && (info.onPage || info.isBoxSeen)) empty.add(f);
       if (!info.onPage) otherCode(f, info);
     }
     if (fonts.missing(f)) missing.set(f, fonts.standIn(f));
@@ -174,7 +174,14 @@ function clean(pdf, fonts, pages, guess) {
     if (ops.some((o) => o.op === 'BDC' || o.op === 'BMC')) pdf.setData(x, withoutMarks(bytes));
     const named = pdf.get(pdf.get(x.dict.get('Resources'))?.get('Font')) || new Map();
     let info = null;
+    // a formula exported as a picture may have its words over it, transparent
+    const states = pdf.get(pdf.get(x.dict.get('Resources'))?.get('ExtGState')) || new Map();
+    let isSeen = true;
+    const outer = [];
     for (const o of ops) {
+      if (o.op === 'q') outer.push(isSeen);
+      else if (o.op === 'Q') isSeen = outer.pop() ?? true;
+      else if (o.op === 'gs') { const alpha = pdf.get(pdf.get(states.get(o.args[0]?.name))?.get('ca')); if (alpha !== undefined) isSeen = alpha !== 0; }
       if (o.op === 'Tf' && o.args[0] instanceof Name) info = named.has(o.args[0].name) ? fonts.info(named.get(o.args[0].name)) : null;
       else if (info && SHOW.has(o.op)) {
         const last = o.args[o.args.length - 1];
@@ -183,7 +190,7 @@ function clean(pdf, fonts, pages, guess) {
           if (info.twoBytes) for (let i = 0; i + 1 < s.length; i += 2) {
             const code = s.at(i) * 256 + s.at(i + 1);
             info.used.add(code);
-            if (!code) showing.set(x, named);
+            if (!code) { showing.set(x, named); info.isBoxSeen ||= isSeen; }
           }
           else for (const c of s.bytes) info.used.add(c);
         }

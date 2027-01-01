@@ -20,12 +20,18 @@ const ABOVE = 90;
 const BESIDE = 200;
 const COLUMN = 150;
 
+/** What begins with the name of a host, and an e-mail address, typed without what says that they are one. */
+const HOST_ALONE = /^(?:www\.[a-z\d]|(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+(?:com|org|net|edu|gov|io|eu|ai|dev|info|app|int|co|uk|de|fr|jp|ch|it|es|nl|at|be|se|dk|no|fi|pl|pt|cz|ca|cn|kr|in|br|au)(?=[/?#]|$))/i;
+const MAIL_ALONE = /^[\w.+-]+@(?:[a-z\d-]+\.)+[a-z]{2,}$/i;
+/** An address with "https://" or "mailto:" where it lacks that: a program that shows the PDF takes it for a file, and the link opens nothing. */
+const wholeAddress = (address) => (MAIL_ALONE.test(address) ? `mailto:${address}` : HOST_ALONE.test(address) ? `https://${address}` : address);
+
 /** An address as it goes into a link, or null when it is none that may be opened. */
 function safeAddress(text) {
   const address = text.trim();
   if (address.length > MAX_ADDRESS) return null;
   let url;
-  try { url = new URL(/^(www\.|doi\.org\/)/i.test(address) ? `https://${address}` : address); } catch { return null; }
+  try { url = new URL(wholeAddress(address)); } catch { return null; }
   if (!OUTSIDE.has(url.protocol) || url.username || url.password) return null;
   return url.href;
 }
@@ -101,6 +107,13 @@ class Targets {
     return this.names;
   }
 
+  /** The address of a link annotation as the author typed it, or null when it leads elsewhere. */
+  static typed(pdf, annotation) {
+    const action = pdf.get(annotation.get('A'));
+    const uri = action instanceof Map && pdf.get(action.get('S'))?.name === 'URI' ? pdf.get(action.get('URI')) : null;
+    return uri instanceof Str ? uri.bytes.toString('utf8').trim() : null;
+  }
+
   /** { address }, { element, cites } or null for a link annotation; `cites`: whether it leads to an entry of the references. */
   of(annotation) {
     const { pdf } = this;
@@ -157,4 +170,20 @@ class Targets {
   }
 }
 
-module.exports = { Targets, safeAddress };
+/** Notes on links that open nothing in the PDF, as their addresses lack "https://" or "mailto:": [{ kind, text, element, event }]. `typedAt(address)`: where the author typed one in \url or \href; a class may make a link of \email. */
+function linksToNothing(doc, pdf, typedAt) {
+  const notes = [];
+  const seen = new Set();
+  each(doc, (x) => {
+    const address = x.role === 'Link' && x.links?.[0]?.annotation ? Targets.typed(pdf, x.links[0].annotation) : null;
+    if (!address || address.length > MAX_ADDRESS || seen.has(address) || wholeAddress(address) === address) return;
+    seen.add(address);
+    const event = typedAt(address);
+    if (!event) return;
+    const isMail = MAIL_ALONE.test(address);
+    notes.push({ kind: 'link', same: 'nowhere', isMail, element: x, event, text: `The link to "${address.length > 60 ? `${address.slice(0, 60)}…` : address}" may open nothing in the PDF, because its address lacks ${isMail ? 'mailto:' : 'https://'}` });
+  });
+  return notes;
+}
+
+module.exports = { Targets, safeAddress, linksToNothing };

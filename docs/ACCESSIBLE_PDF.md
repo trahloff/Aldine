@@ -29,32 +29,30 @@ replace a test by someone who uses a screen reader.
 ## How well it reads
 
 Many papers still have a place that misleads: about half of those in English,
-and most in pure mathematics and in other languages. At the end of December
-2026, arXiv papers that had not been used to build this were read from the
-first word to the last and held against their source:
+and most in other languages. On 1 January 2027, arXiv papers that had not been
+used to build this were read from the first word to the last and held against
+their source:
 
 | Papers | Nothing that misleads |
 |---|---|
 | In English, from all fields, drawn by lot | 25 of 48 |
-| In English, outside mathematics and physics (version before) | 12 of 24 |
-| In English, pure mathematics (version before) | 8 of 24 |
-| In French, Spanish, Portuguese and German | 3 of 12 |
+| In German, French, Spanish, Portuguese or Italian, one in English among them | 1 of 15 |
 
 One such place anywhere, in a formula, a table or a note, counts against the
-whole paper, and so does a doubtful one. In pure mathematics about 2 in 1,000
-formulas misled. The version before, judged by the places that differ, had 23 of
-the same 48. Of the same 12 it had 4. So on whole papers the two are level.
+whole paper, and so does a doubtful one. The version before had 25 of the same
+48, judged by the places that differ, and 2 of the same 15. So on whole papers
+the two are level. Of 96 faults put
+in on purpose 94 were found.
+
+This count is stricter than the one of December: a head of a table that is not
+marked as one, and a "continued" line told as a row, now count as faults. Without
+those two kinds it is 29 of 48, and 28 for the version before.
 
 The reading was done by software. No person has listened to these papers yet.
 
-The most common fault in English is a raised label told as a power, such as the
-a in m^a: 7 of the 48. Next come names of several letters, such as CV, told
-letter by letter: 6 of the 48. Most papers that fail in other languages do so
-in one place.
-
-All 60 papers of the last count got their accessible PDF. In another count of
-450 papers each got one too, and in the version before none of them lost a
-letter.
+Drawings typed in the paper are told by their labels and arrows. Of 50 new ones
+18 misled or were wrong, mostly by what was left out: a label of a line that
+sounds like a box of its own. Write a description for a drawing that matters.
 
 The kinds of fault found there are mended round by round. What is left shows
 only in papers nobody has read yet, so the count goes on.

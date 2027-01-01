@@ -1,0 +1,31 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs,multirow}
+\usepackage[hidelinks]{hyperref}
+\title{One name at the top}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\section{Tables}
+The only valley of each table is named beside its first mill.
+\begin{table}[h]\centering\caption{Sacks of one valley.}
+\begin{tabular}{llcc}\toprule
+Valley & Mill & Rye & Oats\\\midrule
+\multirow{4}{*}{North} & Old & 4 & 5\\
+ & New & 7 & 8\\
+ & Far & 1 & 2\\
+ & Red & 3 & 6\\\bottomrule
+\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{The same without a number of rows.}
+\begin{tabular}{llcc}\toprule
+Valley & Mill & Rye & Oats\\\midrule
+South & Blue & 6 & 8\\
+ & Grey & 6 & 9\\
+ & Green & 9 & 2\\\bottomrule
+\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Nothing is named beside the numbers.}
+\begin{tabular}{lcc}\toprule
+Year & Rye & Oats\\\midrule
+1901 & 4 & 5\\
+ & 7 & 8\\
+ & 1 & 2\\\bottomrule
+\end{tabular}\end{table}
+\end{document}

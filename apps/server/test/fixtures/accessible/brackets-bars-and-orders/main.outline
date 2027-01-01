@@ -1,0 +1,26 @@
+H1: 1 Brackets
+P: (f − g)(0) = 0, (µ − ν)(dx), µ(A), ν(A), f(x), (f1 + f2)(x0), (f−1)(y), (u · ∇)u, (n + 1)(n + 2).
+  Formula alt=open paren f minus g close paren open paren 0 close paren equals 0
+  Formula alt=open paren mu minus nu close paren open paren d x close paren
+  Formula alt=mu open paren capital A close paren
+  Formula alt=nu open paren capital A close paren
+  Formula alt=f open paren x close paren
+  Formula alt=open paren f sub 1 plus f sub 2 close paren open paren x sub 0 close paren
+  Formula alt=open paren f to the minus 1 close paren open paren y close paren
+  Formula alt=open paren u dot nabla close paren u
+  Formula alt=open paren n plus 1 close paren open paren n plus 2 close paren
+H1: 2 Bars
+P: |⟨a|B|c⟩|2, |a − b|2, |Pa|−|Pb| 2, |⟨a|c⟩|2, ||a| − |b||2.
+  Formula alt=vertical bar open angle bracket a vertical bar capital B vertical bar c close angle bracket vertical bar squared
+  Formula alt=vertical bar a minus b vertical bar squared
+  Formula alt=the fraction vertical bar capital P sub a vertical bar minus vertical bar capital P sub b vertical bar over 2 end fraction
+  Formula alt=vertical bar open angle bracket a vertical bar c close angle bracket vertical bar squared
+  Formula alt=vertical bar vertical bar a vertical bar minus vertical bar b vertical bar vertical bar squared
+H1: 3 Orders
+P: The fence leaves a strip of a height of order |η|, and |η| < 1. The corrections are of order |ξ|. The order of
+  Formula alt=vertical bar eta vertical bar
+  Formula alt=vertical bar eta vertical bar is less than 1
+  Formula alt=vertical bar xi vertical bar
+  Formula alt=g
+  Formula alt=vertical bar g vertical bar
+  Formula alt=vertical bar k vertical bar

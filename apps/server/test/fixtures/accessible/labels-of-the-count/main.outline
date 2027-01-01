@@ -1,0 +1,76 @@
+H1: Labels That Are No Powers
+P: A. Writer
+P: November 14, 2023
+P: Keywords: random walks · heat kernels · trees
+H2: 1 Replicas
+P: Let m > 0 and a > 0. With n replicas the order parameters are ma and Qaa, and e−m is small.
+  Formula alt=m is greater than 0
+  Formula alt=a is greater than 0
+  Formula alt=n
+  Formula alt=m superscript a
+  Formula alt=capital Q superscript a a end superscript
+  Formula alt=e to the minus m
+H2: 2 Times
+P: The state is ot, the hidden one ht, and the emotion et. The softmax is ez/τ.
+  Formula alt=o superscript t
+  Formula alt=h superscript t
+  Formula alt=e superscript t
+  Formula alt=e to the power quantity z over tau end quantity
+H2: 3 Components
+P: The third component s3 of the spin is kept, where s2 = s(s + 1). The current has the components j0 and j3.
+  Formula alt=s superscript 3
+  Formula alt=s squared equals s open paren s plus 1 close paren
+  Formula alt=j superscript 0
+  Formula alt=j superscript 3
+H2: 4 Means, rows and families
+P: The mean is ⟨x⟩f π, the row [m]n, and the family {(ek, fk)}2n k=1,k̸=r goes on.
+  Formula alt=open angle bracket x close angle bracket sub pi superscript f
+  Formula alt=open bracket m close bracket superscript n
+  Formula alt=open brace open paren e sub k comma f sub k close paren close brace sub k equals 1 comma k is not equal to r end sub superscript 2 n end superscript
+H2: 5 Names of several letters
+P: The errors are RMSE2 x and EFFORT_LEVEL2 i, and the force goes with Wo4 c. The networks are Net1 a and Net2 a.
+  Formula alt=RMSE sub x squared
+  Formula alt=EFFORT_LEVEL sub i squared
+  Formula alt=Wo sub c to the 4
+  Formula alt=Net sub a superscript 1
+  Formula alt=Net sub a superscript 2
+H2: 6 Letters that are numbers elsewhere
+P: The keys are qs and qt, ks and kt, though q > 0. The plastic part of the strain is the second of εe + εp with 
+  Formula alt=q superscript s
+  Formula alt=q superscript t
+  Formula alt=k superscript s
+  Formula alt=k superscript t
+  Formula alt=q is greater than 0
+  Formula alt=epsilon superscript e end superscript plus epsilon superscript p
+  Formula alt=epsilon is greater than 0
+  Formula alt=the fraction u superscript n plus 1 end superscript minus u superscript n over capital delta t end fraction
+  Formula alt=u superscript n
+  Formula alt=vertical bar u vertical bar squared
+  Formula alt=t sub 2 g end sub superscript 3 end superscript e sub g superscript 2
+  Formula alt=x superscript r
+  Formula alt=r
+  Formula alt=x is greater than 0
+  Formula alt=the sum over s of pi superscript s end superscript d superscript s
+  Formula alt=d is greater than 0
+  Formula alt=pi superscript i
+  Formula alt=pi superscript 2
+H2: 7 Other signs
+P: The sums are a ⊞ b and λ ⊴ µ. A turn and a shift are {R|t} and {C4|1 20}, where {x|x > 0} is a set. The settin
+  Formula alt=a boxed plus b
+  Formula alt=lambda left triangle or equal mu
+  Formula alt=open brace capital R vertical bar bold t close brace
+  Formula alt=open brace capital C sub 4 vertical bar the fraction 1 over 2 end fraction 0 close brace
+  Formula alt=open brace x such that x is greater than 0 close brace
+  Formula alt=5 slash 10
+  Formula alt=1 over 2
+H2: 8 Cases by hand
+P: f(x) = {︃ a b if x > 0 if x < 0 a b x > 0 x < 0 g(x) = {︃
+  Formula alt=f open paren x close paren equals a value in 2 cases; case 1: a, if x is greater than 0; case 2: b, if x is less than 0; end cases
+  Formula alt=g open paren x close paren equals a value in 2 cases; case 1: a, if x is greater than 0; case 2: b, if x is less than 0; end cases
+H2: 9 What ends a sentence
+P: x = 1; (1) y = 2; a; b; c, d; u = 1, (2) (3) h = a +b (4)
+  Formula alt=x equals 1;
+  Formula alt=y equals 2; equation (1)
+  Formula alt=a table of 2 rows; row 1: a, b; row 2: c, d; end table
+  Formula alt=u equals 1, equation (2); blank, equation (3)
+  Formula alt=h equals a; plus b; equation (4)

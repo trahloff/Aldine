@@ -1,0 +1,22 @@
+\documentclass{article}\usepackage{amsmath,amssymb}\usepackage{pgfplots}\pgfplotsset{compat=1.18,cells/.style={width=4.4cm,height=4.4cm,xmin=-.5,xmax=2.5,ymin=-.5,ymax=2.5,xtick={0,1,2},xticklabels={3,5,20},ytick={0,1,2},yticklabels={0.1,0.5,0.9},xlabel={$k$},point meta min=0,point meta max=9}}\usepgfplotslibrary{groupplots}
+\newcommand{\cells}[1]{\addplot[matrix plot*,mesh/cols=3,point meta=explicit] table[x=x,y=y,meta=v,row sep=\\] {x y v\\0 0 1\\1 0 2\\2 0 3\\0 1 4\\1 1 5\\2 1 6\\0 2 7\\1 2 8\\2 2 9\\};\foreach \x/\y/\v in {#1} {\edef\onecell{\noexpand\node at (axis cs:\x,\y) {\noexpand\small \v};}\onecell}}
+\begin{document}
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{groupplot}[cells,group style={group size=3 by 1,horizontal sep=.5cm}]
+\nextgroupplot[title={Rye},ylabel={Share}]\cells{0/0/1.1,1/0/2.2,2/0/3.1,0/1/4.2,1/1/5.1,2/1/6.3,0/2/7.7,1/2/8.1,2/2/9.0}
+\nextgroupplot[title={Oats},yticklabels={}]\cells{0/0/1.4,1/0/2.1,2/0/3.3,0/1/4.4,1/1/5.5,2/1/6.6,0/2/7.1,1/2/8.8,2/2/8.9}
+\nextgroupplot[title={Spelt},yticklabels={},colorbar horizontal,colorbar style={at={(0,-.45)},anchor=north west,width=3cm,xtick={0,3,6,9}}]\cells{0/0/1.7,1/0/2.6,2/0/3.5,0/1/4.1,1/1/5.8,2/1/6.2,0/2/7.4,1/2/8.3,2/2/8.6}
+\end{groupplot}\end{tikzpicture}
+\caption{Three plots with numbers in their cells.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}[x=1pt,y=1pt]\node at (-85,0) {mill};\draw (-85,0) circle (38);\foreach \x/\n in {0/rye,86/oats,172/spelt} {\draw (\x,0) circle (41);\node at (\x-36,34) {1};\node at (\x+36,34) {2};\node at (\x+36,-34) {3};\node at (\x-36,-34) {4};\node at (\x,0) {\n};}\node at (172,-14) {bread};\node at (86,14) {pot};\end{tikzpicture}
+\caption{Four circles that nearly touch.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\draw (0,0) rectangle (4,2);\fill (1,1) circle (2pt);\node at (3,1.5) {rye by the river};\end{tikzpicture}\qquad\begin{tikzpicture}\draw (0,0) rectangle (4,2);\draw (1,1) circle (5pt);\node at (3,1.5) {oats by the wood};\end{tikzpicture}
+\caption{One point, and one circle.}
+\end{figure}
+\end{document}

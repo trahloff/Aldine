@@ -31,7 +31,7 @@ P: The pair (xk, λk) follows (xk−1, λk−1), as xk i and xk+1 do, and λk+1 
   Formula alt=i equals j or i in capital E
   Formula alt=open brace open paren a table of 2 rows; row 1: x; row 2: y; end table close paren such that x in capital V comma y in capital W close brace
   Formula alt=n choose k
-  Formula alt=open paren beta sub i close paren, for i in capital I end range is defined as open paren capital K plus 1 close paren to the minus 1 k
+  Formula alt=open paren beta sub i close paren, for i in capital I end range is defined as open paren capital K plus 1 close paren to the power minus 1 end power k
   Formula alt=open brace z sub i close brace, for i from 1 to m end range left arrow open brace y sub i close brace
   Formula alt=mu
   Formula alt=microkelvins

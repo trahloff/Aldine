@@ -1,0 +1,15 @@
+H1: Des graphes semblables
+P: A. Auteur
+P: 14 novembre 2023
+H2: 1 Graphes
+P: Deux graphes K1 et L1 sont les mêmes quand une bijection respecte leurs arêtes ; on écrit alors K1 ≃ L1, sans 
+  Formula alt=K majuscule indice 1
+  Formula alt=L majuscule indice 1
+  Formula alt=K majuscule indice 1 signe semblable ou égal L majuscule indice 1
+P: Le complexe d’un graphe vérifie C• ≃ D•.
+  Formula alt=C majuscule indice puce signe semblable ou égal D majuscule indice puce
+H2: 2 Nombres
+P: On trouve x ≃ 3,2, puis y ≃ 4,1 et a + b ≃ c + d.
+  Formula alt=x approximativement égal à 3 virgule 2
+  Formula alt=y approximativement égal à 4 virgule 1
+  Formula alt=a plus b approximativement égal à c plus d

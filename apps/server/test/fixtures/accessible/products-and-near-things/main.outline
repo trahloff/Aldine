@@ -5,8 +5,8 @@ H2: 1 Gates
 P: The locks are functions g : Rn → Rn and s : X → Y. We have st = gt ◦ st−1 + (1 − gt) ◦ rt, where ◦ denotes the
   Formula alt=g colon blackboard capital R to the n to blackboard capital R to the n
   Formula alt=s colon capital X to capital Y
-  Formula alt=s sub t equals g sub t circle sign s sub t minus 1 end sub plus open paren 1 minus g sub t close paren circle sign r sub t
-  Formula alt=circle
+  Formula alt=s sub t equals g sub t elementwise times s sub t minus 1 end sub plus open paren 1 minus g sub t close paren elementwise times r sub t
+  Formula alt=circle sign
 H2: 2 Scales
 P: The height scales as h ∼ L2 with the length, and the cost has the scaling c ∼ L3/2, and so Ek ∼ ak−5/3 and v ∼
   Formula alt=h scales as capital L squared
@@ -17,7 +17,7 @@ P: The height scales as h ∼ L2 with the length, and the cost has the scaling c
   Formula alt=nu tilde sign n plus capital O open paren epsilon squared close paren
   Formula alt=capital L sub 1 tilde sign open paren 1 plus 0.3 close paren capital L sub 2
   Formula alt=capital N sub a tilde sign capital N over 2
-  Formula alt=m scales as capital O open paren capital N squared close paren
+  Formula alt=m is of the order of capital O open paren capital N squared close paren
   Formula alt=z tilde sign capital A e to the power minus t end power plus capital B e to the power quantity t over 2 end quantity
   Formula alt=y tilde sign y sub 0 plus epsilon y sub 1
   Formula alt=w sub 1 w sub 2 tilde sign w sub 1

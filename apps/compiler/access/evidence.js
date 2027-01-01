@@ -55,12 +55,14 @@ const REASONS = {
   pushesForward: /\bpush[-‐ ]?forwards?\b|\bimage\s+measures?\b|\btransport\s+(?:maps?|plans?)\b/i,
   hasCapProducts: /\bcap[-‐ ]+products?\b/i,
   hasCoproducts: /\bcoproducts?\b|\bpush-?outs?\b|\bcategor(?:y|ies)\b/i,
+  // "◁ for the ideals", of an algebra, also in other languages
+  isIdeal: /[⊴◁⊲◃][^.]{0,60}(?<!\p{L})id[ée]a(?:ls?|ux|is|le|li|les)(?!\p{L})|(?<!\p{L})id[ée]a(?:ls?|ux|is|le|li|les)(?!\p{L})[^.]{0,40}[⊴◁⊲◃]/iu,
   isNormal: /\bnormal\s+(?:closed\s+|open\s+)?subgroups?\b/i,
   hasLimits: /\bas\s+[^\s.]{1,12}\s*[→⟶↓↑]|\blim\b|\blimits?\b/i,
   // "A ∼ B if A ≲ B ≲ A"
   definesTilde: /\b(?:writes?|denotes?|notation|symbol|say|means?)\b[^.]{0,40}\S\s*∼\s*\S[^.]{0,90}(?:\bconstants?\b|\bcomparable\b|[≲≤⩽≪])|∼[^.]{0,60}\b(?:up to|equality|equivalen\w+)\b[^.]{0,30}\bconstants?\b/i,
   // "f ∼ g if lim f/g = 1", and "indifference is defined by X ∼ Y"
-  definesRatio: /∼\s*\S+\s*,?\s*(?:if|when|iff|means|to mean)\b[^.;]{0,30}\blim[^.;]{0,60}=\s*1(?!\.?\d)/i,
+  definesRatio: /∼\s*\S+\s*(?:,\s*)?(?:if|when|iff|means|to mean)\b[^.;]{0,30}\blim[^.;]{0,60}=\s*1(?!\.?\d)/i,
   isIndifferent: /\bindifferen(?:t|ce)\b[^.;]{0,60}∼|∼[^.;]{0,60}\bindifferen(?:t|ce)\b/i,
   // "f ≲ g if f ≤ Cg for a constant C"
   equalsUpToConstant: /≃[^.]{0,80}\b(?:up to|for some)\s+(?:(?:an?|the|some|absolute|universal|positive|numerical|multiplicative|fixed|finite|independent|implicit|two)\s+){0,3}constants?\b|\b(?:implicit|implied|hidden)\s+constants?\b[^.]{0,80}≃/i,
@@ -105,6 +107,9 @@ const REASONS = {
   divides: /\b(?:divides|divisib\w+|divisors?|coprime)\b/i,
   hasProductsOfGraphs: /\bCartesian\s+products?\b/i,
   changesMeasure: /\bequivalent\s+(?:\w+\s+){0,2}measures?\b|\bmeasures?\s+(?:is|are)\s+equivalent\b|\bGirsanov\b|\bRadon\s*[-‐–]\s*Nikod|\bchange\s+of\s+(?:probability\s+)?measure|\bnew\s+probability\s+measure\b/i,
+  isOnGraphs: /\b(?:sub|hyper|di|multi)graphs?\b|\b(?:complete|simple|undirected|directed|connected|planar|bipartite|finite|random|regular)\s+graphs?\b|\bgraphs?\s+(?:with|on)\s+\S+\s+(?:vertices|nodes)\b|\b(?:[Ll]et|two)\b[^.]{0,40}\bgraphs\b/,
+  // what is alike in form there, and never near
+  isOnStructures: /\b(?:isomorph|homeomorph|diffeomorph|homotop|(?:co)?homolog(?:y|ies|ical)\b|functor)|\b(?:normal|abelian|finite|free|quotient|symmetric|cyclic|dihedral|fundamental|Galois|Lie|profinite|nilpotent)\s+(?:sub)?groups?\b|\bchain\s+complex(?:es)?\b|\b(?:manifolds|algebras|sheaf|sheaves)\b|\b(?:vector|topological|metric)\s+spaces?\b/i,
   hasRandomGraphs: /\brandom\s+(?:\w+\s+)?(?:hyper|di)?graphs?\b/i,
   hasWaves: /d[’'´ʼ]\s?Alembert|\bwave\s+(?:operator|equation)|\bbox\s+operator/i,
   isModal: /\bmodal\s+(?:logics?|operators?|formulas?|axioms?|depth|\S*\s?calculus)|\bmodalit(?:y|ies)\b|\bprovability\b|\bKripke\s+(?:frames?|models?)/i,
@@ -340,6 +345,13 @@ function relatesNothing(kids, i) {
 const kidsIn = (x) => (!x ? [] : x.type === 'mrow' ? x.kids : [x]);
 /** Re, Pe and the other numbers of flows, which nothing is drawn from. */
 const isPureNumber = (x) => /^(?:Re|Pe|Pr|Ra|Nu|Ma|We|Sc|Gr|Ca|Bi|St|Fr|Ro|Ek|Da|Kn|De|Wi|Bo|Oh|Le|Sh)$/.test(plain(x));
+const isUnit = (x) => (x?.type === 'mtext' || (x?.type === 'mi' && x.upright && !x.operator)) && /^\s*[a-zA-Zµμ°ÅΩ]{1,6}\s*$/u.test(x.text);
+/** 5, 10³ s and 3 × 10⁴ km s⁻¹: a number, which may have a power of ten and a unit; `isMeasured` where it has one of them. */
+function sizeAt(part) {
+  const own = part.filter((k) => k.type !== 'mspace' && !isSign(k, '.'));
+  if (stem(own[0])?.type !== 'mn' || !own.every((k) => stem(k)?.type === 'mn' || isUnit(stem(k)) || isSign(k, '×·⋅/−-'))) return null;
+  return { isMeasured: own.some((k) => (k.type === 'msup' && k.base.type === 'mn') || isUnit(stem(k))) };
+}
 /** Re ∼ Pe ∼ 1: whether the ∼ at `i` is one of several up to a number. They say the same thing all along. */
 function isInChain(kids, i) {
   const isEnd = (k) => k.type === 'mtext' || (k.type === 'mspace' && kids.length > WIDEST) || isSign(k, ',;=<>≤≥≪≫→⇒');
@@ -348,14 +360,19 @@ function isInChain(kids, i) {
   // the end tells most rows apart, and a long one asks this for each of its signs
   let end = to;
   while (end > i && (kids[end].type === 'mspace' || isSign(kids[end], '.'))) end--;
-  if (stem(kids[end])?.type !== 'mn') return false;
+  if (stem(kids[end])?.type !== 'mn' && !isUnit(stem(kids[end]))) return false;
   while (from > 0 && i - from < WIDEST && !isEnd(kids[from - 1])) from--;
   const row = kids.slice(from, to + 1);
-  const at = row.flatMap((k, n) => (unstruck(k) === '∼' ? [n] : []));
+  // the first of q(z ∼ 1) ∼ 0.3 stands in brackets by itself
+  let depth = 0;
+  const depths = row.map((k) => (isSign(k, ')]}⟩') ? --depth : isSign(k, '([{⟨') ? depth++ : depth));
+  const at = row.flatMap((k, n) => (unstruck(k) === '∼' && depths[n] === depths[i - from] ? [n] : []));
   if (at.length < 2 || !at[0]) return false;
-  const last = row.slice(at.at(-1) + 1).filter((k) => k.type !== 'mspace' && !isSign(k, '.'));
-  return last.length === 1 && stem(last[0])?.type === 'mn' && row.slice(0, at[0]).some((k) => holds(k, (y) => y.type === 'mi'));
+  const size = sizeAt(row.slice(at.at(-1) + 1));
+  return size && row.slice(0, at[0]).some((k) => holds(k, (y) => y.type === 'mi')) ? size : false;
 }
+/** t ∼ L/v ∼ 10³ s: whether a row has such an estimate. */
+const estimates = (kids) => kids.some((k, i) => unstruck(k) === '∼' && isInChain(kids, i).isMeasured);
 /** ∼ with nothing before it: before a letter it would be heard as the mark above that one, "tilde R". */
 const loneTilde = (kids, i) => (kids[i + 1] && !isSign(kids[i + 1], ')],;|') ? 'tilde sign' : 'tilde');
 
@@ -370,6 +387,9 @@ function wordOfTilde(kids, i, says, near) {
   if (!before.length && after.length && kids[i].isBehind && !says.hasOwnTilde && (isLaw(law) || isDensity(law) || (says.isOfChance && isNamedWithArguments(law)))) return 'is distributed as';
   if (!before.length || !after.length) return before.length || after.length || kids[i].isBehind ? 'tilde sign' : 'tilde';
   if (isLaw(law) || isDensity(law)) return 'is distributed as';
+  // b ∼ ∏_i N(0, 1), and ∏_i p_i where the paper speaks of chance: a law for each of its entries; n! ∼ ∏ k is a number
+  const each = /^[∏⨂]$/.test(stem(law[0])?.text || '') && before.length === 1 && !says.hasOwnTilde ? law.slice(1) : [];
+  if (isNamedWithArguments(each) || (says.isOfChance && /^[PQpqμνπρℙℚ]$/.test(stem(each[0])?.text?.normalize('NFKC') || '') && (each.length === 1 ? !!lowOf(each[0]) : isSign(each[1], '(') && isSign(each.at(-1), ')')))) return 'is distributed as';
   if ([...before, ...after].some((k) => isSign(k, '△▵▲∆'))) return 'is similar to';
   // Z ∼ CE(Z) of a paper on choices
   if (says('isIndifferent') && (areOfOneKind(before, after) || (before.length === 1 && isCapital(before[0]) && argumentsOf(law).has(plain(before[0]))))) return 'is indifferent to';
@@ -408,6 +428,8 @@ function wordOfTilde(kids, i, says, near) {
     if (isOfSame && !says('definesTilde') && (says('isAsymptotic') || (says('hasLimits') && !says('isOrderOfMagnitude')))) return 'is asymptotically equal to';
     return says('isAsymptoticallyEquivalent') ? 'is asymptotically equivalent to' : 'tilde sign';
   }
+  // t ∼ L²/D beside t ∼ L/v ∼ 10³ s sets two times equal; a word beside it says more
+  if (kind === 'scale' && says.estimates && lettersIn(after).size > 1) return 'tilde sign';
   if (kind === 'scale' && !says('definesTilde') && says('scales') && fits('scales as')) return 'scales as';
   if (says('isAsymptoticallyEquivalent')) return 'is asymptotically equivalent to';
   if (says.agreed && says.agreed !== 'scales as' && fits(says.agreed)) return says.agreed;
@@ -518,7 +540,7 @@ function wordOfRare(sign, kids, i, says) {
     case '≍': return says('isAlike') ? 'is equivalent to' : says('isAlikeInSize') || sidesBeside(kids, i).some(isReckoned) ? null : 'asymptotic sign';
     case '⊸': return says('isLinear') ? null : 'multimap arrow';
     case '⨿': case '∐': return says('hasCoproducts') ? null : says('unitesDisjointly') ? 'disjoint union' : 'coproduct sign';
-    case '⊴': case '◁': case '⊲': case '◃': return says('isNormal') && !kids.some((k) => isSign(k, '▷⊳▹')) && isCapital(kids[i - 1]) && isCapital(kids[i + 1]) ? 'is a normal subgroup of' : null;
+    case '⊴': case '◁': case '⊲': case '◃': return says('isNormal') && !says('isIdeal') && !kids.some((k) => isSign(k, '▷⊳▹')) && isCapital(kids[i - 1]) && isCapital(kids[i + 1]) ? 'is a normal subgroup of' : null;
     default: return null;
   }
 }
@@ -717,11 +739,11 @@ function weigh(tree, says, near = '') {
       if (sign === '□' && !k.said && (isBox() || (says('hasProductsOfGraphs') && next && isCapital(next) && isCapital(last || {})))) tell(k, 'box');
       // the sign by itself, "where ⇒ denotes weak convergence"
       if (/^[⇒⟹]$/.test(sign) && !k.said && kids.length === 1 && /\b(?:denotes?|means?|marks?|signifies|represents?|indicates?|stands?\s+for)\b/i.test(near) && !IMPLIES.test(near)) tell(k, 'double arrow');
-      if (sign === '∼' && !isStruck(k) && isInChain(kids, i)) { tell(k, says('isOrderOfMagnitude') ? 'is of the order of' : 'tilde sign'); return; }
+      if (sign === '∼' && !isStruck(k) && isInChain(kids, i)) { tell(k, isInChain(kids, i).isMeasured || says('isOrderOfMagnitude') ? 'is of the order of' : 'tilde sign'); return; }
       // a | ∼π: it relates nothing
       if (sign === '∼' && /^is (?:distributed as|similar to|equivalent to)/.test(k.said || '') && relatesNothing(kids, i)) { tell(k, loneTilde(kids, i)); return; }
       // "is about 5" is said of numbers: not of 2^{−j}, nor where the paper defines a ∼ b
-      if (sign === '∼' && /^(?:is )?about$/.test(k.said || '') && !(next?.text === '0' && (!i || (isLetterLike(last) && !highOf(last))) && kids.length < 5 && says('isMeasured') && !says('definesTilde') && !says.hasOwnTilde) && (i || (next?.text === '0' && kids.length > 1)) && ((next?.text === '0' && (!kids[i + 2] || isSign(kids[i + 2], ',.;'))) || says('definesTilde') || isPowerOfLetters(next))) tell(k, wordInChain(kids, i, says, near));
+      if (sign === '∼' && /^(?:is )?about$/.test(k.said || '') && !(next?.text === '0' && (!i || (isLetterLike(last) && !highOf(last) && kids.length < 5) || (isSign(last, ')') && isLetterLike(kids[0]) && kids.length < 9)) && says('isMeasured') && !says('definesTilde') && !says.hasOwnTilde) && (i || (next?.text === '0' && kids.length > 1)) && ((next?.text === '0' && (!kids[i + 2] || isSign(kids[i + 2], ',.;'))) || says('definesTilde') || isPowerOfLetters(next))) tell(k, wordInChain(kids, i, says, near));
       else if (sign === '∼' && (!k.said || /or similar|^is similar to$/.test(k.said))) tell(k, kids.length === 1 || relatesNothing(kids, i) ? loneTilde(kids, i) : wordInChain(kids, i, says, near));
       // (X, ≽): the relation itself
       else if (CURLY[sign] && !k.said) tell(k, !next || isSign(next, ')],') || !last || isSign(last, '(,') ? curly(sign, kids, i).replace(/^is /, '') : curly(sign, kids, i));
@@ -736,12 +758,12 @@ function weigh(tree, says, near = '') {
       else if (sign === '⊗' && !k.said && last && next && !says('multipliesTensors') && !sidesBeside(kids, i).some((part) => isOfSpaces(part) || isOfStates(part))) tell(k, 'circled times');
       // x ⋆ y is not x^⋆ y, nor x ⊥ y what x^⊥ y is; two measures μ ⊥ ν are singular, and of vectors u ⊥ n one is not independent
       else if (sign === '⋆' && !k.said && last && next && !isSign(last, '([{,=') && !isSign(next, ')]},=')) tell(k, 'star sign');
-      // Y ⊥ A ∣ X: no line stands on another given a third
-      else if (sign === '⊥' && (!k.said || k.said === 'perpendicular') && says('isIndependent') && isCapital(last) && isCapital(next) && kids.slice(i + 2).some((y) => isSign(y, '|∣') && y.role === 'rel' && !y.pair) && !kids.slice(0, i).some((y) => isSign(y, '{|∣'))) {
+      // Y¹ ⊥ A ∣ X and (Y⁰, Y¹) ⊥ A ∣ X: no line stands on another given a third
+      else if (sign === '⊥' && (!k.said || k.said === 'perpendicular') && says('isIndependent') && (isCapital(stem(last || {})) || isSign(last, ')}')) && isCapital(stem(next || {})) && kids.slice(i + 2).some((y) => isSign(y, '|∣') && y.role === 'rel' && !y.pair) && !kids.slice(0, i).some((y) => isSign(y, '|∣')) && kids.slice(0, i).filter((y) => isSign(y, '{')).length === kids.slice(0, i).filter((y) => isSign(y, '}')).length) {
         tell(k, 'is independent of');
         const bar = kids.slice(i + 2).find((y) => isSign(y, '|∣') && y.role === 'rel');
         if (!bar.said || bar.said === 'vertical bar') tell(bar, 'given');
-      } else if (sign === '⊥' && (!k.said || k.said === 'perpendicular') && last && next && !isSign(last, '([{,=') && !isSign(next, ')]},=')) tell(k, says('isOrthogonal') ? 'is perpendicular to' : says('isIndependent') && ([last, next].every(isCapital) || kids.some((y) => isSign(y, '|∣'))) && ![last, next].every((y) => /^[μνλπρσ]$/.test(plain(y))) ? 'is independent of' : 'perpendicular sign');
+      } else if (sign === '⊥' && (!k.said || k.said === 'perpendicular') && last && next && !isSign(last, '([{,=') && !isSign(next, ')]},=')) tell(k, /(?<!\blinearly\s+)\bindependen(?:t|ce)\b/i.test(near) && !/\borthogonal|\bperpendicular/i.test(near) && [last, next].every((y) => isLetterLike(y)) ? 'is independent of' : says('isOrthogonal') && !(says('isIndependent') && [last, next].every((y) => isLetterLike(y))) ? 'is perpendicular to' : says('isIndependent') && ((!says('isOrthogonal') && [last, next].every(isCapital)) || kids.some((y) => isSign(y, '|∣'))) && ![last, next].every((y) => /^[μνλπρσ]$/.test(plain(y))) ? 'is independent of' : 'perpendicular sign');
       // Γ ⊢ ⊥ is falsity without a word on it
       else if (sign === '⊥' && (k.said === 'bottom' || (kids.length === 1 && !!k.said))) tell(k, says.hasTop || says('hasLeast') || (k.said === 'bottom' && kids.length > 1 && !isScript) || isSign(last, '⊢⊨⊃¬⇒←⟵') ? 'bottom' : isScript ? 'perp' : 'perpendicular sign');
       // tᶜ ∥ q − 1: tᶜ divides it and tᶜ⁺¹ does not
@@ -771,4 +793,4 @@ function weigh(tree, says, near = '') {
 /** The signs it looks at, as they stand in MathML. */
 const WEIGHED = /[⨍-⨏]|∖.*>\/<|[£⊔⨆⨁⊃⇏|∣∪∩⊣□∼≻≺⪰⪯≽≼⊢⊩⊕⊗×≃→⟶⃗←⟵↔⟷≁⊁⊀⋡⋠⊮≄≲≳≴≵∘⋆⊥∥‖∦!⇒⟹⋈⨝⊎⨄⨃⊍↠⇝≍⊸⨿∐⊴◁⊲◃˙\u0307]|poly/;
 
-module.exports = { definesByTwoBounds, hasFactorial, IMPLIES, joinedWithOthers, reasonsIn, weigh, WEIGHED };
+module.exports = { areOfOneKind, definesByTwoBounds, estimates, hasFactorial, IMPLIES, joinedWithOthers, reasonsIn, weigh, WEIGHED };

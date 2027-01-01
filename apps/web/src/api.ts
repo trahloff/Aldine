@@ -748,7 +748,8 @@ export interface AccessibleReport {
   fonts: Array<{ name: string; standIn: string | null; pages: number[]; graphic: string | null }>;
   symbols: Array<AccessiblePlace & { font: string }>;
   untagged: Array<{ page: number | null; text: string }>;
-  notes: Array<AccessiblePlace & { kind: string; text: string }>;
+  /** `mend`: what to do about it; `open`: whether something is left to do; `places`: all of them, when there is more than one. */
+  notes: Array<AccessiblePlace & { kind: string; text: string; mend: string; open: boolean; places: AccessiblePlace[] }>;
   /** Options that would stop this paper from typesetting. */
   avoid: Array<'graphicx' | 'tikz'>;
   /** Why there is no web page; null when there is one, or the server makes none. */

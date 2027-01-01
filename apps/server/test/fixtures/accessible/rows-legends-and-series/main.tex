@@ -1,0 +1,55 @@
+\documentclass{article}\usepackage{amsmath,amssymb}\usepackage{pgfplots}\pgfplotsset{compat=1.18}\usepgfplotslibrary{groupplots}
+\begin{document}
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{axis}[width=5cm,title={Rye},xlabel={Days},ylabel={Sacks}]\addplot {x};\end{axis}\begin{axis}[width=5cm,at={(6cm,0)},title={Oats},xlabel={Days},ylabel={Carts}]\addplot {x^2};\end{axis}
+\foreach \x/\n in {0/old mill,4/new mill} {\draw[thick] (\x,-1.6) -- +(.6,0);\node[anchor=west] at (\x+.6,-1.6) {\small \n};}\end{tikzpicture}
+\caption{One legend below two plots.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}[every node/.style={draw,align=center}]\node at (0,0) {grain and flour\\[4pt] miller and guild of bakers\\[4pt] sack and price};\node at (6,0) {the mill by\\ the river};\node at (6,-1.5) {the barn of\\ the village};\node at (0,-2) {one loaf\\ for each house\\ in the street};\end{tikzpicture}
+\caption{Three things in one box, and one thing in others.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\node at (2,1) {\small way of the grain};\node at (7.4,1) {\small change of price};
+\foreach \y/\a/\e/\p in {0/s/t/0,1/\bot/t/{-\lambda},2/s/\bot/{+\lambda},3/\bot/\bot/0} {\node at (0,-.8*\y) {$\a$};\node at (1.2,-.8*\y) {$j_0$};\node at (2.4,-.8*\y) {$i_1$};\node at (3.6,-.8*\y) {$\cdots$};\node at (4.8,-.8*\y) {$j_\ell$};\node at (6,-.8*\y) {$\e$};\node at (7.4,-.8*\y) {$\p$};\draw[->] (.3,-.8*\y) -- (.9,-.8*\y);\draw[->] (5.1,-.8*\y) -- (5.7,-.8*\y);}\end{tikzpicture}
+\caption{Four rows below two names.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\begin{axis}[ybar,symbolic x coords={rye,oats,spelt},xtick=data,width=6cm,ymin=0,error bars/y dir=both,error bars/y explicit]\addplot table[x=n,y=v,y error=e] {
+n v e
+rye 3 1
+oats 2 1
+spelt 1 1
+};\addplot table[x=n,y=v,y error=e] {
+n v e
+rye 2 1
+oats 3 1
+spelt 2 1
+};\end{axis}\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}[ybar,width=6cm,xmin=0,xmax=4,ymin=0,error bars/y dir=both,error bars/y explicit]\addplot table[x=n,y=v,y error=e] {
+n v e
+1 3 1
+2 2 1
+};\addplot table[x=n,y=v,y error=e] {
+n v e
+1 2 1
+2 3 1
+};\draw (axis cs:0,2) -- (axis cs:4,2);\end{axis}\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}[ybar,width=6cm,xmin=0,xmax=4,ymin=0,error bars/y dir=both,error bars/y explicit]\addplot[fill=red] table[x=n,y=v,y error=e] {
+n v e
+1 3 1
+};\addplot[fill=blue] table[x=n,y=v,y error=e] {
+n v e
+2 2 1
+};\end{axis}\end{tikzpicture}
+\caption{Bars in series, and two bars.}
+\end{figure}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}\foreach \x/\a/\b/\c in {0/(a) rye/coarse/dark,4/(b) oats/fine/pale,8/(c) spelt/finer/brown} {\draw (\x-1.4,-2) rectangle (\x+1.4,1);\node at (\x,.5) {\a};\node at (\x,-.5) {\b};\node at (\x,-1.5) {\c};}\end{tikzpicture}
+\caption{Three drawings, no rows.}
+\end{figure}
+\end{document}

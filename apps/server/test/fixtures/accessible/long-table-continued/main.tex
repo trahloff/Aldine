@@ -1,0 +1,97 @@
+\documentclass{article}
+\usepackage{booktabs,longtable}
+\title{A long table}\author{Ada Example}
+\begin{document}\maketitle
+\section{Fruit}
+Each tree is counted.
+\begin{longtable}{@{}rl*{4}{r}@{}}
+\caption{Fruit picked per tree.}\\
+\toprule
+Tree & Kind & \multicolumn{2}{c}{Year 1} & \multicolumn{2}{c}{Year 2} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+ & & Weight & Share & Weight & Share \\
+\midrule
+\endfirsthead
+\multicolumn{6}{c}{\tablename~\thetable{} (continued)}\\
+\toprule
+Tree & Kind & \multicolumn{2}{c}{Year 1} & \multicolumn{2}{c}{Year 2} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+ & & Weight & Share & Weight & Share \\
+\midrule
+\endhead
+\midrule
+\multicolumn{6}{r}{Continued on next page}\\
+\endfoot
+\bottomrule
+\endlastfoot
+1 & Plum of row 1 & 0.11 & 21.0 & 0.31 & 31.0 \\
+2 & Plum of row 2 & 0.12 & 22.0 & 0.32 & 32.0 \\
+3 & Plum of row 3 & 0.13 & 23.0 & 0.33 & 33.0 \\
+4 & Plum of row 4 & 0.14 & 24.0 & 0.34 & 34.0 \\
+5 & Plum of row 5 & 0.15 & 25.0 & 0.35 & 35.0 \\
+6 & Plum of row 6 & 0.16 & 26.0 & 0.36 & 36.0 \\
+7 & Plum of row 7 & 0.17 & 27.0 & 0.37 & 37.0 \\
+8 & Plum of row 8 & 0.18 & 28.0 & 0.38 & 38.0 \\
+9 & Plum of row 9 & 0.19 & 29.0 & 0.39 & 39.0 \\
+10 & Plum of row 10 & 0.110 & 210.0 & 0.310 & 310.0 \\
+11 & Plum of row 11 & 0.111 & 211.0 & 0.311 & 311.0 \\
+12 & Plum of row 12 & 0.112 & 212.0 & 0.312 & 312.0 \\
+13 & Plum of row 13 & 0.113 & 213.0 & 0.313 & 313.0 \\
+14 & Plum of row 14 & 0.114 & 214.0 & 0.314 & 314.0 \\
+15 & Plum of row 15 & 0.115 & 215.0 & 0.315 & 315.0 \\
+16 & Plum of row 16 & 0.116 & 216.0 & 0.316 & 316.0 \\
+17 & Plum of row 17 & 0.117 & 217.0 & 0.317 & 317.0 \\
+18 & Plum of row 18 & 0.118 & 218.0 & 0.318 & 318.0 \\
+19 & Plum of row 19 & 0.119 & 219.0 & 0.319 & 319.0 \\
+20 & Plum of row 20 & 0.120 & 220.0 & 0.320 & 320.0 \\
+21 & Plum of row 21 & 0.121 & 221.0 & 0.321 & 321.0 \\
+22 & Plum of row 22 & 0.122 & 222.0 & 0.322 & 322.0 \\
+23 & Plum of row 23 & 0.123 & 223.0 & 0.323 & 323.0 \\
+24 & Plum of row 24 & 0.124 & 224.0 & 0.324 & 324.0 \\
+25 & Plum of row 25 & 0.125 & 225.0 & 0.325 & 325.0 \\
+26 & Plum of row 26 & 0.126 & 226.0 & 0.326 & 326.0 \\
+27 & Plum of row 27 & 0.127 & 227.0 & 0.327 & 327.0 \\
+28 & Plum of row 28 & 0.128 & 228.0 & 0.328 & 328.0 \\
+29 & Plum of row 29 & 0.129 & 229.0 & 0.329 & 329.0 \\
+30 & Plum of row 30 & 0.130 & 230.0 & 0.330 & 330.0 \\
+31 & Plum of row 31 & 0.131 & 231.0 & 0.331 & 331.0 \\
+32 & Plum of row 32 & 0.132 & 232.0 & 0.332 & 332.0 \\
+33 & Plum of row 33 & 0.133 & 233.0 & 0.333 & 333.0 \\
+34 & Plum of row 34 & 0.134 & 234.0 & 0.334 & 334.0 \\
+35 & Plum of row 35 & 0.135 & 235.0 & 0.335 & 335.0 \\
+36 & Plum of row 36 & 0.136 & 236.0 & 0.336 & 336.0 \\
+37 & Plum of row 37 & 0.137 & 237.0 & 0.337 & 337.0 \\
+38 & Plum of row 38 & 0.138 & 238.0 & 0.338 & 338.0 \\
+39 & Plum of row 39 & 0.139 & 239.0 & 0.339 & 339.0 \\
+40 & Plum of row 40 & 0.140 & 240.0 & 0.340 & 340.0 \\
+41 & Plum of row 41 & 0.141 & 241.0 & 0.341 & 341.0 \\
+42 & Plum of row 42 & 0.142 & 242.0 & 0.342 & 342.0 \\
+43 & Plum of row 43 & 0.143 & 243.0 & 0.343 & 343.0 \\
+44 & Plum of row 44 & 0.144 & 244.0 & 0.344 & 344.0 \\
+45 & Plum of row 45 & 0.145 & 245.0 & 0.345 & 345.0 \\
+46 & Plum of row 46 & 0.146 & 246.0 & 0.346 & 346.0 \\
+47 & Plum of row 47 & 0.147 & 247.0 & 0.347 & 347.0 \\
+48 & Plum of row 48 & 0.148 & 248.0 & 0.348 & 348.0 \\
+49 & Plum of row 49 & 0.149 & 249.0 & 0.349 & 349.0 \\
+50 & Plum of row 50 & 0.150 & 250.0 & 0.350 & 350.0 \\
+51 & Plum of row 51 & 0.151 & 251.0 & 0.351 & 351.0 \\
+52 & Plum of row 52 & 0.152 & 252.0 & 0.352 & 352.0 \\
+53 & Plum of row 53 & 0.153 & 253.0 & 0.353 & 353.0 \\
+54 & Plum of row 54 & 0.154 & 254.0 & 0.354 & 354.0 \\
+55 & Plum of row 55 & 0.155 & 255.0 & 0.355 & 355.0 \\
+56 & Plum of row 56 & 0.156 & 256.0 & 0.356 & 356.0 \\
+57 & Plum of row 57 & 0.157 & 257.0 & 0.357 & 357.0 \\
+58 & Plum of row 58 & 0.158 & 258.0 & 0.358 & 358.0 \\
+59 & Plum of row 59 & 0.159 & 259.0 & 0.359 & 359.0 \\
+60 & Plum of row 60 & 0.160 & 260.0 & 0.360 & 360.0 \\
+61 & Plum of row 61 & 0.161 & 261.0 & 0.361 & 361.0 \\
+62 & Plum of row 62 & 0.162 & 262.0 & 0.362 & 362.0 \\
+63 & Plum of row 63 & 0.163 & 263.0 & 0.363 & 363.0 \\
+64 & Plum of row 64 & 0.164 & 264.0 & 0.364 & 364.0 \\
+65 & Plum of row 65 & 0.165 & 265.0 & 0.365 & 365.0 \\
+66 & Plum of row 66 & 0.166 & 266.0 & 0.366 & 366.0 \\
+67 & Plum of row 67 & 0.167 & 267.0 & 0.367 & 367.0 \\
+68 & Plum of row 68 & 0.168 & 268.0 & 0.368 & 368.0 \\
+69 & Plum of row 69 & 0.169 & 269.0 & 0.369 & 369.0 \\
+\end{longtable}
+\end{document}

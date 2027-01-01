@@ -96,4 +96,15 @@ function remove(list, x) {
   if (i >= 0) list.splice(i, 1);
 }
 
-module.exports = { isText, isImage, element, block, leaf, isInline, piecesOf, textPieces, firstText, lastText, wordsOf, textOf, reading, each, find, remove };
+/** Characters as the page has them: a macro may make the end of a formula first, \\boldsymbol a box in it. As they are when they do not all stand in one stream. */
+function inPageOrder(pieces) {
+  const [first] = pieces;
+  let isSorted = true;
+  for (let i = 0; i < pieces.length; i++) {
+    if (pieces[i].order === undefined || pieces[i].stream !== first.stream) return pieces;
+    if (i && pieces[i].order < pieces[i - 1].order) isSorted = false;
+  }
+  return isSorted ? pieces : [...pieces].sort((a, b) => a.order - b.order);
+}
+
+module.exports = { inPageOrder, isText, isImage, element, block, leaf, isInline, piecesOf, textPieces, firstText, lastText, wordsOf, textOf, reading, each, find, remove };

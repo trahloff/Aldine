@@ -1,0 +1,32 @@
+H1: Maps on smaller sets
+P: A. Writer
+P: November 14, 2023
+H2: 1 Families
+P: Let f : X → Y be a map in a family F, and let S ⊂ X and T ⊂ X.
+  Formula alt=f colon capital X to capital Y
+  Formula alt=capital F
+  Formula alt=capital S is a subset of capital X
+  Formula alt=capital T is a subset of capital X
+P: The families are {f|S : f ∈ F} and {f|S : f ∈ F}, and one map in this category of maps is {f|S}.
+  Formula alt=open brace f restricted to capital S such that f in capital F close brace
+  Formula alt=open brace f restricted to capital S such that f in capital F close brace
+  Formula alt=open brace f restricted to capital S close brace
+P: Its value there is f|S(x). Two maps agree when f|S = g|S, and on both sets when f|S∩T = h.
+  Formula alt=f restricted to quantity capital S end quantity open paren x close paren
+  Formula alt=f restricted to capital S equals g restricted to capital S
+  Formula alt=f restricted to quantity capital S intersection capital T end quantity equals h
+P: The maps that vanish there are {f | f|S = 0} or {f|f|S = 0}.
+  Formula alt=open brace f such that f restricted to capital S equals 0 close brace
+  Formula alt=open brace f such that f restricted to capital S equals 0 close brace
+P: A set with two conditions is {g : A → B, g|C = h} or {g ∈ M, g|C = h}, or {g : A → B | g|C = h}.
+  Formula alt=open brace g colon capital A to capital B comma g restricted to capital C equals h close brace
+  Formula alt=open brace g in capital M comma g restricted to capital C equals h close brace
+  Formula alt=open brace g colon capital A to capital B such that g restricted to capital C equals h close brace
+H2: 2 Conditions
+P: The sets {x|x > 0} and {x | S(x)} have conditions, and {A|B : C} stays open.
+  Formula alt=open brace x such that x is greater than 0 close brace
+  Formula alt=open brace x such that capital S open paren x close paren close brace
+  Formula alt=open brace capital A such that capital B colon capital C close brace
+P: A chance is p(f|S), and an energy at one temperature is u|K.
+  Formula alt=p open paren f given capital S close paren
+  Formula alt=u vertical bar sub capital K

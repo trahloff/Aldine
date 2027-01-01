@@ -1,0 +1,29 @@
+\documentclass{article}
+\usepackage{amssymb}
+\makeatletter
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{remark}{Remark}
+% as the class of a publisher has it: a run-in head and no box of its own
+\newenvironment{proof}[1][Proof]{\par\addvspace{6pt}\noindent{\itshape #1}\hskip 5pt\ignorespaces}{\par\addvspace{6pt}}
+\def\qed{\hfill\hbox{$\square$}}
+\makeatother
+\title{Proofs inside statements}\author{Anna Miller}\date{May 2030}
+\begin{document}\maketitle
+\section{Sacks}
+\begin{theorem} Sacks are heavy.
+\begin{proof} Since they are full, we weigh one of them. \qed \end{proof}
+\end{theorem}
+\begin{lemma} Carts are slow.
+\begin{proof}[Proof of Lemma 1] Since they have two wheels, nobody waits for $a$. \qed \end{proof}
+\end{lemma}
+\begin{lemma} Doors are low. \end{lemma}
+\begin{proof} Since we go through one of them every day. \qed \end{proof}
+\begin{remark} Not all of them are. \qed \end{remark}
+\begin{theorem} Mills are loud.
+\begin{proof} We hear one.
+
+And another, by night, as is known. \qed \end{proof}
+That is all of it. \qed
+\end{theorem}
+\end{document}

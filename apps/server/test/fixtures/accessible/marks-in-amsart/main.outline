@@ -1,9 +1,11 @@
 H1: SAILS IN A LIGHT WIND
 P: ANN OAR 1,2, BENJAMIN REED 1,∗, AND CLEO MILL 2
   Reference
+    Span alt=mark 1, 2
   Reference
     Span alt=mark 1, star
   Reference
+    Span alt=mark 2
 P: Abstract. The sails turn in m2 ways.
   Formula alt=m squared
 H2: 1. Wind

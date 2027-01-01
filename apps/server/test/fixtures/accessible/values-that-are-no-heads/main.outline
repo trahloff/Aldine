@@ -1,0 +1,141 @@
+H1: Values that are no heads
+P: Anna Miller
+P: May 2030
+P: The mills are compared.
+Sect
+  Caption: Table 1: Counts with notes.
+  Table
+    TR
+      TH: Sacks a
+      TD: 120
+      TD: 95 b
+      TD: 110
+      TD: 88 a,b
+    TR
+      TH: Score
+      TD: 71.2
+      TD: 65.0
+      TD: 74.9
+      TD: 60.3
+    TR
+      TH: Price
+      TD: 14
+      TD: –
+      TD: 12
+      TD: —
+Sect
+  Caption: Table 2: Slopes.
+  Table
+    TR
+      TH: Slope
+      TD: 0.12 (0.03)
+      TD: −0.05 (0.02)
+        Formula alt=minus
+      TD: (0.07)
+    TR
+      TH: Effect
+      TD: 0.12***
+      TD: 0.08*
+      TD: 0.01
+    TR
+      TH: Speed
+      TD: 31
+      TD: 28
+      TD: 35
+Sect
+  Caption: Table 3: Years in groups.
+  Table
+    TR
+      TH: Year
+      TH: Rye
+      TH: Oats
+      TH: Bran
+    TR
+      TH [4x1]: In the hills
+    TR
+      TD: 2019
+      TD: 1
+      TD: 2
+      TD: 3
+    TR
+      TD: 2020
+      TD: 4
+      TD: 5
+      TD: 6
+    TR
+      TH [4x1]: In the vale
+    TR
+      TD: 2019
+      TD: 7
+      TD: 8
+      TD: 9
+    TR
+      TD: 2020
+      TD: 1
+      TD: 2
+      TD: 3
+Sect
+  Caption: Table 4: Two notes by hand.
+  Table
+    TR
+      TH: Mill
+      TH: Mass
+      TH: Share †
+        Reference
+          Span alt=mark dagger
+    TR
+      TH: Upper mill ∗
+        Reference
+          Span alt=mark star
+      TD: 12.5
+      TD: 45
+    TR
+      TH: Lower mill
+      TD: 8.1 †
+        Reference
+          Span alt=mark dagger
+      TD: 12
+  Note: ∗ Closed in winter.
+    Lbl: ∗
+      Span alt=star
+    P: Closed in winter.
+  Note: † Without May.
+    Lbl: †
+      Span alt=dagger
+    P: Without May.
+Sect
+  Caption: Table 5: A cross.
+  Table
+    TR
+      TH: Mill
+      TH: Open
+      TH: Dry
+    TR
+      TH: Upper mill
+      TD: yes
+      TD: ×
+        Formula alt=cross
+    TR
+      TH: Lower mill
+      TD: ×
+        Formula alt=cross
+      TD: yes
+Sect
+  Caption: Table 6: Tools on a turned page.
+  Table
+    TR
+      TH: Mill
+      TH: Tool
+      TH: Speed
+    TR
+      TH: Upper mill
+      TD: mill_a
+      TD: 3
+    TR
+      TH: Lower mill
+      TD: sieve_b_2
+      TD: 4
+    TR
+      TH: New mill
+      TD: old one
+      TD: 5

@@ -1,0 +1,31 @@
+H1: Norms Named After Their Space
+P: A. Writer
+P: November 14, 2023
+H2: 1 Names above a norm
+P: Let r > 0 and s > 0 be real numbers, and let B and B′ be Banach spaces. The norm of B′ is written ∥ · ∥B′ , th
+  Formula alt=r is greater than 0
+  Formula alt=s is greater than 0
+  Formula alt=capital B
+  Formula alt=capital B prime
+  Formula alt=capital B prime
+  Formula alt=double vertical bar dot double vertical bar superscript capital B prime end superscript
+  Formula alt=double vertical bar x double vertical bar superscript capital X star end superscript
+  Formula alt=double vertical bar x double vertical bar superscript capital L superscript 2 end superscript
+  Formula alt=double vertical bar x double vertical bar superscript capital H superscript 1 open paren capital omega close paren end superscript
+  Formula alt=double vertical bar x double vertical bar to the p
+  Formula alt=double vertical bar x double vertical bar to the power p prime end power
+  Formula alt=vertical bar capital G vertical bar to the power capital O open paren 1 close paren end power
+H2: 2 What follows a power
+P: The norms r−s∥ · ∥ and r−s ∥·∥ are equivalent. We have (k + 1)−1dk and x−1|y|, but x−1y is short.
+  Formula alt=r to the power minus s end power double vertical bar dot double vertical bar
+  Formula alt=r to the power minus s end power double vertical bar dot double vertical bar
+  Formula alt=open paren k plus 1 close paren to the power minus 1 end power d superscript k
+  Formula alt=x to the power minus 1 end power vertical bar y vertical bar
+  Formula alt=x to the minus 1 y
+H2: 3 Sets of numbers
+P: A point x ∈ R3, a pair in N2, a lattice Z2, a space C4 and a torus R2/Z2.
+  Formula alt=x in blackboard capital R cubed
+  Formula alt=blackboard capital N squared
+  Formula alt=blackboard capital Z squared
+  Formula alt=blackboard capital C to the 4
+  Formula alt=blackboard capital R squared slash blackboard capital Z squared

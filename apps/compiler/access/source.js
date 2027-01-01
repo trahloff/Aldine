@@ -3,8 +3,10 @@ const fs = require('fs');
 const path = require('path');
 const { placeOf, readAs, unescape, utf8 } = require('./record.js');
 const { typedFormula } = require('./typedmath.js');
-const { namesIn } = require('./names.js');
+const { isAbroad } = require('./glosses.js');
+const { namesIn, withoutAccents, withoutMarks } = require('./names.js');
 const { gathers } = require('./guard.js');
+const { formulasIn, withoutFormulas } = require('./formulas.js');
 
 /** Files TeX or a class author wrote, where nobody looks for a paper's own title or captions. */
 const GENERATED = /\.(aux|toc|bbl|out|cls|sty|lof|lot)$/;
@@ -109,9 +111,45 @@ function lineCounter(text) {
   return (to) => { for (let i = text.indexOf('\n', at); i >= 0 && i < to; i = text.indexOf('\n', at)) { line++; at = i + 1; } return line; };
 }
 
+/** The environments of a display. */
+const DISPLAYS = 'equation|align|gather|multline|eqnarray|displaymath|math|flalign|alignat';
 /** An \xygraph longer than this is none that ends. */
 const LONGEST_XY = 20000;
-const withoutComment = (line) => line.replace(/(^|[^\\])%.*/, '$1');
+/** More blanks than this in a row are as many to every pattern, each of which would try them all. */
+const MOST_BLANKS = 100;
+/** A line without its comment, each blank in its place. */
+const uncommented = (line) => (line.includes('%') ? line.replace(/(^|[^\\])%.*/, '$1') : line);
+const withoutComment = (line) => {
+  const text = uncommented(line);
+  return text.length > MOST_BLANKS ? text.replace(LONG_BLANKS, (run) => run.slice(0, MOST_BLANKS)) : text;
+};
+const LONG_BLANKS = new RegExp(`(?<!\\s)\\s{${MOST_BLANKS + 1},}`, 'g');
+
+/** Whether a run of 600 letters made of one part of 2 to 12 may be in a line: it would hold one of these places, and the letters there come again at once. */
+function mayRepeat(line) {
+  for (let i = 0; i < line.length; i += 300) {
+    const own = line.slice(i, i + 24);
+    for (let n = 2; n <= 12; n++) if (line.startsWith(own, i + n)) return true;
+  }
+  return false;
+}
+
+/**
+ * A line of a file without what no author types: the same sign, or the same few,
+ * hundreds of times in a row, and words of more letters than a page has. The
+ * patterns for what authors do type would try each of them with each other. The
+ * places behind such a run are no longer those TeX counts; nothing is there.
+ */
+const LONG_LINE = 1000;
+function tamed(line) {
+  if (line.length < LONG_LINE) return line;
+  const short = line
+    .replace(/(\S)\1{500,}/g, (run) => run.slice(0, 500))
+    .replace(/(?<!\s)\s{1000,}/g, (run) => run.slice(0, 1000))
+    .replace(/(?<![A-Za-z\x80-\xff])[A-Za-z\x80-\xff]{2000,}/g, (run) => run.slice(0, 2000))
+    .replace(/(?<!\d)\d{1000,}/g, (run) => run.slice(0, 1000));
+  return !mayRepeat(short) ? short : short.replace(/(.{2,12}?)\1{300,}/g, (run, part) => (run.length > 3000 ? run.slice(0, 3000 - (3000 % part.length)) : run));
+}
 
 /**
  * The arguments in an event's text (`H2 *{Results}`), or null when it has none.
@@ -161,7 +199,7 @@ function within(dir, file) {
 const MOST_ROWS = 500;
 
 /** Ways to give a command a meaning that definitions() does not read. */
-const REDEFINED = /\\(?:let|futurelet)\s*\\([A-Za-z@]+)|\\(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand\s*\{?\s*\\([A-Za-z@]+)/g;
+const REDEFINED = /\\(?:let|futurelet)\s*\\([A-Za-z@]+)|\\(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand\s*(?:\{\s*)?\\([A-Za-z@]+)/g;
 /** Six small letters and more, a quarter of them vowels and not in the order of the alphabet, as softmax: nobody multiplies so many, but the text need not have the word. */
 function isLikeAWord(word) {
   const rises = [...word].filter((c, i) => i && c.charCodeAt() - word.charCodeAt(i - 1) === 1).length;
@@ -177,7 +215,7 @@ const INDEX_WORDS = /^(max|min|opt|ref|eff|tot|avg|loc|obs|pred|init|train|test|
 /** What \def makes of single bytes, \def<8E>{\'e}, in a text from before UTF-8 that names no encoding: Map from the byte's character to its letter. */
 const MARKS = { "'": '\u0301', '`': '\u0300', '^': '\u0302', '"': '\u0308', '~': '\u0303', c: '\u0327', '=': '\u0304', '.': '\u0307', v: '\u030c', u: '\u0306', H: '\u030b', r: '\u030a', k: '\u0328' };
 const WHOLE = { oe: 'œ', OE: 'Œ', ae: 'æ', AE: 'Æ', ss: 'ß', o: 'ø', O: 'Ø', l: 'ł', L: 'Ł', aa: 'å', AA: 'Å' };
-const lettersOfBytes = (typed) => new Map([...typed.matchAll(/\\def\s*([\x80-\xff])\s*\{\s*\\(?:(['`^"~=.]|[cvuHrk](?![A-Za-z]))\s*\{?\s*(\\?[A-Za-z])\s*\}?|(oe|OE|ae|AE|ss|aa|AA|[oOlL])(?![A-Za-z])\s*)\s*(?:\{\})?\}/g)]
+const lettersOfBytes = (typed) => new Map([...typed.matchAll(/\\def\s*([\x80-\xff])\s*\{\s*\\(?:(['`^"~=.]|[cvuHrk](?![A-Za-z]))\s*(?:\{\s*)?(\\?[A-Za-z])\s*\}?|(oe|OE|ae|AE|ss|aa|AA|[oOlL])(?![A-Za-z])\s*)\s*(?:\{\})?\}/g)]
   .map(([, byte, mark, letter, whole]) => [byte, whole ? WHOLE[whole] : (letter.replace('\\', '') + MARKS[mark]).normalize('NFC')]));
 
 class Source {
@@ -199,7 +237,7 @@ class Source {
     const DEFINED = /\\(?:DefineVerbatimEnvironment|lstnewenvironment|newminted\s*\[(\w+)\])\s*\{([A-Za-z]+\*?)\}/g;
     const OWN = /\\(?:re)?newenvironment\*?\s*\{([A-Za-z]+\*?)\}\s*(?:\[[^\]]*\]\s*)*(?=\{)/g;
     this.code ??= new Set(this.own().flatMap((file) => {
-      const text = this.lines(file).map(withoutComment).join('\n');
+      const text = this.bare(file);
       // \begin{verbatim} cannot be typed in a definition, but \verbatim can
       const own = [...text.matchAll(OWN)].filter((m) => /\\(?:[BL]?[Vv]erbatim|alltt|lstlisting)(?![A-Za-z@])/.test(argumentsFrom(text, m.index + m[0].length, 1).braces[0] || ''));
       return [...[...text.matchAll(DEFINED)].map((m) => m[1] || m[2]), ...own.map((m) => m[1])];
@@ -207,15 +245,15 @@ class Source {
     return this.code;
   }
 
-  /** Whether TeX moves the box of tcolorbox that begins at an event to another place: `float` among its options, or among those its environment was made with. */
+  /** Whether TeX moves the listing or the box of tcolorbox that begins at an event to another place: `float` among its options, or among those its environment was made with. */
   isBoxAfloat({ event, text: name }) {
     const HAS = /(?:^|[,{])\s*float\*?\s*(?:[=,}]|$)/;
     this.boxesAfloat ??= new Set(!this.uses('tcolorbox') ? [] : this.own().flatMap((file) => {
-      const text = this.lines(file).map(withoutComment).join('\n');
+      const text = this.bare(file);
       return [...text.matchAll(/\\(?:(?:re)?newtcolorbox|(?:New|Renew|Provide|Declare)TColorBox)\s*(?:\[[^\]]*\]\s*)?\{([A-Za-z]+\*?)\}/g)]
         .filter((m) => HAS.test(argumentsFrom(text, m.index + m[0].length, 2).braces.at(-1) || '')).map((m) => m[1]);
     }));
-    return this.boxesAfloat.has(name) || (this.uses('tcolorbox') && (this.argumentsOf(event, 0)?.brackets || []).some((b) => HAS.test(b)));
+    return this.boxesAfloat.has(name) || ((this.uses('tcolorbox') || name === 'lstlisting') && (this.argumentsOf(event, 0)?.brackets || []).some((b) => HAS.test(b)));
   }
 
   /** Whether a \verbatiminput or \VerbatimInput, or a command of the author's own with one in it, ends at a character's place. */
@@ -228,12 +266,12 @@ class Source {
     // a box that may break sets what it holds at its end
     const before = typed.replace(/\\end\s*\{tcolorbox\}\s*$/, '');
     const [, ended] = /\\end\s*\{([^{}]+)\}\s*$/.exec(before) || [];
-    if (/\\VerbatimInsertBuffer\s*(\[[^\]]*\])?\s*$/.test(before)) return true;
+    if (/\\VerbatimInsertBuffer\s*(?:(\[[^\]]*\])\s*)?$/.test(before)) return true;
     if (ended) return ended === 'tcblisting' || this.own().some((file) => this.lines(file).some((l) => /TCBListing|\\newtcblisting/.test(l) && l.includes(`{${ended}}`)) || /\\verbatiminput/.test(this.lines(file).join('\n').split(`environment{${ended}}`)[1]?.slice(0, 800).split(/\\newenvironment|\\begin\{document/)[0]));
     const [, name] = /\\([A-Za-z@]+)\*?\s*(?:\[[^\]]*\]\s*)*(?:\{[^{}]*\}\s*)*\{[^{}]*\}[}\s]*$/.exec(before) || [];
     if (!name) return false;
     // fancyvrb sets again what it has kept, and makes commands of the author's own
-    this.readers ??= new Set(this.own().flatMap((file) => [...this.lines(file).map(withoutComment).join('\n').matchAll(/\\CustomVerbatimCommand\s*\{?\\([A-Za-z@]+)\}?\s*\{[BL]?VerbatimInput\}/g)].map((m) => m[1])));
+    this.readers ??= new Set(this.own().flatMap((file) => [...this.bare(file).matchAll(/\\CustomVerbatimCommand\s*\{?\\([A-Za-z@]+)\}?\s*\{[BL]?VerbatimInput\}/g)].map((m) => m[1])));
     return this.readers.has(name) || /^([BL]?[Vv]erbatim[iI]nput|[BL]?UseVerbatim)$/.test(name) || /\\([BL]?[Vv]erbatim[iI]nput|[BL]?UseVerbatim)(?![A-Za-z])/.test(this.bodyOf(name));
   }
 
@@ -251,7 +289,7 @@ class Source {
   listFiles() {
     if (!this.lists) {
       this.lists = new Set();
-      for (const file of this.own()) for (const [, , a, b] of this.lines(file).map(withoutComment).join('\n').matchAll(/\\(newlistof(?:\s*\[[^\]]*\])?\s*\{[^{}]*\}\s*\{([^{}]+)\}|@starttoc\s*\{([^{}]+)\})/g)) this.lists.add((a || b).trim());
+      for (const file of this.own()) for (const [, , a, b] of this.bare(file).matchAll(/\\(newlistof(?:\s*\[[^\]]*\])?\s*\{[^{}]*\}\s*\{([^{}]+)\}|@starttoc\s*\{([^{}]+)\})/g)) this.lists.add((a || b).trim());
     }
     return this.lists;
   }
@@ -260,8 +298,9 @@ class Source {
   uses(name) {
     this.used ??= new Map();
     if (!this.used.has(name)) {
-      const asked = new RegExp(`\\\\(?:usepackage|RequirePackage|documentclass|LoadClass)\\s*(?:\\[[^\\]]*\\]\\s*)?\\{[^{}]*(?<![A-Za-z-])${name}(?![A-Za-z\\d-])[^{}]*\\}`);
-      this.used.set(name, this.files.some((f) => new RegExp(`(^|/)${name}\\.(sty|cls)$`).test(f || '')) || this.own().some((file) => asked.test(this.lines(file).map(withoutComment).join('\n'))));
+      this.asked ??= this.own().flatMap((file) => [...this.bare(file).matchAll(/\\(?:usepackage|RequirePackage|documentclass|LoadClass)\s*(?:\[[^\]]{0,9999}\]\s*)?\{([^{}]*)\}/g)].map((m) => m[1]));
+      const own = new RegExp(`(?<![A-Za-z-])${name}(?![A-Za-z\\d-])`);
+      this.used.set(name, this.files.some((f) => new RegExp(`(^|/)${name}\\.(sty|cls)$`).test(f || '')) || this.asked.some((names) => own.test(names)));
     }
     return this.used.get(name);
   }
@@ -276,10 +315,8 @@ class Source {
     const [begins, ends] = [calls('begin'), calls('end')];
     const isCalled = begins && ends ? new RegExp(`\\\\(?:${begins})(?![A-Za-z]).*?\\\\(?:${ends})(?![A-Za-z])`, 'gs') : null;
     for (const file of this.own()) {
-      const text = this.lines(file).map(withoutComment).join('\n')
-        .replace(isCalled || /(?!)/, ' ')
-        .replace(/\\begin\s*\{(equation|align|gather|multline|eqnarray|displaymath|math|flalign|alignat|tikzpicture)\*?\}.*?\\end\s*\{\1\*?\}/gs, ' ')
-        .replace(/\$\$.*?\$\$|\\\[.*?\\\]|\\\(.*?\\\)|(?<!\\)\$[^$]*\$/gs, ' ')
+      // Schlüssel and Schl\"ussel are one word, kept by its letters without their accents
+      const text = withoutFormulas(withoutFormulas(withoutMarks(withoutAccents(utf8(this.bare(file)))).replace(isCalled || /(?!)/, ' '), () => ' ', { names: `${DISPLAYS}|tikzpicture`, isOnlyNames: true }), () => ' ')
         .replace(/\\(?:[a-zA-Z]*(?:ref|cite)[a-zA-Z]*|label|input|include|includegraphics|usepackage|begin|end)\*?\s*(?:\[[^\]]*\]\s*)*\{[^{}]*\}|\\[A-Za-z@]+/g, ' ');
       for (const [word] of text.matchAll(/[A-Za-z]{3,}/g)) { const w = word.toLowerCase(); this.prose.set(w, (this.prose.get(w) || 0) + 1); }
     }
@@ -289,19 +326,18 @@ class Source {
 
   /** What is typed in the formulas of the paper and, unless `isAll` is false, in its definitions, one after the other. */
   * partsInFormulas(isAll = true, isOfText = false) {
-    const MATH = /\\begin\s*\{(equation|align|gather|multline|eqnarray|displaymath|math|flalign|alignat)\*?\}.*?\\end\s*\{\1\*?\}|\$\$.*?\$\$|\\\[.*?\\\]|\\\(.*?\\\)|(?<!\\)\$(?:[^$\n]|\n(?![ \t]*\n))*\$/gs;
     // a formula ends with its paragraph: one $ too few, as behind a % the author forgot to escape, must not turn the rest of the paper inside out
     // `isOfText`: without the sources a paper names
     for (const file of this.own()) {
       if (isOfText && /\.bbl$/i.test(this.files[file] || '')) continue;
-      const text = this.lines(file).map(withoutComment).join('\n');
-      for (const [part] of (isOfText ? text.replace(/\\begin\s*\{thebibliography\}.*/s, '') : text).matchAll(MATH)) yield part;
+      const text = isOfText ? this.bare(file).replace(/\\begin\s*\{thebibliography\}.*/s, '') : this.bare(file);
+      for (const [from, to] of formulasIn(text, { names: DISPLAYS, isInParagraph: true })) yield text.slice(from, to);
     }
     if (isAll) for (const { body, end = '' } of this.definitions().values()) { yield body; yield end; }
   }
 
   /** Whether the paper asks for the fonts of pdfTeX, by [T1]{fontenc} or [T1]{polski}. */
-  asksForT1() { return this.own().some((file) => this.lines(file).some((line) => /\\usepackage\s*\[[^\]]*\b(?:T1|T2A|OT4|QX)\b[^\]]*\]\s*\{(?:fontenc|polski)\}/.test(withoutComment(line)))); }
+  asksForT1() { return this.own().some((file) => this.lines(file).some((line) => /\\usepackage\s*\[(?=[^\]]{0,999}\b(?:T1|T2A|OT4|QX)\b)[^\]]{0,9999}\]\s*\{(?:fontenc|polski)\}/.test(withoutComment(line)))); }
 
   /** Whether the paper draws with package axodraw, which writes PostScript. */
   usesAxodraw() {
@@ -312,9 +348,9 @@ class Source {
   /** The names the paper sets both in bold and in an upright face, \\mathbf{GL} and \\operatorname{GL}: they are two things. */
   namesInBold() {
     if (this.inBold) return this.inBold;
-    const text = [...this.partsInFormulas(), ...this.own().map((file) => (this.lines(file).map(withoutComment).join('\n').match(/\\DeclareMathOperator\*?\s*\{?\s*\\[A-Za-z]+\s*\}?\s*\{[^{}]*\}/g) || []).join('\n'))].join('\n');
+    const text = [...this.partsInFormulas(), ...this.own().map((file) => (this.bare(file).match(/\\DeclareMathOperator\*?\s*(?:\{\s*)?\\[A-Za-z]+\s*(?:\}\s*)?\{[^{}]*\}/g) || []).join('\n'))].join('\n');
     const named = (calls) => new Set([...text.matchAll(new RegExp(`\\\\(?:${calls})\\s*\\{\\s*([A-Za-z]{2,})\\s*\\}`, 'g'))].map((m) => m[1]));
-    const plain = named('operatorname\\*?|mathrm|text|textrm|textup|DeclareMathOperator\\*?\\s*\\{?\\s*\\\\[A-Za-z]+\\s*\\}?');
+    const plain = named('operatorname\\*?|mathrm|text|textrm|textup|DeclareMathOperator\\*?\\s*(?:\\{\\s*)?\\\\[A-Za-z]+\\s*\\}?');
     this.inBold = new Set([...named('mathbf|textbf|bm|boldsymbol|pmb')].filter((name) => plain.has(name)));
     return this.inBold;
   }
@@ -326,10 +362,13 @@ class Source {
    */
   decimals() {
     const parts = [...this.partsInFormulas(false)].join('\n').replace(/[([{]\s*-?\d+(?:,\d+)+\s*(?:\\(?:right|[bB]igg?r?)\s*)?\\?[)\]}]/g, ' ').replace(/_\s*\{[^{}]*\}/g, ' ');
-    const found = [...parts.matchAll(/(?<![\d,.}]|(?<![A-Za-z])[i-nrs]\s*(?:=|\\neq?)\s*)\d+,\d+(?![\d.]|\s*,\s*\d|,\S)/g)];
+    // {2p-1,2q-1} in a paper that has 2q by itself: a list, whose second part begins with a factor
+    const factors = new Set([...parts.matchAll(/(?<![\d.,])(\d+)\s*([A-Za-z]|\\[A-Za-z]+)/g)].map((m) => m[1] + m[2]));
+    const isFactor = ({ 0: number, index }) => { const behind = /^\s*([A-Za-z]|\\[A-Za-z]+)/.exec(parts.slice(index + number.length, index + number.length + 40)); return !!behind && factors.has(number.split(',')[1] + behind[1]); };
+    const found = [...parts.matchAll(/(?<![\d,.}]|(?<![A-Za-z])[i-nrs]\s*(?:=|\\neq?)\s*)\d+,\d+(?![\d.]|\s*,\s*\d|,\S)/g)].filter((m) => !isFactor(m));
     // 6,62 and 0,05, a number with its power of ten or its error, and one that is all of the formula but its sign
     const isSure = ({ 0: number, index }) => /^(?:0,\d\d+|\d,\d*[1-9])$/.test(number) && number.length > 3
-      || /^\s*(?:\\,|~)?\s*(?:\\times|\\cdot|\\pm|\\%)/.test(parts.slice(index + number.length))
+      || /^\s*(?:(?:\\,|~)\s*)?(?:\\times|\\cdot|\\pm|\\%)/.test(parts.slice(index + number.length))
       || (/(?:^|\n)\$?\s*(?:[-+]|\\pm|\\approx|\\sim)\s*$/.test(parts.slice(0, index)) && /^\s*\$?(?:\n|$)/.test(parts.slice(index + number.length)));
     const isEnough = found.length > 2 || found.some(isSure);
     return new Set(isEnough && found.length > 3 * (parts.match(/(?<![\d.])\d+\.\d/g) || []).length ? found.map((m) => m[0]) : []);
@@ -351,7 +390,7 @@ class Source {
 
   /** Whether the points of numbers in formulas are printed as commas, as babel does in Spanish but for Mexico and where it is told not to. */
   printsPointsAsCommas() {
-    const text = this.own().map((file) => this.lines(file).map(withoutComment).join('\n')).join('\n');
+    const text = this.own().map((file) => this.bare(file)).join('\n');
     return /\\(?:usepackage|documentclass|RequirePackage)\s*\[[^\]]*\bspanish\b/.test(text) && !/\bmexico\b|\bes-(?:nodecimaldot|minimal)\b|\\decimalpoint\b|\\spanishdecimal\s*\{\s*\./.test(text);
   }
 
@@ -364,12 +403,24 @@ class Source {
     return this.inFormulas;
   }
 
+  /** The runs of letters in formulas and diagrams: TeX sets the labels of arrows when all cells are read, and does not tell where each was typed. */
+  wordsInDiagrams() { return (this.inDiagrams ??= [...new Set([...this.wordsInFormulas(), ...this.runsInDiagrams().filter((word) => word.length > 2 || this.isWord(word))])]); }
+
+  /** The runs of letters in the diagrams alone. */
+  runsInDiagrams() {
+    if (this.runsDrawn) return this.runsDrawn;
+    const found = new Set();
+    for (const file of this.own()) for (const [diagram] of this.plainLines(file).join('\n').matchAll(/\\begin\s*\{(tikzcd|CD)\}.*?\\end\s*\{\1\}|\\xymatrix(?![A-Za-z]).*?(?:\$|\\\]|\\end\s*\{(?:equation|align|gather|displaymath|center))/gs)) for (const [word] of diagram.replace(/\\[A-Za-z@]+/g, ' ').matchAll(/(?<![A-Za-z])[A-Za-z]{2,}(?![A-Za-z])/g)) found.add(word);
+    this.runsDrawn = [...found];
+    return this.runsDrawn;
+  }
+
   /**
    * Letters with an index above them, "Y n", as a row (Y^n)_n in the source
    * shows. x, z, t and their like have powers in such rows.
    */
   indexed() {
-    const ROW = /(?:\\\{|\()\s*(?:\\(?:math(?:bf|cal|scr|sf)|bm|boldsymbol|bar|tilde|hat|widetilde|widehat|overline)\s*\{?\s*)?([A-Za-z])\s*\}?\s*(?:_(?:\{[^{}]{1,12}\}|[^\s{}]))?\s*\^\{?\s*([a-zA-Z])\s*\}?\s*(?:_(?:\{[^{}]{1,12}\}|[^\s{}]))?\s*(?:\([^()]{1,20}\))?\s*(?:\\right\s*)?(?:\\\}|\))\s*_\s*\{?\s*\2(?![A-Za-z])/g;
+    const ROW = /(?:\\\{|\()\s*(?:\\(?:math(?:bf|cal|scr|sf)|bm|boldsymbol|bar|tilde|hat|widetilde|widehat|overline)\s*(?:\{\s*)?)?([A-Za-z])\s*(?:\}\s*)?(?:_(?:\{[^{}]{1,12}\}|[^\s{}]))?\s*\^\{?\s*([a-zA-Z])\s*(?:\}\s*)?(?:_(?:\{[^{}]{1,12}\}|[^\s{}]))?\s*(?:(?:\([^()]{1,20}\))\s*)?(?:\\right\s*)?(?:\\\}|\))\s*_\s*(?:\{\s*)?\2(?![A-Za-z])/g;
     return new Set(this.own().flatMap((file) => [...this.lines(file).map(withoutComment).join(' ').replace(/\s+/g, ' ').matchAll(ROW)]).filter(([, letter]) => !/[qrtxz]/.test(letter)).map(([, letter, index]) => `${letter} ${index}`));
   }
 
@@ -418,9 +469,9 @@ class Source {
     // \underbrace{…}_{inner-part}: nobody takes one product of three letters from another below a sign
     for (const [, body] of parts.matchAll(/[_^]\s*\{\s*([A-Za-z]{3,}(?:\s*-{1,2}\s*[A-Za-z]{3,})+)\s*\}/g)) for (const w of body.split(/[\s-]+/)) if (/[aeiouy]/i.test(w)) this.indices.add(w);
     // a threshold, K_{th} beside K_{\rm th}; above a letter it is an ordinal
-    if (/_\s*\{?\s*(?:\\rm\s+|\\(?:text|textrm|mathrm)\s*\{\s*)th\s*\}/.test(parts)) this.indices.add('th');
+    if (/_\s*(?:\{\s*)?(?:\\rm\s+|\\(?:text|textrm|mathrm)\s*\{\s*)th\s*\}/.test(parts)) this.indices.add('th');
     // Q_{th} beside Q_{seen}, of what theory says, a threshold or heat; no h at the time t
-    if (!['t', 'h'].every((c) => new RegExp(`(?:\\$|\\\\\\()\\s*${c}\\s*(?:\\$|\\\\\\)|[=,<])`).test(parts)) && [...this.words().keys()].some((w) => /^(?:theor|thresh|therm)/.test(w)) && /(?<![A-Za-z\\])([A-Za-z])\s*_\s*\{\s*(?:\\(?:rm|text|mathrm)\s*\{?\s*)?[a-z]{3,}[\s}]*\}[^]*(?<![A-Za-z\\])\1\s*_\s*\{\s*th\s*\}|(?<![A-Za-z\\])([A-Za-z])\s*_\s*\{\s*th\s*\}[^]*(?<![A-Za-z\\])\2\s*_\s*\{\s*(?:\\(?:rm|text|mathrm)\s*\{?\s*)?[a-z]{3,}[\s}]*\}/.test(parts)) this.indices.add('th');
+    if (!['t', 'h'].every((c) => new RegExp(`(?:\\$|\\\\\\()\\s*${c}\\s*(?:\\$|\\\\\\)|[=,<])`).test(parts)) && [...this.words().keys()].some((w) => /^(?:theor|teor|thresh|therm|term)/.test(w) && w.length > 5) && /(?<![A-Za-z\\])([A-Za-z])\s*_\s*\{\s*(?:\\(?:rm|text|mathrm)\s*(?:\{\s*)?)?[a-z]{3,}[\s}]*\}[^]*(?<![A-Za-z\\])\1\s*_\s*\{\s*th\s*\}|(?<![A-Za-z\\])([A-Za-z])\s*_\s*\{\s*th\s*\}[^]*(?<![A-Za-z\\])\2\s*_\s*\{\s*(?:\\(?:rm|text|mathrm)\s*(?:\{\s*)?)?[a-z]{3,}[\s}]*\}/.test(parts)) this.indices.add('th');
     // an index that spells a word of the paper, the start of one, or a usual short name: S_{opt}, b_{mode}, c_{loc}, even when o, p, t count other things in the same paper
     const typed = new Set([...parts.matchAll(/[_^]\s*\{\s*([A-Za-z]{3,})\s*\}/g)].map((m) => m[1]));
     // Ω_{ide} beside Ω_{idk} and Ω_{kde} is not the start of "identity": all but one of the same letters stand in another index, which is none itself as the int of E_{int} beside E_{kin}; the k and i of e^{ikx} are factors
@@ -451,7 +502,7 @@ class Source {
   /** The letters that count something by themselves or in pairs, i and j in x_{ij}, and those pairs; v_{in} and \nabla_{ad} have words, and take none from E_{kin} and \nabla_{rad}. */
   counters() {
     if (this.counted) return this.counted;
-    const found = [...[...this.partsInFormulas()].join('\n').matchAll(/[_^]\s*(?:\{\s*([A-Za-z])\s*,?\s*([A-Za-z]?)\s*\}|([A-Za-z]))/g)];
+    const found = [...[...this.partsInFormulas()].join('\n').matchAll(/[_^]\s*(?:\{\s*([A-Za-z])\s*(?:,\s*)?([A-Za-z]?)\s*\}|([A-Za-z]))/g)];
     this.counted = { counts: new Set(found.flatMap((m) => m.slice(1).filter(Boolean))), pairs: new Set(found.filter((m) => m[2] && !/\{\s*(in|ad)\s*\}/.test(m[0])).map((m) => m[1] + m[2])) };
     return this.counted;
   }
@@ -480,12 +531,12 @@ class Source {
 
   /** "AS^2" for each AS$^2$ of the paper. */
   namesWithDigit() {
-    return (this.digitsBehind ??= new Set(this.own().flatMap((file) => [...this.lines(file).map(withoutComment).join('\n').matchAll(/(\p{L}+)\$\s*(?:\{\s*\})?\^\s*\{?\s*([2-9])\s*\}?\s*\$/gu)].map((m) => `${m[1]}^${m[2]}`))));
+    return (this.digitsBehind ??= new Set(this.own().flatMap((file) => [...this.bare(file).matchAll(/(\p{L}+)\$\s*(?:\{\s*\})?\^\s*(?:\{\s*)?([2-9])\s*(?:\}\s*)?\$/gu)].map((m) => `${m[1]}^${m[2]}`))));
   }
 
   /** F1, mAP50 and P@5 typed as one: \\mathrm{F1} is a name, \\mathrm{F}1 may be a product, and \\mathrm{km2} or \\mathrm{ln2} is none. */
   namesEndingInDigits() {
-    return (this.numbered ??= new Set(this.own().flatMap((file) => [...this.lines(file).map(withoutComment).join('\n').matchAll(/(?:\\(?:mathrm|operatorname\*?|DeclareMathOperator\*?\s*\{?\s*\\[A-Za-z]+\s*\}?)\s*\{|\{\s*\\rm\s)\s*(([A-Za-z]+)@?\d[A-Za-z\d]*)\s*\}/g)].filter(([, , letters]) => /[A-Z]/.test(letters) || (letters.length > 3 && !/^(?:sinh|cosh|tanh|coth|arcsin|arccos|arctan)$/.test(letters))).map((m) => m[1]))));
+    return (this.numbered ??= new Set(this.own().flatMap((file) => [...this.bare(file).matchAll(/(?:\\(?:mathrm|operatorname\*?|DeclareMathOperator\*?\s*(?:\{\s*)?\\[A-Za-z]+\s*\}?)\s*\{|\{\s*\\rm\s)\s*(([A-Za-z]+)@?\d[A-Za-z\d]*)\s*\}/g)].filter(([, , letters]) => /[A-Z]/.test(letters) || (letters.length > 3 && !/^(?:sinh|cosh|tanh|coth|arcsin|arccos|arctan)$/.test(letters))).map((m) => m[1]))));
   }
 
   /** Two capitals with an index, DR_, wherever the paper types them in a formula. */
@@ -495,7 +546,7 @@ class Source {
 
   /** loc and switch of Place(obj, loc) and Toggle(switch): what a function with a name of its own is given has a name as well, with its index box_{big}. */
   argumentsOfNames() {
-    return (this.namedArguments ??= new Set([...[...this.partsInFormulas()].join('\n').matchAll(/(?<![A-Za-z\\])[A-Z][a-z]{2,}[A-Za-z]*\s*\(([^()=+*\\$]{3,60})\)/g)].flatMap((m) => m[1].split(',')).flatMap((x) => /^\s*([a-z]{3,})\s*(?:_\s*\{?\s*([a-z]{3,})\s*\}?)?\s*$/.exec(x)?.slice(1).filter(Boolean) || []).filter((w) => /[aeiou]/.test(w) && /[^aeiou]/.test(w))));
+    return (this.namedArguments ??= new Set([...[...this.partsInFormulas()].join('\n').matchAll(/(?<![A-Za-z\\])[A-Z][a-z]{2,}[A-Za-z]*\s*\(([^()=+*\\$]{3,60})\)/g)].flatMap((m) => m[1].split(',')).flatMap((x) => /^\s*([a-z]{3,})\s*(?:(?:_\s*(?:\{\s*)?([a-z]{3,})\s*\}?)\s*)?$/.exec(x)?.slice(1).filter(Boolean) || []).filter((w) => /[aeiou]/.test(w) && /[^aeiou]/.test(w))));
   }
 
   /** Whether letters typed in a formula are a word: they are the name of a function, the text knows it or a longer one that begins with it (const), or it is written LikeThis. */
@@ -531,8 +582,23 @@ class Source {
 
   /** Whether letters in bold are one name, \\mathbf{Tb}. */
   isBoldName(name) { return this.namesGiven().size >= 0 && !!this.given?.bold?.has(name); }
+  /** Whether capitals of one group in bold are a product of matrices, \\mathbf{QRSR}. */
+  isBoldProduct(run) { return this.namesGiven().size >= 0 && !!this.boldProducts?.has(run); }
   /** Whether capitals in script are one name, \\mathcal{BT}_n. */
   isScriptName(name) { return this.namesGiven().size >= 0 && !!this.given?.script?.has(name); }
+
+  /** Whether a run is a capital and then a name, KHH_*. */
+  isBehindLetter(run) { return this.namesGiven().size > 0 && !!this.given.behindLetter?.has(run); }
+  /** Whether tr_l is t times the r_l that stands by itself elsewhere. */
+  isFactorWith(name, index) { return this.namesGiven().size > 0 && !!this.given.factors?.has(`${name} ${index}`); }
+  /** Whether both letters of a name count in indices: q_{id} of a unit i. */
+  countsBoth(name) { return this.namesGiven().size > 0 && !!this.given.counted?.has(name); }
+  /** Whether a name of the paper is what a function or a thing is called, rk(M). */
+  isCalled(name) { return this.namesGiven().get(name) === 'called'; }
+  /** Whether a name begins with a capital in script and goes on in italics, \\mathcal{H}om. */
+  isBegunInScript(name) { return this.namesGiven().size >= 0 && !!this.given?.begun?.has(name); }
+  /** Whether the text is in another language than English. */
+  isAbroad() { return (this.abroad ??= isAbroad(this.words())); }
 
   /** Where such a name is one: false for everywhere, 'index' for
    * an index alone, 'words' also with an index or an argument of its own: \phi_{GR} is one, and |GR| is G times R. */
@@ -564,7 +630,7 @@ class Source {
 
   /** The words of the author's files with their capitals. */
   wordsAsTyped() {
-    if (!this.typedWords) this.typedWords = new Set(this.own().flatMap((file) => this.lines(file).map(withoutComment).join('\n').replace(/\$\$[\s\S]*?\$\$|\$[^$]*\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\\begin\s*\{(equation|eqnarray|align|alignat|flalign|gather|multline|displaymath|math)\*?\}[\s\S]*?\\end\s*\{\1\*?\}/g, ' ').match(/(?<![A-Za-z\\{])[a-z]+[A-Z][A-Za-z]*/g) || []));
+    if (!this.typedWords) this.typedWords = new Set(this.own().flatMap((file) => withoutFormulas(this.bare(file), () => ' ', { names: DISPLAYS, isAnyDollar: true }).match(/(?<![A-Za-z\\{])[a-z]+[A-Z][A-Za-z]*/g) || []));
     return this.typedWords;
   }
 
@@ -615,6 +681,16 @@ class Source {
     return null;
   }
 
+  /** Where an address stands in a \url or \href of the author's, as { file, line }, or null. */
+  addressAt(address) {
+    const typed = new RegExp(String.raw`\\(?:url|href)\*?\s*(?:\[[^\]]*\]\s*)?\{\s*${address.replace(/[^\w\s]/g, '\\\\?\\$&')}\s*\}`);
+    for (const file of this.own()) {
+      const line = this.lines(file).findIndex((l) => typed.test(withoutComment(l)));
+      if (line > 0) return { file, line };
+    }
+    return null;
+  }
+
   /** The line nearest to an event that has `sign` typed as it is, as { file, line }: LuaTeX tells only where a paragraph or a display ends. The event where none has it nearby. */
   typedNear(sign, event) {
     if (!sign || !event) return event;
@@ -631,14 +707,14 @@ class Source {
   }
 
   /** Whether the document's class is one for slides. */
-  isSlides() { return this.root > 0 && /\\documentclass\s*(\[[^\]]*\])?\s*\{(beamer|powerdot|seminar|ltx-talk)\}/.test(this.lines(this.root).map(withoutComment).join('\n')); }
+  isSlides() { return this.root > 0 && /\\documentclass\s*(?:(\[[^\]]*\])\s*)?\{(beamer|powerdot|seminar|ltx-talk)\}/.test(this.lines(this.root).map(withoutComment).join('\n')); }
 
   /** The lines of a file from 1 on, one character a byte; empty when it is not of the project. */
   lines(file) {
     if (!this.texts[file]) {
       let text = [];
       const abs = this.pathOf(file);
-      if (abs) { try { text = ['', ...fs.readFileSync(abs, 'latin1').split('\n')]; } catch { /* gone since */ } }
+      if (abs) { try { text = ['', ...fs.readFileSync(abs, 'latin1').split('\n').map(tamed)]; } catch { /* gone since */ } }
       this.texts[file] = text;
     }
     return this.texts[file];
@@ -669,7 +745,7 @@ class Source {
 
   /** The words an author types with blanks in one argument of a formula, \mathit{Number of loads}: Map of them without the blanks, as TeX sets them, to them. */
   phrasesInFormulas() {
-    const text = this.own().map((file) => this.lines(file).map(withoutComment).join('\n')).join('\n');
+    const text = this.own().map((file) => this.bare(file)).join('\n');
     const found = [...text.matchAll(/\\(?:math(?:it|rm|sf|bf|tt|normal)|operatorname\*?)\s*\{\s*([A-Za-z]+(?:\s+[A-Za-z]+)+)\s*\}/g)].map((m) => m[1].split(/\s+/));
     return new Map(found.filter((words) => words.some((w) => w.length > 2) && words.every((w) => w.length > 1 || w === 'a')).map((words) => [words.join(''), words.join(' ')]));
   }
@@ -678,6 +754,9 @@ class Source {
   own() {
     return this.files.map((_, i) => i).filter((i) => i && !GENERATED.test(this.files[i]) && this.lines(i).length);
   }
+
+  /** A file without comments, as the patterns read it: in one piece, and no place in it is one of TeX's. */
+  bare(file) { return (this.bares ??= [])[file] ??= this.lines(file).map(withoutComment).join('\n'); }
 
   /** The `n` characters before an event's place. */
   before(event, n) {
@@ -688,8 +767,8 @@ class Source {
   /** The names of \DeclareMathOperator and what each is set as. */
   operators() {
     return (this.operatorsHere ??= new Map(this.own().flatMap((file) => {
-      const text = this.lines(file).map(withoutComment).join('\n');
-      return [...text.matchAll(/\\DeclareMathOperator\*?\s*\{?\s*\\([A-Za-z]+)\s*\}?\s*(?=\{)/g)].map((m) => [m[1], argumentsFrom(text, m.index + m[0].length, 1).braces[0] || '']);
+      const text = this.bare(file);
+      return [...text.matchAll(/\\DeclareMathOperator\*?\s*(?:\{\s*)?\\([A-Za-z]+)\s*(?:\}\s*)?(?=\{)/g)].map((m) => [m[1], argumentsFrom(text, m.index + m[0].length, 1).braces[0] || '']);
     })));
   }
 
@@ -870,7 +949,7 @@ class Source {
   describedAbove(event, nth) {
     const L = this.lines(event.file);
     for (let line = event.line - 1; line > 0 && /^\s*%/.test(L[line]); line--) {
-      const m = /^\s*%+\s*!alt(?:\s+(\d+))?\s*=\s*(.*?)\s*$/.exec(L[line]);
+      const m = /^\s*%+\s*!alt(?:\s+(\d+))?\s*=\s*(.*)$/.exec(L[line].trimEnd());
       if (m && Number(m[1] || 1) === nth) return utf8(m[2]);
     }
     return undefined;
@@ -880,7 +959,7 @@ class Source {
   figureDescribedAbove(event) {
     const L = this.lines(event.file);
     for (let line = event.line - 1; line > 0 && /^\s*%/.test(L[line]); line--) {
-      const m = /^\s*%+\s*!alt\s+figure\s*=\s*(.*?)\s*$/i.exec(L[line]);
+      const m = /^\s*%+\s*!alt\s+figure\s*=\s*(.*)$/i.exec(L[line].trimEnd());
       if (m) return utf8(m[1]);
     }
     return '';
@@ -894,7 +973,7 @@ class Source {
   headerOf(event, to) {
     const L = this.lines(event.file);
     const read = (line) => {
-      const said = /^\s*%+\s*!header\s*=\s*(.*?)\s*$/i.exec(L[line] || '')?.[1].toLowerCase();
+      const said = /^\s*%+\s*!header\s*=\s*(.*)$/i.exec((L[line] || '').trimEnd())?.[1].toLowerCase();
       if (!said || !/^(none|((first|1|2|3|two|three) rows?)?[\s,]*(and )?((first |1 )?column)?)$/.test(said)) return null;
       const [, rows] = /(\w+) rows?/.exec(said) || [];
       return { rows: { first: 1, two: 2, three: 3 }[rows] || Number(rows || 0), column: said.includes('column') };
@@ -955,9 +1034,9 @@ class Source {
     const short = new Map();
     for (const [file] of this.files.entries()) {
       if (/\.(aux|toc|bbl|out|lof|lot)$/.test(this.files[file] || '') || !this.pathOf(file)) continue;
-      let text = this.lines(file).map(withoutComment).join('\n');
+      let text = this.bare(file);
       // \nc for \newcommand
-      for (const [, name, command] of text.matchAll(/\\(?:let|def|(?:re)?newcommand)\*?\s*\{?\\([A-Za-z@]+)\}?\s*=?\s*\{?\\((?:re)?newcommand|def)\}?(?![A-Za-z@])/g)) short.set(name, command);
+      for (const [, name, command] of text.matchAll(/\\(?:let|def|(?:re)?newcommand)\*?\s*\{?\\([A-Za-z@]+)\}?\s*(?:=\s*)?\{?\\((?:re)?newcommand|def)\}?(?![A-Za-z@])/g)) short.set(name, command);
       for (const [name, command] of short) text = text.replace(new RegExp(`\\\\${name}(?=\\*?\\s*[{\\\\])`, 'g'), () => `\\${command}`);
       const lineAt = lineCounter(text);
       const isInGroup = groupTeller(text);
@@ -998,6 +1077,12 @@ class Source {
       if (out.length > 200000) return tex;
     }
     return out + tex.slice(at);
+  }
+
+  /** The text of a diagram with the author's own commands for arrows written out: \drpullback for \arrow[phantom]{dr}{\lrcorner}. */
+  withArrows(tex) {
+    this.arrowing ??= new Map([...this.definitions()].filter(([name, { body, count }]) => !/^(?:begin |ar$|arrow$)/.test(name) && /\\(?:arrow|ar)(?![A-Za-z])/.test(body) && !/@|\\(?:[gex]?def|let|if[a-z]*|fi|begin|end)(?![A-Za-z])/.test(body) && [...body.matchAll(/#(\d)/g)].every((m) => m[1] <= count)));
+    return tex && this.writeOut(tex, this.arrowing);
   }
 
   /** `tex` with the author's own commands that stand for words written out. */
@@ -1200,10 +1285,10 @@ class Source {
     const made = [];
     for (const [file, name] of this.files.entries()) {
       if (/\.(aux|toc|tdo|bbl|out|lof|lot)$/.test(name || '') || !this.pathOf(file)) continue;
-      const text = this.lines(file).map(withoutComment).join('\n');
-      for (const m of text.matchAll(/\\(?:(?:re|provide)?(?:new)?commandx?|(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand|DeclareRobustCommand|[gex]?def|let)\*?\s*\{?\s*\\([A-Za-z@]+)\s*\}?|\\(?:(?:re)?newenvironment|(?:New|Renew|Provide|Declare)DocumentEnvironment)\*?\s*\{([^{}]*)\}/g)) {
+      const text = this.bare(file);
+      for (const m of text.matchAll(/\\(?:(?:re|provide)?(?:new)?commandx?|(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand|DeclareRobustCommand|[gex]?def|let)\*?\s*(?:\{\s*)?\\([A-Za-z@]+)\s*\}?|\\(?:(?:re)?newenvironment|(?:New|Renew|Provide|Declare)DocumentEnvironment)\*?\s*\{([^{}]*)\}/g)) {
         const at = m.index + m[0].length;
-        if (m[0].startsWith('\\let')) { made.push([m[1], /^\s*=?\s*\\[A-Za-z@]+/.exec(text.slice(at, at + 80))?.[0] || '']); continue; }
+        if (m[0].startsWith('\\let')) { made.push([m[1], /^\s*(?:=\s*)?\\[A-Za-z@]+/.exec(text.slice(at, at + 80))?.[0] || '']); continue; }
         const skipped = /^(?:#\d)*/.exec(text.slice(at))[0].length;
         made.push([m[1] || `begin ${m[2]}`, argumentsFrom(text, at + skipped, 2).braces.join(' ')]);
       }
@@ -1263,7 +1348,7 @@ class Source {
       const isAlone = (letter, before = '') => new RegExp(`${before}(?<![A-Za-z\\\\])${letter}(?![A-Za-z])`).test(parts);
       // l·ln(2^l − 1): nobody writes the square of a length so
       const isBesideLength = /(?<![A-Za-z\\])l\s*(?:_\s*(?:\{[^{}]*\}|\w)\s*)?(?:\*|\\cdot(?![A-Za-z])|\\times(?![A-Za-z]))\s*ln\s*(?:\\left\s*)?\(/.test(parts);
-      this.hasLogarithm = /\\ln(?![A-Za-z])/.test(parts) || !isAlone('l') || (isBesideLength && !isAlone('n', '(?<![_^]\\s*\\{?\\s*)'));
+      this.hasLogarithm = /\\ln(?![A-Za-z])/.test(parts) || !isAlone('l') || (isBesideLength && !isAlone('n', '(?<![_^]\\s*(?:\\{\\s*)?)'));
     }
     return this.hasLogarithm;
   }
@@ -1360,4 +1445,4 @@ gathers(Source, {
   saysBold: no, phrasesInFormulas: () => new Map(), definitions: () => new Map(), hasDescriptions: no, drawingCommands: none, noteCommands: none, typesLogarithm: no, wordsInDefinitions: () => [], titles: () => [], onlyChapter: () => [], namesEndingInDigits: none,
 });
 
-module.exports = { asTypeset, within, groupsAt, withoutAsides, Source, argumentsFrom, argumentsInText, plain, letters, lineCounter, groupTeller, withoutComment, CAPTION_WORDS };
+module.exports = { asTypeset, within, groupsAt, withoutAsides, Source, argumentsFrom, argumentsInText, plain, letters, lineCounter, groupTeller, uncommented, withoutComment, CAPTION_WORDS };

@@ -1,0 +1,43 @@
+H1: 1 The Ornstein–Uhlenbeck wall
+P: Let U be a wall and O its cover. For the plain OU wall the mean is κOU(r) = Y, and Plain OU moves with wOU(r).
+  Formula alt=capital U
+  Formula alt=capital O
+  Formula alt=kappa sub OU open paren r close paren equals capital Y
+  Formula alt=w sub OU open paren r close paren
+  Formula alt=BV
+  Formula alt=BD
+  Formula alt=g in BV open paren capital omega close paren
+  Formula alt=f in BD open paren capital omega close paren
+  Formula alt=b in capital C superscript infinity intersection BV
+  Formula alt=rho in BV sub t comma x end sub
+  Formula alt=BD sub x
+H1: 2 Costs
+P: The cost is Call = αsemCsem + αbpCbp + αperCper, where Csem, Cbp and Cper are the semantic, brick placing and 
+  Formula alt=script capital C sub all equals alpha sub sem end sub script capital C sub sem plus alpha sub bp end sub script capital C sub bp plus alpha sub per end sub script capital C sub per
+  Formula alt=script capital C sub sem
+  Formula alt=script capital C sub bp
+  Formula alt=script capital C sub per
+H1: 3 Rings and heats
+P: The ring Rcris is crystalline, a crystalline ring, and Rst is the semistable one, for semistable walls. The he
+  Formula alt=capital R sub cris end sub
+  Formula alt=capital R sub st
+  Formula alt=s sub eq
+  Formula alt=s sub neq
+  Formula alt=s sub eq is greater than s sub neq
+  Formula alt=capital P sub bh
+  Formula alt=capital P sub bh
+  Formula alt=capital P sub wt
+  Formula alt=m sub Pl
+  Formula alt=m sub Pl is greater than 3
+  Formula alt=capital U
+  Formula alt=capital U curly less than or equal to sub br end sub capital W
+H1: 4 Places
+P: For the first part xfp, xfq and xpf. We have aij and bjk for i, j, k.
+  Formula alt=x sub f p end sub
+  Formula alt=x sub f q end sub
+  Formula alt=x sub p f end sub
+  Formula alt=a sub i j end sub
+  Formula alt=b sub j k end sub
+  Formula alt=i
+  Formula alt=j
+  Formula alt=k

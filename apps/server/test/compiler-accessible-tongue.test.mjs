@@ -78,7 +78,7 @@ const literals = (code) => textsIn(uncommented(code))
 const seen = new Set();
 const missing = [];
 const NOTHING_TOLD = {
-  audit: 'notes to the author', guard: 'notes to the author, and lines for the log', compare: 'notes', index: 'notes', pictures: 'errors', languages: 'names of languages', metadata: 'fields of a PDF', place: 'operators of a PDF',
+  audit: 'notes to the author', notes: 'the same', guard: 'notes to the author, and lines for the log', compare: 'notes', index: 'notes', pictures: 'errors', languages: 'names of languages', metadata: 'fields of a PDF', place: 'operators of a PDF',
   signnames: 'names of rare signs, as Unicode has them, told in English as names', iconnames: 'names of icons, English as their fonts have them', mathsigns: 'names of fonts, and rare signs of theirs, told in English as names',
   web: 'its labels are in PAGE', structure: 'links: PAGE',
 };
@@ -192,6 +192,8 @@ assert.equal(forListener('<mn>1.57</mn><mo>%</mo>', 'de-DE', 'de-DE'), '<mn inte
 assert.equal(forListener('<mn>1,57</mn>', 'de-DE', 'de-DE'), '<mn>1,57</mn>', 'a comma of its own stays');
 assert.equal(forListener('<mn>1</mn><mo>,</mo><mn>2</mn>', null, 'es-ES'), '<mn>1</mn><mo>,</mo><mspace width="0em"/><mn>2</mn>', 'two numbers of a list');
 assert.equal(forListener('<mn mathvariant="bold">4</mn>', 'es-ES', 'es-ES'), '<mn intent="_4-negrita">4</mn>', 'a bold digit');
+assert.deepEqual(['fr-FR', 'es-ES'].map((tag) => forListener('<mi>K</mi><mo>/</mo><mi>k</mi>', tag, tag)), ['<mi>K</mi><mo intent="_sur">/</mo><mi>k</mi>', '<mi>K</mi><mo>/</mo><mi>k</mi>'], 'an extension is divided by nothing');
+assert.equal(forListener('<mn>1</mn><mo>/</mo><mn>2</mn>', 'fr-FR', 'fr-FR'), '<mn>1</mn><mo>/</mo><mn>2</mn>', 'a number is');
 {
   const binomial = '<mo>(</mo><mfrac linethickness="0"><mi>n</mi><mi>k</mi></mfrac><mo>)</mo>';
   assert.match(forListener(binomial, 'fr-FR', 'fr-FR'), /^<mrow intent="_\(\$k,_parmi,\$n\)">/, 'k parmi n');

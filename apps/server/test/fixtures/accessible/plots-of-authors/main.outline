@@ -1,7 +1,7 @@
 H1: 1 Plots
 P: The plots of a miller have names at their axes.
 Sect
-  Figure alt=Figure 1: drawing with x axis: Kind of grain, names Rye, Oats, Spelt flour; y axis: Sacks per day, numbers 0 to 10; legend: Mill capital A sub 1, Mill capital A sub 2; bars Mill capital A sub 1, values 3, 5, 7 at Rye, Oats, Spelt flour; bars Mill capital A sub 2, values 4, 6, 8 at Rye, Oats, Spelt flour; 6 numbers; no description by the author yet
+  Figure alt=Figure 1: drawing with x axis: Kind of grain, names Rye, Oats, Spelt flour; y axis: Sacks per day, numbers 0 to 10; legend: Mill capital A sub 1, Mill capital A sub 2; bars Mill capital A sub 1, values 3, 5, 7 at Rye, Oats, Spelt flour; bars Mill capital A sub 2, values 4, 6, 8 at Rye, Oats, Spelt flour; numbers; no description by the author yet
   Caption: Figure 1: Bars.
 Sect
   Figure alt=Figure 2: drawing with x axis: Loaves, numbers 0 to 6; y axis: names Malt, Oats, Rye; bars, values 3, 5, 7 at Rye, Oats, Malt; no description by the author yet
@@ -16,7 +16,7 @@ Sect
   Figure alt=Figure 5: drawing with x axis: Width, numbers 0 to 1; y axis: Depth, numbers 0 to 1; colour bar: Heat in K, numbers 0 to 1; coloured area; not told: values, pictures; no description by the author yet
   Caption: Figure 5: Colour.
 Sect
-  Figure alt=Figure 6: drawing with x axis: x sub 1; y axis: x sub 2; z axis: f open paren x sub 1 comma x sub 2 close paren, numbers 0 to 1; mesh; 9 numbers; the values are not told; no description by the author yet
+  Figure alt=Figure 6: drawing with x axis: x sub 1; y axis: x sub 2; z axis: f open paren x sub 1 comma x sub 2 close paren, numbers 0 to 1; mesh; numbers; the values are not told; no description by the author yet
   Caption: Figure 6: Three.
 Sect
   Figure alt=Figure 7: drawing with panel 1: title: North; y axis: Sacks, numbers 0 to 4; line, values 1, 2, 3 at 1, 2, 3; panel 2: title: South; y axis: numbers 0 to 4; line, values 1, 2, 3 at 1, 2, 3; panel 3: title: East; x axis: Day, numbers 1 to 3; y axis: Sacks, numbers 0 to 4; line, values 1, 2, 3 at 1, 2, 3; panel 4: title: West; x axis: Day, numbers 1 to 3; y axis: numbers 0 to 4; line, values 1, 2, 3 at 1, 2, 3; the label Grain; no description by the author yet
@@ -31,7 +31,7 @@ Sect
   Figure alt=Figure 10: drawing with x axis: lambda, numbers minus 1 to 1; y axis: script capital L open paren lambda close paren, numbers minus 0.1 to 0.1; 1 line; x axis: mu, numbers 1 to 3; y axis: script capital L open paren mu close paren, numbers 10 to the minus 2 to 10 to the 2; line, values 0.01, 1, 100 at 1, 2, 3; the values are not told; no description by the author yet
   Caption: Figure 10: Pair.
 Sect
-  Figure alt=Figure 11: drawing with 1 line; numbers 0, 0.5, 1, 1.5, 2 from left to right; 12 other numbers; the values are not told; no description by the author yet
+  Figure alt=Figure 11: drawing with 1 line; numbers 0, 0.5, 1, 1.5, 2 from left to right; other numbers; the values are not told; no description by the author yet
   Caption: Figure 11: Round.
 Sect
   Figure alt=Figure 12: drawing with x axis: Share, numbers 10% to 30%; y axis: Mills, numbers 1 to 3; bars, values 1, 2, 3 at 10, 20, 30; no description by the author yet

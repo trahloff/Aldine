@@ -1,0 +1,21 @@
+H1: Reach and Classes
+P: A. Writer
+P: November 14, 2023
+H2: 1 Reach
+P: A wall of N stones has a linear reach d ∼ Θ(N), or d ∼ O(N) and w ∼ Ω(log N), with h(N) ∼ o(N). The load is c 
+  Formula alt=capital N
+  Formula alt=d tilde sign capital theta open paren capital N close paren
+  Formula alt=d tilde sign capital O open paren capital N close paren
+  Formula alt=w tilde sign capital omega open paren log capital N close paren
+  Formula alt=h open paren capital N close paren tilde sign o open paren capital N close paren
+  Formula alt=c tilde sign the square root of capital N
+  Formula alt=capital F tilde sign k
+H2: 2 Classes
+P: We say that x ∼ y when both stones are in the same class of the equivalence relation. Then x′ ∼ y′ and u ∼ v a
+  Formula alt=x is equivalent to y
+  Formula alt=x prime is equivalent to y prime
+  Formula alt=u is equivalent to v
+  Formula alt=capital A is equivalent to capital B
+  Formula alt=open paren x comma a close paren is equivalent to open paren y comma b close paren
+  Formula alt=open paren g comma phi close paren is equivalent to open paren e to the power lambda end power g comma phi plus d lambda close paren
+  Formula alt=v is equivalent to lambda v

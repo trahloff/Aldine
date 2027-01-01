@@ -299,7 +299,9 @@ function tellAuthorMarks(doc) {
   const isLost = ([x, { text, runs }]) => { const known = new Set(x.kids.filter((k) => k.role === 'Reference').flatMap((k) => labelsOf(textPieces(k)))); return runs.some(({ from, to }) => labelsOf(text.slice(from, to), isKnown).some((label) => /\d/.test(label) && !places.get(label) && !known.has(label))); };
   // 3 1 4, which nothing but a blank parts, would be one number
   const isClose = ([, { text, runs }]) => runs.some(({ from, to }) => marksIn(text.slice(from, to), isKnown).some((m, i, all) => i > 0 && all[i - 1].index + all[i - 1].label.length === m.index && /\d/.test(m.label)));
-  const tellsAll = [...lines].some((line) => isLost(line) || isClose(line));
+  // "mark 1, star" at one author and a bare 1 at the next would be two kinds of things as well
+  const isBesideSign = ([, { text, runs }]) => runs.some(({ from, to }) => { const label = lettersOf(text.slice(from, to)); return hasSign(label) && /[\p{L}\d]/u.test(label); });
+  const tellsAll = [...lines].some((line) => isLost(line) || isClose(line) || isBesideSign(line));
   for (const [x, { text, runs }] of lines) x.kids = withMarks(x, text, runs, places, tellsAll);
 }
 

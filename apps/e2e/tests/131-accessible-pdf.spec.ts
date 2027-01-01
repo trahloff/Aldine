@@ -119,7 +119,7 @@ test.describe('accessible PDF', () => {
     id = await paper(request, 'Accessible figures');
     await page.addInitScript((f) => localStorage.setItem(f, '1'), FLAG);
     const made = await answers(page, id, [
-      { report: report({ figures: [speed, logo], notes: [{ kind: 'table', text: 'No header row was recognised', file: 'part.tex', line: 2, page: 1 }] }) },
+      { report: report({ figures: [speed, logo], notes: [{ kind: 'table', text: 'No header row was recognised', mend: '', open: true, file: 'part.tex', line: 2, page: 1, places: [] }] }) },
       { report: report({ passed: true, described: 1, decorative: 1 }) },
     ]);
     await openProject(page, id);
@@ -222,33 +222,34 @@ test.describe('accessible PDF', () => {
   test('says of everything it found what to do, in a sentence and with its line', async ({ page, request }) => {
     id = await paper(request, 'Accessible notes');
     await page.addInitScript((f) => localStorage.setItem(f, '1'), FLAG);
-    const at = { file: 'main.tex', line: 6, page: 1 };
-    const nowhere = { file: null, line: null, page: null };
+    const said = { mend: '', open: true, places: [] as unknown[] };
+    const at = { ...said, file: 'main.tex', line: 6, page: 1 };
+    const nowhere = { ...said, file: null, line: null, page: null };
     const notes = [
-      { ...at, page: null, kind: 'errors', text: 'The document has 2 errors. The accessible PDF shows what the ordinary PDF shows; something may be missing in both. First error: Undefined control sequence (main.tex, line 6)' },
+      { ...at, page: null, kind: 'errors', text: 'The document has 2 errors. The accessible PDF shows what the ordinary PDF shows; something may be missing in both. First error: Undefined control sequence (main.tex, line 6)', mend: 'Correct them, then make the PDF again' },
       { ...nowhere, kind: 'sources', text: 'One source that is cited is not in the list, so the page shows a question mark for it. BibTeX could not find refs.bib. Add it to the project' },
       { ...nowhere, kind: 'slides', text: 'These are slides. This is made for papers: titles are read behind what they stand over, and more may be in a wrong order' },
       { ...nowhere, kind: 'language', text: 'The PDF says it is in American English, because the source does not name a language. If that is wrong, load babel with the language of the paper' },
-      { ...at, kind: 'order', text: '"Draft" is read in another place than the page has it' },
+      { ...at, kind: 'table', text: '2 tables have no header row that was recognised', places: [{ file: 'main.tex', line: 6, page: 1 }, { file: 'main.tex', line: 9, page: 2 }] },
       { ...at, kind: 'drawing', text: '3 drawings in the text or in formulas have no words: a screen reader says at most their letters' },
       { ...at, kind: 'copied', text: 'A drawing is kept in a box and shown by \\copy or \\box, so a screen reader may miss it there or say it at another place. Show the box by \\usebox' },
       { ...at, kind: 'advice', text: 'The caption of Table 1 says that bold marks the best values. A listener does not hear that: say it in the text, or mark them with a sign' },
-      { ...nowhere, page: 3, kind: 'unsure', text: 'A picture was not found in the second typeset, so no tag tells of it' },
+      { ...nowhere, page: 3, kind: 'unsure', text: 'A picture was not found in the second typeset, so no tag tells of it', mend: 'Read this place in the PDF' },
     ];
     await answers(page, id, [{ report: report({ notes, named: [{ text: 'ORCID', times: 2 }] }) }]);
     await openProject(page, id);
     await openDialog(page);
     await expect(page.getByTestId('accessible-status')).toContainText('not ready yet: 9 things need a look');
     await expect(page.getByTestId('accessible-others').getByRole('listitem')).toHaveText([
-      'The document has 2 errors. The accessible PDF shows what the ordinary PDF shows; something may be missing in both. First error: Undefined control sequence. Correct it, then make the PDF again. main.tex, line 6',
+      'The document has 2 errors. The accessible PDF shows what the ordinary PDF shows; something may be missing in both. First error: Undefined control sequence. Correct them, then make the PDF again. main.tex, line 6',
       `${notes[1].text}. `,
-      `${notes[2].text}. Listen to the PDF before you share it. Beamer slides also typeset as a paper, with the package beamerarticle, and that works better here. `,
+      `${notes[2].text}. `,
       `${notes[3].text}. `,
-      `${notes[4].text}. Check that it makes sense there. If not, move the command that prints it to where it should be read. main.tex, line 6, page 1`,
-      `${notes[5].text}. If one says something the words around it do not, say it in the text. main.tex, line 6, page 1`,
+      `${notes[4].text}. main.tex, line 6, page 1; main.tex, line 9, page 2`,
+      `${notes[5].text}. main.tex, line 6, page 1`,
       `${notes[6].text}. main.tex, line 6, page 1`,
       `${notes[7].text}. main.tex, line 6, page 1`,
-      `${notes[8].text}. That is a fault in Aldine, not in your source. Read this place in the PDF before you share it. Page 3`,
+      `${notes[8].text}. Read this place in the PDF. Page 3`,
     ]);
     await expect(page.getByTestId('accessible-known')).toContainText('2 small pictures are read as “ORCID”.');
     await page.getByRole('button', { name: 'Go to main.tex, line 6', exact: true }).click();

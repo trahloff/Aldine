@@ -1,0 +1,85 @@
+H1: Many groups
+P: Ada Example
+P: November 14, 2023
+H2: 1 Sacks
+P: The last row sums up.
+Sect
+  Caption: Table 1: Sacks of sixteen mills.
+  Table
+    TR
+      TH: Valley
+      TH: Mill
+      TH: Rye
+      TH: Oats
+    TR
+      TH [1x4]: North
+      TH: Old
+      TD: 61.1
+      TD: 71.1
+    TR
+      TH: New
+      TD: 62.2
+      TD: 72.2
+    TR
+      TH: Far
+      TD: 63.3
+      TD: 73.3
+    TR
+      TH: Red
+      TD: 64.4
+      TD: 74.4
+    TR
+      TH [1x4]: South
+      TH: Old
+      TD: 65.5
+      TD: 75.0
+    TR
+      TH: New
+      TD: 66.6
+      TD: 76.1
+    TR
+      TH: Far
+      TD: 67.0
+      TD: 77.2
+    TR
+      TH: Red
+      TD: 68.1
+      TD: 78.3
+    TR
+      TH [1x4]: East
+      TH: Old
+      TD: 69.2
+      TD: 79.4
+    TR
+      TH: New
+      TD: 70.3
+      TD: 80.0
+    TR
+      TH: Far
+      TD: 71.4
+      TD: 81.1
+    TR
+      TH: Red
+      TD: 72.5
+      TD: 82.2
+    TR
+      TH [1x4]: West
+      TH: Old
+      TD: 73.6
+      TD: 83.3
+    TR
+      TH: New
+      TD: 74.0
+      TD: 84.4
+    TR
+      TH: Far
+      TD: 75.1
+      TD: 85.0
+    TR
+      TH: Red
+      TD: 76.2
+      TD: 86.1
+    TR
+      TH [2x1]: Mean of all
+      TD: 68.5
+      TD: 78.5

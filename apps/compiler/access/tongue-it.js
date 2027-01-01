@@ -22,7 +22,7 @@ module.exports = {
   /** The article behind a word: "dell'integrale", "al limite". */
   joined: (word, noun) => { const [, article, blank, rest] = /^(il|l[ao']|le|i|gli)( ?)(.*)$/s.exec(noun) || []; const start = { di: 'de', a: 'a', da: 'da', in: 'ne', su: 'su' }[word]; return article && start ? `${start}${{ il: 'l', i: 'i', gli: 'gli' }[article] ?? `l${article}`}${blank}${rest}` : null; },
   /** What the web page and the links of the PDF say by themselves. */
-  page: { contents: 'Indice', skip: 'Vai al testo', notes: 'Note', note: 'Nota', mark: 'Richiamo', back: 'Torna al testo', cited: (i, n) => `Torna alla citazione ${i} di ${n}`, formula: 'Formula', code: 'Codice', table: 'Tabella', description: 'Descrizione dell’immagine', untitled: 'Senza titolo', field: 'Campo', linkTo: 'Collegamento a', link: 'Collegamento', here: 'destinazione in questo documento' },
+  page: { contents: 'Indice', skip: 'Vai al testo', notes: 'Note', note: 'Nota', noteOf: (label) => `nota ${label}`, mark: 'Richiamo', back: 'Torna al testo', cited: (i, n) => `Torna alla citazione ${i} di ${n}`, formula: 'Formula', code: 'Codice', table: 'Tabella', scrolls: (name) => `${name}, scorrevole`, description: 'Descrizione dell’immagine', untitled: 'Senza titolo', field: 'Campo', linkTo: 'Collegamento a', link: 'Collegamento', here: 'destinazione in questo documento' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'freccia', line: 'linea', from: 'da', and: 'e', dashed: 'tratteggiata', dotted: 'a puntini', hooked: 'con uncino', 'two-headed': 'a due punte', tailed: 'con coda', double: 'doppia', 'two-way': 'nei due sensi', wavy: 'ondulata', 'maps-to': 'con barra' },
   isAboveOf: true,
@@ -485,6 +485,7 @@ equals in distribution|uguale in distribuzione a
 pushforward|misura immagine
 caret|accento circonflesso
 circle sign|segno di cerchio
+elementwise times|per, elemento per elemento,
 circled dot|punto cerchiato
 circled plus|più cerchiato
 circled minus|meno cerchiato
@@ -620,9 +621,6 @@ left sub|pedice sinistro
 sub|pedice
 mark|richiamo
 envelope|busta
-e-mail|e-mail
-website|sito web
-phone|telefono
 open star|stella aperta
 end sub|fine pedice
 quantity|quantità
@@ -986,6 +984,7 @@ different labels|etichette diverse
 many different labels|molte etichette diverse
 title:|titolo:
 legend:|legenda:
+legend for all panels|legenda di tutti i pannelli
 x axis:|asse x:
 y axis:|asse y:
 y axis on the right:|asse y a destra:
@@ -1153,6 +1152,8 @@ below:|in basso:
 numbers in|numeri su
 other number|altro numero
 other numbers|altri numeri
+the number|il numero
+the other number|l'altro numero
 from left to right|da sinistra a destra
 from top to bottom|dall'alto in basso
 from bottom to top|dal basso in alto
@@ -1196,6 +1197,13 @@ panel|pannello
 panels, not told apart|pannelli, non descritti separatamente
 coloured areas|aree colorate
 coloured areas are not told|le aree colorate non sono descritte
+bars are not told|le barre non sono descritte
+marked points|punti segnati
+marked points are not told|i punti segnati non sono descritti
+a marked point|un punto segnato
+a marked point is not told|un punto segnato non è descritto
+a circle|un cerchio
+a circle is not told|un cerchio non è descritto
 how they belong together is not told|non è indicato che cosa corrisponde a che cosa
 in all|in tutto
 between the labels, not told one by one|tra le etichette, non descritte singolarmente
@@ -1228,6 +1236,8 @@ plots|curve
 other plot|altra curva
 other plots|altre curve
 bars|barre
+bars in|barre in
+series|serie
 points|punti
 coloured area|area colorata
 mesh|reticolo
@@ -1249,5 +1259,14 @@ inverted capital U|U maiuscola rovesciata
 inverted capital V|V maiuscola rovesciata
 inverted capital T|T maiuscola rovesciata
 horizontal line|linea orizzontale
+normal order of|ordinamento normale di
+end normal order|fine ordinamento normale
+subject to|soggetto a
+with respect to|rispetto a
+is set to|è posto uguale a
+acts on|agisce su
+is acted on by|sotto l'azione di
+empty-set sign|segno di insieme vuoto
+double tilde|doppia tilde
 `,
 };

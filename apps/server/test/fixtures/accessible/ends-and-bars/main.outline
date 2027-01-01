@@ -1,0 +1,27 @@
+H1: Ends and Bars
+P: A. Writer
+P: November 14, 2023
+H2: 1 Where a part ends
+P: Let G = 3. The norm of the space is ∥ · ∥G′ , and the flow is −1 g νj. A product is (M|k|)2 ⊮A and (M)2 1A, an
+  Formula alt=capital G equals 3
+  Formula alt=double vertical bar dot double vertical bar superscript capital G prime end superscript
+  Formula alt=minus the fraction 1 over g end fraction nu sub j
+  Formula alt=open paren capital M sub vertical bar k vertical bar end sub close paren superscript 2 end superscript blackboard 1 sub capital A
+  Formula alt=open paren capital M close paren superscript 2 end superscript blackboard 1 sub capital A
+  Formula alt=x sub i end sub blackboard 1 sub capital A
+H2: 2 Bars
+P: We have h ≤ ||A|c − g(x)| + |b| and 1 = ||A|c − g|. The set is {ξ : B → R+, ξ|S = ξy}.
+  Formula alt=h is less than or equal to vertical bar vertical bar capital A vertical bar superscript c end superscript minus g open paren x close paren vertical bar plus vertical bar b vertical bar
+  Formula alt=1 equals vertical bar vertical bar capital A vertical bar superscript c end superscript minus g vertical bar
+  Formula alt=open brace xi colon capital B to capital R sub plus comma xi restricted to capital S equals xi sub y close brace
+H2: 3 Powers and marks behind brackets
+P: The square tr(A)2 is no tr(A2), nor f(x)2 the value f(x2), and ∥y∥′ is no ∥y′∥.
+  Formula alt=tr open paren capital A close paren squared
+  Formula alt=tr open paren capital A superscript 2 close paren
+  Formula alt=f open paren x close paren squared
+  Formula alt=f open paren x squared close paren
+  Formula alt=double vertical bar y double vertical bar prime
+  Formula alt=double vertical bar y prime double vertical bar
+H2: 4 A matrix with a short row
+P: It is a b c (︃ )︃ .
+  Formula alt=open paren a table of 2 rows; row 1: a; row 2: b, c; end table close paren

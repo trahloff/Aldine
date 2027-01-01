@@ -3,6 +3,7 @@
  * PDF/UA asks of them: every font in the file, every code with a meaning.
  */
 const fs = require('fs');
+const { wordsOfIcon } = require('./iconwords.js');
 const path = require('path');
 const { Lexer, Name, Op, Stream, name, dict } = require('./pdf.js');
 const { withFirstElsewhere } = require('./cff.js');
@@ -256,7 +257,7 @@ function standInFor(fontName) {
 const baseName = (font) => (font.get('BaseFont')?.name || '').replace(/^[A-Z]{6}\+/, '');
 
 /** The name of an icon as words. */
-const iconWords = (name) => name.replace(/^(times|xmark)$/, '✗').replace(/^(times|xmark)-/, 'cross ').replace(/[-_]/g, ' ');
+const iconWords = (name) => wordsOfIcon(name) || name.replace(/^(times|xmark)$/, '✗').replace(/^(times|xmark)-/, 'cross ').replace(/[-_]/g, ' ');
 const ICONS = /awesome|academicon|ionicon|typicon|simpleicon|materialicon|icofont/i;
 
 /** Drawing programs name glyphs by the number of their character: s40, s956. Only where the codes say the same. */

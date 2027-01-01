@@ -1,0 +1,25 @@
+\documentclass{article}
+% made up: icons in a drawing and in the text are told as a person calls them, in the language of the paper
+\pdfinfoomitdate=1 \pdftrailerid{}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage{fontawesome5,tikz}
+\date{}
+\begin{document}
+\title{Der Garten}
+\author{Eine Gärtnerin}
+\maketitle
+\section{Der Garten}
+Im Garten steht ein Haus \faHome{} mit einer Bank, und wer dort sitzt \faUser, bekommt etwas zu trinken.
+\begin{figure}[h]\centering
+\begin{tikzpicture}
+\node (a) at (0,0) {\faMugHot};
+\node (b) at (3,0) {\faUsers};
+\node (c) at (6,0) {Gartenbank};
+\draw[->] (a) -- (b);
+\draw[->] (b) -- (c);
+\end{tikzpicture}
+\caption{Der Weg des Getränks}
+\end{figure}
+\end{document}

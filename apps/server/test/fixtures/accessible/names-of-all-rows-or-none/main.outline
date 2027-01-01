@@ -19,27 +19,23 @@ Table
     TD: 5
     TD: 6
   TR
-    TH: Wind
+    TH [1x5]: Wind
     TH: Hill
     TD: 7
     TD: 8
   TR
-    TD: 
     TH: Dale
     TD: 9
     TD: 10
   TR
-    TD: 
     TH: Moor
     TD: 11
     TD: 12
   TR
-    TD: 
     TH: Coast-34
     TD: 13
     TD: 14
   TR
-    TD: 
     TH: Shore
     TD: 13
     TD: 14

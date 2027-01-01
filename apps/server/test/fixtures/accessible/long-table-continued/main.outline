@@ -1,0 +1,503 @@
+H1: A long table
+P: Ada Example
+P: November 14, 2023
+H2: 1 Fruit
+P: Each tree is counted.
+Sect
+  Caption: Table 1: Fruit picked per tree.
+  Table
+    TR
+      TH: Tree
+      TH: Kind
+      TH [2x1]: Year 1
+      TH [2x1]: Year 2
+    TR
+      TD: 
+      TD: 
+      TH: Weight
+      TH: Share
+      TH: Weight
+      TH: Share
+    TR
+      TH: 1
+      TD: Plum of row 1
+      TD: 0.11
+      TD: 21.0
+      TD: 0.31
+      TD: 31.0
+    TR
+      TH: 2
+      TD: Plum of row 2
+      TD: 0.12
+      TD: 22.0
+      TD: 0.32
+      TD: 32.0
+    TR
+      TH: 3
+      TD: Plum of row 3
+      TD: 0.13
+      TD: 23.0
+      TD: 0.33
+      TD: 33.0
+    TR
+      TH: 4
+      TD: Plum of row 4
+      TD: 0.14
+      TD: 24.0
+      TD: 0.34
+      TD: 34.0
+    TR
+      TH: 5
+      TD: Plum of row 5
+      TD: 0.15
+      TD: 25.0
+      TD: 0.35
+      TD: 35.0
+    TR
+      TH: 6
+      TD: Plum of row 6
+      TD: 0.16
+      TD: 26.0
+      TD: 0.36
+      TD: 36.0
+    TR
+      TH: 7
+      TD: Plum of row 7
+      TD: 0.17
+      TD: 27.0
+      TD: 0.37
+      TD: 37.0
+    TR
+      TH: 8
+      TD: Plum of row 8
+      TD: 0.18
+      TD: 28.0
+      TD: 0.38
+      TD: 38.0
+    TR
+      TH: 9
+      TD: Plum of row 9
+      TD: 0.19
+      TD: 29.0
+      TD: 0.39
+      TD: 39.0
+    TR
+      TH: 10
+      TD: Plum of row 10
+      TD: 0.110
+      TD: 210.0
+      TD: 0.310
+      TD: 310.0
+    TR
+      TH: 11
+      TD: Plum of row 11
+      TD: 0.111
+      TD: 211.0
+      TD: 0.311
+      TD: 311.0
+    TR
+      TH: 12
+      TD: Plum of row 12
+      TD: 0.112
+      TD: 212.0
+      TD: 0.312
+      TD: 312.0
+    TR
+      TH: 13
+      TD: Plum of row 13
+      TD: 0.113
+      TD: 213.0
+      TD: 0.313
+      TD: 313.0
+    TR
+      TH: 14
+      TD: Plum of row 14
+      TD: 0.114
+      TD: 214.0
+      TD: 0.314
+      TD: 314.0
+    TR
+      TH: 15
+      TD: Plum of row 15
+      TD: 0.115
+      TD: 215.0
+      TD: 0.315
+      TD: 315.0
+    TR
+      TH: 16
+      TD: Plum of row 16
+      TD: 0.116
+      TD: 216.0
+      TD: 0.316
+      TD: 316.0
+    TR
+      TH: 17
+      TD: Plum of row 17
+      TD: 0.117
+      TD: 217.0
+      TD: 0.317
+      TD: 317.0
+    TR
+      TH: 18
+      TD: Plum of row 18
+      TD: 0.118
+      TD: 218.0
+      TD: 0.318
+      TD: 318.0
+    TR
+      TH: 19
+      TD: Plum of row 19
+      TD: 0.119
+      TD: 219.0
+      TD: 0.319
+      TD: 319.0
+    TR
+      TH: 20
+      TD: Plum of row 20
+      TD: 0.120
+      TD: 220.0
+      TD: 0.320
+      TD: 320.0
+    TR
+      TH: 21
+      TD: Plum of row 21
+      TD: 0.121
+      TD: 221.0
+      TD: 0.321
+      TD: 321.0
+    TR
+      TH: 22
+      TD: Plum of row 22
+      TD: 0.122
+      TD: 222.0
+      TD: 0.322
+      TD: 322.0
+    TR
+      TH: 23
+      TD: Plum of row 23
+      TD: 0.123
+      TD: 223.0
+      TD: 0.323
+      TD: 323.0
+    TR
+      TH: 24
+      TD: Plum of row 24
+      TD: 0.124
+      TD: 224.0
+      TD: 0.324
+      TD: 324.0
+    TR
+      TH: 25
+      TD: Plum of row 25
+      TD: 0.125
+      TD: 225.0
+      TD: 0.325
+      TD: 325.0
+    TR
+      TH: 26
+      TD: Plum of row 26
+      TD: 0.126
+      TD: 226.0
+      TD: 0.326
+      TD: 326.0
+    TR
+      TH: 27
+      TD: Plum of row 27
+      TD: 0.127
+      TD: 227.0
+      TD: 0.327
+      TD: 327.0
+    TR
+      TH: 28
+      TD: Plum of row 28
+      TD: 0.128
+      TD: 228.0
+      TD: 0.328
+      TD: 328.0
+    TR
+      TH: 29
+      TD: Plum of row 29
+      TD: 0.129
+      TD: 229.0
+      TD: 0.329
+      TD: 329.0
+    TR
+      TH: 30
+      TD: Plum of row 30
+      TD: 0.130
+      TD: 230.0
+      TD: 0.330
+      TD: 330.0
+    TR
+      TH: 31
+      TD: Plum of row 31
+      TD: 0.131
+      TD: 231.0
+      TD: 0.331
+      TD: 331.0
+    TR
+      TH: 32
+      TD: Plum of row 32
+      TD: 0.132
+      TD: 232.0
+      TD: 0.332
+      TD: 332.0
+    TR
+      TH: 33
+      TD: Plum of row 33
+      TD: 0.133
+      TD: 233.0
+      TD: 0.333
+      TD: 333.0
+    TR
+      TH: 34
+      TD: Plum of row 34
+      TD: 0.134
+      TD: 234.0
+      TD: 0.334
+      TD: 334.0
+    TR
+      TH: 35
+      TD: Plum of row 35
+      TD: 0.135
+      TD: 235.0
+      TD: 0.335
+      TD: 335.0
+    TR
+      TH: 36
+      TD: Plum of row 36
+      TD: 0.136
+      TD: 236.0
+      TD: 0.336
+      TD: 336.0
+    TR
+      TH: 37
+      TD: Plum of row 37
+      TD: 0.137
+      TD: 237.0
+      TD: 0.337
+      TD: 337.0
+    TR
+      TH: 38
+      TD: Plum of row 38
+      TD: 0.138
+      TD: 238.0
+      TD: 0.338
+      TD: 338.0
+    TR
+      TH: 39
+      TD: Plum of row 39
+      TD: 0.139
+      TD: 239.0
+      TD: 0.339
+      TD: 339.0
+    TR
+      TH: 40
+      TD: Plum of row 40
+      TD: 0.140
+      TD: 240.0
+      TD: 0.340
+      TD: 340.0
+    TR
+      TH: 41
+      TD: Plum of row 41
+      TD: 0.141
+      TD: 241.0
+      TD: 0.341
+      TD: 341.0
+    TR
+      TH: 42
+      TD: Plum of row 42
+      TD: 0.142
+      TD: 242.0
+      TD: 0.342
+      TD: 342.0
+    TR
+      TH: 43
+      TD: Plum of row 43
+      TD: 0.143
+      TD: 243.0
+      TD: 0.343
+      TD: 343.0
+    TR
+      TH: 44
+      TD: Plum of row 44
+      TD: 0.144
+      TD: 244.0
+      TD: 0.344
+      TD: 344.0
+    TR
+      TH: 45
+      TD: Plum of row 45
+      TD: 0.145
+      TD: 245.0
+      TD: 0.345
+      TD: 345.0
+    TR
+      TH: 46
+      TD: Plum of row 46
+      TD: 0.146
+      TD: 246.0
+      TD: 0.346
+      TD: 346.0
+    TR
+      TH: 47
+      TD: Plum of row 47
+      TD: 0.147
+      TD: 247.0
+      TD: 0.347
+      TD: 347.0
+    TR
+      TH: 48
+      TD: Plum of row 48
+      TD: 0.148
+      TD: 248.0
+      TD: 0.348
+      TD: 348.0
+    TR
+      TH: 49
+      TD: Plum of row 49
+      TD: 0.149
+      TD: 249.0
+      TD: 0.349
+      TD: 349.0
+    TR
+      TH: 50
+      TD: Plum of row 50
+      TD: 0.150
+      TD: 250.0
+      TD: 0.350
+      TD: 350.0
+    TR
+      TH: 51
+      TD: Plum of row 51
+      TD: 0.151
+      TD: 251.0
+      TD: 0.351
+      TD: 351.0
+    TR
+      TH: 52
+      TD: Plum of row 52
+      TD: 0.152
+      TD: 252.0
+      TD: 0.352
+      TD: 352.0
+    TR
+      TH: 53
+      TD: Plum of row 53
+      TD: 0.153
+      TD: 253.0
+      TD: 0.353
+      TD: 353.0
+    TR
+      TH: 54
+      TD: Plum of row 54
+      TD: 0.154
+      TD: 254.0
+      TD: 0.354
+      TD: 354.0
+    TR
+      TH: 55
+      TD: Plum of row 55
+      TD: 0.155
+      TD: 255.0
+      TD: 0.355
+      TD: 355.0
+    TR
+      TH: 56
+      TD: Plum of row 56
+      TD: 0.156
+      TD: 256.0
+      TD: 0.356
+      TD: 356.0
+    TR
+      TH: 57
+      TD: Plum of row 57
+      TD: 0.157
+      TD: 257.0
+      TD: 0.357
+      TD: 357.0
+    TR
+      TH: 58
+      TD: Plum of row 58
+      TD: 0.158
+      TD: 258.0
+      TD: 0.358
+      TD: 358.0
+    TR
+      TH: 59
+      TD: Plum of row 59
+      TD: 0.159
+      TD: 259.0
+      TD: 0.359
+      TD: 359.0
+    TR
+      TH: 60
+      TD: Plum of row 60
+      TD: 0.160
+      TD: 260.0
+      TD: 0.360
+      TD: 360.0
+    TR
+      TH: 61
+      TD: Plum of row 61
+      TD: 0.161
+      TD: 261.0
+      TD: 0.361
+      TD: 361.0
+    TR
+      TH: 62
+      TD: Plum of row 62
+      TD: 0.162
+      TD: 262.0
+      TD: 0.362
+      TD: 362.0
+    TR
+      TH: 63
+      TD: Plum of row 63
+      TD: 0.163
+      TD: 263.0
+      TD: 0.363
+      TD: 363.0
+    TR
+      TH: 64
+      TD: Plum of row 64
+      TD: 0.164
+      TD: 264.0
+      TD: 0.364
+      TD: 364.0
+    TR
+      TH: 65
+      TD: Plum of row 65
+      TD: 0.165
+      TD: 265.0
+      TD: 0.365
+      TD: 365.0
+    TR
+      TH: 66
+      TD: Plum of row 66
+      TD: 0.166
+      TD: 266.0
+      TD: 0.366
+      TD: 366.0
+    TR
+      TH: 67
+      TD: Plum of row 67
+      TD: 0.167
+      TD: 267.0
+      TD: 0.367
+      TD: 367.0
+    TR
+      TH: 68
+      TD: Plum of row 68
+      TD: 0.168
+      TD: 268.0
+      TD: 0.368
+      TD: 368.0
+    TR
+      TH: 69
+      TD: Plum of row 69
+      TD: 0.169
+      TD: 269.0
+      TD: 0.369
+      TD: 369.0

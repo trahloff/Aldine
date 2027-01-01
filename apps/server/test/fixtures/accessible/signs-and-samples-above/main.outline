@@ -20,10 +20,10 @@ P: Here ζ+ A and ζ− A, ζs A with s ∈ {−, +}, dζs A = ωs, ∫︁ dζs 
   Formula alt=the sum from n equals 1 to infinity of n q to the n
 H1: 2 Samples
 P: We draw sj g ∼ Pg(· | sg, ag) for j = 1, . . . , N, and V̂ = 1 N ∑︁N j=1 V(sj g), sj i ∼ Pl(·|si, sg), ∑︁N j=1
-  Formula alt=s sub g superscript j is distributed as capital P sub g open paren dot vertical bar s sub g comma a sub g close paren
+  Formula alt=s sub g superscript j is distributed as capital P sub g open paren dot given s sub g comma a sub g close paren
   Formula alt=j equals 1 comma dot dot dot comma capital N
   Formula alt=capital V hat equals the fraction 1 over capital N end fraction the sum from j equals 1 to capital N of capital V open paren s sub g superscript j close paren
-  Formula alt=s sub i superscript j is distributed as capital P sub l open paren dot vertical bar s sub i comma s sub g close paren
+  Formula alt=s sub i superscript j is distributed as capital P sub l open paren dot given s sub i comma s sub g close paren
   Formula alt=the sum from j equals 1 to capital N of c sub j end sub s sub g superscript j
   Formula alt=the sum from j equals 1 to capital N of s sub g superscript j
   Formula alt=the sum from j equals 0 to capital N of s sub g superscript j

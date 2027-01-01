@@ -1,0 +1,31 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs,multirow,graphicx,textcomp}
+\usepackage[hidelinks]{hyperref}
+\title{Names from below}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\section{Tables}
+The names stand in the last row of each group, as a table with painted rows needs it.\footnote{The paint is grey.}
+\begin{table}[h]\centering\caption{Sacks by valley. Each number stands for 10\textsuperscript{\textsuperscript{-3}} carts.}
+\begin{tabular}{llcc}\toprule
+Valley & Mill & Rye & Oats\\\midrule
+ & Old & 4 & 5\\
+ & New & 7 & 8\\
+\multirow{-4}{*}{\rotatebox{90}{North}} & Far & 1 & 2\\\midrule
+ & Red & 3 & 5\\
+ & Blue & 6 & 8\\
+ & Grey & 6 & 9\\
+\multirow{-5}{*}{\rotatebox{90}{South}} & Green & 9 & 2\\\midrule
+ & Oak & 3 & 5\\
+\multirow{-3}{*}{West} & Elm & 9 & 2\\\bottomrule
+\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{The same without lines.}
+\begin{tabular}{llcc}\hline
+Valley & Mill & Rye & Oats\\\hline
+ & Old & 4 & 5\\
+\multirow{-2}{*}{North} & Far & 1 & 2\\
+ & Red & 3 & 5\\
+ & Blue & 6 & 8\\
+\multirow{-4}{*}{South} & Green & 9 & 2\\\hline
+\end{tabular}\end{table}
+\end{document}

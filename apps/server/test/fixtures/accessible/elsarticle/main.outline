@@ -21,6 +21,7 @@ P: Ada Example a,1,∗, Bob Sample b
   Reference
     Span alt=mark a, 1, star
   Reference
+    Span alt=mark b
 P: a House of Birds, Kiel, Germany
 P: b Wood of Birds, Bonn, Germany
 Note: ⋆ Funded by nobody.

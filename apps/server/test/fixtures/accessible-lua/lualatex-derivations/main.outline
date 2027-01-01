@@ -9,9 +9,9 @@ Sect
 Sect
   Table
     TR
-      TH: ∧I A ∧ B A B
+      TH: A B A ∧ B∧I
         Formula alt=the rule capital A, capital B gives capital A and capital B end rule and capital I
-      TD: A A ∧ B
+      TD: A ∧ B A
         Formula alt=the rule capital A and capital B gives capital A end rule
     TR
       TH: A B C (cut)

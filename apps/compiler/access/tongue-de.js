@@ -27,7 +27,7 @@ module.exports = {
     return other && `${word} ${other}`.replace('von dem ', 'vom ').replace('zu dem ', 'zum ');
   },
   /** What the web page and the links of the PDF say by themselves. */
-  page: { contents: 'Inhalt', skip: 'Zum Text springen', notes: 'Anmerkungen', note: 'Anmerkung', mark: 'Zeichen', back: 'Zurück zum Text', cited: (i, n) => `Zurück zur Zitatstelle ${i} von ${n}`, formula: 'Formel', code: 'Code', table: 'Tabelle', description: 'Beschreibung des Bildes', untitled: 'Ohne Titel', field: 'Feld', linkTo: 'Link zu', link: 'Link', here: 'Ziel in diesem Dokument' },
+  page: { contents: 'Inhalt', skip: 'Zum Text springen', notes: 'Anmerkungen', note: 'Anmerkung', noteOf: (label) => `Anmerkung ${label}`, mark: 'Zeichen', back: 'Zurück zum Text', cited: (i, n) => `Zurück zur Zitatstelle ${i} von ${n}`, formula: 'Formel', code: 'Code', table: 'Tabelle', scrolls: (name) => `${name}, scrollfähig`, description: 'Beschreibung des Bildes', untitled: 'Ohne Titel', field: 'Feld', linkTo: 'Link zu', link: 'Link', here: 'Ziel in diesem Dokument' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'Pfeil', line: 'Linie', from: 'von', and: 'und', dashed: 'gestrichelt', dotted: 'gepunktet', hooked: 'mit Haken', 'two-headed': 'mit zwei Spitzen', tailed: 'mit Schaft', double: 'doppelt', 'two-way': 'in beide Richtungen', wavy: 'gewellt', 'maps-to': 'mit Querstrich' },
   /** What MathCAT has the name of another sign for, or none: tongue.js. */
@@ -491,6 +491,7 @@ equals in distribution|gleich verteilt wie
 pushforward|Bildmaß
 caret|Zirkumflex
 circle sign|Kreiszeichen
+elementwise times|elementweise mal
 circled dot|eingekreister Punkt
 circled plus|eingekreistes Plus
 circled minus|eingekreistes Minus
@@ -626,9 +627,6 @@ left sub|links Index
 sub|Index
 mark|Zeichen
 envelope|Briefumschlag
-e-mail|E-Mail
-website|Website
-phone|Telefon
 open star|offener Stern
 end sub|Ende Index
 quantity|Ausdruck
@@ -992,6 +990,7 @@ different labels|verschiedenen Beschriftungen
 many different labels|vielen verschiedenen Beschriftungen
 title:|Titel:
 legend:|Legende:
+legend for all panels|Legende für alle Teilbilder
 x axis:|x-Achse:
 y axis:|y-Achse:
 y axis on the right:|y-Achse rechts:
@@ -1159,6 +1158,8 @@ below:|unten:
 numbers in|Zahlen in
 other number|weitere Zahl
 other numbers|weitere Zahlen
+the number|Zahl
+the other number|weitere Zahl
 from left to right|von links nach rechts
 from top to bottom|von oben nach unten
 from bottom to top|von unten nach oben
@@ -1202,6 +1203,13 @@ panel|Teilbild
 panels, not told apart|Teilbildern, nicht einzeln beschrieben
 coloured areas|farbige Flächen
 coloured areas are not told|farbige Flächen sind nicht beschrieben
+bars are not told|Balken sind nicht beschrieben
+marked points|markierte Punkte
+marked points are not told|markierte Punkte sind nicht beschrieben
+a marked point|ein markierter Punkt
+a marked point is not told|ein markierter Punkt ist nicht beschrieben
+a circle|ein Kreis
+a circle is not told|ein Kreis ist nicht beschrieben
 how they belong together is not told|was wozu gehört, ist nicht genannt
 in all|insgesamt
 between the labels, not told one by one|zwischen den Beschriftungen, nicht einzeln beschrieben
@@ -1234,6 +1242,8 @@ plots|Kurven
 other plot|weitere Kurve
 other plots|weitere Kurven
 bars|Balken
+bars in|Balken in
+series|Reihen
 points|Punkte
 coloured area|farbige Fläche
 mesh|Gitterfläche
@@ -1255,5 +1265,14 @@ inverted capital U|umgekehrtes großes U
 inverted capital V|umgekehrtes großes V
 inverted capital T|umgekehrtes großes T
 horizontal line|waagerechte Linie
+normal order of|Normalordnung von
+end normal order|Ende Normalordnung
+subject to|unter der Nebenbedingung
+with respect to|bezüglich
+is set to|wird gesetzt auf
+acts on|wirkt auf
+is acted on by|unter der Wirkung von
+empty-set sign|Leere-Menge-Zeichen
+double tilde|doppelte Tilde
 `,
 };

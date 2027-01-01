@@ -1,0 +1,41 @@
+\documentclass{article}
+\usepackage{longtable}
+\title{Numbers above words}\author{Ada Example}
+\begin{document}\maketitle
+\section{Fruit}
+The fruit is counted.
+\begin{longtable}{lcc}
+\multicolumn{3}{c}{TABLE 2}\\
+\multicolumn{3}{c}{Fruit weights per hill}\\
+\hline
+Hill & Pears & Plums\\
+\hline
+\endhead
+North & 1 & 2\\
+South & 3 & 4\\
+West & 3 & 5\\
+\hline
+\end{longtable}
+\begin{center}\begin{tabular}{lcc}
+\multicolumn{3}{c}{\parbox{5cm}{\centering TABLE 3\par Fruit weights per vale\par}}\\
+\hline
+Vale & Pears & Plums\\
+\hline
+North & 1 & 2\\
+South & 3 & 4\\
+West & 3 & 5\\
+\hline
+\end{tabular}\end{center}
+\begin{table}[h]\caption{With a caption of its own.}\begin{tabular}{lcc}
+\hline
+\multicolumn{3}{c}{Table 4}\\
+\multicolumn{3}{c}{Fruit of the valley}\\
+\hline
+Vale & Pears & Plums\\
+\hline
+North & 1 & 2\\
+South & 3 & 4\\
+\hline
+\end{tabular}\end{table}
+Some words after the table.
+\end{document}

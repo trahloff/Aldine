@@ -1,0 +1,19 @@
+H1: Locks in a row
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Chains
+P: All locks up to the mill are Λm := Qm ◦ Qm−1 ◦ · · · ◦ Q1, and Λ = Q2 ◦ Q1 ◦ R, and u = R ◦ Q1.
+  Formula alt=capital lambda sub m is defined as capital Q sub m composed with capital Q sub m minus 1 end sub composed with dot dot dot composed with capital Q sub 1
+  Formula alt=capital lambda equals capital Q sub 2 composed with capital Q sub 1 composed with capital R
+  Formula alt=u equals capital R composed with capital Q sub 1
+H2: 2 Letters
+P: Let P : A → B and Q : B → C. The lock is Q ◦ P, so (Q1 ◦ P)(x) and Q ◦ P0 and w ◦ z.
+  Formula alt=capital P colon capital A to capital B
+  Formula alt=capital Q colon capital B to capital C
+  Formula alt=capital Q composed with capital P
+  Formula alt=open paren capital Q sub 1 composed with capital P close paren open paren x close paren
+  Formula alt=capital Q composed with capital P sub 0
+  Formula alt=w circle sign z
+H2: 3 Others
+P: Here a ◦ b, c ◦ c are two things.
+  Formula alt=a circle sign b comma c composed with c

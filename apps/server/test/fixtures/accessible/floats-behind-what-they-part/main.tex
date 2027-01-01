@@ -1,0 +1,22 @@
+\documentclass[twocolumn]{amsart}
+\usepackage{listings}
+\newtheorem{thm}{Theorem}
+\title{Floats behind what they part}\author{Anna Miller}
+\begin{document}\maketitle
+\section{One}
+The program is this:
+\begin{figure}[h]\centering\rule{3cm}{1cm}\caption{A mill.}\end{figure}
+\begin{lstlisting}
+def mill(n):
+    return 2 * n
+\end{lstlisting}
+The upper mill has two parts:
+\begin{table}[h]\caption{Sacks.}\begin{tabular}{lc}\hline Mill&Sacks\\\hline Upper&3\\Lower&4\\\hline\end{tabular}\end{table}
+\begin{itemize}\item a wheel,\item a stone.\end{itemize}
+The old saying goes:
+\begin{table}[h]\caption{Hours.}\begin{tabular}{lc}\hline Mill&Hours\\\hline Upper&5\\Lower&6\\\hline\end{tabular}\end{table}
+\begin{quote}No water, no flour, says the miller.\end{quote}
+\begin{thm}A mill turns.\end{thm}
+\begin{proof}It has a wheel.\end{proof}
+The mill grinds rye in the morning, oats at noon and nothing in the evening.\marginpar{A word at the side.} It is old.
+\end{document}

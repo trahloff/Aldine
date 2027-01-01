@@ -70,26 +70,26 @@ Sect
     TR
       TH [1x2]: North 1
       TH: Way 4
-      TD: (2 + 8k)u 8k + 6 =
+      TD: 8k + 6 = (2 + 8k)u
         Formula alt=8 k plus 6 equals open paren bold 2 plus bold 8 bold k close paren bold u
       TD: 2 × 27 + 36 = 90
         Formula alt=2 times 27 plus 36 equals bold 90
     TR
       TH: Way 5
-      TD: (3 + 8k)u 8k + 9 =
+      TD: 8k + 9 = (3 + 8k)u
         Formula alt=8 k plus 9 equals open paren bold 3 plus bold 8 bold k close paren bold u
       TD: 2 × 27 + 38 = 92
         Formula alt=2 times 27 plus 38 equals bold 92
     TR
       TH [1x2]: North 2
       TH: Way 4
-      TD: (2 + 6k)u 6k + 6 =
+      TD: 6k + 6 = (2 + 6k)u
         Formula alt=6 k plus 6 equals open paren bold 2 plus bold 6 bold k close paren bold u
       TD: 2 × 21 + 36 = 78
         Formula alt=2 times 21 plus 36 equals bold 78
     TR
       TH: Way 5
-      TD: (3 + 6k)u 6k + 9 =
+      TD: 6k + 9 = (3 + 6k)u
         Formula alt=6 k plus 9 equals open paren bold 3 plus bold 6 bold k close paren bold u
       TD: 2 × 21 + 38 = 80
         Formula alt=2 times 21 plus 38 equals bold 80

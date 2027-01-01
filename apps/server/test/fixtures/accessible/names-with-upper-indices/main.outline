@@ -15,7 +15,7 @@ P: Incm n, Inck, Incj m, Measλ, Measλ,µ, Sk1(G), sinn x, logk n − ⊗L X �
   Formula alt=capital S with arrow above sub open paren a close paren end sub star
   Formula alt=lambda superscript circle
 P: Proof. The first case.
-P lang=en-US: 
+P: 
   Span lang=en-US alt=end of proof
 P: Proof. It has
 L
@@ -23,8 +23,8 @@ L
     Lbl: •
     LBody
       P: one part.
-P lang=en-US: 
+P: 
   Span lang=en-US alt=end of proof
 P: Sheaves HomX and H omX.
   Formula alt=script capital H om sub capital X
-  Formula alt=Hom sub capital X
+  Formula alt=script Hom sub capital X

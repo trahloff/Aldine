@@ -1,0 +1,35 @@
+H1: Sacks of flour∗
+  Reference
+    Span alt=mark star
+P: Anna Miller
+P: May 2030
+Note: ∗ Supported by the bakers.
+  Lbl: ∗
+    Span alt=star
+  P: Supported by the bakers.
+P: The mills were counted in May.1
+  Reference
+Note: 1 By two people.
+  Lbl: 1
+  P: By two people.
+Sect
+  Caption: Table 1: Sacks of each mill
+  Table
+    TR
+      TH: Mill∗
+        Formula alt=star
+      TH: Sacks 1
+      TH: Weight 2
+        Reference
+    TR
+      TH: Old mill
+      TD: 13
+      TD: 40
+    TR
+      TH: New mill
+      TD: 14
+      TD: 25
+  Note: 2 In kilograms.
+    Lbl: 2
+    P: In kilograms.
+P: All of them turn.

@@ -1,0 +1,28 @@
+H1: Sacks by chance
+P: Mira Lobe
+P: November 14, 2023
+H2: 1 Given
+P: The policy πθ(· | s) is a distribution, and a ∼ π(·|s) is drawn from it, with the probability p(a | s) and q(·
+  Formula alt=pi sub theta open paren dot given s close paren
+  Formula alt=a is distributed as pi open paren dot given s close paren
+  Formula alt=p open paren a given s close paren
+  Formula alt=q open paren dot given dot close paren
+  Formula alt=capital V hat sub i given capital V sub i is distributed as capital N open paren capital V sub i comma 1 close paren
+  Formula alt=capital W given capital U equals u is distributed as chi sub 3 squared
+  Formula alt=vertical bar x vertical bar is distributed as capital N open paren 0 comma 1 close paren
+  Formula alt=x sub 1 vertical bar y comma z is distributed as p
+H2: 2 In the end
+P: For large T we have 1 − Fk(T) ∼ Cm exp(−λmT) and ψ ∼ Ae−iθ + Beiθ, and √︁ w2 1 + w2 2 ∼ d. But x ∼ (1 − π)δ0 +
+  Formula alt=capital T
+  Formula alt=1 minus capital F sub k open paren capital T close paren tilde sign capital C sub m exp open paren minus lambda sub m end sub capital T close paren
+  Formula alt=psi tilde sign capital A e to the power minus i theta end power plus capital B e to the power i theta end power
+  Formula alt=the square root of w sub 1 squared plus w sub 2 squared end root tilde sign d
+  Formula alt=x is distributed as open paren 1 minus pi close paren delta sub 0 plus pi capital N open paren 0 comma 1 close paren
+  Formula alt=y tilde sign exp open paren 3 close paren
+  Formula alt=u is distributed as the fraction sigma squared over n end fraction chi sub n squared
+H2: 3 Steps
+P: Algorithm: θ ← θ − η∇L(θ) and a ← a + 1, t ← 0 and x⋆ ← arg minx f(x).
+  Formula alt=theta left arrow theta minus eta nabla capital L open paren theta close paren
+  Formula alt=a left arrow a plus 1
+  Formula alt=t left arrow 0
+  Formula alt=x star left arrow the arg min over x of f open paren x close paren

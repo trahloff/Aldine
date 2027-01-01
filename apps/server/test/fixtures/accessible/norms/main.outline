@@ -6,7 +6,7 @@ P: The size of a loaf is ||x||2 2, of two loaves it is |a||b|, and the way from 
   Formula alt=vertical bar a vertical bar vertical bar b vertical bar
   Formula alt=capital D open paren p open paren x given z close paren double vertical bar q open paren x close paren close paren
   Formula alt=double vertical bar x minus y double vertical bar
-  Formula alt=the min over x of double vertical bar x minus y double vertical bar, s.t., vertical bar x vertical bar is less than or equal to 1 comma, double vertical bar x double vertical bar vertical bar y vertical bar is less than 2,
+  Formula alt=the min over x of double vertical bar x minus y double vertical bar, subject to, vertical bar x vertical bar is less than or equal to 1 comma, double vertical bar x double vertical bar vertical bar y vertical bar is less than 2,
   Formula alt=i-th
   Formula alt=k-th
   Formula alt=n

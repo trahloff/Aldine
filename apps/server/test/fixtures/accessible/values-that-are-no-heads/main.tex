@@ -1,0 +1,68 @@
+\documentclass{article}
+\usepackage{booktabs,rotating,tabularray}
+\title{Values that are no heads}\author{Anna Miller}\date{May 2030}
+\begin{document}\maketitle
+The mills are compared.
+\begin{table}[h]\centering\caption{Counts with notes.}
+\begin{tabular}{lcccc}
+\toprule
+Sacks\textsuperscript{a} & 120 & 95\textsuperscript{b} & 110 & 88\textsuperscript{a,b}\\
+Score & 71.2 & 65.0 & 74.9 & 60.3\\
+Price & 14 & -- & 12 & ---\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]\centering\caption{Slopes.}
+\begin{tabular}{lccc}
+\toprule
+Slope & 0.12 (0.03) & $-$0.05 (0.02) & (0.07)\\
+Effect & 0.12*** & 0.08* & 0.01\\
+Speed & 31 & 28 & 35\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]\centering\caption{Years in groups.}
+\begin{tabular}{lccc}
+\toprule
+Year & Rye & Oats & Bran\\
+\midrule
+\multicolumn{4}{l}{\emph{In the hills}}\\
+2019 & 1 & 2 & 3\\
+2020 & 4 & 5 & 6\\
+\midrule
+\multicolumn{4}{l}{\emph{In the vale}}\\
+2019 & 7 & 8 & 9\\
+2020 & 1 & 2 & 3\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]\centering\caption{Two notes by hand.}
+\begin{tabular}{lcc}
+\toprule
+Mill & Mass & Share$^\dagger$\\
+\midrule
+Upper mill$^*$ & 12.5 & 45\\
+Lower mill & 8.1$^\dagger$ & 12\\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize $^*$ Closed in winter. $^\dagger$ Without May.}
+\end{table}
+\begin{table}[h]\centering\caption{A cross.}
+\begin{tblr}{colspec={lcc},hlines}
+Mill & Open & Dry\\
+Upper mill & yes & $\times$\\
+Lower mill & $\times$ & yes\\
+\end{tblr}
+\end{table}
+\begin{sidewaystable}\centering\caption{Tools on a turned page.}
+\begin{tabular}{lcc}
+\toprule
+Mill & Tool & Speed\\
+\midrule
+Upper mill & \texttt{mill\_a} & 3\\
+Lower mill & \texttt{sieve\_b\_2} & 4\\
+New mill & \underline{old} one & 5\\
+\bottomrule
+\end{tabular}
+\end{sidewaystable}
+\end{document}

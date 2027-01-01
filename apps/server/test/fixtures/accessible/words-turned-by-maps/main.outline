@@ -25,7 +25,7 @@ P: ∑︁n i=1 xi, ∑︁n i=1 xiyi, ∑︁K k=1 αk, ∑︁ j βjxj, ∑︁S s=
   Formula alt=the sum from i equals 1 to n of x superscript i end superscript y superscript i
   Formula alt=the sum from k equals 1 to capital K of alpha superscript k
   Formula alt=the sum over j of beta superscript j end superscript x sub j
-  Formula alt=the sum from s equals 1 to capital S of p superscript s end superscript u open paren c to the s close paren
+  Formula alt=the sum from s equals 1 to capital S of p superscript s end superscript u open paren c superscript s close paren
   Formula alt=the sum from m equals 1 to capital M of w superscript m end superscript h superscript m
   Formula alt=the product over i of p superscript i
   Formula alt=the sum from t equals 1 to capital T of script l superscript t open paren x superscript t close paren

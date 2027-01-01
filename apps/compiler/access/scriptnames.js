@@ -11,7 +11,7 @@ const SCRIPTED = /^m(?:sub|sup|subsup)$/;
 const NAMES = {
   an: /\banalytif|\b(?:complex|rigid|real)[- ]analytic|\banalytic\s+(?:space|variet|stack|manifold|geometry|topology|GAGA)|\bGAGA\b/i,
   top: /\btopological/i, et: /\b[ée]tale/i, ab: /\babelian/i, op: /\bopposite/i, sep: /\bseparab/i, sm: /\bsmooth\s+(?:locus|part|points?)/i,
-  sh: /\bstrict(?:ly)?\s+hensel/i, nr: /\bunramified/i, ur: /\bunramified/i, cl: /\bclosure|\bclass(?:ical|\s+group)/i, tor: /\btorsion/i, alg: /\balgebraic/i,
+  sh: /\bstrict(?:ly)?\s+hensel/i, nr: /\bunramified/i, ur: /\bunramified/i, cl: /\bclosure|\bclass(?:ical|\s+group)/i, tor: /\btorsion/i, alg: /\balgebraic/i, al: /\balgebraic/i,
   perf: /\bperfect/i, rig: /\brigid/i, cris: /\bcrystalline/i, ss: /\bsemi-?(?:simple|stable)/i, hol: /\bholomorphic/i,
 };
 const ROMAN = /^(?:II|III|IV|VI{1,3}|IX)$/;
@@ -43,6 +43,8 @@ function onBrackets(tree) {
 /** What may carry such a name: a capital, ∇, or a bracket that holds capitals. */
 function isOwner(x, isMap) {
   const base = stem(x);
+  // SL_2^{an} and Rat_d^{an}
+  if (base?.type === 'mi' && base.upright && /^[A-Z][A-Za-z]+$/.test(plain(base))) return true;
   if (isCapital(base) || base?.text === '∇' || (isMap && base?.type === 'mi' && MAPS.test(plain(base)))) return true;
   return base?.type === 'mrow' && holdsCapital(base);
 }
@@ -53,15 +55,34 @@ function scriptNames(trees, speaks) {
   for (const tree of trees) {
     each(tree, (x) => {
       for (const key of scriptsOf(x)) {
-        const word = wordOf(x[key]);
+        const last = x[key]?.type === 'mrow' ? x[key].kids.findLastIndex((k) => k.type === 'mo' && k.text === ',') : -1;
+        const word = wordOf(last < 0 ? x[key] : { type: 'mrow', kids: x[key].kids.slice(last + 1).filter((k) => k.type !== 'mspace') });
         if (!word) continue;
         if (isAbove(x, key) && NAMES[word] && !names.has(word) && isOwner(x.base) && speaks(NAMES[word])) names.add(word);
-        const roman = ROMAN.test(word) && stem(x.base);
+        const roman = last < 0 && ROMAN.test(word) && stem(x.base);
         if (roman && isAbove(x, key) && /^m[in]$/.test(roman.type)) romans.add(plain(roman));
       }
     });
   }
+  // X^{al} beside X^{an}; alone it may be a product
+  if (!names.has('an')) names.delete('al');
   return { names, romans };
+}
+
+/** Makes names of the parts of a script between commas that are one: the an of n,an; whether there were any. */
+function nameBehindComma(script, names) {
+  const parts = [[]];
+  for (const k of script.kids) if (k.type === 'mo' && k.text === ',') parts.push(k, []); else parts.at(-1).push(k);
+  if (parts.length < 2) return false;
+  let isNamed = false;
+  script.kids = parts.flatMap((part) => {
+    if (!Array.isArray(part)) return [part];
+    const word = wordOf({ type: 'mrow', kids: part.filter((k) => k.type !== 'mspace') });
+    if (!names.has(word)) return part;
+    isNamed = true;
+    return [{ type: 'mi', text: word, upright: true }];
+  });
+  return isNamed;
 }
 
 /** Makes names of the scripts of a formula; whether there were any. */
@@ -72,6 +93,8 @@ function nameScripts(tree, { names, romans }) {
     for (const key of scriptsOf(x)) {
       const word = wordOf(x[key]);
       const isName = isAbove(x, key) && names.has(word) && (isOwner(x.base, true) || brackets.has(x));
+      // A^{n,an}: a name behind the comma of a script
+      if (isAbove(x, key) && x[key]?.type === 'mrow' && names.size && (isOwner(x.base, true) || brackets.has(x)) && nameBehindComma(x[key], names)) { isNamed = true; continue; }
       const isFirst = isAbove(x, key) && plain(x[key]) === 'I' && x[key].type === 'mi' && romans.has(plain(stem(x.base)));
       if (!isName && !isFirst && !ROMAN.test(word)) continue;
       if (isFirst && x[key].upper) continue;

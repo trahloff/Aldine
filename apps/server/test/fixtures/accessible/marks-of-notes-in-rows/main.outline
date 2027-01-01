@@ -1,0 +1,27 @@
+H1: Notes in formulas
+P: Ada Example
+P: November 14, 2023
+H2: 1 Sacks
+P: One has c = d (1) e = f (2)1 and, in one line, a = b + c2 in the spring, also g = h3. k = l (3) m = n (4)4 (5)
+  Formula alt=c equals d, equation (1); e equals f, equation (2)
+  Reference
+  Formula alt=a equals b plus c
+  Reference
+  Formula alt=g equals h
+  Reference
+  Formula alt=k equals l, equation (3); m equals n, equation (4)
+  Formula alt=p equals q squared, equation (5)
+  Reference
+  Formula alt=r cubed
+Note: 1 Only on hills.
+  Lbl: 1
+  P: Only on hills.
+Note: 2 Only in May.
+  Lbl: 2
+  P: Only in May.
+Note: 3 Only at night.
+  Lbl: 3
+  P: Only at night.
+Note: 5 Only dry.
+  Lbl: 5
+  P: Only dry.
