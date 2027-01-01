@@ -22,6 +22,9 @@ Cowork) and runnable as local stdio for Claude Code and private instances.
 - No existing LaTeX MCP server combines project-native storage + server-side compile
   + structured errors + real-time collab. Aldine owns the store AND the compiler, so
   the write→compile→errors→fix loop closes in one tool call.
+- Update 2027-01-01: the two points above no longer hold for Overleaf. It now has an
+  [official MCP server](https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp)
+  that edits and compiles, for individual paid plans and projects the user owns.
 - MCP Apps (SEP-1865, shipped Jan 2026) render sandboxed interactive iframes in-chat
   in Claude web/Desktop/Cowork — the mechanism for the in-chat PDF viewer. Official
   pdf-server example exists.

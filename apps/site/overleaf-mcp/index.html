@@ -4,24 +4,24 @@
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Does Overleaf have an MCP server? Options for Claude in 2026</title>
+<title>Overleaf's MCP server: plans, tools and limits</title>
 <link rel="canonical" href="https://aldine.dev/overleaf-mcp/" />
-<meta name="description" content="Overleaf documents no MCP server for your projects. What its AI features do, the community Overleaf MCP servers on GitHub, and an editor with one built in." />
+<meta name="description" content="Overleaf has an official MCP server for Claude, ChatGPT and Antigravity. Which plans include it, what it can and cannot do, and how Aldine's differs." />
 <link rel="icon" href="/favicon.ico" sizes="48x48" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-<meta property="og:title" content="Does Overleaf have an MCP server? Options for Claude in 2026" />
+<meta property="og:title" content="Overleaf's MCP server: plans, tools and limits" />
 <meta property="og:type" content="article" />
 <meta property="og:site_name" content="Aldine" />
-<meta property="og:description" content="Overleaf documents no MCP server for your projects. What its AI features do, the community Overleaf MCP servers on GitHub, and an editor with one built in." />
+<meta property="og:description" content="Overleaf has an official MCP server for Claude, ChatGPT and Antigravity. Which plans include it, what it can and cannot do, and how Aldine's differs." />
 <meta property="og:image" content="https://aldine.dev/assets/social.png" />
 <meta property="og:image:width" content="1280" />
 <meta property="og:image:height" content="640" />
 <meta property="og:image:alt" content="Aldine" />
 <meta property="og:url" content="https://aldine.dev/overleaf-mcp/" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Does Overleaf have an MCP server? Options for Claude in 2026" />
-<meta name="twitter:description" content="Overleaf documents no MCP server for your projects. What its AI features do, the community Overleaf MCP servers on GitHub, and an editor with one built in." />
+<meta name="twitter:title" content="Overleaf's MCP server: plans, tools and limits" />
+<meta name="twitter:description" content="Overleaf has an official MCP server for Claude, ChatGPT and Antigravity. Which plans include it, what it can and cannot do, and how Aldine's differs." />
 <meta name="twitter:image" content="https://aldine.dev/assets/social.png" />
 <link rel="stylesheet" href="/assets/site.css" />
 <script type="application/ld+json">
@@ -31,13 +31,13 @@
     {
       "@type": "TechArticle",
       "@id": "https://aldine.dev/overleaf-mcp/#article",
-      "headline": "Is there an Overleaf MCP server? What exists today, and an editor with one built in",
-      "description": "Overleaf documents no MCP server for your projects. What its AI features do, the community Overleaf MCP servers on GitHub, and an editor with one built in.",
+      "headline": "Overleaf's MCP server: what it does, who can use it, and how Aldine's differs",
+      "description": "Overleaf has an official MCP server for Claude, ChatGPT and Antigravity. Which plans include it, what it can and cannot do, and how Aldine's differs.",
       "url": "https://aldine.dev/overleaf-mcp/",
       "mainEntityOfPage": "https://aldine.dev/overleaf-mcp/",
       "inLanguage": "en",
       "datePublished": "2026-11-24",
-      "dateModified": "2026-12-20",
+      "dateModified": "2027-01-01",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -82,7 +82,7 @@
           "name": "Does Overleaf have an official MCP server?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Overleaf's documentation does not describe an MCP server as of November 2026, and Overleaf's GitHub organization has no repository named for one. The documentation site has an MCP server of its own, but that one serves the help pages, not your projects."
+            "text": "Yes. Overleaf runs one at https://mcp.overleaf.com/mcp. As of January 2027 it comes with the individual Student, Standard and Pro plans and with free trials, and not yet with group plans or Commons. It works with Claude, Claude Code, ChatGPT, Codex and Google Antigravity, and it reads, edits, creates and compiles projects that you own."
           }
         },
         {
@@ -90,7 +90,7 @@
           "name": "Can Claude edit my Overleaf project?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Not through anything Overleaf documents for that purpose. Third-party MCP servers do it by cloning the project with Overleaf's git integration, editing the files and pushing them back. On overleaf.com that integration needs a paid plan on the project owner's side."
+            "text": "Yes, if you own the project and have an individual paid plan or a free trial: add Overleaf's MCP server to Claude and sign in. It does not reach projects that somebody else owns. Third-party MCP servers go through Overleaf's git integration instead, which needs a paid plan on the project owner's side."
           }
         },
         {
@@ -103,10 +103,10 @@
         },
         {
           "@type": "Question",
-          "name": "Which LaTeX editor has an MCP server built in?",
+          "name": "Which LaTeX editors have an MCP server built in?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Aldine, an open-source editor you host yourself, has one. Turn it on with ALDINE_MCP=1 and add the instance to Claude as a connector. Claude can then read and edit files, typeset with latexmk and read the errors, and every change is a git commit authored Claude. The setup is on the LaTeX MCP server page."
+            "text": "Overleaf has one for its individual paid plans. Aldine, an open-source editor you host yourself, has one too: turn it on with ALDINE_MCP=1 and add the instance to Claude as a connector. Claude can then read and edit files, typeset with latexmk and read the errors, and every change is a git commit you can revert. The setup is on the LaTeX MCP server page."
           }
         }
       ]
@@ -130,20 +130,34 @@
 
 <main class="wrap doc">
 <p class="crumbs"><a href="/">Aldine</a> / Overleaf MCP</p>
-<h1>Is there an Overleaf MCP server? What exists today, and an editor with one built in</h1>
-<p class="lede">Short answer: Overleaf's documentation does not describe an MCP server as of November 2026. What Overleaf does document is a set of AI features inside its own editor. To let Claude or another MCP client work on an Overleaf project, people use third-party servers that go through Overleaf's git integration. A few editors, Aldine among them, ship an MCP server of their own.</p>
-<p class="checked">Written by the Aldine project, so read it with that in mind. Statements about other products are taken from the linked pages of that product's own documentation. Checked on 24 November 2026.</p>
+<h1>Overleaf's MCP server: what it does, who can use it, and how Aldine's differs</h1>
+<p class="lede">Short answer: yes, Overleaf has an official MCP server. Claude, ChatGPT or Google Antigravity can read, edit and compile your Overleaf projects through it. As of January 2027 it comes with the individual Student, Standard and Pro plans and with free trials, and it works on projects you own.</p>
+<p class="checked">Written by the Aldine project, so read it with that in mind. Statements about other products are taken from the linked pages of that product itself. Overleaf's own pages were checked on 1 January 2027, the third-party servers on 24 November 2026. Until this check, this page said that Overleaf documents no MCP server.</p>
 
-<h2 id="official">What Overleaf documents</h2>
-<p>We looked in three places on 24 November 2026. Overleaf's documentation index lists pages for an AI assistant, Error Assist and an AI table generator, and has no page about an MCP server or a public API for projects. <span class="src">(<a href="https://docs.overleaf.com/llms.txt">Overleaf documentation index</a>, as of November 2026)</span> Overleaf's GitHub organization has no repository matching "mcp". <span class="src">(<a href="https://github.com/orgs/overleaf/repositories?q=mcp">Overleaf on GitHub, search for mcp</a>, as of November 2026)</span> And the AI features page describes no MCP, API or agent integration. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/ai-features">Overleaf docs: AI features</a>, as of November 2026)</span></p>
-<p>One thing can mislead a search. Every page of the documentation site carries the line "Agents can also search and read this documentation through its MCP server." That server answers questions about the help pages. It does not open, read or edit your projects. <span class="src">(<a href="https://docs.overleaf.com/writing-and-editing/working-offline">Overleaf docs, page header</a>, as of November 2026)</span></p>
+<h2 id="official">Overleaf's own MCP server</h2>
+<p>Overleaf runs it at <code>https://mcp.overleaf.com/mcp</code>. You add that address to your assistant as a custom connector, sign in to Overleaf and allow the access. There is no token or API key to paste, and nothing to install on a server. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp">Overleaf docs: Overleaf MCP</a>, as of January 2027)</span> We have read Overleaf's pages about it and have not tested it.</p>
+<h3 id="who">Who can use it</h3>
+<ul>
+<li><strong>Plans.</strong> The individual Student, Standard and Pro plans include it, and so do free trials. Group plans and Commons AI do not have it yet; Overleaf plans that for 2027. <span class="src">(<a href="https://www.overleaf.com/for/overleaf-mcp">Overleaf: MCP connection</a>, as of January 2027)</span> The documentation adds that it is being rolled out in steps, so an eligible account may have to wait a little. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp">Overleaf docs: Overleaf MCP</a>, as of January 2027)</span></li>
+<li><strong>Assistants.</strong> Claude, Claude Code, ChatGPT, Codex and Google Antigravity. Other MCP clients "will be rejected during authorization". <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp">Overleaf docs: Overleaf MCP</a>, as of January 2027)</span></li>
+<li><strong>Projects.</strong> "It only works on projects you own." Projects where you are a collaborator stay out of its reach. <span class="src">(<a href="https://www.overleaf.com/for/overleaf-mcp">Overleaf: MCP connection</a>, as of January 2027)</span></li>
+</ul>
+<h3 id="can">What it can and cannot do</h3>
+<ul>
+<li><strong>It can</strong> list up to 10 of your projects, create projects and text files, read and edit text files, change project settings such as the compiler or the main file, and compile. A compile returns the status, the problems found in the log and links to the PDF and the log. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp">Overleaf docs: Overleaf MCP</a>, as of January 2027)</span></li>
+<li><strong>It works beside your co-authors.</strong> Edits replace exact text and keep what collaborators changed. If you are in Reviewing mode, its edits become tracked changes. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp">Overleaf docs: Overleaf MCP</a>, as of January 2027)</span></li>
+<li><strong>It cannot</strong> delete projects or files, share a project, add comments, accept or reject tracked changes, read or restore the project history, or read or add images. <span class="src">(<a href="https://www.overleaf.com/for/overleaf-mcp">Overleaf: MCP connection</a>, as of January 2027)</span></li>
+</ul>
+<p>You can revoke an assistant's access in the Overleaf account settings, and access ends by itself after 30 days without use. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp">Overleaf docs: Overleaf MCP</a>, as of January 2027)</span></p>
+<p>Do not mix it up with a second server. Every page of Overleaf's documentation site says that agents can read the documentation through "its MCP server". That one answers questions about the help pages and does not open your projects. <span class="src">(<a href="https://docs.overleaf.com/writing-and-editing/working-offline">Overleaf docs, page header</a>, as of January 2027)</span></p>
 
-<h2 id="overleaf-ai">The AI features Overleaf does document</h2>
-<p>These run inside the Overleaf editor. Overleaf's page lists an AI assistant (a chat panel that can query your project), Error Assist for LaTeX errors, Writefull language suggestions, rewrite and generate tools, TeXGPT, and equation and table generators. It says the features "are available for free within daily limits", and that each use of a feature counts against a daily allowance that resets every 24 hours. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/ai-features">Overleaf docs: AI features</a>, as of November 2026)</span></p>
-<p>The AI assistant is the exception. "The AI assistant is available on the Student, Standard, and Pro plans. It's not included on the Free plan or with Commons access." <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/ai-features/ai-assistant">Overleaf docs: AI assistant</a>, as of November 2026)</span> On where content goes, Overleaf writes that "Some AI features send content to third-party services, including OpenAI." <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/ai-features">Overleaf docs: AI features</a>, as of November 2026)</span></p>
-<p>So if you want an assistant inside Overleaf, that is the documented route. An MCP server answers a different need: you keep working in Claude, Claude Code or another client, and the client reaches into the project.</p>
+<h2 id="overleaf-ai">The AI features inside Overleaf</h2>
+<p>These run inside the Overleaf editor. Overleaf's page lists an AI assistant (a chat panel that can query your project), Error Assist for LaTeX errors, Writefull language suggestions, rewrite and generate tools, TeXGPT, and equation and table generators. It says the features "are available for free within daily limits", and that each use of a feature counts against a daily allowance that resets every 24 hours. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/ai-features">Overleaf docs: AI features</a>, as of January 2027)</span></p>
+<p>The AI assistant is the exception. "The AI assistant is available on the Student, Standard, and Pro plans. It's not included on the Free plan or with Commons access." <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/ai-features/ai-assistant">Overleaf docs: AI assistant</a>, as of January 2027)</span> On where content goes, Overleaf writes that "Some AI features send content to third-party services, including OpenAI." <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/ai-features">Overleaf docs: AI features</a>, as of January 2027)</span></p>
+<p>So if you want an assistant inside Overleaf, this is it. An MCP server answers a different need: you keep working in Claude, ChatGPT or another client, and the client reaches into the project.</p>
 
 <h2 id="third-party">Third-party MCP servers for Overleaf</h2>
+<p>If you have an individual paid plan, look at Overleaf's own server first. Third-party servers may still be of use where it does not reach: on a group plan, or with an assistant that it does not accept.</p>
 <p><strong>These are community projects. They are not made or endorsed by Overleaf.</strong> We have not tested them. Each description below comes from the project's own README, and both projects reach Overleaf the same way: through Overleaf's documented git integration, with a git authentication token.</p>
 <ul>
 <li><strong><a href="https://github.com/mjyoo2/OverleafMCP">OverleafMCP</a></strong> (mjyoo2, MIT licence). The README describes access to Overleaf projects "via Git integration". You supply a project id and a git token created under Account Settings, Git Integration. Its tools list files, read them, parse LaTeX sections and write files or single sections back with a commit message. The tool list has no compile step. The README warns that the token grants full read and write access to the project and should be treated like a password. <span class="src">(<a href="https://github.com/mjyoo2/OverleafMCP">OverleafMCP README</a>, as of November 2026)</span></li>
@@ -153,19 +167,36 @@
 
 <h3 id="before-you-use">Before you connect one</h3>
 <ul>
-<li><strong>The git integration is a premium feature on overleaf.com.</strong> Overleaf's words: "it will only be available if the project owner has a paid subscription to Overleaf or has been granted access to the feature". <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration">Overleaf docs: Git integration</a>, as of November 2026)</span></li>
-<li><strong>Pushes and review comments do not mix well.</strong> Overleaf's git page says that "pushes from Git to Overleaf can result in the loss or displacement of track changes and comments", and does not recommend using both actively. An agent that edits by pushing is a git user in that sense. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration">Overleaf docs: Git integration</a>, as of November 2026)</span></li>
+<li><strong>The git integration is a premium feature on overleaf.com.</strong> Overleaf's words: "it will only be available if the project owner has a paid subscription to Overleaf or has been granted access to the feature". <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration">Overleaf docs: Git integration</a>, as of January 2027)</span></li>
+<li><strong>Pushes and review comments do not mix well.</strong> Overleaf's git page says that "pushes from Git to Overleaf can result in the loss or displacement of track changes and comments", and does not recommend using both actively. An agent that edits by pushing is a git user in that sense. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration">Overleaf docs: Git integration</a>, as of January 2027)</span></li>
 <li><strong>Typesetting happens elsewhere.</strong> Neither server above lists a tool that compiles on Overleaf, so checking whether an edit still builds means a local TeX installation or opening the project in the browser.</li>
 <li><strong>Token handling is on you.</strong> How to create and renew git tokens is covered in <a href="/overleaf-git-clone/">cloning an Overleaf project with git</a>.</li>
 </ul>
 
-<h2 id="aldine">An editor with the MCP server built in</h2>
+<h2 id="aldine">Aldine's MCP server, and what differs</h2>
 <p>Aldine is an open-source, self-hosted collaborative LaTeX editor. Its MCP server is part of the editor's backend rather than a bridge in front of it, so Claude works on the same live documents your co-authors have open.</p>
 <ul>
 <li><strong>Read, edit, typeset.</strong> Claude reads the file tree and files, edits by replacing exact quoted text, runs latexmk and gets errors back with file and line, and can show the PDF.</li>
-<li><strong>Every change is a commit.</strong> Each write is a git commit authored "Claude", and the editor offers a review of the diff and a one-click revert.</li>
+<li><strong>Every change is a commit.</strong> Each write is a git commit authored "Assistant", and the editor offers a review of the diff and a one-click revert.</li>
 <li><strong>Off by default.</strong> You turn it on with <code>ALDINE_MCP=1</code>. It is listed in the official MCP Registry since release 1.6.0. <span class="src">(<a href="https://github.com/trahloff/Aldine/blob/main/CHANGELOG.md">Aldine changelog</a>)</span></li>
 </ul>
+<p>Both servers let Claude read, edit and compile a paper while your co-authors work in it. This is where they differ:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Overleaf's MCP server and Aldine's compared">
+<table>
+<thead><tr><th scope="col">Point</th><th scope="col">Overleaf</th><th scope="col">Aldine</th></tr></thead>
+<tbody>
+<tr><th scope="row">Who runs it</th><td>Overleaf. Nothing to host.</td><td>You, on your own server.</td></tr>
+<tr><th scope="row">Who can use it</th><td>Individual Student, Standard and Pro plans, and free trials</td><td>Everyone on the instance, once it is turned on. There are no plans.</td></tr>
+<tr><th scope="row">Assistants</th><td>Claude, Claude Code, ChatGPT, Codex, Antigravity</td><td>Any MCP client that can reach the instance</td></tr>
+<tr><th scope="row">Projects</th><td>Those you own</td><td>Those you own or were invited to; you can limit it to some</td></tr>
+<tr><th scope="row">How you review an edit</th><td>As tracked changes, if you are in Reviewing mode</td><td>As a git commit, with its diff and a one-click revert. No tracked changes.</td></tr>
+<tr><th scope="row">Comments</th><td>Cannot add them</td><td>Reads, adds, answers and resolves them</td></tr>
+<tr><th scope="row">History</th><td>Cannot read it</td><td>Reads what changed since a commit</td></tr>
+<tr><th scope="row">References</th><td>No tool of its own; it can edit a <code>.bib</code> file as text</td><td>Adds an entry from a DOI or arXiv id, lists citation keys</td></tr>
+</tbody>
+</table>
+</div>
+<p class="src">Overleaf's column: <a href="https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp">Overleaf docs: Overleaf MCP</a>, as of January 2027, and <a href="https://www.overleaf.com/for/overleaf-mcp">Overleaf: MCP connection</a>, as of January 2027. Aldine's column: <a href="https://github.com/trahloff/Aldine/blob/main/docs/AGENT_API.md#what-the-tools-do">the tool reference</a>.</p>
 <p>The connector setup, the full tool table and a public demo token are on <a href="/latex-mcp/">the LaTeX MCP server page</a>, with the long version in <a href="https://github.com/trahloff/Aldine/blob/main/docs/AGENT_API.md">docs/AGENT_API.md</a>. Moving a paper over is a download: export the Overleaf project as a source ZIP and drop it on Aldine's home screen.</p>
 <p>Now the limits. Aldine is self-hosted only, and there is no hosted service today. It is young (first release July 2026, 1.0 in October 2026). Review works through comments with suggested edits and git diffs; there are no keystroke-level track changes. Which Claude clients can reach an instance on <code>localhost</code>, and which need a public address, is covered on the MCP page.</p>
 <div class="cta-row">
@@ -176,21 +207,23 @@
 
 <h2 id="when-overleaf">When Overleaf is the better choice</h2>
 <ul>
-<li><strong>You want AI help inside the editor you already use.</strong> Overleaf's AI features need no extra server, and apart from the AI assistant they are offered for free within daily limits. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/ai-features">Overleaf docs: AI features</a>, as of November 2026)</span></li>
+<li><strong>Your papers are there and you have an individual paid plan.</strong> Its own MCP server connects Claude, ChatGPT or Antigravity, with nothing to host. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp">Overleaf docs: Overleaf MCP</a>, as of January 2027)</span></li>
+<li><strong>You want to accept or reject an assistant's edits one by one.</strong> In Reviewing mode they arrive as tracked changes, which Aldine does not have. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp">Overleaf docs: Overleaf MCP</a>, as of January 2027)</span></li>
+<li><strong>You want AI help inside the editor you already use.</strong> Overleaf's AI features need no extra server, and apart from the AI assistant they are offered for free within daily limits. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/ai-features">Overleaf docs: AI features</a>, as of January 2027)</span></li>
 <li><strong>Your co-authors are on Overleaf</strong> and moving the paper is not on the table.</li>
 <li><strong>You do not want to run anything.</strong> overleaf.com is hosted; Aldine is not.</li>
-<li><strong>You rely on track changes.</strong> Overleaf has them as a premium feature. <span class="src">(<a href="https://docs.overleaf.com/collaborating/track-changes">Overleaf docs: track changes</a>, as of November 2026)</span></li>
+<li><strong>You rely on track changes.</strong> Overleaf has them as a premium feature. <span class="src">(<a href="https://docs.overleaf.com/collaborating/track-changes">Overleaf docs: track changes</a>, as of January 2027)</span></li>
 </ul>
 
 <h2 id="faq">Common questions</h2>
 <h3>Does Overleaf have an official MCP server?</h3>
-<p>Overleaf's documentation does not describe an MCP server as of November 2026, and Overleaf's GitHub organization has no repository named for one. The documentation site has an MCP server of its own, but that one serves the help pages, not your projects.</p>
+<p>Yes. Overleaf runs one at <code>https://mcp.overleaf.com/mcp</code>. As of January 2027 it comes with the individual Student, Standard and Pro plans and with free trials, and not yet with group plans or Commons. It works with Claude, Claude Code, ChatGPT, Codex and Google Antigravity, and it reads, edits, creates and compiles projects that you own.</p>
 <h3>Can Claude edit my Overleaf project?</h3>
-<p>Not through anything Overleaf documents for that purpose. Third-party MCP servers do it by cloning the project with Overleaf's git integration, editing the files and pushing them back. On overleaf.com that integration needs a paid plan on the project owner's side.</p>
+<p>Yes, if you own the project and have an individual paid plan or a free trial: add Overleaf's MCP server to Claude and sign in. It does not reach projects that somebody else owns. Third-party MCP servers go through Overleaf's git integration instead, which needs a paid plan on the project owner's side.</p>
 <h3>Is Overleaf's AI assistant free?</h3>
 <p>Overleaf says its AI features are available for free within daily limits. The AI assistant itself is on the Student, Standard and Pro plans; Overleaf's page says it is not included on the Free plan or with Commons access.</p>
-<h3>Which LaTeX editor has an MCP server built in?</h3>
-<p>Aldine, an open-source editor you host yourself, has one. Turn it on with <code>ALDINE_MCP=1</code> and add the instance to Claude as a connector. Claude can then read and edit files, typeset with latexmk and read the errors, and every change is a git commit authored Claude. The setup is on the <a href="/latex-mcp/">LaTeX MCP server</a> page.</p>
+<h3>Which LaTeX editors have an MCP server built in?</h3>
+<p>Overleaf has one for its individual paid plans. Aldine, an open-source editor you host yourself, has one too: turn it on with <code>ALDINE_MCP=1</code> and add the instance to Claude as a connector. Claude can then read and edit files, typeset with latexmk and read the errors, and every change is a git commit you can revert. The setup is on the <a href="/latex-mcp/">LaTeX MCP server</a> page.</p>
 
 <h2 id="related">Related pages</h2>
 <ul class="related">
