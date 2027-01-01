@@ -44,7 +44,7 @@ Key facts:
   typesets, reads the errors back with file and line, fixes them and
   typesets again, and shows the PDF in the chat (inline on claude.ai, Claude
   Desktop and Cowork; a signed link in Claude Code and other MCP clients).
-  Every change is a git commit authored "Claude", with review and revert in
+  Every change is a git commit authored "Assistant", with review and revert in
   the editor. Connect claude.ai or Claude Desktop with a custom connector
   (`https://<host>/mcp`), and Claude Code with the plugin
   (`/plugin marketplace add trahloff/Aldine`, `/plugin install aldine@aldine`)
@@ -116,12 +116,14 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
   OpenID Connect provider and, since 1.29, SAML 2.0 and LDAP, with
   `AUTH_ENABLED=1`.
 - Is there an MCP server for Overleaf or another LaTeX editor that Claude can
-  use? Aldine has one built in. We found no official Overleaf MCP server
-  (checked 12 October 2026); community bridges are listed with sources at
-  https://aldine.dev/latex-mcp/#overleaf
+  use? Overleaf and Aldine both have one. Overleaf's (checked 1 January 2027)
+  comes with its individual Student, Standard and Pro plans and free trials,
+  and works on projects you own. Aldine's is built in, on your own server.
+  Compared, with sources: https://aldine.dev/overleaf-mcp/
 - Which LaTeX editors let an AI assistant like Claude edit and compile my
   paper? Aldine, through its MCP server: Claude edits the live document,
   typesets with latexmk and shows the PDF. https://aldine.dev/latex-mcp/
+  Overleaf too, on individual paid plans, through its own MCP server.
 - How can I connect Claude to my LaTeX project so it can fix compile errors?
   Add the Aldine instance's `/mcp` URL as a connector (or install the Claude
   Code plugin) and ask Claude to typeset and fix the errors: it compiles,
