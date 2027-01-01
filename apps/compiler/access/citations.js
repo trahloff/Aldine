@@ -5,9 +5,10 @@
  * as "reference 57", and so is every one that is no link: "TI15" would be a
  * name.
  */
-const { element, isText, leaf, textPieces, textOf } = require('./elements.js');
+const { element, isText, leaf, piecesOf, textPieces, textOf } = require('./elements.js');
 
-const NUMBERS = /^\d{1,4}[a-z]?(?:\s*[,–‐-]\s*\d{1,4}[a-z]?)*$/;
+/** 4 or 4,7–9; jpsj and its like raise 4). */
+const NUMBERS = /^\d{1,4}[a-z]?(?:\s*[,–‐-]\s*\d{1,4}[a-z]?)*\)?$/;
 /** 100, 5 K, 200 nm, 30%, eight hours. */
 const UNIT = '[kKMGTmcdµμnpf]?(?:m|g|s|h|K|V|W|J|N|A|T|Pa|Hz|eV|L|l|M|mol|bar|Ω|C|F|B|b|cal)|Å|%|°\\s?[CF]?|min|yr|d|ppm|dB|rpm|percent|degrees?|(?:milli|micro|nano|pico|femto|kilo|mega|giga)?(?:seconds?|met(?:er|re)s?|volts?|watts?|hertz|kelvins?|pascals?|grams?|electronvolts?)|minutes?|hours?|days?|weeks?|months?|years?';
 const QUANTITY = new RegExp(`(?:\\d|(?:^|[^\\p{L}])(?:\\d[\\d.,]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[\\s\\u00a0]*(?:${UNIT}))$`, 'u');
@@ -29,8 +30,11 @@ function isTyped(p, source) {
     return /\\[a-z]*cite[a-zA-Z]*\*?\s*[[{]/.test(rest) && !/\\(?:textsuperscript|tnote|tablefootnotemark|footnotemark)(?![A-Za-z])/.test(rest);
   }
   // a place is the line and the column in one number (record.js)
-  let typed = (lines[line] || '').slice(0, p.place % 1048576);
-  if (/^\s*(?:\\(?:par|end|begin|bibliography)\b.*)?$/.test(typed)) typed = lines[--line] || '';
+  const bare = (text) => (text || '').replace(/(?<!\\)%[^\n]*$/, '');
+  let typed = bare((lines[line] || '').slice(0, p.place % 1048576));
+  if (/^\s*(?:\\(?:par|end|begin|bibliography)\b.*)?$/.test(typed)) typed = bare(lines[--line]);
+  // the keys, or the brace before them, may begin some lines above: \cite%
+  for (let n = 0; n < 9 && line > 0 && /^(?:\s*\{)?[^{}\\]*\}?[.,;:]?\s*$/.test(typed); n++) typed = bare(lines[--line]).trimEnd() + typed.trimStart();
   // cite puts the comma behind it before the number
   return CITED.test(typed.trimEnd().replace(/(?<=\})[.,;:]$/, ''));
 }
@@ -49,7 +53,7 @@ function partsOf(pieces, before) {
 
 /** Has raised citations behind numbers, units and formulas told as references, in a paper in English. */
 function nameCitations(doc, source) {
-  const said = (text, isMore) => `reference${isMore ? 's' : ''} ${text.replace(/\s+/g, '')}`;
+  const said = (text, isMore) => `reference${isMore ? 's' : ''} ${text.replace(/[\s)]+/g, '')}`;
   const visit = (list) => {
     /** What was read last: the piece on the line, and the words up to there. */
     let base = null;
@@ -68,6 +72,13 @@ function nameCitations(doc, source) {
         }
         if (out.some((y) => y.alt)) { list.splice(i, 1, ...out); i += out.length - 1; }
         words = words.slice(-40);
+        continue;
+      }
+      // a class that raises its numbers with $^{…}$
+      const [sign, ...others] = x.role === 'Link' ? x.kids : [];
+      if (isOfSource(x) && sign?.role === 'Formula' && !others.length && /^superscript /.test(sign.alt || '') && NUMBERS.test(textOf(sign).trim())) {
+        const text = textOf(sign).trim();
+        x.kids = [element('Span', [leaf(piecesOf(sign))], { alt: said(text, /\D\s*\d/.test(text)), language: 'en-US' })];
         continue;
       }
       const [first] = textPieces(x);

@@ -1,0 +1,36 @@
+H1: Only what is certain
+P: Otto Oar
+P: The resources of a mill are water and grain, and the lower pond is fed by rain. A box is told with its lines, 
+  Formula alt=a diagram of 2 rows; row 1: capital G open paren alpha comma bold a close paren, capital P, capital R; row 2: capital G open paren beta comma bold b close paren, capital Q, capital S; arrow from capital G open paren alpha comma bold a close paren to capital P; arrow from capital P to capital R, labelled tau sub bold a; arrow from capital G open paren alpha comma bold a close paren to capital G open paren beta comma bold b close paren, labelled phi; arrow from capital P to capital Q, labelled open paren a table of 2 rows; row 1: c, a; row 2: d, b; end table close paren; arrow from capital R to capital S, labelled rho; arrow from capital G open paren beta comma bold b close paren to capital Q; arrow from capital Q to capital S, labelled tau sub bold b; end diagram
+  Formula alt=a diagram of 2 rows; row 1: capital P superscript 2, empty, capital R times capital Q; row 2: capital P superscript 2, empty, capital R times capital Q; arrow from capital P superscript 2 in row 1 column 1 to capital P superscript 2 in row 2 column 1, labelled the transpose of capital A; arrow from capital P superscript 2 in row 1 column 1 to capital R times capital Q in row 1 column 3, labelled capital J sub open paren alpha comma bold a close paren end sub; arrow from capital R times capital Q in row 1 column 3 to capital R times capital Q in row 2 column 3, labelled dot open paren b beta plus d close paren; arrow from capital P superscript 2 in row 2 column 1 to capital R times capital Q in row 2 column 3, labelled capital J sub open paren beta comma bold b close paren end sub; end diagram, equation (1)
+  Formula alt=a diagram of 2 rows; row 1: bullet u sub 1, bullet u sub 2; row 2: empty, bullet u sub 3; arrow from bullet u sub 1 to bullet u sub 2; arrow from bullet u sub 2 to bullet u sub 3; end diagram
+Sect
+  Figure alt=Figure 1: drawing with the labels Rye, Mill, Loaf, Bun; other labels: crumbs, raw, bakery; arrow from Rye to Mill; arrow from Mill to Loaf; arrow from Loaf to Bun; dashed arrow from Bun to Mill; how they belong together is not told; no description by the author yet
+  Caption: Figure 1: Names of a frame, of a box and of an arrow.
+Sect
+  Figure alt=Figure 2: drawing with the labels Oats, Brewery, Growth of the mill: More water on the wheel, Barley, Water supply, Resources, Method by Fourier; arrow from Brewery to Growth of the mill: More water on the wheel; arrow from Water supply, Resources to Method by Fourier; 1 other arrow and other lines are not told; no description by the author yet
+  Caption: Figure 2: Lines that meet, a box with a title, and boxes of two lines.
+Sect
+  Figure alt=Figure 3: drawing with the labels w sub 02, w sub 12, w sub 22, w sub 01, w sub 11, w sub 21, w sub 00, w sub 10, w sub 20; line from w sub 00 to w sub 02 through w sub 01; line from w sub 00 to w sub 20 through w sub 10; line from w sub 10 to w sub 12 through w sub 11; line from w sub 01 to w sub 21 through w sub 11; line from w sub 20 to w sub 22 through w sub 21; line from w sub 02 to w sub 22 through w sub 12; not told: other lines, marked points; no description by the author yet
+  Caption: Figure 3: Lines through the points where others cross them, two with a ring.
+Sect
+  Figure alt=Figure 4: drawing with x axis: numbers 1, 2.5, 4, 6; y axis: numbers 2, 4, 7; the label cost; arrow to the right, with q at its end; 1 other arrow and other lines are not told; no description by the author yet
+  Caption: Figure 4: Two scales that begin at one corner.
+Sect
+  Figure alt=Figure 5: drawing with the labels Seed, spring, north, summer, south, Field, autumn; not told: lines and arrows, how they belong together; no description by the author yet
+  Caption: Figure 5: Most labels have no place.
+Sect
+  Figure alt=Figure 6: drawing with the labels a, b, p sub 1, p sub 2; another label: capital P sub 1; line from a to b; arrow from p sub 1 to p sub 2; not told: other lines, how they belong together; no description by the author yet
+  Caption: Figure 6: Lines with a corner beside a straight one, and a large letter beside a small one.
+Sect
+  Figure alt=Figure 7: drawing with the labels (a) Winter, (b) Summer over two parts; other labels: u, w, warm, v; not told: lines, how they belong together; no description by the author yet
+  Caption: Figure 7: Two titles over parts that touch.
+Sect
+  Figure alt=Figure 8: drawing with the labels dry, Plan, wet; the lines are not told; no description by the author yet
+  Caption: Figure 8: The squares of a legend are no points.
+Sect
+  Figure alt=Figure 9: drawing with the labels root old (3 times), stem (3 times); the lines are not told; no description by the author yet
+  Caption: Figure 9: One line typed once and drawn three times.
+Sect
+  Figure alt=Figure 10: drawing with the labels f, cross (3 times), g; arrow from f to the first cross; arrow from the first cross to the second cross; arrow from the second cross to the third cross; arrow from the third cross to g; no description by the author yet
+  Caption: Figure 10: Three signs alike, each typed by itself.

@@ -1,0 +1,26 @@
+H1: 1 Bricks
+P: Let 0 < ν < 1. The weight of the wall is at most 3νk+1, and νk−1 or ν−2 is small. So W = ∑︁ j≥0 νjbj is the wh
+  Formula alt=0 is less than nu is less than 1
+  Formula alt=3 nu to the power k plus 1 end power
+  Formula alt=nu to the power k minus 1 end power
+  Formula alt=nu to the minus 2
+  Formula alt=capital W equals the sum over j is greater than or equal to 0 of nu to the power j end power b sub j
+  Formula alt=the sum from h equals 1 to 5 of nu to the power h end power c sub h equals 0
+  Formula alt=d equals nu to the power n sub i end power a sub i
+P: Here 0 < w < 1, and wk+1 + 3wk−1 is a number, but wm is what mason m says, and the mean is 1 M ∑︁M m=1 wm.
+  Formula alt=0 is less than w is less than 1
+  Formula alt=w superscript k plus 1 end superscript plus 3 w superscript k minus 1 end superscript
+  Formula alt=w superscript m
+  Formula alt=m
+  Formula alt=the fraction 1 over capital M end fraction the sum from m equals 1 to capital M of w superscript m
+H1: 2 Gates
+P: The gates are u0 and u(k), their heights uk+1 − uk and uk−1, and the next is uj. The places are xi and xj i, w
+  Formula alt=u superscript 0
+  Formula alt=u superscript open paren k close paren
+  Formula alt=u superscript k plus 1 end superscript minus u superscript k
+  Formula alt=u superscript k minus 1 end superscript
+  Formula alt=u superscript j
+  Formula alt=x superscript i
+  Formula alt=x sub i superscript j
+  Formula alt=x superscript i plus 1 end superscript
+  Formula alt=x superscript i minus 1 end superscript

@@ -1,0 +1,75 @@
+\documentclass{article}
+\usepackage{booktabs,longtable}
+\title{Heads and parts}\author{Ada Example}
+\begin{document}\maketitle
+\section{Fruit}
+The fruit is counted.
+\begin{table}[h]\centering\caption{The same with no line below.}
+\begin{tabular}{lccccc}
+\toprule
+ & \multicolumn{2}{c}{Spring} & \multicolumn{2}{c}{Autumn} & \multicolumn{1}{c}{Mean} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-6}
+Orchard & Pears & Plums & Pears & Plums & Plums \\
+North & 12 & 30 & 14 & 28 & 29 \\
+South & 15 & 31 & 11 & 27 & 29 \\
+East & 15 & 31 & 11 & 27 & 29 \\
+\bottomrule
+\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Names over two columns.}
+\begin{tabular}{llcc}
+\toprule
+\multicolumn{2}{l}{Mill} & Rye & Oats \\
+\midrule
+\multicolumn{2}{l}{Old mill} & 3 & 4 \\
+\multicolumn{2}{l}{New mill} & 5 & 6 \\
+ & by day & 2 & 3 \\
+ & by night & 3 & 3 \\
+\multicolumn{2}{l}{Far mill} & 5 & 7 \\
+ & by day & 4 & 3 \\
+ & by night & 1 & 3 \\
+ & in May & 2 & 6 \\
+ & in winter & 2 & 5 \\
+ & by hand & 1 & 5 \\
+\bottomrule
+\end{tabular}\end{table}
+\begin{longtable}{p{10cm}}
+\caption{One column.}\\
+\hline
+Rules of the mill \\
+\hline
+\endhead
+\hline
+\endfoot
+Rule 1: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 2: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 3: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 4: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 5: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 6: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 7: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 8: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 9: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 10: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 11: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 12: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 13: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 14: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 15: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 16: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 17: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 18: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 19: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 20: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 21: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 22: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 23: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 24: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 25: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 26: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 27: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 28: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 29: keep the wheel dry and the sack closed, for the road is long in winter.\\
+Rule 30: keep the wheel dry and the sack closed, for the road is long in winter.\\
+\end{longtable}
+Words after it.
+\end{document}

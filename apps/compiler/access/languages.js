@@ -180,6 +180,8 @@ const ALL_WORDS = LISTS.map(([tag, list]) => [tag, new Set([...list, ...(MORE_WO
 /** Names of more than one word, with what joins them, and what is quoted: "the Conselho de Ann e Ben" */
 const NAMED = /(?:(?<=[\p{L}\p{N},;)\]”"»]\s)|(?<=[.:?!]\s))\p{Lu}(?:\.|[\p{L}\p{M}’'-]*)(?:,?\s+(?:(?:d[aeio]s?|du|des|degli|dei|del|dell[ae]|la|le|les|e|et|y|und|and|von|van|der|den|zu|zur|para|pour|per|of|the|for|al?|ao?s?|in|en|em)\s+){0,2}\p{Lu}(?:\.|[\p{L}\p{M}’'-]*))+|[“„«"][^”“»"]{3,200}[”“»"]/gu;
 const INITIAL = /(?<!\p{L})\p{Lu}\./gu;
+/** Joachim von der Heide, Ann van den Berg: two small words in a row before a capital are of a name. */
+const OF_NAMES = /(?<!\p{L})v[oa]n\s+(?:de[nr]?|zu[rm]?)(?=\s+\p{Lu})/giu;
 /** "Ann Oar y Ben Reed": the word between two names is of the paper, not of the title. */
 const BETWEEN_NAMES = /(?<=\p{Lu}[\p{L}.’'-]*[,.]?\s+)(?:y|e|et|und|and|en|i|a|och|og)(?=\s+\p{Lu})/gu;
 
@@ -207,7 +209,7 @@ function isLatin(text) {
  * how many kinds of them.
  */
 function languageOfFew(text, own, needed = 3) {
-  if (own.split('-')[0] !== 'la' && isLatin(text)) return 'la';
+  if (own.split('-')[0] !== 'la' && !/^key ?words/i.test(text) && isLatin(text)) return 'la';
   const said = withoutAddresses(text.normalize('NFC'));
   if (FETCHED[own.split('-')[0].toLowerCase()]?.test(said)) return null;
   const all = ofFew(said, own, needed);
@@ -216,6 +218,35 @@ function languageOfFew(text, own, needed = 3) {
   // "This paper appeared in Annales. Théorie des nombres.": the first sentence, where what follows has next to nothing of the document's own
   const first = /^.{20,}?\p{Ll}?[.](?=\s)/su.exec(unnamed)?.[0];
   return titleOf(said, own) || titleOf(unnamed, own) || ofFew(unnamed, own, needed) || (first && kindsOf(unnamed.slice(first.length), own) < 2 ? ofFew(first, own, needed) : null);
+}
+/** What a longer word of a language looks like: words of its own before small letters, and for German nouns their ends. */
+const LOOKS = {
+  de: /(?<!\p{L})(?:Über|\p{Ll}*(?:ß|[äöü])\p{Ll}+|\p{L}{3,}(?:ung|ungen|heit|keit|lagen|theorie|rechnung|schaften|körper|lehre)|\p{Ll}{3,}(?:isch|lich)(?:e[nrs]?)?)(?!\p{L})/u,
+  fr: /(?<![\p{L}’'])\p{Ll}*(?:[éèêçâîôûœ]\p{Ll}*|\p{Ll}{3}(?:iques?|aux))(?!\p{L})|(?<!\p{L})Théorie(?!\p{L})/u,
+  it: /(?<!\p{L})\p{Ll}{3,}(?:zioni?|tà|mente)(?!\p{L})/u,
+  es: /(?<!\p{L})\p{Ll}{3,}(?:ción|ciones|dad|dades)(?!\p{L})/u,
+  pt: /(?<!\p{L})\p{Ll}{2,}(?:ção|ções|dade|dades)(?!\p{L})/u,
+};
+const JOURNAL = /^\s*(?:Zeitschrift|Annalen|Mitteilungen|Sitzungsberichte|Abhandlungen|Nachrichten|Archiv|Jahresbericht|Grundlehren|Ergebnisse|Annales|Comptes|Bulletin|Journal|M[ée]moires?|Publications|Rendiconti|Annali|Atti|Anales|Revista|Revue)(?!\p{L})/u;
+/**
+ * The language of an entry in a list of references whose title has one small
+ * word of it and one longer word that looks like it, "Die Theorie der
+ * Klassenkörper": only the title counts, for many journals have a name in
+ * French or German. Null for all others.
+ */
+function languageOfTitle(text, own) {
+  const parts = withoutAddresses(text.normalize('NFC')).replace(OF_NAMES, ' ').split(/(?<!(?<!\p{L})\p{Lu}\p{Ll}{0,2})[.,:]\s+(?=[\p{Lu}“"«\d])|(?<=\p{Ll}{2})[.]\s+/u);
+  // what stands first are the authors, and what has an initial or is a name or two behind them
+  const title = parts.slice(1).find((part) => !/(?<!\p{L})\p{Lu}\./u.test(part) && /\p{L}/u.test(part) && !(part.trim().split(/\s+/).length < 3 && !/(?<!\p{L})\p{Ll}{3}/u.test(part)));
+  if (!title || JOURNAL.test(title)) return null;
+  const words = title.toLowerCase().match(/\p{L}+/gu) || [];
+  const ownList = ALL_WORDS.find(([tag]) => tag.split('-')[0] === own.split('-')[0])?.[1];
+  const tags = new Set(words.map(onlyIn).filter((tag) => tag && tag.split('-')[0] !== own.split('-')[0]));
+  const [tag] = tags;
+  if (tags.size !== 1 || !LOOKS[tag.split('-')[0]]?.test(title) || areNear(tag.split('-')[0], own.split('-')[0].toLowerCase())) return null;
+  const list = ALL_WORDS.find(([name]) => name === tag)[1];
+  const both = TOO[tag.split('-')[0]] || [];
+  return words.some((w) => ownList?.has(w) && !list.has(w) && !both.includes(w)) || hasOthersLetters(title, tag) ? null : variantOf(tag, text);
 }
 /**
  * English for a title of eight words and more that has three of its small
@@ -235,7 +266,7 @@ function titleOf(said, own, isShown = false) {
 }
 const kindsOf = (text, tag) => { const list = ALL_WORDS.find(([name]) => name.split('-')[0] === tag.split('-')[0])?.[1]; return new Set((text.toLowerCase().match(/\p{L}+/gu) || []).filter((w) => list?.has(w))).size; };
 function ofFew(said, own, needed) {
-  const words = said.replace(BETWEEN_NAMES, ' ').replace(INITIAL, ' ').replace(/(?<=[”"’'])s(?!\p{L})/gu, ' ').toLowerCase().match(/\p{L}+/gu) || [];
+  const words = said.replace(OF_NAMES, ' ').replace(BETWEEN_NAMES, ' ').replace(INITIAL, ' ').replace(/(?<=[”"’'])s(?!\p{L})/gu, ' ').toLowerCase().match(/\p{L}+/gu) || [];
   const isOwn = ([tag]) => tag.split('-')[0] === own.split('-')[0];
   const ownList = ALL_WORDS.find(isOwn)?.[1];
   if (words.length < 5 || (!ownList && !isInOtherLetters(own))) return null;
@@ -251,13 +282,15 @@ function ofFew(said, own, needed) {
   if (first.kinds < needed || first.hits < words.length / 10 || first.hits <= 3 * second.hits || areNear(first.tag.split('-')[0], own.split('-')[0].toLowerCase())) return null;
   return words.some((w) => ownList?.has(w) && !list.has(w)) || hasOthersLetters(said, first.tag) ? null : variantOf(first.tag, said);
 }
-/** Whether a text has small words of a language that `other` has not. */
-function hasWordsOf(text, tag, other) {
+/** How many small words of a language a text has that `other` has not. */
+function countWordsOf(text, tag, other) {
   const [own, more] = [tag, other].map((t) => ALL_WORDS.find(([name]) => name.split('-')[0] === t.split('-')[0])?.[1]);
   // "in" is German and Italian too
   const both = TOO[other.slice(0, 2).toLowerCase()] || [];
-  return !!own && (text.normalize('NFC').replace(INITIAL, ' ').toLowerCase().match(/\p{L}+/gu) || []).some((w) => own.has(w) && !more?.has(w) && !both.includes(w));
+  return own ? (text.normalize('NFC').replace(INITIAL, ' ').toLowerCase().match(/\p{L}+/gu) || []).filter((w) => own.has(w) && !more?.has(w) && !both.includes(w)).length : 0;
 }
+/** Whether it has any. */
+const hasWordsOf = (text, tag, other) => countWordsOf(text, tag, other) > 0;
 
 /** What a language is called in English, by its tag. */
 const languageName = (tag) => (/^en\b/i.test(tag) ? 'English' : NAMES[tag] || Object.entries(NAMES).find(([name]) => name.slice(0, 2) === tag.slice(0, 2))?.[1] || `"${tag}"`);
@@ -295,4 +328,4 @@ function isEnglish(text) {
   return only.size > 1 && !only.has('') && !hasOthersLetters(text, 'en-US');
 }
 
-module.exports = { ALL_WORDS, titleOf, hasOthersLetters, areNear, outweighs, hasWordsOf, hasYear: (text) => YEAR.test(text), languageName, languageOfFew, languageByLetters, languageOf, tagOf, languageByWords, otherLanguage, isEnglish };
+module.exports = { ALL_WORDS, titleOf, hasOthersLetters, areNear, outweighs, countWordsOf, hasWordsOf, hasYear: (text) => YEAR.test(text), languageName, languageOfFew, languageOfTitle, languageByLetters, languageOf, tagOf, languageByWords, otherLanguage, isEnglish };

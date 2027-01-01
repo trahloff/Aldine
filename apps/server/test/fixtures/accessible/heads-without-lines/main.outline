@@ -101,40 +101,40 @@ Sect
     TR
       TH [1x2]: Rye
       TH: D1
-      TD: 0.80
-      TD: 0.50
-      TD: 0.81
+      TD: 0.49
+      TD: 0.61
+      TD: 0.79
       TH [1x2]: Oat
       TH: D1
-      TD: 0.67
-      TD: 0.41
-      TD: 0.68
+      TD: 0.99
+      TD: 0.92
+      TD: 0.22
     TR
       TH: D2
-      TD: 0.86
-      TD: 0.52
-      TD: 0.87
+      TD: 0.39
+      TD: 0.68
+      TD: 0.01
       TH: D2
-      TD: 0.69
-      TD: 0.42
-      TD: 0.70
+      TD: 0.38
+      TD: 0.84
+      TD: 0.57
     TR
       TH [1x2]: Corn
       TH: D1
-      TD: 0.83
-      TD: 0.48
-      TD: 0.84
+      TD: 0.11
+      TD: 0.67
+      TD: 0.42
       TH [1x2]: Rice
       TH: D1
-      TD: 0.71
-      TD: 0.44
-      TD: 0.72
+      TD: 0.63
+      TD: 0.81
+      TD: 0.83
     TR
       TH: D2
-      TD: 0.85
-      TD: 0.49
-      TD: 0.88
+      TD: 0.44
+      TD: 0.81
+      TD: 0.86
       TH: D2
-      TD: 0.73
-      TD: 0.45
-      TD: 0.74
+      TD: 0.64
+      TD: 0.42
+      TD: 0.19

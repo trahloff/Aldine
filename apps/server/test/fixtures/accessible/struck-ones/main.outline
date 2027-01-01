@@ -4,6 +4,6 @@ H2: 1 Rain
 P: A day with rain has ⊮{𝑟 > 0}, one without ⊬, and the sum is E[⊮𝑟>0]. A signed relation is 𝑎 ⊮ 𝑏, and 𝑥 ⊬ 
   Formula alt=blackboard 1 open brace r is greater than 0 close brace
   Formula alt=blackboard 0
-  Formula alt=blackboard capital E open bracket blackboard 1 sub r is greater than 0 end sub close bracket
+  Formula alt=blackboard capital E open bracket blackboard 1 sub quantity r is greater than 0 end quantity close bracket
   Formula alt=a not turnstile with two vertical bars b
   Formula alt=x does not prove y

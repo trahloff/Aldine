@@ -1,0 +1,61 @@
+H1: FRUIT WEIGHTS
+P: Draft version November 14, 2023
+P: Preprint typeset using LATEX style emulateapj v. 02/19/25
+P: Ada Example
+P: School of Mills
+P: Draft version November 14, 2023
+H2: ABSTRACT
+P: We weigh fruit.
+H2: 1. FRUIT
+P: Counted. Words.
+Sect
+  Caption: TABLE 1 Fruit weights per orchard
+  Table
+    TR
+      TD: 
+      TH: log W
+        Formula alt=log capital W
+      TH: Pears
+      TH: Plums
+    TR
+      TH: All orchards (N = 9)
+        Formula alt=capital N equals 9
+      TD: 4.1
+      TD: 12.5
+      TD: 3.3
+    TR
+      TH: Large (N = 4)
+        Formula alt=capital N equals 4
+      TD: 4.4
+      TD: 13.5
+      TD: 3.9
+    TR
+      TH: Small (N = 5)
+        Formula alt=capital N equals 5
+      TD: 3.8
+      TD: 11.5
+      TD: 2.7
+  P: Note. — Weighed in May.
+Sect
+  Caption: TABLE 2 Fruit weights per hill
+  Table
+    TR
+      TH: Hill
+      TH: Pears
+      TH: Plums
+    TR
+      TD: 
+      TH: (kg)
+      TH: (kg)
+    TR
+      TH: North
+      TD: 4.1
+      TD: 12.5
+    TR
+      TH: South a
+        Reference
+      TD: 4.4
+      TD: 13.5
+  Note: a In winter.
+    Lbl: a
+    P: In winter.

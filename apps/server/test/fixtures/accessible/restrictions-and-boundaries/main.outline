@@ -3,10 +3,10 @@ P: The restriction f|A, f|A∩B, f|∂Ω, f|U, f|x=0, ⃓ ⃓ df dx x=0, dy dx 
   Formula alt=f vertical bar sub capital A intersection capital B end sub
   Formula alt=f vertical bar sub partial capital omega end sub
   Formula alt=f vertical bar sub capital U
-  Formula alt=f vertical bar sub x equals 0 end sub
-  Formula alt=the fraction d f over d x end fraction vertical bar sub x equals 0 end sub
+  Formula alt=f evaluated at quantity x equals 0 end quantity
+  Formula alt=the fraction d f over d x end fraction evaluated at quantity x equals 0 end quantity
   Formula alt=the fraction d y over d x end fraction vertical bar sub 0
-  Formula alt=u vertical bar sub t equals 0 end sub
+  Formula alt=u evaluated at quantity t equals 0 end quantity
   Formula alt=f vertical bar sub open bracket 0 comma 1 close bracket end sub
   Formula alt=capital F open paren x close paren vertical bar sub 0 superscript 1
   Formula alt=rho vertical bar sub capital H

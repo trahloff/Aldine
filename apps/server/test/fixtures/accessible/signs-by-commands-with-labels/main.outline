@@ -1,12 +1,12 @@
 H1: Signs of our own
 P: Otto Oar
 P: A short sign is read as it stands, α (β,γ) x y.
-  Formula alt=x drawing with alpha open paren beta comma gamma close paren end drawing y
+  Formula alt=x arrow with alpha above and open paren beta comma gamma close paren below y
 P: One with indices is a drawing with its labels, α (β0,γ0) x y.
-  Formula alt=x drawing with the labels alpha, open paren beta sub 0 comma gamma sub 0 close paren; end drawing y
+  Formula alt=x arrow with alpha above and open paren beta sub 0 comma gamma sub 0 close paren below y
 P: Two that differ only in their arrow are told apart, σ−1(α) (σ−1(β),σ−1(γ)) x y and σ−1(α) (σ−1(β),σ−1(γ)) x y.
-  Formula alt=x drawing with the labels sigma to the minus 1 open paren alpha close paren, open paren sigma to the minus 1 open paren beta close paren comma sigma to the minus 1 open paren gamma close paren close paren; end drawing y
-  Formula alt=x drawing: umeni, with the labels sigma to the minus 1 open paren alpha close paren, open paren sigma to the minus 1 open paren beta close paren comma sigma to the minus 1 open paren gamma close paren close paren; end drawing y
+  Formula alt=x arrow with sigma to the minus 1 open paren alpha close paren above and open paren sigma to the minus 1 open paren beta close paren comma sigma to the minus 1 open paren gamma close paren close paren below y
+  Formula alt=x left arrow with sigma to the minus 1 open paren alpha close paren above and open paren sigma to the minus 1 open paren beta close paren comma sigma to the minus 1 open paren gamma close paren close paren below y
 P: A gate is 1 b =, its mirror 1 b′ =, and 2 3 +.
   Formula alt=b equals drawing: gate, with the label 1; end drawing
   Formula alt=b prime equals drawing: etag, with the label 1; end drawing
@@ -14,4 +14,4 @@ P: A gate is 1 b =, its mirror 1 b′ =, and 2 3 +.
 P: Without labels there is only its name, a b.
   Formula alt=a drawing: wedgy b
 P: In a set it is said where one ends, α (β,γ) α (γ,β) { , , x}.
-  Formula alt=open brace drawing with alpha open paren beta comma gamma close paren end drawing comma drawing with alpha open paren gamma comma beta close paren end drawing comma x close brace
+  Formula alt=open brace arrow with alpha above and open paren beta comma gamma close paren below comma arrow with alpha above and open paren gamma comma beta close paren below comma x close brace

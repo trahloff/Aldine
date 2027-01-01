@@ -1,0 +1,107 @@
+P: Mills.
+Sect
+  Caption: Table 1: N1
+  Table
+    TR
+      TH: p, q
+        Formula alt=p
+        Formula alt=q
+      TD: inlet and outlet pressure
+    TR
+      TH: h
+        Formula alt=h
+      TD: height of the tank
+    TR
+      TH: r
+        Formula alt=r
+      TD: radius of the wheel
+    TR
+      TH: n
+        Formula alt=n
+      TD: number of sacks
+Sect
+  Caption: Table 2: N1b
+  Table
+    TR
+      TH: Sign
+      TH: meaning
+    TR
+      TH: h
+        Formula alt=h
+      TD: height of the tank
+    TR
+      TH: r
+        Formula alt=r
+      TD: radius of the wheel
+    TR
+      TH: n
+        Formula alt=n
+      TD: number of sacks
+Sect
+  Caption: Table 3: N3
+  Table
+    TR
+      TH [1x2]: P
+        Formula alt=capital P
+      TD: a = 1
+        Formula alt=a equals 1
+    TR
+      TD: b = 2
+        Formula alt=b equals 2
+    TR
+      TH [1x2]: Q
+        Formula alt=capital Q
+      TD: c = 3
+        Formula alt=c equals 3
+    TR
+      TD: d = 4
+        Formula alt=d equals 4
+Sect
+  Caption: Table 4: N3b
+  Table
+    TR
+      TH [1x2]: Mill
+      TH: Load
+      TH: Flow
+    TR
+      TH: (kg)
+      TH: (kg/s)
+    TR
+      TH [1x2]: Old
+      TD: 3
+      TD: 4
+    TR
+      TD: 5
+      TD: 6
+    TR
+      TH [1x2]: New
+      TD: 7
+      TD: 4
+    TR
+      TD: 8
+      TD: 6
+Sect
+  Caption: Table 5: T1
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+      TH: Carts
+      TH: Ropes
+    TR
+      TH: Old
+      TD: 243
+      TD: 73,415
+      TD: 2,038
+    TR
+      TH: New
+      TD: 51
+      TD: 599,108
+      TD: 1,207,300
+    TR
+      TH: Pair
+      TD: (3, 415)
+        Formula alt=open paren 3 comma 415 close paren
+      TD: x1,234
+        Formula alt=x sub 1 comma 234 end sub
+      TD: 1, 2

@@ -1,0 +1,44 @@
+\documentclass{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,amssymb,tikz,circuitikz,graphicx,xcolor}
+\usepackage[all]{xy}
+\usetikzlibrary{arrows.meta}
+\title{Letters that make room}\author{Otto Oar}\date{}
+\newcommand{\edge}[1]{\mathbin{\tikz[baseline]{\draw[->](0,.5ex)--node[above]{$#1$}(1,.5ex);}}}
+\begin{document}\maketitle
+Some words before the drawings, and a line from $A\edge{f'}B$ to the next word.
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\draw (0,0) node {\textcolor{white}{q}Left\textcolor{white}{q}}; \draw (3,0) node {$\overbrace{\text{\textcolor{white}{xoxoxoxo}}}^{\text{\textbf{New}}}$}; \draw (0,1) node[rotate=90] {\textcolor{white}{abc}Set 3};\draw (1,0) -- (2,0);
+\node[fill=black,text=white] at (6,0) {Night};
+\end{tikzpicture}
+\caption{White letters that only make room.}
+\end{figure}
+\begin{figure}[ht]
+\begin{minipage}{0.45\textwidth}\centering
+\begin{tabular}{cc}Tree & Height\\\hline Oak & 12\\ Elm & 9\end{tabular}
+\caption{Heights.}
+\end{minipage}\hfill
+\begin{minipage}{0.45\textwidth}\centering
+\begin{tikzpicture}\node (r) at (0,0) {Root};\node (l) at (2,0) {Leaf};\draw[->] (r) -- (l);\end{tikzpicture}
+\end{minipage}
+\caption{From root to leaf.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\foreach \k in {0,...,5} \foreach \l in {0,...,4} \node at (\k,-0.8*\l) {$a_{\k,\l}$};
+\node at (2.5,-4.5) {\scalebox{0.8}{The map $K_1$ cut down to $U_0$ and $H_2$.}};
+\draw (0,0.4) -- (5,0.4);
+\end{tikzpicture}
+\caption{Many names and one sentence.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{circuitikz}
+\node[draw,minimum width=1cm] (A) at (1.5,2){$R_q$};\coordinate (P) at (0,2);\coordinate (Q) at (4,2);\draw (P) to[short,o-] (A.west) to[open] (A.east) to[short,-*] (Q);
+\node[draw] (B) at (1.5,0) {$C_p$};\draw (A.south) -- (B.north);
+\end{circuitikz}
+\caption{A line that stops at a box and goes on behind it.}
+\end{figure}
+\[\xymatrix{\circ\ar@{-}[r]^(.25){12} & \bullet\ar@{-}[r] & {\circ}\hbox to 0pt{~.\hss}}\]
+\[\xymatrix{A\ar@{-}[rr] & k & B\ar[d] \\ & \hspace{.3cm} C\ar[r] & D}\]
+\end{document}

@@ -114,7 +114,7 @@ const pasteLatex = EditorView.domEventHandlers({
 /** Kick the lazy KaTeX chunk and keep the view re-measurable when it lands; MathLive follows at idle. */
 const katexLifecycle = ViewPlugin.define((view) => {
   registerView(view);
-  ensureKatex();
+  void ensureKatex();
   preloadMathlive();
   return {
     destroy: () => {

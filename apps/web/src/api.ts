@@ -733,6 +733,24 @@ export interface FigureGroup extends AccessiblePlace {
   source: string | null;
   twin?: OpenFigure['twin'];
 }
+/** Something a formula or a table alone does not tell, and its author can (server accessible.ts). */
+export interface OpenQuestion extends AccessiblePlace {
+  kind: 'script' | 'sign' | 'name' | 'table';
+  notation: string;
+  /** As typed in the source, to the letter; '' for a table. */
+  tex: string;
+  /** `answer` goes into the source, `told` is how it would be read. */
+  options: Array<{ answer: string; told: string }>;
+  /** How it is read now; '' when unknown. */
+  now: string;
+  times: number;
+  /** What the source said already when the PDF was made; null: the question is open. */
+  answer: string | null;
+  /** The comment line of that answer, `tex` as typed there, '' for a table; null when open or not known. Absent from older servers. */
+  said?: { file: string; line: number; tex: string } | null;
+  source: string | null;
+  twin?: OpenFigure['twin'];
+}
 /** What the server's readReport makes of the compiler's report (server accessible.ts). */
 export interface AccessibleReport {
   passed: boolean;
@@ -754,6 +772,8 @@ export interface AccessibleReport {
   avoid: Array<'graphicx' | 'tikz'>;
   /** Why there is no web page; null when there is one, or the server makes none. */
   webError: 'limit' | 'failed' | null;
+  /** Questions to its authors: the open ones, the most important first, then those with an answer; `more`: how many open ones are not listed. Absent from older servers. */
+  open?: { ask: OpenQuestion[]; more: number };
 }
 /** An accessible PDF being made: in line or running, then done (`url` null when its pages did not look the same) or failed. */
 export interface AccessiblePdfJob {

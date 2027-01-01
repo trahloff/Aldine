@@ -1,0 +1,219 @@
+P: Mills.
+Sect
+  Caption: Table 1: K2 sum
+  Table
+    TR
+      TH: 
+      TH: 
+      TH [2x1]: Old Mill
+    TR
+      TH: Year
+      TH: Load
+      TH: Guess
+      TH: Miss
+    TR
+      TH: 1911
+      TD: 0.52
+      TD: 0.53
+      TD: 0.01
+    TR
+      TH: 1912
+      TD: 0.62
+      TD: 0.64
+      TD: 0.02
+    TR
+      TH: 1913
+      TD: 0.72
+      TD: 0.75
+      TD: 0.03
+    TR
+      TH: Average
+      TD: 
+      TD: 
+      TD: 0.02
+Sect
+  Caption: Table 2: K3 pairs
+  Table
+    TR
+      TH: (p, q) rope
+        Formula alt=open paren p comma q close paren
+      TH: knots
+      TH: who ties it
+    TR
+      TH: (0, 3)
+        Formula alt=open paren 0 comma 3 close paren
+      TD: 7
+      TD: Ada, Otto
+    TR
+      TH: (2, −5)
+        Formula alt=open paren 2 comma minus 5 close paren
+      TD: 9
+      TD: Otto, Ida
+    TR
+      TH: (4, 1)
+        Formula alt=open paren 4 comma 1 close paren
+      TD: 2
+      TD: Ida, Ada
+Sect
+  Caption: Table 3: K4 blank goes on
+  Table
+    TR
+      TH: Sails
+      TH: Cloth
+      TH: Push
+      TH: Pull
+      TH: Dry
+      TH: Wet
+    TR
+      TH: 2
+      TH: linen
+      TD: 6.1
+      TD: 4.9
+      TD: 71.3
+      TD: 22.6
+    TR
+      TH: 3
+      TH: hemp
+      TD: 8.4
+      TD: 3.2
+      TD: 64.8
+      TD: 19.7
+    TR
+      TH: 5
+      TH: jute
+      TD: 9.9
+      TD: 7.7
+      TD: 53.1
+      TD: 46.2
+    TR
+      TH: 6
+      TH: linen
+      TD: 12.6
+      TD: 5.8
+      TD: 88.4
+      TD: 31.9
+    TR
+      TD: 
+      TH: hemp
+      TD: 13.7
+      TD: 6.6
+      TD: 79.2
+      TD: 27.5
+Sect
+  Caption: Table 4: K7 results
+  Table
+    TR
+      TH: Gain
+      TH: Loss
+      TH: Sum
+    TR
+      TD: 1.1
+      TD: 3.0
+      TD: 4.1
+    TR
+      TD: 1.9
+      TD: 3.3
+      TD: 5.2
+    TR
+      TD: 1.4
+      TD: 2.8
+      TD: 4.2
+Sect
+  Caption: Table 5: L1
+  Table
+    TR
+      TH: Share of chaff
+      TH: Rope
+      TH: Miss
+    TR
+      TH: 0% (sifted)
+      TD: 391
+      TD: 0.47
+    TR
+      TH: 20%
+      TD: 274
+      TD: 0.58
+    TR
+      TH: 70%
+      TD: 183
+      TD: 0.93
+Sect
+  Caption: Table 6: L2
+  Table
+    TR
+      TH: Gates open
+      TH: Dry
+      TH: Wet
+    TR
+      TH: {1}
+      TD: 34.1
+      TD: 20.1
+    TR
+      TH: {1, 2}
+      TD: 34.9
+      TD: 19.9
+    TR
+      TH: {1, 2, 4}
+      TD: 33.2
+      TD: 21.2
+Sect
+  Caption: Table 7: L3
+  Table
+    TR
+      TH: Step
+      TH: Name
+      TH: What is done
+    TR
+      TH: 0
+      TD: lift
+      TD: the sack goes up
+    TR
+      TH: 1
+      TD: turn
+      TD: the wheel goes round
+    TR
+      TH: 2
+      TD: drop
+      TD: the sack goes down
+Sect
+  Caption: Table 8: L4
+  Table
+    TR
+      TH: Limit
+      TH: Mean
+      TH: Held
+    TR
+      TH: 0.35
+      TD: 0.71
+      TD: 18/47
+    TR
+      TH: 0.40
+      TD: 0.66
+      TD: 26/47
+    TR
+      TH: 0.45
+      TD: 0.59
+      TD: 41/47
+Sect
+  Caption: Table 9: L5
+  Table
+    TR
+      TH: Year
+      TH: Ropes
+      TH: Mills
+    TR
+      TD: 1901
+      TD: 12
+      TD: 5
+    TR
+      TD: 1911
+      TD: 14
+      TD: 7
+    TR
+      TD: 1921
+      TD: 19
+      TD: 9
+    TR
+      TD: 0121
+      TD: 45
+      TD: 21

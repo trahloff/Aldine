@@ -28,15 +28,15 @@ Sect
       TH: Accuracy
       TH: Loss
     TR
-      TD: 0.1
+      TH: 0.1
       TD: 88
       TD: 0.30
     TR
-      TD: 0.2
+      TH: 0.2
       TD: 90
       TD: 0.20
     TR
-      TD: 0.5
+      TH: 0.5
       TD: 91
       TD: 0.10
 P: So does a parameter that counts.
@@ -49,14 +49,14 @@ Sect
       TH: Accuracy
       TH: Loss
     TR
-      TD: 1
+      TH: 1
       TD: 88
       TD: 0.30
     TR
-      TD: 2
+      TH: 2
       TD: 90
       TD: 0.20
     TR
-      TD: 3
+      TH: 3
       TD: 91
       TD: 0.10

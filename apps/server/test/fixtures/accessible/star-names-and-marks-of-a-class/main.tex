@@ -1,0 +1,16 @@
+% The name of a star whose digits stand in groups, sums that are numbers, and
+% notes marked with the signs of a class of its own.
+\documentclass{article}
+\usepackage{amsmath}
+\makeatletter\def\@fnsymbol#1{\ensuremath{\ifcase#1\or\sharp\or^{+}\or\dagger\fi}}\makeatother
+\renewcommand{\thefootnote}{\fnsymbol{footnote}}
+\begin{document}
+\title{Stars and sums}
+\author{A. Miller}
+\date{}
+\maketitle
+The star LP\,358\,348 is a name, and so is QX 412\,907. The mill costs
+EUR 358\,348, and 358\,348 sacks were sold\footnote{In May.} by
+day\footnote{Not by night.} and at home\footnote{By hand.}.
+An ion Na$^{+}$ has a charge.
+\end{document}

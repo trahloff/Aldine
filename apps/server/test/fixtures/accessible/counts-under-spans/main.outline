@@ -1,0 +1,101 @@
+Sect
+  Caption: Table 1: Share of good fruit by number of baskets.
+  Table
+    TR
+      TH: 
+      TH [3x1]: North
+      TH [3x1]: South
+    TR
+      TH: Fruit
+      TH: 0
+      TH: 1
+      TH: 3
+      TH: 0
+      TH: 1
+      TH: 3
+    TR
+      TH: Pear
+      TD: .402
+      TD: .417
+      TD: .436
+      TD: .521
+      TD: .548
+      TD: .563
+    TR
+      TH: Plum
+      TD: .115
+      TD: .148
+      TD: .163
+      TD: .284
+      TD: .247
+      TD: .296
+    TR
+      TH: Fig
+      TD: .631
+      TD: .655
+      TD: .672
+      TD: .704
+      TD: .738
+      TD: .719
+Sect
+  Caption: Table 2: Baskets of each picker.
+  Table
+    TR
+      TH: 
+      TH [3x1]: North
+      TH [3x1]: South
+    TR
+      TH: Anna
+      TD: 1
+      TD: 2
+      TD: 3
+      TD: 1
+      TD: 2
+      TD: 3
+    TR
+      TH: Bert
+      TD: 4
+      TD: 2
+      TD: 7
+      TD: 3
+      TD: 5
+      TD: 1
+    TR
+      TH: Carl
+      TD: 6
+      TD: 1
+      TD: 2
+      TD: 2
+      TD: 8
+      TD: 4
+Sect
+  Caption: Table 3: Hours of each picker.
+  Table
+    TR
+      TH: Picker
+      TH [3x1]: North
+      TH [3x1]: South
+    TR
+      TH: Anna
+      TD: 1
+      TD: 2
+      TD: 3
+      TD: 1
+      TD: 2
+      TD: 3
+    TR
+      TH: Bert
+      TD: 4.5
+      TD: 2.1
+      TD: 7.3
+      TD: 3.2
+      TD: 5.8
+      TD: 1.4
+    TR
+      TH: Carl
+      TD: 6.2
+      TD: 1.7
+      TD: 2.5
+      TD: 2.9
+      TD: 8.1
+      TD: 4.6

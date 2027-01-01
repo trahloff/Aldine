@@ -4,6 +4,7 @@ const { inOutput, placeOf, unescape, utf8 } = require('./record.js');
 const { serialise, Str, textOfString } = require('./pdf.js');
 const { BROKEN, MONOSPACED, option, argumentsInText } = require('./build.js');
 const { isBoldPiece, joinPages } = require('./tables.js');
+const { applySaid, questionAgain, questionOf } = require('./sure.js');
 const { goesOn, NO_LETTER } = require('./place.js');
 const { nameHandmade } = require('./handheads.js');
 const { findTypedLists } = require('./typedlists.js');
@@ -19,7 +20,8 @@ const { tellNumbersByLook } = require('./advice.js');
 const { isText, isImage, isInline, element, block, leaf, piecesOf, textPieces, firstText, lastText, wordsOf, textOf, each, find, remove } = require('./elements.js');
 const { boxAround, append, maxOf, minOf, replace } = require('./lists.js');
 const { OWN } = require('./tongue.js');
-const { attempted, settle } = require('./guard.js');
+const { attempted, gathered, settle } = require('./guard.js');
+const { readAnswers } = require('./open.js');
 const { wordsOfDrawing, wordsApart } = require('./drawings.js');
 
 const wordsIn = (tex) => plain(utf8(unescape(tex)));
@@ -99,6 +101,8 @@ function splitRunIn({ kids }, argument) {
       // the number ends at a blank; behind it the paragraph may begin with a capital
       let to = k;
       while (/^[\d.A-Z]$/.test(kids[i].pieces[to]?.text) && !(to > k && kids[i].pieces[to].space)) to++;
+      // the a of (18a)
+      if (to > k && /^[a-z]$/.test(kids[i].pieces[to]?.text) && !kids[i].pieces[to].space && /^\d$/.test(kids[i].pieces[to - 1].text) && !/^\p{L}$/u.test(kids[i].pieces[to + 1]?.text || '')) to++;
       // of a reference that another follows, a name may be printed
       if (isLast || kids[i].pieces.slice(k, to).some((p) => /\d/.test(p.text))) k = to;
     }
@@ -127,7 +131,7 @@ function splitRunIn({ kids }, argument) {
 /** What the author typed behind the argument of a heading, on its line. */
 function behindArgument(source, args) {
   if (args?.to === undefined) return '';
-  return source.lines(args.file)[Math.floor(args.to / 1048576)]?.slice(args.to % 1048576).replace(/^\s*\}/, '') || '';
+  return source.lines(args.file)[Math.floor(args.to / 1048576)]?.slice(args.to % 1048576).replace(/^\s*\}/, '').replace(/^(?:\s*\\label\s*\{[^{}]*\})+/, '') || '';
 }
 
 /**
@@ -438,7 +442,10 @@ const isRaisedSign = (p, before) => /^[∗*⋆★†‡§¶‖]$/.test(p.text) &
 const isMarkFormula = (x) => {
   if (x?.role !== 'Formula') return false;
   const text = wordsOf(textPieces(x)).trim();
-  return /^([∗*⋆★†‡§¶‖∥]{1,3}|\d{1,2})$/.test(text) || (/^\(\d{1,2}\)$/.test(text) && /^superscript /.test(x.alt || ''));
+  // a bold 1, the identity, calls no note
+  if (/^\d/.test(text) && /^(?!superscript )\p{L}+ /u.test(x.alt || '')) return false;
+  // the signs of a class of its own: ^{+}, \sharp
+  return /^([∗*⋆★†‡§¶‖∥]{1,3}|\d{1,2}|[+♯])$/.test(text) || (/^\(\d{1,2}\)$/.test(text) && /^superscript /.test(x.alt || ''));
 };
 
 /**
@@ -528,7 +535,8 @@ function findMark(places, note, mark, before, inFormulas = false, onOther = fals
       // alone it may follow another small sign, as in $m_x$\footnote
       // the 3. of a step is no x³ at the end of a sentence
       // β₁ has an index, no mark
-      const isLowered = [left, right].some((q) => q && q.stream === p[from].stream && p[from].size < 0.85 * q.size && p[from].y < q.y && q.y - p[from].y < 0.6 * q.size);
+      // an integral behind it hangs from higher up
+      const isLowered = !(left?.stream === p[from].stream && p[from].size < 0.85 * left.size && p[from].y > left.y + 0.2 * left.size && p[from].y < left.y + left.size) && [left, right].some((q) => q && q.stream === p[from].stream && p[from].size < 0.85 * q.size && p[from].y < q.y && q.y - p[from].y < 0.6 * q.size);
       const raised = !isLowered && (p.slice(from, to).every((q) => q.size < 0.85 * around) || (!p[from - 1] && !p[to] && p[from].size < 9) || (left && isRaisedSign(p[from], left)));
       if (raised && isBetter(p[from].moment)) best = { list, x, from, to, moment: p[from].moment };
     }
@@ -680,12 +688,15 @@ function linkMarksIn(x, items) {
   /** What stands before may have a power: km, m, R and 10. */
   const mayBePower = (mark) => /\d/.test(mark) && !CITED.test(before) && (/(?:^|[^\p{L}])\p{L}{0,2}$/u.test(before) && !/[\d)%]$/.test(before) || /(?:^|[^\d.,])10$/.test(before));
   /** The marks of "a, b" and the commas between them. */
-  const partsOf = (run) => run.reduce((all, q) => { if (q.text === ',') all.push([q], []); else all.at(-1).push(q); return all; }, [[]]).filter((part) => part.length);
+  const partsOf = (run) => run.reduce((all, q) => { if (q.text === ',') all.push([q], []); else all.at(-1).push(q); return all; }, [[]]).filter((part) => part.length)
+    // \tnote{f}\tnote{g} has nothing between its marks
+    .flatMap((part) => (part.length > 1 && !itemOf(wordsOf(part)) && part.every((q) => /^\p{L}$/u.test(q.text) && itemOf(q.text)) ? part.map((q) => [q]) : [part]));
   const isComma = (part) => part[0].text === ',';
   const areMarks = (parts) => parts.every((part) => isComma(part) || itemOf(wordsOf(part)));
   const asMarks = (parts) => {
     const first = parts[0].find(isText);
     if (first) first.space = true;
+    parts.forEach((part, i) => { if (i && !isComma(part) && !isComma(parts[i - 1])) part[0].space = true; });
     return parts.map((part) => (isComma(part) ? leaf(part) : element('Reference', [leaf(part)], { note: itemOf(wordsOf(part)) })));
   };
   const kids = [];
@@ -1343,6 +1354,9 @@ function titleByWords(doc, front, titles, maketitle) {
           if (parts && have + letters(parts.head.map(textOf).join('')) === want) { partFront(doc, front, j, parts); have = want; j++; }
           break;
         }
+        // 360$^\circ$ \\\\ and more: what a formula is typed with is not what it shows, and the lines behind it are of the title all the same
+        const at = next.length > 3 && have && !want.startsWith(have + next) && /[$\\]/.test(tex) ? want.indexOf(next, have.length) : -1;
+        if (at > 0 && front[j].role === 'P' && Math.abs(sizeOf(j, j + 1) - sizeOf(i, j)) < 0.5) { have = want.slice(0, at + next.length); continue; }
         if (!next || !want.startsWith(have + next)) break;
         have += next;
       }
@@ -1505,7 +1519,10 @@ function joinGroups(doc) {
       const run = text.slice(i, end);
       const isApart = (p, k) => k > 0 && p.px - run[k - 1].px2 > 0.08 * p.size;
       const gaps = run.flatMap((p, k) => (isApart(p, k) ? [k] : []));
-      if (gaps.length && gaps[0] < 4 && [...gaps, run.length].every((k, n, all) => !n || k - all[n - 1] === 3)) { const reads = { text: run.map((p) => p.text).join('') }; for (const p of run) p.reads = reads; }
+      // LP 358 348 is a star, and EUR 358 348 a sum
+      const [, name] = /(?:^|[^\p{L}])(\p{Lu}{2,5})[\s\u00a0]?$/u.exec(wordsOf(text.slice(Math.max(0, i - 7), i)) + (text[i].space ? ' ' : '')) || [];
+      if (name && !/^(?:EUR|USD|CHF|GBP|JPY|CNY|RMB|INR|AUD|CAD|BRL|MXN|KRW|SEK|NOK|DKK|PLN|CZK|US|FF|DM)$/.test(name) && gaps.length === 1 && gaps[0] === 3 && run.length === 6) run[3].space = true;
+      else if (gaps.length && gaps[0] < 4 && [...gaps, run.length].every((k, n, all) => !n || k - all[n - 1] === 3)) { const reads = { text: run.map((p) => p.text).join('') }; for (const p of run) p.reads = reads; }
       i = end;
     }
   };
@@ -2558,6 +2575,10 @@ function captionOf(x, sect, placed) {
   if (numbered.length < 2 || !sect) return { caption: texts.get(numbered[0] || float.captions[0]) || '', siblings: figures };
   const order = [];
   each([sect], (y) => { if (figures.includes(y) || numbered.includes(y)) order.push(y); });
+  // a table and a picture beside each other, each with its own: the first is that of the first, above them or below
+  const things = [];
+  each([sect], (y) => { if (figures.includes(y) || y.role === 'Table') things.push(y); });
+  if (things.length > figures.length && things.length === numbered.length) return { caption: texts.get(order.filter((y) => numbered.includes(y))[things.indexOf(x)]) || '', siblings: [x] };
   const above = numbered.includes(order[0]);
   const mine = (y) => {
     const i = order.indexOf(y);
@@ -2856,6 +2877,9 @@ function groupFigures(missing, source) {
   return groups;
 }
 
+/** Whether of a drawing with several labels neither a line from one to another, an axis nor a plot is told. */
+const isBarelyTold = (words) => /how they belong together|(?:^|; )(?:not told: |the )labels\b.*not told|not told: labels/.test(words) && !/(?:^|; |: )(?:dashed |dotted |two-way )*(?:arrow|line) (?:from|through) |(?:^|; |: )(?:[xyz] axis|tree|panel \d+)\b|between the labels/.test(words);
+
 /** The names of tables above a caption. */
 const OF_TABLES = /^(?:table|tab\.|tabelle|tableau|tabla|cuadro|tabela|tabella)(?!\p{L})/iu;
 /** Gives every figure its text: the author's, what a sign is or where a small picture leads, or that there is none. Returns those without, and the names given; `inFormulas`: those that formulas tell. */
@@ -2900,6 +2924,7 @@ function describeFigures(doc, inFormulas, builder) {
     x.marked = x.alt;
     x.alt = x.alt.replaceAll(OWN, '');
     x.isUndescribed = true;
+    if (isBarelyTold(words)) builder.notes.push({ kind: 'advice', same: 'barely', name: label, element: x, event: x.picture?.event, text: `${label || 'A drawing'} is told by little more than its labels: what leads where and what belongs together is not sure enough to be told. Describe it, and a listener hears your words instead` });
     if (isPutIn && parts === 1 && OF_TABLES.test(label || '') && !find(sects.get(float)?.kids || [], (y) => y.role === 'Table')) builder.notes.push({ kind: 'table', same: 'pictured', name: label, element: x, event: x.picture.event, text: `${label} is a picture, so nobody can go through its rows and columns with a screen reader` });
     missing.push({ element: x, label, part, parts, caption: caption ? (label && caption.startsWith(label) ? caption.slice(label.length).replace(/^[\s.:]+/, '') : caption) : null });
   });
@@ -3093,6 +3118,8 @@ function joinAddresses(doc, source, fonts) {
       text.forEach((p, i) => {
         const last = text[i - 1];
         if (!last) return;
+        // "feira - 2023" with the line's end behind the dash: no -2023. But "Hof- und -flächen", and "= -0.04"
+        if (p.newline && !p.space && /^[-–—]$/.test(last.text) && last.space && /^[\p{L}\p{N}]/u.test(p.text) && !(last.text === '-' && /(?:^|\s)(?:und|oder|bzw\.|sowie|en|of|och|eller)$|[=<>≤≥≈[(,]$/u.test(wordsOf(text.slice(Math.max(0, i - 12), i - 1)).trim()))) { p.space = true; return; }
         if (p.newline && p.space && isWhole(last, p)) { p.space = false; return; }
         const next = text[i + 1];
         // the point at the line's end may lie outside the link
@@ -3132,8 +3159,10 @@ function placeLinks(list) {
       if (!['Formula', 'Figure'].includes(x.role)) { placeLinks(x.kids); continue; }
       const links = [...new Set(piecesOf(x).map((p) => p.link).filter(Boolean))];
       const text = piecesOf(x).filter(isText);
+      // $(\ref{b})$: the brackets lead nowhere by themselves
+      const signs = text.filter((p) => !/^[()[\]]$/.test(p.text || ''));
       // an \eqref in a formula leads somewhere, not all of the formula: its link follows
-      if (links.length && x.role === 'Formula' && text.filter((p) => p.link).length < 0.5 * text.length) {
+      if (links.length && x.role === 'Formula' && signs.filter((p) => p.link).length < 0.5 * signs.length) {
         for (const link of links) {
           link.said = wordsOf(text.filter((p) => p.link === link)).trim();
           list.splice(++i, 0, element('Link', [], { links: [link] }));
@@ -3617,6 +3646,56 @@ function joinSeconds(doc) {
   });
 }
 
+/**
+ * Makes one number of digits of the text and the sign of an angle, which alone
+ * is set in a formula: 4\\farcm37 is 4.37′, no "prime point", and so is
+ * 7.3\\arcmin. Behind a whole number the stroke may be of a label, 2′, but for
+ * a paper that has decimals with it.
+ */
+function joinAngles(doc) {
+  const found = [];
+  const digitsOf = (signs) => { let n = 0; while (/^\d$/.test(signs[n]?.text || '') && (!n || (!signs[n].space && !signs[n].newline))) n++; return signs.slice(0, n); };
+  each(doc, (x) => x.kids.forEach((formula, i) => {
+    const [last, next] = [x.kids[i - 1], x.kids[i + 1]];
+    const isPoint = /^(?:(?:double )?prime|degrees) point$/.test(formula.alt || '');
+    if (formula.role !== 'Formula' || formula.display || !last?.pieces || !(isPoint || /^(?:double )?prime$/.test(formula.alt || '')) || !textPieces(formula).length || textPieces(formula)[0].space) return;
+    const raised = formula.tree.type === 'mrow' ? formula.tree.kids.flatMap((k) => (k.type === 'mrow' ? k.kids : [k])).find((k) => k.type === 'msup') : formula.tree;
+    if (raised?.type !== 'msup') return;
+    const signs = last.pieces.filter(isText);
+    let n = 0;
+    while (/^[\d.]$/.test(signs.at(-1 - n)?.text || '')) { n++; if (signs.at(-n).space || signs.at(-n).newline) break; }
+    const before = signs.slice(signs.length - n);
+    const behind = isPoint && next?.pieces ? digitsOf(next.pieces.filter(isText)) : [];
+    const words = (list) => list.map((p) => p.text).join('');
+    const number = isPoint ? `${words(before)}.${words(behind)}` : words(before);
+    if (!/^\d{1,3}(?:\.\d+)?$/.test(number)) return;
+    found.push({ x, formula, raised, last, next, before, behind, number });
+  }));
+  if (!found.some((f) => f.number.includes('.'))) return;
+  for (const { x, formula, raised, last, next, before, behind, number } of found) {
+    formula.kids.unshift(leaf(last.pieces.splice(last.pieces.indexOf(before[0]))));
+    if (behind.length) { formula.kids.push(leaf(next.pieces.splice(0, next.pieces.indexOf(behind.at(-1)) + 1))); if (!next.pieces.length) x.kids.splice(x.kids.indexOf(next), 1); }
+    if (!last.pieces.length) x.kids.splice(x.kids.indexOf(last), 1);
+    formula.tree = { ...raised, base: { type: 'mn', text: number } };
+    Object.assign(formula, { alt: speech(formula.tree), mathml: mathml(formula.tree, false) });
+  }
+}
+
+/** 42\\textsuperscript{o} is 42°: an o behind a number is said as a letter. In Spanish and its sisters 1o is "primero". */
+function tellDegrees(doc) {
+  each(doc, (x) => {
+    if (x.role === 'Formula') return;
+    for (const { pieces } of x.kids.filter((k) => k.pieces)) {
+      const text = pieces.filter(isText);
+      text.forEach((p, i) => {
+        const [before, next] = [text[i - 1], text[i + 1]];
+        if (p.text !== 'o' || p.reads || !/^\d$/.test(before?.text || '') || p.space || p.stream !== before.stream || !(p.size < 0.85 * before.size && p.y > before.y + 0.2 * before.size) || (next && !next.space && !next.newline && !/^[CFNSEW\P{L}]$/u.test(next.text))) return;
+        Object.assign(p, { text: '°', reads: { text: '°' } });
+      });
+    }
+  });
+}
+
 /** Tells the bar over digits of the text: 33.\\={3} is 33.333…, and the \\={3} of a crystal's axis is "3 bar", which some readers leave out as a mark of its own. */
 function tellBarredDigits(doc) {
   each(doc, (x) => {
@@ -3652,6 +3731,9 @@ function joinMicro(doc) {
   // where μ is a letter of the paper, 2μm in italics is a product
   let isLetter = false;
   let measures = false;
+  // 30 µs in the text, whose µ may be a formula
+  let isTimed = false;
+  each(doc, (x) => { if (!isTimed && /^(?:P|LBody|Caption|TD)$/.test(x.role) && /\d\s*[μµ]\s?s(?!\p{L})|\d\s?[mn]s\b|\bmicroseconds?\b/u.test(textOf(x))) isTimed = true; });
   each(doc, (x) => { if (x.role === 'Formula' && /<mi[^>]*>[μµ]<\/mi>(?!\s*<mi[^>]*>[a-zA-Z])/.test(x.mathml || '') && /[=<>≤≥∼∈]|<msu[bp]/.test(x.mathml)) isLetter = true; if (x.role === 'P' && /\d\s?(?:nm|mm|cm)\b|\bmicro(?:n|met)|\bwavelengths?\b/.test(textOf(x))) measures = true; });
   const isMu = (k) => k?.type === 'mi' && /^[μµ]$/.test(k.text);
   const unit = (letters) => ({ type: 'mi', text: `µ${letters}`, upright: true });
@@ -3659,14 +3741,21 @@ function joinMicro(doc) {
   const inside = (x, isCounted = false) => {
     const kids = x?.type === 'mrow' ? x.kids.filter((k) => k.type !== 'mspace') : [];
     if (isCounted && kids.length === 2) kids.unshift({ type: 'mn' });
+    // w = 0 µs, and 10 − 20 µs
+    if (isTimed && kids.length > 3 && kids.at(-1).text === 's' && isMu(kids.at(-2)) && kids.at(-3).type === 'mn' && /^[=≈∼≃<>≤≥−–-]$/.test(kids.at(-4).text || '')) { x.kids.splice(x.kids.indexOf(kids.at(-2)), 2, unit('s')); return true; }
     if (kids.length === 3 && kids[0].type === 'mn' && isMu(kids[1]) && kids[2].type === 'mi' && microOf(kids[2].text) && (kids[2].upright || isCounted || /\.|\d\d/.test(kids[0].text || '') || !isLetter || measures) && (isCounted || kids[2].upright || kids[2].text !== 'g')) { x.kids.splice(x.kids.indexOf(kids[1]), 2, unit(kids[2].text)); return true; }
-    return [x?.script, x?.low].filter(Boolean).map((k) => inside(k)).some(Boolean) || (x?.kids || []).map((k) => /^m(sub|subsup)$/.test(k.type) && inside(k)).some(Boolean);
+    // κS = 415 μs ⋅ A, and d = 12 μs: behind a relation, in a paper that measures
+    const isSign = (k) => !k || (k.type === 'mo' && /^[=<>≤≥∼≈≃,.;]$/.test(k.text));
+    const at = isLetter && !measures ? -1 : kids.findIndex((k, n) => k.type === 'mn' && isMu(kids[n + 1]) && kids[n + 2]?.type === 'mi' && /^[msgWVA]$/.test(kids[n + 2].text) && n > 0 && isSign(kids[n - 1]) && (isSign(kids[n + 3]) || /^[⋅·/]$/.test(kids[n + 3].text || '')));
+    if (at > 0) { if (/^[⋅·]$/.test(kids[at + 3]?.text || '') && /^[KAVWT]$/.test(kids[at + 4]?.text || '')) Object.assign(kids[at + 4], { upright: true, isUnit: true }); x.kids.splice(x.kids.indexOf(kids[at + 1]), 2, unit(kids[at + 2].text)); return true; }
+    return [x?.script, x?.low].filter(Boolean).map((k) => inside(k)).some(Boolean) || (x?.kids || []).map((k) => (/^m(sub|subsup)$/.test(k.type) || (k.type === 'mrow' && !k.fenced)) && inside(k)).some(Boolean);
   };
   each(doc, (x) => {
     for (let i = 0; i < x.kids.length; i++) {
       const [last, formula, text] = [x.kids[i - 1], x.kids[i], x.kids[i + 1]];
-      if (formula.role !== 'Formula' || !formula.tree || formula.display || !/[μµ]/.test(formula.mathml || '')) continue;
+      if (formula.role !== 'Formula' || !formula.tree || !/[μµ]/.test(formula.mathml || '')) continue;
       if (inside(formula.tree, !!last?.pieces && /\d\s*$/.test(wordsOf(last.pieces)))) { Object.assign(formula, { alt: speech(formula.tree), mathml: mathml(formula.tree, false) }); continue; }
+      if (formula.display) continue;
       const kids = (formula.tree.type === 'mrow' ? formula.tree.kids : [formula.tree]).filter((k) => k.type !== 'mspace');
       if (!isMu(kids.at(-1)) || !text?.pieces || formula.tree.fenced) continue;
       const isCounted = kids.length > 1 ? kids.at(-2).type === 'mn' : !!last?.pieces && /\d\s*$/.test(wordsOf(last.pieces));
@@ -3676,7 +3765,7 @@ function joinMicro(doc) {
       while (/^\p{L}$/u.test(signs[n]?.text || '') && !signs[n].space && !signs[n].newline) n++;
       const letters = signs.slice(0, n).map((p) => p.text).join('');
       // μK-stability
-      if (!microOf(letters) || (letters === 's' && !isCounted) || (!isCounted && /^[A-Z]$/.test(letters) && /^[-‐‑]$/.test(signs[n]?.text || ''))) continue;
+      if (!microOf(letters) || (letters === 's' && !isCounted && !(isTimed && /^(?:-|\s(?:to|or|scales?|times?|time ?scales?|range|regime|level|resolution|pulses?)(?!\p{L}))/u.test(wordsOf(signs.slice(n, n + 12)).replace(/^(?=\p{L})/u, ' ')))) || (!isCounted && /^[A-Z]$/.test(letters) && /^[-‐‑]$/.test(signs[n]?.text || ''))) continue;
       append(formula.kids.at(-1).pieces, text.pieces.splice(0, text.pieces.indexOf(signs[n - 1]) + 1));
       if (formula.tree.type === 'mrow') formula.tree.kids.splice(formula.tree.kids.indexOf(kids.at(-1)), 1, unit(letters)); else formula.tree = unit(letters);
       Object.assign(formula, { alt: speech(formula.tree), mathml: mathml(formula.tree, false) });
@@ -3688,6 +3777,45 @@ function joinMicro(doc) {
 /** What has squares and cubes behind a number, and what has negative powers. */
 const LENGTHS = /^(?:[munpfkcdμµ]?m|[kMG]?pc|ft|arcmin|arcsec|deg)$/;
 const UNITS = /^(?:[munpfkcdhμµ]?m|[munp]?s|[munkμµ]?g|[kMG]?pc|[kMGT]?eV|[kMGT]?Hz|[kMGmunμµ]?(?:W|J|N|V|A|K|T|Pa|C|F|S|M)|[munμµ]?[Ll]|[munμµ]?mol|sr|yr|hr?|min|days?|erg|dyn|cm|ft|Å|arcsec|arcmin|deg|bar|atm|cd|lm|bit|kbit)$/;
+/** Others that are counted and only ever have a negative power: 3 mJy beam⁻¹. */
+const COUNTED = /^(?:beam|mas|[mµμ]?Jy|degrees?|ph|photons?|counts?|cts|pix(?:els?)?|[kMG]yr|dex|a[uU]|AU|rad|ion|cells?|atoms?|molecules?|nucleons?|electrons?|particles?)$/;
+/** "in units of", "per" and "(" stand before a unit that has no number. */
+const MEASURED_IN = /(?:(?<!\p{L})(?:units? of|in|per)|[(/])$/u;
+/** The letters right before what follows `signs`, up to a blank. An Å is drawn from two characters, one of them without words. */
+function lettersAtEnd(signs, most = 10) {
+  let n = 0;
+  while (n < most) {
+    const p = signs.at(-1 - n);
+    if (!p || !(p.text === '' || /^[\p{L}μµ]$/u.test(p.text))) break;
+    n++;
+    if (p.space || p.newline) break;
+  }
+  return signs.slice(signs.length - n);
+}
+
+/** Makes one number of a 10 in the text and its power, 10$^{16}$ cm: by itself it is a "superscript 16". A small one may mark a note, but for a paper that types its powers so. */
+function joinTens(doc) {
+  const found = [];
+  each(doc, (x) => x.kids.forEach((formula, i) => {
+    const { type, base, script } = (formula.role === 'Formula' && !formula.display && formula.tree) || {};
+    if (!i || type !== 'msup' || base?.type !== 'mrow' || base.kids.length || !x.kids[i - 1].pieces || !textPieces(formula).length || textPieces(formula)[0].space) return;
+    const minus = script.type === 'mrow' && script.kids.length === 2 && /^[−-]$/.test(script.kids[0].text) && script.kids[1];
+    const number = minus || script;
+    if (number.type !== 'mn' || !/^\d{1,2}(?:\.\d+)?$/.test(number.text)) return;
+    const signs = x.kids[i - 1].pieces.filter(isText);
+    if (signs.at(-2)?.text !== '1' || signs.at(-1).text !== '0' || signs.at(-1).space || (/^[\d.,]$/.test(signs.at(-3)?.text || '') && !signs.at(-2).space && !signs.at(-2).newline)) return;
+    found.push({ x, formula, signs, isSure: !!minus || !/^[1-3]$/.test(number.text) });
+  }));
+  if (!found.some((f) => f.isSure)) return;
+  for (const { x, formula, signs } of found) {
+    const last = x.kids[x.kids.indexOf(formula) - 1];
+    formula.kids.unshift(leaf(last.pieces.splice(last.pieces.indexOf(signs.at(-2)))));
+    formula.tree = { ...formula.tree, base: { type: 'mn', text: '10' } };
+    Object.assign(formula, { alt: speech(formula.tree), mathml: mathml(formula.tree, false) });
+    if (!last.pieces.length) x.kids.splice(x.kids.indexOf(last), 1);
+  }
+}
+
 /**
  * Joins a power to the unit it is typed behind, µm$^2$ and 5 W m$^{-2}$: by
  * itself it is a "superscript 2", which marks a note as well.
@@ -3700,13 +3828,17 @@ function joinUnitPowers(doc) {
     return isMinus && /^[1-6]$/.test(script.kids[1].text) ? { script, is: UNITS } : script.type === 'mn' && /^[23]$/.test(script.text) ? { script, is: LENGTHS } : null;
   };
   const isUnitOf = (x) => x?.type === 'mi' && x.upright;
+  // GeV$^2$ once may call for a note, not time and again
+  let energies = 0;
+  each(doc, (x) => x.kids.forEach((formula, i) => { if (i && powerOf(formula)?.is === LENGTHS && x.kids[i - 1].pieces && /eV$/.test(wordsOf(x.kids[i - 1].pieces))) energies++; }));
   each(doc, (x) => {
     for (let i = 1; i < x.kids.length; i++) {
       const [before, last, formula] = [x.kids[i - 2], x.kids[i - 1], x.kids[i]];
       const power = powerOf(formula);
       if (!power) continue;
       // Q² = 10 GeV$^2$: what is squared before the number has a unit squared behind it
-      if (before?.role === 'Formula' && power.is === LENGTHS && new RegExp(` (?:${power.script.text === '2' ? 'squared' : 'cubed'}|superscript ${power.script.text})(?= ).* [\\d.]+$`).test(before.alt || '')) power.is = { test: (unit) => LENGTHS.test(unit) || /^[mkMGT]?eV$/.test(unit) };
+      const isNegative = power.is === UNITS;
+      if (power.is === LENGTHS && (energies > 1 || (before?.role === 'Formula' && new RegExp(` (?:${power.script.text === '2' ? 'squared' : 'cubed'}|superscript ${power.script.text})(?= ).* [\\d.]+$`).test(before.alt || '')))) power.is = { test: (unit) => LENGTHS.test(unit) || /^[mkMGT]?eV$/.test(unit) };
       const say = (y) => Object.assign(y, { alt: speech(y.tree), mathml: mathml(y.tree, false) });
       if (last.role === 'Formula' && last.tree && !last.display && last.mathml && !last.tree.fenced) {
         const row = last.tree.type === 'mrow' ? last.tree.kids : null;
@@ -3721,24 +3853,44 @@ function joinUnitPowers(doc) {
       }
       if (!last.pieces) continue;
       const signs = last.pieces.filter(isText);
-      let n = 0;
-      while (n < 7 && /^[\p{L}μµ]$/u.test(signs.at(-1 - n)?.text || '')) { n++; if (signs.at(-n).space || signs.at(-n).newline) break; }
-      const letters = signs.slice(signs.length - n);
+      const letters = lettersAtEnd(signs);
+      const n = letters.length;
+      const name = letters.map((p) => p.text).join('');
       let front = `${before?.pieces ? `${wordsOf(before.pieces)} ` : ''}${wordsOf(signs.slice(0, signs.length - n))}`.trim();
       // (m²) in the head of a table; a bracket may close far from there
       const isInBrackets = /\($/.test(front) && /^\s*[)/]/.test(x.kids[i + 1]?.pieces ? wordsOf(x.kids[i + 1].pieces) : '');
       // other units may stand between it and its number, 5 W m⁻²
-      for (let unit; (unit = /(?:^|[\s\d·⋅/])([\p{L}μµ]{1,6})[\s·⋅/]*$/u.exec(front)?.[1]) && UNITS.test(unit);) front = front.replace(/[\p{L}μµ]+[\s·⋅/]*$/u, '').trimEnd();
+      let isBehindUnit = false;
+      for (let unit; (unit = /(?:^|[\s\d·⋅./])([\p{L}μµ]{1,6})[\s·⋅./]*$/u.exec(front)?.[1]) && (UNITS.test(unit) || COUNTED.test(unit)); isBehindUnit = true) front = front.replace(/[\p{L}μµ]+[\s·⋅./]*$/u, '').trimEnd();
       const number = before?.role === 'Formula' && before.tree && (before.tree.kids?.at(-1) || before.tree);
-      const isCounted = isInBrackets || (front ? /\d$/.test(front) : !!number && ((number.base || number).type === 'mn' || !!before.isUnitPower));
-      if (!n || !isCounted || !power.is.test(letters.map((p) => p.text).join(''))) continue;
+      // 5 m³.h⁻¹
+      if (before?.isUnitPower && /^[.·⋅]$/.test(front)) front = '';
+      const isKnown = isNegative ? (name.length > 1 && name !== 'bar') || name === 'Å' || isBehindUnit || MEASURED_IN.test(front) : name.length > 1 && MEASURED_IN.test(front);
+      const isCounted = isInBrackets || isKnown || (front ? /\d$/.test(front) : !!number && ((number.base || number).type === 'mn' || !!before.isUnitPower));
+      if (!n || !isCounted || !(power.is.test(name) || (isNegative ? COUNTED.test(name) : /^(?:degrees?|Nm)$/.test(name)))) continue;
       const at = last.pieces.indexOf(letters[0]);
       formula.kids.unshift(leaf(last.pieces.splice(at)));
-      formula.tree = { type: 'msup', base: { type: 'mi', text: letters.map((p) => p.text).join(''), upright: true, isUnit: true }, script: power.script };
+      formula.tree = { type: 'msup', base: { type: 'mi', text: name, upright: true, isUnit: true }, script: power.script };
       formula.isUnitPower = true;
       say(formula);
       if (!last.pieces.length) x.kids.splice(--i, 1);
     }
+  });
+}
+
+/** Tables as their authors say they are, and the others the writer is not sure of, for the questions to the author. */
+function settleTables(doc, builder) {
+  builder.unsureTables = [];
+  each(doc, (x) => {
+    if (x.role !== 'Table') return;
+    if (x.answer) {
+      applySaid(x, x.answer);
+      const { answer, ...question } = questionAgain(x);
+      builder.unsureTables.push({ element: x, event: x.event, ...question, said: { answer, file: x.answer.file, line: x.answer.line, typed: '!header' } });
+      return;
+    }
+    const question = x.event && questionOf(x);
+    if (question) builder.unsureTables.push({ element: x, event: x.event, ...question });
   });
 }
 
@@ -3804,13 +3956,18 @@ function finish(builder, placed, pdf) {
   noteDrawings(doc, placed, builder);
   partKeys(doc);
   joinSeconds(doc);
+  joinAngles(doc);
+  if (builder.isInEnglish()) tellDegrees(doc);
   joinMicro(doc);
+  joinTens(doc);
   joinUnitPowers(doc);
   tellBarredDigits(doc);
   tellStruck(doc, placed.pieces);
   joinLoneStops(doc);
   tellNumbersByLook(doc, builder.record.fonts, placed.pieces, builder.source);
-  builder.weighs = readPaper(doc, builder.inDiagrams, (p) => isBoldPiece(p, builder.record.fonts), (p) => builder.standsIn(p));
+  const { source } = builder;
+  builder.answers = gathered('answers', () => readAnswers(source.answers(), (tex) => source.writeOut(tex, source.definitions())), () => []);
+  builder.weighs = readPaper(doc, builder.inDiagrams, (p) => isBoldPiece(p, builder.record.fonts), (p) => builder.standsIn(p), builder.answers);
   signsInTables(doc);
   tellIndents(doc);
   placeBadges(doc, builder, placed, title.element);
@@ -3839,6 +3996,7 @@ function finish(builder, placed, pdf) {
   attempted('tellAuthorMarks', () => tellAuthorMarks(doc));
   attempted('tellSignsOfNotes', () => tellSignsOfNotes(doc));
   attempted('tellSignsAtTables', () => tellSignsAtTables(doc));
+  attempted('settleTables', () => settleTables(doc, builder));
   return { doc, title, figures, links };
 }
 

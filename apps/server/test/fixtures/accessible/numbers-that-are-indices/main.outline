@@ -1,0 +1,46 @@
+H1: Matrices With a Number Above Them
+P: A. Writer
+P: November 14, 2023
+H2: 1 Matrices
+P: With the Pauli matrices σi we write χ†σmTaψ and ψT(iσ2)σnψ, where σ2 is the second of them. The Gell-Mann matr
+  Formula alt=sigma superscript i
+  Formula alt=chi dagger sigma superscript m end superscript capital T superscript a end superscript psi
+  Formula alt=psi superscript capital T open paren i sigma superscript 2 close paren sigma superscript n end superscript psi
+  Formula alt=sigma superscript 2
+  Formula alt=capital W equals the sum from a equals 1 to 3 of lambda sub i superscript a end superscript lambda sub j superscript a end superscript minus lambda sub i superscript 8 end superscript lambda sub j superscript 8.
+H2: 2 A connection
+P: Of ωa bµ only ω2 34 = −ω2 43 = δ and ω3 44 are left, while ω2 1 + ω2 is a sum of squares.
+  Formula alt=omega sub b mu end sub superscript a
+  Formula alt=omega sub 34 superscript 2 equals minus omega sub 43 superscript 2 equals delta
+  Formula alt=omega sub 44 superscript 3
+  Formula alt=omega sub 1 squared plus omega squared
+H2: 3 The letter e
+P: Here ei denotes the i-th basis vector, so v = ∑︁ i viei. In 1 + eu, e−x and m/et it is the number.
+  Formula alt=e superscript i
+  Formula alt=i
+  Formula alt=v equals the sum over i of v sub i end sub e superscript i
+  Formula alt=1 plus e to the u
+  Formula alt=e to the minus x
+  Formula alt=m over e to the t
+H2: 4 Places and names
+P: The embedding is ι2m+3 2m+1 : R2m+1 → R2m+3, and the knot is k+s where k > 0, 2k. The weights are Wenc q,l, Wd
+  Formula alt=iota sub 2 m plus 1 end sub superscript 2 m plus 3 end superscript colon blackboard capital R to the power 2 m plus 1 end power to blackboard capital R to the power 2 m plus 3 end power
+  Formula alt=k superscript plus s end superscript
+  Formula alt=k is greater than 0
+  Formula alt=2 k
+  Formula alt=bold capital W sub q comma l end sub superscript enc
+  Formula alt=bold capital W sub q comma l end sub superscript dec
+  Formula alt=bold capital W sub q comma l end sub superscript quantity e over d end quantity
+  Formula alt=0 to capital A superscript 2 open paren capital X close paren to CH superscript 2 open paren capital X close paren to NS superscript 2 open paren capital X close paren to 0
+H2: 5 Powers all the same
+P: In a group (aiaj)mij = 1 and ⟨a, b | an, b2, (ab)m⟩, and elsewhere ln(cc1 1 · · · ccN N).
+  Formula alt=open paren a sub i a sub j close paren to the power m sub i j end sub end power equals 1
+  Formula alt=open angle bracket a comma b vertical bar a to the n comma b squared comma open paren a b close paren to the m close angle bracket
+  Formula alt=natural log open paren c sub 1 to the power c sub 1 end power dot dot dot c sub capital N to the power c sub capital N end power close paren
+H2: 6 Words, signs and fractions
+P: We take Concat4 n=1 xn and the unit vectors êα′ and êν. The matrix 11⊤ has ones everywhere, and a b/c d is div
+  Formula alt=Concat, for n from 1 to 4 end range x sub n
+  Formula alt=e hat superscript alpha prime end superscript
+  Formula alt=e hat superscript nu
+  Formula alt=bold 1 bold 1 transpose
+  Formula alt=the fraction a over b end fraction over the fraction c over d end fraction

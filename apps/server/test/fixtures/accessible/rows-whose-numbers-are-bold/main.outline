@@ -13,43 +13,43 @@ Sect
       TH: Dates
     TR
       TH: Large
-      TD: 12.1
-      TD: 30.2
-      TD: 5.0
-      TD: 6.1
-      TD: 7.7
+      TD: 98.2
+      TD: 71.4
+      TD: 8.8
+      TD: 6.7
+      TD: 9.8
     TR
       TH: Narrow
-      TD: 11.0
-      TD: 28.4
-      TD: 4.9
-      TD: 7.3
-      TD: 6.2
+      TD: 51.5
+      TD: 48.7
+      TD: 9.7
+      TD: 9.1
+      TD: 2.4
     TR
       TH: Sdry
         Span alt=all numbers bold: capital S sub dry
           Formula alt=capital S sub dry
-      TD: 10.3
-      TD: 41.5
-      TD: 4.1
-      TD: 9.6
-      TD: 3.3
+      TD: 98.9
+      TD: 58.4
+      TD: 5.3
+      TD: 1.7
+      TD: 1.3
     TR
       TH: Small
         Span alt=all numbers bold: Small
-      TD: 9.3
-      TD: 44.5
-      TD: 3.1
-      TD: 9.9
-      TD: 3.0
+      TD: 8.3
+      TD: 46.6
+      TD: 3.6
+      TD: 4.7
+      TD: 2.6
     TR
       TH: Flat
         Span alt=all bold: Flat
-      TD: 9.1
-      TD: 46.0
-      TD: 3.0
-      TD: 10.2
-      TD: 2.8
+      TD: 4.5
+      TD: 99.6
+      TD: 3.1
+      TD: 77.3
+      TD: 2.4
 Sect
   Caption: Table 2: Fruit asked for and sent.
   Table

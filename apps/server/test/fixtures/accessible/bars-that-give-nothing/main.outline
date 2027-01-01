@@ -1,0 +1,18 @@
+H1: Bars That Give Nothing
+P: A. Writer
+P: November 14, 2023
+H2: 1 Rain
+P: It rains at random: P(R | W) is the probability of rain in a wind W, and the height is sin h ∼ U(0, 1).
+  Formula alt=capital P open paren capital R given capital W close paren
+  Formula alt=capital W
+  Formula alt=sine h is distributed as script capital U open paren 0 comma 1 close paren
+H2: 2 Lists
+P: The gate Γ(B1, B2 | c1, c2, c3) has two boards and three nails, and the lamps shine with V0(z1, z2|z3) χ(z3). 
+  Formula alt=capital gamma open paren capital B sub 1 comma capital B sub 2 vertical bar c sub 1 comma c sub 2 comma c sub 3 close paren
+  Formula alt=capital V sub 0 open paren z sub 1 comma z sub 2 vertical bar z sub 3 close paren chi open paren z sub 3 close paren
+  Formula alt=open brace capital H open paren c sub 0 comma c sub 1 close paren vertical bar capital Q sub q close brace
+  Formula alt=open brace z such that z is greater than 2 close brace
+H2: 3 Sizes
+P: The pots have h′ ∼ Kh and the lids γ2 ∼ µ.
+  Formula alt=h prime tilde sign script capital K h
+  Formula alt=gamma squared tilde sign mu

@@ -1,0 +1,32 @@
+H1: Mills of old
+P: A. Miller
+P: November 14, 2023
+P: Mills have been described for long [1, 2, 3, 4]. One sees 3◦.40 × 2◦.75 of the sky from there, or 0◦ ·4.
+  Formula alt=3.40 degrees times 2.75 degrees
+  Formula alt=0.4 degrees
+H2: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P lang=de-DE: A. Roth. Die Theorie der Mahlkörper. Math. Z., 3:1–9, 1930.
+  LI
+    Lbl: [2]
+    LBody
+      P lang=fr-FR: P. Petit. La théorie des moulins finis. J. Mill Theory, 5:1–9, 1970.
+  LI
+    Lbl: [3]
+    LBody
+      P: L. Hauler. Hyperbolic mills. Grundlehren der mathematischen Wissenschaften, 1985.
+  LI
+    Lbl: [4]
+    LBody
+      P: J. Carter, Turning wheels, Annales de la faculté des sciences de Toulouse 3 (1990), 1–9.
+  LI
+    Lbl: [5]
+    LBody
+      P lang=de-DE: K. Farmer. Über die kleinste Mühle. Math. Z., 12:3–9, 1950.
+  LI
+    Lbl: [6]
+    LBody
+      P: R. de la Vega and L. van der Berg, Les Houches mills, Mill Press, 1988.

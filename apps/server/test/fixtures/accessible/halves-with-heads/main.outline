@@ -20,21 +20,21 @@ Sect
     TR
       TH: upper
       TD: 22
-      TD: 0.53
+      TD: 0.61
       TD: 40
-      TD: 0.82
+      TD: 0.37
     TR
       TH: lower
       TD: 13
-      TD: 0.39
+      TD: 0.53
       TD: 10
-      TD: 0.10
+      TD: 0.77
     TR
       TH: outer
       TD: 60
-      TD: 1.23
+      TD: 1.65
       TD: 78
-      TD: 1.90
+      TD: 3.71
     TR
       TH [5x1]: Autumn
     TR
@@ -50,18 +50,18 @@ Sect
     TR
       TH: upper
       TD: 30
-      TD: 0.65
+      TD: 0.14
       TD: 11
-      TD: 0.20
+      TD: 0.07
     TR
       TH: lower
       TD: 12
-      TD: 0.30
+      TD: 0.91
       TD: 14
-      TD: 0.12
+      TD: 0.31
     TR
       TH: outer
       TD: 43
-      TD: 0.87
+      TD: 0.07
       TD: 84
-      TD: 2.30
+      TD: 1.06

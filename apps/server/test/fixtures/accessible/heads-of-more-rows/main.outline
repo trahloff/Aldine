@@ -1,0 +1,86 @@
+P: Mills.
+Sect
+  Caption: Table 1: Q2a third row
+  Table
+    TR
+      TH: 
+      TH [3x1]: Seen
+    TR
+      TH: 
+      TH: May
+      TH: June
+      TH: July
+    TR
+      TH: ρ(%)
+        Formula alt=rho open paren percent close paren
+      TH: 2
+      TH: 4
+      TH: 0.3
+    TR
+      TH: Base
+      TD: .61
+      TD: .62
+      TD: .55
+    TR
+      TH: Wide
+      TD: .71
+      TD: .72
+      TD: .65
+Sect
+  Caption: Table 2: Q2b numbers
+  Table
+    TR
+      TH: Rope
+      TH: Mass
+      TH: Load
+    TR
+      TH: (1)
+      TH: (2)
+      TH: (3)
+    TR
+      TH: A1
+      TD: 3.1
+      TD: 4.2
+    TR
+      TH: A2
+      TD: 3.3
+      TD: 4.9
+Sect
+  Caption: Table 3: Q2d units ruled
+  Table
+    TR
+      TH: Mill
+      TH: Flow
+      TH: Power
+    TR
+      TH: 
+      TH: kg.s−1
+        Formula alt=s to the minus 1
+      TH: kW
+    TR
+      TH: Old
+      TD: 3.1
+      TD: 4.2
+    TR
+      TH: New
+      TD: 3.3
+      TD: 4.9
+Sect
+  Caption: Table 4: Q2e guess
+  Table
+    TR
+      TH: 
+      TH: Test
+      TH: Seen
+    TR
+      TH: Test Guess
+      TH: Up
+      TH: Down
+    TR
+      TH: Up
+      TD: 3
+      TD: 5
+    TR
+      TH: Down
+      TD: 4
+      TD: 6

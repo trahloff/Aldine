@@ -318,12 +318,12 @@ function isTypedGap(last, p, rest) {
 }
 
 /** H\,\textsc{i} and Fe\,\textsc{xv}: an element and how far it is ionised, two words. */
-function isIonised(last, next) {
+function isIonised(last, next, inFormula) {
   const end = next.findIndex((p, k) => k && (p.font !== next[0].font || p.space || !/^[ivx]$/i.test(p.text)));
   const stage = next.slice(0, end < 0 ? undefined : end).map((p) => p.text).join('');
   const before = last.follows && last.follows.font === last.font && !last.space ? last.follows : null;
   const element = (before && /^\p{L}$/u.test(before.text) ? before.text : '') + last.text;
-  return /^(ix|iv|v?i{0,3}|x{1,2}(ix|iv|v?i{0,3}))$/i.test(stage) && !/^\p{L}$/u.test(next[end]?.space === false && next[end].font === next[0].font ? next[end].text : '') && /^(H|He|C|N|O|Ne|Na|Mg|Al|Si|S|Cl|Ar|K|Ca|Ti|Cr|Mn|Fe|Co|Ni|Zn|Sr|Ba)$/.test(element);
+  return /^(ix|iv|v?i{0,3}|x{1,2}(ix|iv|v?i{0,3}))$/i.test(stage) && !/^\p{L}$/u.test(next[end]?.space === false && next[end].font === next[0].font ? next[end].text : '') && (/^(H|He|C|N|O|Ne|Na|Mg|Al|Si|S|Cl|Ar|K|Ca|Ti|Cr|Mn|Fe|Co|Ni|Zn|Sr|Ba)$/.test(element) || (stage && !inFormula && /^(H|He|Li|Be|B|C|N|O|F|Ne|Na|Mg|Al|Si|P|S|Cl|Ar|K|Ca|Sc|Ti|V|Cr|Mn|Fe|Co|Ni|Cu|Zn|Ga|Ge|As|Se|Br|Kr|Rb|Sr|Y|Zr|Nb|Mo|Tc|Ru|Rh|Pd|Ag|Cd|In|Sn|Sb|Te|I|Xe|Cs|Ba|La|Ce|Pr|Nd|Sm|Eu|Gd|Tb|Dy|Ho|Er|Tm|Yb|Lu|Hf|Ta|W|Re|Os|Ir|Pt|Au|Hg|Tl|Pb|Bi|Th|U)$/.test(element)));
 }
 
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3001-\u303f\uff01-\uff60]/u;
@@ -378,7 +378,7 @@ function findBlanks(pieces, isInFormula) {
         else if (p.space && p.moment === last.moment && isInFormula(p.moment) && gap < 0.2 && last.y === p.y && last.font === p.font && /^\d$/.test(last.text) && /^\d$/.test(p.text) && isOneNumber(last, p, pieces.slice(i + 1, i + 12), 0.1)) p.space = false;
         // 3\,m is no 3m, which some say as three million
         else if (gap > 0.12 && /^\d$/.test(last.text) && /^[\p{L}°%‰]/u.test(p.text)) p.space = true;
-        else if (gap > 0.12 && isIonised(last, pieces.slice(i, i + 8).filter(isText))) p.space = true;
+        else if (gap > 0.12 && isIonised(last, pieces.slice(i, i + 8).filter(isText), isInFormula(p.moment))) p.space = true;
       }
       // a raised word and what follows it: the box around it is no blank, but behind the mark a line begins with, as an affiliation's
       else if (p.size !== last.size && !p.cell && !(lead && last.size < p.size && /^\p{L}/u.test(p.text)) && p.x - last.x2 < 0.1 * size && p.x - last.x2 > -size) p.space = false;

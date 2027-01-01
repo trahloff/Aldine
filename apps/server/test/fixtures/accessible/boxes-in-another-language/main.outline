@@ -1,0 +1,14 @@
+H1: Jogos com ajuda de um modelo de linguagem
+P: A. Autora
+P: 14 de novembro de 2023
+H2: Resumo
+P: Este artigo mostra como os alunos de uma escola usam um modelo de linguagem para fazer jogos simples, e o que 
+H2: 1 Introdução
+P: Os alunos escrevem o que querem e recebem um programa, que depois precisa ser lido e corrigido por eles com a 
+Sect
+  Figure alt=Figura 1: texto emoldurado
+  P: Primeiro pedido
+  P lang=en-US: I want you to write a program in Python that plays a game of stones with me, with the one new rule that I give
+  P lang=en-US: the board is 5x5, and a winning line must be 5 in a row.
+  P lang=en-US: stones in a corner don’t count toward victory, but filling a 2x2 square with only your stones does.
+  Caption: Figura 1: Exemplos de pedidos feitos pelos alunos

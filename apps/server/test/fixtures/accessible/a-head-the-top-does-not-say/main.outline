@@ -1,0 +1,59 @@
+P: Mills.
+Sect
+  Caption: Table 1: Wheels.
+  Table
+    TR
+      TH: Quantity
+      TH: 
+      TH: 
+      TH: 
+    TR
+      TH: w1
+        Formula alt=w sub 1
+      TD: 
+      TD: 0.7+0.1 −0.2
+        Formula alt=with plus 0.1 above and minus 0.2 below
+      TD: 
+    TR
+      TH: 
+      TH: Probe x
+      TH: Probe y
+      TH: Probe z
+    TR
+      TH: Q (hours)
+        Formula alt=capital Q
+      TD: 1.2
+      TD: 3.4
+      TD: 5.6
+    TR
+      TH: P (days)
+        Formula alt=capital P
+      TD: 2.2
+      TD: 4.4
+      TD: 6.6
+Sect
+  Caption: Table 2: Notes.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+      TH: July
+    TR
+      TH [1x2]: Old
+      TD: 1.2
+      TD: 3.4
+      TD: 5.6
+    TR
+      TD: closed
+      TD: open
+      TD: open
+    TR
+      TH [1x2]: New
+      TD: 2.2
+      TD: 4.4
+      TD: 6.6
+    TR
+      TD: open
+      TD: open
+      TD: closed

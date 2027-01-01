@@ -3,7 +3,7 @@ Sect
   Caption: Figure 1: Arrows of a command.
 Sect
   Figure alt=Figure 2, part 1 of 2: drawing with the labels Dam, Weir; arrow from Dam to Weir; no description by the author yet
-  Figure alt=Figure 2, part 2 of 2: drawing with the labels Lock, Dam, Weir; arrow from Dam to Lock; other lines are not told; no description by the author yet
+  Figure alt=Figure 2, part 2 of 2: drawing with the labels Lock, Dam; another label: Weir; arrow from Dam to Lock; not told: other lines, how they belong together; no description by the author yet
   Caption: Figure 2: A number, and a command that is defined twice.
 Sect
   Figure alt=Figure 3: drawing with the labels Seed, Sprout, Chaff, Ear, Grain; arrow from Seed to Sprout; arrow from Sprout to Ear, labelled rain; dashed line from Chaff to Ear; arrow from Ear to Grain; no description by the author yet

@@ -5,7 +5,7 @@ P: The T-matrix self-energy is ΣT σ(p, iωm). The gap is around ∼= pz/kF 1.5
   Formula alt=p sub z end sub over k sub capital F is approximately equal to 1.5
   Formula alt=blackboard capital Z slash 2 is isomorphic to capital G
   Formula alt=open paren x hat sub minus capital N end sub comma dot dot dot comma x hat sub 0 comma dot dot dot comma x hat sub capital N close paren
-  Formula alt=capital E sub plus capital E sub minus
+  Formula alt=capital E sub plus end sub capital E sub minus
   Formula alt=b sub minus end sub t
   Formula alt=23 micrometers
   Formula alt=10 micrometers
@@ -39,9 +39,9 @@ Table
   TR
     TH: 
     TH: (105km2 s−1)
-      Formula alt=superscript 5
-      Formula alt=superscript 2
-      Formula alt=superscript minus 1
+      Formula alt=10 to the 5
+      Formula alt=km squared
+      Formula alt=s to the minus 1
     TH: (kpc)
   TR
     TH: A

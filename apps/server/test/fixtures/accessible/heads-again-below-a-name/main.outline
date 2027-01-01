@@ -1,0 +1,122 @@
+Sect
+  Caption: Table 1: Yield by days.
+  Table
+    TR
+      TH: 
+      TH: Days
+      TH [4x1]: Sheep
+      TH [4x1]: Goats
+    TR
+      TH: Milk ↓
+        Formula alt=down arrow
+      TH: 
+      TH: North
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
+      TH: North
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
+    TR
+      TD: 
+      TH: 32
+      TD: 7.2 · 10−3
+        Formula alt=7.2 times 10 to the minus 3
+      TD: 5.1 · 10−4
+        Formula alt=5.1 times 10 to the minus 4
+      TD: 6.3 · 10−3
+        Formula alt=6.3 times 10 to the minus 3
+      TD: 4.4 · 10−4
+        Formula alt=4.4 times 10 to the minus 4
+      TD: 7.7 · 10−3
+        Formula alt=7.7 times 10 to the minus 3
+      TD: 5.9 · 10−4
+        Formula alt=5.9 times 10 to the minus 4
+      TD: 6.8 · 10−3
+        Formula alt=6.8 times 10 to the minus 3
+      TD: 4.9 · 10−4
+        Formula alt=4.9 times 10 to the minus 4
+    TR
+      TD: 
+      TH: 64
+      TD: 8.1 · 10−3
+        Formula alt=8.1 times 10 to the minus 3
+      TD: 5.7 · 10−4
+        Formula alt=5.7 times 10 to the minus 4
+      TD: 6.9 · 10−3
+        Formula alt=6.9 times 10 to the minus 3
+      TD: 4.8 · 10−4
+        Formula alt=4.8 times 10 to the minus 4
+      TD: 8.2 · 10−3
+        Formula alt=8.2 times 10 to the minus 3
+      TD: 6.3 · 10−4
+        Formula alt=6.3 times 10 to the minus 4
+      TD: 7.1 · 10−3
+        Formula alt=7.1 times 10 to the minus 3
+      TD: 5.3 · 10−4
+        Formula alt=5.3 times 10 to the minus 4
+    TR
+      TD: 
+      TH: 128
+      TD: 9.4 · 10−3
+        Formula alt=9.4 times 10 to the minus 3
+      TD: 6.2 · 10−4
+        Formula alt=6.2 times 10 to the minus 4
+      TD: 7.8 · 10−3
+        Formula alt=7.8 times 10 to the minus 3
+      TD: 5.6 · 10−4
+        Formula alt=5.6 times 10 to the minus 4
+      TD: 9.1 · 10−3
+        Formula alt=9.1 times 10 to the minus 3
+      TD: 7.0 · 10−4
+        Formula alt=7.0 times 10 to the minus 4
+      TD: 8.0 · 10−3
+        Formula alt=8.0 times 10 to the minus 3
+      TD: 6.1 · 10−4
+        Formula alt=6.1 times 10 to the minus 4
+    TR
+      TH: Wool ↑
+        Formula alt=up arrow
+      TH: 
+      TH: North
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
+      TH: North
+      TH: 4D
+      TH: 4.5D
+      TH: 5D
+    TR
+      TD: 
+      TH: 32
+      TD: 0.343
+      TD: 0.884
+      TD: 0.512
+      TD: 0.901
+      TD: 0.322
+      TD: 0.871
+      TD: 0.498
+      TD: 0.893
+    TR
+      TD: 
+      TH: 64
+      TD: 0.311
+      TD: 0.852
+      TD: 0.487
+      TD: 0.879
+      TD: 0.301
+      TD: 0.846
+      TD: 0.471
+      TD: 0.866
+    TR
+      TD: 
+      TH: 128
+      TD: 0.287
+      TD: 0.821
+      TD: 0.455
+      TD: 0.848
+      TD: 0.276
+      TD: 0.815
+      TD: 0.442
+      TD: 0.837

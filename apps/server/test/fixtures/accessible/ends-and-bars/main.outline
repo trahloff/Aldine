@@ -17,7 +17,7 @@ P: We have h ≤ ||A|c − g(x)| + |b| and 1 = ||A|c − g|. The set is {ξ : B 
 H2: 3 Powers and marks behind brackets
 P: The square tr(A)2 is no tr(A2), nor f(x)2 the value f(x2), and ∥y∥′ is no ∥y′∥.
   Formula alt=tr open paren capital A close paren squared
-  Formula alt=tr open paren capital A superscript 2 close paren
+  Formula alt=tr open paren capital A squared close paren
   Formula alt=f open paren x close paren squared
   Formula alt=f open paren x squared close paren
   Formula alt=double vertical bar y double vertical bar prime

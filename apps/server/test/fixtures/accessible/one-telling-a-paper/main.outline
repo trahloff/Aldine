@@ -1,0 +1,41 @@
+H1: One Telling a Paper
+P: A. Writer
+P: November 14, 2023
+H2: 1 Chances
+P: The chance of rain is p(r | w) for a wind w, and p(r | w) ≤ 1. We write the law as r | w. The noise |r| log |r
+  Formula alt=p open paren r given w close paren
+  Formula alt=w
+  Formula alt=p open paren r given w close paren is less than or equal to 1
+  Formula alt=r given w.
+  Formula alt=vertical bar r vertical bar log vertical bar r vertical bar
+H2: 2 Forms
+P: The garden has the forms α ∧ β and β ∧ γ, and the spaces ⋀︁2 V, ⋀︁3 V, ⋀︁2 W and ⋀︁3 W of them. So ⋀︁ V has th
+  Formula alt=alpha wedge beta
+  Formula alt=beta wedge gamma
+  Formula alt=big wedge superscript 2 capital V
+  Formula alt=big wedge superscript 3 capital V
+  Formula alt=big wedge superscript 2 capital W
+  Formula alt=big wedge superscript 3 capital W
+  Formula alt=big wedge capital V
+H2: 3 Matrices
+P: The bed matrix H has the inverse H−1. We need bH−1b and cH−1c and 2H−1 + 1, and H−1 alone.
+  Formula alt=capital H
+  Formula alt=capital H to the minus 1
+  Formula alt=b capital H to the minus 1 b
+  Formula alt=c capital H to the minus 1 c
+  Formula alt=2 capital H to the minus 1 plus 1
+  Formula alt=capital H to the minus 1
+H2: 4 Limits
+P: The height falls as y → a+, so that limy→a+ g(y) = 2 and un → ū as n → ∞; then un → ū ∈ [0, 1].
+  Formula alt=y goes to a from above
+  Formula alt=the limit as y goes to a from above of g open paren y close paren equals 2
+  Formula alt=u sub n goes to u bar
+  Formula alt=n goes to infinity
+  Formula alt=u sub n goes to u bar in open bracket 0 comma 1 close bracket
+H2: 5 Laws
+P: The pots are random: X ∼ P, Y ∼ P, Z ∼ Q and W ∼ Q are distributed like their neighbours, and so are all at on
+  Formula alt=capital X is distributed as capital P
+  Formula alt=capital Y is distributed as capital P
+  Formula alt=capital Z is distributed as capital Q
+  Formula alt=capital W is distributed as capital Q
+  Formula alt=open paren capital X comma capital Y comma capital Z close paren tilde sign capital P superscript capital F in script capital P.

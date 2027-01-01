@@ -5,8 +5,8 @@ H2: 1 Loaves and lattices
 P: In a lattice the join of a and b is a ∨ b. Θ = ∃h [︁ (h ∈ Fin2) ∧ ∀i ≥ i0 (h(i) = 0)] (1) (f(x, 0) = g(x, y))∧
   Formula alt=a
   Formula alt=b
-  Formula alt=a vee b
+  Formula alt=a join b
   Formula alt=capital theta equals there exists h open bracket open paren h in Fin squared close paren and; for all i is greater than or equal to i sub 0 open paren h open paren i close paren equals 0 close paren close bracket, equation (1)
   Formula alt=open paren f open paren x comma 0 close paren equals g open paren x comma y close paren close paren and; open paren f open paren x comma 2 dot y close paren equals h sub 0 open paren x comma y comma f open paren x comma y close paren close paren close paren
   Formula alt=x in capital A and y in capital B and; capital F open paren x comma y close paren
-  Formula alt=open paren 2 s bar sub i close paren wedge open paren 2 zeta minus 2 x close paren equals open paren 2 s bar sub i close paren wedge open paren zeta bar minus x bar sub i close paren equals open paren s bar sub i close paren wedge 3.
+  Formula alt=open paren 2 s bar sub i close paren meet open paren 2 zeta minus 2 x close paren equals open paren 2 s bar sub i close paren wedge open paren zeta bar minus x bar sub i close paren equals open paren s bar sub i close paren meet 3.

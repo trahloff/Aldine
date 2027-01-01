@@ -6,7 +6,7 @@
  */
 const { placeOf } = require('./record.js');
 const { withoutComment, letters } = require('./source.js');
-const { hasOthersLetters, hasWordsOf, hasYear, languageOfFew, otherLanguage, tagOf, titleOf } = require('./languages.js');
+const { countWordsOf, hasOthersLetters, hasWordsOf, hasYear, languageOfFew, languageOfTitle, otherLanguage, tagOf, titleOf } = require('./languages.js');
 const { englishTitle, isEnglishLine } = require('./entrytitles.js');
 const { isText, element, leaf, isInline, piecesOf, textOf, textPieces, wordsOf, each } = require('./elements.js');
 
@@ -75,6 +75,8 @@ class Passages {
     this.files = new Map();
     /** The languages TeX itself told of its characters: no place in the source is needed for these. */
     this.told = new Set();
+    /** The languages an author went into and never left. */
+    this.left = new Set();
     for (const { pieces } of record.streams) for (const p of pieces) if (p.language) this.told.add(tagOf(p.language));
   }
 
@@ -160,7 +162,27 @@ class Passages {
       tag = this.languageAt(piece.file, piece.place);
       if (this.told.has(tag)) return null;
     }
-    return tag && tag !== this.document ? tag : null;
+    return tag && tag !== this.document && !this.left.has(tag) ? tag : null;
+  }
+
+  /**
+   * \\selectlanguage{english} before the abstract, and no way back: a language
+   * most paragraphs under it are not in, but in that of the document, counts for
+   * nothing, and the words tell it everywhere.
+   */
+  leave(paragraphs) {
+    const found = new Map();
+    for (const x of paragraphs) {
+      const first = piecesOf(x).find((p) => isText(p) && LETTER.test(p.text));
+      const tag = first && this.languageOf(first);
+      const words = tag && wordsAt(x);
+      if (!tag || primary(tag) === primary(this.document) || words.split(' ').length < TELLS) continue;
+      if (!found.has(tag)) found.set(tag, { own: 0, others: 0 });
+      const other = otherLanguage(words, tag);
+      if (other && primary(other) === primary(this.document)) found.get(tag).own++;
+      else if (otherLanguage(words, this.document)) found.get(tag).others++;
+    }
+    for (const [tag, { own, others }] of found) if (own > 2 && own > 2 * others) this.left.add(tag);
   }
 }
 
@@ -180,6 +202,7 @@ const NO_WORDS = new Set(['Formula', 'Figure', 'Code', 'TOC']);
  * language only the script speaks for and that nobody can name is left out.
  */
 function markLanguages(doc, passages) {
+  passages.leave(doc.filter((x) => x.role === 'P'));
   /** The pieces of a leaf in runs of one language: { language, pieces }. */
   const runs = (pieces) => {
     const words = [];
@@ -233,7 +256,7 @@ function markLanguages(doc, passages) {
   };
   doc.forEach(visit);
   // an abstract in another language, of which the source says nothing
-  const paragraphs = (x) => (/^(P|H\d)$/.test(x.role) ? [x] : /^(L|LI|LBody|BlockQuote)$/.test(x.role) ? x.kids.filter((k) => k.role).flatMap(paragraphs) : []);
+  const paragraphs = (x) => (/^(P|H\d)$/.test(x.role) ? [x] : /^(L|LI|LBody|BlockQuote|Sect)$/.test(x.role) ? x.kids.filter((k) => k.role).flatMap(paragraphs) : []);
   const mark = (x, i, of) => {
     if (x.language || x.kids.some((k) => k.language && !k.alt)) return;
     // the key words below it have no small words to tell their language
@@ -328,7 +351,7 @@ function markShort(doc, document) {
     else if (/^(Sect|Table)$/.test(x.role)) {
       blocks.push({ x, of: 'float', words: wordsAt(x) });
       // the lines of an algorithm, each by itself
-      if (x.role === 'Sect') for (const k of x.kids) if (k.role === 'L') collect(k, 'list');
+      if (x.role === 'Sect') for (const k of x.kids) if (k.role === 'L') collect(k, 'list'); else if (k.role === 'P') collect(k, 'box');
     }
   };
   for (const x of doc) collect(x, '');
@@ -336,9 +359,16 @@ function markShort(doc, document) {
   const hasLanguage = (x) => !!x.language || x.kids.some((k) => !k.alt && (k.language || (k.kids && !NO_WORDS.has(k.role) && hasLanguage(k))));
   const isOpen = ({ x, words }) => !hasLanguage(x) && !PROGRAM.test(words);
   const tell = ({ x }, tag) => { x.language = tag; };
+  // \\selectlanguage{english} before \\title{Uma ferramenta} and the names and places below it
+  let leftByTitle = null;
+  const isOwnIn = ({ x, words }) => {
+    const [own, others] = [countWordsOf(words, document, x.language), countWordsOf(words, x.language, document)];
+    return own > 2 * others || (!others && x.language === leftByTitle && x.role === 'P' && words.split(' ').length < TELLS && !DATE.test(words) && !SET_IN_ENGLISH.test(words) && !KEY_WORDS[primary(x.language)]?.test(words));
+  };
   blocks.forEach((b, i) => {
+    if (b.of !== 'note' && (/^H[2-9]$/.test(b.x.role) || b.words.split(' ').length >= TELLS) && b.x.role !== 'H1') leftByTitle = null;
     // behind \\selectlanguage or in the group of another language: the words may know better
-    if (b.x.language && !b.x.isGuessed && b.of !== 'list' && b.of !== 'float') { const tag = b.words.split(' ').length > 7 && languageOfFew(b.words, b.x.language); if (tag) tell(b, tag); else if (primary(b.x.language) !== primary(document) && hasWordsOf(b.words, document, b.x.language) && !hasWordsOf(b.words, b.x.language, document)) delete b.x.language; return; }
+    if (b.x.language && !b.x.isGuessed && b.of !== 'list' && b.of !== 'float') { const tag = b.words.split(' ').length > 7 && languageOfFew(b.words, b.x.language); if (tag) tell(b, tag); else if (primary(b.x.language) !== primary(document) && isOwnIn(b)) { if (/^H1?$/.test(b.x.role)) leftByTitle = b.x.language; each([b.x], (y) => { if (y.passage === b.x.language) delete y.passage; }); delete b.x.language; } return; }
     if (!isOpen(b)) return;
     // a sentence broken by \\\\ into two paragraphs
     // the key words have no small words: below their heading, or behind it in the same line
@@ -360,7 +390,7 @@ function markShort(doc, document) {
       const tag = languageOfFew(parts.map((y) => y.words).join(' '), document);
       if (tag) { for (const y of parts) tell(y, tag); return; }
     }
-    const tag = languageOfFew(b.words, document, /^(list|note)$/.test(b.of) && hasYear(b.words) ? 2 : 3);
+    const tag = languageOfFew(b.words, document, /^(list|note)$/.test(b.of) && hasYear(b.words) ? 2 : 3) || (b.of === 'list' && hasYear(b.words) && languageOfTitle(b.words, document));
     if (tag) tell(b, tag);
   });
   // "Dry walls / Water / Cost" below the summary in another language, as the paper's own key words stand below its own summary

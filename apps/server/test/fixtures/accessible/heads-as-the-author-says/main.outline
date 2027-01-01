@@ -1,0 +1,158 @@
+P: Mills.
+Sect
+  Caption: Table 1: Asked: again
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH: Old
+      TD: 1.2
+      TD: 2.3
+    TR
+      TH: New
+      TD: 1.5
+      TD: 2.9
+    TR
+      TH: Cart
+      TH: Road
+      TH: Load
+    TR
+      TH: Red
+      TD: 4.1
+      TD: 5.2
+    TR
+      TH: Blue
+      TD: 4.4
+      TD: 5.0
+Sect
+  Caption: Table 2: Said: again
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH: Old
+      TD: 1.2
+      TD: 2.3
+    TR
+      TH: New
+      TD: 1.5
+      TD: 2.9
+    TR
+      TH: Cart
+      TH: Road
+      TH: Load
+    TR
+      TH: Red
+      TD: 4.1
+      TD: 5.2
+    TR
+      TH: Blue
+      TD: 4.4
+      TD: 5.0
+Sect
+  Caption: Table 3: Columns
+  Table
+    TR
+      TH: Mill
+      TH: River
+      TH: May
+      TH: June
+    TR
+      TH: Old
+      TD: Rhine
+      TD: 1.2
+      TD: 2.3
+    TR
+      TH: New
+      TD: Main
+      TD: 1.5
+      TD: 2.9
+    TR
+      TH: Hill
+      TD: Main
+      TD: 1.9
+      TD: 2.1
+Sect
+  Caption: Table 4: Said: two columns
+  Table
+    TR
+      TH: Mill
+      TH: River
+      TH: May
+      TH: June
+    TR
+      TH: Old
+      TH: Rhine
+      TD: 1.2
+      TD: 2.3
+    TR
+      TH: New
+      TH: Main
+      TD: 1.5
+      TD: 2.9
+    TR
+      TH: Hill
+      TH: Main
+      TD: 1.9
+      TD: 2.1
+Sect
+  Caption: Table 5: Words
+  Table
+    TR
+      TH: Mill
+      TD: River
+      TD: Owner
+    TR
+      TH: Old
+      TD: Rhine
+      TD: Anna
+    TR
+      TH: New
+      TD: Main
+      TD: Bert
+    TR
+      TH: Hill
+      TD: Main
+      TD: Carl
+Sect
+  Caption: Table 6: Said: words
+  Table
+    TR
+      TH: Mill
+      TH: River
+      TH: Owner
+    TR
+      TD: Old
+      TD: Rhine
+      TD: Anna
+    TR
+      TD: New
+      TD: Main
+      TD: Bert
+    TR
+      TD: Hill
+      TD: Main
+      TD: Carl
+Sect
+  Caption: Table 7: Said: none
+  Table
+    TR
+      TD: Mill
+      TD: River
+      TD: Owner
+    TR
+      TD: Old
+      TD: Rhine
+      TD: Anna
+    TR
+      TD: New
+      TD: Main
+      TD: Bert
+    TR
+      TD: Hill
+      TD: Main
+      TD: Carl

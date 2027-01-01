@@ -1,9 +1,11 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import AccessibleQuestions from './AccessibleQuestions';
 import Modal from './Modal';
 import { startDownload } from './DownloadMenu';
 import { api, ApiError, type AccessiblePdfJob, type AccessiblePlace, type AccessibleReport, type OpenFigure, type TreeEntry } from '../api';
 import { changePlan, describePlan, type DescribePlan, type PicturePlace, type TextChange } from '../access/describe';
 import { askedFor, figureName, groupKey, knownLines, openLines, verdict, type Asked } from '../access/report';
+import { questionKeys } from '../access/questions';
 import { keepSession, sessionOf, type AccessibleSession } from '../access/session';
 import { graphicFile } from '../access/files';
 import { pdfThumbnail } from '../editor/visual/widgets/pdfThumb';
@@ -17,7 +19,7 @@ interface Props {
   canEdit: boolean;
   onClose(): void;
   /** Closes the dialog and goes to the place; `figure` finds its command where it is now. */
-  onJump(file: string, line: number, figure?: OpenFigure): void;
+  onJump(file: string, line: number, figure?: Omit<PicturePlace, 'line'>): void;
   /** Changes the file through its open editor, as an edit people see and can undo; false when it did not open in time. */
   onEdit(file: string, edit: (text: string) => TextChange[] | null): Promise<boolean>;
 }
@@ -126,7 +128,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
         if (!job.waiting) inLine.current = null;
       }
       if (!open.current) return;
-      if (job.state === 'done') change((s) => ({ ...s, job, done: {}, changing: {} }));
+      if (job.state === 'done') change((s) => ({ ...s, job, done: {}, changing: {}, answers: {}, asking: {} }));
       else setError(job.error ?? 'The accessible PDF could not be made');
     } catch (err) {
       if (open.current) { leaveLine(); setError(err instanceof Error ? err.message : String(err)); }
@@ -146,7 +148,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
       open.current = false;
       window.removeEventListener('pagehide', leaveLine);
       leaveLine();
-      if (!leaving.current) keepSession(projectId, branch, { job: null, drafts: latest.current.drafts, done: {}, apart: latest.current.apart });
+      if (!leaving.current) keepSession(projectId, branch, { job: null, drafts: latest.current.drafts, done: {}, apart: latest.current.apart, picks: latest.current.picks });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -161,7 +163,13 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
   const keys = keysOf(asked, report);
   const left = keys.filter((k) => !done[k]).length;
   const added = keys.length - left;
-  const result = report && job ? verdict(report, !!job.url, left, added) : null;
+  const questions = report?.open?.ask ?? [];
+  const asks = questionKeys(report);
+  const answers = session.answers ?? {};
+  const answerNow = (i: number) => (asks[i] in answers ? answers[asks[i]] : questions[i].answer);
+  const unanswered = questions.filter((_, i) => answerNow(i) === null).length;
+  const answered = questions.filter((q, i) => answerNow(i) !== q.answer).length;
+  const result = report && job ? verdict(report, !!job.url, left, added, unanswered, answered) : null;
   const others = report && job?.url ? openLines(report) : [];
   const known = report && job?.url ? knownLines(report) : [];
 
@@ -170,11 +178,11 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
     const there = await fetch(url.replace('/output?', '/output/exists?')).then((r) => r.json(), () => null).catch(() => null) as { exists?: boolean } | null;
     if (!open.current) return;
     if (there?.exists) { startDownload(url); return; }
-    change((s) => ({ ...s, job: null, done: {}, changing: {} }));
+    change((s) => ({ ...s, job: null, done: {}, changing: {}, answers: {}, asking: {} }));
     setError('It is no longer on the server. Make it again.');
   };
 
-  const jump = (place: AccessiblePlace, figure?: OpenFigure) => {
+  const jump = (place: AccessiblePlace, figure?: Omit<PicturePlace, 'line'>) => {
     leaving.current = true;
     onJump(place.file!, place.line!, figure);
   };
@@ -299,7 +307,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
   };
 
   const again = job ? 'Make it again' : 'Try again';
-  const stale = added > 0 || !!job?.older;
+  const stale = added > 0 || answered > 0 || !!job?.older;
   return (
     <Modal onClose={onClose} label="Download accessible PDF" className="modal--access" initialFocus="panel" testId="accessible-dialog">
       <h2>Download accessible PDF</h2>
@@ -315,7 +323,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
       {error && <p className="field__error" role="alert" data-testid="accessible-error">{error}</p>}
       {report && job?.url && !busy && (
         <>
-          {job.older && !added && <p className="access__older" data-testid="accessible-older">The project has changed since this PDF was made. Make it again to bring it up to date.</p>}
+          {job.older && !added && !answered && <p className="access__older" data-testid="accessible-older">The project has changed since this PDF was made. Make it again to bring it up to date.</p>}
           <p className="access__note" data-testid="accessible-people">This automatic check does not replace a test by someone who uses a screen reader.</p>
           {figures.length > 0 && (
             <section aria-labelledby={`${ids}-figures`} data-testid="accessible-figures">
@@ -327,6 +335,13 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
               </p>
               <ul className="access__list">{asked.map((a, i) => figure(a, keys[i]))}</ul>
             </section>
+          )}
+          {questions.length > 0 && (
+            <AccessibleQuestions
+              questions={questions} keys={asks} more={report.open?.more ?? 0} rootFile={rootFile} canEdit={canEdit}
+              session={session} change={change} writing={writing} setWriting={setWriting} isOpen={() => open.current}
+              onEdit={onEdit} onJump={jump} onSaid={setSaid}
+            />
           )}
           {others.length > 0 && (
             <section aria-labelledby={`${ids}-others`} data-testid="accessible-others">

@@ -1,0 +1,378 @@
+H1: Indices in cells
+P: Ada Example
+P: November 14, 2023
+H2: 1 Fruit
+P: The fruit is counted.
+Sect
+  Caption: Table 1: Fruit per tree.
+  Table
+    TR
+      TH: Tree
+      TH: May
+      TH: June
+    TR
+      TH: Tree 1
+      TD: x2 1
+        Formula alt=x sub 1 squared
+      TD: y3 1
+        Formula alt=y sub 1 cubed
+    TR
+      TH: Tree 2
+      TD: x3 2
+        Formula alt=x sub 2 cubed
+      TD: y4 2
+        Formula alt=y sub 2 to the 4
+    TR
+      TH: Tree 3
+      TD: x4 3
+        Formula alt=x sub 3 to the 4
+      TD: y5 3
+        Formula alt=y sub 3 to the 5
+    TR
+      TH: Tree 4
+      TD: x5 4
+        Formula alt=x sub 4 to the 5
+      TD: y6 4
+        Formula alt=y sub 4 to the 6
+    TR
+      TH: Tree 5
+      TD: x6 5
+        Formula alt=x sub 5 to the 6
+      TD: y7 5
+        Formula alt=y sub 5 to the 7
+    TR
+      TH: Tree 6
+      TD: x7 6
+        Formula alt=x sub 6 to the 7
+      TD: y8 6
+        Formula alt=y sub 6 to the 8
+    TR
+      TH: Tree 7
+      TD: x8 7
+        Formula alt=x sub 7 to the 8
+      TD: y9 7
+        Formula alt=y sub 7 to the 9
+    TR
+      TH: Tree 8
+      TD: x9 8
+        Formula alt=x sub 8 to the 9
+      TD: y10 8
+        Formula alt=y sub 8 to the 10
+    TR
+      TH: Tree 9
+      TD: x10 9
+        Formula alt=x sub 9 to the 10
+      TD: y11 9
+        Formula alt=y sub 9 to the 11
+    TR
+      TH: Tree 10
+      TD: x11 10
+        Formula alt=x sub 10 to the 11
+      TD: y12 10
+        Formula alt=y sub 10 to the 12
+    TR
+      TH: Tree 11
+      TD: x12 11
+        Formula alt=x sub 11 to the 12
+      TD: y13 11
+        Formula alt=y sub 11 to the 13
+    TR
+      TH: Tree 12
+      TD: x13 12
+        Formula alt=x sub 12 to the 13
+      TD: y14 12
+        Formula alt=y sub 12 to the 14
+    TR
+      TH: Tree 13
+      TD: x14 13
+        Formula alt=x sub 13 to the 14
+      TD: y15 13
+        Formula alt=y sub 13 to the 15
+    TR
+      TH: Tree 14
+      TD: x15 14
+        Formula alt=x sub 14 to the 15
+      TD: y16 14
+        Formula alt=y sub 14 to the 16
+    TR
+      TH: Tree 15
+      TD: x16 15
+        Formula alt=x sub 15 to the 16
+      TD: y17 15
+        Formula alt=y sub 15 to the 17
+    TR
+      TH: Tree 16
+      TD: x17 16
+        Formula alt=x sub 16 to the 17
+      TD: y18 16
+        Formula alt=y sub 16 to the 18
+    TR
+      TH: Tree 17
+      TD: x18 17
+        Formula alt=x sub 17 to the 18
+      TD: y19 17
+        Formula alt=y sub 17 to the 19
+    TR
+      TH: Tree 18
+      TD: x19 18
+        Formula alt=x sub 18 to the 19
+      TD: y20 18
+        Formula alt=y sub 18 to the 20
+    TR
+      TH: Tree 19
+      TD: x20 19
+        Formula alt=x sub 19 to the 20
+      TD: y21 19
+        Formula alt=y sub 19 to the 21
+    TR
+      TH: Tree 20
+      TD: x21 20
+        Formula alt=x sub 20 to the 21
+      TD: y22 20
+        Formula alt=y sub 20 to the 22
+    TR
+      TH: Tree 21
+      TD: x22 21
+        Formula alt=x sub 21 to the 22
+      TD: y23 21
+        Formula alt=y sub 21 to the 23
+    TR
+      TH: Tree 22
+      TD: x23 22
+        Formula alt=x sub 22 to the 23
+      TD: y24 22
+        Formula alt=y sub 22 to the 24
+    TR
+      TH: Tree 23
+      TD: x24 23
+        Formula alt=x sub 23 to the 24
+      TD: y25 23
+        Formula alt=y sub 23 to the 25
+    TR
+      TH: Tree 24
+      TD: x25 24
+        Formula alt=x sub 24 to the 25
+      TD: y26 24
+        Formula alt=y sub 24 to the 26
+    TR
+      TH: Tree 25
+      TD: x26 25
+        Formula alt=x sub 25 to the 26
+      TD: y27 25
+        Formula alt=y sub 25 to the 27
+    TR
+      TH: Tree 26
+      TD: x27 26
+        Formula alt=x sub 26 to the 27
+      TD: y28 26
+        Formula alt=y sub 26 to the 28
+    TR
+      TH: Tree 27
+      TD: x28 27
+        Formula alt=x sub 27 to the 28
+      TD: y29 27
+        Formula alt=y sub 27 to the 29
+    TR
+      TH: Tree 28
+      TD: x29 28
+        Formula alt=x sub 28 to the 29
+      TD: y30 28
+        Formula alt=y sub 28 to the 30
+    TR
+      TH: Tree 29
+      TD: x30 29
+        Formula alt=x sub 29 to the 30
+      TD: y31 29
+        Formula alt=y sub 29 to the 31
+    TR
+      TH: Tree 30
+      TD: x31 30
+        Formula alt=x sub 30 to the 31
+      TD: y32 30
+        Formula alt=y sub 30 to the 32
+    TR
+      TH: Tree 31
+      TD: x32 31
+        Formula alt=x sub 31 to the 32
+      TD: y33 31
+        Formula alt=y sub 31 to the 33
+    TR
+      TH: Tree 32
+      TD: x33 32
+        Formula alt=x sub 32 to the 33
+      TD: y34 32
+        Formula alt=y sub 32 to the 34
+    TR
+      TH: Tree 33
+      TD: x34 33
+        Formula alt=x sub 33 to the 34
+      TD: y35 33
+        Formula alt=y sub 33 to the 35
+    TR
+      TH: Tree 34
+      TD: x35 34
+        Formula alt=x sub 34 to the 35
+      TD: y36 34
+        Formula alt=y sub 34 to the 36
+    TR
+      TH: Tree 35
+      TD: x36 35
+        Formula alt=x sub 35 to the 36
+      TD: y37 35
+        Formula alt=y sub 35 to the 37
+    TR
+      TH: Tree 36
+      TD: x37 36
+        Formula alt=x sub 36 to the 37
+      TD: y38 36
+        Formula alt=y sub 36 to the 38
+    TR
+      TH: Tree 37
+      TD: x38 37
+        Formula alt=x sub 37 to the 38
+      TD: y39 37
+        Formula alt=y sub 37 to the 39
+    TR
+      TH: Tree 38
+      TD: x39 38
+        Formula alt=x sub 38 to the 39
+      TD: y40 38
+        Formula alt=y sub 38 to the 40
+    TR
+      TH: Tree 39
+      TD: x40 39
+        Formula alt=x sub 39 to the 40
+      TD: y41 39
+        Formula alt=y sub 39 to the 41
+    TR
+      TH: Tree 40
+      TD: x41 40
+        Formula alt=x sub 40 to the 41
+      TD: y42 40
+        Formula alt=y sub 40 to the 42
+    TR
+      TH: Tree 41
+      TD: x42 41
+        Formula alt=x sub 41 to the 42
+      TD: y43 41
+        Formula alt=y sub 41 to the 43
+    TR
+      TH: Tree 42
+      TD: x43 42
+        Formula alt=x sub 42 to the 43
+      TD: y44 42
+        Formula alt=y sub 42 to the 44
+    TR
+      TH: Tree 43
+      TD: x44 43
+        Formula alt=x sub 43 to the 44
+      TD: y45 43
+        Formula alt=y sub 43 to the 45
+    TR
+      TH: Tree 44
+      TD: x45 44
+        Formula alt=x sub 44 to the 45
+      TD: y46 44
+        Formula alt=y sub 44 to the 46
+    TR
+      TH: Tree 45
+      TD: x46 45
+        Formula alt=x sub 45 to the 46
+      TD: y47 45
+        Formula alt=y sub 45 to the 47
+    TR
+      TH: Tree 46
+      TD: x47 46
+        Formula alt=x sub 46 to the 47
+      TD: y48 46
+        Formula alt=y sub 46 to the 48
+    TR
+      TH: Tree 47
+      TD: x48 47
+        Formula alt=x sub 47 to the 48
+      TD: y49 47
+        Formula alt=y sub 47 to the 49
+    TR
+      TH: Tree 48
+      TD: x49 48
+        Formula alt=x sub 48 to the 49
+      TD: y50 48
+        Formula alt=y sub 48 to the 50
+    TR
+      TH: Tree 49
+      TD: x50 49
+        Formula alt=x sub 49 to the 50
+      TD: y51 49
+        Formula alt=y sub 49 to the 51
+    TR
+      TH: Tree 50
+      TD: x51 50
+        Formula alt=x sub 50 to the 51
+      TD: y52 50
+        Formula alt=y sub 50 to the 52
+    TR
+      TH: Tree 51
+      TD: x52 51
+        Formula alt=x sub 51 to the 52
+      TD: y53 51
+        Formula alt=y sub 51 to the 53
+    TR
+      TH: Tree 52
+      TD: x53 52
+        Formula alt=x sub 52 to the 53
+      TD: y54 52
+        Formula alt=y sub 52 to the 54
+    TR
+      TH: Tree 53
+      TD: x54 53
+        Formula alt=x sub 53 to the 54
+      TD: y55 53
+        Formula alt=y sub 53 to the 55
+    TR
+      TH: Tree 54
+      TD: x55 54
+        Formula alt=x sub 54 to the 55
+      TD: y56 54
+        Formula alt=y sub 54 to the 56
+    TR
+      TH: Tree 55
+      TD: x56 55
+        Formula alt=x sub 55 to the 56
+      TD: y57 55
+        Formula alt=y sub 55 to the 57
+    TR
+      TH: Tree 56
+      TD: x57 56
+        Formula alt=x sub 56 to the 57
+      TD: y58 56
+        Formula alt=y sub 56 to the 58
+    TR
+      TH: Tree 57
+      TD: x58 57
+        Formula alt=x sub 57 to the 58
+      TD: y59 57
+        Formula alt=y sub 57 to the 59
+    TR
+      TH: Tree 58
+      TD: x59 58
+        Formula alt=x sub 58 to the 59
+      TD: y60 58
+        Formula alt=y sub 58 to the 60
+    TR
+      TH: Tree 59
+      TD: x60 59
+        Formula alt=x sub 59 to the 60
+      TD: y61 59
+        Formula alt=y sub 59 to the 61
+    TR
+      TH: Tree 60
+      TD: x61 60
+        Formula alt=x sub 60 to the 61
+      TD: y62 60
+        Formula alt=y sub 60 to the 62
+L
+  LI
+    Lbl: a
+    LBody
+      P: In winter, by hand.
+P: Words behind.

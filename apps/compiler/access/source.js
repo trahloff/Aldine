@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { placeOf, readAs, unescape, utf8 } = require('./record.js');
 const { typedFormula } = require('./typedmath.js');
-const { isAbroad } = require('./glosses.js');
+const { isAbroad, hasWordsAbroad } = require('./glosses.js');
 const { namesIn, withoutAccents, withoutMarks } = require('./names.js');
 const { gathers } = require('./guard.js');
 const { formulasIn, withoutFormulas } = require('./formulas.js');
@@ -195,6 +195,8 @@ function within(dir, file) {
   try { return fs.realpathSync(file).startsWith(fs.realpathSync(dir) + path.sep) ? file : null; } catch { return null; }
 }
 
+/** At most so many answers of an author are read. */
+const MOST_ANSWERS = 5000;
 /** How many lines of a table are looked through for the author's comment. */
 const MOST_ROWS = 500;
 
@@ -215,6 +217,9 @@ const INDEX_WORDS = /^(max|min|opt|ref|eff|tot|avg|loc|obs|pred|init|train|test|
 /** What \def makes of single bytes, \def<8E>{\'e}, in a text from before UTF-8 that names no encoding: Map from the byte's character to its letter. */
 const MARKS = { "'": '\u0301', '`': '\u0300', '^': '\u0302', '"': '\u0308', '~': '\u0303', c: '\u0327', '=': '\u0304', '.': '\u0307', v: '\u030c', u: '\u0306', H: '\u030b', r: '\u030a', k: '\u0328' };
 const WHOLE = { oe: 'œ', OE: 'Œ', ae: 'æ', AE: 'Æ', ss: 'ß', o: 'ø', O: 'Ø', l: 'ł', L: 'Ł', aa: 'å', AA: 'Å' };
+/** Where a line ends for TeX: also at a lone CR, which some editors leave within a file of other lines. */
+const LINE_END = /\r\n?|\n/;
+
 const lettersOfBytes = (typed) => new Map([...typed.matchAll(/\\def\s*([\x80-\xff])\s*\{\s*\\(?:(['`^"~=.]|[cvuHrk](?![A-Za-z]))\s*(?:\{\s*)?(\\?[A-Za-z])\s*\}?|(oe|OE|ae|AE|ss|aa|AA|[oOlL])(?![A-Za-z])\s*)\s*(?:\{\})?\}/g)]
   .map(([, byte, mark, letter, whole]) => [byte, whole ? WHOLE[whole] : (letter.replace('\\', '') + MARKS[mark]).normalize('NFC')]));
 
@@ -371,7 +376,11 @@ class Source {
       || /^\s*(?:(?:\\,|~)\s*)?(?:\\times|\\cdot|\\pm|\\%)/.test(parts.slice(index + number.length))
       || (/(?:^|\n)\$?\s*(?:[-+]|\\pm|\\approx|\\sim)\s*$/.test(parts.slice(0, index)) && /^\s*\$?(?:\n|$)/.test(parts.slice(index + number.length)));
     const isEnough = found.length > 2 || found.some(isSure);
-    return new Set(isEnough && found.length > 3 * (parts.match(/(?<![\d.])\d+\.\d/g) || []).length ? found.map((m) => m[0]) : []);
+    const measured = [...this.measured()].map((name) => name.slice(2));
+    // 0,9 and 0,989 beside one or two 0.9: no thousands begin with 0
+    const points = (parts.match(/(?<![\d.])\d+\.\d/g) || []).length;
+    const sure = found.filter(([number]) => number.startsWith('0,')).length;
+    return new Set(isEnough && (found.length > 3 * points || (sure > 1 && sure >= points)) ? [...found.map((m) => m[0]), ...measured] : measured);
   }
 
   /**
@@ -551,7 +560,7 @@ class Source {
 
   /** Whether letters typed in a formula are a word: they are the name of a function, the text knows it or a longer one that begins with it (const), or it is written LikeThis. */
   isWord(word) {
-    if (word === 'th') return (this.indices ?? this.wordsInIndices()).has(word);
+    if (word === 'th') return (this.indices ?? this.wordsInIndices()).has(word) || this.namesGiven().has(word);
     // DR_{x} and Q^{def}, which the paper has as \\text{DR} and \\mathrm{def} too; by themselves they are D times R, and the places d, e and f
     const isUpright = () => this.isSetApart(word);
     // an upright IX is a Roman number, whatever the paper has I times X for
@@ -580,6 +589,9 @@ class Source {
   /** Letters typed as a product that are one name, by what shows it: see names.js. */
   namesGiven() { return (this.given ??= namesIn(this)).names; }
 
+  /** Short runs of letters of which the paper does not settle whether they are a name or a product: name -> { points, times, doubt }, doubt 1 for the closest. */
+  namesInDoubt() { this.namesGiven(); return this.given?.doubts || new Map(); }
+
   /** Whether letters in bold are one name, \\mathbf{Tb}. */
   isBoldName(name) { return this.namesGiven().size >= 0 && !!this.given?.bold?.has(name); }
   /** Whether capitals of one group in bold are a product of matrices, \\mathbf{QRSR}. */
@@ -587,18 +599,33 @@ class Source {
   /** Whether capitals in script are one name, \\mathcal{BT}_n. */
   isScriptName(name) { return this.namesGiven().size >= 0 && !!this.given?.script?.has(name); }
 
+  /** Whether capitals of the blackboard are one operator of the paper. */
+  isFacedName(face, name) { return this.namesGiven().size >= 0 && !!this.given?.faced?.has(`${face} ${name}`); }
+  isBoardName(name) { return this.namesGiven().size >= 0 && !!this.given?.board?.has(name); }
+
   /** Whether a run is a capital and then a name, KHH_*. */
   isBehindLetter(run) { return this.namesGiven().size > 0 && !!this.given.behindLetter?.has(run); }
   /** Whether tr_l is t times the r_l that stands by itself elsewhere. */
   isFactorWith(name, index) { return this.namesGiven().size > 0 && !!this.given.factors?.has(`${name} ${index}`); }
+  /** Whether letters set upright once below or above are places like the same ones in italics: w_\\text{ij} beside w_{ij}. */
+  arePlaces(run) { return this.namesGiven().size >= 0 && !!this.given?.places?.has(run); }
   /** Whether both letters of a name count in indices: q_{id} of a unit i. */
   countsBoth(name) { return this.namesGiven().size > 0 && !!this.given.counted?.has(name); }
   /** Whether a name of the paper is what a function or a thing is called, rk(M). */
   isCalled(name) { return this.namesGiven().get(name) === 'called'; }
   /** Whether a name begins with a capital in script and goes on in italics, \\mathcal{H}om. */
   isBegunInScript(name) { return this.namesGiven().size >= 0 && !!this.given?.begun?.has(name); }
+  /** The "i 0,1" of $i = 0,1$ A, a current and no list of two. */
+  measured() {
+    if (this.amounts) return this.amounts; // every formula asks
+    const UNIT = String.raw`(?:m?A|[mk]?V|[kM]?W|[mk]?N|[mkµ]?J|[kcm]?m|m?s|k?g|[kMG]?Hz|[kM]?Pa|K|mol|rad)`;
+    const typed = new RegExp(String.raw`(?<![A-Za-z\\])([i-nrs])\s*=\s*(\d+,\d+)\s*(?:\$|\\\))(?:\s|~|\\[,;])*(?:\\(?:text|mathrm|si)\s*\{\s*)?${UNIT}(?![A-Za-zÀ-ž])`, 'g');
+    return (this.amounts = new Set(this.own().flatMap((file) => [...this.bare(file).matchAll(typed)].map(([, letter, number]) => `${letter} ${number}`))));
+  }
   /** Whether the text is in another language than English. */
   isAbroad() { return (this.abroad ??= isAbroad(this.words())); }
+  /** The same, and not for want of words. */
+  isSurelyAbroad() { return this.isAbroad() && hasWordsAbroad(this.words()); }
 
   /** Where such a name is one: false for everywhere, 'index' for
    * an index alone, 'words' also with an index or an argument of its own: \phi_{GR} is one, and |GR| is G times R. */
@@ -655,8 +682,9 @@ class Source {
 
   /** The file as the project knows it, or null. */
   nameOf(file) {
-    const abs = this.pathOf(file);
-    return abs && path.relative(this.dir, abs);
+    this.names ??= new Map();
+    if (!this.names.has(file)) { const abs = this.pathOf(file); this.names.set(file, abs && path.relative(this.dir, abs)); }
+    return this.names.get(file);
   }
 
   /**
@@ -714,7 +742,7 @@ class Source {
     if (!this.texts[file]) {
       let text = [];
       const abs = this.pathOf(file);
-      if (abs) { try { text = ['', ...fs.readFileSync(abs, 'latin1').split('\n').map(tamed)]; } catch { /* gone since */ } }
+      if (abs) { try { text = ['', ...fs.readFileSync(abs, 'latin1').split(LINE_END).map(tamed)]; } catch { /* gone since */ } }
       this.texts[file] = text;
     }
     return this.texts[file];
@@ -966,28 +994,63 @@ class Source {
   }
 
   /**
+   * What the author says of the paper's notations, each in a comment line of
+   * its own anywhere in it, or in a style or class in its folder, which comes
+   * first as the paper knows better: % !say m^a = label. [{ typed, answer, file, line, isShared }],
+   * and { isLast } for the first that is one too many.
+   */
+  answers() {
+    const out = [];
+    const shared = this.files.map((_, i) => i).filter((i) => i && /\.(?:cls|sty)$/.test(this.files[i]) && this.lines(i).length);
+    for (const file of [...shared, ...this.own()]) {
+      const L = this.lines(file);
+      for (let line = 1; line < L.length; line++) {
+        const said = /^\s*%+\s*!say\s(.*)$/.exec(L[line].slice(0, 400))?.[1].trim();
+        const at = said ? said.lastIndexOf(' = ') : -1;
+        if (said && out.length === MOST_ANSWERS) return [...out, { typed: '', answer: '', file, line, isLast: true }];
+        if (said) out.push({ typed: utf8(at > 0 ? said.slice(0, at) : said).trim(), answer: at > 0 ? utf8(said.slice(at + 3)).trim() : '', file, line, ...(shared.includes(file) && { isShared: true }) });
+      }
+    }
+    return out;
+  }
+
+  /**
    * What the author says about the headers of a table, in a comment line in it
-   * or above it: % !header = none, first row, 2 rows, first column, or a row
-   * and a column. { rows, column }, or null. `to` is the event that ends it.
+   * or above it: % !header = none, first row, 2 rows, first column, 2 columns,
+   * rows 1, 7 and 13 where there are heads further down, or rows and columns.
+   * { rows, more, columns, column, file, line }, or null: `more` are the numbers
+   * of the rows further down. `to` is the event that ends it.
    */
   headerOf(event, to) {
     const L = this.lines(event.file);
+    const COUNT = '(first|1|2|3|two|three)';
+    const LIST = '\\d{1,4}(?:(?: ?, ?(?:and )?| and )\\d{1,4}(?!\\d| column)){0,40}';
+    const WHOLE = new RegExp(`^(?:none|(?:${COUNT} rows?|rows? (${LIST}))?(?: ?, ?| and |, and | )?(?:(?:${COUNT} )?columns?)?)$`);
     const read = (line) => {
-      const said = /^\s*%+\s*!header\s*=\s*(.*)$/i.exec((L[line] || '').trimEnd())?.[1].toLowerCase();
-      if (!said || !/^(none|((first|1|2|3|two|three) rows?)?[\s,]*(and )?((first |1 )?column)?)$/.test(said)) return null;
-      const [, rows] = /(\w+) rows?/.exec(said) || [];
-      return { rows: { first: 1, two: 2, three: 3 }[rows] || Number(rows || 0), column: said.includes('column') };
+      const said = /^\s*%+\s*!header\s*=\s*(.*)$/i.exec((L[line] || '').trimEnd())?.[1].toLowerCase().replace(/\s+/g, ' ').slice(0, 400);
+      const parts = said && WHOLE.exec(said);
+      if (!parts) return null;
+      const number = (word) => ({ first: 1, two: 2, three: 3 }[word] || Number(word || 0));
+      const listed = [...new Set((parts[2] || '').match(/\d+/g)?.map(Number) || [])].filter(Boolean).sort((a, b) => a - b);
+      let rows = number(parts[1]);
+      while (listed[rows] === rows + 1) rows++;
+      const columns = said.includes('column') ? number(parts[3]) || 1 : 0;
+      return { rows, more: listed.slice(parts[1] ? 0 : rows), columns, column: columns > 0, file: event.file, line };
     };
     const last = to?.file === event.file ? Math.min(to.line, event.line + MOST_ROWS) : event.line;
     for (let line = event.line; line <= last; line++) { const said = read(line); if (said) return said; }
-    // some read all of a table before they set it: the event stands at its end
-    const isEnd = /\\end\s*\{/.test(L[event.line] || '');
-    let above = false;
-    for (let line = event.line - 1; line > 0 && line > event.line - (isEnd ? MOST_ROWS : 12); line--) {
+    // some read all of a table before they set it, \resizebox{…}{!}{…} among them: the event stands at its end
+    const isEnd = /^\s*\}|\\end\s*\{/.test(L[event.line] || '') && !/^[^%]*\\begin\s*\{\w*(?:tab|tblr|array)/i.test(L[event.line]);
+    let isAbove = false;
+    let isBegun = !isEnd;
+    let least = event.line - (isEnd ? MOST_ROWS : 12);
+    for (let line = event.line - 1; line > 0 && line > least; line--) {
       const said = read(line);
       if (said) return said;
-      if (above ? !/^\s*%/.test(L[line]) : /^[^%]*\\end\s*\{(\w*table|tab|tblr|longtab|xltab)/.test(L[line])) return null;
-      if (/^[^%]*\\begin\s*\{\w*table/.test(L[line])) above = true;
+      if (isAbove && !/^\s*%/.test(L[line])) return null;
+      const [begins, ends] = ['begin', 'end'].map((word) => new RegExp(`^[^%]*\\\\${word}\\s*\\{(?!threeparttable)(\\w*table|tab|tblr|longtab|xltab)`).test(L[line]));
+      if (begins && /^[^%]*\\begin\s*\{(?!threeparttable)\w*table/.test(L[line])) isAbove = true;
+      if (!isBegun) { if (begins) { isBegun = true; least = line - 12; } } else if (ends) return null;
     }
     return null;
   }
@@ -1117,7 +1180,7 @@ class Source {
       if (!file || seen.has(file)) return [];
       seen.add(file);
       let lines;
-      try { lines = fs.readFileSync(file, 'latin1').split('\n'); } catch { return []; }
+      try { lines = fs.readFileSync(file, 'latin1').split(LINE_END); } catch { return []; }
       return lines.flatMap((line) => { const [, inner] = /^\\@input\{([^{}]+\.aux)\}/.exec(line) || []; return inner ? linesOf(dir, inner) : [line]; });
     };
     const main = path.basename(this.files[this.root]).replace(/\.tex$/i, '') + '.aux';
@@ -1366,9 +1429,22 @@ class Source {
     return found;
   }
 
+  /** Whether the author sets two upright letters each by itself, {\\mathrm{m}}\\mathrm{K}^{-1}, or the first with a command of its own, \\ii\\Gi: then they are no word. */
+  setsApart(one, other) {
+    const key = `${one} ${other}`;
+    this.apart ??= new Map();
+    if (!this.apart.has(key)) {
+      const FACE = String.raw`\\(?:mathrm|text|textrm|rm)(?![A-Za-z])\s*(?:\{\s*)?`;
+      const parts = [...this.partsInFormulas(false, true)].join('\n');
+      const isOwnCommand = one === 'i' && /^[A-Z]$/.test(other) && [...this.definitions().values()].some(({ body, count }) => !count && new RegExp(`^[\\s{]*(?:\\\\ensuremath\\s*\\{\\s*)?${FACE}i[\\s}]*$`).test(body || ''));
+      this.apart.set(key, (isOwnCommand && !new RegExp(`\\{\\s*i${other}`).test(parts)) || new RegExp(`${FACE}${one}\\s*\\}+\\s*(?:\\{\\s*)?${FACE}${other}(?![A-Za-z])`).test(parts));
+    }
+    return this.apart.get(key);
+  }
+
   /** The words the author's commands without a parameter stand for, as the Norm of \newcommand{\Normi}{Norm_i}. */
   wordsInDefinitions() {
-    this.inDefinitions ??= [...new Set([...this.definitions().values()].filter(({ body, count }) => body && !count).flatMap(({ body }) => body.replace(/\\[A-Za-z@]+\*?/g, ' ').match(/[A-Za-z]{4,}/g) || []))];
+    this.inDefinitions ??= [...new Set([...this.definitions().values()].filter(({ body, count }) => body && !count).flatMap(({ body }) => body.replace(/\\[A-Za-z@]+\*?/g, ' ').match(/[A-Za-z]{3,}/g) || []))].filter((w) => w.length > 3 || (/^[A-Z][a-z]{2}$/.test(w) && this.isWord(w)));
     return this.inDefinitions;
   }
 
@@ -1440,7 +1516,7 @@ function asTypeset(argument) {
 const none = () => new Set();
 const no = () => false;
 gathers(Source, {
-  codeEnvironments: none, listFiles: none, words: () => new Map(), usesAxodraw: no, namesInBold: none, decimals: none, hasDecimalComma: no, wordsInFormulas: () => [], indexed: none, hasNotedNumbers: no,
+  codeEnvironments: none, listFiles: none, words: () => new Map(), usesAxodraw: no, namesInBold: none, decimals: none, measured: none, hasDecimalComma: no, wordsInFormulas: () => [], indexed: none, hasNotedNumbers: no,
   namesOfFunctions: none, wordsInIndices: none, counters: () => ({ counts: new Set(), pairs: new Set() }), namesWithDigit: none, namesWithIndex: () => [], argumentsOfNames: none, namesGiven: () => new Map(), wordsAsTyped: none,
   saysBold: no, phrasesInFormulas: () => new Map(), definitions: () => new Map(), hasDescriptions: no, drawingCommands: none, noteCommands: none, typesLogarithm: no, wordsInDefinitions: () => [], titles: () => [], onlyChapter: () => [], namesEndingInDigits: none,
 });

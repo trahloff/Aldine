@@ -260,7 +260,7 @@ const withUnseen = (parts, isWord) => withUpperLeft(withPrices(parts)).flatMap((
   if (k.text === ':' && !k.said && lastSuchThat(kids) > i) k = { ...k, said: 'colon' };
   if (i && k.type === 'mrow' && k.kids[0]?.text === '(' && isPlaceBehind(kids[i - 1], k) && !isArgumentOf(kids[i - 1], k)) k = { ...k, kids: k.kids.with(0, { ...k.kids[0], plainly: true }) };
   if (k.text === '/' && isZeroOne(kids)) k = { ...k, said: 'slash' };
-  if (k.text === '−' && kids[i + 1] && /^[∂∇∆]$/.test(bodyOf(kids[i - 1])?.text || '')) k = { ...k, isBetween: true };
+  if (/^[+−]$/.test(k.text || '') && kids[i + 1] && (k.text === '−' ? /^[∂∇∆□]$/ : /^□$/).test(bodyOf(kids[i - 1])?.text || '')) k = { ...k, isBetween: true };
   const x = isMaybeMark(highOf(k)) && opens(kids[i + 1]) && !takesPowers(k.base) && !BIG.test(k.base?.text) && !(isMinusOne(highOf(k)) && k.base?.operator) ? { ...k, isMark: true } : said ? { ...k, said } : k;
   const isParted = i && (isLabel(kids, i - 1) || (k.type === 'msup' && isNothing(k.base) && BIG.test(bodyOf(kids[i - 1])?.text || '')) || isWordOfOne(kids, i) || isWordOfOne(kids, i - 1) || (/^[([]$/.test(k.text || '') && kids[i - 1].type === 'mrow' && /^[\]}]$/.test(kids[i - 1].kids.at(-1)?.text || '')) || (kids[i - 1].type === 'mn' && isBarred(k)) || isPowerOfCall(kids[i - 1], k) || isPlaceBehind(kids[i - 1], k) || isRemark(kids[i - 1], k) || isBesideValue(kids[i - 1], k) || (kids[i - 2]?.text === '@' && k.type === 'mrow') || (isUpperLeft(kids[i - 1]) && SCRIPTED.has(k.type) && !!scripted(x)));
   const first = SCRIPTED.has(k.type) ? k.base : k;
@@ -280,7 +280,7 @@ const withUnseen = (parts, isWord) => withUpperLeft(withPrices(parts)).flatMap((
 });
 
 /** An intent that is spoken as it stands. */
-const literal = (words) => `_${words.replace(/(?!\.\d)[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}`;
+const literal = (words) => `_${words.replace(/(?<=\p{L})['’](?=\p{L})/gu, '\u02bc').replace(/(?!\.\d)[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}`;
 /** `xml` with more attributes on its outermost tag. */
 const mark = (xml, attributes) => xml.replace(/^<\w+/, (tag) => `${tag} ${attributes}`);
 
@@ -357,7 +357,7 @@ function scripted(x) {
   // the power of a matrix with an intent of its own: MathCAT takes the table for lines, whose cells run together
   const held = x.base?.type === 'mrow' && x.base.kids.filter((k) => k.type !== 'mspace');
   if (held?.length === 3 && held[1].type === 'mtable' && !held[1].lines && /^[([]$/.test(signIn(held[0]) || '')) held[1].isMatrix = true;
-  if (x.type === 'msub' && x.base?.said === 'restricted to') return readAs('msub', '', { b: element({ ...x.base, said: 'vertical bar' }), l: heard(x.script) }, ['restricted to', ...(x.script.type !== 'mrow' && !x.isCalled ? ['l'] : ['quantity', 'l', 'end quantity'])]);
+  if (x.type === 'msub' && /^(?:restricted to|evaluated at)$/.test(x.base?.said || '')) return readAs('msub', '', { b: element({ ...x.base, said: x.base.said === 'evaluated at' ? undefined : 'vertical bar' }), l: heard(x.script) }, [x.base.said, ...(x.script.type !== 'mrow' && !x.isCalled ? ['l'] : ['quantity', 'l', 'end quantity'])]);
   const bar = x.type === 'msubsup' && barOf(x);
   if (bar === 'at' || bar === 'on' || bar === 'power') {
     // behind a plain | MathCAT has its own words for both scripts, whatever the intent
@@ -741,7 +741,8 @@ function plainElement(x) {
     // the place of an argument stands for a thing; as a sign at the beginning MathCAT would say "negative"
     case 'mo': if (said === 'dash') return `<mi${intent}>${x.text}</mi>`; if (x.isStop) return `<mo intent="_">${x.text}</mo>`; return `${x.apart ? '<mo>\u2063</mo>' : ''}<mo${x.isBetween ? ' form="infix"' : ''}${intent}>${escape(/^[|∣]$/.test(x.text) ? (said ? '∣' : '|') : /^[‖∥⦀]$/.test(x.text) && /parallel|^double vertical bar$/.test(said) ? '∥' : x.text)}</mo>`;
     case 'mtext': if (x.meant) return `<mtext intent="${literal(x.meant)}">${escape(x.text.trim())}</mtext>`; if (x.tag) return `<mrow intent="${number}"><mo>(</mo>${element(x.tag)}<mo>)</mo></mrow>`; if (IMAGE.test(x.text.trim())) return plainElement({ type: 'mi', text: x.text.trim(), upright: true }); return text(x, number);
-    case 'mspace': return `<mspace width="${x.isThin ? 0 : 1}em"/>`;
+    // 2½: readers say the "and" themselves, unless a blank parts the two
+    case 'mspace': if (x.said === 'and') return ''; return `<mspace width="${x.isThin ? 0 : 1}em"/>`;
     case 'mrow': if (x.named) return readAs('mrow', '', { o: element(x.kids[0]), x: element({ type, kids: x.kids.slice(1, -1) }), c: element(x.kids.at(-1)) }, [x.named, 'x', ...(x.hasEnd || holdsMore(x) ? [`end ${x.named}`] : [])]); return inRow(x);
     case 'mfrac':
       // two things over each other without a line are no fraction

@@ -29,30 +29,33 @@ replace a test by someone who uses a screen reader.
 ## How well it reads
 
 Many papers still have a place that misleads: about half of those in English,
-and most in other languages. On 1 January 2027, arXiv papers that had not been
+and more in other languages. On 1 January 2027, arXiv papers that had not been
 used to build this were read from the first word to the last and held against
 their source:
 
-| Papers | Nothing that misleads |
-|---|---|
-| In English, from all fields, drawn by lot | 25 of 48 |
-| In German, French, Spanish, Portuguese or Italian, one in English among them | 1 of 15 |
+| Papers | Nothing that misleads | The version before |
+|---|---|---|
+| In English, from all fields, drawn by lot | 25 of 48 | 20 of 48 |
+| In Spanish, French, Portuguese, German or Italian | 6 of 15 | 6 of 15 |
 
 One such place anywhere, in a formula, a table or a note, counts against the
-whole paper, and so does a doubtful one. The version before had 25 of the same
-48, judged by the places that differ, and 2 of the same 15. So on whole papers
-the two are level. Of 96 faults put
-in on purpose 94 were found.
+whole paper, and so does a doubtful one. Of 96 faults put in on purpose 91 were
+found, so the true numbers are rather lower. Most often a name is read letter by
+letter, or a label as a power.
 
-This count is stricter than the one of December: a head of a table that is not
-marked as one, and a "continued" line told as a row, now count as faults. Without
-those two kinds it is 29 of 48, and 28 for the version before.
+No questions were answered for this table. With the first five answered, as the
+paper means it, it is 25 and 6 again: an answer puts its own places right, but
+most papers that fail have another fault that nobody is asked about yet.
 
 The reading was done by software. No person has listened to these papers yet.
 
 Drawings typed in the paper are told by their labels and arrows. Of 50 new ones
-18 misled or were wrong, mostly by what was left out: a label of a line that
-sounds like a box of its own. Write a description for a drawing that matters.
+11 misled or were wrong, most often plots. Write a description for a drawing that
+matters.
+
+Of 70 tables in new papers 23 had something wrong, mostly a name of a row or a
+column that was not marked as one. A comment above the table puts it right, see
+below.
 
 The kinds of fault found there are mended round by round. What is left shows
 only in papers nobody has read yet, so the count goes on.
@@ -162,11 +165,67 @@ place.
 
 You can write all of these by hand as well.
 
-### Your source still typesets everywhere
+## Questions about your notation
 
-Nothing Aldine writes needs Aldine. `alt/.try` and `% !alt` typeset with old
-versions of LaTeX too. `alt={…}` on a picture needs LaTeX of November 2021 (TeX
-Live 2022) or later: an older one stops with "alt undefined".
+Sometimes the paper alone does not tell how to read something. Is the a in
+`q^a` a power or a label? What does ~ mean here? The dialog then asks up to five
+questions, the most important first. Each question shows how it would be read: "q to the a" or
+"q superscript a". For a sign you can also write your own words, up to 60
+characters: letters, digits and `, . - ' ( )`. They are read as they are, in
+every language. You need not answer: the PDF is no less ready with open
+questions.
+
+**Save answer** writes a comment line into your main file, directly above
+`\begin{document}`. It holds wherever the notation is used:
+
+```latex
+% !say q^a = label
+% !say \sim = has the distribution
+\begin{document}
+```
+
+| About | Answers |
+|---|---|
+| What is set high, as the a in `q^a` | `power` or `label` |
+| Letters side by side, as in `AGE` | `name` or `product` |
+| A sign | The words it is read with |
+
+You can write these lines by hand too, one to a line, with a space on each side
+of the `=`. One line can answer for several letters with the same letter above:
+`% !say q^a, r^a = label`. `q^a` is meant with any index below it, and not in another style,
+such as `\mathbf{q}^a`. Where the formula itself shows what a sign means, as in
+P(A | B), that counts. A group that shares a style file can keep its answers
+there: the same lines in your own `.sty` or `.cls` hold for every paper that
+loads it, and a line in the paper itself beats them.
+
+An answer about a table goes directly above the table, or
+replaces the one you have for it:
+
+```latex
+% !header = first row
+\begin{tabular}{ll}
+```
+
+It can also be `none`, `2 rows`, `first column`, `2 columns`, rows and columns as in
+`first row and 2 columns`, or `rows 1, 7 and 13` where there are more headers
+further down.
+
+This is an edit like any other, and Undo takes it back. If someone else has
+answered the same question since, your Undo leaves their answer as it is. Press
+**Make it again** to hear the answers. What is answered stands below the
+questions: **Change** shows the choices again, and **Leave it open** takes the
+line out of the source. Both work on the line where it stands, also in another
+file or with another spelling of the notation, such as a command of your own.
+
+If `\begin{document}` is not in the main file itself, Aldine writes nothing and
+shows you the line to add. If the line of an answer is no longer there, nothing
+is changed: make the PDF again to renew the list.
+
+## Your source still typesets everywhere
+
+Nothing Aldine writes needs Aldine. `alt/.try`, `% !alt`, `% !say` and `% !header`
+typeset with old versions of LaTeX too. `alt={…}` on a picture needs LaTeX of
+November 2021 (TeX Live 2022) or later: an older one stops with "alt undefined".
 
 LaTeX can tag PDFs itself, a feature it is still building. It takes `alt` and
 `alt/.try` too. It does not read `% !alt`, and it asks for a description
@@ -175,7 +234,7 @@ where `alt` is empty.
 If you wrote the key `artifact` for decoration yourself, Aldine respects it.
 It needs LaTeX of June 2025; TeX Live 2023 stops at it.
 
-**Download for submission** takes comments out, `% !alt` among them. The
+**Download for submission** takes comments out, these among them. The
 paper typesets as before.
 
 ## What else it can list
@@ -191,6 +250,8 @@ Each entry says what you can do, and leads to the line when it is known.
   Aldine cannot tell for sure. A listener does not hear that, so say it in the
   text too. Bold, underlined and coloured entries are read as such where the
   caption or a note says what that means.
+- An answer about your notation that fits nothing in the paper, or cannot be
+  read as one. Correct the comment line or take it out.
 - A heading that was not found on the page.
 - Drawings around or over the letters of a formula or a line, which have no
   words. They are one entry with their number.

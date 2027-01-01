@@ -530,6 +530,9 @@ minus with a dot below|menos con punto debajo
 times with a dot|por con punto
 division times|por de división
 join|junta
+meet|ínfimo
+relative to|respecto a
+convolved with|convolucionado con
 interleaved with|intercalado con
 interleaving|intercalación
 par|par
@@ -875,6 +878,14 @@ gauss|gauss
 janskys|janskys
 electronvolts|electronvoltios
 ohms|ohmios
+kilohms|kiloohmios
+megohms|megaohmios
+gigaohms|gigaohmios
+teraohms|teraohmios
+milliohms|miliohmios
+nanoohms|nanoohmios
+picoohms|picoohmios
+microohms|microohmios
 asymptotic sign|signo asintótico
 equivalence sign|signo de equivalencia
 isomorphism sign|signo de isomorfismo
@@ -1182,6 +1193,8 @@ other words are not told|hay otras palabras que no se describen
 the labels are not told|las etiquetas no se indican
 not told:|sin describir:
 other labels|otras etiquetas
+other labels:|otras etiquetas:
+another label:|otra etiqueta:
 lines and arrows|líneas y flechas
 other lines and arrows|otras líneas y flechas
 arrows and other lines|flechas y otras líneas
@@ -1270,5 +1283,6 @@ acts on|actúa sobre
 is acted on by|bajo la acción de
 empty-set sign|signo de conjunto vacío
 double tilde|doble tilde
+is compactly contained in|está contenido de forma compacta en
 `,
 };

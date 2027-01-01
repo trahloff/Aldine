@@ -100,18 +100,21 @@ export function knownLines(r: AccessibleReport): string[] {
 
 export type Verdict = 'ready' | 'open' | 'none';
 
-/** `left`: figures still without a description, `added`: descriptions written since this PDF was made. */
-export function verdict(r: AccessibleReport, hasPdf: boolean, left: number, added: number): { state: Verdict; text: string } {
+/** `left`: figures still without a description, `added`: descriptions written since this PDF was made. `asked`: questions nobody answered, an offer that leaves the state as it is; `answered`: answers written since. */
+export function verdict(r: AccessibleReport, hasPdf: boolean, left: number, added: number, asked = 0, answered = 0): { state: Verdict; text: string } {
+  const offer = asked ? ` ${asked} ${asked === 1 ? 'question' : 'questions'} could make it read better.` : '';
   if (!hasPdf) {
     const bad = r.pages.different;
     return { state: 'none', text: `There is no accessible PDF of this paper yet: ${bad.length ? `${pagesText(bad)} would not look` : 'its pages would not look'} like your usual PDF. The fault is in Aldine, not in your source.` };
   }
   const other = openLines(r).length;
   if (added) {
-    const did = `${added} ${added === 1 ? 'figure is' : 'figures are'} done in the source.`;
-    return { state: 'open', text: `${did}${left ? ` ${figures(left)} yet.` : ''} Make the PDF again to put ${added === 1 ? 'it' : 'them'} in.` };
+    const many = added + answered;
+    const did = `${join([`${added} ${added === 1 ? 'figure' : 'figures'}`, ...(answered ? [`${answered} ${answered === 1 ? 'question' : 'questions'}`] : [])])} ${many === 1 ? 'is' : 'are'} done in the source.`;
+    return { state: 'open', text: `${did}${left ? ` ${figures(left)} yet.` : ''} Make the PDF again to put ${many === 1 ? 'it' : 'them'} in.${offer}` };
   }
-  if ((r.passed || r.notes.some((n) => !n.open)) && !r.figures.length && !other) return { state: 'ready', text: 'The accessible PDF is ready. There is nothing left for you to do.' };
+  const more = `${answered ? ` ${answered} ${answered === 1 ? 'question is' : 'questions are'} done in the source. Make the PDF again to use the ${answered === 1 ? 'answer' : 'answers'}.` : ''}${offer}`;
+  if ((r.passed || r.notes.some((n) => !n.open)) && !r.figures.length && !other) return { state: 'ready', text: `The accessible PDF is ready.${more || ' There is nothing left for you to do.'}` };
   const what = [left ? figures(left) : '', other ? `${other} ${left ? 'other ' : ''}${other === 1 ? 'thing needs' : 'things need'} a look` : ''].filter(Boolean);
-  return { state: 'open', text: `You can download the PDF, but it is not ready yet: ${what.length ? join(what) : 'the check did not pass it, and could not say why'}.` };
+  return { state: 'open', text: `You can download the PDF, but it is not ready yet: ${what.length ? join(what) : 'the check did not pass it, and could not say why'}.${more}` };
 }

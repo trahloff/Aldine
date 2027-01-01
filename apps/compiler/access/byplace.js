@@ -31,8 +31,9 @@ function linesOf(labels, i) {
     }
     for (const line of lines.filter((l) => l.length > 1)) out.push(line.sort((a, b) => middle(a, i) - middle(b, i)));
   }
-  // of the ways to see a column the one that has most of it
-  return out.sort((a, b) => b.length - a.length).filter((line, n) => !out.slice(0, n).some((o) => line.some((x) => o.includes(x))));
+  // of the ways to see a column the one that has most of it, but a number below that begins at the same place is none of it
+  const fits = new Map(out.map((line) => [line, line.length > 2 && isEven(line, i)]));
+  return out.sort((a, b) => fits.get(b) - fits.get(a) || b.length - a.length).filter((line, n) => !out.slice(0, n).some((o) => line.some((x) => o.includes(x))));
 }
 
 /** Whether marks stand where their worth, or its power of ten, puts them. */

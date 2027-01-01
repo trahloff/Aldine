@@ -66,7 +66,7 @@ Sect
         Span alt=bold 35.15
         Formula alt=plus or minus
 Sect
-  Caption: Table 3: Carts. Italics mean that only some of the runs could be scored.
+  Caption: Table 3: Carts. Italics mean that a wheel was changed on the way.
   Table
     TR
       TH: Mill
@@ -87,7 +87,7 @@ Sect
       TD: 31.1
         Span alt=italic 31.1
 Sect
-  Caption: Table 4: Results of five runs under noise. Italic or –: only some or zero runs could be scored. Orange cells a
+  Caption: Table 4: Ovens lit in the week. Italic or –: a few loaves or none at all came out brown. Orange cells are the 
   Table
     TR
       TH: Mill

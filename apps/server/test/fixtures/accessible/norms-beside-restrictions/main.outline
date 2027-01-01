@@ -1,0 +1,19 @@
+H1: Norms Beside Restrictions
+P: A. Writer
+P: November 14, 2023
+H2: 1 Norms
+P: Let f : A → C be a map of the gates and B ⊂ A. Restricted to B it is f|B, and v : A → C is one too, with f ∈ C
+  Formula alt=f colon capital A to capital C
+  Formula alt=capital B is a subset of capital A
+  Formula alt=capital B
+  Formula alt=f restricted to capital B
+  Formula alt=v colon capital A to capital C
+  Formula alt=f in capital C superscript k
+  Formula alt=v in capital H superscript 1
+  Formula alt=vertical bar f vertical bar sub capital C superscript k end sub
+  Formula alt=vertical bar w sub n vertical bar sub capital H superscript 2 end sub is less than or equal to capital K vertical bar p minus q vertical bar sub capital H superscript 1 open paren capital D close paren end sub
+  Formula alt=m r vertical bar v vertical bar sub capital H superscript 1 end sub squared is less than or equal to 1
+H2: 2 Chances
+P: The chance P(A|B) of a wet bed has the mean E{ ∑︁ k ck|ukv|2}.
+  Formula alt=capital P open paren capital A given capital B close paren
+  Formula alt=blackboard capital E open brace the sum over k of c sub k vertical bar u sub k end sub v vertical bar squared close brace

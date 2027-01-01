@@ -78,7 +78,7 @@ const literals = (code) => textsIn(uncommented(code))
 const seen = new Set();
 const missing = [];
 const NOTHING_TOLD = {
-  audit: 'notes to the author', notes: 'the same', guard: 'notes to the author, and lines for the log', compare: 'notes', index: 'notes', pictures: 'errors', languages: 'names of languages', metadata: 'fields of a PDF', place: 'operators of a PDF',
+  audit: 'notes to the author', notes: 'the same', sure: 'questions to the author', guard: 'notes to the author, and lines for the log', compare: 'notes', index: 'notes', pictures: 'errors', languages: 'names of languages', metadata: 'fields of a PDF', place: 'operators of a PDF',
   signnames: 'names of rare signs, as Unicode has them, told in English as names', iconnames: 'names of icons, English as their fonts have them', mathsigns: 'names of fonts, and rare signs of theirs, told in English as names',
   web: 'its labels are in PAGE', structure: 'links: PAGE',
 };

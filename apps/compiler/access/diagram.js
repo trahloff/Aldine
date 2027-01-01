@@ -33,7 +33,8 @@ function looksOfXy(look) {
   const text = typed.replace(/\s/g, '');
   if (!text) return ['phantom'];
   const at = text.search(/[-=.~:]/);
-  if (at < 0) return /[<>]/.test(text) ? ['phantom'] : [];
+  // @{>>} has no stem typed and is drawn with one, the tips at its end
+  if (at < 0) return /^[<>]+$/.test(text) ? [...(text.length > 1 ? ['two heads'] : []), ...(text[0] === '<' ? ['<-'] : [])] : /[<>]/.test(text) ? ['phantom'] : [];
   const [stem] = /^[-=.~:]+/.exec(text.slice(at));
   const [tail, head] = [text.slice(0, at), text.slice(at + stem.length)];
   const [isBack, isOn] = [/</.test(tail), />/.test(head)];
@@ -422,7 +423,7 @@ function arrowsOfCd(text) {
       if (!way) return;
       const [a, b] = isBetween[i] ? [{ row: at - 1, column: k }, { row: at, column: k }] : [{ row: at, column: k }, { row: at, column: k + 1 }];
       const isBack = way === 'back' || way === 'up';
-      arrows.push({ from: isBack ? b : a, to: isBack ? a : b, labels: labels.filter((l) => l.trim()), looks: way === 'equal' ? ['equal'] : [] });
+      arrows.push({ from: isBack ? b : a, to: isBack ? a : b, labels: labels.filter((l) => /[^\s{}]/.test(l)), looks: way === 'equal' ? ['equal'] : [] });
     });
     if (!isBetween[i]) at++;
   });
@@ -474,7 +475,8 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
   if (!arrows?.length) return null;
   // the comma behind the last cell is that of the sentence
   // a ⟹ by itself in a square is the map between two maps
-  const all = given.map((r) => r.map((c) => (c ? c.replace(/[.,;]$/, '').replace(/^(?:implies|double arrow)$/, 'double arrow').replace(/^is implied by$/, 'double left arrow') : c)));
+  // ● and its name are one cell, and a comma parts cells
+  const all = given.map((r) => r.map((c) => (c ? c.replace(/\s*[.,;]?\s*$/, '').replace(/^([●○◯◦•∘]|bullet|circle), (?=\S)/u, '$1 ').replace(/^(?:implies|double arrow)$/, 'double arrow').replace(/^is implied by$/, 'double left arrow') : c)));
   // \\ behind the last row begins another, with nothing in it
   let rows = all.length;
   while (rows > 1 && all[rows - 1].every((c) => !c) && !arrows.some((a) => [a.from, a.to].some((end) => end.row >= rows - 1))) rows--;
@@ -511,6 +513,15 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
   const isBent = (a) => a.isStraight === false || (a.looks || []).some((l) => /shift|bend|curve|^out *=|^in *=/.test(l));
   const isBare = (arrow, i) => !names[i] && !arrow.from.arrow && !arrow.to.arrow && !isBent(arrow) && !isLoop(arrow) && arrows.some((a, k) => k !== i && names[k] && !a.from.arrow && !a.to.arrow && !isBent(a)
     && ['from', 'to'].every((end) => a[end].row === arrow[end].row && a[end].column === arrow[end].column) && looksOf(a).join() === looksOf(arrow).join());
+  /** The cells a straight line without heads runs through: a place on it, and none beside it. */
+  const throughOf = (arrow) => {
+    if (arrow.from.arrow || arrow.to.arrow || isBent(arrow) || !looksOf(arrow).includes('line')) return '';
+    const [down, right] = [arrow.to.row - arrow.from.row, arrow.to.column - arrow.from.column];
+    const n = Math.max(Math.abs(down), Math.abs(right));
+    if (n < 2 || (down && right && Math.abs(down) !== Math.abs(right))) return '';
+    const between = Array.from({ length: n - 1 }, (_, i) => ({ row: arrow.from.row + (i + 1) * Math.sign(down), column: arrow.from.column + (i + 1) * Math.sign(right) })).filter(({ row, column }) => cells[row]?.[column]);
+    return between.length ? ` through ${between.map(nameOf).join(', ')}` : '';
+  };
   // one that ends beside the dots of a row it does not lead to
   const open = [];
   const isOpen = (arrow) => ['from', 'to'].some((end) => !arrow[end].arrow && /^(?:dot dot dot|(?:vertical|diagonal|rising diagonal) dots)?$/.test(cells[arrow[end].row]?.[arrow[end].column] || '') && besideCell(arrow, end) > IN_THE_OPEN);
@@ -536,7 +547,7 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
     if (looks.includes('equal sign')) kind = 'equal sign';
     // both heads stand at its end
     if (kind === 'two-headed arrow') kind = 'arrow with a double head';
-    return `${kind} from ${nameOf(arrow.from)} to ${isLoop(arrow) ? 'itself' : nameOf(arrow.to)}${name ? `, labelled ${/^1 minus 1$/.test(name) ? 'one-to-one' : name}` : ''}`;
+    return `${kind} from ${nameOf(arrow.from)} to ${isLoop(arrow) ? 'itself' : nameOf(arrow.to)}${throughOf(arrow)}${name ? `, labelled ${/^1 minus 1$/.test(name) ? 'one-to-one' : name}` : ''}`;
   });
   // an arrow between two others behind these
   const order = [];

@@ -31,6 +31,11 @@ const TOGETHER = {
     return { text: `The signs ${list(signs.map(([sign]) => sign))} stand in formulas of the source, but not on the page: LaTeX does not print them there when they are typed directly`, mend: `Write ${list(signs.map(([, command]) => command))} instead` };
   },
   coloured: (all) => ({ text: all[0].text.replace(/^The caption of .*? tells parts of the picture apart/, () => `The captions of ${named(all.map((n) => n.name), 'figures')} tell parts of the pictures apart`) }),
+  barely: (all) => {
+    // parts of one figure have its name
+    const names = [...new Set(all.map((n) => n.name || n))].map((x) => (typeof x === 'string' ? x : null));
+    return names.length < 2 ? { text: all[0].text } : { text: all[0].text.replace(/^.*? is told by little more than its labels/, () => `${named(names, 'figures')} are told by little more than their labels`).replace('Describe it, and', 'Describe them, and') };
+  },
   nowhere: (all) => {
     const [mail, host] = [all.some((n) => n.isMail), all.some((n) => !n.isMail)];
     return { text: `${all.length} links may open nothing in the PDF, because their addresses lack ${[mail && 'mailto:', host && 'https://'].filter(Boolean).join(' or ')}`, mend: `Write ${[mail && '\\href{mailto:name@example.org}{…}', host && '\\url{https://…}'].filter(Boolean).join(' and ')}` };
@@ -64,7 +69,7 @@ function mendOf({ kind, text }) {
 }
 
 /** Whether nothing has to be done: the author's own choice, a name that the page gives, or what a reader who sees is not told either. */
-const isForInformation = ({ kind, text, same }) => kind === 'decoration' || (kind === 'title' && /named after the largest text/.test(text)) || ['unexplained', 'coloured', 'nowhere'].includes(same);
+const isForInformation = ({ kind, text, same }) => kind === 'decoration' || kind === 'answer' || (kind === 'title' && /named after the largest text/.test(text)) || ['unexplained', 'coloured', 'nowhere'].includes(same);
 
 /**
  * The notes of the report: [{ kind, text, mend, open, file, line, page, places }].

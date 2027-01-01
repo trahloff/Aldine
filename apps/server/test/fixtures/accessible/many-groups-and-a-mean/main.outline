@@ -14,72 +14,72 @@ Sect
     TR
       TH [1x4]: North
       TH: Old
-      TD: 61.1
-      TD: 71.1
+      TD: 51.5
+      TD: 81.9
     TR
       TH: New
-      TD: 62.2
-      TD: 72.2
+      TD: 36.9
+      TD: 25.1
     TR
       TH: Far
-      TD: 63.3
-      TD: 73.3
+      TD: 79.5
+      TD: 79.9
     TR
       TH: Red
-      TD: 64.4
-      TD: 74.4
+      TD: 89.2
+      TD: 83.4
     TR
       TH [1x4]: South
       TH: Old
-      TD: 65.5
-      TD: 75.0
+      TD: 68.4
+      TD: 13.7
     TR
       TH: New
-      TD: 66.6
-      TD: 76.1
+      TD: 37.9
+      TD: 45.3
     TR
       TH: Far
-      TD: 67.0
-      TD: 77.2
+      TD: 95.7
+      TD: 55.3
     TR
       TH: Red
-      TD: 68.1
-      TD: 78.3
+      TD: 62.4
+      TD: 79.9
     TR
       TH [1x4]: East
       TH: Old
-      TD: 69.2
-      TD: 79.4
+      TD: 32.2
+      TD: 62.2
     TR
       TH: New
-      TD: 70.3
-      TD: 80.0
+      TD: 20.8
+      TD: 71.9
     TR
       TH: Far
-      TD: 71.4
-      TD: 81.1
+      TD: 44.6
+      TD: 52.7
     TR
       TH: Red
-      TD: 72.5
-      TD: 82.2
+      TD: 48.4
+      TD: 27.2
     TR
       TH [1x4]: West
       TH: Old
-      TD: 73.6
-      TD: 83.3
+      TD: 14.4
+      TD: 56.7
     TR
       TH: New
-      TD: 74.0
-      TD: 84.4
+      TD: 34.9
+      TD: 49.3
     TR
       TH: Far
-      TD: 75.1
-      TD: 85.0
+      TD: 39.5
+      TD: 41.7
     TR
       TH: Red
-      TD: 76.2
-      TD: 86.1
+      TD: 44.7
+      TD: 75.1
     TR
       TH [2x1]: Mean of all
-      TD: 68.5
-      TD: 78.5
+      TD: 87.3
+      TD: 67.8

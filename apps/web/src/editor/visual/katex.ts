@@ -12,8 +12,10 @@ type Katex = typeof import('katex').default;
 let katex: Katex | null = null;
 let loading: Promise<void> | null = null;
 
-export function ensureKatex(): void {
-  if (katex || loading) return;
+/** Settles when it has loaded, or could not be. */
+export function ensureKatex(): Promise<void> {
+  if (katex) return Promise.resolve();
+  if (loading) return loading;
   // @ts-expect-error -- CSS import is handled by Vite, not TS
   loading = Promise.all([import('katex'), import('katex/dist/katex.min.css')])
     .then(([mod]) => {
@@ -21,6 +23,7 @@ export function ensureKatex(): void {
       pokeViews(); // the widgets drawn so far are raw source; this redraws them
     })
     .catch(() => { loading = null; });
+  return loading;
 }
 
 /** False until the chunk has arrived: a math widget drawn before that shows raw source. */
@@ -56,7 +59,7 @@ function macroId(macros: MacroSet): number {
 
 /** Rendered HTML for a math source, or null while KaTeX is still loading. */
 export function renderMath(source: string, displayMode: boolean, macros: MacroSet = NO_MACROS): string | null {
-  if (!katex) { ensureKatex(); return null; }
+  if (!katex) { void ensureKatex(); return null; }
   const key = `${displayMode ? 'D' : 'I'}${macroId(macros)}:${source}`;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;

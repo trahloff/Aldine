@@ -144,8 +144,10 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
   ready and lists the figures without a description, TikZ drawings too. A
   figure with several pictures asks for one description, or on request for
   one each. I write each one there, or mark the picture as decoration, and find it in my
-  source; Undo takes it back. The same paper downloads as a web page in one
-  file. A guest downloads the one made last and sees
+  source; Undo takes it back. Where the paper alone does not tell how to read a
+  formula or a table, a few questions ask me; each answer is a comment in my
+  source that I can change or take out. The same paper downloads as a web
+  page in one file. A guest downloads the one made last and sees
   whether the project has changed since
   (`131-accessible-pdf.spec.ts`).
 

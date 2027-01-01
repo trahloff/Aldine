@@ -202,7 +202,7 @@ const BESIDE = /^(?:above|below|left|right|anchor|north|south|east|west)\b/;
 /** Its place is not that where it is typed; a box around others, fit=(a)(b), stands where they do and is none of them. */
 const MOVED = /^(?:[xy]?shift|at|fit)\s*=|\bof\b|^(?:above|below|left|right)[a-z ]*=\s*\{?(?:\d*[1-9]\d*(?:\.\d+)?|0?\.(?:[6-9]\d*|5\d*[1-9]\d*))\s*(?:(?:cm)\s*)?\}?$/;
 const isMark = (typed) => /^\$?\s*(?:\\(?:bullet|circ|cdot|ast|star|times|textbullet)|[•·*])\s*\$?$/.test(typed);
-const isNumber = (typed) => /^\$?\s*[-−]?[\d.,]+\s*\$?$/.test(typed);
+const isNumber = (typed) => /^(?:\s*\\(?:tiny|scriptsize|footnotesize|small)(?![A-Za-z]))?\s*\$?\s*[-−]?[\d.,]+\s*\$?$/.test(typed);
 const isOrigin = (typed) => isNumber(typed) || /^\$?\s*[Oo]\s*\$?$/.test(typed);
 
 const NAME = /^([A-Za-z\d][\w \-':+*/=]*?)(?:\.[A-Za-z\d][\w ]*)?$/;
@@ -427,7 +427,7 @@ class Reading {
         step = 'bent';
         continue;
       }
-      if (word(/to(?![A-Za-z])/y)) { step = 'bent'; const o = group('['); if (o !== null) own += `,${o}`; continue; }
+      if (word(/to(?![A-Za-z])/y)) { step = 'bent'; const o = group('['); if (o !== null) own += `,${o}`; if (/^\s*open\s*(?:,|$)/.test(o || '')) { step = null; labels = []; } continue; }
       if (word(/edge(?![A-Za-z])/y)) {
         if (word(/from\s+parent/y)) { this.isWhole = false; return; }
         const o = group('[') || '';
@@ -524,6 +524,24 @@ class Reading {
     }).filter((x) => x.isOn && x.share > 1e-6 && x.share < 1 - 1e-6 && this.nodeAt({ name: null, key: this.nodes.get(x.id).key }) === x.id).sort((one, other) => one.share - other.share).map((x) => x.id);
   }
 
+  /** The places with words that straight lines of two directions go through: where they cross, and no words above a line. */
+  crossings() {
+    const ways = new Map();
+    const lines = this.strokes.filter((s) => !s.look.isHidden).flatMap((s) => s.kinds.flatMap((kind, i) => (kind === '--' ? [[s.points[i].place, s.points[i + 1].place]] : []))).filter(([a, b]) => a && b && a.id === b.id);
+    // words on white lie over both lines
+    const places = [...this.nodes.values()].filter((x) => x.place && (x.typed || x.label) && !x.isOnWhite);
+    if (lines.length * places.length > MOST_PAIRS) return [];
+    for (const { key, place } of places) for (const [a, b] of lines) {
+      const [dx, dy, px, py] = [b.x - a.x, b.y - a.y, place.x - a.x, place.y - a.y];
+      const far = dx * dx + dy * dy;
+      const share = (px * dx + py * dy) / far;
+      if (place.id !== a.id || !far || Math.abs(px * dy - py * dx) > 1e-9 * far || share < 1e-6 || share > 1 - 1e-6) continue;
+      const way = ((Math.atan2(dy, dx) * 180 / Math.PI + 180.05) % 180).toFixed(0);
+      ways.set(key, (ways.get(key) || new Set()).add(way));
+    }
+    return [...ways].filter(([, all]) => all.size > 1).map(([key]) => key);
+  }
+
   /** What a line goes through on its way from one of its points to another; nothing where that is not all. */
   allBetween(s, from, to, ends) {
     const parts = s.kinds.slice(from, to).map((kind, k) => ({ kind, a: s.points[from + k], b: s.points[from + k + 1] })).filter((x) => x.kind === '--');
@@ -555,6 +573,7 @@ class Reading {
     const ways = this.strokes.map(straight);
     const starts = Map.groupBy(this.strokes.keys().filter((n) => ways[n]).toArray(), (n) => this.strokes[n].points[0].key);
     const ends = new Set(this.strokes.flatMap((s) => s.points.map((p) => keyOf(p.place))));
+    for (const key of this.crossings()) ends.add(key);
     /** One that is not told; the same drawn twice, with a halo, is one. */
     const seen = new Set();
     // words on white in the middle of one line are written at it
@@ -584,9 +603,14 @@ class Reading {
     };
     /** Whether a line between two places runs over boxes that would not be told: 12, 7, 3 in a row, joined by one line. */
     const isOverOthers = (s, from, to, told) => to === from + 1 && s.kinds[from] === '--' && s.points[from].name === null && s.points[to].name === null && this.passesOthers(s.points[from], s.points[to], [...told, ...this.allBetween(s, from, to, ends)], true);
+    const placeOf = (p) => p.name ?? keyOf(p.place);
+    const corners = new Map();
+    for (const s of this.strokes) if (!s.look.isHidden) for (const p of new Set([s.points[0], s.points.at(-1)].map(placeOf))) if (p) corners.set(p, (corners.get(p) || new Set()).add(s));
+    /** Whether another line begins or ends at the corner of this one, which has no head: lines that meet, and none from one box to the other. */
+    const isMerge = (s) => !s.start && !s.end && s.points.slice(1, -1).some((p) => this.nodeAt(p) === null && [...(corners.get(placeOf(p)) || [])].some((o) => o !== s));
     this.strokes.forEach((s, n) => {
       if (s.look.isHidden) return;
-      if (s.look.isDecorated) { leaveOut(s); return; }
+      if (s.look.isDecorated || isMerge(s)) { leaveOut(s); return; }
       const ids = s.points.map((p) => this.nodeAt(p));
       const way = ways[n];
       // an axis by hand: from nowhere, from its zero, or two of them from one place
@@ -602,7 +626,7 @@ class Reading {
         if (s.points[i].isUnknown) { last = -1; isCut = true; }
         if (id === null) return;
         const on = last < 0 ? [] : s.steps.slice(last, i).flat();
-        if (last >= 0 && (id !== known[last] || (i === last + 1 && s.kinds[last] !== '--')) && !isOverOthers(s, last, i, [known[last], id])) { this.links.push({ from: known[last], to: id, through: this.allBetween(s, last, i, ends), labels: on.filter(Boolean), look: s.look.look, start: s.start && last === 0, end: s.end && i === known.length - 1, isKnown: s.look.isKnown }); isTold = true; }
+        if (last >= 0 && (id !== known[last] || (i === last + 1 && s.kinds[last] !== '--')) && !isOverOthers(s, last, i, [known[last], id])) { this.links.push({ from: known[last], to: id, through: this.allBetween(s, last, i, ends), labels: on.filter(Boolean), look: s.look.look, start: s.start && last === 0, end: s.end && i === known.length - 1, isKnown: s.look.isKnown, isStraight: i === last + 1 && s.kinds[last] === '--', at: [s.points[last], s.points[i]] }); isTold = true; }
         last = i;
       });
       // with loose ends it is only told through what it goes
@@ -613,6 +637,20 @@ class Reading {
       // an end that is loose
       if (!isTold || isCut || known[0] === null || known.at(-1) === null) leaveOut(s);
     });
+    // a line drawn once more over itself, in thick or with its head, is one; what begins at a side of a box may lie beside it
+    const isWhole = (l) => l.isStraight && l.at.every((p) => p.place) && !l.labels.length;
+    const drawn = Map.groupBy(this.links.filter(isWhole), (l) => l.at.map((p) => `${keyOf(p.place)}`).sort().join(' '));
+    const again = new Set([...drawn.values()].flatMap((all) => {
+      const headed = all.filter((l) => l.start || l.end);
+      const wayOf = (l) => `${l.start && l.end ? 'both' : l.end ? keyOf(l.at[1].place) : keyOf(l.at[0].place)}`;
+      return headed.length ? [...all.filter((l) => !headed.includes(l)), ...headed.filter((l, i) => headed.findIndex((o) => wayOf(o) === wayOf(l)) < i)] : all.slice(1);
+    }));
+    this.links = this.links.filter((l) => !again.has(l));
+    // of lines without a name between the same two the ones with a corner would sound like the straight one once more
+    const isBare = (l) => l.isStraight !== undefined && !l.start && !l.end && !l.labels.length && !l.through.length;
+    const pairOf = (l) => [l.from, l.to].sort().join(' ');
+    const more = this.links.filter((l) => isBare(l) && !l.isStraight && this.links.some((o) => o !== l && isBare(o) && pairOf(o) === pairOf(l)));
+    if (more.length) { this.links = this.links.filter((l) => !more.includes(l)); this.others += more.length; }
   }
 }
 
@@ -644,6 +682,9 @@ function readLinks(text, defined) {
   reading.join();
   return reading;
 }
+
+/** More pairs of a line and a label than these are not looked at. */
+const MOST_PAIRS = 20000;
 
 /** More drawings beside or below each other than this are not told apart. */
 const MOST_PARTS = 9;
@@ -744,7 +785,9 @@ function linksIn(labels, builder, tips = []) {
         const alike = isOne(there) ? [name] : [...reading.nodes.keys()].filter((n) => { const t = typedNameOf(n, reading.nodes); return t && find(t) === there; });
         const all = isOne(there) ? [...reading.nodes.keys()].filter((n) => { const t = typedNameOf(n, reading.nodes); return t && find(t) === there; }) : alike;
         if (all.length === there.length) labelOf.set(name, there[all.indexOf(name)]);
-        names.set(name, isOne(there) || alike.length === there.length ? there[alike.indexOf(name)]?.name() || '' : '');
+        // what a command draws again and again is typed once: of which of them a line is, nobody knows
+        const isDrawnAgain = all.length > 0 && there.length > 2 && there.length > all.length;
+        names.set(name, !isDrawnAgain && (isOne(there) || alike.length === there.length) ? there[alike.indexOf(name)]?.name() || '' : '');
       }
       return names.get(name);
     };
@@ -792,7 +835,7 @@ function linksIn(labels, builder, tips = []) {
         const words = l.from === null ? `${l.look}line through ${between.join(', ')}` : !kind ? `${called(from)} joined to ${called(to)}` : `${l.look}${kind} from ${called(from)} to ${from === to ? 'itself' : called(to)}${between.length ? ` through ${between.join(', ')}` : ''}`;
         return `${words}${on.length ? `, labelled ${on.join(' and labelled ')}` : ''}`;
       });
-      for (const id of new Set(told.flatMap((l) => [l.from, l.to, ...l.through]))) for (const x of (id !== null && find(typedNameOf(id, reading.nodes) || '')) || []) x.isNamed = true;
+      for (const id of new Set(told.flatMap((l) => [l.from, l.to, ...l.through]))) { const all = (id !== null && find(typedNameOf(id, reading.nodes) || '')) || []; const one = labelOf.get(id); for (const x of all) if (!one || x.words() === one.words()) x.isNamed = true; }
       // two lines or more from one part to another: these are one drawing; of names that stand there twice nobody knows which is meant
       const isOnlyOne = (x) => !labels.some((y) => y !== x && y.text === x.text);
       const ends = told.filter((l) => l.from !== null).map((l) => [l.from, l.to].map((id) => labelOf.get(id)));
@@ -810,7 +853,7 @@ function linksIn(labels, builder, tips = []) {
     else for (const { way, typed } of reading.arrows) {
       const list = find(typed) || [];
       const label = isOne(list) && list.find((x) => !x.role);
-      if (label) { label.role = 'link'; said.push({ words: `arrow ${way}, with ${label.words()} at its end`, part: label.part }); } else others++;
+      if (label) { label.role = 'link'; label.isAtEnd = true; said.push({ words: `arrow ${way}, with ${label.words()} at its end`, part: label.part }); } else others++;
     }
     // some of them alone would sound like all
     if (accepting.length && accepting.every(nameOf)) {

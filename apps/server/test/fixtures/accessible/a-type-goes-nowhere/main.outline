@@ -1,0 +1,9 @@
+H1: A Type Goes Nowhere
+P: A. Writer
+P: November 14, 2023
+H2: 1 Types
+P: A choice has the limit type (s → X) → X as (s → X) → X, and a chain (a → b) → (b → c) → a → c. A limit is x → 
+  Formula alt=open paren s to capital X close paren to capital X
+  Formula alt=open paren s to capital X close paren to capital X
+  Formula alt=open paren a to b close paren to open paren b to c close paren to a to c
+  Formula alt=x goes to 0

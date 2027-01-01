@@ -79,14 +79,14 @@ Sect
       TH: weight
       TH: height
     TR
-      TD: 2
+      TH: 2
       TD: 20
       TD: 3
     TR
-      TD: 5
+      TH: 5
       TD: 24
       TD: 5
     TR
-      TD: 9
+      TH: 9
       TD: 25
       TD: 8

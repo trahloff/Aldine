@@ -1,0 +1,14 @@
+H1: Lists and Ends
+P: A. Writer
+P: November 14, 2023
+H2: 1 Lists
+P: Let ⊕ denote concatenation of lists. The list of a day is Ln = An ⊕ Bn.
+  Formula alt=circled plus
+  Formula alt=capital L sub n equals capital A sub n circled plus capital B sub n
+H2: 2 Limits
+P: The point w+ is the end of a bed, and we let x → w+ there, but y → a+ is from one side as in limy→a+ g(y). All
+  Formula alt=w superscript plus
+  Formula alt=x to w superscript plus
+  Formula alt=y goes to a from above
+  Formula alt=the limit as y goes to a from above of g open paren y close paren
+  Formula alt=big wedge open paren capital V close paren

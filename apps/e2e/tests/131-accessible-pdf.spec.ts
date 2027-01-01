@@ -256,6 +256,236 @@ test.describe('accessible PDF', () => {
     await expect(page.locator('.cm-activeLine')).toContainText('\\caption{Speed over time}');
   });
 
+  test('asks about the notation, writes the answers as comments, and stays ready', async ({ page, request }) => {
+    id = await createProject(request, 'Accessible questions');
+    const text = ['\\documentclass{article}', '\\title{Mills}', '\\begin{document}', 'The sail $q^a$ turns, and $X \\sim P$.', '\\begin{tabular}{ll}', 'Mill & Sails\\\\', '\\end{tabular}', '\\end{document}', ''].join('\n');
+    const put = async (path: string, content: string) => expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path, content } })).ok()).toBeTruthy();
+    await put('paper/main.tex', text);
+    expect((await request.patch(`/api/projects/${id}`, { data: { rootFile: 'paper/main.tex' } })).ok()).toBeTruthy();
+    await page.addInitScript((f) => localStorage.setItem(f, '1'), FLAG);
+    const at = (line: number) => ({ file: 'paper/main.tex', line, page: 1, source: text.split('\n')[line - 1], twin: { nth: 1, of: 1 }, answer: null, times: 1 });
+    const power = (tex: string, more = {}) => ({ ...at(4), kind: 'script', notation: tex, tex, options: [{ answer: 'power', told: `${tex[0]} to the ${tex[2]}` }, { answer: 'label', told: `${tex[0]} superscript ${tex[2]}` }], now: `${tex[0]} to the ${tex[2]}`, ...more });
+    const sim = { ...at(4), kind: 'sign', notation: 'X ∼ P', tex: '\\sim', options: [{ answer: 'is distributed as', told: 'X is distributed as P' }, { answer: 'is similar to', told: 'X is similar to P' }], now: 'X is similar to P' };
+    const table = { ...at(5), kind: 'table', notation: '', comment: '% !header', options: [{ answer: 'first row', told: 'The first row names the columns' }, { answer: 'none', told: 'Each row is a row of values' }], now: 'Each row is a row of values' };
+    const ask = [power('q^a', { times: 12 }), sim, table, power('r^b'), power('s^c'), power('t^d'), power('u^e'), power('v^f', { answer: 'label' })];
+    const made = await answers(page, id, [
+      { report: report({ passed: true, open: { ask, more: 3 } }) },
+      { report: report({ passed: true, open: { ask: [power('q^a', { answer: 'label', now: 'q superscript a' })], more: 0 } }) },
+    ]);
+    await openProject(page, id);
+    await openDialog(page);
+    const status = page.getByTestId('accessible-status');
+    await expect(status).toHaveText('The accessible PDF is ready. 7 questions could make it read better.');
+    await expect(status).toHaveAttribute('data-state', 'ready');
+    const items = page.getByTestId('accessible-questions').locator('> ul').getByTestId('accessible-question');
+    const old = page.getByTestId('accessible-answered');
+    await expect(items).toHaveCount(5);
+    await expect(items.first()).toContainText('Used 12 times, first on page 1. paper/main.tex, line 4');
+    await expect(items.first().locator('.access__formula .katex')).toBeVisible();
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), colorScheme);
+      const axe = await new AxeBuilder({ page }).include('[data-testid="accessible-dialog"]').analyze();
+      expect(axe.violations.map((v) => `${colorScheme} ${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
+    }
+
+    // by keyboard: nothing is chosen for the author
+    const first = page.getByRole('group', { name: 'How to read q^a' });
+    await expect(first.getByRole('radio', { name: 'Leave it open' })).toBeChecked();
+    await page.getByRole('button', { name: 'Save answer for q^a' }).press('Enter');
+    await expect(items.first().getByTestId('accessible-question-problem')).toHaveText('Choose how it should be read first.');
+    await expect(first.getByRole('radio', { name: 'Leave it open' })).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(first.getByRole('radio', { name: 'q superscript a' })).toBeChecked();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(items.first().getByTestId('accessible-answer')).toHaveText('Answer added to the source: q superscript a');
+    await expect(items.nth(1).getByRole('radio', { name: 'Leave it open' })).toBeFocused();
+    await expect(status).toContainText('The accessible PDF is ready. 1 question is done in the source. Make the PDF again to use the answer. 6 questions could make it read better.');
+
+    await items.nth(1).getByRole('radio', { name: 'Something else' }).check();
+    const own = page.getByRole('textbox', { name: 'How to read \\sim, in your own words' });
+    await own.fill('follows 50 %');
+    await own.press('Enter');
+    await expect(items.nth(1).getByTestId('accessible-question-problem')).toContainText('Write plain words');
+    await expect(own).toBeFocused();
+    await own.fill('has the distribution');
+    await own.press('Enter');
+    await items.nth(2).getByRole('radio', { name: 'The first row names the columns' }).check();
+    await items.nth(2).getByTestId('accessible-answer-save').click();
+    await expect(items.getByTestId('accessible-answer')).toHaveCount(3);
+    const three = text.replace('\\begin{document}', '% !say q^a = label\n% !say \\sim = has the distribution\n\\begin{document}').replace('\\begin{tabular}', '% !header = first row\n\\begin{tabular}');
+    await expect.poll(() => read(request, id, 'paper/main.tex')).toBe(three);
+
+    // an answer is changed, and taken out
+    await page.getByRole('button', { name: 'Change the answer for \\sim' }).click();
+    await expect(own).toHaveValue('has the distribution');
+    await items.nth(1).getByRole('radio', { name: 'X is distributed as P' }).check();
+    await items.nth(1).getByTestId('accessible-answer-save').click();
+    await expect.poll(() => read(request, id, 'paper/main.tex')).toBe(three.replace('has the distribution', 'is distributed as'));
+    await page.getByRole('button', { name: 'Change the answer for Table on page 1' }).click();
+    await items.nth(2).getByRole('radio', { name: 'Leave it open' }).check();
+    await items.nth(2).getByTestId('accessible-answer-save').click();
+    await expect.poll(() => read(request, id, 'paper/main.tex')).toBe(three.replace('has the distribution', 'is distributed as').replace('% !header = first row\n', ''));
+
+    await expect(page.getByTestId('accessible-questions-rest')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show 2 more' }).click();
+    await expect(items).toHaveCount(7);
+    await expect(items.nth(5).getByRole('heading')).toBeFocused();
+    await expect(page.getByTestId('accessible-questions-rest')).toHaveText('3 more questions are not listed. The ones here matter most.');
+    // what the paper said already stands below, closed
+    await expect(old.getByTestId('accessible-question')).toBeHidden();
+    await old.getByText('Answered (1)').press('Enter');
+    await expect(old.getByTestId('accessible-answer')).toHaveText('Answered in the source: v superscript f');
+    await old.getByTestId('accessible-answer-change').click();
+    await expect(old.getByRole('radio', { name: 'v superscript f' })).toBeChecked();
+    await page.setViewportSize({ width: 390, height: 800 });
+    expect(await page.getByTestId('accessible-dialog').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+    await page.getByTestId('accessible-again').click();
+    await expect(status).toHaveText('The accessible PDF is ready. There is nothing left for you to do.');
+    expect(made()).toBe(2);
+    await expect(items).toHaveCount(0);
+    await old.getByText('Answered (1)').click();
+    await expect(old.getByTestId('accessible-answer')).toHaveText('Answered in the source: q superscript a');
+
+    // one step of undo for one answer
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.keyboard.press('Escape');
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(() => read(request, id, 'paper/main.tex')).toBe(three.replace('has the distribution', 'is distributed as'));
+  });
+
+  test('changes an answer where it stands, in another file and as it is typed there', async ({ page, request }) => {
+    id = await createProject(request, 'Accessible answers elsewhere');
+    const put = async (path: string, content: string) => expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path, content } })).ok()).toBeTruthy();
+    const main = '\\documentclass{article}\n\\newcommand{\\vv}{\\mathbf{v}}\n\\begin{document}\n\\input{mills}\n\\end{document}\n';
+    // two lines lower than in the report
+    const mills = 'New words.\n\n% !say \\vv^k = label\nThe sail $\\vv^k$ turns.\n';
+    await put('main.tex', main);
+    await put('mills.tex', mills);
+    await page.addInitScript((f) => localStorage.setItem(f, '1'), FLAG);
+    const answered = (tex: string, typed: string) => ({ kind: 'script', notation: tex, tex, options: [{ answer: 'power', told: 'v to the k' }, { answer: 'label', told: 'v superscript k' }], now: 'v superscript k', times: 2, file: 'mills.tex', line: 2, page: 1, source: null, twin: null, answer: 'label', said: { file: 'mills.tex', line: 1, tex: typed } });
+    await answers(page, id, [{ report: report({ passed: true, open: { ask: [answered('\\mathbf{v}^k', '\\vv^k'), answered('\\mathbf{w}^k', '\\ww^k')], more: 0 } }) }]);
+    await openProject(page, id);
+    await openDialog(page);
+    const old = page.getByTestId('accessible-answered');
+    const item = old.getByTestId('accessible-question').first();
+    await old.getByText('Answered (2)').click();
+    const choose = async (name: string) => {
+      await item.getByTestId('accessible-answer-change').click();
+      await item.getByRole('radio', { name }).check();
+      await item.getByTestId('accessible-answer-save').click();
+      await expect(item).not.toHaveAttribute('data-state', 'open');
+    };
+    await choose('v to the k');
+    await expect.poll(() => read(request, id, 'mills.tex')).toBe(mills.replace('label', 'power'));
+    await choose('Leave it open');
+    await expect.poll(() => read(request, id, 'mills.tex')).toBe(mills.replace('% !say \\vv^k = label\n', ''));
+    // given again it stands in the main file, and is found there
+    await choose('v superscript k');
+    await expect.poll(() => read(request, id, 'main.tex')).toBe(main.replace('\\begin{document}', '% !say \\mathbf{v}^k = label\n\\begin{document}'));
+    await choose('v to the k');
+    await expect.poll(() => read(request, id, 'main.tex')).toBe(main.replace('\\begin{document}', '% !say \\mathbf{v}^k = power\n\\begin{document}'));
+
+    // one whose line is gone changes nothing
+    const gone = old.getByTestId('accessible-question').nth(1);
+    await gone.getByTestId('accessible-answer-change').click();
+    await gone.getByRole('radio', { name: 'v to the k' }).check();
+    await gone.getByTestId('accessible-answer-save').click();
+    await expect(gone.getByTestId('accessible-question-problem')).toHaveText('Nothing was changed: the line % !say \\ww^k = is no longer in mills.tex. Make the PDF again to renew the list.');
+    expect(await read(request, id, 'mills.tex')).not.toContain('ww');
+    expect(await read(request, id, 'main.tex')).not.toContain('ww');
+  });
+
+  test('two people answer the same question, and Undo of one leaves the other’s whole', async ({ browser, request }) => {
+    id = await createProject(request, 'Accessible together');
+    const put = async (path: string, content: string, encoding?: string) => expect((await request.put(`/api/projects/${id}/file`, { data: { branch: 'main', path, content, ...(encoding ? { encoding } : {}) } })).ok()).toBeTruthy();
+    const source = ['\\documentclass{article}', '\\usepackage{graphicx}', '\\begin{document}', 'Here $X \\sim P$.', '\\includegraphics[width=2cm]{speed}', '% !header = none', '\\begin{tabular}{ll}', 'Mill & Sails\\\\', '\\end{tabular}', '\\end{document}', ''];
+    const paperOf = (answer: string, { alt = '', head = 'none' } = {}) => source.map((l) => (l.startsWith('\\begin{document}') && answer ? `% !say \\sim = ${answer}\r\n${l}` : l.replace('[width', `[${alt && `alt={${alt}}, `}width`).replace('header = none', `header = ${head}`))).join('\r\n');
+    await put('speed.png', PIXEL, 'base64');
+    await put('main.tex', paperOf(''));
+    const at = (line: number) => ({ file: 'main.tex', line, page: 1, source: source[line - 1], twin: { nth: 1, of: 1 }, times: 1 });
+    const sim = { ...at(4), kind: 'sign', notation: 'X ∼ P', tex: '\\sim', options: [{ answer: 'is similar to', told: 'X is similar to P' }, { answer: 'scales as', told: 'X scales as P' }], now: 'X is similar to P', answer: null };
+    const table = { ...at(7), kind: 'table', notation: '', tex: '', options: [{ answer: 'first row', told: 'The first row names the columns' }, { answer: 'none', told: 'No row names the columns' }], now: 'none', answer: 'none', said: { file: 'main.tex', line: 6, tex: '' } };
+    const contexts = [await browser.newContext(), await browser.newContext()];
+    try {
+      const people = [await contexts[0].newPage(), await contexts[1].newPage()];
+      const [ann, ben] = people;
+      for (const page of people) {
+        await page.addInitScript((f) => localStorage.setItem(f, '1'), FLAG);
+        await answers(page, id, [{ report: report({ figures: [speed], open: { ask: [sim, table], more: 0 } }) }]);
+        await openProject(page, id);
+      }
+      // without the other one's caret and name
+      const linesOn = (page: Page) => page.locator('.cm-content').evaluate((el) => [...el.querySelectorAll('.cm-line')].map((line) => {
+        const copy = line.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll('.cm-ySelectionCaret').forEach((x) => x.remove());
+        return copy.textContent!.replace(/\u2060/g, '');
+      }));
+      const says = async (text: string) => {
+        await expect.poll(() => read(request, id, 'main.tex')).toBe(text);
+        for (const page of people) await expect.poll(() => linesOn(page)).toEqual(text.split('\r\n'));
+      };
+      const key = async (page: Page, keys: string) => { await page.locator('.cm-content').click(); await page.keyboard.press(keys); };
+      const [undo, redo] = ['ControlOrMeta+z', 'ControlOrMeta+y'];
+      const choose = async (page: Page, name: string) => {
+        await openDialog(page);
+        const item = page.getByTestId('accessible-question').first();
+        await item.getByRole('radio', { name }).check();
+        await item.getByTestId('accessible-answer-save').click();
+        await expect(item).toHaveAttribute('data-state', 'answered');
+        await page.getByTestId('accessible-close').click();
+      };
+      await choose(ann, 'X is similar to P');
+      await says(paperOf('is similar to'));
+      await choose(ben, 'X scales as P');
+      await says(paperOf('scales as'));
+      // nothing of Ann's answer is left to take back
+      await key(ann, undo);
+      await says(paperOf('scales as'));
+      await key(ben, undo);
+      await says(paperOf('is similar to'));
+      await key(ben, redo);
+      await says(paperOf('scales as'));
+
+      // the description of a picture
+      const figure = (page: Page) => page.getByTestId('accessible-figure').first();
+      await openDialog(ann);
+      await ann.getByTestId('accessible-words').fill('A mill');
+      await ann.getByTestId('accessible-add').click();
+      await expect(figure(ann)).toContainText('Description added to the source');
+      await says(paperOf('scales as', { alt: 'A mill' }));
+      // the other one is told of it, and writes nothing over it
+      await openDialog(ben);
+      await ben.getByTestId('accessible-words').fill('A milestone');
+      await ben.getByTestId('accessible-add').click();
+      await expect(figure(ben)).toContainText('It has a description already.');
+      await figure(ann).getByTestId('accessible-change').click();
+      await ann.getByTestId('accessible-words').fill('A milestone');
+      await ann.getByTestId('accessible-add').click();
+      await says(paperOf('scales as', { alt: 'A milestone' }));
+
+      // an answer about a table from before
+      const old = ann.getByTestId('accessible-answered');
+      await old.getByText('Answered (1)').click();
+      await expect(old.getByTestId('accessible-answer')).toHaveText('Answered in the source: No row names the columns');
+      await old.getByTestId('accessible-answer-change').click();
+      await old.getByRole('radio', { name: 'The first row names the columns' }).check();
+      await old.getByTestId('accessible-answer-save').click();
+      await says(paperOf('scales as', { alt: 'A milestone', head: 'first row' }));
+      for (const page of people) await page.getByTestId('accessible-close').click();
+      await key(ann, undo);
+      await says(paperOf('scales as', { alt: 'A milestone' }));
+      await key(ann, undo);
+      await says(paperOf('scales as', { alt: 'A mill' }));
+      await key(ben, undo);
+      await says(paperOf('is similar to', { alt: 'A mill' }));
+    } finally {
+      for (const context of contexts) await context.close();
+    }
+  });
+
   test('goes to a figure’s line and back, with the words kept', async ({ page, request }) => {
     id = await paper(request, 'Accessible jump');
     await page.addInitScript((f) => localStorage.setItem(f, '1'), FLAG);
