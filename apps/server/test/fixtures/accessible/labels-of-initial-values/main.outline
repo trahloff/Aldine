@@ -12,7 +12,7 @@ P: Let (p1, p2) and (q1, q2) be coordinates of two wells. Then F(p2 + 2iq1) is a
   Formula alt=open paren q superscript 1 comma q superscript 2 close paren
   Formula alt=capital F open paren p superscript 2 plus 2 i q superscript 1 close paren
   Formula alt=capital F open paren p superscript 2 close paren
-  Formula alt=capital F sub capital U superscript minus capital U superscript plus end sub open paren p superscript 2 close paren equals 1
+  Formula alt=capital F sub capital U superscript minus end superscript capital U superscript plus end sub open paren p superscript 2 close paren equals 1
   Formula alt=the sum over i of tau superscript delta sub k end superscript open paren x sub i minus x sub k close paren equals 1
   Formula alt=tau superscript delta sub k end superscript open paren x close paren
   Formula alt=delta sub k

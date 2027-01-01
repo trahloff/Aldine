@@ -367,6 +367,61 @@ for (const [address, safe] of [
     eq(paper('products.tex', 'The prices $p$ and the rates $r_j$ give $pr_j$, and no projection is meant.').namesGiven().has('pr'), false, 'a product');
     // one \text{ij} makes no name of two places; b and w of a width are one, and so is the kl of a KL divergence
     eq([['ij', 'Each path $a_{ij}$ leads from bed $b_i$ to bed $b_j$, and its length is $c_{ij}$. In winter all paths $a_{\\text{ij}}$ with $i<j$ are closed, where $i,j=1,\\dots,9$.'], ['kl', 'The blocks $B_{kl}$ and $B_{\\text{kl}}$.'], ['bw', 'The width $L_{bw}$ and $L_{\\mathrm{bw}}$, with $b$ and $w$.'], ['kl', 'The loss is $L + \\lambda_{kl} D$, with $\\lambda_{\\text{kl}}$ before the KL divergence.']].map(([run, text], i) => paper(`places${i}.tex`, text).namesGiven().has(run)), [false, false, true, true], 'places set upright once');
+    // a name beside its like at one letter, one that begins through a word of the text, and one that can be spoken; but three indices of a face
+    eq([['CMR', 'The SMR is a wall, an SMR. Take $x_{CMR}$ beside $x_{SMR}$, and $C$, $M$, $R$.'], ['ctr', 'The central brick $x_{ctr}$ and the regular $x_{reg}$, with $c$, $t$, $r$.'], ['spring', 'The stiffness $k_{spring}$ beside $k_{obs}$, observed, with $s$, $p$.'], ['cadd', 'The price of an addition, $c_{cadd}$, and of a multiplication, $c_{cmul}$.'], ['hkl', 'The energy $E_{(hkl)}$ of a face beside $E_{obs}$, observed.'], ['mgz', 'The observed $x_{obs}$, and $mgz$, $U_{mgz}$.']].map(([run, text], i) => paper(`siblings${i}.tex`, text).namesGiven().has(run)), [true, true, true, true, false, false], 'names beside their siblings');
+    const board = paper('board.tex', '\\DeclareMathOperator{\\GK}{\\mathbb{GK}} The wall $\\GK(x)$, and $\\mathbb{RP}^n$.');
+    eq([board.isBoardName('GK'), board.isBoardName('RP')], [true, false], 'an operator of the blackboard');
+    // all evidence together: what the words beside the letters say, against what makes them a product
+    for (const [run, isName, text] of [
+      ['Pu', true, 'The Puddle number $Pu = 4w/q$ of a path grows when it pours.'],
+      ['un', true, 'Here $\\kappa_{un}$ belongs to the unlit corner and $\\kappa_{li}$ to the lit corner.'],
+      ['rb', true, 'Each rain barrel keeps its level $w_{rb}$ until Friday.'],
+      ['dr', true, 'The drying time is $s_{dr}=3a$, and we add up $\\int_0^4 r\\,dr$.'],
+      ['eq', true, 'The beds have the equal load factor $S_{eq}$, with $e$ and $q$.'],
+      ['cadd', true, 'We add and mul the bricks. The costs are $c_{add}$, $c_{mul}$ and $c_{cadd}$, with $c$, $a$, $d$.'],
+      ['CO', false, 'The cold ox walks by the gate $CO_{2}$, and the coal by $C$.'],
+      ['th', true, 'The thatched roof keeps the warmth $Q_{th}$ all night. Here $t$ is a day and $h$ an hour, $\\sum_h x_h$, $\\sum_t x_t$.'],
+      ['st', true, 'A white line follows $K_{st}$, the stacked crates of the yard. Here $s$ is a step, $x_s$, $y_t$.'],
+      ['pl', true, 'Each porch lantern map is $m_k^{(pl)}$, where $p$ and $l$ are two lamps, $x_p$, $x_l$.'],
+      ['krb', false, 'The orchard gives $c_{orc}$ baskets. Let $c_{krb}$ be the baskets that hold $b$ berries at the spot $(k,r)$, where $k$ is the garden and $r$ is the row. We add up $\\sum_{kr} c_{krb}$. A kerbstone lies beside the path.'],
+      ['BL', false, 'We compute $BL + CK$ with a long list for the brown loam, where $B$, $L$, $C$, $K$ are four tables.'],
+      ['in', true, 'The in- and outflow of loaves is $W_{in}$ and $w_{de}$.'],
+      ['in', false, 'The input is $x_{(i-1)n+1}, \\dots, x_{in}$.'],
+      ['li', false, 'Here $\\kappa_{un}$ belongs to the unlit corner and $\\kappa_{li}$ to the lit corner.'],
+      ['ma', false, 'A pot of mass $m$ rolls with speed-up $a$. The push on this mass is $ma$.'],
+      ['gL', false, 'The green ladder gives $p + gL$, where $g$ and $L$ were measured.'],
+      ['WR', false, 'A wet rope is not the same as a rope that gets wet: $WR - RW \\neq 0$.'],
+      ['dr', false, 'Over the drying range we add up $\\int_0^4 r\\,dr$.'],
+      // words, units and functions typed as letters
+      ['al', true, 'So says A. Baker $et$ $al.$, 1999.'],
+      ['al', false, 'The rod has the weight $al$, with $a$ and $l$; so says A. Baker $et$ $al.$, 1999.'],
+      ['cr', true, 'We look at the critical slope $\\Bold{\\psi}_0^{cr}(t)$, with $c$ and $r$ alone in $c = 2r$.'],
+      ['cr', false, 'The critical slope is $2^{cr} + (x)^{cr}$, with $c$ and $r$ alone in $c = 2r$.'],
+      ['nm', false, 'The nested matrix $M_{nm}$ is small. The slit is 300 $\\mathrm{nm}$ wide, or $20nm$.'],
+      ['ij', false, 'The inner joints have the width $w_{ij}$, and $3ij$.'],
+      ['mn', false, 'The mean is $M_{\\mathrm{mn}}$, and $K_{mn}$.'],
+      ['ab', true, 'We write $x_{ab}$ for the apple basket (ab) of the day, with $ab$.'],
+      ['fm', true, 'The stone weighs 3 GeV/$fm^{3}$.'],
+      ['fm', false, 'The push is $fm^{3}$, with $f$ and $m$.'],
+      ['th', false, 'The thermal part is $x_{th}$ beside $x_{ht}$, with $t$ and $h$.'],
+      ['id', true, 'Of the identity we take $N^{id}(B)$, with $i$ and $d$.'],
+      ['id', false, 'The identity holds: $e^{id} + 3id$, with $i$ and $d$.'],
+      ['RH', true, 'This is the relative heat: \\begin{equation} RH = 3w, \\end{equation} where $R$ and $H$ are two rooms.'],
+      ['CL', true, 'We leave out $m < 4$ at $95\\%CL$, with $C$ and $L$.'],
+      ['CL', false, 'The rope costs $CL$, with $C$ and $L$.'],
+    ]) eq(paper('evidence.tex', text).namesGiven().has(run), isName, `${run}: ${text}`);
+    // what stays open is a question for the author: near the line, with words close by, and never what the text settles
+    for (const [run, isOpen, text] of [
+      ['LT', true, 'The Loaf-Tray group $LT_K(A)$ is large, where $L$ and $T$ are two rows, $L T L$, and $AT$, $LB$.'],
+      ['WQ', false, 'The weight is $WQ_J(B)$, where $W$ and $Q$ are two rows.'],
+      ['rb', false, 'Each rain barrel keeps its level $w_{rb}$ until Friday. The level $w_{\\mathrm{rb}}$ is high.'],
+      ['ij', false, 'The inner joint is $x_{ij}$.'],
+    ]) eq(paper('open.tex', text).namesInDoubt().has(run), isOpen, `open, ${run}: ${text}`);
+    // an old lone CR ends a line for TeX too
+    { const own = paper('ends.tex', 'one\rtwo\r\nthree'); eq(own.lines(1).slice(1).map((l) => l.trim()).filter(Boolean).slice(-3).join('|').includes('two'), true, 'lines end at a lone CR'); }
+    // the same in a paper where each of their letters stands alone too
+    const apart = ' Here $a$, $b$, $r$, $u$, $n$, $W$, $T$, $h$, $o$ and $w$ are letters.';
+    for (const [run, text] of [['rb', 'Each rain barrel keeps its level $w_{rb}$ until Friday.'], ['un', 'Here $\\kappa_{un}$ belongs to the unlit corner.'], ['WT', 'For a wooden trellis group we write $WT(k)$.'], ['ho', 'In the half-open greenhouse the warmth is $z_{ho}^{3}$.']]) eq(paper('apart.tex', text + apart).namesGiven().has(run), true, `${run} among its letters`);
     // names by their use: tr_l is t times r_l, and pr_j the projection
     const used = paper('used.tex', 'The trace $tr(A)$, $\\exp(tr_l)$, the time $t$, $r_l$. The projection $pr_j$. The standard deviation, $3 \\pm std$. For the unit $i$ and the day $d$, $q_{id}$, $x_i$, $y_d$, and the identity $id(x)$.');
     eq([used.isFactorWith('tr', 'l'), used.countsBoth('id'), used.isWord('pr'), used.isWord('std')], [true, true, true, true], 'names by their use');

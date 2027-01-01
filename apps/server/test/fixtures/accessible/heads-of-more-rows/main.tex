@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{booktabs,multirow,amsmath,tikz,array}
+\newcolumntype{H}{>{\setbox0=\hbox\bgroup}c<{\egroup}@{}}
+\newcommand{\pic}{\tikz\draw (0,0) circle (0.3);}
+\begin{document}
+Mills.
+\begin{table}[h]\caption{Q2a third row}\begin{tabular}{lccc}\hline & \multicolumn{3}{c}{Seen}\\ & May & June & July\\ \hline $\rho(\%)$ & 2 & 4 & 0.3\\ \hline\hline \textbf{Base} & .61 & .62 & .55\\ Wide & .71 & .72 & .65\\ \hline\end{tabular}\end{table}
+\begin{table}[h]\caption{Q2b numbers}\begin{tabular}{ccc}\hline\hline Rope & Mass & Load\\ \hline (1) & (2) & (3) \\ \hline\hline A1 & 3.1 & 4.2\\ A2 & 3.3 & 4.9\\ \hline\end{tabular}\end{table}
+\begin{table}[h]\caption{Q2d units ruled}\begin{tabular}{ccc}\hline Mill & Flow & Power\\ \hline & kg.s$^{-1}$ & kW\\ \hline Old & 3.1 & 4.2\\ New & 3.3 & 4.9\\ \hline\end{tabular}\end{table}
+\begin{table}[h]\caption{Q2e guess}\begin{tabular}{ccc}\hline & Test & Seen \\ \hline Test Guess & Up & Down \\ \hline Up & 3 & 5 \\ Down & 4 & 6\\ \hline\end{tabular}\end{table}
+\end{document}

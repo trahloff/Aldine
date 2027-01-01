@@ -41,4 +41,4 @@ H2: 3 Columns
 P: The transpose of (1, 2) is a column. For t = min{s1, s2} we have (︁ s1,t − s′ 1,t, . . . , sn,t − s′ n,t )︁t =
   Formula alt=open paren 1 comma 2 close paren
   Formula alt=t equals min open brace s sub 1 comma s sub 2 close brace
-  Formula alt=open paren s sub 1 comma t end sub minus s sub 1 comma t end sub prime comma dot dot dot comma s sub n comma t end sub minus s sub n comma t end sub prime close paren transpose equals open paren the sum from j equals 1 to infinity of the fraction s sub 1 comma t plus j end sub over q superscript j end fraction comma dot dot dot comma 0 close paren transpose.
+  Formula alt=open paren s sub 1 comma t end sub minus s sub 1 comma t end sub prime comma dot dot dot comma s sub n comma t end sub minus s sub n comma t end sub prime close paren transpose equals open paren the sum from j equals 1 to infinity of the fraction s sub 1 comma t plus j end sub over q to the j end fraction comma dot dot dot comma 0 close paren transpose.

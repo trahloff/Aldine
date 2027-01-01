@@ -119,6 +119,9 @@ const ABROAD = ['le', 'la', 'de', 'et', 'el', 'es', 'que', 'il', 'di', 'les', 'd
 /** Whether a text, by its words (word -> how often), is in another language than English. */
 const isAbroad = (words) => ABROAD.reduce((n, w) => n + (words.get(w) || 0), 0) >= (words.get('the') || 0);
 
+/** Whether it has any of these at all. */
+const hasWordsAbroad = (words) => ABROAD.some((w) => words.has(w));
+
 /** The words of a text (word -> how often, without accents) and, where it is not in English, the English ones of what names are known by. */
 function wordsWithGlosses(words) {
   if (!isAbroad(words)) return words;
@@ -133,4 +136,4 @@ function glossOf(text) {
   return WORDS.filter(([, is]) => is.test(said)).map(([english]) => `${english}. `).join('');
 }
 
-module.exports = { glossOf, isAbroad, wordsWithGlosses };
+module.exports = { glossOf, hasWordsAbroad, isAbroad, wordsWithGlosses };

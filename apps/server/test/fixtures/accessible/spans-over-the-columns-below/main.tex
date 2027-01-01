@@ -1,0 +1,41 @@
+\documentclass{article}
+\usepackage{amsmath,booktabs,multirow}
+\begin{document}
+\begin{table}[h]\centering\caption{Errors of two gardens.}
+\begin{tabular}{lcclcc}
+\toprule
+ & Bias & Var & & Bias & Var \\
+\midrule
+ & \multicolumn{5}{c}{$q=6$} \\
+ & \multicolumn{2}{c}{(K1)} & & \multicolumn{2}{c}{(K2)} \\
+\cline{2-3}\cline{5-6}
+$a_1$ & -0.348 & 0.264 & & 0.017 & 0.239 \\
+$a_2$ & -0.026 & 0.183 & & 0.031 & 0.175 \\
+\bottomrule
+\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Errors, later.}
+\begin{tabular}{lcclcc}
+\toprule
+ & Bias & Var & & Bias & Var \\
+\midrule
+ & \multicolumn{2}{c}{(K1)} & & \multicolumn{2}{c}{(K2)} \\
+$a_1$ & -0.348 & 0.264 & & 0.017 & 0.239 \\
+$a_2$ & -0.026 & 0.183 & & 0.031 & 0.175 \\
+\midrule
+ & \multicolumn{2}{c}{(K3)} & & \multicolumn{2}{c}{(K4)} \\
+$a_1$ & -0.348 & 0.264 & & 0.017 & 0.239 \\
+$a_2$ & -0.026 & 0.183 & & 0.031 & 0.175 \\
+\bottomrule
+\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{What was not measured.}
+\begin{tabular}{lcccc}
+\toprule
+Mill & May & June & July & August \\
+\midrule
+Old & 1.2 & 2.3 & 3.1 & 4.4 \\
+ & \multicolumn{2}{c}{not measured} & \multicolumn{2}{c}{closed} \\
+New & 1.5 & 2.9 & 3.3 & 4.1 \\
+ & \multicolumn{2}{c}{not measured} & \multicolumn{2}{c}{closed} \\
+\bottomrule
+\end{tabular}\end{table}
+\end{document}

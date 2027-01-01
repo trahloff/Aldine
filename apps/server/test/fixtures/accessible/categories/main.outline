@@ -8,7 +8,7 @@ P: Every C ∈ VCat and ∞CatCat → ∞Cat is a V−Cat. The large one is ∞C
   Formula alt=infinity script Cat
   Formula alt=fraktur Cat
   Formula alt=script capital C superscript op
-  Formula alt=blackboard capital D superscript 1 o p end superscript
+  Formula alt=blackboard capital D superscript 1 op end superscript
   Formula alt=vertical bar dash vertical bar colon script capital P open paren capital delta close paren to infinity Cat
 H2: 2 Maps
 P: There are maps π0(X) → π0(Y), X → X′, τ≤nX → τ≤n−1X, C/X → C, limn≥0 Yn → Ym and g : ϕ(B) → ϕ(A). But F(Xn) → 

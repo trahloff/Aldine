@@ -1,0 +1,33 @@
+\documentclass{emulateapj}
+\begin{document}
+\title{Fruit weights}
+\author{Ada Example}
+\affil{School of Mills}
+\begin{abstract}We weigh fruit.\end{abstract}
+\section{Fruit}
+Counted.
+\begin{deluxetable}{lccc}
+\tabletypesize{\footnotesize}
+\tablecaption{Fruit weights per orchard}
+\tablehead{
+\colhead{} & \colhead{$\log W$} & \colhead{Pears} & \colhead{Plums}}
+\startdata
+All orchards ($N=9$) & 4.1 & 12.5 & 3.3 \\
+\hline
+Large ($N=4$) & 4.4 & 13.5 & 3.9 \\
+Small ($N=5$) & 3.8 & 11.5 & 2.7 \\
+\enddata
+\tablecomments{Weighed in May.}
+\end{deluxetable}
+\begin{deluxetable*}{lcc}
+\tablewidth{0pt}
+\tablecaption{Fruit weights per hill\label{t:h}}
+\tablehead{\colhead{Hill} & \colhead{Pears} & \colhead{Plums} \\ \colhead{} & \colhead{(kg)} & \colhead{(kg)}}
+\startdata
+North & 4.1 & 12.5 \\
+South\tablenotemark{a} & 4.4 & 13.5 \\
+\enddata
+\tablenotetext{a}{In winter.}
+\end{deluxetable*}
+Words.
+\end{document}

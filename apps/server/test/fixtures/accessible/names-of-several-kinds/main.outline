@@ -1,0 +1,111 @@
+P: Mills.
+Sect
+  Caption: Table 1: Two
+  Table
+    TR
+      TH [2x1]: Setting
+      TH: SetA
+      TH: SetB
+    TR
+      TH [1x3]: Q
+        Formula alt=capital Q
+      TH: 1.5
+      TD: 20.1 / 0.81
+      TD: 21.3 / 0.84
+    TR
+      TH: 1.4
+      TD: 22.0 / 0.79
+      TD: 23.1 / 0.80
+    TR
+      TH: 1.3
+      TD: 24.4 / 0.70
+      TD: 25.2 / 0.74
+    TR
+      TH [1x2]: R
+        Formula alt=capital R
+      TH: 1.5
+      TD: 18.1 / 0.91
+      TD: 19.3 / 0.94
+    TR
+      TH: 1.4
+      TD: 19.0 / 0.89
+      TD: 20.1 / 0.90
+Sect
+  Caption: Table 2: Six
+  Table
+    TR
+      TH: 
+      TH: Tree
+      TH: Bed
+      TH: Weight
+    TR
+      TD: 
+      TH [1x3]: Ash
+      TD: a1
+      TD: 1.2
+    TR
+      TD: 
+      TD: a2
+      TD: 1.3
+    TR
+      TD: 
+      TD: a3
+      TD: 1.4
+    TR
+      TD: 
+      TH [1x3]: Oak
+      TD: b1
+      TD: 2.2
+    TR
+      TD: 
+      TD: b2
+      TD: 2.3
+    TR
+      TD: 
+      TD: b3
+      TD: 2.4
+Sect
+  Caption: Table 3: Seven
+  Table
+    TR
+      TH: Tree
+      TH: Data
+      TH: Way
+      TH: Picked
+      TH: Weight
+    TR
+      TH: Ash
+      TH: 30% data
+      TH: Joint
+      TH: By hand
+      TD: 3.1
+    TR
+      TH: Ash
+      TH: 30% data
+      TH: Joint
+      TH: By robot
+      TD: 2.9
+    TR
+      TH: Ash
+      TH: 60% data
+      TH: Alone
+      TH: By hand
+      TD: 3.4
+    TR
+      TH: Ash
+      TH: 60% data
+      TH: Alone
+      TH: By robot
+      TD: 3.0
+    TR
+      TH: Oak
+      TH: 30% data
+      TH: Joint
+      TH: By hand
+      TD: 4.1
+    TR
+      TH: Oak
+      TH: 30% data
+      TH: Joint
+      TH: By robot
+      TD: 4.9

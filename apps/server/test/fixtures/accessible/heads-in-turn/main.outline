@@ -1,0 +1,35 @@
+P: Mills.
+Sect
+  Table
+    TR
+      TH: Before
+      TH: After
+    TR
+      TD: a
+        Figure alt=Figure 1, part 1 of 3: drawing with the label a; the lines are not told; no description by the author yet
+      TD: b
+        Span alt=drawing with
+    TR
+      TH: Dry wheel
+      TH: Wet wheel
+    TR
+      TD: 
+        Figure alt=Figure 1, part 2 of 3: no description by the author yet
+      TD: 
+        Figure alt=Figure 1, part 3 of 3: no description by the author yet
+  Caption: Figure 1: N1
+Sect
+  Table
+    TR
+      TH: Question
+      TH: Answer
+    TR
+      TD: How many sacks are in the mill when it rains?
+      TD: There are ten sacks in it.
+    TR
+      TH: First try
+      TH: Second try
+    TR
+      TD: The mill has nine sacks, as one is out.
+      TD: The mill has ten of them.
+  Caption: Figure 2: N2

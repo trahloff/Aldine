@@ -1,0 +1,48 @@
+P: Mills.
+Sect
+  Caption: Table 1: Ways.
+  Table
+    TR
+      TD: a = 3.1 [1]
+        Formula alt=a equals 3.1
+        Link: 1
+      TD: q = 7.2 km [2]
+        Formula alt=q equals 7.2
+        Link: 2
+    TR
+      TD: a = 3.4 [2]
+        Formula alt=a equals 3.4
+        Link: 2
+      TD: q = 7.9 km [1]
+        Formula alt=q equals 7.9
+        Link: 1
+Sect
+  Caption: Table 2: Days.
+  Table
+    TR
+      TH: day
+        Formula alt=day
+      TH: early
+        Formula alt=early
+      TH: late
+        Formula alt=late
+    TR
+      TH: Monday
+        Formula alt=Monday
+      TD: 3.1
+      TD: 4.2
+    TR
+      TH: Tuesday
+        Formula alt=Tuesday
+      TD: 3.3
+      TD: 
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: Ann Miller, Ropes, 1990.
+  LI
+    Lbl: [2]
+    LBody
+      P: Bert Carter, Mills, 1991.

@@ -1,0 +1,26 @@
+\documentclass{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,amssymb,mlmodern,tikz}
+\title{Drawn once more}\author{Otto Oar}\date{}
+\begin{document}\maketitle
+The gate $V$ is open, and the valley $\mathcal{V}(x)$ is not; $\mathcal{B}\mathcal{M}$ are two other places, and $\boldsymbol{\mathcal{K}}$ is a hill with the height $\sqrt{\alpha}$.
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[dot/.style={circle,draw}]
+\node[dot] (a) at (0,2) {$3$};\node[dot] (b) at (-1,1) {$2$};\node[dot] (c) at (1,1) {$5$};\node[dot] (d) at (0,0) {$1$};
+\draw[->] (a) -- (b);\draw[->] (a) -- (c);\draw[->] (b) -- (d);\draw[->] (c) -- (d);
+\draw[->,very thick] (a) -- (b);\draw[->,very thick] (b) -- (d);
+\end{tikzpicture}
+\caption{A way drawn once more in thick.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\coordinate (p) at (0,0);\coordinate (q) at (3,0);\coordinate (r) at (1.5,1.6);
+\draw (p) -- (q) -- (r) -- cycle;\draw[very thick] (p) -- (q);
+\node[below] at (p) {$p$};\node[below] at (q) {$q$};\node[above] at (r) {$r$};
+\node[draw] (s) at (5,1) {Salt};\node[draw] (t) at (8,1) {Trough};
+\draw[->] (s) to[bend left] node[above] {in} (t);\draw[->] (s) to[bend right] node[below] {out} (t);
+\node[draw] (u) at (5,-0.3) {Upper};\node[draw] (w) at (8,-0.3) {Wall};\draw (u) -- (w);\draw[->] (u) -- (w);
+\end{tikzpicture}
+\caption{One side in thick, two bent arrows, and a head drawn on a line.}
+\end{figure}
+\end{document}

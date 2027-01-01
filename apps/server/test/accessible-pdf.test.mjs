@@ -123,6 +123,31 @@ eq(avoidIn(src({ 'main.tex': '\\usepackage{tikz}\\usetikzlibrary{overlay-beamer-
 
 eq([readReport({}).webError, readReport({ web: { error: null } }).webError, readReport({ web: { error: 'limit' } }).webError, readReport({ web: { error: 'odd' } }).webError], [null, null, 'limit', 'failed'], 'why there is no web page');
 
+// ---- questions about the notation: what goes into the source comes as it was sent or not at all
+const power = { kind: 'script', notation: 'q^a', tex: 'q^a', options: [{ answer: 'power', told: 'q to the a' }, { answer: 'label', told: 'q superscript a' }], now: 'q superscript a', times: 7, file: 'a.tex', line: 2, page: 3 };
+const arrived = { ...power, answer: null, said: null };
+const askedOf = (ask, files) => readReport({ open: { ask } }, files).open.ask;
+eq([{}, { open: 'x' }, { open: [power] }, { open: { ask: 'x', more: -1 } }, { open: { more: 4 } }].map((r) => readReport(r).open), [0, 0, 0, 0, 4].map((more) => ({ ask: [], more })), 'a compiler that asks nothing');
+eq(askedOf([power], src({ 'a.tex': 'x\n$q^a$\n\n$q^a$' })), [{ ...arrived, source: '$q^a$', twin: { nth: 1, of: 2 } }], 'a question arrives as it was sent, with its line');
+eq(askedOf([{ ...power, file: '../x.tex', times: 'many', page: 'x', answer: 'label', now: null, comment: '% !say q^a = label' }]), [{ ...power, file: null, line: null, page: null, times: 1, answer: 'label', said: null, now: '', source: null, twin: null }], 'other values are dropped');
+const typed = { file: 'parts/b.tex', line: 8, tex: '\\qq^a' };
+const saidOf = (said, answer = 'label') => askedOf([{ ...power, answer, said }])[0].said;
+eq([saidOf({ ...typed, more: 1 }), saidOf({ ...typed, file: './parts/../b.tex' })], [typed, { ...typed, file: 'b.tex' }], 'an answer comes with the place of its comment');
+eq([undefined, 'x', { ...typed, file: '../b.tex' }, { ...typed, file: '/b.tex' }, { ...typed, line: 0 }, { ...typed, line: '8' }, { ...typed, tex: 'q'.repeat(81) }, { ...typed, tex: 'q\n^a' }, { ...typed, tex: '' }].map((x) => saidOf(x)), Array(9).fill(null), 'a place that cannot be edited is none');
+eq(saidOf(typed, null), null, 'nor has an open question one');
+const table = { kind: 'table', notation: '', now: 'none', options: [{ answer: 'none', told: 'no head' }], file: 'a.tex', line: 2, answer: 'none' };
+eq(askedOf([{ ...table, said: { file: 'a.tex', line: 1, tex: undefined } }, { ...table, options: [], said: { file: 'a.tex', line: 1, tex: '% !header' } }, { ...table, said: { file: '/a.tex', line: 1 } }, { ...table, options: [], answer: null }]).map((q) => [q.answer, q.said]), [['none', { file: 'a.tex', line: 1, tex: '' }], ['none', { file: 'a.tex', line: 1, tex: '' }], ['none', null]], 'an answered table comes with its comment line');
+const rows = { kind: 'table', notation: '', options: ['2 columns', 'rows 1, 7 and 13', `rows ${Array.from({ length: 20 }, (_, i) => 101 + i * 7).join(', ')} and 3 columns`, 'r'.repeat(401)].map((answer) => ({ answer, told: 'x' })), file: 'a.tex', line: 1 };
+eq(askedOf([rows])[0].options, rows.options.slice(0, 3), 'the heads of a long table are listed in full');
+const several = (n, letter, more) => Array.from({ length: n }, (_, i) => ({ ...power, tex: `${letter}^${i}`, ...more }));
+eq(askedOf([...several(50, 'r', { answer: 'label' }), ...several(30, 'q')]).map((q) => [q.tex, q.answer]), [...Array.from({ length: 10 }, (_, i) => [`q^${i}`, null]), ...Array.from({ length: 40 }, (_, i) => [`r^${i}`, 'label'])], 'ten open ones at most, then forty with an answer, the first of each');
+eq(askedOf([{ ...power, kind: 'else' }, 'x', { ...power, tex: '' }, { ...power, tex: 'q'.repeat(81) }, { ...power, tex: 'q\n^a' }, { ...power, tex: 'q\u202e^a' }, { ...power, options: [] }, { ...power, options: 'x' }]), [], 'what cannot be answered is not asked');
+eq(askedOf([{ ...power, now: 'a' }, { ...power, now: 'b' }, { ...power, tex: 'r^b' }, { ...power, tex: 'r^b', answer: 'label' }]).map((q) => [q.tex, q.now, q.answer]), [['q^a', 'a', null], ['r^b', 'q superscript a', 'label']], 'one comment answers for a notation, so it is asked about once');
+const [told] = askedOf([{ ...power, notation: 'n'.repeat(900), now: 't'.repeat(900), options: [{ answer: 'v'.repeat(61), told: 'x' }, { answer: 'a\nb', told: 'x' }, { answer: 'power', told: 'y'.repeat(900) }, { answer: 'power', told: 'again' }, { answer: 'label' }, 'x', 'x', 'x', { answer: 'ninth' }] }]);
+eq([told.notation.length, told.now.length, told.options.map((x) => [x.answer, x.told.length])], [401, 401, [['power', 401], ['label', 5]]], 'texts to show are cut, answers are not');
+eq(askedOf([{ kind: 'sign', notation: '~', tex: '\\sim' }, { kind: 'table', notation: '', comment: '% !header', options: [{ answer: 'none', told: 'no head' }], file: 'a.tex', line: 1 }]).map((q) => [q.kind, q.tex, q.options.length]), [['sign', '\\sim', 0], ['table', '', 1]], 'a sign takes own words, a table has no formula');
+eq(Object.hasOwn(readReport({ decisions: [{ text: 'x' }] }), 'decisions'), false, 'what the writer decided stays here');
+
 // ---- a PDF, its web page and its report
 answer = { ok: true, reason: null, error: null, pdf: '.aldine-out/main.accessible.pdf', web: '.aldine-out/main.accessible.html', report: { passed: false, pages: { total: 1, equal: 1, standIn: [], different: [] }, figures: [figure], described: 0 } };
 const done = await make();

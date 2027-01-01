@@ -1,0 +1,9 @@
+\documentclass{article}
+\usepackage{booktabs,multirow,amsmath,tikz,array}
+\newcolumntype{H}{>{\setbox0=\hbox\bgroup}c<{\egroup}@{}}
+\newcommand{\pic}{\tikz\draw (0,0) circle (0.3);}
+\begin{document}
+Mills.
+\begin{table}[h]\caption{Q1 two lines}\begin{tabular}{lcc}\toprule Name & Hits & Falls\\ \midrule Trial 3 & 5 & 2\\ \midrule Trial 4 & 7 & 3\\ \midrule Trial 4 \\ heated & 9 & 3\\ \midrule Trial 5 & 8 & 1\\ \bottomrule\end{tabular}\end{table}
+\begin{table}[h]\caption{Q5 middle}\begin{tabular}{llcc}\hline Filter & Way & Mean & Worst\\ \hline &Ours&3.1&4.1\\ &Foo&3.2&4.2\\ Blur filter&Bar&3.3&4.3\\ Size=3&Baz&3.4&4.4\\ &Qux&3.5&4.5\\ \hline &Ours&2.1&3.1\\ &Foo&2.2&3.2\\ Sharp filter&Bar&2.3&3.3\\ Size=5&Baz&2.4&3.4\\ &Qux&2.5&3.5\\ \hline\end{tabular}\end{table}
+\end{document}

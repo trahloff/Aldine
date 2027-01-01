@@ -88,4 +88,34 @@ function tellItalicUnits(formulas, own, sayAnew) {
   });
 }
 
-module.exports = { tellItalicUnits };
+/** The sign of an angle as astronomers set it, over the point of a number: 3^\circ.40 and 0^\circ_\cdot4 are 3.40° and 0.4°. */
+function joinAngles(formulas, sayAnew) {
+  const signOf = (x) => (/^m(?:sup|subsup)$/.test(x?.type) && x.base?.type === 'mn' && /^\d+$/.test(x.base.text) ? x.script || x.high : null);
+  const isAngle = (x) => /^[°∘′″]$/.test(signOf(x)?.text || '');
+  const isPoint = (x) => x?.type === 'mo' && /^[.·⋅]$/.test(x.text);
+  const change = (kids) => {
+    let isChanged = false;
+    for (let i = 0; i < kids.length; i++) {
+      const x = kids[i];
+      if (!isAngle(x)) continue;
+      const hasPoint = x.type === 'msubsup' && isPoint(x.low);
+      if (x.type === 'msubsup' && !hasPoint) continue;
+      let to = i + 1;
+      if (!hasPoint && isPoint(kids[to])) to++;
+      const next = kids[to];
+      const digits = next?.type === 'mn' ? new RegExp(hasPoint || to > i + 1 ? '^(\\d+)$' : '^\\.(\\d+)$').exec(next.text)?.[1] : null;
+      if (!digits) continue;
+      kids.splice(i, to - i + 1, { type: 'msup', base: { ...x.base, text: `${x.base.text}.${digits}` }, script: signOf(x) });
+      isChanged = true;
+    }
+    return isChanged;
+  };
+  const visit = (x) => {
+    if (!x || typeof x !== 'object') return false;
+    const own = x.type === 'mrow' ? change(x.kids) : false;
+    return [...(x.kids || []), ...(x.rows || []).flat(), ...['base', 'script', 'low', 'high', 'top', 'bottom'].map((key) => x[key])].map(visit).some(Boolean) || own;
+  };
+  for (const x of formulas) if (/[°∘′″]/.test(x.mathml || '') && /<mn>\.?\d+<\/mn>/.test(x.mathml)) sayAnew(x, () => visit(x.tree));
+}
+
+module.exports = { joinAngles, tellItalicUnits };

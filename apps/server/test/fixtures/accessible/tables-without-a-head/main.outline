@@ -1,0 +1,53 @@
+P: Mills.
+Sect
+  Caption: Table 1: P1 pictures
+  Table
+    TR
+      TD: 
+        Figure alt=open circle
+      TD: 
+        Figure alt=open circle
+    TR
+      TD: 
+        Figure alt=open circle
+      TD: 
+        Figure alt=open circle
+Sect
+  Caption: Table 2: Q6 formulas
+  Table
+    TR
+      TD: AB = (p + q)/m
+        Formula alt=capital A capital B equals open paren p plus q close paren over m
+      TD: CD = q/(p + q)
+        Formula alt=capital C capital D equals q over open paren p plus q close paren
+    TR
+      TD: EF = p/m
+        Formula alt=capital E capital F equals p over m
+      TD: GH = (p − q)/m
+        Formula alt=capital G capital H equals open paren p minus q close paren over m
+    TR
+      TD: IJ = p/q
+        Formula alt=capital I capital J equals p over q
+      TD: KL = q/m
+        Formula alt=capital K capital L equals q over m
+Sect
+  Caption: Table 3: Q7 groups
+  Table
+    TR
+      TH: Input
+      TD: 
+    TR
+      TH: width
+      TD: 3 mm
+    TR
+      TH: height
+      TD: 5 mm
+    TR
+      TH: Output
+      TD: 
+    TR
+      TH: load
+      TD: 4 kg
+    TR
+      TH: flow
+      TD: 6 kg

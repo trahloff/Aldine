@@ -33,13 +33,13 @@ December 2026: arXiv papers that had not been used to build it, each read
 whole, by software and not by people. One misleading place anywhere, in a formula, a table, a note
 or a label, counts against the whole paper.
 
-| | Until the third round | Fourth round | Fifth round | Sixth round | Seventh round | Eighth round | Ninth round | Tenth round |
-|---|---|---|---|---|---|---|---|---|
-| Papers in English, by lot, without a misleading place | 34 of 97 | 20 of 42 | 23 of 48 | 16 of 48 | 14 of 24 | 23 of 48 | 25 of 48 | 25 of 48 |
-| Papers with four tables or more without one | not counted apart | 9 of 11 | not counted again | not counted again | not counted again | not counted again | not counted again | not counted again |
-| Papers in other languages without one | not counted | 5 of 18 | 0 of 8 | not counted | 0 of 8 | 4 of 16 | 3 of 12 | 1 of 15 |
-| Papers that get an accessible PDF, in another count | 450 of 450 | 450 of 450 | 170 of 170 | 170 of 170 | 170 of 170 | 450 of 450 | 450 of 450 | not counted again |
-| Letters lost in those | none | none | none | none | none | none | not counted again | not counted again |
+| | Until the third round | Fourth round | Fifth round | Sixth round | Seventh round | Eighth round | Ninth round | Tenth round | Eleventh round |
+|---|---|---|---|---|---|---|---|---|---|
+| Papers in English, by lot, without a misleading place | 34 of 97 | 20 of 42 | 23 of 48 | 16 of 48 | 14 of 24 | 23 of 48 | 25 of 48 | 25 of 48 | 25 of 48 |
+| Papers with four tables or more without one | not counted apart | 9 of 11 | not counted again | not counted again | not counted again | not counted again | not counted again | not counted again | not counted again |
+| Papers in other languages without one | not counted | 5 of 18 | 0 of 8 | not counted | 0 of 8 | 4 of 16 | 3 of 12 | 1 of 15 | 6 of 15 |
+| Papers that get an accessible PDF, in another count | 450 of 450 | 450 of 450 | 170 of 170 | 170 of 170 | 170 of 170 | 450 of 450 | 450 of 450 | not counted again | not counted again |
+| Letters lost in those | none | none | none | none | none | none | not counted again | not counted again | not counted again |
 
 The fifth round was counted while it was being built: its first versions had 7
 of 18, its last two 16 of 24 from all fields and none of 6 in pure mathematics.
@@ -103,12 +103,38 @@ mended since; the numbers are those from before.
 
 So this round made places better in other languages, and no more papers free.
 
+The eleventh was counted on 48 new papers in English and 15 in other languages,
+by the rule of the tenth. Of the 48, 25 had nothing that misleads, 2 were
+doubtful and 21 were not free. The version before has 20 of the same 48. Five
+papers are free only in the new version and none only in the old one. Of 104
+kinds of places that differ, judged without knowing which version was which, 16
+were wrong only in the old version and none only in the new one. Of the 15, six
+had nothing that misleads, and the same six in the version before. Of 96 faults
+put in on purpose 91 were found, so the numbers are rather too high than too
+low. That the tenth and the eleventh both have 25 says nothing of the gain
+between them: the papers are others.
+
+What spoiled the 21: names told letter by letter (8), a raised label told as a
+power or as "transpose" (8), a head of a table that is not marked or two rows
+under one (5), a sign that means something else there (5), and three kinds in
+one paper each. Some had several. In other languages: names told letter by
+letter (5), and a whole diagram told in English (3).
+
+This is the first version that asks the author. The same papers were told again
+with the first five questions answered as the paper means it: 25 and 6 again.
+One paper was won, and one became doubtful, because a raised circle with a 2 was
+told clumsily. In 29 of the 48 papers there was a question, 66 in all. So the
+questions do no harm and free next to nothing yet: of 22 names told by letters,
+16 were not asked about. What is asked has to come from the same weighing that
+decides how a name or a raised letter is told. That is the next step.
+
 The automatic check passes more papers than a reader does, so its number alone
 says too little. Most faults were upper indices told as powers and signs that
 mean something else in one paper than in most. So a sign or an index gets a
 meaning only where the paper gives a reason for it, and else its plain name.
-That raised the number of whole papers until the ninth round. Each new paper
-still brings a kind nobody has seen, now mostly in figures and in rare signs.
+Each new paper still brings a kind nobody has seen. So names, raised letters,
+signs and tables are now weighed by what many papers show, and no longer by one
+rule for each kind.
 The goal is 95 of 100.
 
 ## Known so far

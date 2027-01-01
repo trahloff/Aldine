@@ -72,7 +72,7 @@ P: Here c ∈ [0, 1] and 1 − c. Here c > 0 and c ≥ 1. Here c−1 is the inve
   Formula alt=c to the minus a
   Formula alt=2 c superscript 2 plus 1
   Formula alt=c superscript 2 plus y squared
-  Formula alt=capital O open paren c superscript 2 close paren
+  Formula alt=capital O open paren c squared close paren
   Formula alt=capital O open paren c log c close paren
   Formula alt=the sum from k equals 0 to infinity of a sub k end sub c to the k
   Formula alt=c is proportional to z to the minus 2
@@ -82,7 +82,7 @@ P: Here c ∈ [0, 1] and 1 − c. Here c > 0 and c ≥ 1. Here c−1 is the inve
   Formula alt=the square root of c
   Formula alt=the fraction c superscript 2 over 2 end fraction
   Formula alt=the fraction 1 over c superscript 3 end fraction
-  Formula alt=1 plus c plus c superscript 2 plus c superscript 3
+  Formula alt=1 plus c plus c squared plus c cubed
 P: Here y ∈ [0, 1] and 1−y. Here y > 0 and y ≥ 1. Here y−1 is the inverse. Here y1/2 and y−a stand. Here 2y2 + 1 
   Formula alt=y in open bracket 0 comma 1 close bracket
   Formula alt=1 minus y
@@ -366,7 +366,7 @@ P: Here η ∈ [0, 1] and 1−η. Here η > 0 and η ≥ 1. Here η−1 is the i
   Formula alt=eta to the minus a
   Formula alt=2 eta superscript 2 plus 1
   Formula alt=eta superscript 2 plus y squared
-  Formula alt=capital O open paren eta superscript 2 close paren
+  Formula alt=capital O open paren eta squared close paren
   Formula alt=capital O open paren eta log eta close paren
   Formula alt=the sum from k equals 0 to infinity of a sub k end sub eta to the k
   Formula alt=eta is proportional to z to the minus 2
@@ -544,7 +544,7 @@ P: Here α ∈ [0, 1] and 1 − α. Here α > 0 and α ≥ 1. Here α−1 is the
   Formula alt=the square root of alpha
   Formula alt=the fraction alpha superscript 2 over 2 end fraction
   Formula alt=the fraction 1 over alpha superscript 3 end fraction
-  Formula alt=1 plus alpha plus alpha superscript 2 plus alpha superscript 3
+  Formula alt=1 plus alpha plus alpha squared plus alpha cubed
 H1: 2 Labels
 P: The iterates are xt and xt+1 = xt − g(xt), from x0 to xT.
   Formula alt=x superscript t

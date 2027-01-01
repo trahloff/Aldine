@@ -1,0 +1,198 @@
+H1: 1 Yields
+P: The animals gave milk and wool.
+Sect
+  Caption: Table 1: Yield, as reported
+  Table
+    TR
+      TH: 
+      TH: 
+      TH [4x1]: Sheep
+      TH [4x1]: Goats
+    TR
+      TH: Milk ↓
+        Formula alt=down arrow
+      TH: 
+      TH: North
+      TH: 2D
+      TH: 2.5D
+      TH: 3D
+      TH: North
+      TH: 2D
+      TH: 2.5D
+      TH: 3D
+    TR
+      TD: 
+      TH: 32
+      TD: 26.4
+      TD: 54.0
+      TD: 38.3
+      TD: 59.4
+      TD: 61.3
+      TD: 10.9
+      TD: 6.2
+      TD: 80.4
+    TR
+      TD: 
+      TH: 64
+      TD: 28.3
+      TD: 26.1
+      TD: 94.6
+      TD: 47.3
+      TD: 80.3
+      TD: 47.9
+      TD: 62.5
+      TD: 18.6
+    TR
+      TD: 
+      TH: 128
+      TD: 62.1
+      TD: 83.1
+      TD: 52.1
+      TD: 71.7
+      TD: 65.4
+      TD: 10.8
+      TD: 73.2
+      TD: 58.2
+    TR
+      TH: Wool ↑
+        Formula alt=up arrow
+      TH: 
+      TH: North
+      TH: 2D
+      TH: 2.5D
+      TH: 3D
+      TH: North
+      TH: 2D
+      TH: 2.5D
+      TH: 3D
+    TR
+      TD: 
+      TH: 32
+      TD: 32.1
+      TD: 7.8
+      TD: 82.9
+      TD: 47.5
+      TD: 69.7
+      TD: 84.1
+      TD: 69.3
+      TD: 87.9
+    TR
+      TD: 
+      TH: 64
+      TD: 40.5
+      TD: 77.1
+      TD: 45.0
+      TD: 89.2
+      TD: 84.1
+      TD: 13.8
+      TD: 17.2
+      TD: 24.5
+    TR
+      TD: 
+      TH: 128
+      TD: 91.9
+      TD: 44.3
+      TD: 61.4
+      TD: 32.1
+      TD: 50.7
+      TD: 39.7
+      TD: 36.6
+      TD: 57.7
+Sect
+  Caption: Table 2: Yield, other sizes
+  Table
+    TR
+      TH: 
+      TH: 
+      TH [4x1]: Sheep
+      TH [4x1]: Goats
+    TR
+      TH: Milk ↓
+        Formula alt=down arrow
+      TH: 
+      TH: North
+      TH: 2D
+      TH: 2.5D
+      TH: 3D
+      TH: North
+      TH: 2D
+      TH: 2.5D
+      TH: 3D
+    TR
+      TD: 
+      TD: 32
+      TD: 26.4
+      TD: 54.0
+      TD: 38.3
+      TD: 59.4
+      TD: 61.3
+      TD: 10.9
+      TD: 6.2
+      TD: 80.4
+    TR
+      TD: 
+      TD: 64
+      TD: 28.3
+      TD: 26.1
+      TD: 94.6
+      TD: 47.3
+      TD: 80.3
+      TD: 47.9
+      TD: 62.5
+      TD: 18.6
+    TR
+      TD: 
+      TD: 128
+      TD: 62.1
+      TD: 83.1
+      TD: 52.1
+      TD: 71.7
+      TD: 65.4
+      TD: 10.8
+      TD: 73.2
+      TD: 58.2
+    TR
+      TH: Wool ↑
+        Formula alt=up arrow
+      TH: 
+      TH: North
+      TH: 2D
+      TH: 2.5D
+      TH: 3D
+      TH: North
+      TH: 2D
+      TH: 2.5D
+      TH: 3D
+    TR
+      TD: 
+      TD: 12
+      TD: 32.1
+      TD: 7.8
+      TD: 82.9
+      TD: 47.5
+      TD: 69.7
+      TD: 84.1
+      TD: 69.3
+      TD: 87.9
+    TR
+      TD: 
+      TD: 24
+      TD: 40.5
+      TD: 77.1
+      TD: 45.0
+      TD: 89.2
+      TD: 84.1
+      TD: 13.8
+      TD: 17.2
+      TD: 24.5
+    TR
+      TD: 
+      TD: 48
+      TD: 91.9
+      TD: 44.3
+      TD: 61.4
+      TD: 32.1
+      TD: 50.7
+      TD: 39.7
+      TD: 36.6
+      TD: 57.7

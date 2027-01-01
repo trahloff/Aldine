@@ -62,7 +62,7 @@ interface Picture {
 }
 
 /** The end of a comment or a verbatim passage beginning at `i`, or -1. */
-function skipped(text: string, i: number): number {
+export function skipped(text: string, i: number): number {
   if (text[i] === '%') { const end = text.indexOf('\n', i); return end < 0 ? text.length : end; }
   if (text[i] !== '\\') return -1;
   const verb = /^\\verb\*?([^A-Za-z\s*])/.exec(text.slice(i, i + 8));
@@ -177,6 +177,14 @@ const bareLine = (line: string) => line
   .replace(/(?:\balt(?:\/\.try)?=\{(?:[^{}\\]|\\.|\{[^{}]*\})*\}|\bartifact\/\.try)(?:,[ \t]*)?/g, '')
   .replace(/\[\s*\]/g, '').replace(/\s+/g, '');
 
+/** The lines (from 0) that read as the one reported at `place`: that one alone when it can be told from its twins. */
+export function linesOf(lines: string[], place: Pick<PicturePlace, 'source' | 'twin'>): number[] {
+  const wanted = place.source === null ? '' : bareLine(place.source);
+  const alike = wanted ? lines.flatMap((l, i) => (bareLine(l) === wanted ? [i] : [])) : [];
+  // the nearest is another one once descriptions above have moved the lines
+  return place.twin && place.twin.of === alike.length ? [alike[place.twin.nth - 1]] : alike;
+}
+
 const COMMENT = /^\s*%+\s*!alt(?:\s+(\d+|figure))?\s*=/;
 const nthOf = (m: RegExpExecArray) => (m[1] === 'figure' ? 0 : Number(m[1] ?? 1));
 /** The pictures of line `at` (from 0) that a comment above it is about. */
@@ -201,10 +209,7 @@ interface Found {
 function find(text: string, place: PicturePlace, isDone = false): Found {
   const lines = text.split('\n');
   const near = <T,>(list: T[], lineOf: (x: T) => number) => list.reduce<T | null>((x, y) => (x === null || Math.abs(lineOf(y) - place.line) < Math.abs(lineOf(x) - place.line) ? y : x), null);
-  const wanted = place.source === null ? '' : bareLine(place.source);
-  const alike = wanted ? lines.flatMap((l, i) => (bareLine(l) === wanted ? [i] : [])) : [];
-  // the nearest is another one once descriptions above have moved the lines
-  const matching = place.twin && place.twin.of === alike.length ? [alike[place.twin.nth - 1]] : alike;
+  const matching = linesOf(lines, place);
   const all = picturesIn(text);
   const on = (i: number) => all.filter((p) => p.line <= i + 1 && p.lastLine > i);
   const has = (p: Picture) => {
@@ -239,6 +244,12 @@ export const lineNow = (text: string, place: PicturePlace): number => {
   return line === null ? place.line : line + 1;
 };
 
+/** The key `keys[at]` with one comma or, when it is the only one, with the brackets: what goes, and comes back by Undo, as a whole. */
+function wholeKey(options: { from: number; to: number }, keys: Key[], at: number): { from: number; to: number } {
+  if (keys.length === 1) return { from: options.from - 1, to: options.to + 1 };
+  return at + 1 < keys.length ? { from: keys[at].from, to: keys[at + 1].from } : { from: keys[at - 1].to, to: keys[at].to };
+}
+
 /** What to change so that the picture reported at `place` gets `words`, or counts as decoration (null). */
 export function describePlan(text: string, place: PicturePlace, words: string | null, avoid: Avoid = []): DescribePlan {
   const { line, lines, picture: p, described } = find(text, place);
@@ -249,8 +260,12 @@ export function describePlan(text: string, place: PicturePlace, words: string | 
   const takes = p && !p.corners && (p.kind === 'tikz' ? words === null || !avoid.includes('tikz') : !avoid.includes('graphicx') || options.some((k) => k.value));
   if (p && takes) {
     const key = p.kind === 'tikz' ? (words === null ? 'artifact/.try' : `alt/.try={${altSource(words)}}`) : `alt={${words === null ? '' : altSource(words)}}`;
-    const old = options.find((k) => /^alt(\/\.try)?$/.test(k.name));
-    if (old) return { changes: [{ from: old.from, to: old.to, insert: key }], line: line + 1 };
+    const old = options.findIndex((k) => /^alt(\/\.try)?$/.test(k.name));
+    if (old >= 0) {
+      const whole = wholeKey(p.options!, options, old);
+      const k = options[old];
+      return { changes: [{ ...whole, insert: text.slice(whole.from, k.from) + key + text.slice(k.to, whole.to) }], line: line + 1 };
+    }
     if (!p.options) return { changes: [{ from: p.after, to: p.after, insert: `[${key}]` }], line: line + 1 };
     // first, so that a comment or a comma at the end of the options stays where it is
     const { from } = p.options;
@@ -259,40 +274,37 @@ export function describePlan(text: string, place: PicturePlace, words: string | 
   const from = lines.slice(0, line).reduce((n, l) => n + l.length + 1, 0);
   // eslint-disable-next-line no-control-regex
   const said = (words ?? '').replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim();
-  return { changes: [{ from, to: from, insert: `${/^[ \t]*/.exec(lines[line])![0]}% !alt${place.nth === 1 ? '' : ` ${place.nth || 'figure'}`} =${said ? ` ${said}` : ''}\n` }], line: line + 2 };
+  return { changes: [{ from, to: from, insert: `${/^[ \t]*/.exec(lines[line])![0]}% !alt${place.nth === 1 ? '' : ` ${place.nth || 'figure'}`} =${said ? ` ${said}` : ''}${lines[line].endsWith('\r') ? '\r' : ''}\n` }], line: line + 2 };
 }
 
-const applied = (text: string, changes: TextChange[]) => changes.reduceRight((t, c) => t.slice(0, c.from) + c.insert + t.slice(c.to), text);
-
-/** The text without the description of the picture at `place`, as it was before one was written; null when there is none. */
-function withoutDescription(text: string, place: PicturePlace): string | null {
+/** Where the description of the picture at `place` stands, with all that was written for it; null when there is none. */
+function descriptionOf(text: string, place: PicturePlace): { from: number; to: number } | null {
   const { line, lines, picture: p } = find(text, place, true);
   if (line === null) return null;
   const keys = p?.options ? keysOf(text, p.options.from, p.options.to) : [];
   const at = keys.findIndex((k) => /^(alt|artifact)(\/\.try)?$/.test(k.name));
-  if (p?.options && at >= 0) {
-    if (keys.length === 1) return text.slice(0, p.options.from - 1) + text.slice(p.options.to + 1);
-    const [from, to] = at + 1 < keys.length ? [keys[at].from, keys[at + 1].from] : [keys[at - 1].to, keys[at].to];
-    return text.slice(0, from) + text.slice(to);
-  }
+  if (p?.options && at >= 0) return wholeKey(p.options, keys, at);
   for (let i = line - 1; i >= 0 && /^\s*%/.test(lines[i]); i--) {
     const m = COMMENT.exec(lines[i]);
-    if (m && nthOf(m) === place.nth) return [...lines.slice(0, i), ...lines.slice(i + 1)].join('\n');
+    if (m && nthOf(m) === place.nth) {
+      const from = lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0);
+      return { from, to: from + lines[i].length + 1 };
+    }
   }
   return null;
 }
 
 /** What to change so that the picture at `place`, which has a description, gets `words` instead or counts as decoration (null); none ('') takes what was written out of the source again. */
 export function changePlan(text: string, place: PicturePlace, words: string | null, avoid: Avoid = []): DescribePlan {
-  const bare = withoutDescription(text, place);
-  if (bare === null) return { refused: 'gone' };
+  const old = descriptionOf(text, place);
+  if (!old) return { refused: 'gone' };
+  const bare = text.slice(0, old.from) + text.slice(old.to);
   const plan = words !== '' ? describePlan(bare, place, words, avoid) : null;
-  if (plan && 'refused' in plan) return plan;
-  const next = plan ? applied(bare, plan.changes) : bare;
-  // one change from the first letter that differs to the last
-  let from = 0;
-  while (from < text.length && from < next.length && text[from] === next[from]) from++;
-  let end = 0;
-  while (end < text.length - from && end < next.length - from && text[text.length - 1 - end] === next[next.length - 1 - end]) end++;
-  return { changes: from === text.length && from === next.length ? [] : [{ from, to: text.length - end, insert: next.slice(from, next.length - end) }], line: plan ? plan.line : lineNow(bare, place) };
+  if (!plan) return { changes: [{ ...old, insert: '' }], line: lineNow(bare, place) };
+  if ('refused' in plan) return plan;
+  // the new one goes in whole, never as the letters that differ: Undo takes back what its author wrote and nothing else
+  const added = plan.changes[0];
+  if (added.from === old.from) return { changes: added.insert === text.slice(old.from, old.to) ? [] : [{ from: old.from, to: old.to + added.to - added.from, insert: added.insert }], line: plan.line };
+  const now = (i: number) => (i < old.from ? i : i + old.to - old.from);
+  return { changes: [{ ...old, insert: '' }, { from: now(added.from), to: now(added.to), insert: added.insert }].sort((a, b) => a.from - b.from), line: plan.line };
 }

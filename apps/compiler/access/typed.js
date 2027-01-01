@@ -13,7 +13,7 @@ const MARKS = {
   cong: '≅', sim: '∼', simeq: '≃', approx: '≈', equiv: '≡', le: '≤', leq: '≤', leqslant: '⩽', ge: '≥', geq: '≥', geqslant: '⩾', ne: '≠', neq: '≠', in: '∈', ni: '∋', subset: '⊂', subseteq: '⊆', supset: '⊃', supseteq: '⊇',
   sqsubset: '⊏', sqsubseteq: '⊑', sqsupseteq: '⊒', prec: '≺', preceq: '⪯', succ: '≻', succeq: '⪰', perp: '⊥', bot: '⊥', top: '⊤', vdash: '⊢', dashv: '⊣', models: '⊨', mid: '∣', parallel: '∥', times: '×', cdot: '·', circ: '∘', bullet: '∙',
   otimes: '⊗', oplus: '⊕', boxtimes: '⊠', odot: '⊙', wedge: '∧', vee: '∨', cap: '∩', cup: '∪', sqcup: '⊔', setminus: '∖', pm: '±', ast: '∗', star: '⋆', dagger: '†', square: '□', Box: '□', partial: '∂', nabla: '∇', forall: '∀', exists: '∃', sharp: '♯', flat: '♭', natural: '♮',
-  to: '→', rightarrow: '→', leftarrow: '←', gets: '←', leftrightarrow: '↔', Rightarrow: '⇒', Leftarrow: '⇐', Leftrightarrow: '⇔', Longrightarrow: '⟹', longrightarrow: '⟶', mapsto: '↦', hookrightarrow: '↪', rightarrowtail: '↣', twoheadrightarrow: '↠', uparrow: '↑', downarrow: '↓',
+  to: '→', rightarrow: '→', leftarrow: '←', gets: '←', leftrightarrow: '↔', Rightarrow: '⇒', Leftarrow: '⇐', Leftrightarrow: '⇔', Longrightarrow: '⟹', longrightarrow: '⟶', mapsto: '↦', hookrightarrow: '↪', rightarrowtail: '↣', twoheadrightarrow: '↠', leadsto: '⇝', rightsquigarrow: '⇝', longmapsto: '⟼', hookleftarrow: '↩', dashrightarrow: '⇢', longleftarrow: '⟵', Longleftrightarrow: '⟺', rightleftharpoons: '⇌', uparrow: '↑', downarrow: '↓',
   sum: '∑', prod: '∏', coprod: '∐', int: '∫', langle: '⟨', rangle: '⟩', llbracket: '⟦', rrbracket: '⟧', lVert: '‖', rVert: '‖', Vert: '‖', lvert: '|', rvert: '|', lceil: '⌈', rceil: '⌉', lfloor: '⌊', rfloor: '⌋', ldots: '…', dots: '…', cdots: '⋯', prime: '′', colon: ':', lbrace: '{', rbrace: '}',
   wr: '≀', lrcorner: '⌟', ulcorner: '⌜', urcorner: '⌝', llcorner: '⌞',
 };
@@ -26,6 +26,8 @@ const FACES = {
   mathcal: [0x1d49c, { B: 'ℬ', E: 'ℰ', F: 'ℱ', H: 'ℋ', I: 'ℐ', L: 'ℒ', M: 'ℳ', R: 'ℛ', e: 'ℯ', g: 'ℊ', o: 'ℴ' }], mathfrak: [0x1d504, { C: 'ℭ', H: 'ℌ', I: 'ℑ', R: 'ℜ', Z: 'ℨ' }], mathbf: [0x1d400, {}], boldsymbol: [0x1d468, {}], bm: [0x1d468, {}],
 };
 FACES.mathscr = FACES.mathcal;
+/** The same for all that follows in a group: {\bf a}. */
+const SWITCHES = { bf: FACES.mathbf, cal: FACES.mathcal };
 /** A letter in the face of one of FACES. */
 const faced = (letter, [first, others]) => others[letter] || (/[A-Za-z]/.test(letter) ? String.fromCodePoint(first + letter.charCodeAt(0) - (letter < 'a' ? 65 : 71)) : letter);
 
@@ -78,16 +80,38 @@ function typedFormula(tex) {
     if (/^(overset|stackrel)$/.test(name)) { const script = argument(face); return { type: 'mover', base: argument(face), script }; }
     if (name === 'underset') { const script = argument(face); return { type: 'munder', base: argument(face), script }; }
     if (FUNCTIONS.test(name)) return { type: 'mi', text: name, upright: true, operator: true };
-    if (LOOKS.test(name)) return { type: 'gap', isUpright: name === 'rm' };
+    if (name === 'begin') return matrix();
+    if (LOOKS.test(name)) return { type: 'gap', isUpright: name === 'rm', face: SWITCHES[name] };
     if (/^[,;:!> ]$/.test(name)) return { type: 'gap' };
     isKnown = false;
     return null;
+  }
+  /** The rows of a matrix whose \begin has just been read. */
+  function matrix() {
+    const name = words();
+    const [, sides] = /^([bBpvV]|small)?matrix$/.exec(name) || [];
+    if (!/^(?:[bBpvV]|small)?matrix$/.test(name)) { isKnown = false; return null; }
+    const rows = [[]];
+    while (isKnown && at < tokens.length) {
+      const kids = list(['&', '\\\\', '\\end']);
+      rows.at(-1).push(kids.length === 1 ? kids[0] : row(kids));
+      const t = tokens[at++];
+      if (t === '\\\\') rows.push([]);
+      if (t === '\\end') break;
+    }
+    if (words() !== name) isKnown = false;
+    // \\ behind the last row
+    if (rows.length > 1 && rows.at(-1).every((x) => x.type === 'mrow' && !x.kids.length)) rows.pop();
+    const table = { type: 'mtable', rows };
+    const [open, close] = { b: '[]', B: '{}', p: '()', v: '||', V: '‖‖' }[sides] || [];
+    return open ? row([{ type: 'mo', text: open, fence: true }, table, { type: 'mo', text: close, fence: true }]) : table;
   }
   function list(shut, face, isUpright) {
     const out = [];
     depth++;
     let upright = isUpright;
-    while (at < tokens.length && tokens[at] !== shut && isKnown) {
+    const isEnd = (t) => (Array.isArray(shut) ? shut.includes(t) : t === shut);
+    while (at < tokens.length && !isEnd(tokens[at]) && isKnown) {
       const t = tokens[at];
       if (t === "'" || t === '^' || t === '_') {
         const base = out.pop() || row([]);
@@ -102,9 +126,12 @@ function typedFormula(tex) {
       }
       const x = part(face, upright);
       if (x?.isUpright) upright = true;
+      if (x?.face && x.type === 'gap') face = x.face;
       if (x && x.type !== 'gap') out.push(x);
     }
     depth--;
+    // \left( and \right) around a matrix
+    for (const [i, x] of out.entries()) if (x.type === 'mtable' && out[i - 1]?.type === 'mo' && out[i + 1]?.type === 'mo') { out[i - 1].fence = true; out[i + 1].fence = true; }
     // letters of one upright word
     return out.reduce((kids, x) => {
       const last = kids.at(-1);

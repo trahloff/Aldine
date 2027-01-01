@@ -16,9 +16,10 @@ const { isCite } = require('./citations.js');
 const ARROW = /^[=\u2190-\u21ff]$/;
 const { boxOf, derivationsOf } = require('./derivations.js');
 const { markFractions, standing } = require('./inference.js');
-const { startsFormula, isOrdinal, isRule, lookForDots, speech, tellApart, tellBold, tellSans, wordOf } = require('./speech.js');
-const { circled, STROKES, XY_FONT } = require('./mathchars.js');
+const { openCases, startsFormula, isOrdinal, isRule, lookForDots, speech, tellApart, tellBold, tellSans, wordOf } = require('./speech.js');
+const { accentedLetter, circled, STROKES, XY_FONT } = require('./mathchars.js');
 const { tagOf } = require('./languages.js');
+const { nameUnits, unitsNamed } = require('./units.js');
 const { joinNumbered, interpret, knowIndices, knowNotedNumbers, asMark, joinAccentedWords, joinCedillas, joinIid, joinTyped, joinThousands, keepNamesWhole, lookForLogic, readRange, readScripts, readRootUnits, readSpans } = require('./meaning.js');
 const { clarify } = require('./clarify.js');
 const { indexIn, indexOf, joinReactions, strokesOf, tellReactions } = require('./reactions.js');
@@ -483,7 +484,7 @@ class Builder {
     this.calls = new DrawnCalls(source, (name) => DRAWING.test(name));
     /** The events of drawings shown where they were not made. */
     this.copied = new Set();
-    this.math = new MathList({ isWord: (word) => source.isWord(word), hasWord: (word) => source.words().has(word), isShortName: (word) => source.isShortName(word), isOfPlaces: (word) => source.isOfPlaces(word), isNameBelow: (word) => source.isNameBelow(word), isBoldName: (word) => source.isBoldName(word), isScriptName: (word) => source.isScriptName(word), isBegunInScript: (word) => source.isBegunInScript(word), isCalled: (word) => source.isCalled(word), isBoldProduct: (word) => source.isBoldProduct(word), isBehindLetter: (word) => source.isBehindLetter(word), isFactorWith: (word, index) => source.isFactorWith(word, index), countsBoth: (word) => source.countsBoth(word), isAbroad: () => source.isAbroad(), isGiven: (word) => source.namesGiven().get(word) === 'given', typesPart: (name) => source.types(name), hasSpheres: ['sphere', 'spheres'].some((word) => source.words().has(word)), hasUnits: ['siunitx', 'SIunits', 'siunits', 'units', 'physunits', 'unitsdef'].some((name) => source.uses(name)), isSans: source.uses('sfmath'), fonts: record.fonts, told: (f, c) => record.meanings.get(`${f} ${c}`), meaning: placed.meaning, formula: (t) => this.nestedFormula(t), formulas: record.formulas });
+    this.math = new MathList({ isWord: (word) => source.isWord(word), hasWord: (word) => source.words().has(word), isShortName: (word) => source.isShortName(word), isOfPlaces: (word) => source.isOfPlaces(word), isNameBelow: (word) => source.isNameBelow(word), isBoldName: (word) => source.isBoldName(word), isScriptName: (word) => source.isScriptName(word), isBoardName: (word) => source.isBoardName(word), isFacedName: (face, word) => source.isFacedName(face, word), isBegunInScript: (word) => source.isBegunInScript(word), isCalled: (word) => source.isCalled(word), isBoldProduct: (word) => source.isBoldProduct(word), isBehindLetter: (word) => source.isBehindLetter(word), isFactorWith: (word, index) => source.isFactorWith(word, index), countsBoth: (word) => source.countsBoth(word), arePlaces: (word) => source.arePlaces(word), isAbroad: () => source.isAbroad(), isGiven: (word) => source.namesGiven().get(word) === 'given', typesPart: (name) => source.types(name), setsApart: (one, other) => source.setsApart(one, other), hasSpheres: ['sphere', 'spheres'].some((word) => source.words().has(word)), hasUnits: ['siunitx', 'SIunits', 'siunits', 'units', 'physunits', 'unitsdef'].some((name) => source.uses(name)), isSans: source.uses('sfmath'), fonts: record.fonts, told: (f, c) => record.meanings.get(`${f} ${c}`), meaning: placed.meaning, formula: (t) => this.nestedFormula(t), formulas: record.formulas });
     const letters = new Map();
     for (const p of placed.pieces) if (isText(p)) for (const c of p.text) letters.set(c, (letters.get(c) || 0) + 1);
     tellApart((c) => letters.get(c) || 0);
@@ -1743,8 +1744,13 @@ class Builder {
     const isBox = node.seq.some((x) => x.kind === 'V' && x.text === 'tcb@savebox');
     if (!this.hasFrames || parts.length < 2) return parts;
     const first = parts.map(firstText).find(Boolean);
+    // where the first part has lines, what begins right of them all is the next column: a theorem goes on there, above its beginning
+    const begins = parts.findIndex((x) => !isInline(x));
+    const words = parts.slice(0, Math.min(begins < 0 ? 1 : begins + 1, parts.length - 1)).flatMap(piecesOf).filter((p) => isText(p) && p.text && p.stream === first.stream);
+    const edge = words.some((p) => p.y < first.y - 0.8 * first.size) ? maxOf(words.map((p) => p.x2 ?? p.x)) : Infinity;
     const isAbove = (x) => {
       const p = firstText(x);
+      if (p && p.x > edge) return false;
       return !p || (p.stream === first.stream && p.y > first.y + 0.8 * p.size && p.x < first.x + 40 * p.size);
     };
     let from = parts.length;
@@ -1754,7 +1760,7 @@ class Builder {
     if (title.length > 2 || wordsOf(title.flatMap(piecesOf)).length > 200) title = [];
     if (!title.length && isBox && (parts[0].pieces || parts[0].role === 'P') && parts.slice(1).some((x) => x.role)) title = [parts[0]];
     if (!title.length) return parts;
-    const words = letters(textOf(title[0]));
+    const heading = letters(textOf(title[0]));
     // a title set again is made behind all the text, and stands above that of its page: a line that merely begins with the same words, or the next } of a listing, does not
     const lowest = new Map();
     const isAgain = (x) => {
@@ -1762,7 +1768,7 @@ class Builder {
       if (!p) return false;
       const isAboveOthers = lowest.has(p.stream) && lowest.get(p.stream) < p.y - 0.5 * p.size;
       lowest.set(p.stream, Math.min(p.y, lowest.get(p.stream) ?? Infinity));
-      return isAboveOthers && !title.includes(x) && x.role === 'P' && p.stream !== first.stream && words.length > 1 && letters(textOf(x)).startsWith(words) && textOf(x).length < textOf(title[0]).length + 30;
+      return isAboveOthers && !title.includes(x) && x.role === 'P' && p.stream !== first.stream && heading.length > 1 && letters(textOf(x)).startsWith(heading) && textOf(x).length < textOf(title[0]).length + 30;
     };
     const again = isBox ? parts.filter(isAgain) : [];
     for (const p of again.flatMap(piecesOf)) p.repeated = true;
@@ -2075,13 +2081,16 @@ class Builder {
     return words;
   }
 
+  /** Whether the numbers are typed as in English; [french,english]{babel} and a text in French: as in French. */
+  isInEnglish() { return (this.inEnglish ??= /^en/.test(tagOf(this.language) || 'en') && !this.source.isSurelyAbroad()); }
+
   /** Puts together what TeX has in pieces: numbers, names and the marks of letters. */
   keepWhole(tree) {
-    this.hasDecimalComma ??= !/^en/.test(tagOf(this.language) || 'en') && this.source.hasDecimalComma();
-    this.decimals ??= /^en/.test(tagOf(this.language) || 'en') ? new Set() : this.source.decimals();
+    this.hasDecimalComma ??= !this.isInEnglish() && this.source.hasDecimalComma();
+    this.decimals ??= this.isInEnglish() ? new Set() : this.source.decimals();
     joinCedillas(tree);
-    joinAccentedWords(tree, !/^en/.test(tagOf(this.language) || 'en'));
-    joinTyped(tree, this.hasDecimalComma, this.decimals);
+    joinAccentedWords(tree, !this.isInEnglish());
+    joinTyped(tree, this.hasDecimalComma, this.decimals, this.source.measured());
     joinThousands(tree, this.hasDecimalComma);
     joinIid(tree);
     this.hasChemistry ??= ['mhchem', 'chemformula', 'chemmacros'].some((name) => this.source.uses(name));
@@ -2112,7 +2121,9 @@ class Builder {
 
   /** The words for a label the record does not tell, as it is typed. */
   sayTyped(tex, cells) {
-    const tree = typedFormula(this.source.writeOut(tex, this.source.definitions()));
+    // \scalebox{0.5}{$S$} says no more than S, and a command of the author's own is no word
+    const written = this.source.writeOut(tex, this.source.definitions()).replace(/\\(?:scalebox|raisebox|resizebox\s*\{[^{}]*\})\s*\{[^{}]*\}\s*(?:\[[^\]]*\]\s*)*\{\s*\$([^$]*)\$\s*\}/g, '{$1}').replace(/\\(?:text|mbox)\s*\{\s*\\texttildelow\s*\}/g, '\\sim ');
+    const tree = typedFormula(written);
     return tree ? this.sayMark(tree, cells) : plain(utf8(tex).replace(/\\(?:math|text|oper)[a-z]*(?![A-Za-z])/g, '').replace(/\^/g, ' to the ').replace(/_/g, ' sub ').replace(/\\([A-Za-z]+)/g, ' $1 '));
   }
 
@@ -2219,8 +2230,8 @@ class Builder {
       if (own && (own.file !== file || own.place !== place)) break;
       const made = typeof x === 'number' ? this.made(x) : x.kind === 'X' ? [] : this.under(x);
       if (x.kind === 'A') {
-        // the next one's
-        if (node.pieces.length || made.some(isText)) break;
+        // the next one's; what is measured may leave lines without a letter
+        if (node.pieces.some((p) => p.kind === 'G') || made.some(isText)) break;
         node.measured ??= x;
         node.cells = x;
       }
@@ -2797,6 +2808,29 @@ class Builder {
     return told;
   }
 
+  /** One arrow to the right or to the left and no more, with a formula above it or one above and one below, as authors draw a longer one in a formula: its tree; null for others. */
+  arrowDrawn(node, pieces) {
+    if (!/^(?:tikz|pgf)picture$/.test(node.text) || pieces.some(isImage)) return null;
+    const own = pieces.filter((p) => !(isText(p) && p.text?.trim()));
+    const shapes = own.flatMap((p) => p.shapes || []).filter((s) => s.op !== 'n' && s.path?.some((o) => o.op !== 'm')).map((s) => ({ s, box: boxAround(s.path.flatMap((o) => o.points || []).map(([x, y]) => [x, y, x, y])) }));
+    const isShaft = ({ s, box }) => box[3] - box[1] < 0.5 && box[2] - box[0] > 6 && !s.path.some((o) => o.op === 'c') && !s.dashes?.length;
+    const [shaft, ...others] = shapes.filter(isShaft);
+    if (!shaft || others.length) return null;
+    const heads = shapes.filter((x) => !isShaft(x)).map(({ box }) => (box[2] - box[0] > 12 || box[3] - box[1] > 12 || Math.abs((box[1] + box[3]) / 2 - shaft.box[1]) > 0.5 ? '' : Math.abs(box[2] - shaft.box[2]) < 3 ? '>' : Math.abs(box[0] - shaft.box[0]) < 3 ? '<' : '')).sort().join('');
+    const sign = { '>': '⟶', '<': '⟵', '<>': '⟷' }[heads];
+    if (!sign) return null;
+    const labels = labelled(pieces, this);
+    if (!labels.length || labels.length > 2) return null;
+    const [, low, , high] = boxAround(own.filter((p) => p.box).map((p) => p.box));
+    const at = labels.map((l) => (l[0].py > (low + high) / 2 - 0.1 ? 'high' : 'low'));
+    const trees = labels.map((l) => { const formula = this.innermostFormula(l[0].moment); return formula?.list && this.under(formula).filter(isText).length === l.length ? row(this.math.list(formula.list)) : null; });
+    // a letter below an arrow is one with an arrow over it
+    if (new Set(at).size < at.length || !at.includes('high') || trees.includes(null)) return null;
+    const base = { type: 'mo', text: sign, role: 'rel' };
+    const [above, below] = ['high', 'low'].map((side) => trees[at.indexOf(side)]);
+    return below ? { type: 'munderover', base, low: below, high: above } : { type: 'mover', base, script: above };
+  }
+
   /** The formula that begins at a moment inside another's box. */
   listAt(moment) { return this.record.formulas[moment] || this.innermostFormula(moment)?.list; }
 
@@ -2896,6 +2930,8 @@ class Builder {
     for (let n = alignment; n && n.kind !== 'P'; n = n.up) if (isOfLines(n)) return false;
     const rows = (alignment?.seq || []).filter((r) => r.kind === 'R').map((r) => r.seq.filter((c) => c.kind === 'C').map((c) => this.under(c).filter((p) => isText(p) && p.text)));
     const full = rows.filter((r) => r.filter((c) => c.length).length > 1);
+    // in a float for tables, and with lines of its own, it is one however short
+    if (/table/.test(this.float?.name || '') && full.length > 1 && this.under(alignment).filter((p) => p.kind === 'R' && p.box).length > 1) return true;
     if (full.length < 4 || full.length < rows.filter((r) => r.some((c) => c.length)).length - 1) return false;
     const placed = (r) => r.flat().filter((p) => p.y !== undefined);
     const [head, first] = full.map(placed);
@@ -3083,6 +3119,7 @@ class Builder {
     // TP / (TP + FP), \rho_{DE}: names of two letters, where the paper shows that they are some
     const given = this.source.namesGiven();
     if (given.size) this.math.typed = [...this.math.typed, ...(inArgument ? [...given.keys()] : toItsEnd.replace(/\\[A-Za-z@]+/g, ' ').match(/(?<![A-Za-z])[A-Za-z]{2}(?![A-Za-z])/g) || []).filter((name) => name.length === 2 && given.has(name))];
+    if (given.size) this.math.typed = [...this.math.typed, ...[...given.keys()].filter((name) => /^[A-Z][a-z]{2,}$/.test(name) && new RegExp(`[_^][a-z]${name}(?![a-z])`).test(toItsEnd))]; // ^pRic
     if (given.size) this.math.typed = [...this.math.typed, ...(toItsEnd.match(/(?<![A-Za-z\\])[A-Za-z]{2,4}\d{1,2}(?!\d)/g) || []).filter((name) => given.has(name))]; // $dk1$
     // ln(P), typed without the stroke before it; not the sum over ln ≤ L
     if (/(?<![A-Za-z\\])ln(?:\s*(?:\\left\s*)?[(|\d]|\s+[A-Za-z])/.test(toItsEnd) && this.source.typesLogarithm()) this.math.typed.push('ln');
@@ -3129,10 +3166,23 @@ class Builder {
     if (whole?.type === 'mtable' && !whole.lines && (this.isCalculation(node) || areLines(whole.rows))) whole.lines = true;
     if (this.source.uses('chemformula')) joinReactions(tree);
     this.keepWhole(tree);
+    openCases(tree);
+    if (/[Ω′″]/.test(wordsIn(tree))) {
+      const first = pieces.find(isText);
+      // 5 Ω, 0.3 m$\Omega$ and 50-$\Omega$
+      const [last, before] = first ? [1, 2].map((n) => this.placed.pieces[first.order - n]) : [];
+      const number = last && isText(last) && /^[kMmnµμ‐-]$/.test(last.text) ? before : last;
+      const isBehindNumber = !!number && isText(number) && /^\d$/.test(number.text) && this.isBeside(number, first);
+      // of \qty{5}{\ohm} TeX tells where it ends
+      const typed = inArgument && end.column ? /\\(?:SI|si|qty|unit|ang)[a-z]*(?![A-Za-z])(?!.*\\(?:SI|si|qty|unit|ang)[a-z]*(?![A-Za-z])).*$/s.exec((this.source.lines(end.file)[end.line] || '').slice(0, end.column))?.[0] || '' : tex;
+      nameUnits(tree, this.units ??= unitsNamed(this.source), { isBehindNumber, typed });
+    }
     // $27,279$ typed without a blank, and nothing else in the formula, is one number where it counts something: $27,279$~km, but not "$100,140$ for the others"
     const [thousands] = !display && /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?(?=\s*(?:\$|\\\)))/.exec(tex.replace(/^\(?\s*/, '')) || [];
     const counts = () => { const { file, line, column } = end; const L = this.source.lines(file); const [, word] = /^(?:[\s~$]|\\[,;: )])*(\p{Ll}\p{L}*|[kMG]?[A-Z]\p{L}{0,2}(?!\p{L}))/u.exec(`${(L[line] || '').slice(column)} ${withoutComment(L[line + 1] || '')}`) || []; return !!word && !LINKING.test(word); };
-    if (thousands && wordsIn(tree) === thousands && counts()) tree = { type: 'mn', text: thousands };
+    // and where it is all that a cell of a table holds
+    const isAloneInCell = () => { let n = node.up; while (n && !'CPI'.includes(n.kind)) n = n.up; while (n && n.kind !== 'C') n = n.up; return n?.kind === 'C' && this.under(n).filter((p) => isText(p) && p.text.trim()).length === pieces.filter((p) => isText(p) && p.text.trim()).length; };
+    if (thousands && wordsIn(tree) === thousands && (counts() || isAloneInCell())) tree = { type: 'mn', text: thousands };
     // \qty{15} and: without its second argument siunitx takes the a, or a comma, for the unit
     if (!display && this.isUnitOfText(tree, pieces)) {
       const [unit] = tree.kids || [tree];
@@ -3147,7 +3197,7 @@ class Builder {
       const signs = pieces.sort((a, b) => a.order - b.order);
       // $11,439$ in a Portuguese text: what follows the comma are decimals
       const typed = inArgument ? signs.filter(isText).map((p) => p.text).join('') : tex.trim();
-      const hasDecimals = /^\$?\s*(?:[-+]\s*)?\d+,\d+\s*\$?$/.test(typed) && (!inArgument || [...this.source.partsInFormulas()].includes(`$${typed}$`)) && !/^en/.test(tagOf(this.language) || 'en');
+      const hasDecimals = /^\$?\s*(?:[-+]\s*)?\d+,\d+\s*\$?$/.test(typed) && (!inArgument || [...this.source.partsInFormulas()].includes(`$${typed}$`)) && !this.isInEnglish();
       if (hasDecimals || [tree, ...(tree.kids || [])].some((k) => k.type === 'mn' && k.text.includes(','))) signs.filter(isText).forEach((p, i) => { if (i && !p.newline) p.space = false; });
       // the comma has a thin space behind it, which some readers take for a blank
       const digits = signs.filter(isText);
@@ -3469,6 +3519,8 @@ class Builder {
         told.set(key, sign ? { words: sign } : null);
         return told.get(key);
       }
+      const arrow = around && this.arrowDrawn(around, mine);
+      if (arrow) { for (const p of mine) own.add(p); this.noteDrawn(around.event); told.set(key, { words: arrow }); return told.get(key); }
       if (around && !(hasOwn && this.isFramedWord(around, mine)) && this.isSign(around, mine)) {
         const drawn = lines.length > 0 && { words: SIGN_WITH, holds: true, isList: mine.some((p) => isText(p) && /,/.test(p.text || '')) };
         if (drawn) { for (const p of mine) if (!isText(p)) own.add(p); this.noteDrawn(around.event); }
@@ -3762,6 +3814,18 @@ class Builder {
       const [last, next] = own.length === 1 ? [this.placed.pieces[own[0].order - 1], this.placed.pieces[own[0].order + 1]] : [];
       if (![last, next].every((p) => p && isText(p) && p.stream === own[0].stream) || own[0].space || next.space || next.newline || !/\p{Ll}$/u.test(last.text) || !/^\p{Ll}/u.test(next.text)) return false;
       Object.assign(own[0], { text: '’', reads: { text: '’' } });
+      return true;
+    }
+    // J$\ddot{o}$rgensen: the accent a word of the text carries was typed in a formula
+    const accented = x?.type === 'mover' && x.accent && x.base?.type === 'mi' ? accentedLetter(x.script?.text === '^' ? 'ˆ' : x.script?.text, x.base.text.normalize('NFKC')) : '';
+    if (accented) {
+      const own = pieces.filter(isText).sort((p, q) => p.order - q.order);
+      const at = (n) => { const q = this.placed.pieces[n]; return q && isText(q) && q.stream === own[0].stream && /\p{L}$/u.test(q.text) ? q : null; };
+      const [last, next] = own.length === 2 ? [at(own[0].order - 1), at(own[1].order + 1)] : [];
+      if (!last || !next || own[0].space || own[0].newline || next.space || next.newline) return false;
+      const reads = { text: accented };
+      Object.assign(own[0], { text: accented, reads });
+      Object.assign(own[1], { text: '', space: false, reads });
       return true;
     }
     // Miller typed Mille$\mathrm{r}^*$: the end of the name with its mark

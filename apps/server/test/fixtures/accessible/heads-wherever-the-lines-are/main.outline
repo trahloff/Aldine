@@ -1,0 +1,156 @@
+P: Mills.
+Sect
+  Caption: Table 1: K1 third row
+  Table
+    TR
+      TH: Harvest
+      TH: Real Load
+      TH [2x1]: Old Mill
+      TH [2x1]: New Mill
+    TR
+      TH: Year
+      TH: in May
+      TH [2x1]: (ten sacks)
+      TH [2x1]: (two sacks)
+    TR
+      TH: 
+      TH: Real
+      TH: Guess
+      TH: Range
+      TH: Guess
+      TH: Range
+    TR
+      TH: 1911
+      TD: 0.52
+      TD: 0.53
+      TD: [0.51,0.55]
+      TD: 0.54
+      TD: [0.50,0.56]
+    TR
+      TH: 1912
+      TD: 0.62
+      TD: 0.63
+      TD: [0.61,0.65]
+      TD: 0.64
+      TD: [0.60,0.66]
+    TR
+      TH: 1913
+      TD: 0.72
+      TD: 0.73
+      TD: [0.71,0.75]
+      TD: 0.74
+      TD: [0.70,0.76]
+Sect
+  Caption: Table 2: K5b stacked, one line
+  Table
+    TR
+      TH: Product
+      TH: Gain
+      TH: Loss
+    TR
+      TH: OAT
+      TD: 5.5
+      TD: −324.5
+    TR
+      TH: RYE + OAT
+      TD: 7.2
+      TD: −328.9
+    TR
+      TH: RYO
+      TD: 13.5
+      TD: −91.6
+    TR
+      TH: Amount [kg]
+      TH: HAY
+      TH: RYO
+    TR
+      TH: Ed
+        Formula alt=capital E sub d
+      TD: 1715
+      TD: 3535
+    TR
+      TH: Td
+        Formula alt=capital T sub d
+      TD: 30
+      TD: 68
+    TR
+      TH: Tf (0.5)
+        Formula alt=capital T sub f
+      TD: 15
+      TD: 32
+Sect
+  Caption: Table 3: K6b with end
+  Table
+    TR
+      TH: Measure
+      TH [2x1]: Way D
+      TH [2x1]: Way L
+      TH: GC
+    TR
+      TH: 
+      TH: ML
+      TH: SL
+      TH: ML
+      TH: SL
+      TH: SL
+    TR
+      TH: g
+        Formula alt=g
+      TD: 1.6
+      TD: 1.6
+      TD: 0.1
+      TD: 0.5
+      TD: 0.1
+    TR
+      TH: Time (s)
+      TD: 15.19
+      TD: 186.4
+      TD: 84.3
+      TD: 12.9
+      TD: 953.1
+    TR
+      TH: e
+        Formula alt=e
+      TD: 0.13
+      TD: 0.12
+      TD: 0.07
+      TD: 0.37
+      TD: 0.05
+Sect
+  Caption: Table 4: K8 stacked, no line on top
+  Table
+    TR
+      TH: Product
+      TH: Gain
+      TH: Loss
+    TR
+      TH: OAT
+      TD: 5.5
+      TD: −324.5
+    TR
+      TH: RYE + OAT
+      TD: 7.2
+      TD: −328.9
+    TR
+      TH: RYO
+      TD: 13.5
+      TD: −91.6
+    TR
+      TH: Amount [kg]
+      TH: HAY
+      TH: RYO
+    TR
+      TH: Ed
+        Formula alt=capital E sub d
+      TD: 1715
+      TD: 3535
+    TR
+      TH: Td
+        Formula alt=capital T sub d
+      TD: 30
+      TD: 68
+    TR
+      TH: Tf (0.5)
+        Formula alt=capital T sub f
+      TD: 15
+      TD: 32

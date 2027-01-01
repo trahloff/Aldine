@@ -1,0 +1,38 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french,english]{babel}
+\usepackage{amsmath,graphicx,booktabs}
+\title{L'élevage des chèvres dans les villages de montagne}
+\author{A. Auteur}
+\let\first\maketitle
+\renewcommand{\maketitle}{\selectlanguage{french}\first}
+\begin{document}
+\selectlanguage{english}
+\maketitle
+\begin{abstract}
+This paper tells how the goats of the mountain villages are kept over the winter, and what the people of these villages do with the milk that they give in spring.
+\end{abstract}
+\section{Introduction}
+Les chèvres sont gardées dans les étables pendant tout l'hiver, et les habitants du village leur donnent du foin qui a été coupé pendant l'été sur les pentes de la montagne.
+
+Plusieurs travaux se concentrent sur l'estimation du lait par chèvre selon la race, la pente et la saison.
+
+Nous montrons dans cet article que le lait est meilleur quand les chèvres sortent tous les jours, même si la neige est encore haute devant la porte de l'étable.
+\section{Méthodologie}
+La méthodologie comprend quatre étapes : la pesée, la traite, le calcul et la vérification des résultats obtenus.
+\begin{table}[h]\centering
+\caption{Taille des troupeaux et nombre de chèvres}
+\begin{tabular}{lrr}\toprule
+Village & Taille & Nombre de chèvres \\ \midrule
+Haut & 12 & 30 \\ Faible & 14 & 28 \\ Aucun & 3 & 5 \\ \bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[h]\centering\rule{3cm}{2cm}
+\caption{Évolution du lait par semaine}
+\end{figure}
+La pesée se fait le matin avant la sortie des chèvres, et le calcul est fait le soir par les enfants du village qui savent déjà compter.
+Le lait vaut $0,9$ par jour, et $L = 20,886 + 1,004d + 1,037c$ avec $R^2=0,989$ et un lait proche de $0,9$ ; le seuil est $R^2 \geq 0.9$.
+\section{Remerciements}
+Nous remercions les habitants du village pour leur aide et pour le fromage qu'ils nous ont donné pendant toute la durée de ce travail.
+\end{document}

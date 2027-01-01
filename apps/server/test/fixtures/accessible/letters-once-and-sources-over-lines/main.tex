@@ -1,0 +1,32 @@
+% Letters under two accents in the rows of a display, four typed dots, and
+% raised citations whose command goes over the end of a line.
+\documentclass{article}
+\usepackage{amsmath,bm}
+\usepackage[super]{cite}
+\def\V#1{\mbox{\boldmath $#1$}}
+\begin{document}
+\title{Sacks and carts}
+\author{A. Miller}
+\maketitle
+The sacks hold, where $\V{1}$ denotes the identity. By the rule\footnote{It is
+an old one.} $\int_0^1 y^c dy=1/(c+1)$ they weigh the same.
+
+Walls are heavy,\cite%
+{ab,cd,ef} and doors are not.\cite{gh,
+ab} He wrote:
+\begin{quote} The mill does not turn.\cite{gh}% nor does it now
+\end{quote}
+By J$\mathrm{\ddot{o}}$rgensen of Qu$\acute{i}$mica, while $\ddot{o}$ is a speed.
+\begin{eqnarray}
+&& t\,u=\bar K,\qquad t\,w=\frac{1}{3}\,\dot{\bar K},\nonumber\\
+&& P=\frac{\dot{\bar K}}{3}\,(\dot u-w)
+\end{eqnarray}
+Here $m=1,2,....$ and $\{1,c,....,c^{b-1}\}$ with $K_0<K_1<...<K_r<....$, and last
+\[ a_1,a_2,.... \]
+\begin{thebibliography}{9}
+\bibitem{ab} Karl von der Heide and J\"org M\"uller. Applied milling. Mill Press, second edition, 2011.
+\bibitem{cd} C. Carter, Carts, Mill Press, 1999.
+\bibitem{ef} E. Farmer, Farms, Mill Press, 2000.
+\bibitem{gh} G. Hauler, Loads, Mill Press, 2001.
+\end{thebibliography}
+\end{document}

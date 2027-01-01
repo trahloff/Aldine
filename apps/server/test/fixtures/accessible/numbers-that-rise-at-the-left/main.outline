@@ -1,0 +1,89 @@
+Sect
+  Caption: Table 1: Rope by depth.
+  Table
+    TR
+      TH: Depth
+      TH: Rope
+      TH: Hours
+    TR
+      TH: 300
+      TD: 0.11
+      TD: 0.21
+    TR
+      TH: 600
+      TD: 0.09
+      TD: 0.18
+    TR
+      TH: 1,200
+      TD: 0.05
+      TD: 0.11
+Sect
+  Caption: Table 2: Two scales.
+  Table
+    TR
+      TH: North
+      TH: South
+      TH: Sum
+    TR
+      TD: 4.1
+      TD: 3.0
+      TD: 7.1
+    TR
+      TD: 3.9
+      TD: 3.3
+      TD: 7.2
+    TR
+      TD: 4.4
+      TD: 2.8
+      TD: 7.2
+    TR
+      TD: 4.0
+      TD: 3.1
+      TD: 7.1
+Sect
+  Caption: Table 3: What was said.
+  Table
+    TR
+      TH: Year
+      TH: Miller
+      TH: Word
+    TR
+      TD: 1901
+      TD: Anna
+      TD: ropes are dear
+    TR
+      TD: 1902
+      TD: Bert
+      TD: ropes are cheap
+    TR
+      TD: 1907
+      TD: Carl
+      TD: no ropes at all
+Sect
+  Caption: Table 4: Grid of depth and width.
+  Table
+    TR
+      TH: Depth
+      TH: Width
+      TH: Rope
+      TH: Hours
+    TR
+      TD: 1
+      TD: 10
+      TD: 0.11
+      TD: 0.21
+    TR
+      TD: 1
+      TD: 20
+      TD: 0.12
+      TD: 0.24
+    TR
+      TD: 2
+      TD: 10
+      TD: 0.15
+      TD: 0.28
+    TR
+      TD: 2
+      TD: 20
+      TD: 0.17
+      TD: 0.31

@@ -59,6 +59,9 @@ eq(told(...['a.pdf', 'b.pdf', 'a.pdf'].map((name, i) => at(i + 1, { kind: 'glyph
 eq(told(...[2, 7].map((n) => at(n, { kind: 'advice', same: 'marks caption bold', name: `Table ${n}`, text: `The caption of Table ${n} says that bold marks something. A listener does not hear that` }))), [
   ['The captions of Tables 2 and 7 say that bold marks something. A listener does not hear that', '', 2],
 ], 'captions that say the same');
+eq(told(...[2, 7].map((n) => at(n, { kind: 'advice', same: 'barely', name: `Figure ${n}`, text: `Figure ${n} is told by little more than its labels: what leads where and what belongs together is not sure enough to be told. Describe it, and a listener hears your words instead` }))), [
+  ['Figures 2 and 7 are told by little more than their labels: what leads where and what belongs together is not sure enough to be told. Describe them, and a listener hears your words instead', '', 2],
+], 'drawings of which little is sure');
 eq(notesFor([at(1, { kind: 'language', text: 'One' }), at(2, { kind: 'language', text: 'Two' })]).length, 2, 'notes that have nothing in common stay apart');
 
 // ---- what to do, where the note does not say it
@@ -117,6 +120,101 @@ eq(write('captions-typed-in-tables').outline.match(/^ +Caption: .{0,20}/gm).map(
 
 check(/TH \[2x1\]: Mean of all/.test(write('many-groups-and-a-mean').outline), 'five names in seventeen rows name all of them, four times four by \\multirow');
 eq(write('marks-of-notes-in-rows').outline.match(/Formula alt=.*/g).slice(0, 4), ['c equals d, equation (1); e equals f, equation (2)', 'a equals b plus c', 'g equals h', 'k equals l, equation (3); m equals n, equation (4)'].map((w) => `Formula alt=${w}`), 'the mark of a note in align, which is set twice, is no number of the formula');
+
+{
+  const rowsOf = (name) => write(name).outline.split(/^ *TR$/m).slice(1).map((r) => (r.match(/^ *T[HD](?: \[[^\]]*\])?:.*/gm) || []).map((c) => c.trim().replace(/^T/, '')).join(' | '));
+  const rows = rowsOf('last-heads-rules-and-parts');
+  eq([rows[1], rows[8], rows[16], rows.length], ['H: Orchard | H: Pears | H: Plums | H: Pears | H: Plums | H: Plums', 'D: | H: by day | D: 2 | D: 3', 'H: Rules of the mill', 47], 'Mean over one column; by day below Old mill over two; rules over several pages in one column');
+  const journal = write('captions-of-a-journal').outline;
+  eq([journal.match(/Caption: .*/g), journal.match(/^ *Table$/gm).length], [['Caption: TABLE 1 Fruit weights per orchard', 'Caption: TABLE 2 Fruit weights per hill'], 2], 'a deluxetable whose class sets the caption as a row, and longtable*');
+  const again = rowsOf('heads-again-with-digits');
+  eq([again[5], again[6].slice(0, 10), again[11].slice(0, 10)], ['H: Wool ↑ | H: | H: North | H: 2D | H: 2.5D | H: 3D | H: North | H: 2D | H: 2.5D | H: 3D', 'D: | H: 32', 'D: | D: 32'], 'the names again for another first name, though some begin with digits; numbers name rows only where the same come back');
+  const days = rowsOf('heads-again-below-a-name');
+  eq([days[1], days[2].slice(0, 10), days[5].slice(0, 25), days[6].slice(0, 10)], ['H: Milk ↓ | H: | H: North | H: 2D | H: 2.5D | H: 3D | H: North | H: 2D | H: 2.5D | H: 3D', 'D: | H: 32', 'H: Wool ↑ | H: | H: North', 'D: | H: 32'], 'the same where Days stands beside the spans, and two lines below each head');
+  eq(write('title-parted-behind-a-sign').outline.match(/^H1: .*/m)[0], 'H1: goat360: Uma Ferramenta para Videos 360\u25e6 com Cabras', 'a title of two lines with a sign between them');
+  const long = rowsOf('long-tblr-with-indices');
+  eq([long.length, long[0], long[60]], [61, 'H: Tree | H: May | H: June', long[60]], 'x_1^2, set as x, 2, 1, is still the cell the source types, and the caption is no row');
+}
+
+// ---- units whose signs are letters and primes elsewhere
+{
+  const said = (name) => write(name).outline.match(/alt=.*/g).map((l) => l.slice(4));
+  const coil = said('ohms-and-strokes-of-units');
+  eq([coil.slice(0, 5), coil.slice(6, 8)], [['ohms', 'kilohms', 'megohms', 'megohms', 'capital R equals 0.2 milliohms'], ['ohms m to the minus 1', 'rho equals 8 the fraction nanoohms over capital K end fraction']], 'Ω of siunitx is a unit');
+  eq(coil.slice(8, 15), ['degrees', 'arcminutes', 'arcseconds', 'theta equals 3 degrees 4 arcminutes', 'arcseconds', 'arcminutes over h', 'delta equals 3.10 open paren 2 close paren arcseconds'], 'and so are the strokes of an angle');
+  eq(coil.slice(15), ['microohms', 'r equals 9 microohms', 'ohms', 'capital omega', 'f prime open paren x close paren', 'x double prime', 'vertical bar capital omega vertical bar equals 2 capital omega sub 0'], 'but a domain and a derivative stay what they are');
+  eq(said('ohms-typed-by-hand'), ['ohms', 'capital R equals 120 ohms', '4.7 kilohms', 'megohms', 'ohms', 'ohms', '6 kilohms', '10 cubed ohms', '8 microohms', 'capital omega', '2 capital omega', 'd capital omega'], 'ohms typed by hand where the text speaks of a resistance');
+  eq(said('omegas-and-primes-of-letters').filter((s) => /ohm|arc/.test(s)), [], 'no unit where nothing tells of one');
+}
+
+// ---- an aligned behind a brace
+eq(write('cases-set-by-aligned').outline.match(/alt=.*/g).map((l) => / cases;/.test(l)), [true, false, false], 'values with their conditions are cases, equations and lines of another kind are none');
+
+// ---- heads as the author says they are, and tables the writer asks about
+{
+  const told = write('heads-as-the-author-says').outline.split(/^ *Table$/m).slice(1).map((t) => t.split(/^ *TR$/m).slice(1).map((r) => (r.match(/^ *(?:T[HD](?: \[[^\]]*\])?:)/gm) || []).map((c) => c.trim()[1]).join('')));
+  eq(told[1], ['HHH', 'HDD', 'HDD', 'HHH', 'HDD', 'HDD'], 'rows 1, 4 and first column');
+  eq(told[3], ['HHHH', 'HHDD', 'HHDD', 'HHDD'], 'first row and 2 columns');
+  eq([told[5], told[6]], [['HHH', 'DDD', 'DDD', 'DDD'], ['DDD', 'DDD', 'DDD', 'DDD']], 'first row, and none');
+
+  const { Source } = require(path.join(access, 'source.js'));
+  const read = (words) => { const { rows, more, columns } = Source.prototype.headerOf.call({ lines: () => ['', `% !header = ${words}`] }, { file: 'main.tex', line: 1 }) || {}; return [rows, more, columns]; };
+  eq(['rows 1, 5 and 2 columns', 'rows 1, 5, and 12', 'rows 1, 2 and 5', '2 rows and first column', 'rows 1, 7 and 13 and 3 columns'].map(read), [[1, [5], 2], [1, [5, 12], 0], [2, [5], 0], [2, [], 1], [1, [7, 13], 3]], 'rows further down, and how many columns');
+
+  const { questionOf, toldAs, answerFor } = require(path.join(access, 'sure.js'));
+  /** A table of words: # a head of its column, ^ one of its row, = before a row below a line. */
+  const table = (...rows) => ({ role: 'Table', kids: rows.map((r) => ({
+    role: 'TR', isBelowLine: r.startsWith('='),
+    kids: r.replace(/^=/, '').split(' | ').map((c) => ({ role: /^[#^]/.test(c) ? 'TH' : 'TD', scope: { '#': 'Column', '^': 'Row' }[c[0]], columns: 1, rows: 1, kids: [{ pieces: [{ kind: 'G', text: c.replace(/^[#^]/, '') }] }] })),
+  })) });
+  const answers = (t) => questionOf(t)?.options.map((o) => o.answer) ?? null;
+  eq(answers(table('#Mill | #May | #June', '=^Old | 1.2 | 2.3', '^New | 1.5 | 2.9', '^Hill | 1.9 | 2.1')), null, 'a table like most is asked about by nobody');
+  eq(answers(table('#Mill | #May | #June', '^Old | open | closed', '^New | 1.5 | 2.9', '^Hill | 1.9 | 2.1')), ['first row and first column', '2 rows and first column'], 'words over numbers with no line between');
+  eq(answers(table('#Mill | #May | #June', '=^Old | 1.2 | 2.3', '^New | 1.5 | 2.9', '=^Cart | Road | Load', '=^Red | 1.9 | 2.1', '^Blue | 1.7 | 2.6')), ['rows 1, 4 and first column', 'first row and first column'], 'names further down');
+  eq(answers(table('#Cart | #Load | #Hours', '=^Red | rye | 1.2', '^Red | oats | 1.5', '^Blue | rye | 1.9', '^Blue | oats | 1.8')), ['first row and first column', 'first row and 2 columns'], 'a later column that tells rows apart');
+  eq(answers(table('#Mill | #Upper lamp | #Short road', '#Third sack | #closed | #open', '^Third lamp | 1.96 | 0.61', '^Old yard | 41.95 | 36.93')), ['2 rows and first column', 'first row and first column'], 'a second row that begins as those below it');
+  eq(answers(table('#Real | #Guess | #Miss', '=3 | 1.2 | 2.3', '1 | 1.5 | 2.9', '2 | 1.9 | 2.1')), ['first row', 'first row and first column'], 'a first column with no two alike');
+  eq(answers(table('#Cart | #Owner | #Load | #Hours', '=^Red | Anna | ^rye | 1.2', '^Red | Anna | ^oats | 1.5', '^Blue | Bert | ^rye | 1.9', '^Blue | Bert | ^oats | 1.8')), null, 'names the comment cannot say');
+  eq(answerFor(toldAs(table('#A | #B', '#C | #D', '=^e | 1', '^f | 2'))), '2 rows and first column', 'what is told, as the comment says it');
+}
+
+// ---- columns of words that name the rows, and heads in the middle
+{
+  const rowsOf = (name) => write(name).outline.split(/^ *TR$/m).slice(1).map((r) => (r.match(/^ *T[HD](?: \[[^\]]*\])?:.*/gm) || []).map((c) => c.trim().replace(/^T/, '').replace(/ \[[^\]]*\]/, '')).join(' | '));
+  const names = rowsOf('columns-of-names');
+  eq([names[1], names[6]].map((r) => r.replace(/ \| D: .*/, '')), ['H: Front garden | H: small | H: spring', 'H: Back garden | H: small | H: autumn'], 'each column of words that tells rows apart names them');
+  eq(names.slice(8, 12).map((r) => r.match(/H: /g).length), [1, 1, 1, 1], 'the owner and the river of a mill are what it has');
+  eq(names.slice(13).map((r) => r.replace(/ \| D: .*/, '')), ['H: Red cart | H: rye', 'H: oats', 'H: Blue cart | H: rye', 'H: Blue cart | H: oats'], 'with and without cells over several rows');
+  const over = rowsOf('spans-over-the-columns-below');
+  eq(over.filter((r) => /q|K\d/.test(r)).map((r) => /D: /.test(r)), [false, false, false, false], 'q = 6 over all columns, (K1) and (K2) over two each are heads');
+  const kinds = rowsOf('names-of-several-kinds');
+  eq(kinds.slice(1, 4).map((r) => r.replace(/ \| D: .*/, '')), ['H: Q | H: 1.5', 'H: 1.4', 'H: 1.3'], 'numbers under Setting, which stands over both columns');
+  eq([kinds[7].slice(0, 11), kinds[10].slice(0, 11)], ['D: | H: Ash', 'D: | H: Oak'], 'a name beside the middle of its rows, with nothing before it');
+  eq(kinds[14], 'H: Ash | H: 30% data | H: Joint | H: By hand | D: 3.1', 'what changes between two names is one too');
+  const grids = rowsOf('grids-in-floats').map((r) => r.split(' | ').map((c) => c[0]).join(''));
+  eq(grids, ['DD', 'DD', 'HHH', 'HDD', 'HDD'], 'a tabular and an array alone in the display of a float for tables are tables; a = 3.1 in each row names no column');
+  const wheels = rowsOf('a-head-the-top-does-not-say');
+  eq([wheels[2], wheels[7]], ['H: | H: Probe x | H: Probe y | H: Probe z', 'D: closed | D: open | D: open'], 'a head in the middle where the top says nothing of these columns');
+  const rising = rowsOf('numbers-that-rise-at-the-left').map((r) => r.split(' | ').map((c) => c[0]).join(''));
+  eq(rising, ['HHH', 'HDD', 'HDD', 'HDD', 'HHH', 'DDD', 'DDD', 'DDD', 'DDD', 'HHH', 'DDD', 'DDD', 'DDD', 'HHHH', 'DDDD', 'DDDD', 'DDDD', 'DDDD'], 'a depth says for what its row holds; results that do not rise, a year beside words, and a depth that needs its width, name nothing');
+  const kindsOf = (name) => rowsOf(name).map((r) => r.split(' | ').map((c) => c[0]).join(''));
+  eq(kindsOf('heads-of-more-rows'), ['HH', 'HHHH', 'HHHH', 'HDDD', 'HDDD', 'HHH', 'HHH', 'HDD', 'HDD', 'HHH', 'HHH', 'HDD', 'HDD', 'HHH', 'HHH', 'HDD', 'HDD'], 'a third row with two lines below it, (1) | (2) | (3), units, and Up | Down below a blank corner');
+  const two = rowsOf('names-on-two-lines');
+  eq([two[3], two[6], two[7], two[11].slice(0, 32)], ['H: Trial 4 heated | D: 9 | D: 3', 'H: Blur filter Size=3 | H: Ours | D: 3.1 | D: 4.1', 'H: Foo | D: 3.2 | D: 4.2', 'H: Sharp filter Size=5 | H: Ours'], 'a name typed on two lines is one, above its values and beside the middle of its rows');
+  eq(kindsOf('tables-without-a-head'), ['DD', 'DD', 'DD', 'DD', 'DD', 'HD', 'HD', 'HD', 'HD', 'HD', 'HD'], 'pictures and equations have none, and Input names its rows as Output does');
+  const alone = kindsOf('groups-alone-and-thousands');
+  eq([alone.slice(0, 4), alone.slice(8, 12), alone.slice(12, 14)], [['HD', 'HD', 'HD', 'HD'], ['HD', 'D', 'HD', 'D'], ['HHH', 'HH']], 'a list of signs, and groups of two rows with nothing above them, have no head; units below names are one');
+  eq(rowsOf('groups-alone-and-thousands').slice(19), ['H: Old | D: 243 | D: 73,415 | D: 2,038', 'H: New | D: 51 | D: 599,108 | D: 1,207,300', 'H: Pair | D: (3, 415) | D: x1,234 | D: 1, 2'], 'thousands that are all of a cell');
+  eq((write('two-marks-at-a-cell').outline.match(/H: QuickSort.*\n *Reference\n *Reference\n/) || []).length, 1, 'two marks of notes behind one name');
+  eq(kindsOf('rows-named-by-numbers-and-pairs'), ['HHH', 'HHHH', 'HDDD', 'HDDD', 'HDDD', 'HDDD', 'HHH', 'HDD', 'HDD', 'HDD', 'HHHHHH', 'HHDDDD', 'HHDDDD', 'HHDDDD', 'HHDDDD', 'DHDDDD', 'HHH', 'DDD', 'DDD', 'DDD', 'HHH', 'HDD', 'HDD', 'HDD', 'HHH', 'HDD', 'HDD', 'HDD', 'HHH', 'HDD', 'HDD', 'HDD', 'HHH', 'HDD', 'HDD', 'HDD', 'HHH', 'DDD', 'DDD', 'DDD', 'DDD'], 'years above an average, pairs, and a number that goes on below itself name the rows, as do shares, sets and a count from 0; results do not, nor years above a row that breaks their order');
+  eq(kindsOf('heads-wherever-the-lines-are'), ['HHHH', 'HHHH', 'HHHHHH', 'HDDDDD', 'HDDDDD', 'HDDDDD', 'HHH', 'HDD', 'HDD', 'HDD', 'HHH', 'HDD', 'HDD', 'HDD', 'HHHH', 'HHHHHH', 'HDDDDD', 'HDDDDD', 'HDDDDD', 'HHH', 'HDD', 'HDD', 'HDD', 'HHH', 'HDD', 'HDD', 'HDD'], 'a third row, a second table below the first, and a first line that stands below the values');
+  eq(kindsOf('numbers-beside-names'), ['HHH', 'HHHHH', 'HDDDD', 'HDDDD', 'HHHH', 'HHDD', 'HHDD', 'HHDD', 'HHDD', 'HHDD', 'HHDD', 'HHHH', 'HHDD', 'HHDD', 'HHDD', 'HHDD', 'HHHH', 'DDDD', 'DDDD', 'DDDD', 'HHH', 'HDDDD', 'HDDDD', 'HDDDD'], 'numbers under groups are heads where they rise in each; a number and the word behind it name the row together, unless two rows have both alike');
+  eq(kindsOf('heads-in-turn'), ['HH', 'DD', 'HH', 'DD', 'HH', 'DD', 'HH', 'DD'], 'every other row names what stands below it');
+  eq(kindsOf('heads-said-over-boxes'), ['DDD', 'DDD', 'HHH', 'HDD', 'HDD', 'DDD', 'DDD', 'DDD', 'HHH', 'DDD', 'DDD', 'HHH', 'HD', 'DD', 'DDD', 'DD', 'DD', 'HD', 'DD', 'DDD', 'DD', 'DD'], 'what is said above a table in a box is found, and is said of no array in its cells');
+  const counts = rowsOf('counts-under-spans');
+  eq([counts[1], counts[6].slice(0, 15), counts[10].slice(0, 15)], ['H: Fruit | H: 0 | H: 1 | H: 3 | H: 0 | H: 1 | H: 3', 'H: Anna | D: 1 ', 'H: Anna | D: 1 '], 'numbers that count under each span are heads over values of another kind, and a picker is none');
+  eq(over.filter((r) => /not measured/.test(r)), ['D: not measured | D: closed', 'D: not measured | D: closed'], 'what stands for two values is none');
+}
 
 // ---- names in the second and third column
 {

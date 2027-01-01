@@ -1,0 +1,119 @@
+Sect
+  Caption: Table 1: Results by fruit, size and season.
+  Table
+    TR
+      TH: Garden
+      TH: Size
+      TH: Season
+      TH: Pears
+      TH: Figs
+      TH: Nuts
+      TH: Plums
+    TR
+      TH: Front garden
+      TH: small
+      TH: spring
+      TD: .874
+      TD: .236
+      TD: .741
+      TD: 2.05
+    TR
+      TH: Front garden
+      TH: small
+      TH: autumn
+      TD: 1.000
+      TD: .318
+      TD: .467
+      TD: 1.34
+    TR
+      TH: Front garden
+      TH: large
+      TH: spring
+      TD: .633
+      TD: .051
+      TD: .592
+      TD: 3.41
+    TR
+      TH: Front garden
+      TH: large
+      TH: autumn
+      TD: .815
+      TD: .174
+      TD: .206
+      TD: 2.86
+    TR
+      TH: Back garden
+      TH: small
+      TH: spring
+      TD: .542
+      TD: .407
+      TD: .738
+      TD: 1.92
+    TR
+      TH: Back garden
+      TH: small
+      TH: autumn
+      TD: .681
+      TD: .365
+      TD: .519
+      TD: 2.57
+Sect
+  Caption: Table 2: What each mill has.
+  Table
+    TR
+      TH: Mill
+      TH: Owner
+      TH: River
+      TH: Sacks
+      TH: Carts
+    TR
+      TH: Old mill
+      TD: Anna
+      TD: Rhine
+      TD: 120
+      TD: 3
+    TR
+      TH: New mill
+      TD: Bert
+      TD: Main
+      TD: 340
+      TD: 7
+    TR
+      TH: Hill mill
+      TD: Carl
+      TD: Main
+      TD: 210
+      TD: 4
+    TR
+      TH: Low mill
+      TD: Anna
+      TD: Neckar
+      TD: 180
+      TD: 2
+Sect
+  Caption: Table 3: Carts by way.
+  Table
+    TR
+      TH: Cart
+      TH: Load
+      TH: Hours
+      TH: Price
+    TR
+      TH [1x2]: Red cart
+      TH: rye
+      TD: 1.2
+      TD: 30
+    TR
+      TH: oats
+      TD: 1.9
+      TD: 34
+    TR
+      TH: Blue cart
+      TH: rye
+      TD: 1.4
+      TD: 31
+    TR
+      TH: Blue cart
+      TH: oats
+      TD: 1.7
+      TD: 36

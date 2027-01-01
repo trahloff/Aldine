@@ -10,6 +10,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { eachNode } = require('./nodes.js');
 const { isText, isImage, piecesOf, textOf, wordsOf, each } = require('./elements.js');
 const { within, groupsAt, withoutAsides } = require('./source.js');
 const { append, maxOf, minOf } = require('./lists.js');
@@ -76,7 +77,7 @@ function leavesOf(xml) {
     const script = !up || up.script === 0 ? own : up.script;
     // a power in an index may stand above the line
     const deep = !!up && (up.deep || (!!up.script && !!own));
-    if (/^m(i|n|o|text)$/.test(tag)) out.push({ tag, script, deep: deep || tag === 'mtext', isUnit: /intent="_(?:teslas|liters)"/.test(attributes), isMeant: tag === 'mtext' && /intent="_(?:subject-to|such-that|with-respect-to)"/.test(attributes), isTranspose: attributes.includes('intent="_transpose"') || (!!up?.isTransposed && own === 1) || (!!up?.isInverse && /^[T⊤⊺]$/.test(text.normalize('NFKC'))), isDegree: !!up?.isDegree && own === 1, text: text.replace(/&(\w+);/g, (all, name) => entities[name] || all) });
+    if (/^m(i|n|o|text)$/.test(tag)) out.push({ tag, script, deep: deep || tag === 'mtext', isUnit: /intent="_(?:teslas|liters|(?:kil|meg|giga|tera|milli|nano|pico|micro|)ohms)"/.test(attributes), isMeant: tag === 'mtext' && /intent="_(?:subject-to|such-that|with-respect-to)"/.test(attributes), isTranspose: attributes.includes('intent="_transpose"') || (!!up?.isTransposed && own === 1) || (!!up?.isInverse && /^[T⊤⊺]$/.test(text.normalize('NFKC'))), isDegree: !!up?.isDegree && own === 1, text: text.replace(/&(\w+);/g, (all, name) => entities[name] || all) });
     if (!alone) open.push({ tag, script, deep, accent: attributes.includes('accent="true"'), isTransposed: /[_-]transpose\)"/.test(attributes), isDegree: /[_-]degrees\)"/.test(attributes), isInverse: tag === 'mrow' && !!up?.isTransposed && own === 1, kids: 0 });
   }
   return out;
@@ -124,7 +125,7 @@ const FRAMEWORK = /\ba diagram of boxes;(?: (?:one row|\d+ rows) of[^;]*;)?|\b(?
 /** The T or other sign of a transposed matrix, which is told by what it means. */
 const TRANSPOSE = 'transpose';
 /** The single letters and the numbers a formula is told with, in order; the ℜ of \Re is told by what it means. */
-const saidIn = (words) => (words.replace(FRAMEWORK, ' ').replace(/\bper minute\b/g, 'min 1').replace(/\bequals in distribution\b/g, 'equals d').replace(/\bthe real part of\b/g, 'capital R').replace(/\bthe imaginary part of\b/g, 'capital I').replace(/\binverse (?=(?:hyperbolic )?(?:co)?(?:sine|tangent)\b)/g, '1 ').match(/\d+(?:[.,]\d+)*|\.\d+|[\p{L}\p{M}]+/gu) || []).flatMap((w, i, list) => {
+const saidIn = (words) => (words.replace(FRAMEWORK, ' ').replace(/\bper minute\b/g, 'min 1').replace(/\bequals in distribution\b/g, 'equals d').replace(/\bthe real part(?: of)?\b/g, 'capital R').replace(/\bthe imaginary part(?: of)?\b/g, 'capital I').replace(/\binverse (?=(?:hyperbolic )?(?:co)?(?:sine|tangent)\b)/g, '1 ').match(/\d+(?:[.,]\d+)*|\.\d+|[\p{L}\p{M}]+/gu) || []).flatMap((w, i, list) => {
   if (w === 'transpose') return [TRANSPOSE];
   const letter = NAMES_OF_LETTERS.get(w) || (/^(?:\p{L}\p{M}*|[.,\d]+)$/u.test(w) ? w : null);
   return letter ? [list[i - 1] === 'capital' ? letter.toUpperCase() : letter] : [];
@@ -194,6 +195,13 @@ function unprintedIn(x) {
   return typed.filter((c) => !same(c).some((s) => shown.has(s)));
 }
 
+/** The words of a formula without those its author has for a sign: the "a" of "is a copy of" is no letter of it. */
+function withoutOwnWords(x, said) {
+  const own = new Set();
+  if (x.tree) eachNode([x.tree], (y) => { if (y.isOwnWords && y.said) own.add(y.said); });
+  return [...own].reduce((words, w) => words.replaceAll(w, ' '), said);
+}
+
 /** Compares the letters and digits a formula shows with those it is told with. */
 function checkFormula(x, note, fonts, words) {
   const said = x.alt || '';
@@ -208,7 +216,7 @@ function checkFormula(x, note, fonts, words) {
     return;
   }
   const leaves = leavesOf(x.mathml);
-  const other = differs(said, x.mathml, leaves);
+  const other = differs(withoutOwnWords(x, said), x.mathml, leaves);
   if (other) {
     const [first] = [...other.lost, ...other.added];
     note('spoken', x, `The words of a formula do not say what its MathML says${first ? `: "${first}" is only in ${other.lost.length ? 'the MathML' : 'the words'}` : ', but another order'}. Screen readers that take the one or the other read two different formulas`);

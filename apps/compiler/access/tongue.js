@@ -280,7 +280,7 @@ class Teller {
         // n above k has no "with" before it, as an arrow with f above has
         if (phrase.english === 'above' && !this.isWith) { this.push(language.limits.above); i++; continue; }
         // μ(·, v): "point virgule" is a semicolon in French, and "punto virgola" as good as one in Italian
-        if ((phrase.english === 'dot' || (phrase.english === 'period' && [tokens[i - 1], tokens[i + 1]].every((t) => /^(?:comma|paren|open|close|bracket)$/.test(t?.text)))) && language.place && [i - 1, i + 1].some((n) => tokens[n]?.text === 'comma')) { this.push(language.place); i++; continue; }
+        if ((phrase.english === 'dot' || (phrase.english === 'period' && [tokens[i - 1], tokens[i + 1]].every((t) => /^(?:comma|paren|open|close|bracket|brace)$/.test(t?.text)))) && language.place && [i - 1, i + 1].some((n) => tokens[n]?.text === 'comma')) { this.push(language.place); i++; continue; }
         // [0, 1] is no number
         if (phrase.english === 'comma' && ((this.decimals && this.isInList(i)) || this.isInTwoFaces(i))) {
           this.push(',', true);
@@ -291,6 +291,8 @@ class Teller {
         }
         // "with f above and g below", "for i from 1 to n and j": it joins words and no statements
         if (phrase.english === 'and' && (this.isWith || this.isCounted || /^numbers$/.test(tokens[i + 1]?.text) || (tokens[i + 1]?.text === 'the' && (tokens[i + 2]?.text === 'number' || (tokens[i + 2]?.text === 'other' && tokens[i + 3]?.text === 'number'))) || (tokens[i + 1]?.text === 'other' && tokens[i + 2]?.text === 'numbers') || (/^\d+$/.test(tokens[i + 1]?.text) && /^(?:other|numbers?|lines?|arrows?|two-way|plots?)$/.test(tokens[i + 2]?.text)))) { this.push(language.limits.and); i++; continue; }
+        // the two labels of an arrow: "labelled equivalence sign and f"
+        if (phrase.english === 'and' && tokens.slice(tokens.slice(0, i).findLastIndex((t) => t.text === ';') + 1, i).some((t) => t.text === 'labelled')) { this.push(language.limits.and); i++; continue; }
         if (phrase.english === 'and' && this.isBetween) { this.isBetween = false; this.push(language.limits.and); i++; continue; }
         if (/^(?:a point )?between$/.test(phrase.english)) this.isBetween = true;
         if (phrase.english === 'for' || phrase.english === 'evaluated at') this.isCounted = true;
@@ -394,6 +396,8 @@ function wordsIn(x, found = { text: new Set(), names: new Set(), decimals: Objec
   if (x.type === 'mn' && x.said) found.decimals.add(x.said);
   x.kids?.forEach((k, i, kids) => { if (k.text === ',' && k.blankBehind && kids[i - 1]?.type === 'mn' && kids[i + 1]?.type === 'mn') found.decimals.parted.add(`${kids[i - 1].text} comma ${kids[i + 1].text}`); });
   if (x.number && x.type === 'mtext') for (const w of (x.text || '').trim().split(/\s+/)) found.names.add(w);
+  // the author's own words for a sign, % !say \sim = …
+  if (x.isOwnWords) for (const w of x.said.split(/[\s,.()]+/).filter(Boolean)) found.text.add(w);
   if (x.type === 'mtext' && !x.number) for (const w of [...((x.text || '').match(/[^\s,;:.]+/gu) || []), ...(x.text || '').split(/\s+/).filter(Boolean)]) found.text.add(w);
   else if (/^m[ino]$/.test(x.type) && x.text) for (const w of x.text.split(/[\s,;:]+/)) for (const form of [w.normalize('NFKC'), w.normalize('NFD').replace(/\p{M}/gu, '')]) found.names.add(form);
   if (wordOf(x)) found.names.add(x.said);
@@ -423,7 +427,7 @@ const STATEMENTS = [
   '^((?:vertical|horizontal) line).*( at )[^,;]*$',
   '^(line|plot|bars|points|arrow|two-way arrow)\\b.*?(, values? )(?:(?! at ).)*( at )',
   '^(line|plot|arrow|two-way arrow)\\b.*?( through \\d+ points)$', '^\\d+ (bars|points)\\b', '^(arrow|two-way arrow)\\b.*?( from )x .*( to )x ',
-  `^(${COUNTED}(?: and ${COUNTED})*(?: between the labels(?:, not told one by one)?)?)$`, '^(in all )', '^(panel) \\d+: ', '^(legend for all panels)', '^\\d+ (panels, not told apart)$', '^(many different labels)', '^many different labels(, among them: )',
+  `^(${COUNTED}(?: and ${COUNTED})*(?: between the labels(?:, not told one by one)?)?)$`, '^(in all )', '^(panel) \\d+: ', '^(legend for all panels)', '^(other labels|another label): ', '^\\d+ (panels, not told apart)$', '^(many different labels)', '^many different labels(, among them: )',
   '^(not told: .+)$', '^((?:(?:the|other) )?(?:labels|values|values and error bars|error bars|pictures|coloured areas|bars|marked points|a marked point|a circle|what is plotted|how they belong together) (?:is|are) not told)$',
   '^((?:labels )?(?:on the left|on the right|in the middle|above all|below all|above|below|row \\d+|column \\d+|in \\d+ (?:rows|columns))(?::|$))',
   '^(numbers in \\d+ rows:)', '^numbers .*( from (?:left to right|top to bottom|bottom to top))(?: \\(\\d+ times\\))?$',
@@ -472,6 +476,7 @@ function marked(x, has, page) {
   if (!x || typeof x !== 'object') return x;
   const y = Object.fromEntries(Object.entries(x).map(([key, value]) => [key, value && typeof value === 'object' && key !== 'pair' ? marked(value, has, page) : value]));
   if (x.type === 'mtext' && !x.number && !x.said) y.text = OURS.test(x.text) ? markedByPage(x.text, page) : x.text.replace(/\p{L}{2,}/gu, (w) => w + OWN); // one letter has no row, and MathCAT is told by it what follows
+  else if (x.isOwnWords) y.said = x.said.replace(/[\p{L}\p{M}]{2,}/gu, (w) => w + OWN);
   else if (x.type === 'mi' && !x.said && !x.operator && [...x.text].length > 1 && has(x.text)) y.text = x.text + OWN;
   else if (wordOf(x)) y.said = x.said + OWN;
   return y;
@@ -486,7 +491,11 @@ function formulaInTongue(x, tag, { speech, mathml }, onMissing) {
   const names = new Set([...own.names, ...own.text].flatMap((w) => [w, w.replace(/^\(|\)$/g, ''), ...w.split(/[-‐–/]/)]).filter(Boolean));
   let [alt, xml] = [x.alt, x.mathml || ''];
   const page = wordsOnPage(x);
-  if (!x.tree && !xml) alt = markedByPage(alt, page);
+  if (!x.tree && !xml) {
+    // Alb_X and id_Y of a diagram stand on the page as AlbX and idY
+    for (const word of new Set(alt.match(/\p{L}{2,}/gu))) if (!has(word) && [...page].some((other) => other.length > word.length && other.includes(word))) page.add(word);
+    alt = markedByPage(alt, page);
+  }
   if ([...own.text, ...own.names].some((w) => /\p{L}{2}/u.test(w) && has(w))) {
     if (!x.tree) return false;
     const tree = marked(x.tree, has, page);
@@ -624,7 +633,7 @@ function forListener(xml, tag, document) {
     const dot = literal(inTongue('dot', tag));
     const place = literal(language.place);
     const UNSEEN = '(?:<mo>[\\u2061-\\u2064]</mo>)*';
-    const EDGE = `<mo(?: [^>]*)?>[(\\[)\\],]</mo>`;
+    const EDGE = `<mo(?: [^>]*)?>[(\\[{)\\]},]</mo>`;
     // a dot of its own, of (., v): two of them are three dots someone typed
     told = told.replace(new RegExp(`(?<=${EDGE}(?:<mrow(?: [^>]*)?>)?${UNSEEN})<mo>\\.(?=</mo>${UNSEEN}<mo>,</mo>)|(?<=<mo>,</mo>${UNSEEN})<mo>\\.(?=</mo>${UNSEEN}(?:</mrow>)?${EDGE})`, 'gu'), `<mo intent="${place}">.`)
       .replace(new RegExp(`(<mo intent=")${dot}(">[^<]</mo>(?:<mo>[\\u2061-\\u2064]</mo>)*<mo>,</mo>)`, 'gu'), `$1${place}$2`)

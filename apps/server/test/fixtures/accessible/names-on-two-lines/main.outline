@@ -1,0 +1,74 @@
+P: Mills.
+Sect
+  Caption: Table 1: Q1 two lines
+  Table
+    TR
+      TH: Name
+      TH: Hits
+      TH: Falls
+    TR
+      TH: Trial 3
+      TD: 5
+      TD: 2
+    TR
+      TH: Trial 4
+      TD: 7
+      TD: 3
+    TR
+      TH: Trial 4 heated
+      TD: 9
+      TD: 3
+    TR
+      TH: Trial 5
+      TD: 8
+      TD: 1
+Sect
+  Caption: Table 2: Q5 middle
+  Table
+    TR
+      TH: Filter
+      TH: Way
+      TH: Mean
+      TH: Worst
+    TR
+      TH [1x5]: Blur filter Size=3
+      TH: Ours
+      TD: 3.1
+      TD: 4.1
+    TR
+      TH: Foo
+      TD: 3.2
+      TD: 4.2
+    TR
+      TH: Bar
+      TD: 3.3
+      TD: 4.3
+    TR
+      TH: Baz
+      TD: 3.4
+      TD: 4.4
+    TR
+      TH: Qux
+      TD: 3.5
+      TD: 4.5
+    TR
+      TH [1x5]: Sharp filter Size=5
+      TH: Ours
+      TD: 2.1
+      TD: 3.1
+    TR
+      TH: Foo
+      TD: 2.2
+      TD: 3.2
+    TR
+      TH: Bar
+      TD: 2.3
+      TD: 3.3
+    TR
+      TH: Baz
+      TD: 2.4
+      TD: 3.4
+    TR
+      TH: Qux
+      TD: 2.5
+      TD: 3.5

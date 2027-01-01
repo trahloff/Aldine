@@ -84,6 +84,9 @@ function inAlphabet(c, face) {
   return String.fromCodePoint(x < 91 ? starts[0] + x - 65 : starts[1] + x - 97);
 }
 
+/** MLModern is a thicker Latin Modern, with the same places: mlmsy10 is lmsy10. */
+const ofLatinModern = (font) => font.replace(/^mlm(?=(?:r|b|mi|sy|ex|ss|tt|csc)[a-z]*\d)/, 'lm');
+
 /** The face of a font by its TFM name; the first pattern that fits. */
 const FACES = [
   // the second and third font of signs has blackboard letters, the second one of letters fraktur, as those of the AMS
@@ -101,7 +104,7 @@ const FACES = [
 ];
 /** Whether the name of a font tells which letters are in it: a script nobody knows by name would be told as plain letters. */
 const hasKnownFace = (font) => { const own = font.toLowerCase().replace(CONCRETE, 'cm'); return FACES.some(([, is]) => is.test(own)) || [TEX_TEXT, ITALICS, LETTERS, SIGNS, EXTENSION, ASCII].some((is) => is.test(font)) || !!signsOf(font) || /\d[rtcyvm]\w?$|-(ot1|t1|ly1|ts1|oml|oms)|^(ec|tc|sf|la|[tp]xr|[tp]1xr|ntx|zptmcm|zpl|psy|stix|libertinus|mdput|fut|fnc|cc|tx|px|ppl|frc|didot|cmm|cmr)/i.test(font); };
-const faceOf = (font) => FACES.find(([, is]) => is.test(font.toLowerCase()))?.[0] || 'rm';
+const faceOf = (font) => FACES.find(([, is]) => is.test(ofLatinModern(font).toLowerCase()))?.[0] || 'rm';
 
 const SMALL_CAPS = /csc|-sc-|sc\d*$|^p[a-z]{2}[a-z]*c[78][try]/;
 /**
@@ -149,7 +152,7 @@ const TYPED_AS_ITSELF = new Map([[172, '¬'], [176, '°'], [177, '±'], [181, '�
  * says; `font`: the TFM name.
  */
 function mathChar({ font: named, code, family, large }, known) {
-  const font = named.replace(CONCRETE, 'cm');
+  const font = ofLatinModern(named.replace(CONCRETE, 'cm'));
   const sign = signsOf(font)?.get(code) || (/^cm(r|bx|ti|sl|ss|tt)\d*$/.test(font) && TYPED_AS_ITSELF.get(code));
   // the 7 of STIX has its place in the list of signs, and there is a bold one
   if (/^[A-Za-z\d]$/.test(sign || '') && faceOf(font) === 'bf') return { text: inAlphabet(sign, 'bf'), face: 'bf' };

@@ -4174,6 +4174,20 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
 .access__acts .btn[aria-disabled] { opacity: 0.45; }
 .modal .access__done { margin: 0; color: var(--ok-text); font-size: var(--text-s); line-height: var(--lh-s); font-weight: 500; }
 .access__figure .access__note { margin-bottom: 0; }
+.access__formula { display: inline-block; max-width: 100%; max-height: 96px; margin-right: var(--space-2); overflow: hidden; vertical-align: middle; font-weight: 400; }
+.access__body h4 code { font-weight: 400; }
+.access__choice { border: 0; margin: 0; padding: 0; min-width: 0; }
+.access__choice legend { padding: 0; }
+.access__choice label { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-0) 0; font-size: var(--text-m); line-height: var(--lh-m); overflow-wrap: anywhere; cursor: pointer; }
+.access__choice label input { flex: none; margin: var(--space-0) 0 0; }
+.access__choice label span { min-width: 0; }
+.access__hint { color: var(--text-2); font-size: var(--text-s); }
+.access__choice .access__own { display: block; width: 100%; margin: var(--space-0) 0 var(--space-1); }
+.access__answered { margin-top: var(--space-2); }
+.access__answered > summary { width: fit-content; cursor: pointer; font-size: var(--text-m); line-height: var(--lh-m); }
+.access__answered > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+.access__answered[open] > summary { margin-bottom: var(--space-2); }
+.modal .access__rest { margin-top: var(--space-2); }
 .access__plain { margin: 0; padding-left: var(--space-4); color: var(--text-2); font-size: var(--text-s); line-height: var(--lh-s); overflow-wrap: anywhere; }
 .access__plain li + li { margin-top: var(--space-1); }
 @media (max-width: 640px) {
@@ -4184,6 +4198,8 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
   .modal--access .modal__row .btn { flex: 1 1 40%; justify-content: center; }
   .access__count { flex-basis: 100%; }
   .access__acts .btn { min-height: 44px; }
+  .access__choice label { min-height: 44px; align-items: center; }
+  .access__choice label input { margin-top: 0; }
 }
 
 /* Check before submission (PresubmissionPanel.tsx) */

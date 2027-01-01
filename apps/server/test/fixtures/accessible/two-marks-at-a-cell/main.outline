@@ -1,0 +1,49 @@
+P: Mills.
+Sect
+  Caption: Table 1: Ways to sort.
+  Table
+    TR
+      TH: Way
+      TH: Time
+      TH: Space
+    TR
+      TH: Falcon e[1]
+        Reference
+        Link: 1
+      TD: 3.1
+      TD: 4
+    TR
+      TH: QuickSort f g
+        Reference
+        Reference
+      TD: 2.1
+      TD: 5
+    TR
+      TH: MergeSort f
+        Reference
+      TD: 2.3
+      TD: 6
+    TR
+      TH: HeapSort
+      TD: 2.9 g
+        Reference
+      TD: 7
+  L
+    LI
+      Lbl: e
+      LBody
+        P: With wings.
+    LI
+      Lbl: f
+      LBody
+        P: On a warm day.
+    LI
+      Lbl: g
+      LBody
+        P: Without rain.
+H1: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: Ann Miller, Birds, 1990.

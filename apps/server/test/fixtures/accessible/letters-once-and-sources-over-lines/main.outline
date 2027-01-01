@@ -1,0 +1,40 @@
+H1: Sacks and carts
+P: A. Miller
+P: November 14, 2023
+P: The sacks hold, where 1 denotes the identity. By the rule 1 ∫︁1 0 ycdy = 1/(c+1) they weigh the same.
+  Formula alt=bold 1
+  Reference
+  Formula alt=the integral from 0 to 1 of y superscript c end superscript d y equals 1 over open paren c plus 1 close paren
+Note: 1 It is an old one.
+  Lbl: 1
+  P: It is an old one.
+P: Walls are heavy, 1–3 and doors are not. 1, 4 He wrote:
+  Span lang=en-US alt=references 1–3
+  Span lang=en-US alt=references 1,4
+P: The mill does not turn. 4
+  Span lang=en-US alt=reference 4
+P: By Jörgensen of Química, while ö is a speed. t u = K̄, t w = 1 3 ˙K̄, P = ˙K̄ 3 (u̇ − w) (1) Here m = 1, 2, ..
+  Formula alt=o double dot
+  Formula alt=t u equals capital K bar comma, t w equals the fraction 1 over 3 end fraction capital K bar dot; capital P equals the fraction capital K bar dot over 3 end fraction open paren u dot minus w close paren, equation (1)
+  Formula alt=m equals 1 comma 2 comma dot dot dot
+  Formula alt=open brace 1 comma c comma dot dot dot comma c superscript b minus 1 end superscript close brace
+  Formula alt=capital K sub 0 is less than capital K sub 1 is less than dot dot dot is less than capital K sub r is less than dot dot dot
+  Formula alt=a sub 1 comma a sub 2 comma dot dot dot.
+H2: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: Karl von der Heide and Jörg Müller. Applied milling. Mill Press, second edition, 2011.
+  LI
+    Lbl: [2]
+    LBody
+      P: C. Carter, Carts, Mill Press, 1999.
+  LI
+    Lbl: [3]
+    LBody
+      P: E. Farmer, Farms, Mill Press, 2000.
+  LI
+    Lbl: [4]
+    LBody
+      P: G. Hauler, Loads, Mill Press, 2001.

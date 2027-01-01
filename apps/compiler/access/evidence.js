@@ -376,6 +376,22 @@ const estimates = (kids) => kids.some((k, i) => unstruck(k) === '∼' && isInCha
 /** ∼ with nothing before it: before a letter it would be heard as the mark above that one, "tilde R". */
 const loneTilde = (kids, i) => (kids[i + 1] && !isSign(kids[i + 1], ')],;|') ? 'tilde sign' : 'tilde');
 
+/** r ⊥ u: independent where the words beside it say so. In a paper that has both, K H₁ ⊥ K′ H₁ is of spaces, and of two letters nobody knows. */
+function wordOfPerp(kids, i, says, near) {
+  const beside = [kids[i - 1], kids[i + 1]];
+  const [isOrthogonal, isIndependent] = [says('isOrthogonal'), says('isIndependent')];
+  const areLetters = beside.every(isLetterLike);
+  // μ ⊥ ν is singular
+  const areMeasures = beside.every((y) => /^[μνλπρσ]$/.test(plain(y)));
+  // no farther than such a statement reaches: a row may be as long as a paper
+  const hasBar = kids.slice(Math.max(0, i - WIDEST), i + WIDEST).some((y) => isSign(y, '|∣'));
+  if (/\borthogonal|\bperpendicular/i.test(near) && isOrthogonal) return 'is perpendicular to';
+  // "the independent height" is another thing
+  if (/(?<!\blinearly\s+)\bindependen(?:t\s+of|ce)\b|\b(?:is|are|be|being|mutually|conditionally|statistically|pairwise|jointly)\s+independent\b/i.test(near) && areLetters && !areMeasures) return 'is independent of';
+  if (isOrthogonal) return !isIndependent || !areLetters || (!hasBar && sidesBeside(kids, i).some((part) => part.filter((y) => !isSign(y, '.,;')).length > 1)) ? 'is perpendicular to' : hasBar && beside.every(isCapital) ? 'is independent of' : 'perpendicular sign';
+  return isIndependent && (beside.every(isCapital) || hasBar) && !areMeasures ? 'is independent of' : 'perpendicular sign';
+}
+
 /** The words of ∼, which `said` is undecided about. */
 function wordOfTilde(kids, i, says, near) {
   const [before, after] = sidesOf(kids, i).map(withoutBrace);
@@ -735,8 +751,8 @@ function weigh(tree, says, near = '') {
         if (isBarOfSet(kids, i) && !isBehindSemicolon) return;
         if ((k.role === 'rel' && says.deniesDivision && isNumber && !isOfBlocks(kids, i)) || (isAlone && says('divides') && (!says.isOfChance || isBehindSemicolon))) tell(k, 'divides');
       }
-      // \Box φ, the operator of waves or of what is necessary, and wherever it is named, "the operators ◇, □"; elsewhere a square is a square
-      if (sign === '□' && !k.said && (isBox() || (says('hasProductsOfGraphs') && next && isCapital(next) && isCapital(last || {})))) tell(k, 'box');
+      // \Box φ, the operator of waves or of what is necessary, beside derivatives, and wherever it is named, "the operators ◇, □"; elsewhere a square is a square
+      if (sign === '□' && !k.said && (isBox() || (kids.length > 1 && holds(tree, (y) => /^[∂∇]$/.test(y.text || ''))) || (says('hasProductsOfGraphs') && next && isCapital(next) && isCapital(last || {})))) tell(k, 'box');
       // the sign by itself, "where ⇒ denotes weak convergence"
       if (/^[⇒⟹]$/.test(sign) && !k.said && kids.length === 1 && /\b(?:denotes?|means?|marks?|signifies|represents?|indicates?|stands?\s+for)\b/i.test(near) && !IMPLIES.test(near)) tell(k, 'double arrow');
       if (sign === '∼' && !isStruck(k) && isInChain(kids, i)) { tell(k, isInChain(kids, i).isMeasured || says('isOrderOfMagnitude') ? 'is of the order of' : 'tilde sign'); return; }
@@ -763,7 +779,7 @@ function weigh(tree, says, near = '') {
         tell(k, 'is independent of');
         const bar = kids.slice(i + 2).find((y) => isSign(y, '|∣') && y.role === 'rel');
         if (!bar.said || bar.said === 'vertical bar') tell(bar, 'given');
-      } else if (sign === '⊥' && (!k.said || k.said === 'perpendicular') && last && next && !isSign(last, '([{,=') && !isSign(next, ')]},=')) tell(k, /(?<!\blinearly\s+)\bindependen(?:t|ce)\b/i.test(near) && !/\borthogonal|\bperpendicular/i.test(near) && [last, next].every((y) => isLetterLike(y)) ? 'is independent of' : says('isOrthogonal') && !(says('isIndependent') && [last, next].every((y) => isLetterLike(y))) ? 'is perpendicular to' : says('isIndependent') && ((!says('isOrthogonal') && [last, next].every(isCapital)) || kids.some((y) => isSign(y, '|∣'))) && ![last, next].every((y) => /^[μνλπρσ]$/.test(plain(y))) ? 'is independent of' : 'perpendicular sign');
+      } else if (sign === '⊥' && (!k.said || k.said === 'perpendicular') && last && next && !isSign(last, '([{,=') && !isSign(next, ')]},=')) tell(k, wordOfPerp(kids, i, says, near));
       // Γ ⊢ ⊥ is falsity without a word on it
       else if (sign === '⊥' && (k.said === 'bottom' || (kids.length === 1 && !!k.said))) tell(k, says.hasTop || says('hasLeast') || (k.said === 'bottom' && kids.length > 1 && !isScript) || isSign(last, '⊢⊨⊃¬⇒←⟵') ? 'bottom' : isScript ? 'perp' : 'perpendicular sign');
       // tᶜ ∥ q − 1: tᶜ divides it and tᶜ⁺¹ does not

@@ -1,0 +1,161 @@
+H1: Heads and parts
+P: Ada Example
+P: November 14, 2023
+H2: 1 Fruit
+P: The fruit is counted.
+Sect
+  Caption: Table 1: The same with no line below.
+  Table
+    TR
+      TH: 
+      TH [2x1]: Spring
+      TH [2x1]: Autumn
+      TH: Mean
+    TR
+      TH: Orchard
+      TH: Pears
+      TH: Plums
+      TH: Pears
+      TH: Plums
+      TH: Plums
+    TR
+      TH: North
+      TD: 12
+      TD: 30
+      TD: 14
+      TD: 28
+      TD: 29
+    TR
+      TH: South
+      TD: 15
+      TD: 31
+      TD: 11
+      TD: 27
+      TD: 29
+    TR
+      TH: East
+      TD: 15
+      TD: 31
+      TD: 11
+      TD: 27
+      TD: 29
+Sect
+  Caption: Table 2: Names over two columns.
+  Table
+    TR
+      TH [2x1]: Mill
+      TH: Rye
+      TH: Oats
+    TR
+      TH [2x1]: Old mill
+      TD: 3
+      TD: 4
+    TR
+      TH [2x1]: New mill
+      TD: 5
+      TD: 6
+    TR
+      TD: 
+      TH: by day
+      TD: 2
+      TD: 3
+    TR
+      TD: 
+      TH: by night
+      TD: 3
+      TD: 3
+    TR
+      TH [2x1]: Far mill
+      TD: 5
+      TD: 7
+    TR
+      TD: 
+      TH: by day
+      TD: 4
+      TD: 3
+    TR
+      TD: 
+      TH: by night
+      TD: 1
+      TD: 3
+    TR
+      TD: 
+      TH: in May
+      TD: 2
+      TD: 6
+    TR
+      TD: 
+      TH: in winter
+      TD: 2
+      TD: 5
+    TR
+      TD: 
+      TH: by hand
+      TD: 1
+      TD: 5
+Sect
+  Caption: Table 3: One column.
+  Table
+    TR
+      TH: Rules of the mill
+    TR
+      TD: Rule 1: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 2: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 3: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 4: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 5: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 6: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 7: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 8: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 9: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 10: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 11: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 12: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 13: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 14: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 15: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 16: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 17: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 18: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 19: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 20: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 21: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 22: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 23: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 24: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 25: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 26: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 27: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 28: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 29: keep the wheel dry and the sack closed, for the road is long in winter.
+    TR
+      TD: Rule 30: keep the wheel dry and the sack closed, for the road is long in winter.
+P: Words after it.

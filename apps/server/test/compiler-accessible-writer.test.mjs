@@ -174,6 +174,10 @@ eq([made.drawnparts.report.notes, made.drawnparts.report.figures.map((f) => f.li
 eq([made['arrows-drawn-by-hand'].report.figures.length, (made['arrows-drawn-by-hand'].outline.match(/alt=(?:up|down|left|right|left right) arrow/g) || []).length], [1, 22], 'arrows drawn by hand are told by their way; a line without a tip is none');
 eq((made['highlighted-best'].outline.match(/alt=bold \d+/g) || []).length, 3, 'what is highlighted is told where the table has one look only, and the caption speaks of the best');
 eq((made['ends-of-proofs-in-formulas'].outline.match(/alt=end of proof/g) || []).length, 8, 'the square of \\qedhere ends the proof, a drawn one and a letter');
+check(!/wedge|a diagram|Link$|Link: $|et logique/m.test(made['diagram-of-duals'].outline) && made['diagram-of-duals'].outline.includes('B majuscule indice 0 dual; flèche'), 'a diagram with a name of the author and a dual is told in French, and the link of (2) is no empty one');
+eq((made['a-dash-at-the-end-of-a-line'].outline.match(/- 2023/g) || []).length, 3, 'a dash with a blank before it keeps the one behind it where the line ends');
+eq(['babel-left-in-english', 'boxes-in-another-language'].map((name) => (made[name].outline.match(/lang=en-US: .{12}/g) || [])), [['lang=en-US: This paper t'], ['lang=en-US: I want you t', 'lang=en-US: the board is', 'lang=en-US: stones in a ']], 'the words tell the language where babel was left in another, and in the boxes of a figure');
+check(['coma con k distinto', ', si, q', 'abre comillas inagotable cierra comillas', 'm igual a 0 coma 1', 'i igual a 0, coma, 1', 'subíndice V mayúscula, abre'].every((words) => made['small-words-and-places'].outline.includes(words)) && !/P lang=en-US: (?:Ana|Dep|Le)/.test(made['small-words-and-places'].outline), 'small words typed between gaps, a current and an index, two equations, and the names below a title');
 check(!/en-US|indice et exposant/.test(made['boxes-by-themselves'].outline) && (made['boxes-by-themselves'].outline.match(/alt=fin de la démonstration/g) || []).length === 2, 'a box in a paragraph of its own is told in the language of the paper, and the et of H_{et} is no "et"');
 check(made['ends-of-proofs-in-formulas'].outline.includes('alt=square p to square, equation (2)'), 'and a square of the formula stays in it');
 check(made['ends-of-proofs-in-formulas'].outline.includes('g colon capital A to capital B; a maps to a squared'), 'a map set in an array is no table');
@@ -184,7 +188,7 @@ eq(made['thesis-named-by-a-chapter'].report.title.text, 'Capítulo 1 Los muros d
 eq((made['levels-of-code'].outline.match(/alt=indent \d/g) || []).map((x) => x.slice(-1)).join(''), '123210' + '12101' + '10', 'the level of a line of code is told where it changes, and not in a drawing of signs or for words placed by blanks');
 eq([/TH: (?:The wheel|Nobody|I go|I know)/, /TD: (?:upper|lower|old) mill/].map((is) => is.test(made['names-beside-blanks'].outline)), [false, false], 'sentences name no rows where one head stands for two columns; the names beside blanks do');
 eq(['underlined', 'bold', 'italic'].map((look) => (made['looks-that-captions-explain'].outline.match(new RegExp(`alt=${look} `, 'g')) || []).length), [8, 3, 5], 'a line below a number with what stands beside it, or below a formula, and italics are told where the caption says what they mean');
-eq([/TH: (?:12|0\.7|\[)/, /alt=sub 2/].map((is) => is.test(made['rows-alike-without-a-head'].outline)), [false, true], 'a first row like all others is no head, and a small number set lower is told as such');
+eq([/TH: (?:9|2\.4|\[)/, /alt=sub 2/].map((is) => is.test(made['rows-alike-without-a-head'].outline)), [false, true], 'a first row like all others is no head, and a small number set lower is told as such');
 eq((made['marks-told-alike'].outline.match(/alt=mark \d/g) || []), ['alt=mark 1', 'alt=mark 2', 'alt=mark 1'], 'the marks of one list of authors are told alike, also where only one has its place');
 {
   const says = (name, ...parts) => parts.filter((part) => !made[name].outline.includes(part));
@@ -771,6 +775,10 @@ eq([made.copies.report.notes, made.copies.report.doubts.map((d) => d.check)], [[
   const steps = () => [word('poly'), open, ...letters('dn'), close];
   eq(typed([...steps(), { type: 'mo', text: '=' }, ...steps()]), 'poly ( d n ) = poly ( d n )', 'an operator is no word of a sentence');
   eq(typed([word('good'), { type: 'mspace' }, ...letters('dn'), { type: 'mspace' }, word('wall')]), 'good  dn  wall', 'a sentence in a formula');
+  // poly(op(3, x)) + good(fg(x, y)) f g: a command by the comma behind it, and no product of letters that stand there too
+  const call = (run, ...inside) => [...letters(run), open, ...inside, close];
+  const comma = { type: 'mo', text: ',' };
+  eq(typed([word('poly'), open, ...call('op', { type: 'mn', text: '3' }, comma, ...letters('x')), close, { type: 'mo', text: '+' }, word('good'), open, ...call('fg', ...letters('x'), comma, ...letters('y')), close, { type: 'mo', text: '+' }, ...letters('f'), { type: 'mo', text: '+' }, ...letters('g')]), 'poly ( op ( 3 , x ) ) + good ( f g ( x , y ) ) + f + g', 'a line of commands');
 }
 {
   // what the paper shows to be a power is one, everything else above a letter is a superscript

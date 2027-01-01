@@ -1,0 +1,21 @@
+H1: Diagrammes
+P: A. Auteur
+P: 14 novembre 2023
+L
+  LI
+    Lbl: 1.
+    LBody
+      P: Le foin est sec.
+  LI
+    Lbl: 2.
+    LBody
+      P: La grange est pleine.
+P: Pour (2), il suffit de voir la grange.
+  Link: (2)
+    Formula alt=parenthèse gauche 2 parenthèse droite
+P: Soit B∨ la variété duale de B, et AlbX la variété d’Albanese de X. A0(X) f∗ ≃ AlbX(k) B0B∨ 0
+  Formula alt=B majuscule dual
+  Formula alt=B majuscule
+  Formula alt=Alb indice X majuscule
+  Formula alt=X majuscule
+  Formula alt=diagramme de 2 lignes; ligne 1: A majuscule indice 0 parenthèse gauche X majuscule parenthèse droite, Alb indice X majuscule parenthèse gauche k parenthèse droite; ligne 2: B majuscule indice 0, B majuscule indice 0 dual; flèche de A majuscule indice 0 parenthèse gauche X majuscule parenthèse droite vers Alb indice X majuscule parenthèse gauche k parenthèse droite, avec l'étiquette f indice étoile et signe d'équivalence; flèche de A majuscule indice 0 parenthèse gauche X majuscule parenthèse droite vers B majuscule indice 0; flèche de Alb indice X majuscule parenthèse gauche k parenthèse droite vers B majuscule indice 0 dual; flèche de B majuscule indice 0 vers B majuscule indice 0 dual; fin diagramme

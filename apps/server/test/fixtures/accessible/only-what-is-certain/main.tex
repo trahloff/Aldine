@@ -1,0 +1,101 @@
+\documentclass{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,amssymb,amscd,tikz}
+\usepackage[all]{xy}
+\usetikzlibrary{arrows.meta,fit}
+\title{Only what is certain}\author{Otto Oar}\date{}
+\newcommand{\disc}{\bullet}
+\begin{document}\maketitle
+The resources of a mill are water and grain, and the lower pond is fed by rain. A box is told with its lines, and what fills no box stands apart.
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[box/.style={draw,rounded corners,inner sep=5pt}]
+\node[box] (rye) at (0,0) {Rye};\node[box] (mill) at (3,0) {Mill};\node[box] (loaf) at (6,0) {Loaf};\node[box] (bun) at (9,0) {Bun};
+\draw[->] (rye) -- (mill);\draw[->] (mill) -- (loaf);\draw[->] (loaf) -- (bun);
+\node[draw,dashed,fit=(loaf) (bun),inner sep=8pt] {};
+\node at (7.5,-1.1) {\emph{bakery}};\node at (0,-0.9) {\emph{raw}};
+\draw[->,dashed] (bun.north) -- (9,1.2) -- (3,1.2) -- (mill.north);\node at (5,1.5) {crumbs};
+\end{tikzpicture}
+\caption{Names of a frame, of a box and of an arrow.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[box/.style={draw,align=center,inner sep=5pt}]
+\node[box] (a) at (0,1) {Oats};\node[box] (b) at (0,-1) {Barley};\node[box] (c) at (4,0) {Brewery};
+\coordinate (j) at (1.6,0);\draw (a.east) -- (j) -- (b.east);\draw[->] (j) -- (c.west);
+\node[box] (d) at (9,0) {\textbf{Growth of the mill}\\[4pt]{\footnotesize More water on the wheel}};\draw[->] (c) -- (d);
+\node[box] (e) at (4,-2.4) {Water supply\\Resources};\node[box] (f) at (9,-2.4) {Method by\\Fourier};\draw[->] (e) -- (f);
+\end{tikzpicture}
+\caption{Lines that meet, a box with a title, and boxes of two lines.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\draw[dashed] (0,0) grid (2,2);
+\foreach \x in {0,1,2} \foreach \y in {0,1,2} {\node[above right] at (\x,\y) {$w_{\x\y}$};\filldraw[fill=gray!40] (\x,\y) circle (4pt);}
+\foreach \x in {0,1,2} {\draw (\x,0) -- (\x,2);\draw (0,\x) -- (2,\x);}
+\draw (0,0) circle (6pt);\draw (2,1) circle (6pt);
+\end{tikzpicture}
+\caption{Lines through the points where others cross them, two with a ring.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=6cm,y=1cm]
+\foreach \y in {3,4,5,6}{\draw[gray] (1.25,\y) -- (2.4,\y);\node[left] at (1.25,\y) {\scriptsize $\y$};}
+\draw[->] (1.25,3) -- (2.5,3) node[right] {$q$};\draw[->] (1.25,3) -- (1.25,6.5);
+\foreach \x in {1.25,1.5,2,2.25}{\draw (\x,3) -- (\x,2.95) node[below] {\scriptsize $\x$};}
+\draw[thick] (1.3,5.8) .. controls (1.5,4) .. (2.4,4.2);\node[above] at (2.2,4.3) {\scriptsize cost};
+\end{tikzpicture}
+\caption{Two scales that begin at one corner.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[box/.style={draw,inner sep=4pt}]
+\node[box] (a) at (0,0) {Seed};\node[box] (b) at (0,-1.5) {Field};\draw[->] (a) -- (b);
+\node at (2,0) {spring};\node at (2,-0.7) {summer};\node at (2,-1.5) {autumn};\node at (4,-0.4) {north};\node at (4,-1.2) {south};
+\end{tikzpicture}
+\caption{Most labels have no place.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\node[left] (a) at (0,0) {$a$};\node[right] (b) at (4,0) {$b$};
+\draw (0,0) -- (4,0);\draw (0,0) -- (2,1) -- (4,0);\draw (0,0) -- (2,-1) -- (4,0);
+\node (p) at (0,-2.5) {$p_1$};\node (q) at (4,-2.5) {$p_2$};\draw[->] (p) -- (q);\node at (2,-2.2) {$P_1$};
+\end{tikzpicture}
+\caption{Lines with a corner beside a straight one, and a large letter beside a small one.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\node at (1,2) {(a) Winter};\draw (0,0) circle (0.8);\node at (0,0) {$u$};\draw (1.2,0) -- (2,0.5);\node at (2.2,0.6) {$w$};
+\node at (4.6,2) {(b) Summer over two parts};\draw (4.6,0) circle (0.8);\node at (4.6,0) {$v$};\draw (2.6,0.2) -- (3.6,0.2);\node at (3,-0.3) {warm};
+\end{tikzpicture}
+\caption{Two titles over parts that touch.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\draw (0,0) rectangle (3,1);\node at (1.5,0.5) {Plan};
+\filldraw[fill=red!40] (4,0.7) rectangle (4.2,0.9);\node[right] at (4.25,0.8) {dry};
+\filldraw[fill=blue!40] (4,0.1) rectangle (4.2,0.3);\node[right] at (4.25,0.2) {wet};
+\draw (0,-0.5) -- (3,-0.5);
+\end{tikzpicture}
+\caption{The squares of a legend are no points.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\def\drawbed{\node (r) at (0,0) {root, old};\node (s) at (2,0) {stem};\draw (r) -- (s);}
+\begin{scope}[shift={(0,0)}]\drawbed\end{scope}\begin{scope}[shift={(4,0)}]\drawbed\end{scope}\begin{scope}[shift={(8,0)}]\drawbed\end{scope}
+\end{tikzpicture}
+\caption{One line typed once and drawn three times.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[every node/.style={draw,circle}]
+\node (f) at (0,0) {$f$};\node (x) at (2,0) {$\times$};\node (y) at (4,0) {$\times$};\node (z) at (6,0) {$\times$};\node (g) at (8,0) {$g$};
+\draw[->] (f) -- (x);\draw[->] (x) -- (y);\draw[->] (y) -- (z);\draw[->] (z) -- (g);
+\end{tikzpicture}
+\caption{Three signs alike, each typed by itself.}
+\end{figure}
+\[\begin{CD}
+G(\alpha,{\bf a}) @>{}>{}> P @>{\tau_{\bf a}}>{}> R\\
+@V{\varphi}V{}V @V{\left(\begin{matrix} c&a\\ d&b\end{matrix}\right)}V{}V @V{\rho}V{}V\\
+G(\beta,{\bf b}) @>{}>{}> Q @>{\tau_{\bf b}}>{}> S
+\end{CD}\]
+\begin{equation}
+\xymatrix{P^2\ar[d]_-{^tA}\ar[rr]^-{J_{(\alpha,{\bf a})}} && R\times Q\ar[d]^-{\cdot(b\beta+d)}\\ P^2\ar[rr]_-{J_{(\beta,{\bf b})}} && R\times Q}
+\end{equation}
+\[\xymatrix{\disc\quad u_1\ar[r] & \disc\quad u_2\ar[d]\\ & \disc\quad u_3}\]
+\end{document}

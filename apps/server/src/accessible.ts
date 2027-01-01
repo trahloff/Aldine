@@ -38,6 +38,10 @@ const keepFree = () => Number(process.env.ALDINE_ACCESSIBLE_KEEP_FREE_MB || 200)
 /** Longest list and text a report is passed on with: it describes a PDF nobody vouches for. */
 const MAX_ENTRIES = 500;
 const MAX_TEXT = 400;
+/** Questions about the notation: open ones, those with an answer, and the choices of each. */
+const MAX_QUESTIONS = 10;
+const MAX_ANSWERED = 40;
+const MAX_OPTIONS = 8;
 
 export interface AccessiblePlace { file: string | null; line: number | null; page: number | null }
 export interface OpenFigure extends AccessiblePlace {
@@ -73,6 +77,26 @@ export interface FigureGroup extends AccessiblePlace {
   source: string | null;
   twin: OpenFigure['twin'];
 }
+/** Something a formula or a table alone does not tell, and its author can. */
+export interface OpenQuestion extends AccessiblePlace {
+  kind: 'script' | 'sign' | 'name' | 'table';
+  /** '' for a table. */
+  notation: string;
+  /** As typed in the source, to the letter: the answer names it. '' for a table. */
+  tex: string;
+  /** `answer` goes into the source, `told` is how it would be read. */
+  options: Array<{ answer: string; told: string }>;
+  /** How it is read now; '' when unknown. */
+  now: string;
+  times: number;
+  /** What the source says already; null: the question is open. */
+  answer: string | null;
+  /** The comment line of that answer, `tex` as typed there, '' for a table; null when open or not known. */
+  said: { file: string; line: number; tex: string } | null;
+  /** The line as it was typeset, as for OpenFigure. */
+  source: string | null;
+  twin: OpenFigure['twin'];
+}
 export interface AccessibleReport {
   /** The compiler's own check found nothing open. */
   passed: boolean;
@@ -99,6 +123,8 @@ export interface AccessibleReport {
   avoid: Array<'graphicx' | 'tikz'>;
   /** Why there is no web page: too large or too slow, or a fault. Null when there is one, or this compiler makes none. */
   webError: 'limit' | 'failed' | null;
+  /** An offer to its authors: nothing here makes the PDF less ready. `ask`: the open ones, the most important first, then those with an answer. `more`: how many open ones are not listed. */
+  open: { ask: OpenQuestion[]; more: number };
 }
 
 export class AccessibleError extends Error {
@@ -112,6 +138,11 @@ const text = (v: unknown): string | null => {
   // eslint-disable-next-line no-control-regex
   const s = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim() : '';
   return s ? (s.length > MAX_TEXT ? `${s.slice(0, MAX_TEXT)}…` : s) : null;
+};
+/** Text that goes into the source as it is, or null: cut or cleaned it would say something else. */
+const exact = (v: unknown, most: number): string | null => {
+  const s = typeof v === 'string' ? v.trim() : '';
+  return s && [...s].length <= most && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(s) ? s : null;
 };
 const count = (v: unknown): number => (Number.isSafeInteger(v) && (v as number) > 0 ? v as number : 0);
 const pageList = (v: unknown): number[] => (Array.isArray(v) ? v.slice(0, MAX_ENTRIES).map(count).filter(Boolean) : []);
@@ -154,6 +185,31 @@ const bareLine = (line: string) => line
 /** A compiler from before `open` and `mend` does not say that the author's own choice, or a name taken from the page, leaves nothing to do. */
 const isChosen = (n: Obj): boolean => n.kind === 'decoration' || (n.kind === 'title' && /named after the largest text/.test(String(n.text)));
 
+/** Where an answer stands, or null: an edit needs all of it. */
+function saidAt(v: unknown, kind: OpenQuestion['kind']): OpenQuestion['said'] {
+  const o = obj(v);
+  const { file, line } = place(o);
+  const tex = kind === 'table' ? '' : exact(o.tex, 80);
+  return file && line && tex !== null ? { file, line, tex } : null;
+}
+const isKind = (v: unknown): v is OpenQuestion['kind'] => v === 'script' || v === 'sign' || v === 'name' || v === 'table';
+/** A question that can be asked and answered, or none. */
+function question(q: Obj): Omit<OpenQuestion, 'source' | 'twin'> | null {
+  const { kind } = q;
+  const tex = exact(q.tex, 80) ?? '';
+  const notation = text(q.notation) ?? tex;
+  if (!isKind(kind) || (!tex && kind !== 'table')) return null;
+  const options = (Array.isArray(q.options) ? q.options.slice(0, MAX_OPTIONS).map(obj) : []).flatMap((o) => {
+    // heads further down a table are listed by number
+    const answer = exact(o.answer, kind === 'table' ? MAX_TEXT : 60);
+    return answer ? [{ answer, told: text(o.told) ?? answer }] : [];
+  }).filter((o, i, all) => all.findIndex((x) => x.answer === o.answer) === i);
+  const answer = text(q.answer);
+  // of a sign the author can say it in words of their own, and an answer can be taken out
+  if (!options.length && kind !== 'sign' && answer === null) return null;
+  return { ...place(q), kind, notation, tex, options, now: text(q.now) ?? '', times: count(q.times) || 1, answer, said: answer === null ? null : saidAt(q.said, kind) };
+}
+
 /** The compiler's report in the shape the browser relies on, whatever it sent. `files`: the source it is about. */
 export function readReport(raw: unknown, files: Files = {}): AccessibleReport {
   const lines = new Map<string, string[]>();
@@ -177,6 +233,9 @@ export function readReport(raw: unknown, files: Files = {}): AccessibleReport {
   const r = obj(raw);
   const pages = obj(r.pages);
   const webError = obj(r.web).error;
+  const all = list(obj(r.open).ask).flatMap((o) => question(o) ?? []);
+  // one comment answers for a notation: it is asked about once, and not when it has an answer
+  const asked = all.filter((q) => !q.tex || q === (all.find((x) => x.tex === q.tex && x.answer !== null) ?? all.find((x) => x.tex === q.tex)));
   const said = (v: unknown, key: string) => { const o = obj(v); const t = text(o[key]); return t ? { [key]: t, from: text(o.from) ?? '' } : null; };
   return {
     passed: r.passed === true,
@@ -202,6 +261,10 @@ export function readReport(raw: unknown, files: Files = {}): AccessibleReport {
     notes: list(r.notes).flatMap((n) => { const t = text(n.text); return t ? [{ ...place(n), kind: text(n.kind) ?? '', text: t, mend: text(n.mend) ?? '', open: typeof n.open === 'boolean' ? n.open : !isChosen(n), places: list(n.places).map(place) }] : []; }),
     avoid: avoidIn(files),
     webError: webError === 'limit' ? 'limit' : webError ? 'failed' : null,
+    open: {
+      ask: [asked.filter((q) => q.answer === null).slice(0, MAX_QUESTIONS), asked.filter((q) => q.answer !== null).slice(0, MAX_ANSWERED)].flat().map((q) => ({ ...q, ...lineIn(q) })),
+      more: count(obj(r.open).more),
+    },
   };
 }
 

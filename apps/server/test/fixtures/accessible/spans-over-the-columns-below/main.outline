@@ -1,0 +1,114 @@
+Sect
+  Caption: Table 1: Errors of two gardens.
+  Table
+    TR
+      TH: 
+      TH: Bias
+      TH: Var
+      TH: 
+      TH: Bias
+      TH: Var
+    TR
+      TH: 
+      TH [5x1]: q = 6
+        Formula alt=q equals 6
+    TR
+      TH: 
+      TH [2x1]: (K1)
+      TH: 
+      TH [2x1]: (K2)
+    TR
+      TH: a1
+        Formula alt=a sub 1
+      TD: -0.348
+      TD: 0.264
+      TD: 
+      TD: 0.017
+      TD: 0.239
+    TR
+      TH: a2
+        Formula alt=a sub 2
+      TD: -0.026
+      TD: 0.183
+      TD: 
+      TD: 0.031
+      TD: 0.175
+Sect
+  Caption: Table 2: Errors, later.
+  Table
+    TR
+      TH: 
+      TH: Bias
+      TH: Var
+      TH: 
+      TH: Bias
+      TH: Var
+    TR
+      TH: 
+      TH [2x1]: (K1)
+      TH: 
+      TH [2x1]: (K2)
+    TR
+      TH: a1
+        Formula alt=a sub 1
+      TD: -0.348
+      TD: 0.264
+      TD: 
+      TD: 0.017
+      TD: 0.239
+    TR
+      TH: a2
+        Formula alt=a sub 2
+      TD: -0.026
+      TD: 0.183
+      TD: 
+      TD: 0.031
+      TD: 0.175
+    TR
+      TH: 
+      TH [2x1]: (K3)
+      TH: 
+      TH [2x1]: (K4)
+    TR
+      TH: a1
+        Formula alt=a sub 1
+      TD: -0.348
+      TD: 0.264
+      TD: 
+      TD: 0.017
+      TD: 0.239
+    TR
+      TH: a2
+        Formula alt=a sub 2
+      TD: -0.026
+      TD: 0.183
+      TD: 
+      TD: 0.031
+      TD: 0.175
+Sect
+  Caption: Table 3: What was not measured.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+      TH: July
+      TH: August
+    TR
+      TH [1x2]: Old
+      TD: 1.2
+      TD: 2.3
+      TD: 3.1
+      TD: 4.4
+    TR
+      TD [2x1]: not measured
+      TD [2x1]: closed
+    TR
+      TH [1x2]: New
+      TD: 1.5
+      TD: 2.9
+      TD: 3.3
+      TD: 4.1
+    TR
+      TD [2x1]: not measured
+      TD [2x1]: closed

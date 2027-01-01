@@ -7,7 +7,7 @@
 const { element, leaf, isText, piecesOf, textPieces, textOf, each } = require('./elements.js');
 const { speech } = require('./speech.js');
 
-const SIGN = /^[∗*⋆★†‡§¶‖∥#✉]$/;
+const SIGN = /^[∗*⋆★†‡§¶‖∥#♯✉]$/;
 const IN_MARK = /^[\p{Ll}\d,;()∗*⋆★†‡§¶‖∥#✉]$/u;
 /** One mark of several: 12, a, ab, † or ∗∗. */
 const LABEL = /\d{1,3}|\p{Ll}{1,2}|([∗*⋆★†‡§¶‖∥#✉])\1*/gu;

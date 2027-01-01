@@ -1,0 +1,231 @@
+P: Mills.
+Sect
+  Caption: Table 1: K2 sum
+  Table
+    TR
+      TH: 
+      TH: 
+      TH [2x1]: Old Mill
+    TR
+      TH: Year
+      TH: Load
+      TH: Guess
+      TH: Miss
+    TR
+      TH: 1911
+      TD: 0.52
+      TD: 0.53
+      TD: 0.01
+    TR
+      TH: 1912
+      TD: 0.62
+      TD: 0.64
+      TD: 0.02
+    TR
+      TH: 1913
+      TD: 0.72
+      TD: 0.75
+      TD: 0.03
+    TR
+      TH: Average
+      TD: 
+      TD: 
+      TD: 0.02
+Sect
+  Caption: Table 2: K3 pairs
+  Table
+    TR
+      TH: (u, v) family
+        Formula alt=open paren u comma v close paren
+      TH: free parts
+      TH: a choice
+    TR
+      TH: (0, 0)
+        Formula alt=open paren 0 comma 0 close paren
+      TD: 3
+      TD: c0, d2, e2
+        Formula alt=c sub 0 comma d sub 2 comma e sub 2
+    TR
+      TH: (1, −1)
+        Formula alt=open paren 1 comma minus 1 close paren
+      TD: 4
+      TD: c1, d−1, e4
+        Formula alt=c sub 1 comma d sub minus 1 comma e sub 4
+    TR
+      TH: (2, 2)
+        Formula alt=open paren 2 comma 2 close paren
+      TD: 6
+      TD: c2, d2, d3
+        Formula alt=c sub 2 comma d sub 2 comma d sub 3
+Sect
+  Caption: Table 3: K4 blank goes on
+  Table
+    TR
+      TH: N
+        Formula alt=capital N
+      TH: Shape
+      TH: M
+        Formula alt=capital M
+      TH: M/N
+        Formula alt=capital M slash capital N
+      TH: A
+        Formula alt=capital A
+      TH: B
+        Formula alt=capital B
+    TR
+      TH: 1
+      TH: O(3)
+      TD: 1.4
+      TD: 1.4
+      TD: 47.5
+      TD: 47.5
+    TR
+      TH: 2
+      TH: D2
+        Formula alt=sub 2
+      TD: 2.7
+      TD: 1.3
+      TD: 97.0
+      TD: 68.9
+    TR
+      TH: 4
+      TH: Oh
+        Formula alt=sub h
+      TD: 5.1
+      TD: 1.2
+      TD: 148.2
+      TD: 177.4
+    TR
+      TH: 8
+      TH: D6
+        Formula alt=sub 6
+      TD: 10.2
+      TD: 1.2
+      TD: 296.3
+      TD: 285.2
+    TR
+      TD: 
+      TH: D4
+        Formula alt=sub 4
+      TD: 10.3
+      TD: 1.3
+      TD: 298.4
+      TD: 326.9
+Sect
+  Caption: Table 4: K7 results
+  Table
+    TR
+      TH: Gain
+      TH: Loss
+      TH: Sum
+    TR
+      TD: 1.1
+      TD: 3.0
+      TD: 4.1
+    TR
+      TD: 1.9
+      TD: 3.3
+      TD: 5.2
+    TR
+      TD: 1.4
+      TD: 2.8
+      TD: 4.2
+Sect
+  Caption: Table 5: L1
+  Table
+    TR
+      TH: Share of chaff
+      TH: Rope
+      TH: Miss
+    TR
+      TH: 0% (clean)
+      TD: 866
+      TD: 0.09
+    TR
+      TH: 10%
+      TD: 825
+      TD: 0.10
+    TR
+      TH: 50%
+      TD: 669
+      TD: 0.12
+Sect
+  Caption: Table 6: L2
+  Table
+    TR
+      TH: Gates open
+      TH: Dry
+      TH: Wet
+    TR
+      TH: {1}
+      TD: 34.1
+      TD: 20.1
+    TR
+      TH: {1, 2}
+      TD: 34.9
+      TD: 19.9
+    TR
+      TH: {1, 2, 4}
+      TD: 33.2
+      TD: 21.2
+Sect
+  Caption: Table 7: L3
+  Table
+    TR
+      TH: Step
+      TH: Name
+      TH: What is done
+    TR
+      TH: 0
+      TD: lift
+      TD: the sack goes up
+    TR
+      TH: 1
+      TD: turn
+      TD: the wheel goes round
+    TR
+      TH: 2
+      TD: drop
+      TD: the sack goes down
+Sect
+  Caption: Table 8: L4
+  Table
+    TR
+      TH: Limit
+      TH: Mean
+      TH: Held
+    TR
+      TH: 0.20
+      TD: 0.99
+      TD: 362/362
+    TR
+      TH: 0.25
+      TD: 0.98
+      TD: 361/362
+    TR
+      TH: 0.30
+      TD: 0.97
+      TD: 340/362
+Sect
+  Caption: Table 9: L5
+  Table
+    TR
+      TH: Year
+      TH: Ropes
+      TH: Mills
+    TR
+      TD: 1901
+      TD: 12
+      TD: 5
+    TR
+      TD: 1911
+      TD: 14
+      TD: 7
+    TR
+      TD: 1921
+      TD: 19
+      TD: 9
+    TR
+      TD: 0121
+      TD: 45
+      TD: 21

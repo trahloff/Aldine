@@ -1,0 +1,5 @@
+H1: 1 Tolls
+P: The toll of a wagon is w if w < 49, 3w + 1 otherwise. t = {︄ Its weight and its speed solve w + v = 7 if the g
+  Formula alt=t equals a value in 2 cases; case 1: w, if w is less than 49; case 2: 3 w plus 1, otherwise; end cases
+  Formula alt=open brace w plus v equals 7, if the gate is open; w minus v equals 2, otherwise; end brace
+  Formula alt=open brace a plus b; a minus b, for a is greater than 2.

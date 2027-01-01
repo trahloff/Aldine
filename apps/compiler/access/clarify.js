@@ -264,6 +264,8 @@ function clarify(tree) {
       if (above?.type === 'mover' && above.accent && isNothing(above.base) && !isNothing(x.base) && !x.base.accent) Object.assign(x, { script: above.script, accent: true });
     }
     // \rlap{$\sqcap$}\sqcup: an open square, the one over the other
+    // V ⊂⊂ U, typed as two signs
+    if (x.kids) for (let i = x.kids.length - 2; i > 0; i--) if (isSign(x.kids[i], '⊂') && isSign(x.kids[i + 1], '⊂') && !x.kids[i].said && !x.kids[i + 1].said) x.kids.splice(i, 2, { ...x.kids[i], text: '⊂⊂', said: 'is compactly contained in' });
     if (x.kids?.length === 2 && isSign(x.kids[0], '⊓') && isSign(x.kids[1], '⊔')) x.kids.splice(0, 2, { type: 'mo', text: '□' });
     if (SCRIPTED.test(x.type) && !isNothing(x.base)) nameRelation(x);
     // ≡_T is one of several relations

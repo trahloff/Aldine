@@ -3,6 +3,7 @@
  * coloured areas, bars and marked points. Only what is surely one of these; a
  * list of what is missing that names something else is worse than a short one.
  */
+const { isText, isImage } = require('./elements.js');
 const { boxAround, maxOf, minOf } = require('./lists.js');
 
 /** How long an area that leads from one thing to another is at least, in points; the band around a line is longer. */
@@ -81,21 +82,28 @@ function hasBars(shapes, labels) {
   });
 }
 const MOST = 400;
+/** In points: a wider circle around a point is no ring that marks it. */
+const WIDEST_RING = 25;
 /** An empty circle wider than this, in points, may be a shape of its own. */
 const WIDE = 7.5;
 
 /** What small discs or squares, which no letter stands in, are: 'marked points are', 'a marked point is' or 'a circle is' for a single one, or null. Wide empty ones are points only where three are alike or one has a name. */
 function pointsIn(shapes, labels) {
   const discs = [];
+  const rounds = [];
   for (const s of shapes) {
     const square = s.path.length < 7 && rectangleOf(s);
     if (s.op === 'n' || (!square && (s.path.length > 7 || s.path.filter((o) => o.op === 'c').length !== 4))) continue;
     const box = boxAround(s.path.flatMap((o) => o.points || []).map(([x, y]) => [x, y, x, y]));
     const [wide, high] = [box[2] - box[0], box[3] - box[1]];
+    if (!square && Math.abs(wide - high) < 0.1 && wide < WIDEST_RING) rounds.push(box);
     const isSmall = Math.abs(wide - high) < 0.1 && wide > 1.5 && wide < 12;
     // empty ones have an edge
-    if (isSmall && !(isFilled(s) && isWhite(s) && !/[bB]/.test(s.op)) && !labels.some((x) => isIn(middleOf(x.box), box) || isIn(middleOf(box), x.box))) discs.push(Object.assign(box, { isWide: wide > WIDE && !(isFilled(s) && !isWhite(s)) }));
+    if (isSmall && !(isFilled(s) && isWhite(s) && !/[bB]/.test(s.op)) && !labels.some((x) => isIn(middleOf(x.box), box) || isIn(middleOf(box), x.box))) discs.push(Object.assign(box, { isSquare: !!square, isWide: wide > WIDE && !(isFilled(s) && !isWhite(s)) }));
   }
+  // a square before words is the colour of an entry in a legend
+  const isSample = (b) => b.isSquare && labels.some((x) => x.kind === 'words' && x.box[0] > b[2] - 0.5 && x.box[0] - b[2] < 1.2 * x.size && (b[1] + b[3]) / 2 > x.box[1] - 0.2 * x.size && (b[1] + b[3]) / 2 < x.box[3] + 0.2 * x.size);
+  if (discs.length > 1 && discs.every(isSample)) return null;
   const places = new Set(discs.map((b) => `${Math.round(b[0] + b[2])} ${Math.round(b[1] + b[3])}`));
   if (!places.size) return null;
   if (places.size === 1) return discs.some((b) => !b.isWide) ? 'a marked point is' : 'a circle is';
@@ -103,7 +111,9 @@ function pointsIn(shapes, labels) {
   const areAlike = (b) => new Set(discs.filter((o) => Math.abs((o[2] - o[0]) - (b[2] - b[0])) < 0.2).map((o) => `${Math.round(o[0])} ${Math.round(o[1])}`)).size > 2;
   if (discs.every((b) => b.isWide) && !discs.some(isNamed) && !areAlike(discs[0])) return null;
   // the places that lines are told to lead to are these points
-  if (places.size <= labels.filter((x) => x.isNamed).length) return null;
+  // unless some have a ring
+  const hasRing = (b) => rounds.some((o) => o[2] - o[0] > b[2] - b[0] + 1 && Math.abs(o[0] + o[2] - b[0] - b[2]) < 0.2 && Math.abs(o[1] + o[3] - b[1] - b[3]) < 0.2);
+  if (places.size <= labels.filter((x) => x.isNamed).length && new Set(discs.map(hasRing)).size < 2) return null;
   // three in a line at the same distance go on: they are dots
   const at = discs.map((b) => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]);
   const isRow = places.size === 3 && Math.hypot(at[0][0] + at.at(-1)[0] - 2 * at[1][0], at[0][1] + at.at(-1)[1] - 2 * at[1][1]) < 0.5 && Math.hypot(at[0][0] - at[1][0], at[0][1] - at[1][1]) < 5 * (discs[0][2] - discs[0][0]);
@@ -118,7 +128,24 @@ function unsaid(pieces, labels, isTold) {
   return [areas && 'coloured areas are not told', !isTold && hasBars(shapes, labels) && 'bars are not told', !isTold && points && `${points} not told`].filter(Boolean);
 }
 
+/** The boxes of the closed shapes that are seen: with an edge, or filled and not white. */
+function closedIn(pieces) {
+  if (!closed.has(pieces)) closed.set(pieces, [...ofPaths(pieces)].filter((s) => s.op !== 'n' && !(/^f/i.test(s.op) && isWhite(s)) && (isFilled(s) || s.path.some((o) => o.op === 'h' || o.op === 're'))).slice(0, MOST).map((s) => boxAround(s.path.flatMap((o) => o.points || []).map(([x, y]) => [x, y, x, y]))));
+  return closed.get(pieces);
+}
+const closed = new WeakMap();
+
+/** The text of a drawing that nobody sees: white on white, as letters typed to make room. Where all is white the ground is dark. */
+function unseenIn(pieces) {
+  const isPaper = (p) => p.ink?.length === 3 && p.ink.every((v) => v > 0.995);
+  const texts = pieces.filter((p) => isText(p) && p.text && p.px !== undefined);
+  const white = texts.filter(isPaper);
+  if (!white.length || white.length === texts.length) return [];
+  const grounds = [...pieces.filter((p) => isImage(p) && p.box).map((p) => p.box), ...[...ofPaths(pieces)].filter((s) => isFilled(s) && !(s.colour && isWhite(s))).map((s) => boxAround(s.path.flatMap((o) => o.points || []).map(([x, y]) => [x, y, x, y])))];
+  return white.filter((p) => !grounds.some((g) => (p.px + p.px2) / 2 > g[0] && (p.px + p.px2) / 2 < g[2] && p.py + 0.3 * p.size > g[1] && p.py + 0.3 * p.size < g[3]));
+}
+
 /** Whether closed lines are drawn around several labels. */
 const hasRounds = (pieces, labels) => [...ofPaths(pieces)].some((s) => !/^f/i.test(s.op) && isAroundMany(s, labels));
 
-module.exports = { unsaid, hasRounds };
+module.exports = { unsaid, hasRounds, closedIn, unseenIn };

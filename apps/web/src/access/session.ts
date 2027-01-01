@@ -13,7 +13,17 @@ export interface AccessibleSession {
   changing?: Record<string, true>;
   /** Figures whose pictures are described one by one (report.ts groupKey). */
   apart?: string[];
+  /** What is chosen for a question and not saved (questions.ts questionKeys). */
+  picks?: Record<string, Pick>;
+  /** Answers to questions of `job` written since; null: taken out. */
+  answers?: Record<string, string | null>;
+  /** Questions that are shown again although they have an answer. */
+  asking?: Record<string, true>;
+  /** All questions are shown, not only the first. */
+  allAsked?: boolean;
 }
+/** An option's answer; `own`: in the author's words; null: left open. */
+export type Pick = { value: string | null } | { own: string };
 
 const sessions = new Map<string, AccessibleSession>();
 const keyOf = (projectId: string, branch: string) => JSON.stringify([projectId, branch]);

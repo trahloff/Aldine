@@ -126,6 +126,9 @@ unknown. Pages count from 1.
   "untagged": [ { "page": 9, "text": "words no tag holds" } ],
   "notes": [ { "kind": "table", "text": "No header row was recognised in this table. If …", "mend": "If its first row names …", "open": true, "file": "main.tex", "line": 140, "page": 6 } ],
   "doubts": [],
+  "open": { "more": 3, "ask": [ { "kind": "script", "tex": "\\rho^N", "notation": "ρ^N", "file": "main.tex", "line": 96, "page": 3, "times": 8,
+    "now": "rho superscript capital N", "options": [ { "answer": "power", "told": "rho to the capital N" }, { "answer": "label", "told": "rho superscript capital N" } ] } ] },
+  "decisions": [ { "kind": "script", "notation": "ρ^N", "readings": ["power", "label"], "took": "neither", "basis": "nothing", "times": 8, "page": 3 } ],
   "counts": { "headings": 14, "paragraphs": 95, "lists": 2, "tables": 3, "figures": 4, "formulas": 210, "links": 60, "notes": 5 }
 }
 ```
@@ -231,6 +234,14 @@ unknown. Pages count from 1.
   on one line, `% !alt 2 = …` is for the second. `nth` is that number: which
   picture of its file and line it is, all pictures counted. Only comment lines
   may stand between.
+- What a notation means, where the formula and the paper do not tell:
+  `% !say m^a = label` (or `power`), `% !say AGE = name` (or `product`), and for a
+  sign its meaning, `% !say | = divides`, or words of the author's own,
+  `% !say \sim = has the distribution` (60 characters, no LaTeX; they are not
+  translated). It stands anywhere in the paper, one to a line, and holds for all
+  of it: for the letter in this style with this above it, whatever index it has,
+  and for a sign between two things, unless the formula shows what it means, as
+  in P(A | B). It beats all rules. One that fits nothing is a note in the report.
 - One description for a figure of several pictures: `% !alt figure = Plain words.`
   above the line of its `\begin`, only comment lines between, or a
   `\Description` for the float. An `alt` on one of the pictures counts for all of
@@ -245,8 +256,17 @@ unknown. Pages count from 1.
   one float has two figures with numbers of their own.
 - A table whose first row was not recognised as its header stands in `notes`
   until the author says what it has, in a comment line in the table or above
-  it: `% !header = none`, `first row`, `2 rows` (up to 3), `first column`, or
-  both, as `first row, first column`. It goes before what the writer finds.
+  it: `% !header = none`, `first row`, `2 rows` (up to 3), `first column`,
+  `2 columns` (up to 3), or both, as `first row, first column`; heads further
+  down by their numbers, `rows 1, 7 and 13`. It goes before what the writer
+  finds, and says all: `first column` alone means no other column and no row.
+  Tables with two readings are questions to the author (`sure.js`).
+- Numbers in the first column name the rows where they count them, or where they
+  rise or fall from each row to the next, stand under a head that names them, and
+  nearly only numbers stand behind them: Depth over 1, 8, 32. Every other number
+  is a value. Where only two columns of numbers together tell the rows apart, as
+  depth and width, none of them is a name. A number and the word behind it
+  are, where no two rows have both alike: 10 and Oak, 10 and Elm.
 - `named`: pictures without a description that say what they are: signs such as
   `\usym{2713}`, and small ones in a line that are a link, called "ORCID",
   "E-mail" or the host it leads to. Nothing is open for these.
@@ -354,6 +374,21 @@ It changes nothing.
 A check that cannot tell says nothing: an author who is sent to look for faults
 that are none stops looking. So a document without notes is not proven right.
 The checks must not share code with what they check, or both are wrong together.
+
+`decisions` lists what was told one way although another was possible (open.js),
+one entry for a notation: what it may be, what it was told as, and the `basis`
+of that, `author`, `place` (the formula shows it), `paper` (something else in the
+paper does) or `nothing` (the plain name, "superscript", "vertical bar"). In 193
+papers half had two entries or fewer that rest on nothing.
+
+`open.ask` are the questions for the author made of it: at most ten, of what
+rests on nothing and stands twice or in a display, and `more` says how many were
+left out. `told` is how each answer would sound, in the language of the paper.
+Behind them stands what has been answered, with its `answer` and the comment it
+is from, `said`, `{ file, line, tex }`, `tex` as the author typed it. Questions
+and answers of no use change nothing of `passed`. An answer is a
+comment in the paper, `% !say TEX = ANSWER`; for a table it is `comment`,
+`% !header = ANSWER`, above it.
 
 What a check on trial finds (`ON_TRIAL` in audit.js) stands in the report's
 `doubts`, `[{ check, text, file, line, page }]`, and says nothing about

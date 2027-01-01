@@ -1,0 +1,10 @@
+\documentclass{article}
+\usepackage{booktabs,multirow,amsmath,tikz,array}
+\newcolumntype{H}{>{\setbox0=\hbox\bgroup}c<{\egroup}@{}}
+\newcommand{\pic}{\tikz\draw (0,0) circle (0.3);}
+\begin{document}
+Mills.
+\begin{table}[h]\caption{P1 pictures}\begin{tabular}{cc}\hline \\ \pic & \pic\\ \hline \\ \pic & \pic\\ \hline \end{tabular}\end{table}
+\begin{table}[h]\caption{Q6 formulas}\begin{tabular}{ll} $AB = (p + q)/m$ & $CD = q/(p + q)$ \\ $EF = p/m$ & $GH = (p-q)/m$\\ $IJ = p/q$ & $KL = q/m$\\ \end{tabular}\end{table}
+\begin{table}[h]\caption{Q7 groups}\begin{tabular}{ll}\hline Input & {}\\ \hline width & 3 mm\\ height & 5 mm\\ \hline Output & {}\\ \hline load & 4 kg\\ flow & 6 kg\\ \hline\end{tabular}\end{table}
+\end{document}
