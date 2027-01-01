@@ -1,0 +1,35 @@
+H1: Sacks of two mills
+P: Ada Example
+P: School of Mill
+P: Bert Baker
+P: Bakers College
+P: May 2029
+P: Cara Oar
+P: School of Rope
+P: Dora Weir
+P: College of Lamps
+P: We counted the sacks.
+Table
+  TR
+    TH: Mill
+    TH: Rye
+    TH: Oats
+  TR
+    TH: Upper
+    TD: 3
+    TD: 4
+  TR
+    TH: Lower
+    TD: 5
+    TD: 6
+Table
+  TR
+    TH: Old mill
+    TD: 12
+  TR
+    TH: New mill
+    TD: 15
+  TR
+    TH: Far mill
+    TD: 9
+P: The road was closed in May.

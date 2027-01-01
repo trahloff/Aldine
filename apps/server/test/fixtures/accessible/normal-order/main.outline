@@ -2,10 +2,10 @@ H1: A mill in its normal order
 P: A. Miller
 H2: 1 Order
 P: The turned mill is : cos(αϕ) :. We have : sin(αϕ) : = lim N→∞ N∑︂ k=1 ξkµk, : σσ̃ :=: cos(h/√ 2) :, and : cos(
-  Formula alt=colon cosine open paren alpha phi close paren colon
-  Formula alt=colon sine open paren alpha phi close paren colon equals the limit as capital N goes to infinity of the sum from k equals 1 to capital N of xi sub k mu sub k comma, colon sigma sigma tilde colon equals colon cosine open paren h over the square root of 2 close paren colon,
-  Formula alt=colon cosine open paren alpha phi close paren colon equals mu minus c
-  Formula alt=script capital C the square root of 2 end root colon cosine open paren alpha phi close paren colon
+  Formula alt=normal order of cosine open paren alpha phi close paren end normal order
+  Formula alt=normal order of sine open paren alpha phi close paren end normal order equals the limit as capital N goes to infinity of the sum from k equals 1 to capital N of xi sub k mu sub k comma, normal order of sigma sigma tilde end normal order equals normal order of cosine open paren h over the square root of 2 close paren end normal order,
+  Formula alt=normal order of cosine open paren alpha phi close paren end normal order equals mu minus c
+  Formula alt=script capital C the square root of 2 end root normal order of cosine open paren alpha phi close paren end normal order
   Formula alt=the square root of 2 end root cosine x
   Formula alt=the square root of 2 end root x
   Formula alt=the square root of 2 end root lambda

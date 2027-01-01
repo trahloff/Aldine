@@ -1,0 +1,25 @@
+\documentclass{article}
+\usepackage{amsmath,booktabs,multirow}
+\begin{document}
+\begin{table}[h]\centering\caption{Weight of fruit by who picks and who sorts.}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+\multicolumn{2}{|c|}{\textbf{Team}} & \textbf{Given} & \multicolumn{2}{c|}{\textbf{Weight}} \\
+\textbf{Picker(s)} & \textbf{Sorter} & \textbf{Baskets} & \textbf{dry} & \textbf{wet} \\
+\hline
+Anna & Anna & / & 11.3 & 13.1 \\
+Bert & Bert & / & 6.8 & 8.2 \\
+\hline
+Anna & \multirow{2}{*}{Press} & / & 8.3 & 11.5 \\
+Bert & & / & 7.5 & 9.0 \\
+\hline
+\multirow{5}{*}{Both} & \multirow{5}{*}{Press} & / & 6.8 & 8.3 \\
+ & & Bert full & 6.4 & 7.8 \\
+ & & Bert half & 5.9 & 7.5 \\
+ & & Anna sorted & 6.0 & 7.7 \\
+ & & All & 5.6 & 7.8 \\
+\hline
+/ (none) & Press & All & 6.0 & 8.1 \\
+\hline
+\end{tabular}\end{table}
+\end{document}

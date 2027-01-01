@@ -7,12 +7,13 @@
 const { placeOf } = require('./record.js');
 const { withoutComment, letters } = require('./source.js');
 const { hasOthersLetters, hasWordsOf, hasYear, languageOfFew, otherLanguage, tagOf, titleOf } = require('./languages.js');
+const { englishTitle, isEnglishLine } = require('./entrytitles.js');
 const { isText, element, leaf, isInline, piecesOf, textOf, textPieces, wordsOf, each } = require('./elements.js');
 
-const CALL = /\\foreignlanguage\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}\s*\{|\\text([a-z]+)\s*(?:\[[^\]]*\])?\s*\{|\\selectlanguage\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}|\\begin\s*\{(otherlanguage|[a-z]+)(\*?)\}(?:\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\})?/g;
+const CALL = /\\foreignlanguage\*?\s*(?:(?:\[[^\]]*\])\s*)?\{([^{}]*)\}\s*\{|\\text([a-z]+)\s*(?:(?:\[[^\]]*\])\s*)?\{|\\selectlanguage\s*(?:(?:\[[^\]]*\])\s*)?\{([^{}]*)\}|\\begin\s*\{(otherlanguage|[a-z]+)(\*?)\}(?:\s*(?:(?:\[[^\]]*\])\s*)?\{([^{}]*)\})?/g;
 
 /** Languages a document says it has: options of babel, commands of babel and polyglossia. */
-const DECLARED = /\\usepackage\s*\[([^\]]*)\]\s*\{babel\}|\\(?:setmainlanguage|setdefaultlanguage|setotherlanguages?|babelprovide)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g;
+const DECLARED = /\\usepackage\s*\[([^\]]*)\]\s*\{babel\}|\\(?:setmainlanguage|setdefaultlanguage|setotherlanguages?|babelprovide)\s*(?:(?:\[[^\]]*\])\s*)?\{([^{}]*)\}/g;
 
 /** Scripts one language has nearly alone, and the ones of many, whose language nobody can tell. */
 const SCRIPTS = [
@@ -83,7 +84,7 @@ class Passages {
       this.named = new Set();
       for (const file of this.source.own()) {
         for (const r of this.ranges(file)) this.named.add(r.tag);
-        for (const [, options, names] of this.source.lines(file).map(withoutComment).join('\n').matchAll(DECLARED)) for (const n of (options ?? names).split(',')) this.named.add(tagOf(n.trim()));
+        for (const [, options, names] of this.source.bare(file).matchAll(DECLARED)) for (const n of (options ?? names).split(',')) this.named.add(tagOf(n.trim()));
       }
     }
     const of = [...this.named].filter((tag) => tag && WRITTEN_IN[primary(tag)] === script);
@@ -167,7 +168,7 @@ const LETTER = /[\p{L}\p{M}]/u;
 /** The names of an abstract that one language has. */
 const HEADS = { en: /^(abstract|summary|references|acknowledge?ments?)[^\p{L}]*$/iu, de: /^(zusammenfassung|kurzfassung)\W*$/i, fr: /^résumé\W*$/i, es: /^resumen\W*$/i, it: /^(sommario|riassunto)\W*$/i, pt: /^resumo\W*$/i, nl: /^samenvatting\W*$/i, pl: /^streszczenie\W*$/i, da: /^(resumé|sammenfatning)\W*$/i, sv: /^sammanfattning\W*$/i, cs: /^(abstrakt|souhrn)\W*$/i, tr: /^özet\W*$/i };
 /** How a paragraph of key words begins that one language has. */
-const KEY_WORDS = { en: /^(index terms|key ?words|(?:\d{4} )?mathematics subject classification)(?!\p{L})/iu, de: /^(schlagw[oö]rter|schlüsselwörter|stichwörter)(?!\p{L})/iu, fr: /^mots[- ]cl[ée]s?(?!\p{L})/iu, es: /^palabras clave(?!\p{L})/iu, it: /^parole chiave(?!\p{L})/iu, pt: /^palavras[- ]chave(?!\p{L})/iu, nl: /^(trefwoorden|sleutelwoorden)(?!\p{L})/iu, pl: /^słowa kluczowe(?!\p{L})/iu, da: /^nøgleord(?!\p{L})/iu, sv: /^nyckelord(?!\p{L})/iu, cs: /^klíčová slova(?!\p{L})/iu, tr: /^anahtar (?:kelimeler|sözcükler)(?!\p{L})/iu };
+const KEY_WORDS = { en: /^(index terms|key ?words|jel classification|(?:\d{4} )?mathematics subject classification)(?!\p{L})/iu, de: /^(schlagw[oö]rter|schlüsselwörter|stichwörter)(?!\p{L})/iu, fr: /^mots[- ]cl[ée]s?(?!\p{L})/iu, es: /^palabras clave(?!\p{L})/iu, it: /^parole chiave(?!\p{L})/iu, pt: /^palavras[- ]chave(?!\p{L})/iu, nl: /^(trefwoorden|sleutelwoorden)(?!\p{L})/iu, pl: /^słowa kluczowe(?!\p{L})/iu, da: /^nøgleord(?!\p{L})/iu, sv: /^nyckelord(?!\p{L})/iu, cs: /^klíčová slova(?!\p{L})/iu, tr: /^anahtar (?:kelimeler|sözcükler)(?!\p{L})/iu };
 /** "Primario: 11G05; Secundario: 14G05" behind the label of amsart, which is English. */
 const CLASSED = /(?<!\p{L})(?:prim[aá]ri[oa]s?|secund[aá]ri[oa]s?|secondari[oa]|primaires?|secondaires?|primär|sekundär)(?!\p{L})/iu;
 /** Elements whose words are no language: a formula's are said by its description. */
@@ -224,8 +225,8 @@ function markLanguages(doc, passages) {
     for (const k of x.kids) if (!k.pieces) visit(k);
     const kids = x.kids.map((k) => (k.pieces ? runs(k.pieces) : k));
     const flat = kids.flat();
-    // a link to 3.2 has no language of its own
-    const said = flat.filter((r) => (r.role ? !NO_WORDS.has(r.role) && (!!r.language || isLettered(r)) : isLettered(r)));
+    // a link to 3.2 has no language of its own, nor has a sign with words of ours, the box behind a proof
+    const said = flat.filter((r) => (r.role ? !NO_WORDS.has(r.role) && !(r.role === 'Span' && r.alt) && (!!r.language || isLettered(r)) : isLettered(r)));
     if (x.kids.every((k) => k.pieces || isInline(k)) && said[0]?.language && said.every((r) => r.language === said[0].language)) { x.language = said[0].language; return; }
     if (!x.kids.every(isInline) || !flat.some((r) => r.language)) return;
     x.kids = kids.flatMap((k) => (Array.isArray(k) ? k.map((r) => (r.language ? element('Span', [leaf(r.pieces)], { language: r.language }) : leaf(r.pieces))) : [k]));
@@ -238,6 +239,7 @@ function markLanguages(doc, passages) {
     // the key words below it have no small words to tell their language
     const before = doc[i - 1];
     if (before?.role === 'P' && before.isGuessed && KEY_WORDS[before.language.slice(0, 2)]?.test(textOf(x))) { x.language = before.language; return; }
+    if (of === 'list' && markEntry(x, passages.document)) return;
     const tag = otherLanguage(x.kids.filter((k) => !NO_WORDS.has(k.role)).map((k) => (k.pieces ? wordsOf(k.pieces) : textOf(k))).join(' '), passages.document, of);
     if (!tag) return;
     x.language = tag;
@@ -269,6 +271,28 @@ const DATE = /^\(?(?:Dated: )?(?:January|February|March|April|May|June|July|Augu
 const SET_IN_ENGLISH = /^(?:a preprint|[*†‡]?\s*(?:corresponding authors?|(?:these|both|all) authors contributed equally(?: to this work)?|equal contributions?))[.:]?$/i;
 /** The tag of a language where it is not its name twice. */
 const TAGS = { en: 'en-US', da: 'da-DK', sv: 'sv-SE', cs: 'cs-CZ', pt: 'pt' };
+/** Tells the English title of an entry in a list of references, or all of the entry where nothing in it is of the paper's language; whether it has one. */
+function markEntry(x, document) {
+  const pieces = x.kids.flatMap((k) => (NO_WORDS.has(k.role) ? [] : piecesOf(k))).filter((p) => isText(p) && p.text && !p.soft);
+  let said = '';
+  const places = pieces.map((p) => { if (said && (p.space || (p.newline && p.space !== false))) said += ' '; const from = said.length; said += p.text; return from; });
+  if (!hasYear(said)) return false;
+  const title = englishTitle(said, document);
+  if (!title) return false;
+  if (title.isAll) { x.language = 'en-US'; return true; }
+  const own = new Set(pieces.filter((p, i) => places[i] >= title.from && places[i] < title.to));
+  const isOfTitle = (p) => own.has(p);
+  const parts = x.kids.flatMap((k) => {
+    if (!k.pieces) return [{ k, isIn: piecesOf(k).some(isOfTitle) }];
+    const [from, to] = [k.pieces.findIndex(isOfTitle), k.pieces.findLastIndex(isOfTitle) + 1];
+    return from < 0 ? [{ k, isIn: false }] : [[0, from, false], [from, to, true], [to, k.pieces.length, false]].filter(([a, b]) => b > a).map(([a, b, isIn]) => ({ k: leaf(k.pieces.slice(a, b)), isIn }));
+  });
+  const [from, to] = [parts.findIndex((y) => y.isIn), parts.findLastIndex((y) => y.isIn) + 1];
+  if (from < 0) return false;
+  const kids = parts.map(({ k }) => k);
+  x.kids = [...kids.slice(0, from), element('Span', kids.slice(from, to), { language: 'en-US' }), ...kids.slice(to)];
+  return true;
+}
 /** Three key words and more, between commas or strokes. No word begins or ends with a blank: else each comma doubles the time. */
 const LISTED = /^[^\s.:;,/·•][^.:;,/·•]{1,58}[^\s.:;,/·•](?:\s*[,;/·•]\s*[^\s.:;,/·•][^.:;,/·•]{1,58}[^\s.:;,/·•]){2,}\.?$/u;
 
@@ -322,6 +346,8 @@ function markShort(doc, document) {
     if (/^H\d$/.test(last?.x.role || '') && b.x.role === 'P' && last.x.language && KEY_WORDS[last.x.language.slice(0, 2)]?.test(last.words) && !hasWordsOf(b.words, document, last.x.language)) { tell(b, last.x.language); return; }
     // what the class or \\today set in English above a paper in another language
     if (primary(document) !== 'en' && ((/^H\d$/.test(b.x.role) && /^(?:abstract|references|acknowledge?ments?|key ?words|index terms)[.:]?$/i.test(b.words)) || SET_IN_ENGLISH.test(b.words) || DATE.test(b.words))) { tell(b, 'en-US'); return; }
+    // the note of a title: "Electronic address: …" with the subject classes and the key words behind it
+    if (b.of === 'note' && primary(document) !== 'en' && /(?<!\p{L})(?:Mathematics Subject Classification|Key ?words and phrases)\s*[:.]/iu.test(b.words) && !CLASSED.test(b.words) && !hasWordsOf(b.words, document, 'en') && !hasOthersLetters(b.words, 'en')) { tell(b, 'en-US'); return; }
     const ofKeys = b.x.role === 'P' && Object.keys(KEY_WORDS).find((l) => KEY_WORDS[l].test(b.words));
     // "Index Terms—" of a class above words of the paper's own language
     const label = ofKeys && primary(document) !== ofKeys && KEY_WORDS[ofKeys].exec(b.words)[0] + (/^[^.:]*?\s(?:and|or) phrases(?=[.:])/i.test(b.words) ? ' and phrases' : '');
@@ -377,7 +403,7 @@ const LABEL = /^(?:\p{L}+\.?\s*)?[\dIVX]+(?:\.\d+)*\s*[:.–-]?\s+/u;
  */
 function markShown(doc, document) {
   const isOpen = (x) => !x.language && !x.kids.some((k) => k.language && !k.alt);
-  const isEnglish = (words) => !!titleOf(words.replace(LABEL, ''), document, true);
+  const isEnglish = (words) => !!titleOf(words.replace(LABEL, ''), document, true) || isEnglishLine(words.replace(LABEL, ''));
   const wordsIn = (kids) => wordsAt({ kids });
   const halve = (x) => {
     const cuts = [];
@@ -424,6 +450,7 @@ function markShown(doc, document) {
     if (/^(?:H\d|Caption)$/.test(x.role) || (x.role === 'P' && isInContents)) {
       if (isOpen(x) && isEnglish(wordsAt(x))) { if (x.role === 'Caption') markCaption(x); else x.language = 'en-US'; } else if (isOpen(x) && !isInContents) halve(x);
     } else if (x.role === 'P' && isOpen(x) && ADDRESS.test(wordsAt(x)) && !hasYear(wordsAt(x)) && wordsAt(x).split(' ').length < 45) x.language = 'en-US';
+    else if (x.role === 'P' && isOpen(x) && !hasYear(wordsAt(x)) && wordsAt(x).split(' ').length < 13 && isEnglishLine(wordsAt(x))) x.language = 'en-US';
     for (const k of x.kids || []) if (k.role && !k.alt) visit(k, isInContents || x.role === 'TOCI');
   };
   for (const x of doc) visit(x, false);
@@ -462,7 +489,7 @@ const LEAST_OF_TITLE = 8;
 /** Gives the titles of a reference list the language that amsrefs is told of them: TeX has them in an argument, with no place of their own. */
 function markTitles(doc, source) {
   if (!source.uses('amsrefs')) return;
-  const titles = source.own().flatMap((file) => [...source.lines(file).map(withoutComment).join('\n').matchAll(TITLED)].map(([, title, language]) => ({ parts: title.split(/\$[^$]*\$/).map((part) => source.lettersOf(part)).filter((part) => part.length >= LEAST_OF_TITLE), language })));
+  const titles = source.own().flatMap((file) => [...source.bare(file).matchAll(TITLED)].map(([, title, language]) => ({ parts: title.split(/\$[^$]*\$/).map((part) => source.lettersOf(part)).filter((part) => part.length >= LEAST_OF_TITLE), language })));
   if (!titles.length) return;
   each(doc, (x) => {
     if (!x.kids?.some((k) => k.pieces)) return;

@@ -20,7 +20,7 @@ P: We say that un converges weakly to u. Let un ⇀ u in L2, and un converges we
 H2: 2 Numbers
 P: The number #{i : xi > 0} and #A, the map ♯ : V → V∗, and # ◦ ω is one. Let Φ : A → B be a function and v ◦ Φ =
   Formula alt=the number of open brace i such that x sub i is greater than 0 close brace
-  Formula alt=hash capital A
+  Formula alt=the number of capital A
   Formula alt=sharp colon capital V to capital V star
   Formula alt=sharp circle omega
   Formula alt=capital phi colon capital A to capital B

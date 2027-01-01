@@ -1,0 +1,147 @@
+H1: Captions inside
+P: Ada Example
+Sect
+  Caption: Table 1: Sacks of rye and oats of each mill.
+  Table
+    TR
+      TH: Mill
+      TH: A
+      TH: B
+      TH: C
+      TH: D
+      TH: E
+      TH: F
+      TH: G
+    TR
+      TH: Old
+      TD: 4
+      TD: 5
+      TD: 6
+      TD: 4
+      TD: 5
+      TD: 6
+      TD: 7
+    TR
+      TH: New
+      TD: 7
+      TD: 8
+      TD: 9
+      TD: 4
+      TD: 5
+      TD: 6
+      TD: 7
+Sect
+  Caption: Table 2: Sacks of rye and oats of each mill in the valley, counted by the miller in May and once more in June.
+  Table
+    TR
+      TH: Mill
+      TH: A
+      TH: B
+      TH: C
+    TR
+      TH: Old
+      TD: 4
+      TD: 5
+      TD: 6
+    TR
+      TH: New
+      TD: 7
+      TD: 8
+      TD: 9
+Sect
+  Caption: TABLE III. SACKS OF EACH MILL
+  Table
+    TR
+      TH: Mill
+      TH: A
+      TH: B
+      TH: C
+    TR
+      TH: Old
+      TD: 4
+      TD: 5
+      TD: 6
+    TR
+      TH [4x1]: Table 9: a row in the middle
+    TR
+      TH: New
+      TD: 7
+      TD: 8
+      TD: 9
+Sect
+  Caption: Table 4: Sacks over the pages.
+  Table
+    TR
+      TH: Mill
+      TH: A
+      TH: B
+      TH: C
+    TR
+      TH: Old
+      TD: 4
+      TD: 5
+      TD: 6
+    TR
+      TH: New
+      TD: 7
+      TD: 8
+      TD: 9
+    TR
+      TH: Far
+      TD: 7
+      TD: 8
+      TD: 9
+Sect
+  Caption: Table 2: The true one.
+  Table
+    TR
+      TH [4x1]: Table 7: a title in the table
+    TR
+      TH: Mill
+      TH: A
+      TH: B
+      TH: C
+    TR
+      TH: Old
+      TD: 4
+      TD: 5
+      TD: 6
+    TR
+      TH: New
+      TD: 7
+      TD: 8
+      TD: 9
+Sect
+  Caption: Table 6: Sacks and groups.
+  Table
+    TR
+      TH: Mill
+      TH: A
+      TH: B
+      TH: C
+    TR
+      TH [4x1]: Of the north
+    TR
+      TH: Old
+      TD: 4
+      TD: 5
+      TD: 6
+    TR
+      TH [4x1]: Of the south
+    TR
+      TH: New
+      TD: 7
+      TD: 8
+      TD: 9
+Sect
+  Caption: Table 7: What the words mean
+  Table
+    TR
+      TH: rye
+      TD: a corn for bread
+    TR
+      TH: oats
+      TD: a corn for horses
+    TR
+      TH: bran
+      TD: what is left of the corn

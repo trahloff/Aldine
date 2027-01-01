@@ -289,7 +289,10 @@ function outweighs(text, tag, other) {
 /** Whether a text, also a short one, is English by its small words. */
 function isEnglish(text) {
   const [first, second] = sharesIn(text);
-  return first.tag === 'en-US' && first.share > 0.1 && first.share > 1.25 * second.share;
+  if (first.tag === 'en-US' && first.share > 0.1 && first.share > 1.25 * second.share) return true;
+  // a few sentences among names and tables: two words that only English has, and none that only another language has
+  const only = new Set((text.toLowerCase().match(/\p{L}+/gu) || []).filter((w) => w.length > 1).map((w) => [w, onlyIn(w)]).filter(([, tag]) => tag).map(([w, tag]) => (tag === 'en-US' ? w : '')));
+  return only.size > 1 && !only.has('') && !hasOthersLetters(text, 'en-US');
 }
 
-module.exports = { titleOf, hasOthersLetters, areNear, outweighs, hasWordsOf, hasYear: (text) => YEAR.test(text), languageName, languageOfFew, languageByLetters, languageOf, tagOf, languageByWords, otherLanguage, isEnglish };
+module.exports = { ALL_WORDS, titleOf, hasOthersLetters, areNear, outweighs, hasWordsOf, hasYear: (text) => YEAR.test(text), languageName, languageOfFew, languageByLetters, languageOf, tagOf, languageByWords, otherLanguage, isEnglish };

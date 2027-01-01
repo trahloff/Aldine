@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import Modal from './Modal';
 import { startDownload } from './DownloadMenu';
 import { api, ApiError, type AccessiblePdfJob, type AccessiblePlace, type AccessibleReport, type OpenFigure, type TreeEntry } from '../api';
@@ -305,7 +305,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
       <h2>Download accessible PDF</h2>
       <p className="modal__sub">A copy of your PDF that a screen reader can read: with headings, tables, formulas and figure descriptions. Your source and the look of the pages stay as they are. The web page has the same text as one file, for a phone or for large print.</p>
       <div role="status" className="access__verdict" data-state={busy ? 'busy' : result?.state ?? 'idle'} data-testid="accessible-status">
-        {busy ? <p>{progress?.step || 'Starting'}.{progress?.job !== '' && !progress?.waiting && ' This can take a few times as long as a typeset.'}<span aria-hidden="true">{progress && progress.elapsedMs >= 1000 ? ` ${Math.round(progress.elapsedMs / 1000)} s` : ''}</span></p> : result && <p><span className="visually-hidden">{said} </span>{result.text}</p>}
+        {busy ? <p>{progress?.step || 'Starting'}.{progress?.job !== '' && !progress?.waiting && ' This can take a few times as long as a typeset.'}<span aria-hidden="true">{progress && progress.elapsedMs >= 1000 ? ` ${Math.round(progress.elapsedMs / 1000)}\u00a0s` : ''}</span></p> : result && <p><span className="visually-hidden">{said} </span>{result.text}</p>}
       </div>
       {busy && progress?.job && (
         <p className="access__note" id={`${ids}-cancel`} data-testid={progress.waiting ? 'accessible-waiting' : 'accessible-begun'}>
@@ -335,9 +335,14 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
                 {others.map((o, i) => (
                   <li key={i}>
                     {o.text}{' '}
-                    {o.file && o.line
-                      ? <button type="button" className="text-link" onClick={() => jump(o)} aria-label={`Go to ${where(o)}`} data-testid="accessible-other-jump">{where(o)}</button>
-                      : o.page ? <span className="access__where">{`Page ${o.page}`}</span> : null}
+                    {(o.places ?? [o]).map((p, k) => (
+                      <Fragment key={k}>
+                        {k > 0 && '; '}
+                        {p.file && p.line
+                          ? <button type="button" className="text-link" onClick={() => jump(p)} aria-label={`Go to ${where(p)}`} data-testid="accessible-other-jump">{where(p)}</button>
+                          : p.page ? <span className="access__where">{`Page ${p.page}`}</span> : null}
+                      </Fragment>
+                    ))}
                   </li>
                 ))}
               </ul>

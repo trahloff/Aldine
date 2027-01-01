@@ -253,6 +253,14 @@ for (const [paper, name, text, isIn] of [
   made = anyway(paper, () => runs++);
   eq([runs <= 5, notesOn(made)], [true, ['The formulas are read more plainly than usual, because a rule for their words failed']], 'a rule that always throws');
   eq(formulasOf(made).length, own.length, 'and all formulas are there');
+  // a paper so long that there is no time to put one after the other aside: at once
+  const late = (name) => { runs = 0; return tagAnyway({ ...given(name), until: Date.now() + 1 }, () => { runs++; return read(name, 'main.record'); }); };
+  made = late(paper);
+  eq([runs, notesOn(made), formulasOf(made).length], [2, ['The formulas are read more plainly than usual, because a rule for their words failed'], own.length], 'a rule that always throws, in a long paper');
+  // a formula nobody can read costs the others nothing there either
+  plantIn('formulaWithout speech');
+  made = late(paper);
+  eq([runs, /^\d+ formulas are read as they are typed/.test(notesOn(made)[0]), notesOn(made).length], [2, true, 1], 'formulas that cannot be read, in a long paper');
   onTree = null;
   // what nobody can leave out costs the paper, as before, and says what it was
   broken = 'readPaper';

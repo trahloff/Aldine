@@ -1,0 +1,186 @@
+H1: Heads by kind
+P: Anna Miller
+P: May 2030
+P: The mills are compared.
+Sect
+  Caption: Table 1: Words over values.
+  Table
+    TR
+      TH: Mill
+      TH: Mass (kg)
+      TH: Yield
+      TH: Share
+    TR
+      TH: Upper mill
+      TD: 12.5
+      TD: 1.2 ± 0.1
+        Formula alt=1.2 plus or minus 0.1
+      TD: 45%
+    TR
+      TH: Lower mill
+      TD: 8.1
+      TD: 3.4 ± 0.2
+        Formula alt=3.4 plus or minus 0.2
+      TD: –
+    TR
+      TH: New mill
+      TD: 30
+      TD: 0.8 ± 0.1
+        Formula alt=0.8 plus or minus 0.1
+      TD: 12%
+Sect
+  Caption: Table 2: Units in a row of their own.
+  Table
+    TR
+      TH: Mill
+      TH: Mass
+      TH: Length
+      TH: Time
+    TR
+      TH: 
+      TH: (kg)
+      TH: (m)
+      TH: (s)
+    TR
+      TH: Upper mill
+      TD: 3
+      TD: 4
+      TD: 5
+    TR
+      TH: Lower mill
+      TD: 4
+      TD: 5
+      TD: 6
+    TR
+      TH: New mill
+      TD: 1
+      TD: 2
+      TD: 3
+Sect
+  Caption: Table 3: Years over counts.
+  Table
+    TR
+      TH: Mill
+      TH: 2019
+      TH: 2020
+      TH: 2021
+    TR
+      TH: Upper mill
+      TD: 31
+      TD: 42
+      TD: 53
+    TR
+      TH: Lower mill
+      TD: 44
+      TD: 55
+      TD: 61
+Sect
+  Caption: Table 4: A painted row.
+  Table
+    TR
+      TH: Mill
+      TH: Owner
+      TH: Place
+    TR
+      TH: Upper mill
+      TD: Anna Miller
+      TD: Hill
+    TR
+      TH: Lower mill
+      TD: Bert Baker
+      TD: Vale
+Sect
+  Caption: Table 5: Slanted names.
+  Table
+    TR
+      TH: Mill
+      TH: Owner
+      TH: Place
+    TR
+      TH: Upper mill
+      TD: Anna Miller
+      TD: Hill
+    TR
+      TH: Lower mill
+      TD: Bert Baker
+      TD: Vale
+Sect
+  Caption: Table 6: Signs.
+  Table
+    TR
+      TH: Mill
+      TH: Open
+      TH: Dry
+      TH: Warm
+    TR
+      TH: Upper mill
+      TD: ✓
+        Formula alt=check mark
+      TD: 
+      TD: ✓
+        Formula alt=check mark
+    TR
+      TH: Lower mill
+      TD: 
+      TD: ✓
+        Formula alt=check mark
+      TD: 
+    TR
+      TH: New mill
+      TD: ✓
+        Formula alt=check mark
+      TD: ✓
+        Formula alt=check mark
+      TD: ✓
+        Formula alt=check mark
+Sect
+  Caption: Table 7: One mill was not open.
+  Table
+    TR
+      TH: Upper mill
+      TD: closed
+      TD: closed
+      TD: closed
+    TR
+      TH: Lower mill
+      TD: 0.44
+      TD: 0.55
+      TD: 0.61
+    TR
+      TH: New mill
+      TD: 0.1
+      TD: 0.2
+      TD: 0.3
+Sect
+  Caption: Table 8: Words over words.
+  Table
+    TR
+      TH: Upper mill
+      TD: Anna Miller
+      TD: Hill
+    TR
+      TH: Lower mill
+      TD: Bert Baker
+      TD: Vale
+    TR
+      TH: New mill
+      TD: Cara Oar
+      TD: River
+Sect
+  Caption: Table 9: Steps.
+  Table
+    TR
+      TH: Steps
+      TD: 10
+      TD: 100
+      TD: 1000
+    TR
+      TH: Upper mill
+      TD: 0.31
+      TD: 0.42
+      TD: 0.53
+    TR
+      TH: Lower mill
+      TD: 0.44
+      TD: 0.55
+      TD: 0.61

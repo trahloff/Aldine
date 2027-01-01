@@ -1,0 +1,46 @@
+H1: Marks told alike
+P: Ada Example 1,2∗
+  Reference
+    Span alt=mark 1, 2, star
+P: Ben Reed 2
+  Reference
+    Span alt=mark 2
+P: Cara Oar 1∗
+  Reference
+    Span alt=mark 1, star
+P: 1 Mill School, Old Town
+P: 2 Bakers College, New Town
+Note: ∗ Corresponding author
+  Lbl: ∗
+    Span alt=star
+  P: Corresponding author
+H2: 1 Rates of 10-3
+  Formula alt=10 to the minus 3
+P: A stone turns 10 -3 times, and the baker waits for the flour of the mill.
+  Formula alt=10 to the minus 3
+Sect
+  Caption: Table 1: Sacks of all.
+  Table
+    TR
+      TH: Mill
+      TH: Rye
+      TH: Oats
+    TR
+      TH: Old∗
+        Formula alt=star
+      TD: 4
+      TD: 5
+    TR
+      TH: New
+      TD: 7∗
+        Formula alt=star
+      TD: 8
+H3: 1.1 Wheels
+P: The wheels are of wood.
+H4: Water.
+P: It is cold in the morning, and the wheel turns slowly.
+H2: Declarations
+H3: Funding
+P: Nobody paid for this work, and the mill is still there.
+H3: Interests
+P: The authors have none that they know of, but bread.

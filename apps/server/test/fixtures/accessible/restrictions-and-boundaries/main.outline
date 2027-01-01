@@ -1,0 +1,42 @@
+P: The restriction f|A, f|A∩B, f|∂Ω, f|U, f|x=0, ⃓ ⃓ df dx x=0, dy dx ⃓ ⃓ ⃓ 0 , u|t=0, f|[0,1], F(x)|1 0, ρ|H, F|
+  Formula alt=f vertical bar sub capital A
+  Formula alt=f vertical bar sub capital A intersection capital B end sub
+  Formula alt=f vertical bar sub partial capital omega end sub
+  Formula alt=f vertical bar sub capital U
+  Formula alt=f vertical bar sub x equals 0 end sub
+  Formula alt=the fraction d f over d x end fraction vertical bar sub x equals 0 end sub
+  Formula alt=the fraction d y over d x end fraction vertical bar sub 0
+  Formula alt=u vertical bar sub t equals 0 end sub
+  Formula alt=f vertical bar sub open bracket 0 comma 1 close bracket end sub
+  Formula alt=capital F open paren x close paren vertical bar sub 0 superscript 1
+  Formula alt=rho vertical bar sub capital H
+  Formula alt=script capital F vertical bar sub capital U
+  Formula alt=f vertical bar sub x
+P: The boundary map ∂n : Cn → Cn−1, ∂n ◦ ∂n+1 = 0, ker ∂n, ∂σ, ∂2 = 0, ∂M, Hn = ker ∂n/ im ∂n+1, ∂c, ∂i, ∂(a + b)
+  Formula alt=partial sub n colon capital C sub n to capital C sub n minus 1 end sub
+  Formula alt=partial sub n composed with partial sub n plus 1 end sub equals 0
+  Formula alt=ker partial sub n
+  Formula alt=partial sigma
+  Formula alt=partial squared equals 0
+  Formula alt=partial capital M
+  Formula alt=capital H sub n equals ker partial sub n end sub slash im partial sub n plus 1 end sub
+  Formula alt=partial c
+  Formula alt=partial sub i
+  Formula alt=partial open paren a plus b close paren
+P: The bits are x ⊕ y, a ⊕ b ⊕ c, xi ⊕ ki, m ⊕ k, A ⊕ B, V ⊕ W, a • b, G • H, v ⊕ w ∈ V ⊕ W, ∼= x 3.2, ∼= △ABC △D
+  Formula alt=x circled plus y
+  Formula alt=a circled plus b circled plus c
+  Formula alt=x sub i circled plus k sub i
+  Formula alt=m circled plus k
+  Formula alt=capital A circled plus capital B
+  Formula alt=capital V circled plus capital W
+  Formula alt=a bullet b
+  Formula alt=capital G bullet capital H
+  Formula alt=v circled plus w in capital V circled plus capital W
+  Formula alt=x is approximately equal to 3.2
+  Formula alt=triangle capital A capital B capital C is congruent to triangle capital D capital E capital F
+  Formula alt=a is isomorphic to b
+  Formula alt=capital G is isomorphic to blackboard capital Z
+  Formula alt=blackboard capital R circled plus blackboard capital R
+  Formula alt=f circled plus g
+  Formula alt=bold 1 circled plus bold 2

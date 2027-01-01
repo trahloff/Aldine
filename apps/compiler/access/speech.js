@@ -528,8 +528,15 @@ function withEndOfPower(x, list, i) {
     const unit = next?.type === 'mrow' ? edge(next) : next?.type === 'mfrac' ? next.top : next;
     return x.base.type === 'mn' && /^\s*[a-z]\s*$/.test((stemOf(unit)?.text || '').normalize('NFKC'));
   };
-  if (above === 'minus 1' || above === 'infinity' || !words(x).endsWith(` to the ${above}`) || (!goesOnWith(x, list, i) && !leadsToEnd(list, i) && !isBeforeDot(list, i) && !isBeforeShortUnit())) return '';
+  if ((above === 'minus 1' && !isPastInverse(x, list, i)) || above === 'infinity' || !words(x).endsWith(` to the ${above}`) || (!goesOnWith(x, list, i) && !leadsToEnd(list, i) && !isBeforeDot(list, i) && !isBeforeShortUnit())) return '';
   return words({ ...x, hasEnd: 'sum' });
+}
+/** (k + 1)^{−1} d^k and x^{−1}|y| have more behind the 1 than the x^{−1}y everybody knows: what is told of the next power, or a bar, may be one with it. */
+function isPastInverse(x, list, i) {
+  const next = list[nextHeard(list, i)];
+  const isOfSeveral = /^[)\]}]$/.test((x.base?.type === 'mrow' ? x.base.kids.at(-1) : x.base)?.text || '');
+  const high = /^m(sup|subsup)$/.test(next?.type) ? next.script || next.high : null;
+  return /^[|∣‖∥]$/.test((next?.type === 'mrow' ? edge(next) : next)?.text || '') || (isOfSeveral && /^m(i|sub|sup|subsup)$/.test(next?.type || '')) || (!!high && !isMark(high) && words(high) !== 'minus 1');
 }
 /** 10⁵ · 2ⁿ would be heard as 10^{5·2ⁿ}; × is left out, since ℝⁿ × ℝᵐ is read by everybody. */
 function isBeforeDot(list, i) {
@@ -575,7 +582,13 @@ function goesOnWith(x, list, i) {
   // also (…)^a, |x| and ‖x‖, but not what is given behind a bar
   const sign = letter?.type === 'mrow' ? edge(letter) : letter;
   const isPaired = () => { for (let k = at + 1; k < Math.min(list.length, at + WIDEST); k++) if (list[k].pair === first.pair) return true; return false; };
-  if (sign?.type === 'mo' && (/^[([{⟨⌊⌈⟦]$/.test(sign.text) || (first === next && !!first.pair && isPaired()))) return { opens: true };
+  // ‖·‖, whose dot begins nothing, is no pair to the rest
+  const isOfDot = () => {
+    const [within, from] = first === next ? [list, at] : [next.kids, 0];
+    const dot = nextHeard(within, from);
+    return /^[|∣‖∥]$/.test(sign.text) && /^[·⋅∙•]$/.test(within[dot]?.text || '') && stemOf(within[nextHeard(within, dot)])?.text === sign.text;
+  };
+  if (sign?.type === 'mo' && (/^[([{⟨⌊⌈⟦]$/.test(sign.text) || (first === next && !!first.pair && isPaired()) || isOfDot())) return { opens: true };
   // 10⁴ ε/D is no 10^{4ε/D}
   if (letter?.type === 'mfrac') return { opens: false };
   // a word of the text, a unit, and the power of ten of a number: 10⁵ K, 10⁶ M_⊙, cm⁻² s⁻¹, 10^{−24} g/cm³
@@ -652,7 +665,8 @@ function isHeardWithoutEnd(list, i) {
     const sign = stemOf(x)?.type === 'mo' ? stemOf(x).text : '';
     if (k > next && (!x || isRelation(x) || /^m(text|space)$/.test(x.type) || /^[,;:()[\]{}⟨⟩]$/.test(sign))) return true;
     if (startsAnew(x)) return true;
-    if (k === next && !isLinked(list, i)) return false;
+    // x_i 𝟙_A: "sub i 1"
+    if (k === next && (!isLinked(list, i) || /^\d$/.test((stemOf(x)?.text || '').normalize('NFKC')))) return false;
     if (x.said || !/^m(sub|sup|subsup)$/.test(x.type) || isEmptyBase(x)) continue;
     const after = list[nextHeard(list, k)];
     const low = x.low || (x.type === 'msub' && x.script);
@@ -799,8 +813,8 @@ function inRow(part, i, list) {
   if (/^m(sup|subsup)$/.test(x?.type) && x.base?.type === 'mn' && !x.said && holdsLetter(x.script || x.high) && ((list[i + 1]?.type === 'mi' && !list[i + 1].operator) || (list[i + 1]?.text || list[i + 1]?.kids?.[0]?.text) === '(')) return words({ ...x, hasEnd: 'sum' });
   // b^{−z} t is no b^{−zt}, and N^{−2} log N no N^{−2 log N}
   if (/^m(sup|subsup)$/.test(x?.type) && !x.said && endsUnheard(x.script || x.high, list[i + 1])) return words({ ...x, hasEnd: 'sum' });
-  // n^{−1} 2^j: "1 2" would be a number
-  if (/^m(sup|subsup)$/.test(x?.type) && !x.said && /^\d/.test(stemOf(list[i + 1])?.type === 'mn' ? stemOf(list[i + 1]).text : '') && edge(x.script || x.high, true)?.type === 'mn' && !/ (squared|cubed)$/.test(words(x))) return words({ ...x, hasEnd: 'sum' });
+  // n^{−1} 2^j and M² 𝟙_A: "1 2" would be a number, also where the face of the 1 is said behind it
+  if (/^m(sup|subsup)$/.test(x?.type) && !x.said && /^\d/.test((/^m[in]$/.test(stemOf(list[i + 1])?.type) ? stemOf(list[i + 1]).text : '').normalize('NFKC')) && edge(x.script || x.high, true)?.type === 'mn' && !/ (squared|cubed)$/.test(words(x))) return words({ ...x, hasEnd: 'sum' });
   // 2^{11} − 1 is no 2^{11−1}
   if (x?.type === 'msup' && !x.said && !list[i + 1]?.said && x.base?.type === 'mn' && x.script.type === 'mn' && !/^[23]$/.test(x.script.text) && /^[+−±∓-]$/.test(list[i + 1]?.text || '')) return words({ ...x, hasEnd: 'sum' });
   // x^{−r} − 1 is no x^{−r−1}
@@ -1096,6 +1110,12 @@ const goesOnBelow = (rows) => {
   return rows.slice(1).every(([x]) => { const sign = first(x); return !!sign && (sign.ties === 'rel' || (sign.type === 'mo' && /^(rel|bin)$/.test(sign.role))); });
 };
 
+/** What a brace is called by: a name of words broken into lines is one name. */
+const nameOfBrace = (x) => {
+  const isText = (y) => y?.type === 'mtext' || (y?.type === 'mrow' && y.kids.length > 0 && y.kids.every((k) => k.type === 'mspace' || isText(k)));
+  const isName = x?.type === 'mtable' && x.rows.length > 1 && x.rows.every((r, i) => r.length === 1 && isText(r[0]) && (!i || /^\s*\p{Ll}/u.test(words(r[0])))) && !x.rows.slice(0, -1).some((r) => /[,;:.]\s*$/.test(words(r[0])));
+  return isName ? x.rows.map((r) => words(r[0]).trim()).join(' ') : words(x);
+};
 /** Lines one after the other. A comma at the end of one is heard as the pause, but in brackets that go on it parts what they hold: [A, B] is no product. */
 function joinLines(rows, told) {
   let open = 0;
@@ -1142,7 +1162,11 @@ function tableWords(table, isMatrix) {
   if (rows.length === 1) return rows[0].map((c, n) => `${words(c)}${table.columnLines?.includes(n) ? ', vertical line' : ''}`).filter(Boolean).join(', ');
   // a column of a matrix says so: a pause alone would make a product of it; a long line may be broken in brackets too
   if ((!isMatrix || isBroken(rows)) && rows.every((r) => r.length === 1)) return joinLines(rows, rows.map((r) => words(r[0])));
-  if (lines || (!isMatrix && mapsInRows(rows))) return joinLines(rows, rows.map(lineWords));
+  // a last line of an align that is empty and has its number all the same; behind a line without one it is the number of what stands above
+  if (lines || (!isMatrix && mapsInRows(rows))) {
+    const told = rows.map((...line) => lineWords(...line));
+    return joinLines(rows, told.map((line, i) => (!i || /equation \([^()]*\)\s*$/.test(told[i - 1]) ? line.replace(/^\s*,?\s*(?=equation \([^()]*\)\s*$)/, 'blank, ') : line)));
+  }
   // & a = b under a brace: the free column before it is none
   const isFree = (n) => !isMatrix && rows.every((r) => !wordsOrNone(r[n]));
   const told = rows.map((r) => r.filter((_, n) => !isFree(n)));
@@ -1153,9 +1177,12 @@ function tableWords(table, isMatrix) {
   // of a square of arrows, whose ⇓ stand in the first and the third column
   const isSquare = told[0].length > 2 && told.some((r) => { const own = r.filter(wordsOrNone); return own.length > 1 && own.every((x) => /^(?:double )?(?:up|down|up down) arrow$/.test(words(x))); });
   const isGrid = isMatrix || isSquare || holdsValues(told);
+  // the comma of a cell is that of the sentence, and parts nothing
+  const endOf = (x) => (x?.type === 'mrow' ? endOf(x.kids.findLast((k) => k && k.type !== 'mspace' && !(k.type === 'mtext' && !k.text.trim()))) : x);
+  const bare = (c) => { const [said, end] = [words(c), endOf(c)]; return end?.type === 'mo' && /^[,;.]$/.test(end.text) ? said.replace(/ (?:comma|semicolon|period)$/, '') : said; };
   // c, ⋯, a over b below the a alone: heard without the two free places it would stand below the c
   const startsLate = (r) => r.length > 2 && r.findIndex((c) => wordsOrNone(c)) > 1;
-  return `a table of ${rows.length} rows${linesDrawn(table)}; ${told.map((r, i) => { const last = r.findLastIndex((c) => wordsOrNone(c)); return `row ${i + 1}: ${r.map((c, n) => words(c) || (isMatrix || ((isGrid || startsLate(r)) && n < last) ? 'blank' : '')).join(', ')}`; }).join('; ')}; end table`;
+  return `a table of ${rows.length} rows${linesDrawn(table)}; ${told.map((r, i) => { const last = r.findLastIndex((c) => wordsOrNone(c)); return `row ${i + 1}: ${r.map((c, n) => bare(c) || (isMatrix || ((isGrid || startsLate(r)) && n < last) ? 'blank' : '')).join(', ')}`; }).join('; ')}; end table`;
 }
 
 /** What a cell begins with, a word or a sign. */
@@ -1177,6 +1204,12 @@ const isSystem = (list, i) => isBehindBrace(list, i) && !list[i].lines && list[i
 /** The words a condition begins with, in the languages of tongue.js. */
 const CONDITION = /^\s*(?:if|otherwise|else|when|for|si|sinon|pour|quand|falls|wenn|sonst|für|andernfalls|se|per|altrimenti|quando|caso|senão|para|cuando)(?!\p{L})/iu;
 const beginsCondition = (x) => x?.type === 'mtext' || (x?.type === 'mi' && x.upright && [...x.text].length > 1 && CONDITION.test(x.text));
+/** The + or − that is all a cell holds but for a stop, or ''. */
+function signAlone(x) {
+  if (x?.type === 'mo') return /^[+−-]$/.test(x.text) ? x.text : '';
+  const kids = x?.type === 'mrow' ? x.kids.filter((k) => (k.type === 'mrow' ? k.kids.length > 0 : k.type !== 'mspace' && !/^\s*(?:[.,;]\s*)?$/.test(k.text ?? '?'))) : [];
+  return kids.length === 1 ? signAlone(kids[0]) : '';
+}
 /** The values and conditions of the table at `i` behind a brace that nothing closes, [[value, condition]]; null where it is a system of equations, or has no two columns. */
 function casesAt(list, i) {
   const at = list[i]?.type === 'mspace' ? i + 1 : i;
@@ -1193,6 +1226,8 @@ function casesAt(list, i) {
     return parted.every((r) => r && !holdsRelation(r[0]) && holdsRelation(r[1])) ? parted : null;
   }
   if (!rows.every((r) => r.length === 2 && wordsOrNone(r[0]))) return null;
+  // H_± = { a, + | b, −: what it is for each of the two signs
+  if (rows.length === 2 && rows.every(([, x]) => signAlone(x)) && signAlone(rows[0][1]) !== signAlone(rows[1][1])) return rows;
   // u′ = f | in Ω are equations, and a &= b is one of them
   if (rows.every(([value]) => holdsRelation(value)) || rows.some(([, x]) => startOf(x)?.role === 'bin' || (startOf(x)?.type === 'mo' && isRelation(startOf(x))))) return null;
   // n \text{ even} is a condition as well
@@ -1205,7 +1240,7 @@ const isOfSets = (list, i) => { let at = i - 1; while (at >= 0 && (list[at].type
 function casesWords(rows) {
   const bare = (said) => said.trim().replace(/(?:\s*[.,;]| (?:comma|period|semicolon))+$/, '').replace(/^[\s,]+/, '').replace(/^(if|for|when|otherwise)[\s,]*,\s*/i, '$1 ').trim();
   return `a value in ${rows.length} cases; ${rows.map(([value, x], i) => {
-    const condition = bare(wordsOrNone(x));
+    const condition = `${signAlone(x) ? 'for ' : ''}${bare(wordsOrNone(x))}`;
     return `case ${i + 1}: ${[bare(words(value)), !beginsCondition(startOf(x)) && !/^if\b/.test(condition) && holdsRelation(x) ? `if ${condition}` : condition].filter(Boolean).join(', ')}`;
   }).join('; ')}; end cases`;
 }
@@ -1386,7 +1421,7 @@ function wordsOf(x) {
       if (/^[A-Za-z]{2,}( [A-Za-z]+)+$/.test(x.text)) return x.text;
       return fractions && x.text === '/' ? 'slash' : signs(x.text);
     // \mbox{K}_1 is a function, k₁ a number
-    case 'mtext': if (/^\s*[\^ˆ]\s*$/.test(x.text)) return 'caret'; if (/^\s*[A-Z]\s*$/.test(x.text)) return x.isUnit ? x.text.trim() : `capital ${x.text.trim()}`; return x.number ? `, equation (${x.number})` : x.text.replace(/[\u{1d400}-\u{1d7ff}]/gu, (c) => c.normalize('NFKC')).replace(/[①-⑳Ⓐ-⓪]/gu, (c) => ` circled ${c.normalize('NFKC').replace(/^[A-Z]$/, 'capital $&')} `).replace(/(?<=\s)=+(?=\s)/g, 'equals').replace(/␣/g, ' visible space ').replace(/ +/g, ' ').trim().replace(NAMED_STOP, '$&\u2060');
+    case 'mtext': if (x.meant) return x.meant; if (/^\s*[\^ˆ]\s*$/.test(x.text)) return 'caret'; if (/^\s*[A-Z]\s*$/.test(x.text)) return x.isUnit ? x.text.trim() : `capital ${x.text.trim()}`; return x.number ? `, equation (${x.number})` : x.text.replace(/[\u{1d400}-\u{1d7ff}]/gu, (c) => c.normalize('NFKC')).replace(/[①-⑳Ⓐ-⓪]/gu, (c) => ` circled ${c.normalize('NFKC').replace(/^[A-Z]$/, 'capital $&')} `).replace(/(?<=\s)=+(?=\s)/g, 'equals').replace(/␣/g, ' visible space ').replace(/ +/g, ' ').trim().replace(NAMED_STOP, '$&\u2060');
     case 'mspace': return ',';
     // the parentheses of a binomial are part of "choose"
     case 'mrow': if (isDividedOut(x)) return `slash quantity ${words(x.kids[1])} end quantity`; if (x.isWord) return x.kids.map((k) => k.text).join(''); if (x.named) return `${x.named} ${all(x.kids.slice(1, -1))}${x.hasEnd || holdsMore(x) ? ` end ${x.named}` : ''}`; if (isBinomial(x)) { const [open, choose, close] = binomialWords(x); const inner = `${chosen(x.kids[1].top)} ${choose} ${chosen(x.kids[1].bottom)}`; return isClosedBinomial(x) ? `${open} ${inner} ${close}` : inner; } return all(x.kids);
@@ -1414,7 +1449,7 @@ function wordsOf(x) {
     // J^k{}^T J^k is no J^{(k^T)}
     case 'msup': if (/^m(sup|subsup)$/.test(x.base?.type) && !x.said && !isMark(x.script) && x.script.upper) { const k = x.base.type === 'msup' ? 'script' : 'high'; if (x.base[k].upper && !x.base[k].isLong && !isMark(x.base[k])) return words({ ...x, base: { ...x.base, [k]: { ...x.base[k], isLong: true } } }); }
       return takesLimits(x.base) && x.base.type === 'mi' && !isMark(x.script) ? `${words(x.base)} superscript ${upperIndex(x.script)} end superscript` : takesLimits(x.base) && !isMark(x.script) && !(x.script.upper && x.base.called) ? `the ${words(x.base)} to ${words(x.script)} of` : power(x.base, x.script, x.hasEnd);
-    case 'msub': return countOf(x) ? counted(x, countOf(x)) : takesLimits(x.base) ? over(x) : index(x.base, x.script);
+    case 'msub': if (x.base?.said === 'restricted to') return `restricted to ${x.script.type !== 'mrow' && !x.isCalled ? words(x.script) : `quantity ${words(x.script)} end quantity`}`; return countOf(x) ? counted(x, countOf(x)) : takesLimits(x.base) ? over(x) : index(x.base, x.script);
     case 'msubsup':
       // 1.2\pm_{0.2}^{0.3}: "to the 0.3" would raise it
       if (x.base?.text === '±' && [x.high, x.low].every((y) => y.type === 'mn')) return `${words(x.base)}, ${words(x.high)} above and ${words(x.low)} below`;
@@ -1437,11 +1472,11 @@ function wordsOf(x) {
     case 'munderover': return isRelation(x.base) ? `${named(x.base)} with ${remark(x.high)} above and ${remark(x.low)} below` : fromTo(x);
     case 'munder':
       if (isBrace(x)) return `${part(x)},`;
-      if (isBrace(x.base)) return `${part(x.base)}, labelled ${words(x.script)},`;
+      if (isBrace(x.base)) return `${part(x.base)}, labelled ${nameOfBrace(x.script)},`;
       if (ARROWS[x.script?.text] && x.script.accent) return `${words(x.base)} with ${ARROWS[x.script.text]} below`;
       if (sumWhere(x)) return wordsOfSum(sumWhere(x));
       if (!x.accent && x.base?.type === 'mover' && !x.base.accent && isRelation(x.base.base)) return `${named(x.base.base)} with ${remark(x.base.script)} above and ${remark(x.script)} below`;
-      if (!x.accent && isSum(x.base)) return `the part ${words(x.base)} end part, labelled ${words(x.script)},`;
+      if (!x.accent && isSum(x.base)) return `the part ${words(x.base)} end part, labelled ${nameOfBrace(x.script)},`;
       if (x.accent && !/^[_\u0332\u00af\u203e\u2015]?$/.test(x.script?.text || '')) return accented(x.base, `with ${ACCENTS[x.script.text] || words(x.script)} below`);
       return x.accent && (x.base?.type === 'mo' || isFigures(x.base)) ? `underlined ${words(x.base)}` : x.accent ? accented(x.base, 'underlined') : (isRelation(x.base) || x.base.role === 'rel' || !((runsOver(x.base) && goesOver(x)) || runsOverAll(x)) ? `${named(x.base)} with ${remark(x.script)} below` : over(x));
     case 'mover':
@@ -1451,11 +1486,10 @@ function wordsOf(x) {
       // A \vec{\times} B: "times vector B" would be of the vector B
       if (isJoining(x) && /^[→⟶\u20d7⃗←⟵]$/.test(x.script.text || '')) return `${words(x.base)} ${/[←⟵]/.test(x.script.text) ? 'with left arrow above' : 'with arrow above'}`;
       if (isBrace(x)) return `${part(x)},`;
-      if (isBrace(x.base)) return `${part(x.base)}, labelled ${words(x.script)},`;
+      if (isBrace(x.base)) return `${part(x.base)}, labelled ${nameOfBrace(x.script)},`;
       if (x.base?.type === 'munder' && isRelation(x.base.base)) return `${named(x.base.base)} with ${remark(x.script)} above and ${remark(x.base.script)} below`;
       if (x.accent && x.base?.text === '=' && ACCENTS[x.script.text] === 'tilde') return 'is approximately equal to';
-      // \stackrel{\longrightarrow}{f} draws the arrow over its label; a short one over v is a vector
-      if (!x.accent && !isRelation(x.base) && /^[⟶⟵⟷⟹⟸]$/.test(x.script?.text || '')) return `${named(x.script)} labelled ${words(x.base)}`;
+      if (x.isLabelBelow) return `${named(x.script)} labelled ${words(x.base)}`;
       if (x.isToldWhole) return words(x.base);
       return x.accent && isRelation(x.base) ? `${named(x.base)} with ${ACCENTS[x.script.text] || words(x.script)} above` : x.accent ? accented(x.base, x.script.said || ACCENTS[x.script.text] || words(x.script)) : `${named(x.base)} with ${NAMED[x.script.text] && !isRelation(x.base) ? NAMED[x.script.text] : remark(x.script)} above`;
     case 'mtable': return tableWords(x);
@@ -1477,9 +1511,10 @@ function accented(base, name) {
 /** The formula in words; \farcs types the unit and its point alone, between digits of the text. */
 const wholeWords = (x) => { const unit = unitOverPoint(x); return unit ? `${power(null, unit).replace(/^superscript /, '')} point` : words(x); };
 /** M × period: a word of the author's, no full stop. */
-const NAMED_STOP = /(?:^| )(?:period|comma)$/;
+const NAMED_STOP = /(?:^| )(?:period|comma|semicolon|colon)$/;
+const STOPS = { period: '.', comma: ',', semicolon: ';', colon: ':' };
 /** The formula in words, on one line; what ends it, or its number, is no sign to be named: a full stop or a comma is one behind the words, where a voice pauses. */
-const speechKept = remembered((x) => wholeWords(x).replace(/\s+/g, ' ').replace(/ ; next,/g, '; next,').replace(/(\s*,)+/g, ',').replace(/,(?=\.(?!\d))/g, '').replace(/,(?= *;)/g, '').replace(/ *([.,]),? (?=equation \()/g, '$1 ').replace(/(^|;)[\s,]+/g, '$1 ').replace(/ (period|comma)(?:,( equation \([^()]*\))|,?(?=;|$))/g, (said, c, number, at, all) => (number ? (c === 'comma' ? ',' : '.') + number : at && at + said.length === all.length ? (c === 'comma' ? ',' : '.') : '')).trim().replace(/,{2,}$/, ',').replace(/\u2060/g, ''));
+const speechKept = remembered((x) => wholeWords(x).replace(/\s+/g, ' ').replace(/ ; next,/g, '; next,').replace(/(\s*,)+/g, ',').replace(/,(?=\.(?!\d))/g, '').replace(/,(?= *;)/g, '').replace(/ *([.,]),? (?=equation \()/g, '$1 ').replace(/(^|;)[\s,]+/g, '$1 ').replace(/(?<!\b(?:type|fat|triple|dash)) (period|comma|semicolon|colon)(?:,( equation \([^()]*\))|,?(?=;|$))/g, (said, c, number, at, all) => (c === 'colon' && !number && (at + said.length < all.length || /\bcolon\b/.test(all.slice(0, at))) ? said : number ? STOPS[c] + number : at && at + said.length === all.length ? STOPS[c] : '')).trim().replace(/,{2,}$/, ',').replace(/\u2060/g, ''));
 // by its own name, which the log and the tests know a rule by
 function speech(x) { return speechKept(x); }
 

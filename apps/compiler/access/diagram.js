@@ -455,11 +455,26 @@ function loneArrow(cells, text) {
  * labels, in that order, the likeliest first; `words(tex)`: what is said of a
  * label when none of them has as many as the source. Null when the source tells no arrows.
  */
+/** How far above or below the middle of its cell an arrow is typed to begin or end, by the height of small letters: end anchor={[yshift=-3.2ex]north west}. */
+function besideCell(arrow, end) {
+  let away = 0;
+  for (const l of arrow.looks || []) {
+    const [, options, anchor] = (end === 'to' ? /^end anchor\s*=\s*\{?\s*(?:\[([^\]]*)\])?\s*(north|south)?/ : /^start anchor\s*=\s*\{?\s*(?:\[([^\]]*)\])?\s*(north|south)?/).exec(l) || [];
+    if (options === undefined && !anchor) continue;
+    if (anchor) away += /^n/.test(anchor) ? 1 : -1;
+    const [, by, unit] = /yshift\s*=\s*([-+]?[\d.]+)\s*(ex|em|pt|mm|cm)?/.exec(options || '') || [];
+    if (by) away += by / { ex: 1, em: 0.45, pt: 4.3, mm: 1.5, cm: 0.15 }[unit || 'pt'];
+  }
+  return Math.abs(away);
+}
+/** So far beside dots, or a cell with nothing in it, an arrow ends in the open: it goes on to what is not drawn. */
+const IN_THE_OPEN = 1.4;
+
 function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isXy), labels, words }) {
   if (!arrows?.length) return null;
   // the comma behind the last cell is that of the sentence
   // a ⟹ by itself in a square is the map between two maps
-  const all = given.map((r) => r.map((c) => (c ? c.replace(/[.,]$/, '').replace(/^(?:implies|double arrow)$/, 'double arrow').replace(/^is implied by$/, 'double left arrow') : c)));
+  const all = given.map((r) => r.map((c) => (c ? c.replace(/[.,;]$/, '').replace(/^(?:implies|double arrow)$/, 'double arrow').replace(/^is implied by$/, 'double left arrow') : c)));
   // \\ behind the last row begins another, with nothing in it
   let rows = all.length;
   while (rows > 1 && all[rows - 1].every((c) => !c) && !arrows.some((a) => [a.from, a.to].some((end) => end.row >= rows - 1))) rows--;
@@ -485,7 +500,9 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
     const c = cells[row]?.[column];
     // a long formula is said once, in its row
     if (c && c.split(' ').length > LONGEST_NAME) return `row ${row + 1} column ${column + 1}`;
-    return c && count.get(c) === 1 ? c : `${c ? `${c} in ` : ''}row ${row + 1} column ${column + 1}`;
+    // D: in its row is D where an arrow goes from it
+    const own = c?.replace(/:$/, '');
+    return c && count.get(c) === 1 ? own : `${c ? `${own} in ` : ''}row ${row + 1} column ${column + 1}`;
   };
   // the same arrow typed twice in a cell is drawn over itself
   const drawn = new Set();
@@ -494,7 +511,11 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
   const isBent = (a) => a.isStraight === false || (a.looks || []).some((l) => /shift|bend|curve|^out *=|^in *=/.test(l));
   const isBare = (arrow, i) => !names[i] && !arrow.from.arrow && !arrow.to.arrow && !isBent(arrow) && !isLoop(arrow) && arrows.some((a, k) => k !== i && names[k] && !a.from.arrow && !a.to.arrow && !isBent(a)
     && ['from', 'to'].every((end) => a[end].row === arrow[end].row && a[end].column === arrow[end].column) && looksOf(a).join() === looksOf(arrow).join());
+  // one that ends beside the dots of a row it does not lead to
+  const open = [];
+  const isOpen = (arrow) => ['from', 'to'].some((end) => !arrow[end].arrow && /^(?:dot dot dot|(?:vertical|diagonal|rising diagonal) dots)?$/.test(cells[arrow[end].row]?.[arrow[end].column] || '') && besideCell(arrow, end) > IN_THE_OPEN);
   const said = arrows.map((arrow, i) => {
+    if (isDrawn(arrow) && looksOf(arrow).includes('line') && isOpen(arrow)) { open.push(arrow); return ''; }
     if (isAgain(arrow, i) || isBare(arrow, i)) return '';
     const looks = looksOf(arrow);
     const name = names[i];
@@ -528,10 +549,11 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
   for (const arrow of arrows) for (const { arrow: end } of [arrow.from, arrow.to]) if (end) waiting.set(end, [...(waiting.get(end) || []), arrow]);
   for (const arrow of arrows) if (!arrow.from.arrow && !arrow.to.arrow) visit(arrow);
   const told = [...order, ...arrows.filter((a) => !order.includes(a))].map((a) => said[arrows.indexOf(a)]).filter(Boolean);
+  if (open.length) told.push('other lines are not told');
   if (arrows.isCut) told.push('other arrows are not told');
   // frames and words that Xy-pic puts beside its cells
   if (isXy && /\\(?:save|drop|POS|connect)(?![A-Za-z])/.test(text)) told.push('other parts are not told');
-  return `a diagram of ${cells.length} ${cells.length === 1 ? 'row' : 'rows'}; ${cells.map((r, i) => `row ${i + 1}: ${r.map((c) => c || 'empty').join(', ')}`).join('; ')}; ${told.join('; ')}; end diagram`;
+  return `a diagram of ${cells.length} ${cells.length === 1 ? 'row' : 'rows'}; ${cells.map((r, i) => `row ${i + 1}: ${r.map((c) => c || 'empty').join(', ').replace(/:, /g, ': ')}`).join('; ')}; ${told.join('; ')}; end diagram`;
 }
 
 module.exports = { loneArrow, describeDiagram, arrowsOf, arrowsOfCd };

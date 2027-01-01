@@ -23,12 +23,12 @@ module.exports = {
   /** The article behind a word: "al límite". */
   joined: (word, noun) => (/^(?:a|de)$/.test(word) && noun.startsWith('el ') ? `${word}l${noun.slice(2)}` : null),
   /** What the web page and the links of the PDF say by themselves. */
-  page: { contents: 'Índice', skip: 'Saltar al texto', notes: 'Notas', note: 'Nota', mark: 'Marca', back: 'Volver al texto', cited: (i, n) => `Volver a la cita ${i} de ${n}`, formula: 'Fórmula', code: 'Código', table: 'Tabla', description: 'Descripción de la imagen', untitled: 'Sin título', field: 'Campo', linkTo: 'Enlace a', link: 'Enlace', here: 'destino en este documento' },
+  page: { contents: 'Índice', skip: 'Saltar al texto', notes: 'Notas', note: 'Nota', noteOf: (label) => `nota ${label}`, mark: 'Marca', back: 'Volver al texto', cited: (i, n) => `Volver a la cita ${i} de ${n}`, formula: 'Fórmula', code: 'Código', table: 'Tabla', scrolls: (name) => `${name}, desplazable`, description: 'Descripción de la imagen', untitled: 'Sin título', field: 'Campo', linkTo: 'Enlace a', link: 'Enlace', here: 'destino en este documento' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'flecha', line: 'línea', from: 'de', and: 'y', dashed: 'discontinua', dotted: 'de puntos', hooked: 'con gancho', 'two-headed': 'de dos puntas', tailed: 'con cola', double: 'doble', 'two-way': 'en ambos sentidos', wavy: 'ondulada', 'maps-to': 'con barra' },
   tellsBoldDigits: true,
   /** What MathCAT has the name of another sign for, or none: tongue.js. */
-  misnamed: { letters: /[ℬℰℱℋℐℒℳℛℊℯℴℓ\u{1D49C}-\u{1D503}\u{1D6A8}-\u{1D6E1}\u{1D71C}-\u{1D755}ℍℙ\u{1D538}-\u{1D56B}\u{1D7D8}-\u{1D7E1}∇𝛁]/u, signs: /[\\∇⇔⟺↦⊤⨁⨂⪯⪰†‡★♯♭♮⌊⌋⌈⌉⟨⟩˙¨]/u, isOver: true, isLimit: true },
+  misnamed: { letters: /[ℬℰℱℋℐℒℳℛℊℯℴℓ\u{1D49C}-\u{1D503}\u{1D6A8}-\u{1D6E1}\u{1D71C}-\u{1D755}ℍℙℏħ\u{1D538}-\u{1D56B}\u{1D7D8}-\u{1D7E1}∇𝛁]/u, signs: /[\\∇⇔⟺↦⊤⨁⨂⪯⪰†‡★♯♭♮⌊⌋⌈⌉⟨⟩˙¨]/u, isOver: true, isLimit: true },
   tends: 'tiende a',
   saysTimes: true,
   namesSlash: true,
@@ -487,6 +487,7 @@ equals in distribution|igual en distribución a
 pushforward|medida imagen
 caret|acento circunflejo
 circle sign|signo de círculo
+elementwise times|por, elemento a elemento,
 circled dot|punto en círculo
 circled plus|más en círculo
 circled minus|menos en círculo
@@ -585,7 +586,7 @@ right angle|ángulo recto
 diameter|diámetro
 diameter or average|diámetro o media
 ell|l
-h bar|h barra
+h bar|h barrada
 Weierstrass p|p de Weierstrass
 turned G|G girada
 turned F|F girada
@@ -622,9 +623,6 @@ left sub|subíndice izquierdo
 sub|subíndice
 mark|marca
 envelope|sobre
-e-mail|correo electrónico
-website|sitio web
-phone|teléfono
 open star|estrella abierta
 end sub|fin subíndice
 quantity|cantidad
@@ -988,6 +986,7 @@ different labels|etiquetas distintas
 many different labels|muchas etiquetas distintas
 title:|título:
 legend:|leyenda:
+legend for all panels|leyenda de todos los paneles
 x axis:|eje x:
 y axis:|eje y:
 y axis on the right:|eje y a la derecha:
@@ -1155,6 +1154,8 @@ below:|abajo:
 numbers in|números en
 other number|otro número
 other numbers|otros números
+the number|el número
+the other number|el otro número
 from left to right|de izquierda a derecha
 from top to bottom|de arriba abajo
 from bottom to top|de abajo arriba
@@ -1198,6 +1199,13 @@ panel|panel
 panels, not told apart|paneles, no descritos por separado
 coloured areas|áreas coloreadas
 coloured areas are not told|las áreas coloreadas no se describen
+bars are not told|las barras no se describen
+marked points|puntos marcados
+marked points are not told|los puntos marcados no se describen
+a marked point|un punto marcado
+a marked point is not told|un punto marcado no se describe
+a circle|un círculo
+a circle is not told|un círculo no se describe
 how they belong together is not told|no se indica qué corresponde a qué
 in all|en total
 between the labels, not told one by one|entre las etiquetas, no descritas individualmente
@@ -1230,6 +1238,8 @@ plots|curvas
 other plot|otra curva
 other plots|otras curvas
 bars|barras
+bars in|barras en
+series|series
 points|puntos
 coloured area|área coloreada
 mesh|malla
@@ -1251,5 +1261,14 @@ inverted capital U|U mayúscula invertida
 inverted capital V|V mayúscula invertida
 inverted capital T|T mayúscula invertida
 horizontal line|línea horizontal
+normal order of|orden normal de
+end normal order|fin orden normal
+subject to|sujeto a
+with respect to|con respecto a
+is set to|se fija en
+acts on|actúa sobre
+is acted on by|bajo la acción de
+empty-set sign|signo de conjunto vacío
+double tilde|doble tilde
 `,
 };

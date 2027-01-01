@@ -1,0 +1,87 @@
+H1: Names from below
+P: Ada Example
+H2: 1 Tables
+P: The names stand in the last row of each group, as a table with painted rows needs it.1
+  Reference
+    Link: 1
+Note: 1 The paint is grey.
+  Lbl: 1
+  P: The paint is grey.
+Sect
+  Caption: Table 1: Sacks by valley. Each number stands for 10-3 carts.
+    Formula alt=10 to the minus 3
+  Table
+    TR
+      TH: Valley
+      TH: Mill
+      TH: Rye
+      TH: Oats
+    TR
+      TH [1x3]: North
+      TH: Old
+      TD: 4
+      TD: 5
+    TR
+      TH: New
+      TD: 7
+      TD: 8
+    TR
+      TH: Far
+      TD: 1
+      TD: 2
+    TR
+      TH [1x4]: South
+      TH: Red
+      TD: 3
+      TD: 5
+    TR
+      TH: Blue
+      TD: 6
+      TD: 8
+    TR
+      TH: Grey
+      TD: 6
+      TD: 9
+    TR
+      TH: Green
+      TD: 9
+      TD: 2
+    TR
+      TH [1x2]: West
+      TH: Oak
+      TD: 3
+      TD: 5
+    TR
+      TH: Elm
+      TD: 9
+      TD: 2
+Sect
+  Caption: Table 2: The same without lines.
+  Table
+    TR
+      TH: Valley
+      TH: Mill
+      TH: Rye
+      TH: Oats
+    TR
+      TH [1x2]: North
+      TH: Old
+      TD: 4
+      TD: 5
+    TR
+      TH: Far
+      TD: 1
+      TD: 2
+    TR
+      TH [1x3]: South
+      TH: Red
+      TD: 3
+      TD: 5
+    TR
+      TH: Blue
+      TD: 6
+      TD: 8
+    TR
+      TH: Green
+      TD: 9
+      TD: 2

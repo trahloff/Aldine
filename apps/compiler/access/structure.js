@@ -24,6 +24,9 @@ function linkName(pdf, link, x, says) {
     if (own && holder.role === 'Figure') own = (/(?:\p{L}+\.?|§+)\s*$/u.exec(wordsOf(pieces.slice(Math.max(0, from - 40), from)).concat(pieces[from].space ? ' ' : ''))?.[0] || '') + own;
     if (!own && x.links.length > 1) return `${says.link}: ${says.here}`;
   }
+  // [3] is a source and ³ a note: "3" alone would be either
+  const called = x.callsNote && textOf(x).trim();
+  if (called) own = /^[\p{L}\d]{1,3}$/u.test(called) ? says.noteOf(called) : x.kids.length === 1 && x.kids[0].alt ? x.kids[0].alt : own;
   const said = own || textOf(x) || link.said || '';
   // a caption in a list of figures may be a page long
   return `${says.link}: ${(said.length > LONGEST_NAME ? `${said.slice(0, LONGEST_NAME).replace(/\s+\S*$/, '')} …` : said) || says.here}`;
@@ -189,6 +192,7 @@ class StructureWriter {
     const { pdf } = this;
     const root = pdf.add(null);
     const top = pdf.add(null);
+    each(doc, (x) => { if (x.role === 'Reference' && x.note) each(x.kids, (k) => { if (k.role === 'Link') k.callsNote = true; }); });
     const kids = doc.map((x) => this.element(x, top)).filter(Boolean);
     // links over nothing that is told: the "of 22" at the foot of each page
     const rest = links.filter((link) => !link.written);

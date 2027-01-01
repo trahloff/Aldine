@@ -215,13 +215,13 @@ function saidInText(doc) {
 
 /** "In all tables the best is bold": what is said of every table. */
 const OF_ALL = /\b(?:all|every|each|the following|our)\s+(?:(?:of\s+)?(?:the|our|these)\s+)?(?:\p{L}+\s+)?tables?\b(?!\s*\d)|\b(?:throughout|in)\s+(?:the|our)\s+tables\b(?!\s*\d)|\b(?:allen|sämtlichen)\s+Tabellen\b/iu;
-/** The names right over the columns of a table that hold numbers. */
+/** The names right over the columns of a table that hold numbers, and the titles of its groups of rows: { columns, titles }. */
 function namesOver(table) {
   const rows = [];
   each([table], (x) => { if (x.role === 'TR') rows.push(x.kids.filter((c) => /^T[DH]$/.test(c.role))); });
   /** For each column what stands lowest in the head, and the row up to which a cell from above reaches. */
   const [names, reach] = [[], []];
-  const found = new Set();
+  const [found, titles] = [new Set(), new Set()];
   for (const [n, cells] of rows.entries()) {
     const isHead = cells.every((c) => c.role === 'TH');
     let at = 0;
@@ -232,12 +232,12 @@ function namesOver(table) {
       const end = Math.min(at + (c.columns || 1), 200);
       for (; at < end; at++) {
         reach[at] = n + (c.rows || 1);
-        if (isHead) names[at] = words;
-        else if (c.role === 'TD' && names[at] && /^[\u2212+-]?\d/.test(words)) found.add(names[at]);
+        // a title below the names, over some columns or all, is that of the rows below it
+        if (isHead) { if (c.columns === 1 || !names[at]) names[at] = words; else titles.add(words); } else if (c.role === 'TD' && names[at] && /^[\u2212+-]?\d/.test(words)) found.add(names[at]);
       }
     }
   }
-  return found;
+  return { columns: found, titles };
 }
 /**
  * What gives bold and underlined numbers of a table a meaning where its own words do not:
@@ -259,11 +259,13 @@ function captionsElsewhere(doc) {
     if (!said.length) return [];
     if (isAny) return [...new Set(said.filter((y) => !y.tables.includes(table)).flatMap((y) => y.marks))];
     const own = namesOver(table);
-    const isLike = (names) => { const shared = [...own].filter((name) => names.has(name)).length; return shared > 1 && shared >= own.size / 2; };
+    const isLike = (names) => ['columns', 'titles'].some((of) => { const shared = [...own[of]].filter((name) => names[of].has(name)).length; return shared > 1 && shared >= own[of].size / 2; });
     return [...new Set(said.filter((y) => !y.tables.includes(table) && (y.isOfAll || (y.isOfBest && y.names.some(isLike)))).flatMap((y) => y.marks))];
   };
 }
 
+/** Whether a web page shows these looks, as it does not a colour. */
+const seen = (looks) => ({ isSeen: looks.every((word) => /^(?:all (?:numbers )?)?(?:bold|italic|underlined):?$/.test(word)), isUnderlined: looks.some((word) => /underlined/.test(word)) });
 /** Whether a line is drawn right below all of some characters, as \\underline and \\uline set it; `rules`: the lines of each page. No line of the table, which is wider than what is `around` them in the cell: one line may go below 1.0 ± 0.2. */
 function isUnderlined(pieces, rules, around = pieces) {
   const text = pieces.filter((p) => isText(p) && p.text && p.px !== undefined);
@@ -431,9 +433,14 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
       // what no caption is near enough for stays untold, and the author is asked
       const unsaid = elsewhere(table, true).filter((name) => !marks.includes(name));
       if (unsaid.length) {
-        const numbers = [];
-        each([table], (c) => { if (c.role === 'TD') for (const h of holders(c)) for (const k of h.kids) if (k.pieces && hasNumber(k.pieces)) numbers.push(k); });
-        table.unsaid = unsaid.filter((name) => { const n = numbers.filter((k) => (name === 'bold' ? isBoldAll(k) : isUnderlined(k.pieces, rules))).length; return n > 0 && n < numbers.length; });
+        const rows = [];
+        each([table], (r) => { if (r.role === 'TR') rows.push(r.kids.filter((c) => piecesOf(c).some((p) => isText(p) && p.text))); });
+        // a row in bold from its name on is the sum, a group or the like, and its name says so
+        table.unsaid = unsaid.filter((name) => {
+          const is = (k) => (name === 'bold' ? isBoldAll(k) : isUnderlined(piecesOf(k), rules));
+          const numbers = rows.flatMap((cells) => { const isRow = cells.length > 1 && cells.every(is); return cells.filter((c) => c.role === 'TD').flatMap(holders).flatMap((h) => h.kids).filter((k) => k.pieces && hasNumber(k.pieces)).map((k) => ({ isSo: is(k), isRow })); });
+          return numbers.some((n) => n.isSo && !n.isRow) && !numbers.every((n) => n.isSo);
+        });
       }
       const looks = [
         marks.includes('bold') && ['bold', isBoldAll],
@@ -495,9 +502,9 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
         // the cell may be a number itself
         const same = own.find((n) => n.k === k);
         if (same) same.said.unshift(`${all}:`);
-        else if (k.role === 'Formula') start.kids.splice(at, 1, element('Span', [k], { alt: `${all}: ${k.alt}`, lookBefore: all, isNumberInLook: true, isBold: word === 'bold' }));
+        else if (k.role === 'Formula') start.kids.splice(at, 1, element('Span', [k], { alt: `${all}: ${k.alt}`, lookBefore: all, isNumberInLook: true, isBold: word === 'bold', ...seen([word]) }));
         else if (k.isNumberInLook) Object.assign(k, { alt: `${all}, ${k.alt}`, ...(k.lookBefore && { lookBefore: `${all}, ${k.lookBefore}` }) });
-        else start.kids.splice(at, 1, ...beforeLink(k, (own) => ({ alt: `${all}: ${wordsOf(own.pieces).trim()}`, isNumberInLook: true, isBold: word === 'bold' })));
+        else start.kids.splice(at, 1, ...beforeLink(k, (own) => ({ alt: `${all}: ${wordsOf(own.pieces).trim()}`, isNumberInLook: true, isBold: word === 'bold', ...seen([word]) })));
       }
       let last = null;
       for (const n of numbers) {
@@ -516,7 +523,7 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
         const spans = beforeLink(inner, (part) => {
           const words = part.pieces ? wordsOf(part.pieces).trim() : part.alt;
           const told = said.some((word) => ofKey.has(word)) && { marked: `${said.map((word) => (ofKey.has(word) ? asOwn(word) : word)).join(' ')} ${asOwn(words)}` };
-          return { alt: `${said.join(' ').replace(/: (?=all )/g, ', ')} ${words}`, ...told, isNumberInLook: true, isBold: /bold/.test(said[0]) };
+          return { alt: `${said.join(' ').replace(/: (?=all )/g, ', ')} ${words}`, ...told, isNumberInLook: true, isBold: /bold/.test(said[0]), ...seen(said) };
         });
         const rest = (list) => (list.length ? [leaf(list)] : []);
         kids.splice(i, 1, ...rest(own.slice(0, Math.max(0, from))), ...spans, ...rest(own.slice(to)));
@@ -524,6 +531,11 @@ function tellNumbersByLook(doc, fonts, pieces, source) {
     }
   });
 }
+
+/** A caption that tells the parts of a picture by their colour, "the old mill in red", "the blue curve", of two colours and more; and what else may tell them. */
+const PAINTED = new RegExp(String.raw`(?<!\p{L})(?:(?:in|by|as|with)\s+(?:a\s+)?(?:(?:light|dark|pale)[\s-]+)?(${COLOURS})(?![\p{L}-])|(${COLOURS})\s+(?:curves?|lines?|bars?|dots?|points?|arrows?|areas?|regions?|boxes|box|histograms?|shad(?:ing|ed)|colou?r)(?!\p{L}))`, 'giu');
+const OTHER_SIGN = /(?<!\p{L})(?:solid|dash|dott?ed|dots?(?!\p{L})|circle|square|triang|cross|diamond|star|marker|hatch|symbol|thick|thin|label|letter|left|right|top|bottom|upper|lower|inner|outer)/iu;
+const tellsByColour = (caption) => new Set([...caption.matchAll(PAINTED)].map((m) => (m[1] || m[2]).toLowerCase())).size > 1 && !OTHER_SIGN.test(caption);
 
 /** Notes for the author: [{ kind, text, element }]. `hasColours`: the paper loads a package for them. */
 function advice(doc, fonts, hasColours) {
@@ -543,7 +555,7 @@ function advice(doc, fonts, hasColours) {
       const marks = found.filter((name) => (name === 'bold' ? tables.some((t) => !t.tells?.has('bold') && isPartlyBold(t, fonts)) : name === 'a line below' ? !tables.some((t) => t.tells?.has('underlined')) : name === 'italics' ? !tables.some((t) => t.tells?.has('italic')) : name !== 'a colour' || (hasColours && !tables.some((t) => t.tells?.has('a colour')))));
       if (!marks.length) continue;
       const name = /^\s*((?:Table|Tab\.|Tabelle)\s*[\p{L}\d]+(?:[.\d]*\d)?)/iu.exec(wordsAround(x)[0][0])?.[1].replace(/\s+/g, ' ');
-      notes.push({ kind: 'advice', element: x, event: piecesOf(x).find((p) => p.file), text: `${where === 'caption' ? 'The caption of' : 'A note below'} ${name || 'this table'} says that ${listed(marks)} ${what}. A listener does not hear that: say it in the text, or mark them with a sign` });
+      notes.push({ kind: 'advice', same: `marks ${where} ${marks} ${what}`, name, element: x, event: piecesOf(x).find((p) => p.file), text: `${where === 'caption' ? 'The caption of' : 'A note below'} ${name || 'this table'} says that ${listed(marks)} ${what}. A listener does not hear that: say it in the text, or mark them with a sign` });
       return;
     }
   });
@@ -552,7 +564,15 @@ function advice(doc, fonts, hasColours) {
     const looks = [...new Set(x.kids.flatMap((y) => (y.role === 'Table' && y.unsaid) || []))];
     if (!looks.length) return;
     const name = /^\s*((?:Table|Tab\.|Tabelle)\s*[\p{L}\d]+(?:[.\d]*\d)?)/iu.exec(wordsAround(x)[0][0])?.[1].replace(/\s+/g, ' ');
-    notes.push({ kind: 'advice', element: x, event: piecesOf(x).find((p) => p.file), text: `${name || 'This table'} has numbers ${looks.map((look) => (look === 'bold' ? 'in bold' : 'with a line below')).join(' and ')}, and nothing says what that means, as the caption of another table does. Say it in the caption: then a listener hears it` });
+    const seenAs = looks.map((look) => (look === 'bold' ? 'in bold' : 'with a line below'));
+    notes.push({ kind: 'advice', same: 'unexplained', name, looks: seenAs, element: x, event: piecesOf(x).find((p) => p.file), text: `${name || 'This table'} has numbers ${seenAs.join(' and ')}, and nothing says what that means, as the caption of another table does. Say it in the caption: then a listener hears it` });
+  });
+  each(doc, (x) => {
+    if (!x.float || !x.kids || !x.kids.some((y) => y.role === 'Figure') || x.kids.some((y) => y.role === 'Table')) return;
+    const [[caption]] = wordsAround(x);
+    if (!tellsByColour(caption)) return;
+    const name = /^\s*((?:Figure|Fig\.|Abbildung|Abb\.)\s*[\p{L}\d]+(?:[.\d]*\d)?)/iu.exec(caption)?.[1].replace(/\s+/g, ' ');
+    notes.push({ kind: 'advice', same: 'coloured', name, element: x, event: piecesOf(x).find((p) => p.file), text: `The caption of ${name || 'this figure'} tells parts of the picture apart by colour. Not everyone sees colours: if nothing else tells them apart, add a pattern, a marker or a label to each` });
   });
   // "the best is underlined in Tables 1 and 3", said in the running text
   const noted = notes.map((n) => n.text).join(' ');

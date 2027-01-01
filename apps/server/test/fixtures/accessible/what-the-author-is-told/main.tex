@@ -1,0 +1,34 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\title{Mills and pictures}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\section{Pictures}
+The tables and the figures below are pictures of the mills in the valley, and we say what they are.
+\begin{table}[h]\centering\caption{Sacks of each mill.}\includegraphics[width=2cm]{example-image-a}\end{table}
+\begin{table}[h]\centering\caption{Carts of each mill.}\includegraphics[width=2cm]{example-image-b}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=2cm]{example-image-c}\caption{Sacks of the old mill in red and of the new mill in blue.}\end{figure}
+\begin{figure}[h]\centering\includegraphics[width=2cm]{example-image-c}\caption{Sacks of the old mill (red, solid) and of the new mill (in blue, dashed) in one year.}\end{figure}
+\begin{figure}[h]\centering\includegraphics[width=2cm]{example-image-c}\caption{The red line is the old mill, the green line the new one.}\end{figure}
+\clearpage
+\section{Numbers}
+\begin{table}[h]\centering\caption{Rye and oats of each mill. The best is in bold.}
+\begin{tabular}{lrr}\hline Mill & Rye & Oats\\\hline Old & 14 & \textbf{23}\\ New & \textbf{17} & 21\\ Far & 12 & 20\\\hline\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Bran of each mill.}
+\begin{tabular}{lrr}\hline Mill & May & June\\\hline Old & 4 & \textbf{3}\\ New & \textbf{7} & 1\\ Far & 2 & 2\\\hline\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Flour of each mill.}
+\begin{tabular}{lrr}\hline Mill & May & June\\\hline Old & \textbf{44} & 30\\ New & 37 & \textbf{31}\\ Far & 32 & 22\\\hline\end{tabular}\end{table}
+\begin{table}[h]\centering\caption{Hands of each mill, and their sum.}
+\begin{tabular}{lrr}\hline Mill & May & June\\\hline Old & 4 & 3\\ New & 7 & 1\\ \textbf{Sum} & \textbf{11} & \textbf{4}\\\hline\end{tabular}\end{table}
+\clearpage
+\section{Lists}
+What follows has no names for its columns.
+
+\begin{tabular}{ll}The old mill grinds & rye on Monday\\ The new mill grinds & oats on Friday\\ The far mill stands & still all year\end{tabular}
+
+A second one stands here, and says when the carts of the baker come to each of them.
+
+\begin{tabular}{ll}In May they come & to the old mill\\ In June they come & to the new mill\\ In July they stay & in the yard\end{tabular}
+
+A sack of $a × b$ holds $5 ± 1$ pounds, and a cart of $c × d$ more.
+\end{document}

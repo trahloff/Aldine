@@ -1,0 +1,12 @@
+H1: Charts close together
+P: Otto Oar
+P: The numbers of an axis are those of the chart they are set with, however near the next one stands.
+Sect
+  Figure alt=Figure 1: drawing with panel 1: title: North; x axis: name Tree; y axis: Avg. weight, numbers 0.2 to 0.3; bars, value 0.27 at Tree; bars, value 0.31 at Tree; panel 2: title: South; x axis: name Tree; y axis: numbers 0 to 0.3; bars, value 0.05 at Tree; bars, value 0.31 at Tree; panel 3: title: East; x axis: name Tree; y axis: numbers 0.2 to 0.4; bars, value 0.16 at Tree; bars, value 0.52 at Tree; panel 4: title: West; x axis: name Tree; y axis: numbers 0.3 to 0.4; bars, value 0.35 at Tree; bars, value 0.41 at Tree; no description by the author yet
+  Caption: Figure 1: Weight per side of the garden.
+Sect
+  Figure alt=Figure 2: drawing with panel 1: title: Rye; x axis: days, numbers 0 to 4; y axis: sacks, numbers 10 to 30; line, values 10, 30 at 0, 4; panel 2: title: Oats; x axis: days, numbers 0 to 4; y axis: numbers 200 to 600; line, values 200, 700 at 0, 4; panel 3: title: Malt; x axis: days, numbers 0 to 4; y axis: numbers 2 to 4; line, values 1, 5 at 0, 4; no description by the author yet
+  Caption: Figure 2: Three charts with numbers on both axes.
+Sect
+  Figure alt=Figure 3: drawing with panel 1: title: Barn; y axis: numbers 10 to 30; line, values 10, 30 at 0, 4; panel 2: title: Shed; line, values 200, 700 at 0, 4; panel 3: title: Yard; line, values 1, 5 at 0, 4; other numbers are not told; no description by the author yet
+  Caption: Figure 3: Three charts with numbers on the upright axis alone.

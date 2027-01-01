@@ -1,0 +1,10 @@
+H1: Cases by their sign
+P: Anna Miller
+P: May 2030
+P: The two halves are [0, 9), + (0, 9), − H± = {︄
+  Formula alt=capital H sub plus or minus equals a value in 2 cases; case 1: open bracket 0 comma 9 close paren, for plus; case 2: open paren 0 comma 9 close paren, for minus; end cases
+P: Theorem. Let m be a number of sacks. Then {︂ −a2 (3m)2|m ∈ N }︂ ∪ [0, 9), + (0, 9), −. H±{L(a; b)|b ∈ Z} = {︄
+  Formula alt=m
+  Formula alt=capital H sub plus or minus open brace capital L open paren a semicolon b close paren given b in capital Z close brace equals a value in 2 cases; case 1: open brace minus the fraction a squared over open paren 3 m close paren squared end fraction such that m in capital N close brace union open bracket 0 comma 9 close paren, for plus; case 2: open paren 0 comma 9 close paren, for minus; end cases
+P: Three signs in a row of numbers are none of it: a + b a − b s = {︄
+  Formula alt=s equals open brace a plus b; a minus b,

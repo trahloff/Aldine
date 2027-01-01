@@ -1,0 +1,59 @@
+\documentclass{article}
+\usepackage{booktabs,multirow,longtable,tabularx,xltabular,array}
+\title{Captions inside}\author{Ada Example}\date{}
+\begin{document}\maketitle
+\begin{table}[p]\centering
+\begin{tabular}{lrrrrrrr}
+\multicolumn{8}{c}{Table 1: Sacks of rye and oats of each mill.}\\[4pt]\hline\hline
+Mill & A & B & C & D & E & F & G\\\hline
+Old & 4 & 5 & 6 & 4 & 5 & 6 & 7\\
+New & 7 & 8 & 9 & 4 & 5 & 6 & 7\\\hline
+\end{tabular}\end{table}
+\begin{table}[p]\centering
+\begin{tabular}{lrrr}
+\hline\multicolumn{4}{p{8cm}}{\small\textbf{Table 2:} Sacks of rye and oats of each mill in the valley, counted by the miller in May and once more in June.}\\
+\\\hline
+Mill & A & B & C\\\hline
+Old & 4 & 5 & 6\\
+New & 7 & 8 & 9\\\hline
+\end{tabular}\end{table}
+\begin{table}[p]\centering
+\begin{tabularx}{\textwidth}{Xrrr}
+\multicolumn{4}{c}{TABLE III. SACKS OF EACH MILL}\\\toprule
+Mill & A & B & C\\\midrule
+Old & 4 & 5 & 6\\
+\multicolumn{4}{c}{Table 9: a row in the middle}\\
+New & 7 & 8 & 9\\\bottomrule
+\end{tabularx}\end{table}
+\clearpage
+\begin{longtable}{lrrr}
+\multicolumn{4}{c}{Table 4: Sacks over the pages.}\\\hline
+Mill & A & B & C\\\hline\endhead
+Old & 4 & 5 & 6\\
+New & 7 & 8 & 9\\
+Far & 7 & 8 & 9\\\hline
+\end{longtable}
+\begin{table}[p]\centering\caption{The true one.}
+\begin{tabular}{lrrr}
+\multicolumn{4}{c}{Table 7: a title in the table}\\\hline
+Mill & A & B & C\\\hline
+Old & 4 & 5 & 6\\
+New & 7 & 8 & 9\\\hline
+\end{tabular}\end{table}
+\begin{table}[p]\centering
+\begin{tabular}{|c|c|c|c|}
+\multicolumn{4}{c}{Table 6: Sacks and groups.}\\\hline
+\multicolumn{1}{|c|}{Mill} & A & B & C\\\hline
+\multicolumn{4}{|c|}{Of the north}\\\hline
+Old & 4 & 5 & 6\\\hline
+\multicolumn{4}{|c|}{Of the south}\\\hline
+New & 7 & 8 & 9\\\hline
+\end{tabular}\end{table}
+\begin{table}[p]\centering
+\begin{tabular}{ll}
+\multicolumn{2}{l}{Table 7: What the words mean}\\
+rye & a corn for bread\\
+oats & a corn for horses\\
+bran & what is left of the corn\\
+\end{tabular}\end{table}
+\end{document}

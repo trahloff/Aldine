@@ -15,6 +15,8 @@ const { findRunningHeads, readInked } = require('./running.js');
 const { finish, shortened } = require('./finish.js');
 const { audit, ON_TRIAL } = require('./audit.js');
 const { advice } = require('./advice.js');
+const { linksToNothing } = require('./targets.js');
+const { notesFor } = require('./notes.js');
 const { Refused } = require('./lua/refused.js');
 const { ByPiece } = require('./letters.js');
 const { outOfOrder, turnedRound } = require('./order.js');
@@ -36,7 +38,7 @@ const { mathChar } = require('./mathchars.js');
 const { isText, isImage, piecesOf, firstText, wordsOf, textOf, reading, each, isInline } = require('./elements.js');
 
 /** What ∇ is in a paper on geometry, in the languages told. */
-const CONNECTION = ['covariant deriv', 'dérivée covariante', 'kovariante ableitung', 'derivada covariante', 'derivata covariante', 'affine connection', 'the connection', 'connexion', 'zusammenhang auf', 'conexión', 'conexão', 'connessione'];
+const CONNECTION = ['covariant deriv', 'dérivée covariante', 'kovariante ableitung', 'derivada covariante', 'derivata covariante', 'affine connection', 'the connection', 'a connection', 'connection on ', 'connections on ', 'flat connection', 'parallel transport', 'levi-civita', 'connexion', 'zusammenhang auf', 'conexión', 'conexão', 'connessione'];
 
 /** Signs that fonts lack, [{ name, what, times }], as one sentence: { text, isOne, times }, `times` as words for its end. */
 function lackedBy(list) {
@@ -185,6 +187,7 @@ function tag(given) {
   if (/^en\b/i.test(language.tag)) nameCitations(doc, source);
   if (given.told !== 'en') tellIcons(doc, language.tag);
   notes.push(...advice(doc, record.fonts, ['xcolor', 'color', 'colortbl'].some((name) => source.uses(name))));
+  notes.push(...linksToNothing(doc, pdf, (address) => source.addressAt(address)));
   // a fault in the check must not cost the PDF, but nobody may take it for checked
   const doubts = [];
   try {
@@ -222,11 +225,12 @@ function tag(given) {
   new Typed(source).tell(formulas);
   // all rules and checks have read what is told in English
   if (given.told !== 'en') tellInTongues(doc, language.tag, { speech, mathml }, given.onMissing);
-  if (CONNECTION.some((word) => source.hasWords(word))) for (const x of formulas) if (x.mathml) x.mathml = asConnection(x.mathml);
+  // ∇(C₅) of a graph is no gradient either: only a paper that speaks of one has it
+  if (!source.hasWords('gradient') || CONNECTION.some((word) => source.hasWords(word))) for (const x of formulas) if (x.mathml) x.mathml = asConnection(x.mathml);
   const structure = new StructureWriter(pdf, placed.pages, given.told === 'en' ? undefined : pageWords(language.tag));
   structure.document(doc, links);
   if (language.from === 'default' && builder.language) notes.push({ kind: 'language', text: `The language "${builder.language.slice(0, 40)}" is not known here, so the PDF says English` });
-  else if (language.from === 'default' && !isEnglish(prose(doc))) notes.push({ kind: 'language', text: 'The PDF says it is in American English, because the source does not name a language. If that is wrong, load babel with the language of the paper' });
+  else if (language.from === 'default' && !isEnglish(prose(doc))) notes.push({ kind: 'language', text: 'The source does not name its language and its words do not tell which it is, so the PDF says American English. Name the language with babel, as in \\usepackage[english]{babel}' });
   if (source.isSlides()) notes.push({ kind: 'slides', text: 'These are slides. This is made for papers: titles are read behind what they stand over, and more may be in a wrong order' });
   describe(pdf, title.text || 'Untitled', language.tag);
 
@@ -235,15 +239,16 @@ function tag(given) {
     const picture = graphics.get(piece);
     if (!piece || told.has(picture || piece)) continue;
     told.add(picture || piece);
-    notes.push({ kind: 'glyph', text: `A figure${picture?.graphic ? ` (${picture.graphic})` : ''} shows a character its font ${baseName(font)} does not have, so an empty box or nothing stands there`, event: picture?.event || piece, page: page + 1 });
+    notes.push({ kind: 'glyph', same: 'drawnglyph', name: picture?.graphic || 'a drawing', text: `A figure${picture?.graphic ? ` (${picture.graphic})` : ''} shows a character its font ${baseName(font)} does not have, so an empty box or nothing stands there`, event: picture?.event || piece, page: page + 1 });
   }
   if (record.engine === 'pdftex' && source.usesAxodraw()) notes.push({ kind: 'drawing', text: 'Package axodraw draws in PostScript, which pdfTeX leaves out: its drawings are missing from the page here, and nothing is said of them. Package axodraw2 or picture files can be used instead' });
   const backward = record.engine === 'pdftex' ? turnedRound(placed.pieces) : [];
   if (backward.length > MAX_BACKWARD) throw new Refused('The document sets text from right to left, which would be read backwards. Typeset it with LuaLaTeX or XeLaTeX for an accessible PDF.', 'direction');
   const backwards = backward.find((p) => !p.isTurned);
   if (backwards) notes.push({ kind: 'order', text: 'Text set from right to left is read backwards here. LuaLaTeX and XeLaTeX tell its order', event: backwards, page: placed.pages.indexOf(backwards.stream.page) + 1 });
+  // the writer reads much where it belongs that TeX set elsewhere, the letters of tasks and the lines of a cell: it is no news for an author
   for (const { text, piece } of reading(() => outOfOrder(doc, title.element))) {
-    notes.push({ kind: 'order', text: `"${shortened(text)}" is read in another place than the page has it`, event: piece, page: placed.pages.indexOf(piece.stream.page) + 1 });
+    doubts.push({ check: 'place', text: `"${shortened(text)}" is read in another place than the page has it`, event: piece, page: placed.pages.indexOf(piece.stream.page) + 1 });
   }
   // glyph 0 of a font is what it shows for a character it does not have
   const empty = new Map();
@@ -284,12 +289,11 @@ function tag(given) {
 
   const pageOfPiece = (p) => placed.pages.indexOf(p.stream.page) + 1;
   const away = givenAway(placed.pieces, owner, doc);
-  for (const { text, piece } of away.slice(0, MAX_NAMED)) {
-    notes.push({ kind: 'unsure', text: `"${shortened(text)}" was not found in the second typeset and is read with the words beside it`, event: piece, page: pageOfPiece(piece) });
+  for (const { text, piece } of away) {
+    notes.push({ kind: 'unsure', same: 'away', text: `"${shortened(text)}" was not found in the second typeset and is read with the words beside it`, event: piece, page: pageOfPiece(piece) });
   }
-  if (away.length > MAX_NAMED) notes.push({ kind: 'unsure', text: `Words at ${away.length - MAX_NAMED} more places were not found in the second typeset, the first on page ${pageOfPiece(away[MAX_NAMED].piece)}`, page: pageOfPiece(away[MAX_NAMED].piece) });
   for (const p of placed.pieces) {
-    if (isImage(p) && p.moment < 0 && p.stream.page && !owner.has(p)) notes.push({ kind: 'unsure', text: 'A picture was not found in the second typeset, so no tag tells of it', page: pageOfPiece(p) });
+    if (isImage(p) && p.moment < 0 && p.stream.page && !owner.has(p)) notes.push({ kind: 'unsure', same: 'awaypicture', text: 'A picture was not found in the second typeset, so no tag tells of it', page: pageOfPiece(p) });
   }
   const outside = untagged(placed, owner, tree.at);
   if (outside.more.length) notes.push({ kind: 'unsure', text: `Words at ${outside.more.length} more places are outside every tag, the first on page ${outside.more[0].page}`, page: outside.more[0].page });
@@ -332,7 +336,7 @@ function tag(given) {
     fonts: fontList,
     symbols: symbols(),
     untagged: outside.rows,
-    notes: notes.filter(({ element: x }) => !x || (written.has(x) && !x.head)).map(({ kind, text, element: x, event, page }) => ({ kind, text, ...where(event), page: x ? pageOf(x) : page ?? null })),
+    notes: notesFor(notes.filter(({ element: x }) => !x || (written.has(x) && !x.head)).map((note) => ({ ...note, ...where(note.event), page: note.element ? pageOf(note.element) : note.page ?? null }))),
     doubts: doubts.map(({ check, text, event, page }) => ({ check, text, ...where(event), page })),
     counts: {
       headings: count('H1', 'H2', 'H3', 'H4', 'H5', 'H6'), paragraphs: count('P'), lists: count('L'), tables: count('Table'),
@@ -364,10 +368,10 @@ function guessByFont(font, code) {
 /**
  * The same as tag(), but a rule that throws costs the formula, table or drawing
  * it was about and not the paper; `record()` gives the record's bytes for each
- * run, and `faults` are lines for the log.
+ * run, `until` when it has to be done, and `faults` are lines for the log.
  */
 function tagAnyway(given, record) {
-  const { made, faults } = anyway(() => tag({ ...given, record: record() }));
+  const { made, faults } = anyway(() => tag({ ...given, record: record() }), given.until);
   return { ...made, faults };
 }
 

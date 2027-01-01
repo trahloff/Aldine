@@ -1,0 +1,118 @@
+\documentclass{article}
+\usepackage{booktabs,multirow,array,amsmath}
+\title{Rows of heads}\author{Ada Example}
+\begin{document}\maketitle
+\section{Fruit}
+The fruit of each orchard is counted.
+\begin{table}[h]\centering\caption{Fruit picked per orchard.}
+\begin{tabular}{@{}l*{4}c@{}}
+\toprule
+\multicolumn{1}{c}{} & \multicolumn{2}{c}{\textbf{Spring}} & \multicolumn{2}{c}{\textbf{Autumn}} \\
+\multicolumn{1}{c}{\textbf{Orchard}} & \multicolumn{1}{c}{Pears} & \multicolumn{1}{c}{Plums} & \multicolumn{1}{c}{Pears} & \multicolumn{1}{c}{Plums} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+North & 12 & 30 & 14 & 28 \\
+South & 15 & 31 & 11 & 27 \\
+East & 18 & 36 & 10 & 22 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]\centering\caption{Presses.}
+\begin{tabular}{@{}lrlr@{}}
+\toprule
+\multicolumn{2}{c}{\textbf{Old press}} & \multicolumn{2}{c}{\textbf{New press}} \\
+\cmidrule(lr){1-2}\cmidrule(lr){3-4}
+\textbf{Step} & \textbf{Hours} & \textbf{Step} & \textbf{Hours} \\
+Washing & 8.3 & Rinsing & 0.4 \\
+Crushing & 7.5 & Pressing & 0.6 \\
+Filtering & 2.8 & & \\
+\textbf{Total} & 18.6 & \textbf{Total} & \textbf{1.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]\centering\caption{Gardens.}
+\begin{tabular}{lccccc}
+\hline
+\multicolumn{6}{c}{Garden $G_1$} \\
+\hline
+Trial & & \multicolumn{2}{c}{Rain only} & \multicolumn{2}{c}{Rain + well} \\
+\hline
+Tree sort & Truth & \textit{Fast} & Slow & \textit{Fast} & Slow \\
+\hline
+$w_0$ & -1 & -1.02 $\pm$ 0.02 & -1.01 $\pm$ 0.02 & -1.0 $\pm$ 0.01 & -1.0 $\pm$ 0.01 \\
+$w_1$ & 0.3 & 0.31 $\pm$ 0.01 & 0.32 $\pm$ 0.01 & 0.30 $\pm$ 0.01 & 0.31 $\pm$ 0.01 \\
+\hline
+\end{tabular}
+\end{table}
+\begin{table}[h]\centering\caption{Fruit by hand and by machine.}
+\begin{tabular}{@{}ccclcc@{}}
+\toprule
+Goal $p\geq 0.9$ & \multicolumn{2}{c}{\textit{hand picking}} & & \multicolumn{2}{c}{\textit{machine}} \\ \cmidrule(lr){2-3}\cmidrule(l){5-6}
+Plot & Mean & (Std) & & Mean & (Std) \\ \midrule
+1 & 68.5 & (6.5) & & 674.2 & (44.5) \\
+2 & 10.1 & (1.3) & & 111.0 & (13.0) \\ \midrule
+Goal $q\geq 0.9$ & \multicolumn{2}{c}{\textit{hand picking}} & & \multicolumn{2}{c}{\textit{machine}} \\ \cmidrule(lr){2-3}\cmidrule(l){5-6}
+Plot & Mean & (Std) & & Mean & (Std) \\ \midrule
+1 & 10.3 & (8.6) & & 108.8 & (71.8) \\
+2 & 98.0 & (1.2) & & 134.6 & (15.1) \\ \bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]\centering\caption{Fruit on two days.}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \multicolumn{3}{c}{June 3, 2011} \\
+ & Pears & Plums & Quinces \\
+\midrule
+$a_1$ & 0.045 & 0.047 & 0.046 \\
+ & (0.004) & (0.005) & (0.006) \\
+$a_2$ & 0.929 & 0.930 & 0.931 \\
+ & (0.009) & (0.008) & (0.007) \\
+\midrule
+ & \multicolumn{3}{c}{July 8, 2012} \\
+ & Pears & Plums & Quinces \\
+$a_1$ & 0.041 & 0.048 & 0.043 \\
+ & (0.003) & (0.005) & (0.004) \\
+$a_2$ & 0.922 & 0.935 & 0.938 \\
+ & (0.007) & (0.006) & (0.008) \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]\centering\caption{Work in the orchard.}
+\begin{tabular}{>{\raggedright\bfseries}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.45\textwidth}}
+\toprule
+Level 1 & Level 2 & What is done \\
+\midrule
+\multirow{2}{*}{Soil}
+& Digging & Turning the earth over once before the winter. \\
+& Feeding & Adding compost around the stem in the spring. \\
+\midrule
+Water
+& Daily rounds & Giving water in the morning, but never at noon. \\
+\midrule
+\multirow{2}{*}{Trees}
+& Cutting & Taking off the dead wood and the crossing twigs. \\
+& Binding & Fixing young stems to a pole against the wind. \\
+\bottomrule
+\end{tabular}
+\end{table}
+\clearpage
+\begin{table}[h]\centering\caption{No second head: words over words.}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Spring} & \multicolumn{2}{c}{Autumn} \\
+North & yes & no & yes & yes \\
+South & no & no & yes & no \\
+East & yes & no & no & no \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[h]\centering\caption{All closed in the first.}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Spring} & \multicolumn{2}{c}{Autumn} \\
+North & closed & closed & closed & closed \\
+South & 2 & 3 & 4 & 5 \\
+East & 2 & 3 & 4 & 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

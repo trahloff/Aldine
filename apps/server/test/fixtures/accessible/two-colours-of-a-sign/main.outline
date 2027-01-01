@@ -8,23 +8,23 @@ Sect
       TH: Gamma
     TR
       TH: First
-      TD lang=en-US: ✓
+      TD: ✓
         Span lang=en-US alt=green check mark
-      TD lang=en-US: ✓
+      TD: ✓
         Span lang=en-US alt=orange check mark
       TD: ✗
     TR
       TH: Second
-      TD lang=en-US: ✓
+      TD: ✓
         Span lang=en-US alt=orange check mark
       TD: ✗
       TD: 
         Figure alt=red open circle
     TR
       TH: Third
-      TD lang=en-US: ✓
+      TD: ✓
         Span lang=en-US alt=green check mark
-      TD lang=en-US: ✓
+      TD: ✓
         Span lang=en-US alt=green check mark
       TD: 
         Figure alt=red open circle

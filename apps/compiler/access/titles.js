@@ -4,7 +4,7 @@
  * comes next, and of one in an argument only where the argument ends; so what
  * is found there counts when its letters are those of the formula.
  */
-const { withoutComment } = require('./source.js');
+const { uncommented } = require('./source.js');
 const { utf8 } = require('./record.js');
 
 /** Commands whose arguments, so many of them, print nothing. */
@@ -78,7 +78,7 @@ class Typed {
 
   /** The text of the lines `from` to `to` of a file without comments, as long as before. */
   text(file, from, to) {
-    return this.source.lines(file).slice(Math.max(0, from), to + 1).map((l) => withoutComment(l || '').padEnd((l || '').length)).join('\n');
+    return this.source.lines(file).slice(Math.max(0, from), to + 1).map((l) => uncommented(l || '').padEnd((l || '').length)).join('\n');
   }
 
   /** A name may be defined more than once, and be another command here. */

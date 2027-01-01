@@ -7,7 +7,7 @@
 const { optionsIn } = require('./options.js');
 
 const CM = { '': 1, cm: 1, mm: 0.1, pt: 2.54 / 72.27, bp: 2.54 / 72, in: 2.54 };
-const LENGTH = /^\{?\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*(cm|mm|pt|bp|in)?\s*\}?$/;
+const LENGTH = /^\{?\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*(?:(cm|mm|pt|bp|in)\s*)?\}?$/;
 /** A typed length in centimetres, or null; `unit`: what a bare number has. */
 function lengthOf(text, unit = '') {
   const [, n, u] = LENGTH.exec(text.trim()) || [];
@@ -59,7 +59,7 @@ function frameOf(text, styles) {
       const n = lengthOf(value, 'pt');
       if (n === null || f.hasOwnUnits) turn(); else if (name === 'xshift') f.x += f.sx * n; else f.y += f.sy * n;
     } else if (name === 'shift') {
-      const p = pairOf(value.replace(/^\s*\{?\s*\(|\)\s*\}?\s*$/g, ''), f);
+      const p = pairOf(value.replace(/^\s*(?:\{\s*)?\(|\)\s*(?:\}\s*)?$/g, ''), f);
       if (!p) turn(); else { f.x += f.sx * p[0]; f.y += f.sy * p[1]; }
     } else if (/^(?:rotate(?: around(?: [xyz])?)?|[xy]?slant|cm|[xyz]|reset cm|shift only|rotate fit)$/.test(name || '')) turn();
   }

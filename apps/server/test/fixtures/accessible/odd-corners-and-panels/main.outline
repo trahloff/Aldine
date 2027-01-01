@@ -186,14 +186,14 @@ Sect
       TH: Sacks
     TR
       TH [1x2]: Upper
-      TD: May
+      TH: May
       TD: 1
     TR
-      TD: June
+      TH: June
       TD: 2
     TR
       TH: Lower
-      TD: May
+      TH: May
       TD: 3
 Sect
   Caption: Table 7: Beside the text.

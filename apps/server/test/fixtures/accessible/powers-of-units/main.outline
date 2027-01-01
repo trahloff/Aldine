@@ -10,8 +10,18 @@ P: A chip with 300 × 300 µm2 pixels gets 5 W m−2 K−1 at 105 cm−3 and 3 k
   Formula alt=m squared
   Formula alt=superscript 2
   Formula alt=superscript minus 1
-  Formula alt=m squared
 Sect
   Caption: Figure 1: A chip with 300 × 300 µm2 pixels, read out by a board of 8 cm2.
     Formula alt=300 times 300 micrometers squared
     Formula alt=cm squared
+Table
+  TR
+    TH: Room
+    TH: Area (m2)
+      Formula alt=m squared
+  TR
+    TH: Loft
+    TD: 6
+  TR
+    TH: Yard
+    TD: 9

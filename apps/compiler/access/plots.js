@@ -22,6 +22,8 @@ const bare = (pieces) => wordsOf(pieces).normalize('NFKC').replace(/\s/g, '');
 function worth({ text }) {
   const [, sign, times, power] = /^([+-]?[\d.]*?)([·×]?)10(-\d+|(?<=[·×]10)\d+)$/.exec(text.replace(/[−–]/g, '-')) || [];
   if (power && (times || !sign)) return (times ? sign : 1) * 10 ** power;
+  const [, above, below] = /^([+−–-]?\d+)\/(\d+)$/.exec(text) || [];
+  if (Number(below)) return Number(above.replace(/[−–]/, '-')) / below;
   // 1,000 is a thousand
   return parseFloat(text.replace(/[−–]/g, '-').replace(/^(-?[1-9]\d{0,2})((?:,\d{3})+)$/, (_, first, rest) => first + rest.replace(/,/g, '')).replace(',', '.'));
 }
@@ -110,7 +112,7 @@ function lettersTyped(tex, source) {
   // \textcolor{red}{A} has no red in it
   const names = source.operators();
   const typed = source.expand(tex).replace(/\\([A-Za-z]+)/g, (whole, name) => (names.has(name) ? `{${names.get(name)}}` : whole));
-  const plain = typed.replace(/\\(?:text)?color\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}/g, ' ').replace(/\\(?:bm|boldsymbol|pmb|mathbf|mathrm|mathit|mathsf|mathtt|mathcal|mathbb|text|textbf|textit|textrm|textsf|texttt|emph|mbox|operatorname)\s*(?=\{)/g, ' ').replace(/\\([\\!,;:> ])/g, (whole, sign) => (sign === '\\' ? whole : ''));
+  const plain = typed.replace(/\\(?:text)?color\s*(?:(?:\[[^\]]*\])\s*)?\{[^{}]*\}/g, ' ').replace(/\\(?:bm|boldsymbol|pmb|mathbf|mathrm|mathit|mathsf|mathtt|mathcal|mathbb|text|textbf|textit|textrm|textsf|texttt|emph|mbox|operatorname)\s*(?=\{)/g, ' ').replace(/\\([\\!,;:> ])/g, (whole, sign) => (sign === '\\' ? whole : ''));
   const upperFirst = plain.replace(/\\(?:begin|end)\s*\{\s*(?:gathered|aligned|split|cases|[bBpvV]?matrix|smallmatrix|(?:array|tabular)\s*\}\s*\{[^{}]*)\*?\s*\}|\\end\s*\{\s*(?:array|tabular)\s*\}/g, ' ').replace(/\\\\(?:\[[^\]]*\])?/g, ' ').replace(/_(\{[^{}]*\}|[^{}\s\\])\s*\^(\{[^{}]*\}|\\[A-Za-z]+|[^{}\s\\])/g, '^$2_$1');
   const read = upperFirst.replace(/\\([ij])math(?![A-Za-z])/g, '$1 ').replace(/\\([A-Za-z]+)\s*(\{?)/g, (_, name, brace) => {
     if (SIGNS[name]) return `${SIGNS[name]}${brace}`;
@@ -152,7 +154,7 @@ const KEYS = [['ylabel', 'y'], ['xlabel', 'x'], ['zlabel', 'z'], ['title', 'titl
 function typedAnywhere(source, key) {
   source.typedForPlots ??= new Map();
   if (!source.typedForPlots.has(key)) {
-    const text = source.own().map((file) => source.lines(file).map(withoutComment).join('\n')).join('\n');
+    const text = source.own().map((file) => source.bare(file)).join('\n');
     source.typedForPlots.set(key, new Map(typedValues(text, key).map((typed) => [lettersTyped(typed, source).want, typed])));
   }
   return source.typedForPlots.get(key);
@@ -207,7 +209,7 @@ const OF_PLOT = /^(?:mark(?: options| size| repeat| phase)?|smooth|tension|domai
 
 /** What an \addplot draws, or '' for nothing one sees or that is not known; `options`: those of the axis and its own. */
 function kindOfPlot(own, ofAxis, isDeep, source) {
-  source.stylesOfPlots ??= stylesIn(source.own().map((file) => source.lines(file).map(withoutComment).join('\n')).join('\n'));
+  source.stylesOfPlots ??= stylesIn(source.own().map((file) => source.bare(file)).join('\n'));
   const styles = source.stylesOfPlots;
   const wide = (text, depth = 0) => optionsIn(text).flatMap((o) => { const name = o.split('=')[0].trim(); return styles.has(name) && depth < 5 ? wide(styles.get(name), depth + 1) : [o]; });
   const mine = wide(own);
@@ -285,9 +287,11 @@ function plotted(text, ofGroup, own, builder) {
   const plots = [];
   const seen = new Set();
   let isAll = isAllOf(text);
+  // a line drawn into the plot is no bar
+  let areAllBars = isAll || isAllOf(text.replace(/\\(?:draw|path)(?![A-Za-z])[^;]*;/g, ' '));
   // what the entries of the legend are for, in their order: each plot that is not forgotten, and each image typed for them alone
   const items = [...text.matchAll(/\\addlegendimage(?![A-Za-z])/g)].map((m) => ({ index: m.index }));
-  for (const m of text.matchAll(/\\addplot(3)?\s*\+?\s*/g)) {
+  for (const m of text.matchAll(/\\addplot(3)?\s*(?:\+\s*)?/g)) {
     let at = m.index + m[0].length;
     let options = '';
     if (text[at] === '[') { const end = endOf(text, at); if (end < 0) return ''; options = text.slice(at + 1, end); at = end + 1; }
@@ -298,6 +302,10 @@ function plotted(text, ofGroup, own, builder) {
     const coordinates = /^\s*(?:\+\s*)?coordinates\s*(?=\{)/.exec(rest);
     const end = coordinates && endOf(rest, coordinates[0].length);
     const points = !m[1] && end > 0 ? pointsIn(rest.slice(coordinates[0].length + 1, end)) : null;
+    // how many it has: also of a table that is typed in it, a line for each
+    const table = !points && /^\s*(?:\+\s*)?table\s*(?=[[{])/.exec(rest);
+    const body = table && (rest[table[0].length] === '[' ? endOf(rest, table[0].length) + 1 : table[0].length);
+    const lines = table && body > 0 && /^\s*\{/.test(rest.slice(body, body + 80)) ? rest.slice(body, endOf(rest, rest.indexOf('{', body))).split('\n').filter((l) => /(?:^|[\s,])[-+]?\.?\d/.test(l)).length : 0;
     if (kind === 'arrow back') { kind = 'arrow'; points?.reverse(); }
     const plot = { index: m.index };
     if (!/(?:^|,)\s*forget plot\s*(?:=\s*true\s*)?(?:,|$)/.test(options)) items.push(plot);
@@ -308,9 +316,9 @@ function plotted(text, ofGroup, own, builder) {
     const look = options.replace(/(?:^|,)\s*(?:domain|samples|forget plot)\b(?:\s*=[^,]*)?/g, '').replace(/\s/g, '');
     const isPiece = !points && plots.some((p) => !p.points && p.look === look && p.isPart && options !== p.options);
     // what is not known is seen all the same
-    if (!kind && !/draw\s*=\s*none|draw opacity\s*=\s*0(?![.\d])/.test(options)) isAll = false;
-    if (isOther && /graphics/.test(rest.slice(0, 40))) isAll = false;
-    if (kind && !isOther && !isOutside(points, ofAxis)) plots.push(Object.assign(plot, { look, options, isPiece, isPart: /(?:^|,)\s*domain\s*=/.test(options), kind, points }));
+    if (!kind && !/draw\s*=\s*none|draw opacity\s*=\s*0(?![.\d])/.test(options)) isAll = areAllBars = false;
+    if (isOther && /graphics/.test(rest.slice(0, 40))) isAll = areAllBars = false;
+    if (kind && !isOther && !isOutside(points, ofAxis)) plots.push(Object.assign(plot, { look, options, count: points?.length || lines, isPiece, isPart: /(?:^|,)\s*domain\s*=/.test(options), kind, points }));
   }
   if (!plots.length) return '';
   const within = (m) => text.slice(m.index + m[0].length + 1, endOf(text, m.index + m[0].length));
@@ -357,8 +365,92 @@ function plotted(text, ofGroup, own, builder) {
   const hasErrors = /error bars/.test(ofAxis + plots.map((p) => p.options).join());
   const areOthers = said.some(hasValues);
   const missing = said.every(hasValues) ? (hasErrors ? 'error bars are not told' : '') : hasErrors ? (areOthers ? 'other values and error bars are not told' : 'the values and error bars are not told') : areOthers ? 'other values are not told' : 'the values are not told';
-  const many = (kind, n, isSure) => (/s$|area$|mesh$/.test(kind) ? kind : !isSure ? `${said.some((x) => x.text?.startsWith(kind)) ? 'other ' : ''}${kind}s` : `${n} ${said.some((x) => x.text?.startsWith(kind)) ? 'other ' : ''}${kind}${n > 1 ? 's' : ''}`);
+  // a bar with a colour of its own is a plot of its own
+  const areSeries = plots.every((p) => p.kind !== 'bars' || p.count > 1);
+  const many = (kind, n, isSure) => (kind === 'bars' && areAllBars && n > 1 && areSeries ? `bars in ${n} series` : /s$|area$|mesh$/.test(kind) ? kind : !isSure ? `${said.some((x) => x.text?.startsWith(kind)) ? 'other ' : ''}${kind}s` : `${n} ${said.some((x) => x.text?.startsWith(kind)) ? 'other ' : ''}${kind}${n > 1 ? 's' : ''}`);
   return [...said.filter((x) => x.text).map((x) => x.text), [...others].map(([kind, l]) => many(kind, l.length, isAll && !l.some((x) => x.isPiece))).join(' and '), missing].filter(Boolean).join('; ');
+}
+
+/** The numbers of the axes of a plot whose cells hold numbers too: the row below all of them, and the column at its left. The others get `isValue`. */
+function outerScales(plot) {
+  const numbers = plot.core.filter((x) => x.kind === 'number' && !x.role);
+  const low = minOf(numbers.map((x) => x.box[1]));
+  const row = numbers.filter((x) => x.box[1] - low < 0.35 * x.size).sort((a, b) => a.box[0] - b.box[0]);
+  if (row.length < 2 || row.length === numbers.length) return [];
+  const column = numbers.filter((x) => x.box[2] < row[0].box[0]).sort((a, b) => a.box[1] - b.box[1]);
+  const out = [[row, true], [column, false]].flatMap(([line, isAcross]) => {
+    const steps = line.slice(1).map((x, n) => Math.sign(worth(x) - worth(line[n])));
+    return line.length > 1 && steps.every((w) => w && w === steps[0]) ? [Object.assign([...line], { isAcross, way: steps[0] })] : [];
+  });
+  if (out[0]?.isAcross) for (const x of numbers) if (!out.some((s) => s.includes(x))) x.isValue = true;
+  return out[0]?.isAcross ? out : [];
+}
+
+/** Whether two boxes stand beside or above each other, a little of one in the other at most. */
+const areBeside = (a, b) => [0, 1].some((i) => Math.max(a[i] - b[i + 2], b[i] - a[i + 2]) > -0.25 * Math.min(a[i + 2] - a[i], b[i + 2] - b[i]));
+
+/**
+ * The labels of each plot of a group by where they stand: `count` titles in
+ * rows, each over the middle of its plot. Null where the titles are not so
+ * many, or a plot would have two names of one kind. `hasBar`: whether a colour
+ * bar lies below them all, which is told with the last; `core` of a plot is
+ * what stands at the plot itself. `inOrder`: the same by the order they are set in.
+ */
+function plotsByPlace(labels, count, hasBar, inOrder) {
+  const titles = labels.filter((x) => x.role === 'title').sort((a, b) => b.box[1] - a.box[1]);
+  if (titles.length !== count || count < 2) return null;
+  const rows = [];
+  for (const t of titles) if (rows.length && rows.at(-1)[0].box[1] - t.box[1] < t.size) rows.at(-1).push(t); else rows.push([t]);
+  const middle = (x) => (x.box[0] + x.box[2]) / 2;
+  for (const row of rows) row.sort((a, b) => middle(a) - middle(b));
+  // the lowest numbers are those of the bar
+  const lines = [...new Set(labels.filter((x) => x.kind === 'number').map((x) => Math.round(x.box[1])))].sort((a, b) => a - b);
+  const above = hasBar && lines.length > 1 ? lines.find((y) => y > lines[0] + 2) : -Infinity;
+  const plots = new Map(rows.flat().map((t) => [t, Object.assign([], { core: [] })]));
+  for (const x of labels) {
+    if (x.box[3] < above - 1.5 * x.size) { plots.get(rows.at(-1).at(-1)).push(x); continue; }
+    const row = rows.findLast((r) => r[0].box[3] >= x.box[3] - 0.5 * x.size) || rows[0];
+    const isTurned = Math.abs(x.pieces[0][0].frame?.[1] || 0) > 0.5;
+    // a name that stands turned is that of the plot at its right
+    const at = isTurned ? row.findIndex((t) => middle(t) > middle(x)) : row.findIndex((t, i) => i === row.length - 1 || middle(x) < (middle(t) + middle(row[i + 1])) / 2);
+    const plot = plots.get(row[at < 0 ? row.length - 1 : at]);
+    plot.push(x);
+    plot.core.push(x);
+  }
+  const out = [...plots.values()];
+  marksWithTheirPlot(labels, out, inOrder);
+  return out.some((p) => ['title', 'x', 'y'].some((role) => p.filter((x) => x.role === role).length > 1)) ? null : out;
+}
+
+/**
+ * Puts the marks of both axes of a plot into that plot: they are set one after
+ * the other, and those upwards may stand nearer to the title of the plot at
+ * their left. Which plot it is, the marks below it tell; where there are none,
+ * the place and the order together. What is not certain is left out.
+ */
+function marksWithTheirPlot(labels, plots, inOrder) {
+  const runs = [[]];
+  for (const x of [...labels].sort((a, b) => a.last.moment - b.last.moment)) {
+    if (RANKS.has(x.role)) { if (runs.at(-1).length) runs.push([]); } else if (x.role?.startsWith('along') || (x.kind === 'number' && !x.role)) runs.at(-1).push(x);
+  }
+  for (const all of runs) {
+    const at = (x) => plots.findIndex((p) => p.core.includes(x));
+    const run = all.filter((x) => at(x) >= 0);
+    if (!run.length) continue;
+    const low = minOf(run.map((x) => x.box[1]));
+    const below = run.filter((x) => x.role === 'along x' || (x.kind === 'number' && !x.isValue && x.box[1] - low < 0.35 * x.size));
+    const places = new Set(below.map(at));
+    const order = inOrder.length === plots.length ? inOrder.findIndex((p) => run.every((x) => p.includes(x))) : -1;
+    const isSure = places.size === 1 && (below.length > 1 || below[0].role === 'along x');
+    const own = isSure ? [...places][0] : order >= 0 && run.some((x) => at(x) === order) ? order : -1;
+    for (const x of run) {
+      const here = plots[at(x)];
+      if (here === plots[own]) continue;
+      here.splice(here.indexOf(x), 1);
+      here.core.splice(here.core.indexOf(x), 1);
+      if (own < 0) x.role = 'left out'; else { plots[own].push(x); plots[own].core.push(x); }
+    }
+  }
 }
 
 /**
@@ -395,10 +487,15 @@ function axesIn(labels, scales, builder) {
     // the numbers of two plots above each other are no one scale; where one plot of a group ends is only known when each has a name
     const [ofGroup, ...bodies] = isGroup ? text.split(/\\nextgroupplot(?![A-Za-z])/) : ['', text];
     // the names of a plot are set from the title to the one below it, or the other way round, as `compat` has it
-    const groups = !isGroup ? [own] : [inTurn(own), plotsIn(own, 1), plotsIn(own, -1)].find((g) => g.length === bodies.length) || plotsIn(own, 1);
+    const inOrder = !isGroup ? [own] : [inTurn(own), plotsIn(own, 1), plotsIn(own, -1)].find((g) => g.length === bodies.length) || plotsIn(own, 1);
+    // the titles over them tell best which is which; else the order
+    const areApart = (g) => { const boxes = g.filter((x) => x.length).map((x) => boxAround((x.core || x).map((y) => y.box))); return boxes.every((a, i) => boxes.every((b, k) => k <= i || areBeside(a, b))); };
+    const inPlace = isGroup ? plotsByPlace(own, bodies.length, /colorbar horizontal/.test(text), inOrder) : null;
+    const groups = inPlace && areApart(inPlace) ? inPlace : inOrder;
     const areParted = !isGroup || groups.length === bodies.length;
     for (const s of scales.filter((s) => s.some((x) => own.includes(x)))) scales.splice(scales.indexOf(s), 1);
-    if (areParted) scales.push(...groups.flatMap((plot) => scalesIn(plot.filter((x) => !x.isValue)))); else for (const x of own) if (x.kind === 'number') x.isValue = true;
+    if (groups === inPlace) scales.push(...groups.flatMap(outerScales));
+    if (areParted) scales.push(...groups.flatMap((plot) => scalesIn(plot.filter((x) => !x.isValue && !scales.some((s) => s.includes(x)))))); else for (const x of own) if (x.kind === 'number') x.isValue = true;
     groups.forEach((plot, n) => {
       const said = (role) => [...new Set(plot.filter((x) => x.role === role).map((x) => x.words()))].join(', ');
       const names = Object.fromEntries(['title', 'x', 'y', 'z', 'colour bar', 'legend'].map((role) => [role, said(role)]));
@@ -407,6 +504,8 @@ function axesIn(labels, scales, builder) {
         if (along.length) names[name] = [names[name], along.length > MOST_NAMES ? `${along.length} names` : `name${along.length > 1 ? 's' : ''} ${along.map((x) => x.words()).join(', ')}`].filter(Boolean).join(', ');
       }
       if (STRAIGHT.test(axis.text) && areParted) giveScales(plot, scales, names, text);
+      // a number of one plot that no axis has is no label of all
+      if (groups === inPlace) for (const x of plot) if (/^[-−–]?[\d.,]+$/.test(x.text) && !x.role && !x.isValue) x.role = 'left out';
       const line = Object.entries(names).filter(([, words]) => words).map(([role, words]) => `${role.length > 1 ? role : `${role} axis`}: ${words}`).join('; ');
       const what = bodies.length === groups.length ? plotted(bodies[n], optionsAtBegin(ofGroup), own, builder) : '';
       const drawn = bodies.length === groups.length ? bodies[n] : text;
@@ -416,14 +515,14 @@ function axesIn(labels, scales, builder) {
       if (!what) isUntold = true;
     });
     if (isGroup && bodies.length > 1 && !areParted) all.push({ words: [`${bodies.length} panels, not told apart`, ...panels].join('; '), box: null });
-    else panels.forEach((words, n) => all.push({ words, box: boxAround(isGroup ? groups[at[n]].map((x) => x.box) : [...own.map((x) => x.box), ...builder.under(axis).filter((p) => p.box && p.stream === own[0].last.stream).map((p) => p.box)]) }));
+    else panels.forEach((words, n) => all.push({ words, box: boxAround(isGroup ? (groups[at[n]].core || groups[at[n]]).map((x) => x.box) : [...own.map((x) => x.box), ...builder.under(axis).filter((p) => p.box && p.stream === own[0].last.stream).map((p) => p.box)]) }));
     if (isUntold) untold = true;
   }
   const plots = all.filter((x, i) => all.findIndex((y) => y.words === x.words && JSON.stringify(y.box) === JSON.stringify(x.box)) === i);
   // a second axis at the right of the same plot is no panel
-  const areBeside = (a, b) => a.box && b.box && [0, 1].some((i) => Math.max(a.box[i] - b.box[i + 2], b.box[i] - a.box[i + 2]) > -0.25 * Math.min(a.box[i + 2] - a.box[i], b.box[i + 2] - b.box[i]));
-  const arePanels = plots.length > 1 && plots.every((a, i) => plots.every((b, k) => k <= i || areBeside(a, b)));
+  const arePanels = plots.length > 1 && plots.every((a, i) => plots.every((b, k) => k <= i || (a.box && b.box && areBeside(a.box, b.box))));
   const out = [...new Set(plots.map((x, n) => `${arePanels ? `panel ${n + 1}: ` : ''}${x.words}`))];
+  if (labels.some((x) => x.role === 'left out')) out.push(`${labels.some((x) => x.role === 'scale') ? 'other' : 'the'} numbers are not told`);
   return untold ? [...out, 'what is plotted is not told'] : out;
 }
 
@@ -473,10 +572,23 @@ const powerOf = (words) => words.replace(/^10 squared$/, '10 to the 2').replace(
 function giveScales(plot, scales, names, text) {
   const factors = plot.filter((x) => /^[·×⋅]10/.test(x.text));
   const mine = [true, false].map((isAcross) => scales.filter((s) => s.isAcross === isAcross && plot.includes(s[0]) && !s.some((x) => x.role)));
+  // an axis may have two numbers only
+  const left = plot.filter((x) => x.kind === 'number' && !x.role && !x.isValue && !scales.some((s) => s.includes(x))).sort((a, b) => a.box[0] + a.box[1] - b.box[0] - b.box[1]);
+  if (left.length === 2 && worth(left[1]) > worth(left[0])) for (const [i, isAcross] of [true, false].entries()) if (!mine[i].length && (mine[1 - i].length || (!isAcross && plot.some((x) => x.role === 'along x'))) && Math.abs(isAcross ? left[0].box[1] - left[1].box[1] : left[0].box[2] - left[1].box[2]) < 0.1 * left[0].size) mine[i].push(Object.assign([...left], { isAcross, way: 1 }));
   // nor from where to where, when one more stands in its line: two numbers that touch each other are read as one
   const isInLine = (x, s) => Math.abs(x.box[1] - s[0].box[1]) < 0.35 * x.size && Math.abs(x.size - s[0].size) < 0.1 * x.size;
   if (scales.some((s) => s.isAcross && s.every((x) => plot.includes(x)) && plot.some((x) => !x.role && !s.includes(x) && /^[\d.,\-−–+·×]+$/.test(x.text) && isInLine(x, s)))) return;
+  // a name that a style gives stands in the middle below the numbers, or turned beside them
+  const nameOf = (scale) => {
+    const i = scale.isAcross ? 0 : 1;
+    const middle = (x) => (x.box[i] + x.box[i + 2]) / 2;
+    const [from, to] = [middle(scale[0]), middle(scale.at(-1))].sort((a, b) => a - b);
+    const near = plot.filter((x) => x.kind === 'words' && !x.role && !x.inTable && (Math.abs(x.pieces[0][0].frame?.[1] || 0) > 0.5) === !scale.isAcross && Math.abs(middle(x) - (from + to) / 2) < 0.12 * (to - from) && (scale.isAcross ? x.box[3] < minOf(scale.map((y) => y.box[1])) && x.box[3] > scale[0].box[1] - 2 * x.size : x.box[2] < minOf(scale.map((y) => y.box[0])) && x.box[2] > minOf(scale.map((y) => y.box[0])) - 3 * x.size));
+    return near.length === 1 ? near[0] : null;
+  };
   const give = (name, scale) => {
+    const typed = !names[name] && /^[xy]$/.test(name) && nameOf(scale);
+    if (typed) { typed.role = name; names[name] = typed.words(); }
     // the power all of them are to be multiplied by stands above an axis upwards, below one across
     const own = factors.filter((x) => !x.role && (x.box[1] > maxOf(scale.map((y) => y.box[1]))) !== scale.isAcross);
     if (own.length > 1) return;
@@ -484,7 +596,9 @@ function giveScales(plot, scales, names, text) {
     names[name] = [names[name], `numbers ${powerOf(scale[0].words())} to ${powerOf(scale.at(-1).words())}${by}`].filter(Boolean).join(', ');
     for (const x of [...scale, ...own]) x.role = 'scale';
   };
-  if (/(?<![A-Za-z])colorbar(?![A-Za-z ]*style)(?!\s*=\s*false)/.test(text)) {
+  // of plots told by their places only one has the bar
+  const hasBar = !plot.core || plot.length > plot.core.length;
+  if (hasBar && /(?<![A-Za-z])colorbar(?![A-Za-z ]*style)(?!\s*=\s*false)/.test(text)) {
     const isBelow = /colorbar horizontal/.test(text);
     const list = mine[isBelow ? 0 : 1];
     const far = (s) => (isBelow ? -minOf(s.map((x) => x.box[1])) : maxOf(s.map((x) => x.box[0])));

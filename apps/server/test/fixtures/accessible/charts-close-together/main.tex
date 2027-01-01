@@ -1,0 +1,50 @@
+\documentclass{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.17,every axis/.append style={title style={font=\tiny},tick label style={font=\tiny},label style={font=\tiny}}}
+\title{Charts close together}\author{Otto Oar}\date{}
+\begin{document}\maketitle
+The numbers of an axis are those of the chart they are set with, however near the next one stands.
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=4 by 1,horizontal sep=14pt},width=3.6cm,height=3.2cm,ybar,symbolic x coords={Tree},xtick=data,enlarge x limits=0.6]
+\nextgroupplot[title=North,ylabel={Avg.\ weight},ymin=0.2,ymax=0.33]
+\addplot coordinates {(Tree,0.27)};\addplot coordinates {(Tree,0.31)};
+\nextgroupplot[title=South,ymin=0,ymax=0.33]
+\addplot coordinates {(Tree,0.05)};\addplot coordinates {(Tree,0.31)};
+\nextgroupplot[title=East,ymin=0.1,ymax=0.55]
+\addplot coordinates {(Tree,0.16)};\addplot coordinates {(Tree,0.52)};
+\nextgroupplot[title=West,ymin=0.28,ymax=0.43]
+\addplot coordinates {(Tree,0.35)};\addplot coordinates {(Tree,0.41)};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Weight per side of the garden.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=3 by 1,horizontal sep=16pt},width=4.4cm,height=3.4cm]
+\nextgroupplot[title=Rye,ylabel={sacks},xlabel={days}]
+\addplot coordinates {(0,10) (4,30)};
+\nextgroupplot[title=Oats,xlabel={days}]
+\addplot coordinates {(0,200) (4,700)};
+\nextgroupplot[title=Malt,xlabel={days}]
+\addplot coordinates {(0,1) (4,5)};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Three charts with numbers on both axes.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=3 by 1,horizontal sep=16pt},width=4.4cm,height=3.4cm,xtick=\empty]
+\nextgroupplot[title=Barn]
+\addplot coordinates {(0,10) (4,30)};
+\nextgroupplot[title=Shed]
+\addplot coordinates {(0,200) (4,700)};
+\nextgroupplot[title=Yard]
+\addplot coordinates {(0,1) (4,5)};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Three charts with numbers on the upright axis alone.}
+\end{figure}
+\end{document}

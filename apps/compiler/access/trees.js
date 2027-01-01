@@ -117,7 +117,7 @@ function nodeOfTikz(reader, isBehind = false) {
 
 function treesOfTikz(text) {
   const out = [];
-  for (const m of text.matchAll(/\\(?:node|(?:path|draw)\s*(?:\[[^\]]*\])?\s*(?:\([^)]*\))?\s*node)(?![A-Za-z])/g)) {
+  for (const m of text.matchAll(/\\(?:node|(?:path|draw)\s*(?:(?:\[[^\]]*\])\s*)?(?:\([^)]*\))?\s*node)(?![A-Za-z])/g)) {
     const node = nodeOfTikz(new Reader(text, m.index + m[0].length), true);
     if (!node) return null;
     if (node.kids.length) out.push(node);
@@ -202,13 +202,22 @@ function treesIn(labels, builder) {
     if (!trees?.length || /(?<![A-Za-z])(?:mindmap|concept)(?![A-Za-z])/.test(text) || hasOwnArrows(text)) continue;
     const free = Map.groupBy([...own].filter((x) => !x.role && x.kind).sort((a, b) => a.last.moment - b.last.moment), lettersOnPage);
     const taken = [];
+    const dotted = [...own].filter((x) => x.isDots && !x.role).sort((a, b) => a.last.moment - b.last.moment);
     const find = (typed, node = {}) => {
       if (!typed) return '';
       const { want } = lettersTyped(typed, builder.source);
       const label = want && free.get(want)?.shift();
       if (label) { taken.push(label); node.label = label; return label.words(); }
+      // dots stand on the page as a label of their own
+      const [isDots, way] = /^\$?\s*\\([cldv]|dd|)dots\s*\$?$/.exec(typed.trim()) || [];
+      if (isDots) {
+        const words = way === 'v' ? 'vertical dots' : way[0] === 'd' ? 'diagonal dots' : 'dot dot dot';
+        const dots = dotted.find((x) => !taken.includes(x) && x.words() === words);
+        if (dots) taken.push(dots);
+        return words;
+      }
       // a sign without a letter
-      return want ? null : builder.sayTyped(typed);
+      return want ? null : builder.sayTyped(typed.trim().replace(/^\$([^$]*)\$$/, '$1'));
     };
     const isFound = trees.flatMap(nodesOf).every((x) => {
       x.words = find(x.typed, x);

@@ -23,11 +23,11 @@ module.exports = {
   /** The article behind a word: "à soma", "no produto". */
   joined: (word, noun) => { const [, article, rest] = /^([oa]s?) (.*)$/s.exec(noun) || []; const start = { a: article?.[0] === 'a' ? '' : 'a', de: 'd', em: 'n', por: 'pel' }[word]; return article && start !== undefined ? `${word === 'a' && !start ? article.replace('a', 'à') : start + article} ${rest}` : null; },
   /** What the web page and the links of the PDF say by themselves. */
-  page: { contents: 'Conteúdo', skip: 'Ir para o texto', notes: 'Notas', note: 'Nota', mark: 'Marca', back: 'Voltar ao texto', cited: (i, n) => `Voltar à citação ${i} de ${n}`, formula: 'Fórmula', code: 'Código', table: 'Tabela', description: 'Descrição da imagem', untitled: 'Sem título', field: 'Campo', linkTo: 'Ligação para', link: 'Ligação', here: 'destino neste documento' },
+  page: { contents: 'Conteúdo', skip: 'Ir para o texto', notes: 'Notas', note: 'Nota', noteOf: (label) => `nota ${label}`, mark: 'Marca', back: 'Voltar ao texto', cited: (i, n) => `Voltar à citação ${i} de ${n}`, formula: 'Fórmula', code: 'Código', table: 'Tabela', scrolls: (name) => `${name}, deslizável`, description: 'Descrição da imagem', untitled: 'Sem título', field: 'Campo', linkTo: 'Ligação para', link: 'Ligação', here: 'destino neste documento' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'seta', line: 'linha', from: 'de', and: 'e', dashed: 'tracejada', dotted: 'pontilhada', hooked: 'com gancho', 'two-headed': 'de duas pontas', tailed: 'com cauda', double: 'dupla', 'two-way': 'nos dois sentidos', wavy: 'ondulada', 'maps-to': 'com barra' },
   /** What MathCAT has the name of another sign for, or none: tongue.js. */
-  misnamed: { letters: /[ℑ]/u, signs: /[⨁⨂¨]/u, isOver: false },
+  misnamed: { letters: /[ℑℏħ]/u, signs: /[⨁⨂¨]/u, isOver: false },
   /** The dot that stands for a thing left open, beside a comma. */
   place: 'ponto médio',
   tends: 'tende a',
@@ -489,6 +489,7 @@ equals in distribution|igual em distribuição a
 pushforward|medida imagem
 caret|acento circunflexo
 circle sign|sinal de círculo
+elementwise times|vezes, elemento a elemento,
 circled dot|ponto em círculo
 circled plus|mais em círculo
 circled minus|menos em círculo
@@ -587,7 +588,7 @@ right angle|ângulo reto
 diameter|diâmetro
 diameter or average|diâmetro ou média
 ell|l
-h bar|h barra
+h bar|h cortado
 Weierstrass p|p de Weierstrass
 turned G|G virado
 turned F|F virado
@@ -624,9 +625,6 @@ left sub|subscrito à esquerda
 sub|subscrito
 mark|marca
 envelope|envelope
-e-mail|e-mail
-website|site
-phone|telefone
 open star|estrela aberta
 end sub|fim subscrito
 quantity|quantidade
@@ -990,6 +988,7 @@ different labels|rótulos diferentes
 many different labels|muitos rótulos diferentes
 title:|título:
 legend:|legenda:
+legend for all panels|legenda de todos os painéis
 x axis:|eixo x:
 y axis:|eixo y:
 y axis on the right:|eixo y à direita:
@@ -1157,6 +1156,8 @@ below:|embaixo:
 numbers in|números em
 other number|outro número
 other numbers|outros números
+the number|o número
+the other number|o outro número
 from left to right|da esquerda para a direita
 from top to bottom|de cima para baixo
 from bottom to top|de baixo para cima
@@ -1200,6 +1201,13 @@ panel|painel
 panels, not told apart|painéis, não descritos separadamente
 coloured areas|áreas coloridas
 coloured areas are not told|as áreas coloridas não são descritas
+bars are not told|as barras não são descritas
+marked points|pontos marcados
+marked points are not told|os pontos marcados não são descritos
+a marked point|um ponto marcado
+a marked point is not told|um ponto marcado não é descrito
+a circle|um círculo
+a circle is not told|um círculo não é descrito
 how they belong together is not told|não está indicado o que pertence a quê
 in all|ao todo
 between the labels, not told one by one|entre os rótulos, não descritas individualmente
@@ -1232,6 +1240,8 @@ plots|curvas
 other plot|outra curva
 other plots|outras curvas
 bars|barras
+bars in|barras em
+series|séries
 points|pontos
 coloured area|área colorida
 mesh|malha
@@ -1253,5 +1263,14 @@ inverted capital U|U maiúsculo invertido
 inverted capital V|V maiúsculo invertido
 inverted capital T|T maiúsculo invertido
 horizontal line|linha horizontal
+normal order of|ordem normal de
+end normal order|fim ordem normal
+subject to|sujeito a
+with respect to|em relação a
+is set to|é fixado em
+acts on|age sobre
+is acted on by|sob a ação de
+empty-set sign|sinal de conjunto vazio
+double tilde|til duplo
 `,
 };

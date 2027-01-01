@@ -1,0 +1,15 @@
+H1: Three strokes
+P: A. Writer
+P: November 14, 2023
+H2: 1 Norms
+P: The norm ⫴T⫴ ≤ 1 is one of maps, and ⫴Tx⫴p = 2 ⫴ S + T⫴ as well.
+  Formula alt=triple vertical bar capital T triple vertical bar is less than or equal to 1
+  Formula alt=triple vertical bar capital T x triple vertical bar sub p equals 2 triple vertical bar capital S plus capital T triple vertical bar
+P: We write ⫴ · ⫴ for it, and supx ⫴Tx⫴ < ∞.
+  Formula alt=triple vertical bar dot triple vertical bar
+  Formula alt=the sup over x of triple vertical bar capital T sub x triple vertical bar is less than infinity
+H2: 2 Processes
+P: Two of them run as P ⫴ Q, and three as P ⫴ Q ⫴ R or (P ⫴ Q) ⫴ R.
+  Formula alt=capital P interleaved with capital Q
+  Formula alt=capital P interleaved with capital Q interleaved with capital R
+  Formula alt=open paren capital P interleaved with capital Q close paren interleaved with capital R

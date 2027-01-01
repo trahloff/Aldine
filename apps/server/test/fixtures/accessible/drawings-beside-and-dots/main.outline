@@ -5,7 +5,7 @@ Sect
   Figure alt=Figure 1: drawing with the labels open brace 1 close brace, open brace 4 close brace, dot dot dot, open brace n minus 1 close brace; the lines are not told; no description by the author yet
   Caption: Figure 1: Boxes of which some are left out.
 Sect
-  Figure alt=Figure 2: drawing with the labels f sub 2, f sub 4, dot dot dot, g sub 2, g sub 4, dot dot dot, vertical dots; no description by the author yet
+  Figure alt=Figure 2: drawing with the labels f sub 2, f sub 4, dot dot dot, g sub 2, g sub 4, dot dot dot, vertical dots; how they belong together is not told; no description by the author yet
   Caption: Figure 2: Rows that go on.
 Sect
   Figure alt=Figure 3: drawing with the labels q, k, p; the lines and arrows are not told; no description by the author yet
@@ -17,7 +17,7 @@ Sect
   Figure alt=Figure 5: drawing with the labels (a) Whole edge u v, w, capital D, u, v, capital S, u v is a subset of capital D, (b) Cut u v w, w, capital D, p, u, v, capital S, capital E equals u v p, all of them share capital S and nothing else of it, remove capital E from capital D, (c) New edge, w, capital D, p, u, v, capital S, capital E is a subset of capital S; 2 arrows and other lines are not told; how they belong together is not told; no description by the author yet
   Caption: Figure 5: Three drawings with arrows from one to the next.
 Sect
-  Figure alt=Figure 6: drawing with the labels h sub 01, h sub 11, h sub 21, h sub 31, h sub 41, h sub 51, h sub 61, h sub 71, h sub 81, h sub 91, h sub 101, h sub 111, h sub 121, h sub 00, h sub 10, h sub 20, h sub 30, h sub 40, h sub 50, h sub 60, h sub 70, h sub 80, h sub 90, h sub 100, h sub 110, h sub 120 and 2 numbers; how they belong together is not told; no description by the author yet
+  Figure alt=Figure 6: drawing with the labels h sub 01, h sub 11, h sub 21, h sub 31, h sub 41, h sub 51, h sub 61, h sub 71, h sub 81, h sub 91, h sub 101, h sub 111, h sub 121, h sub 00, h sub 10, h sub 20, h sub 30, h sub 40, h sub 50, h sub 60, h sub 70, h sub 80, h sub 90, h sub 100, h sub 110, h sub 120 and numbers; how they belong together is not told; no description by the author yet
   Caption: Figure 6: Too many to be told, in rows that go on.
 Sect
   Figure alt=Figure 7: drawing with the labels x, y, vertical dots, diagonal dots; the lines are not told; no description by the author yet

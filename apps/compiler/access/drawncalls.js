@@ -3,7 +3,7 @@
  * definition. The drawings a stretch of source makes are listed in order and
  * matched with those TeX made there (build.js); they are never guessed.
  */
-const { argumentsFrom, lineCounter, groupTeller, withoutComment } = require('./source.js');
+const { argumentsFrom, lineCounter, groupTeller } = require('./source.js');
 
 /** Nested commands and boxes looked into, and drawings listed. */
 const DEEPEST = 6;
@@ -52,10 +52,10 @@ class DrawnCalls {
     if (this.kept) return this.kept;
     this.kept = new Map();
     for (const file of this.source.own()) {
-      const text = this.source.lines(file).map(withoutComment).join('\n');
+      const text = this.source.bare(file);
       const lineAt = lineCounter(text);
       const isInGroup = groupTeller(text);
-      for (const m of text.matchAll(/\\(?:savebox|sbox|begin\s*\{lrbox\})\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))|\\setbox\s*\\([A-Za-z@]+)\s*=?\s*\\hbox/g)) {
+      for (const m of text.matchAll(/\\(?:savebox|sbox|begin\s*\{lrbox\})\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))|\\setbox\s*\\([A-Za-z@]+)\s*(?:=\s*)?\\hbox/g)) {
         const name = m[1] || m[2] || m[3];
         const at = m.index + m[0].length;
         const body = m[0].includes('lrbox') ? restOfEnvironment(text, 'lrbox', at).inner : argumentsFrom(text, at, 1).braces[0];

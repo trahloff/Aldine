@@ -24,13 +24,15 @@ module.exports = {
   /** The article behind a word: "du produit". */
   joined: (word, noun) => { const [, article, rest] = /^(les?) (.*)$/s.exec(noun) || []; const other = { 'de le': 'du', 'de les': 'des', 'à le': 'au', 'à les': 'aux' }[`${word} ${article}`]; return other && `${other} ${rest}`; },
   /** What the web page and the links of the PDF say by themselves. */
-  page: { contents: 'Table des matières', skip: 'Aller au texte', notes: 'Notes', note: 'Note', mark: 'Repère', back: 'Retour au texte', cited: (i, n) => `Retour à la citation ${i} sur ${n}`, formula: 'Formule', code: 'Code', table: 'Tableau', description: 'Description de l’image', untitled: 'Sans titre', field: 'Champ', linkTo: 'Lien vers', link: 'Lien', here: 'destination dans ce document' },
+  page: { contents: 'Table des matières', skip: 'Aller au texte', notes: 'Notes', note: 'Note', noteOf: (label) => `note ${label}`, mark: 'Repère', back: 'Retour au texte', cited: (i, n) => `Retour à la citation ${i} sur ${n}`, formula: 'Formule', code: 'Code', table: 'Tableau', scrolls: (name) => `${name}, défilable`, description: 'Description de l’image', untitled: 'Sans titre', field: 'Champ', linkTo: 'Lien vers', link: 'Lien', here: 'destination dans ce document' },
   /** An arrow of a diagram that looks two ways: dashed and hooked. */
   drawn: { arrow: 'flèche', line: 'ligne', from: 'de', and: 'et', dashed: 'à tirets', dotted: 'pointillée', hooked: 'à crochet', 'two-headed': 'à deux pointes', tailed: 'à queue', double: 'double', 'two-way': 'à double sens', wavy: 'ondulée', 'maps-to': 'à talon' },
   /** What MathCAT has the name of another sign for, or none: tongue.js. */
   misnamed: { letters: /[ℑ]/u, signs: /[\\⊤⨁⨂↦¨]/u, isOver: false },
   /** The dot that stands for a thing left open, beside a comma. */
   place: 'point médian',
+  /** Its French says "divisé par" for every slash. */
+  dividesAtSlash: true,
   tends: 'tend vers',
   saysTimes: true,
   limits: { and: 'et', over: 'sur', from: 'de', to: 'à', as: 'quand', goesTo: 'tend vers', above: 'au-dessus de' },
@@ -490,6 +492,7 @@ equals in distribution|égale en loi
 pushforward|mesure image
 caret|accent circonflexe
 circle sign|signe cercle
+elementwise times|fois, élément par élément,
 circled dot|point cerclé
 circled plus|plus cerclé
 circled minus|moins cerclé
@@ -625,9 +628,6 @@ left sub|indice gauche
 sub|indice
 mark|repère
 envelope|enveloppe
-e-mail|courriel
-website|site web
-phone|téléphone
 open star|étoile ouverte
 end sub|fin indice
 quantity|quantité
@@ -991,6 +991,7 @@ different labels|étiquettes différentes
 many different labels|de nombreuses étiquettes différentes
 title:|titre :
 legend:|légende :
+legend for all panels|légende de tous les panneaux
 x axis:|axe x :
 y axis:|axe y :
 y axis on the right:|axe y à droite :
@@ -1158,6 +1159,8 @@ below:|en bas :
 numbers in|nombres sur
 other number|autre nombre
 other numbers|autres nombres
+the number|le nombre
+the other number|l'autre nombre
 from left to right|de gauche à droite
 from top to bottom|de haut en bas
 from bottom to top|de bas en haut
@@ -1201,6 +1204,13 @@ panel|panneau
 panels, not told apart|panneaux, non décrits séparément
 coloured areas|surfaces colorées
 coloured areas are not told|les surfaces colorées ne sont pas décrites
+bars are not told|les barres ne sont pas décrites
+marked points|points marqués
+marked points are not told|les points marqués ne sont pas décrits
+a marked point|un point marqué
+a marked point is not told|un point marqué n'est pas décrit
+a circle|un cercle
+a circle is not told|un cercle n'est pas décrit
 how they belong together is not told|ce qui va ensemble n'est pas indiqué
 in all|en tout
 between the labels, not told one by one|entre les étiquettes, non décrites une par une
@@ -1233,6 +1243,8 @@ plots|courbes
 other plot|autre courbe
 other plots|autres courbes
 bars|barres
+bars in|barres en
+series|séries
 points|points
 coloured area|surface colorée
 mesh|maillage
@@ -1254,5 +1266,14 @@ inverted capital U|U majuscule renversé
 inverted capital V|V majuscule renversé
 inverted capital T|T majuscule renversé
 horizontal line|ligne horizontale
+normal order of|ordre normal de
+end normal order|fin ordre normal
+subject to|sous la contrainte
+with respect to|par rapport à
+is set to|est fixé à
+acts on|agit sur
+is acted on by|sous l'action de
+empty-set sign|signe ensemble vide
+double tilde|double tilde
 `,
 };

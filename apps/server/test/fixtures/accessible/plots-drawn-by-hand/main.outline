@@ -1,0 +1,31 @@
+Sect
+  Figure alt=Figure 1: drawing with x axis: Angle of the mill, numbers minus pi to pi; y axis: Share of rye, numbers 0 to 1; legend: rye, oats; the lines are not told; no description by the author yet
+  Caption: Figure 1: Lines over an angle.
+Sect
+  Figure alt=Figure 2, part 1 of 2: drawing with x axis: names spring, summer, autumn; y axis: numbers 0 to 0.6; the label More is better; not told: lines, bars; no description by the author yet
+  Figure alt=Figure 2, part 2 of 2: drawing with x axis: Gain, numbers 0 to 0.3; y axis: names yeast, flour, salt; not told: lines, marked points; no description by the author yet
+  Caption: Figure 2: Bars, and points with their range.
+Sect
+  Figure alt=Figure 3: drawing with the labels 1, sow the rye, 4, bake the bread, good, fair, poor; 1 arrow is not told; how they belong together is not told; no description by the author yet
+  Caption: Figure 3: Steps are no axis.
+Sect
+  Figure alt=Figure 4: drawing with the labels Mill and barn: grain, flour, bran, sacks weighed: 0.8, kind: "early rye", parts: ["ear"], reason: sown before the first frost, 4,099, 7,459 sacks, capital S superscript minus at a price lambda superscript minus, q superscript minus is less than q, a low one, open paren a plus theta b close paren over capital H is less than or equal to 7 over 6, parent: mill of the village; how they belong together is not told; no description by the author yet
+  Caption: Figure 4: Lines of boxes.
+Sect
+  Figure alt=Figure 5: drawing with the labels rye by weight, four mills; not told: lines, coloured areas, marked points; no description by the author yet
+  Caption: Figure 5: A band around a line, and points without names.
+Sect
+  Figure alt=Figure 6: drawing with the labels 2, 1, 3, 4; not told: lines, marked points; no description by the author yet
+  Caption: Figure 6: Points with names.
+Sect
+  Figure alt=Figure 7: drawing with the labels farmer, miller, capital F sub capital R vertical bar capital O end sub, rye told as oats, baker, all of one village; how they belong together is not told; no description by the author yet
+  Caption: Figure 7: Words beside three boxes.
+Sect
+  Figure alt=Figure 8: drawing with panel 1: title: Short time; x axis: g t, numbers 0 to 4; y axis: Rye, numbers 0 to 4; 1 line; panel 2: title: Long time; x axis: g t, numbers minus 5 to 5; y axis: Oats, numbers 0 to 20; 1 line; the values are not told; no description by the author yet
+  Caption: Figure 8: A name that a style gives to two plots.
+Sect
+  Figure alt=Figure 9: drawing with the labels Rye field, ripens, Most, sacks weighed, Old mill, wheel stops, the part the sum over i of r sub i end part, labelled Weight of all rye, equals the part w end part, labelled one sack; not told: marked points, how they belong together; no description by the author yet
+  Caption: Figure 9: Labels over two nodes, and a brace with a name of two lines.
+Sect
+  Figure alt=Figure 10: drawing with x axis: Days, numbers 0 to 4; y axis: capital R sub t, down arrow v sub b (rain), v sub a (sun) up arrow, numbers 200 to 300; line, values 180, 320 at 0, 5; no description by the author yet
+  Caption: Figure 10: Two numbers at an axis, and which way it goes.

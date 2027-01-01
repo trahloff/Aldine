@@ -291,10 +291,10 @@ const between = (a, b) => (b.x - (a.x2 ?? b.x)) / Math.max(a.size, b.size);
 /** Whether two characters stand on one line, close enough for what is one number: 1\,000 or 0.125. */
 const isBeside = (a, b) => !!a && !!b && a.y === b.y && between(a, b) > -0.1 && between(a, b) < 0.25;
 
-/** Whether two digits with a thin space between them are of one number that is set in groups of three. */
-function isOneNumber(last, p, rest) {
+/** Whether two digits with a thin space between them, `least` wide, are of one number that is set in groups of three. */
+function isOneNumber(last, p, rest, least = 0.13) {
   let before = '';
-  for (let q = last; q && /^[\d.,]$/.test(q.text); q = isBeside(q.follows, q) ? q.follows : null) before = (q.follows && isBeside(q.follows, q) && between(q.follows, q) > 0.13 ? ' ' : '') + q.text + before;
+  for (let q = last; q && /^[\d.,]$/.test(q.text); q = isBeside(q.follows, q) ? q.follows : null) before = (q.follows && isBeside(q.follows, q) && between(q.follows, q) > least ? ' ' : '') + q.text + before;
   let after = 0;
   for (let q = p, i = 0; q && /^\d$/.test(q.text); i++) { after++; const beside = rest.filter(isText)[i]; q = isBeside(q, beside) && between(q, beside) < 0.1 ? beside : null; }
   return (after === 3 && /^\s*[1-9]\d{0,2}(?: \d{3})*$/.test(before)) || (after < 4 && /[.,]\d{3}(?: \d{3})*$/.test(before));
@@ -327,6 +327,28 @@ function isIonised(last, next) {
 }
 
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3001-\u303f\uff01-\uff60]/u;
+/** The moments within a formula, also behind one in another: siunitx measures its brackets before it sets the first number. */
+function momentsInFormulas(events) {
+  const within = new Set();
+  let depth = 0;
+  events.forEach((event, moment) => {
+    if (event?.code === 'M') depth++;
+    else if (event?.code !== 'm') return;
+    else if (depth) depth--;
+    if (depth) within.add(moment);
+  });
+  return within;
+}
+
+/** Whether one of two characters is small and stands high beside the other, as 10\textsuperscript{\textsuperscript{-3}} sets it, higher than most lines are apart. */
+function isRaisedTwice(a, b) {
+  if (a.size === b.size) return false;
+  const [large, small] = a.size > b.size ? [a, b] : [b, a];
+  if (small.size >= 0.75 * large.size || !/^[-−–\d]$/.test(small.text)) return false;
+  const [up, gap] = [small.y - large.y, a.x2 === undefined ? Infinity : (b.x - a.x2) / large.size];
+  return up > 0.6 * large.size && up < 0.9 * large.size && gap > -0.1 && gap < (small === a ? 0.6 : 0.12);
+}
+
 /**
  * Decides from the places where words end; the record's own spaces hold in
  * between, in a listing's cells wherever the gap is not very wide.
@@ -344,6 +366,7 @@ function findBlanks(pieces, isInFormula) {
     if (last && !((RIGHT_TO_LEFT.test(p.reads?.text ?? p.text) || RIGHT_TO_LEFT.test(last.reads?.text ?? last.text)) && Math.abs(p.y - last.y) < 0.2 * p.size)) {
       const size = Math.max(p.size, last.size);
       if (last.soft) p.space = false;
+      else if (isRaisedTwice(last, p) && ![last, p].some((q) => isInFormula(q.moment))) p.space = (p.x - last.x2) / size > 0.2;
       else if (Math.abs(p.y - last.y) > 0.6 * size) { p.newline = true; p.space = !goesOn(last, pieces.slice(i, i + 8).filter(isText)); } else if (Math.abs(p.y - last.y) < 0.2 * p.size) {
         const gap = (p.x - (last.x2 ?? p.x)) / size;
         if (p.cell && last.cell) p.space ||= gap > 1;
@@ -351,8 +374,8 @@ function findBlanks(pieces, isInFormula) {
         else if (gap < 1.2 && CJK.test(p.text) && CJK.test(last.text)) { p.isGap = p.space && gap > 0.15 && !isUnknown(p) && !isUnknown(last); p.space = false; }
         else if (gap > (isUnknown(p) || isUnknown(last) ? 0.15 : 0.25) || (gap > 0.13 && (isThinSpace(last.text, p.text) || (!p.cell && isTypedGap(last, p, pieces.slice(i + 1, i + 12)))))) p.space = true;
         else if (gap < 0.1 && gap > -1) p.space = false;
-        // 0.001\,70 as siunitx groups it, with a blank of its own: heard as two numbers. In a formula no blank parts words, and in a tight line that of "class 3 100" is as narrow
-        else if (p.space && p.moment === last.moment && isInFormula(p.moment) && gap > 0.155 && gap < 0.2 && last.y === p.y && last.font === p.font && /^\d$/.test(last.text) && /^\d$/.test(p.text) && isOneNumber(last, p, pieces.slice(i + 1, i + 12))) p.space = false;
+        // 0.001\,70 as siunitx groups it, with a blank of its own: heard as two numbers. In a formula no blank parts words, and in a tight line that of "class 3 100" is as narrow; the \, of a formula in Times is a ninth of a quad
+        else if (p.space && p.moment === last.moment && isInFormula(p.moment) && gap < 0.2 && last.y === p.y && last.font === p.font && /^\d$/.test(last.text) && /^\d$/.test(p.text) && isOneNumber(last, p, pieces.slice(i + 1, i + 12), 0.1)) p.space = false;
         // 3\,m is no 3m, which some say as three million
         else if (gap > 0.12 && /^\d$/.test(last.text) && /^[\p{L}°%‰]/u.test(p.text)) p.space = true;
         else if (gap > 0.12 && isIonised(last, pieces.slice(i, i + 8).filter(isText))) p.space = true;
@@ -833,6 +856,17 @@ function joinTips(pieces, isOfSigns) {
 
 /** Reads a short rule at the foot of a line, which is how TeX's older fonts draw \_, with the character before it; `underscores`: how far each reaches, from the sign before. */
 function joinUnderscores(pieces) {
+  /** The box of a rule along the line of the text before it, which a turned page or table sets up or down. */
+  const boxes = new Map();
+  const isQuarter = (turned) => Math.abs(turned[0]) < 0.02 || Math.abs(turned[1]) < 0.02;
+  const along = ([x0, y0, x1, y1], turned) => {
+    if (!turned || !isQuarter(turned)) return [x0, y0, x1, y1];
+    const [ux, uy] = turned;
+    const [a, b, c, d] = [x0 * ux + y0 * uy, x1 * ux + y1 * uy, y0 * ux - x0 * uy, y1 * ux - x1 * uy];
+    return [Math.min(a, b), Math.min(c, d), Math.max(a, b), Math.max(c, d)];
+  };
+  let turned = null;
+  for (const p of pieces) { if (isText(p)) turned = p.turned; else if (p.kind === 'R' && p.box) boxes.set(p, turned ? along(p.box, turned) : p.box); }
   let last = null;
   /** Where the underscore just before ends. */
   let after = null;
@@ -841,24 +875,25 @@ function joinUnderscores(pieces) {
   const isAtFoot = ([x0, y0, x1, y1], { size, y }) => y1 - y0 < 0.06 * size && x1 - x0 > 0.2 * size && x1 - x0 < 0.7 * size && y0 < y + 0.05 * size && y0 > y - 0.25 * size;
   /** Whether \textvisiblespace stood there: a rule with an end turned up on both sides. */
   let isBlank = false;
-  const rules = pieces.filter((p) => p.kind === 'R' && p.box);
-  const upright = new Set(rules.flatMap((p, i) => {
+  const rules = pieces.filter((p) => boxes.has(p)).map((p) => ({ p, box: boxes.get(p) }));
+  const upright = new Set(rules.flatMap(({ p, box }, i) => {
     const [a, b] = [rules[i - 1], rules[i + 1]];
-    const isEnd = (q, x) => q && q.box[3] - q.box[1] > 1.5 * (q.box[2] - q.box[0]) && Math.abs((q.box[0] + q.box[2]) / 2 - x) < 1 && Math.abs(q.box[1] - p.box[1]) < 1;
-    return isEnd(a, p.box[0]) && isEnd(b, p.box[2]) ? [p] : [];
+    const isEnd = (q, x) => q && q.box[3] - q.box[1] > 1.5 * (q.box[2] - q.box[0]) && Math.abs((q.box[0] + q.box[2]) / 2 - x) < 1 && Math.abs(q.box[1] - box[1]) < 1;
+    return isEnd(a, box[0]) && isEnd(b, box[2]) ? [p] : [];
   }));
   /** Rules that go on without a gap, or a little over each other as ulem has them, or lie close one above the other, are a line under words. */
-  const inLine = new Set(rules.flatMap((p, i) => { const q = rules[i + 1]; return q && ((q.box[0] - p.box[2] < 0.1 && q.box[0] - p.box[2] > -1 && q.box[0] > p.box[0] && Math.abs(p.box[1] - q.box[1]) < 0.1) || (Math.abs(p.box[0] - q.box[0]) < 0.1 && Math.abs(p.box[2] - q.box[2]) < 0.1 && Math.abs(p.box[1] - q.box[1]) < 3)) ? [p, q] : []; }));
+  const inLine = new Set(rules.flatMap(({ p, box }, i) => { const q = rules[i + 1]; return q && ((q.box[0] - box[2] < 0.1 && q.box[0] - box[2] > -1 && q.box[0] > box[0] && Math.abs(box[1] - q.box[1]) < 0.1) || (Math.abs(box[0] - q.box[0]) < 0.1 && Math.abs(box[2] - q.box[2]) < 0.1 && Math.abs(box[1] - q.box[1]) < 3)) ? [p, q.p] : []; }));
   for (const p of pieces) {
     if (isText(p)) {
       if (after !== null && (p.newline || p.x - after < 0.15 * p.size)) p.space = false;
       if (isBlank) p.space = true;
       isBlank = false;
       // one that begins a word: _first
-      if (loose && !p.turned && p.x !== undefined && isAtFoot(loose.box, p) && Math.abs(p.x - loose.box[2]) < 0.15 * p.size) {
+      const before = loose && (p.turned ? isQuarter(p.turned) && along(loose.box, p.turned) : loose.box);
+      if (before && p.x !== undefined && isAtFoot(before, p) && Math.abs(p.x - before[2]) < 0.15 * p.size) {
         loose.isUnderscore = true;
         // the line of an angle lies under its stroke
-        const isApart = !last || Math.abs(last.y - p.y) > 0.6 * p.size || loose.box[0] > last.x2 + 0.15 * p.size;
+        const isApart = !last || Math.abs(last.y - p.y) > 0.6 * p.size || before[0] > last.x2 + 0.15 * p.size;
         if (isApart && !p.reads && /^[\p{L}\p{N}]$/u.test(p.text)) { p.text = `_${p.text}`; p.reads = { text: p.text }; }
       }
       after = loose = null;
@@ -867,10 +902,11 @@ function joinUnderscores(pieces) {
     }
     if (p.kind !== 'R' || !p.box || inLine.has(p)) continue;
     loose = p;
-    if (!last || last.turned || !/[\p{L}\p{N}_)\]*∗./\\=&?-]$/u.test(last.text)) continue;
-    const [x0, , x1] = p.box;
+    if (!last || (last.turned && !isQuarter(last.turned)) || !/[\p{L}\p{N}_)\]*∗./\\=&?-]$/u.test(last.text)) continue;
+    const box = boxes.get(p);
+    const [x0, , x1] = box;
     const em = last.size;
-    if (!isAtFoot(p.box, last) || x0 < last.x2 - 0.05 * em || x0 > last.x2 + 0.25 * em) continue;
+    if (!isAtFoot(box, last) || x0 < last.x2 - 0.05 * em || x0 > last.x2 + 0.25 * em) continue;
     if (upright.has(p)) { isBlank = true; continue; }
     loose = null;
     p.isUnderscore = true;
@@ -999,11 +1035,12 @@ function place(pdf, fonts, record, at) {
   }
   dropUnseen(pdf, streams);
   findFillings(streams, at);
+  const inFormulas = momentsInFormulas(record.events);
   for (const s of streams) {
     // the lines that strike a word out are characters of a font, but none of the word's
     const isStroke = (p) => isText(p) && isStrokeFont(p.font);
     for (const p of s.pieces) if (isStroke(p)) p.space = false;
-    findBlanks(s.pieces.filter((p) => !isStroke(p)), (moment) => record.events[moment]?.code === 'M');
+    findBlanks(s.pieces.filter((p) => !isStroke(p)), (moment) => inFormulas.has(moment));
     joinSpaced(s.pieces);
     holdTogether(s.pieces, at);
   }

@@ -145,7 +145,7 @@ function indentCode(doc, source) {
 
 /** Signs that a drawing made of letters begins its lines with: a tree of files, a frame. */
 /** But for the case of a function, | S n => n, and the comment of SQL, Lean and Haskell, -- each one. */
-const DRAWS = /^(?!\|\s+[^|]*(?:=>|->|:?=)[^|]*$|--\s+\p{L})(?:[|`\\^~─-╿]|\/(?![/*\p{L}])|[-+=_*.]{2}|[-+=_*]$|<-|>-)/u;
+const DRAWS = /^(?!\|\s(?=[^|]*$)[^|]*(?:=>|->|=)|--\s+\p{L})(?:[|`\\^~─-╿]|\/(?![/*\p{L}])|[-+=_*.]{2}|[-+=_*]$|<-|>-)/u;
 /** More levels than this are no program: words placed by blanks. */
 const MOST_LEVELS = 9;
 /** The same for what is a program beyond doubt, as the steps of a proof for a machine. */

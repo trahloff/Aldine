@@ -97,13 +97,54 @@ function readBefore(k) {
   highOf(k).upper = true;
 }
 
-/** The boundary ∂M and the subdifferential ∂f(x) are no derivatives, as ∂u/∂x is one. */
-function readPartial(x, inDerivative) {
-  if (inDerivative) return;
-  if (x.type === 'mover' && x.base.text === '∂') x.base.said = 'partial';
-  (x.kids || []).forEach((k, i) => { if (k.text === '∂' && x.kids[i + 1]) k.said = 'partial'; });
+/** The lines of what is typed over each other without a line, {a \\atop b} or an array of one column; null for all else. */
+function linesOf(x) {
+  const own = (y) => (y?.type === 'mrow' && !y.fenced && y.kids.filter((k) => !isBlank(k)).length === 1 ? own(y.kids.find((k) => !isBlank(k))) : y);
+  if (x.type === 'mfrac') return x.bar || x.isChosen ? null : [x.top, x.bottom].map(own);
+  if (x.type !== 'mtable' || x.lines) return null;
+  const rows = x.rows.map((row) => row.map(own).filter((cell) => cell && !isBlank(cell)));
+  return rows.length > 1 && rows.every((row) => row.length === 1) ? rows.map(([cell]) => cell) : null;
 }
-const isOverPartial = (x) => !!x.kids?.some((k, i) => k.text === '/' && bodyOf(x.kids[i + 1])?.text === '∂');
+const isBlank = (k) => k.type === 'mspace' || (k.type === 'mtext' && !k.text.trim()) || (k.type === 'mrow' && k.kids.every(isBlank));
+/** Cases set by hand, behind a brace that nothing closes: the values over each other, and beside them the conditions, are read line by line. */
+function joinCases(x) {
+  const at = x.kids.findIndex((k) => isSign(k, '{') && k.fence);
+  if (at < 0) return;
+  const rest = x.kids.slice(at + 1).filter((k) => !isBlank(k) && !(k.type === 'mo' && !k.text) && !(k.type === 'mspace'));
+  const stacks = rest.map(linesOf);
+  if (!stacks.length || stacks.length > 2 || stacks.some((lines) => !lines || lines.length !== stacks[0].length) || (stacks.length === 1 && rest[0].type === 'mtable')) return;
+  x.kids = [...x.kids.slice(0, at + 1), { type: 'mtable', rows: stacks[0].map((_, n) => stacks.map((lines) => lines[n])) }, ...x.kids.slice(at + 1).filter((k) => k.type === 'mo' && !k.text)];
+}
+const isGroupWithFraction = (k) => k.type === 'mrow' && !k.fenced && !k.named && !k.said && !k.isWord && k.kids.length === 2 && isSign(k.kids[0], '+−-±') && k.kids[1].type === 'mfrac' && !!k.kids[1].bar;
+/** What the bracket that ends at `i`, or begins there, holds; null for none. */
+function heldAt(kids, i, step) {
+  if (kids[i]?.type === 'mrow' && isSign(kids[i].kids[0], '(')) return kids[i].kids.slice(1, -1).flatMap((k) => (k.type === 'mrow' ? k.kids : [k]));
+  if (!isSign(bodyOf(kids[i]), step < 0 ? ')' : '(')) return null;
+  for (let [k, depth] = [i, 0]; k >= 0 && k < kids.length && Math.abs(k - i) < 60; k += step) {
+    if (isSign(bodyOf(kids[k]), step < 0 ? ')' : '(')) depth++; else if (isSign(bodyOf(kids[k]), step < 0 ? '(' : ')') && !--depth) return kids.slice(Math.min(i, k) + 1, Math.max(i, k));
+  }
+  return null;
+}
+/**
+ * ℤ/2, 𝒪/ϖ², 𝔤/𝔥, k[x]/(f), M/xM and (J + K)/K divide nothing by anything, and "over"
+ * would be the word of a fraction; where all are numbers after all the name of
+ * the sign is true as well.
+ */
+function isQuotient(kids, i) {
+  const [last, next] = [kids[i - 1], kids[i + 1]];
+  const [before, after] = [bodyOf(last), bodyOf(next)];
+  if (!before || !after) return false;
+  const isFraktur = (x) => isLetter(x) && /^[ℭℌℑℜℨ\u{1d504}-\u{1d537}\u{1d56c}-\u{1d59f}]$/u.test(x.text);
+  if ((isStructure(before) && isCapital(before)) || isFraktur(before) || isFraktur(after)) return true;
+  const held = heldAt(kids, i + 1, 1);
+  if (isSign(before, ']') && (held || isCapital(after))) return true;
+  if (isCapital(before) && isLetter(next) && !isCapital(next) && isLetter(kids[i + 2]) && kids[i + 2].text === before.text) return true;
+  if (isCapital(before) && held && (held.length === 1 || held.some((k) => isSign(k, ',')))) return true;
+  // the torsion of a group
+  if (after.upright && /^tors?$/i.test(after.text)) return true;
+  const isOfStructures = (held) => !!held?.length && held.every((k) => isSign(k, '+×⊕⊗∩∪⨯') || isCapital(bodyOf(k)) || isStructure(bodyOf(k)));
+  return isCapital(after) && isOfStructures(heldAt(kids, i - 1, -1));
+}
 
 /** Words for a sign between `last` and `next`. */
 function readBetween(k, last, next, known) {
@@ -202,7 +243,11 @@ function clarify(tree) {
   brackets = kept((kids) => bracketsIn(kids, signOf, signOf));
   ends = kept(endsOfPairs);
   const known = factsOf(tree);
-  const visit = (x, isAbove) => {
+  let hasQuotient = false;
+  const visit = (x) => {
+    if (x.kids) joinCases(x);
+    // {−1/g} ν typed as a group of its own: what follows it follows its fraction
+    if (x.kids?.some((k, i) => i < x.kids.length - 1 && isGroupWithFraction(k))) x.kids = x.kids.flatMap((k) => (isGroupWithFraction(k) ? k.kids : [k]));
     if (x.type === 'mtable' && !x.lines && areLines(x.rows)) x.lines = true;
     // \pi_{_F}: an index set lower is the index
     if (/^msub(sup)?$/.test(x.type)) {
@@ -213,6 +258,11 @@ function clarify(tree) {
     }
     const high = highOf(x);
     if (x.turned) x.said = turnedWord(x);
+    // \overset{\hat{}}{G}: the accent over nothing is that of G
+    if (x.type === 'mover' && !x.accent) {
+      const above = x.script?.type === 'mrow' && x.script.kids.length === 1 ? x.script.kids[0] : x.script;
+      if (above?.type === 'mover' && above.accent && isNothing(above.base) && !isNothing(x.base) && !x.base.accent) Object.assign(x, { script: above.script, accent: true });
+    }
     // \rlap{$\sqcap$}\sqcup: an open square, the one over the other
     if (x.kids?.length === 2 && isSign(x.kids[0], '⊓') && isSign(x.kids[1], '⊔')) x.kids.splice(0, 2, { type: 'mo', text: '□' });
     if (SCRIPTED.test(x.type) && !isNothing(x.base)) nameRelation(x);
@@ -222,16 +272,20 @@ function clarify(tree) {
     // K_{N_τ + b}: the end behind the b would be heard as that of the N
     const low = x.type === 'msub' ? x.script : x.type === 'msubsup' ? x.low : null;
     (low?.kids || []).filter((k) => k.type !== 'mspace').forEach((k, i, row) => { if (k.type === 'msub' && !k.said && isSign(row[i + 1], '+−±') && row[i + 2]) k.isInIndex = true; });
-    const inDerivative = isAbove || isOverPartial(x);
-    readPartial(x, inDerivative);
     (x.kids || []).forEach((k, i) => {
       readBefore(k);
+      if (isSign(k, '/') && !k.said && isQuotient(x.kids, i)) { k.said = 'slash'; hasQuotient = true; }
       readBetween(k, x.kids[i - 1], x.kids[i + 1], known);
       // {⊥} ⊕ ℕ puts one order behind the other, {0} ⊕ ℝ² is a sum
       if (isSign(k, '⊕') && ((isSign(x.kids[i - 1], '}') && isSign(x.kids[i - 2], '⊥⊤') && isSign(x.kids[i - 3], '{')) || (isSign(x.kids[i + 1], '{') && isSign(x.kids[i + 2], '⊥⊤') && isSign(x.kids[i + 3], '}')))) k.said = 'circled plus';
       readBracket(x.kids, i, known);
       readNorm(x.kids, k);
       readName(k, x.kids[i + 1]);
+      // MathCAT calls both a "triple vertical bar", and what they do "delimiter" and "binary relation"
+      if (isSign(k, '⫴') && !k.said) k.said = 'interleaved with';
+      if (isSign(k, '⦀') && !k.said) k.said = 'triple vertical bar';
+      // X \stackrel{\longrightarrow}{f} Y draws the arrow over its label
+      if (k.type === 'mover' && !k.accent && isSign(k.script, '⟶⟵⟷⟹⟸') && /^\p{Ll}$/u.test(k.base.text?.normalize('NFKC') || '') && [x.kids[i - 1], x.kids[i + 1]].every((y) => /^m(i|sub|sup|subsup)$/.test(y?.type) && /^\p{Lu}$/u.test((y.base || y).text?.normalize('NFKC') || ''))) k.isLabelBelow = true;
       // μ ⌞ A, a measure restricted to a set: with nothing that closes it, and no brace of corners
       if (isSign(k, '⌞') && !k.said && i && x.kids[i + 1] && !x.kids.slice(i).some((y) => isSign(y, '⌟'))) k.said = 'restricted to';
     });
@@ -240,11 +294,11 @@ function clarify(tree) {
     const isMaximum = (y) => /^msub(sup)?$/.test(y?.type) && y.base.type === 'mi' && /^(max|min|sup|inf)$/.test(y.base.text);
     for (const y of x.type === 'mfrac' ? [x.top, x.bottom] : SCRIPTED.test(x.type) ? [lowOf(x), high] : []) if (isMaximum(lastOf(y))) lastOf(y).base.isQuantity = true;
     (x.kids || []).forEach((k, i) => { if (isMaximum(k) && isSign(x.kids.slice(i + 1).find((y) => y.type !== 'mspace'), '≡≔')) k.base.isQuantity = true; });
-    let isPartial = false;
-    if (x.type === 'mfrac') each(x.bottom, (y) => { if (y.text === '∂') isPartial = true; });
-    for (const y of partsOf(x)) visit(y, x.type === 'mfrac' ? isPartial : inDerivative);
+    for (const y of partsOf(x)) visit(y);
   };
-  visit(tree, false);
+  visit(tree);
+  // (ℤ/qℤ)^×/H: one of them tells what the others are
+  if (hasQuotient) each(tree, (k) => { if (isSign(k, '/') && !k.said) k.said = 'slash'; });
   closeBinomials(tree);
   return tree;
 }

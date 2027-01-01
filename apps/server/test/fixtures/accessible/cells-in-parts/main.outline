@@ -105,19 +105,19 @@ Sect
       TH: Door
     TR
       TH: Upper
-      TD lang=en-US: •
+      TD: •
         Span lang=en-US alt=green circle
-      TD lang=en-US: •
+      TD: •
         Span lang=en-US alt=red circle
-      TD lang=en-US: ◦
+      TD: ◦
         Span lang=en-US alt=open circle
     TR
       TH: Lower
-      TD lang=en-US: •
+      TD: •
         Span lang=en-US alt=red circle
-      TD lang=en-US: •
+      TD: •
         Span lang=en-US alt=green circle
-      TD lang=en-US: •
+      TD: •
         Span lang=en-US alt=green circle
 Sect
   Caption: Table 6: Stars for how good it is.

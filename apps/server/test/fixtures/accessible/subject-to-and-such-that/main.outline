@@ -1,0 +1,15 @@
+H1: Subject To and Such That
+P: A. Writer
+P: November 14, 2023
+H2: 1 Problems
+P: The best stone is minx s.t. Ax=b f(x) or minx f(x) s.t. Ax ≤ b. In lines it is min x f(x) s.t. Ax ≤ b, x ≥ 0. 
+  Formula alt=the min over x subject to capital A x equals b of f open paren x close paren
+  Formula alt=the min over x of f open paren x close paren subject to capital A x is less than or equal to b
+  Formula alt=the min over x of, f open paren x close paren; subject to, capital A x is less than or equal to b; x is greater than or equal to 0.
+  Formula alt=the min over x of g open paren x close paren
+  Formula alt=subject to x is greater than or equal to 1
+H2: 2 Sets
+P: The stones {x s.t. x > 0} are heavy, and ∃y s.t. y > x. The slope is ∇f w.r.t. x.
+  Formula alt=open brace x such that x is greater than 0 close brace
+  Formula alt=there exists y such that y is greater than x
+  Formula alt=nabla f with respect to x

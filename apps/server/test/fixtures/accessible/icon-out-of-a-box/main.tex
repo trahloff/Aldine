@@ -1,0 +1,23 @@
+\documentclass{article}
+% made up: an icon is saved in a box and shown within a link behind the name of an author; authblk expands \usebox before it is shown
+\pdfinfoomitdate=1 \pdftrailerid{}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{graphicx}
+\usepackage{authblk}
+\usepackage[hidelinks]{hyperref}
+\newbox{\idbox}\sbox{\idbox}{\large\includegraphics[height=1.7ex]{orcid}}
+\newcommand{\idicon}[1]{\href{https://orcid.org/#1}{\usebox{\idbox}}}
+\newbox{\letterbox}\sbox{\letterbox}{\large\includegraphics[height=1.7ex]{email}}
+\newcommand{\lettericon}[1]{\href{mailto:#1}{\usebox{\letterbox}}}
+\author[1]{Ana Piedra}
+\author[2]{Luis Muro \idicon{0000-0000-0000-0001}\lettericon{luis@piedras.example}, PhD}
+\author[2]{Eva Arena \idicon{0000-0000-0000-0002}, PhD}
+\affil[1]{Escuela de Piedras}
+\affil[2]{Escuela de Muros}
+\title{Piedras y muros}\date{}
+\begin{document}
+\maketitle
+\section{Piedras}
+El muro está sobre la arena y la piedra está en el muro.
+\end{document}

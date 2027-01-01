@@ -9,7 +9,7 @@ P: The metric is ds2 = −A(r) dt2 + B(r) dr2 + r2 dθ2, and the error is O(r−
   Formula alt=iota superscript 3 open paren x close paren
 H1: 2 Samples
 P: Here sj g ∼ Pg(·|sg, ag) and 1 m ∑︁ j∈[m] V(sj ∆), ∑︁ j∈[m] bjsj ∆, ∑︁ j∈[m] cjsj g, sj ∆. The samples are dra
-  Formula alt=s sub g superscript j is distributed as capital P sub g open paren dot vertical bar s sub g comma a sub g close paren
+  Formula alt=s sub g superscript j is distributed as capital P sub g open paren dot given s sub g comma a sub g close paren
   Formula alt=the fraction 1 over m end fraction the sum over j in open bracket m close bracket of capital V open paren s sub capital delta superscript j close paren
   Formula alt=the sum over j in open bracket m close bracket of b sub j end sub s sub capital delta superscript j
   Formula alt=the sum over j in open bracket m close bracket of c sub j end sub s sub g superscript j

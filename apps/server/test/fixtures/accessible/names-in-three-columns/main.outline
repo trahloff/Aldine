@@ -1,0 +1,64 @@
+Sect
+  Caption: Table 1: Weight of fruit by who picks and who sorts.
+  Table
+    TR
+      TH [2x1]: Team
+      TH: Given
+      TH [2x1]: Weight
+    TR
+      TH: Picker(s)
+      TH: Sorter
+      TH: Baskets
+      TH: dry
+      TH: wet
+    TR
+      TH: Anna
+      TH: Anna
+      TD: /
+      TD: 11.3
+      TD: 13.1
+    TR
+      TH: Bert
+      TH: Bert
+      TD: /
+      TD: 6.8
+      TD: 8.2
+    TR
+      TH: Anna
+      TH [1x2]: Press
+      TD: /
+      TD: 8.3
+      TD: 11.5
+    TR
+      TH: Bert
+      TD: /
+      TD: 7.5
+      TD: 9.0
+    TR
+      TH [1x5]: Both
+      TH [1x5]: Press
+      TD: /
+      TD: 6.8
+      TD: 8.3
+    TR
+      TH: Bert full
+      TD: 6.4
+      TD: 7.8
+    TR
+      TH: Bert half
+      TD: 5.9
+      TD: 7.5
+    TR
+      TH: Anna sorted
+      TD: 6.0
+      TD: 7.7
+    TR
+      TH: All
+      TD: 5.6
+      TD: 7.8
+    TR
+      TH: / (none)
+      TH: Press
+      TH: All
+      TD: 6.0
+      TD: 8.1

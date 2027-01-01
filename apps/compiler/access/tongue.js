@@ -8,6 +8,7 @@
  * English in it, told as a name: "a Zeichen left wave arrow b".
  */
 const { piecesOf, wordsOf } = require('./elements.js');
+const { iconInTongue } = require('./iconwords.js');
 const { leadsToSum, speech } = require('./speech.js');
 const { forTheEar } = require('./listener.js');
 const { namesOfSigns } = require('./signnames.js');
@@ -177,6 +178,8 @@ class Teller {
     let to = i;
     while (to < i + 5 && tokens[to] && !isPause(tokens[to]) && !/^(?:over|from|to|of|as)$/.test(tokens[to].text)) to++;
     if (to === i || !/^(?:over|from|to|as)$/.test(tokens[to]?.text || '')) return null;
+    // "the part the sum over j": the part is another thing
+    if (tokens.slice(i, to).some((t) => t.text === 'the')) return null;
     const phrase = this.phraseAt(i);
     if (phrase && i + phrase.parts.length === to) return { said: phrase.other, to };
     // "the sum prime over a", "the max over x"
@@ -287,7 +290,7 @@ class Teller {
           continue;
         }
         // "with f above and g below", "for i from 1 to n and j": it joins words and no statements
-        if (phrase.english === 'and' && (this.isWith || this.isCounted || (/^\d+$/.test(tokens[i + 1]?.text) && /^(?:other|numbers?|lines?|arrows?|two-way|plots?)$/.test(tokens[i + 2]?.text)))) { this.push(language.limits.and); i++; continue; }
+        if (phrase.english === 'and' && (this.isWith || this.isCounted || /^numbers$/.test(tokens[i + 1]?.text) || (tokens[i + 1]?.text === 'the' && (tokens[i + 2]?.text === 'number' || (tokens[i + 2]?.text === 'other' && tokens[i + 3]?.text === 'number'))) || (tokens[i + 1]?.text === 'other' && tokens[i + 2]?.text === 'numbers') || (/^\d+$/.test(tokens[i + 1]?.text) && /^(?:other|numbers?|lines?|arrows?|two-way|plots?)$/.test(tokens[i + 2]?.text)))) { this.push(language.limits.and); i++; continue; }
         if (phrase.english === 'and' && this.isBetween) { this.isBetween = false; this.push(language.limits.and); i++; continue; }
         if (/^(?:a point )?between$/.test(phrase.english)) this.isBetween = true;
         if (phrase.english === 'for' || phrase.english === 'evaluated at') this.isCounted = true;
@@ -411,7 +414,7 @@ const BEHIND_THE = /^ (?:fraction|(?:square|cube) root of|part|(?:sum|product|in
 const isOurs = (word, before, after) => (word === 'the' && BEHIND_THE.test(after)) || SCAFFOLD.has(word) && (BEFORE.test(before) || (/^(?:name|number)s?$/.test(word) && /, $/.test(before)) || /(?: [xyz]| colour| different) $/.test(before)) || (word === 'to' && /numbers \S+ $/.test(before));
 const LOOKING = '(?:dashed |dotted |two-way )*';
 const NTH = 'the (?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\\d+th) ';
-const COUNTED = '(?:\\d+ )?(?:other )?(?:two-way )?(?:lines?|arrows?|plots?|bars|points|mesh|coloured area)';
+const COUNTED = '(?:\\d+ )?(?:other )?(?:two-way )?(?:lines?|arrows?|plots?|bars(?: in \\d+ series)?|points|mesh|coloured area)';
 /** The statements of drawings.js, links.js and plots.js; what is ours in each stands in the groups. */
 const STATEMENTS = [
   `^(${LOOKING}(?:arrow|line) from (?:${NTH})?)`,
@@ -420,8 +423,8 @@ const STATEMENTS = [
   '^((?:vertical|horizontal) line).*( at )[^,;]*$',
   '^(line|plot|bars|points|arrow|two-way arrow)\\b.*?(, values? )(?:(?! at ).)*( at )',
   '^(line|plot|arrow|two-way arrow)\\b.*?( through \\d+ points)$', '^\\d+ (bars|points)\\b', '^(arrow|two-way arrow)\\b.*?( from )x .*( to )x ',
-  `^(${COUNTED}(?: and ${COUNTED})*(?: between the labels(?:, not told one by one)?)?)$`, '^(in all )', '^(panel) \\d+: ', '^\\d+ (panels, not told apart)$', '^(many different labels)', '^many different labels(, among them: )',
-  '^(not told: .+)$', '^((?:(?:the|other) )?(?:labels|values|values and error bars|error bars|pictures|coloured areas|what is plotted|how they belong together) (?:is|are) not told)$',
+  `^(${COUNTED}(?: and ${COUNTED})*(?: between the labels(?:, not told one by one)?)?)$`, '^(in all )', '^(panel) \\d+: ', '^(legend for all panels)', '^\\d+ (panels, not told apart)$', '^(many different labels)', '^many different labels(, among them: )',
+  '^(not told: .+)$', '^((?:(?:the|other) )?(?:labels|values|values and error bars|error bars|pictures|coloured areas|bars|marked points|a marked point|a circle|what is plotted|how they belong together) (?:is|are) not told)$',
   '^((?:labels )?(?:on the left|on the right|in the middle|above all|below all|above|below|row \\d+|column \\d+|in \\d+ (?:rows|columns))(?::|$))',
   '^(numbers in \\d+ rows:)', '^numbers .*( from (?:left to right|top to bottom|bottom to top))(?: \\(\\d+ times\\))?$',
   '(\\(\\d+ times\\))', '^\\d+ (loops? from a label to itself)$', '^(\\d+ labels:)', '^under .*(, \\d+ nodes?:)', '^((?:the lines(?: and arrows)?|other lines(?: and arrows)?|other parts|other signs|(?:\\d+ )?(?:other )?arrows?(?: and other lines)?) (?:is|are) not told)$',
@@ -631,19 +634,29 @@ function forListener(xml, tag, document) {
   if (language?.tellsBoldDigits) told = told.replace(/<mn mathvariant="bold">(\d)<\/mn>/g, (_, digit) => `<mn intent="${literal(language.letter(digit, ['bold']))}">${digit}</mn>`);
   // "h barra" is ħ
   if (language?.namesSlash) told = told.replace(/(<mi(?: [^>]*)?>h<\/mi>)<mo>\/<\/mo>/g, `$1<mo intent="${literal(phrasesOf(language).get('slash')[0].other)}">/</mo>`);
+  // an extension K/k is divided by nothing, nor is k̄/k
+  if (language?.dividesAtSlash) told = told.replace(/((?:<mi(?: [^>]*)?>[A-Z]<\/mi>(?:<mo>′<\/mo><\/msup>)?|<\/mover>))<mo>\/<\/mo>(?=<mi(?: [^>]*)?>[A-Za-z]<\/mi>)/g, `$1<mo intent="${literal(phrasesOf(language).get('over')[0].other)}">/</mo>`);
   return languageOf(document)?.swapsChoice ? chosenInTongue(told, tag) : told;
 }
 
-/** Icons that stand for a word in front of an address: each is one character of its font, "envelope open". */
-const ICON = /^(envelope|globe|phone)(?: [a-z]+)*$/;
-const ICON_WORDS = { envelope: 'e-mail', globe: 'website', phone: 'phone' };
-/** Tells such icons in the language of their passage: before the pages are marked, which hold the words. */
+/**
+ * Tells icons in the language of their passage, before the pages are marked,
+ * which hold the words: each is one character of its font. A drawing has been
+ * described in English by then, with the icon among its labels.
+ */
 function tellIcons(doc, document) {
   const visit = (x, tag) => {
-    const own = x.language || tag;
+    // a drawing is told in English up to here
+    const own = x.language && !(x.alt && /^en/i.test(x.language)) ? x.language : tag;
+    if (!languageOf(own)) { for (const k of x.kids || []) if (!k.pieces) visit(k, own); return; }
     for (const k of x.kids || []) {
-      if (!k.pieces) visit(k, own);
-      else if (languageOf(own)) for (const p of k.pieces) if (ICON.test(p.text || '')) p.text = p.as = inTongue(ICON_WORDS[ICON.exec(p.text)[1]], own);
+      if (!k.pieces) { visit(k, own); continue; }
+      for (const p of k.pieces) {
+        const words = p.text?.length > 2 && iconInTongue(p.text, own);
+        if (!words) continue;
+        for (const key of ['alt', 'marked']) if (x[key]?.includes(p.text)) x[key] = x[key].replace(new RegExp(`(?<!\\p{L})${p.text}(?!\\p{L})`, 'gu'), words);
+        p.text = p.as = words;
+      }
     }
   };
   for (const x of doc) visit(x, document);
@@ -695,7 +708,7 @@ function keyIn(text) {
 /** What is said of signs, drawings and pictures. The words of the author stay as they are. */
 function otherInTongue(x, tag, onMissing) {
   // the others are of the author, or the name of a file
-  const isOfOurs = x.role === 'Figure' ? x.isUndescribed || x.isBox || /: see the description of /.test(x.alt) || keyIn(x.alt) : x.language || x.key || x.isNumberInLook || x.indents || x.alt === 'drawing with';
+  const isOfOurs = x.role === 'Figure' ? x.isUndescribed || x.isBox || /: see the description of /.test(x.alt) || keyIn(x.alt) : x.language || x.key || x.isOfMark || x.isNumberInLook || x.indents || x.alt === 'drawing with';
   if (!isOfOurs) return false;
   const language = languageOf(tag);
   // the word behind it is that of the program
@@ -718,7 +731,7 @@ function otherInTongue(x, tag, onMissing) {
   return true;
 }
 
-const PAGE = { contents: 'Contents', skip: 'Skip to the text', notes: 'Notes', note: 'Note', mark: 'Mark', back: 'Back to the text', cited: (i, n) => `Back to citation ${i} of ${n}`, formula: 'Formula', code: 'Code', table: 'Table', description: 'Description of the picture', untitled: 'Untitled', field: 'Field', linkTo: 'Link to', link: 'Link', here: 'target in this document' };
+const PAGE = { contents: 'Contents', skip: 'Skip to the text', notes: 'Notes', note: 'Note', noteOf: (label) => `note ${label}`, mark: 'Mark', back: 'Back to the text', cited: (i, n) => `Back to citation ${i} of ${n}`, formula: 'Formula', code: 'Code', table: 'Table', scrolls: (name) => `${name}, scrolls`, description: 'Description of the picture', untitled: 'Untitled', field: 'Field', linkTo: 'Link to', link: 'Link', here: 'target in this document' };
 /** What the web page and the links say by themselves in a document in the language `tag`: English where there is no table. */
 const pageWords = (tag) => languageOf(tag)?.page || PAGE;
 

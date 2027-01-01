@@ -365,7 +365,8 @@ void aldcall(int cs)
   if (!known[cs]) {
     known[cs] = 1;
     for (k = 0; aldcalls[k].cs; k++) if (aldsame(hash[cs].v.RH, aldcalls[k].cs)) known[cs] = k + 2;
-    if (aldsame(hash[cs].v.RH, "usebox")) known[cs] = 255;
+    /* the second name is what \protected@edef leaves of it, as for the authors of authblk */
+    if (aldsame(hash[cs].v.RH, "usebox") || aldsame(hash[cs].v.RH, "usebox ")) known[cs] = 255;
     if (aldsame(hash[cs].v.RH, "pgfpicture")) known[cs] = 254;
   }
   if (known[cs] == 255) { aldasks = 1; aldasksat = aldnow; return; }

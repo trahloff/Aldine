@@ -1,0 +1,19 @@
+H1: Rows of a float in a paragraph
+P: ANNA MILLER, School of Mills, Oarland
+Note: Author’s Contact Information: Anna Miller, School of Mills, Oarland.
+  P: Author’s Contact Information: Anna Miller, School of Mills, Oarland.
+H2: 1 One
+P: The upper mill stands at the river, says the miller, and it grinds rye in the morning and oats at noon, for th
+Sect
+  Caption: Table 1. Sacks.
+  Table
+    TR
+      TH: Mill
+      TH: Sacks
+    TR
+      TH: Upper
+      TD: 3
+    TR
+      TH: Lower
+      TD: 4
+P: The new mill is best.

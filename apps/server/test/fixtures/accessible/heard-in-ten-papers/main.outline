@@ -1,0 +1,72 @@
+H1: 1 Diagrams
+P: The functor Bake goes to Ovenhot and we carry the bread, and bake and carry it again. Dough Oven(x,y) Dough′ S
+  Formula alt=Bake
+  Formula alt=Oven sub hot
+  Formula alt=a diagram of 2 rows; row 1: Dough, Oven sub open paren x comma y close paren end sub; row 2: Dough prime, Shop; arrow from Dough to Oven sub open paren x comma y close paren end sub, labelled Bake; arrow from Dough to Dough prime, labelled carry sub capital B; arrow from Oven sub open paren x comma y close paren end sub to Shop, labelled sell; arrow from Dough prime to Shop, labelled a b; end diagram
+  Formula alt=capital Z
+  Formula alt=capital Z sub sm
+  Formula alt=a diagram of 2 rows; row 1: capital H superscript 1 open paren capital Z sub sm comma capital omega sub capital Z sub sm end sub end sub superscript 2 close paren, capital H superscript 2 open paren capital Z close paren; row 2: capital B, capital C; arrow from row 1 column 1 to capital H superscript 2 open paren capital Z close paren, labelled sell open paren b close paren; arrow from row 1 column 1 to capital B; end diagram
+  Formula alt=Dough
+  Formula alt=Shop
+  Formula alt=a
+  Formula alt=b
+  Formula alt=f composed with dash
+  Formula alt=dash composed with f
+  Formula alt=Tr open paren bold capital Q bold capital R bold capital S bold capital R close paren
+  Formula alt=bold capital Q sub i j end sub equals q open paren b sub i comma b sub j close paren
+  Formula alt=bold capital S sub i j end sub
+  Formula alt=bold capital R equals bold capital I minus the fraction 1 over n end fraction
+  Formula alt=capital T sub bot
+  Formula alt=bot open paren f comma g close paren
+  Formula alt=Im sub wall
+  Formula alt=nu equals o star sign open paren dash close paren
+H1: 2 Indices and powers
+P: The overlap with the brick µ is ψµ = 1 N ∑︁ i bµ iwi, and ψν is another. At rest ψµ∗ = tanh((ψµ∗)k−1) and ψν∗ 
+  Formula alt=mu
+  Formula alt=psi superscript mu equals the fraction 1 over capital N end fraction the sum over i of b sub i superscript mu end superscript w sub i
+  Formula alt=psi superscript nu
+  Formula alt=psi superscript mu star end superscript equals tanh open paren open paren psi superscript mu star end superscript close paren to the power k minus 1 end power close paren
+  Formula alt=psi superscript nu star end superscript equals 0
+  Formula alt=open brace psi superscript mu sub 1 end superscript comma dot dot dot comma psi superscript mu sub a end superscript close brace
+  Formula alt=capital E equals minus beta psi superscript k end superscript plus the fraction 1 over 2 end fraction
+  Formula alt=minus k beta psi superscript k minus 1 end superscript
+  Formula alt=the sum over mu of open paren psi superscript mu close paren superscript k
+  Formula alt=x maps to x to the power gamma squared end power
+  Formula alt=h sub i superscript gamma
+  Formula alt=x sub j superscript gamma
+  Formula alt=x sub i superscript gamma
+H1: 3 Names
+P: The step is min(1, Th ∥x∥2+e), where Th is a small clipping threshold. The nuclei are 12Be and 12Be, and here 
+  Formula alt=min open paren 1 comma the fraction Th over double vertical bar x double vertical bar sub 2 plus e end fraction close paren
+  Formula alt=Th
+  Formula alt=superscript 12
+  Formula alt=superscript 12
+  Formula alt=superscript 12 Be
+H1: 4 Places
+P: The map −−−→ −·∇b is another than −−−→ ∇b·−, and − · x. The mean is ⟨.⟩W, and ⟨·⟩V. The functor g! has g∨!.
+  Formula alt=arrow with dash dot nabla sub b above
+  Formula alt=arrow with nabla sub b dot dash above
+  Formula alt=dash dot x
+  Formula alt=open angle bracket dot close angle bracket sub capital W
+  Formula alt=open angle bracket dot close angle bracket sub capital V
+  Formula alt=g upper shriek
+  Formula alt=g superscript vee upper shriek end superscript
+H1: 5 Ends
+P: The number is √ 3H(H c)H 5H(H 7c)H and 2H 3 and (a+b)H 5H. We have ⌊log2 97⌋ = 6 and log2 N.
+  Formula alt=the fraction the square root of 3 capital H end root open paren the fraction capital H over c end fraction close paren superscript capital H over 5 capital H open paren the fraction capital H over 7 c end fraction close paren superscript capital H end fraction
+  Formula alt=the fraction 2 to the capital H over 3 end fraction
+  Formula alt=the fraction open paren a plus b close paren superscript capital H over 5 capital H end fraction
+  Formula alt=open floor log sub 2 of 97 close floor equals 6
+  Formula alt=log sub 2 capital N
+H1: 6 Dashes
+P: The LW − Lb,R distribution is narrow, and LW − Lb,R is small. The sources of WALLS − BRICKS and of WALLS − STO
+  Formula alt=capital L sub capital W dash capital L sub b comma capital R end sub
+  Formula alt=capital L sub capital W minus capital L sub b comma capital R end sub
+  Formula alt=dash
+  Formula alt=dash
+  Formula alt=3.4 times 10 to the minus 9 to 5.1 times 10 to the minus 7
+  Formula alt=capital L superscript 2
+  Formula alt=capital L superscript 2
+  Formula alt=capital L
+  Formula alt=capital L superscript 2
+  Formula alt=capital L superscript 2

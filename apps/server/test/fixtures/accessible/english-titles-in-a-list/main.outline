@@ -1,0 +1,41 @@
+H1: Piedras
+P: Una jardinera
+H2: 1. Piedras
+P: El muro tiene piedras [1] y el jardín tiene agua [2].
+H2: Referencias
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. de la Rosa, B. van der Walt y C. de Souza, Counting the stones of old walls with neural networks, Boletín d
+        Span lang=en-US: Counting the stones of old walls with neural networks
+  LI
+    Lbl: [2]
+    LBody
+      P: Oar, A. (2018). Wall dynamics: A structural analysis of old gardens. Garden Letters, 4, 1–9. Descargado 2023-0
+        Span lang=en-US: Wall dynamics: A structural analysis of old gardens
+  LI
+    Lbl: [3]
+    LBody
+      P lang=en-US: Ann OAR y Ben REED : Understanding the growth of moss. Garden Letters, 1995.
+  LI
+    Lbl: [4]
+    LBody
+      P: A. Oar, Piedras secas, Journal of Garden Engineering and Applied Stone Mechanics 7 (2011) 1–4.
+  LI
+    Lbl: [5]
+    LBody
+      P: The Garden Society of London (2014). Stones for the garden and their properties. Último acceso: 2024.
+        Span lang=en-US: Stones for the garden and their properties
+  LI
+    Lbl: [6]
+    LBody
+      P: B. Reed, Análisis de las piedras del muro, Proceedings of the Society for Stones and Walls 3 (2002).
+  LI
+    Lbl: [7]
+    LBody
+      P: B. Reed, Moss, Stone Press, 2002.
+  LI
+    Lbl: [8]
+    LBody
+      P: C. Mill, Deep learning aplicado al muro, Stone Press, 2021.

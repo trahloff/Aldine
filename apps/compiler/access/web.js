@@ -15,14 +15,15 @@ const { mathFont } = require('./mathfont.js');
 const { pictures: drawPictures } = require('./pictures.js');
 const { byScript } = require('./passages.js');
 const { Targets } = require('./targets.js');
+const { letters } = require('./source.js');
 const { isText, isInline: standsInLine, piecesOf, textPieces, firstText, textOf, each, find } = require('./elements.js');
 const { maxOf, minOf } = require('./lists.js');
 const { PAGE, pageWords } = require('./tongue.js');
 
 const MAX_BYTES = 80 * 1024 * 1024;
 /** What is wider than this many letters' height may not fit a phone: it scrolls by itself, and the keyboard reaches it. */
-const NARROW = 13;
-const CODE_COLUMNS = 34;
+const NARROW = 12;
+const CODE_COLUMNS = 20;
 /** The contents list leaves out the deepest headings until it has no more entries than this. */
 const MAX_CONTENTS = 40;
 const MAX_BACK = 30;
@@ -82,6 +83,8 @@ class Page {
     /** Element -> ids of the links to it. */
     this.cited = new Map();
     /** Notes to be put behind the block they were made in. */
+    /** Affiliations whose marks are not all written yet. */
+    this.later = [];
     this.waiting = [];
     this.raised = new Map();
     /** Block -> its language, and character -> the language of the words it is in: '=' for that of its block. */
@@ -91,7 +94,10 @@ class Page {
     each(doc, (x) => { if (x.role === 'Reference') for (const note of x.notes || [x.note]) { this.marked.add(note); if (note.role !== 'Note') this.idOf(note, 'note'); } });
     this.resolveLinks();
     /** Levels the headings go down by, for the title to be the only one of the first: the parts of a book are as high as it. */
-    this.deeper = !title.element || find(doc, (x) => x.role === 'H1' && x !== title.element && textOf(x)) ? 1 : 0;
+    /** What names the page: the title, or in a paper without one the only heading of the first level, where nothing else stands above it. */
+    const tops = doc.filter((x) => x.role === 'H1' && textOf(x));
+    this.top = title.element || (tops.length === 1 && doc.find((x) => /^H\d$/.test(x.role) && textOf(x)) === tops[0] ? tops[0] : null);
+    this.deeper = !this.top || find(doc, (x) => x.role === 'H1' && x !== this.top && textOf(x)) ? 1 : 0;
   }
 
   /** `around`: the language of the elements around `list`; `block`: that of the nearest block with an attribute of its own. */
@@ -259,15 +265,33 @@ class Page {
         case 'Code': html += this.blank(x, state) + `<code>${this.inline(x.kids, { ...state, begun: false, code: true })}</code>`; break;
         case 'Span':
           // the page shows it bold
-          if (x.isStruck) html += `${this.blank(x, state)}<del>${this.inline(x.kids, { ...state, begun: false })}</del>`;
+          if (x.isStruck && !x.alt) html += `${this.blank(x, state)}<del>${this.inline(x.kids, { ...state, begun: false })}</del>`;
           // the sign a note begins with
           else if (x.isShown) html += `${this.blank(x, state)}<span role="img" aria-label="${text(x.alt)}"${this.wordsAttribute(x)}>${this.inline(x.kids, { ...state, begun: false })}</span>`;
-          else if (x.alt && !x.isNumberInLook) { html += `${state.begun ? ' ' : ''}<span class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</span>`; state.begun = true; state.space = false; } else html += this.inline(x.kids, state);
+          else if (x.alt && !x.isNumberInLook) { html += `${state.begun || x.isOfMark ? ' ' : ''}<span class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</span>`; state.begun = true; state.space = false; } else html += x.alt ? this.looked(x, state) : this.inline(x.kids, state);
           break;
         default: html += this.inline(x.kids, state);
       }
     });
     return html;
+  }
+
+  /** "bold 0.21" where the author says what bold means: the word is for the ear where the page shows it, and for the eye too where it is a colour. */
+  looked(x, state) {
+    const blank = this.blank(x, state);
+    const inner = this.inline(x.kids, { ...state, begun: false, space: false });
+    const shown = x.isStruck ? `<del>${inner}</del>` : x.isUnderlined ? `<u>${inner}</u>` : inner;
+    const [alt, own] = [x.alt, x.kids.length === 1 && x.kids[0].role === 'Formula' ? x.kids[0].alt : textOf(x)].map((s) => clean(s).replace(/\s+/g, ' ').trim());
+    const isShown = x.isSeen || x.isStruck;
+    // out of the line, a blank at the edge is lost
+    const say = (words) => `<span class="${isShown ? 'words' : 'desc'}"${this.wordsAttribute(x)}>${text(isShown ? words.replace(/^ | $/g, '\u00a0') : words)}</span>`;
+    if (!own || !inner) return blank + shown;
+    if (alt === own) return blank + shown;
+    if (alt.endsWith(own)) return `${blank}${say(alt.slice(0, -own.length))}${shown}`;
+    if (alt.startsWith(own)) return `${blank}${shown}${say(alt.slice(own.length))}`;
+    const at = alt.indexOf(own);
+    if (at > 0) return `${blank}${say(alt.slice(0, at))}${shown}${say(alt.slice(at + own.length))}`;
+    return `${blank}<span class="words"${this.wordsAttribute(x)}>${text(alt)}</span><span aria-hidden="true">${shown}</span>`;
   }
 
   /** The words for something that holds formulas only, which give it no name; '' for anything else. */
@@ -329,17 +353,19 @@ class Page {
   formula(x) {
     const seen = ((x.tree && x.drawings) || []).filter((y) => this.pictures.has(y));
     const images = seen.map((y) => this.figure({ ...y, alt: '' }, !x.display, this.pictures.get(y))).join('');
-    return this.formulaAlone(x) + (images && x.display ? `<span class="eq">${images}</span>` : images);
+    return this.formulaAlone(x) + (images && x.display ? `<span class="eq"${seen.length > 1 ? ` role="group" tabindex="0"${this.english} aria-label="${this.says.formula}"` : ''}>${images}</span>` : images);
   }
   formulaAlone(x) {
     const spoken = text(x.alt);
     if (!x.tree && this.pictures.has(x)) return `<span class="eq"${this.idAttribute(x)}>${this.figure(x, false)}</span>`;
     if (!x.tree) return `<span role="math"${this.idAttribute(x)}${this.wordsAttribute(x)} aria-label="${spoken}">${this.inline(x.kids, { begun: false })}</span>`;
     const show = (tree) => clean(pageMath(tree, x.display, `${this.wordsAttribute(x)} alttext="${spoken}"`));
-    if (!x.display) return this.breadth(piecesOf(x)) > NARROW ? `<span class="wide" role="group" tabindex="0"${this.english} aria-label="${this.says.formula}">${show(x.tree)}</span>` : show(x.tree);
+    // how wide a drawing in it is its letters do not say, nor the words that stand for a sign
+    const isWide = (pieces, beside = 0) => !!x.drawings?.length || this.breadth(pieces) + 0.45 * wordsFor(x.tree) + beside > NARROW;
+    if (!x.display) return isWide(piecesOf(x)) ? `<span class="wide" role="group" tabindex="0"${this.english} aria-label="${this.says.formula}">${show(x.tree)}</span>` : show(x.tree);
     const [tree, number] = numberApart(x.tree);
     const math = show(tree).replace(/^(<math[^>]*>(?:<mrow>)?<mtable)(?=[ >])/, `$1 class="lines${hasSignColumn(tree) ? ' signs' : ''}"`);
-    const wide = this.breadth(number ? this.withoutNumber(piecesOf(x), number) : piecesOf(x)) > NARROW ? ` role="group" tabindex="0"${this.english} aria-label="${this.says.formula}${number ? ` ${number}` : ''}"` : '';
+    const wide = isWide(number ? this.withoutNumber(piecesOf(x), number) : piecesOf(x), number ? 2 : 0) ? ` role="group" tabindex="0"${this.english} aria-label="${this.says.formula}${number ? ` ${number}` : ''}"` : '';
     return `<span class="eq"${this.idAttribute(x)}${wide}>${math}${number ? `<span class="no">${number}</span>` : ''}</span>`;
   }
 
@@ -407,7 +433,7 @@ class Page {
       case 'Note': this.note(x); return '';
       case 'TOC': return '';
       case 'BlockQuote': return `<blockquote>\n${this.blocks(x.kids)}\n</blockquote>`;
-      case 'Span': return x.alt && !x.isNumberInLook ? `<p class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</p>` : this.blocks(x.kids);
+      case 'Span': return x.alt && !x.isNumberInLook ? `<p class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</p>` : x.alt ? `<p>${this.looked(x, { begun: false })}</p>` : this.blocks(x.kids);
       default: return /^H\d$/.test(x.role) ? this.heading(x) : this.blocks(x.kids);
     }
   }
@@ -430,7 +456,7 @@ class Page {
   }
 
   heading(x) {
-    const level = Number(x.role[1]) + (x === this.title.element ? 0 : this.deeper);
+    const level = Number(x.role[1]) + (x === this.top ? 0 : this.deeper);
     const tag = `h${Math.min(6, level)}`;
     return `<${tag} id="${this.idOf(x, 'part')}"${level > 6 ? ` aria-level="${level}"` : ''}${this.languageAttribute(x)}>${this.line(x, { plain: true })}</${tag}>`;
   }
@@ -503,14 +529,18 @@ class Page {
     return lead + this.blocks(kids);
   }
 
-  /** From an entry of the references back to where it is cited. */
+  /** From an entry of the references, or an affiliation, back to where it is called for. Only when all is written it is known which of these places the page has: this holds the place of the links. */
   backLinks(item) {
-    const cited = this.cited.get(item);
-    const from = cited || (this.marked.has(item) && this.marksOf(item));
-    if (!from) return '';
-    const link = (id, i) => `<a href="#${id}" aria-label="${cited ? this.says.cited(i + 1, from.length) : this.says.back}">${from.length > 1 ? i + 1 : '↩'}</a>`;
+    return this.cited.has(item) || this.marked.has(item) ? `\x01${this.later.push(item) - 1}\x01` : '';
+  }
+  backFrom(item, from, cited) {
+    if (!from.length) return '';
+    const link = (id, i) => `<a href="#${id}" aria-label="${cited ? cited(i + 1, from.length) : this.backName(i, from)}">${from.length > 1 ? i + 1 : '↩'}</a>`;
     return ` <span class="back"${this.ownIn(item)}>${from.length > 1 ? '<span aria-hidden="true">↩</span> ' : ''}${from.slice(0, MAX_BACK).map(link).join(' ')}</span>`;
   }
+
+  /** Several ways back from one note have names of their own. */
+  backName(i, from) { return from.length > 1 ? `${this.says.back} (${i + 1})` : this.says.back; }
 
   aside(x) {
     const label = x.kids.find((k) => k.role === 'Lbl');
@@ -524,6 +554,9 @@ class Page {
     for (const c of captions) this.idOf(c, 'caption');
     const outer = this.caption;
     this.caption = captions.length ? this.idOf(captions[0]) : null;
+    const outerNumber = this.number;
+    /** Table 3, of Table 3: Sacks of each mill. */
+    this.number = captions.length ? /^\p{L}[\p{L}.]*\s+(?:[A-Z]+\.?)?[\dIVXLC]+(?:\.\d+)*(?![\p{L}\d])/u.exec(textOf(captions[0]).trim())?.[0].replace(/\s+/g, ' ') || '' : '';
     let html;
     if (captions.length === 1 && x.kids.includes(captions[0])) {
       const [caption] = captions;
@@ -534,6 +567,7 @@ class Page {
       html = `<figure${this.idAttribute(x)}>\n${above ? `${words}\n${inside}` : `${inside}\n${words}`}\n</figure>`;
     } else html = `<div class="float"${this.idAttribute(x)}>\n${this.blocks(x.kids)}\n</div>`;
     this.caption = outer;
+    this.number = outerNumber;
     return html;
   }
 
@@ -592,14 +626,14 @@ class Page {
     const called = this.caption ? ` aria-labelledby="${this.caption}"` : `${this.english} aria-label="${this.says.table}"`;
     const wide = this.breadth(piecesOf(x)) + (rows[0]?.length || 0) > NARROW;
     const summary = x.summary ? `<p class="desc">${text(x.summary)}</p>\n` : '';
-    return `${summary}<div class="scroll"${this.idAttribute(x)}${wide ? ` role="group" tabindex="0"${called}` : ''}><table${this.caption ? called : ''}>${head ? `<thead>\n${head}\n</thead>\n` : ''}<tbody>\n${body}\n</tbody></table></div>`;
+    return `${summary}<div class="scroll"${this.idAttribute(x)}${wide ? ` role="group" tabindex="0"${this.english} aria-label="${text(this.says.scrolls(this.number || this.says.table))}"` : ''}><table${this.caption ? called : ''}>${head ? `<thead>\n${head}\n</thead>\n` : ''}<tbody>\n${body}\n</tbody></table></div>`;
   }
 
   // ---- the page
 
   contents() {
     let list = [];
-    each(this.doc, (x) => { if (/^H\d$/.test(x.role) && x !== this.title.element && textOf(x)) list.push({ x, level: Number(x.role[1]) }); });
+    each(this.doc, (x) => { if (/^H\d$/.test(x.role) && x !== this.top && textOf(x)) list.push({ x, level: Number(x.role[1]) }); });
     for (let deepest = 6; list.length > MAX_CONTENTS && deepest > 2; deepest--) if (list.some((h) => h.level < deepest)) list = list.filter((h) => h.level < deepest);
     if (list.length < 3) return '';
     let html = '';
@@ -616,8 +650,8 @@ class Page {
   write(font) {
     const { doc, title, language } = this;
     // the list stands behind the title and what goes with it
-    let start = doc.findIndex((x) => /^H\d$/.test(x.role) && x !== title.element);
-    if (start < 0 || start > 15) start = title.element ? 1 : 0;
+    let start = doc.findIndex((x) => /^H\d$/.test(x.role) && x !== this.top);
+    if (start < 0 || start > 15) start = this.top ? doc.indexOf(this.top) + 1 : 0;
     const contents = this.contents();
     const front = this.blocks(doc.slice(0, start));
     const rest = this.blocks(doc.slice(start));
@@ -625,8 +659,12 @@ class Page {
     // a note may hold the mark of another
     for (let i = 0; i < this.notes.length; i++) written.push(this.endNote(this.notes[i]));
     const notes = written.length ? `<section role="doc-endnotes" aria-labelledby="notes"><h2 id="notes"${this.english}>${this.says.notes}</h2>\n<ol class="labelled" role="list">\n${written.join('\n')}\n</ol></section>` : '';
-    const heading = title.element ? '' : `<h1>${text(title.text || this.says.untitled)}</h1>\n`;
-    const body = `${heading}${front}\n${contents}\n<div id="text">\n${rest}\n</div>\n${notes}`;
+    // the PDF is named after its first heading then, which follows by itself
+    const isFirst = !!title.text && letters(title.text) === letters(textOf(doc.find((x) => /^H\d$/.test(x.role) && textOf(x)) || { kids: [] }));
+    const heading = this.top ? '' : title.text && !isFirst ? `<h1>${text(title.text)}</h1>\n` : `<h1${this.english}>${text(this.says.untitled)}</h1>\n`;
+    const places = new Set([front, rest, notes].flatMap((html) => [...html.matchAll(/ id="([^"]*)"/g)].map(([, id]) => id)));
+    const wayBack = (item) => { const cited = this.cited.get(item); return this.backFrom(item, (cited || this.marksOf(item)).filter((id) => places.has(id)), cited && this.says.cited); };
+    const body = `${heading}${front}\n${contents}\n<div id="text">\n${rest}\n</div>\n${notes}`.replace(/\x01(\d+)\x01/g, (_, i) => wayBack(this.later[i]));
 
     let style = fs.readFileSync(path.join(__dirname, 'web.css'), 'utf8').trim();
     const signs = [...body.matchAll(/<math[^]*?<\/math>/g)].map(([m]) => m.replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"' }[e]))).join('');
@@ -663,13 +701,28 @@ ${body}
   endNote(x) {
     const label = x.kids.find((k) => k.role === 'Lbl');
     const marks = this.marksOf(x);
-    const back = marks.map((id) => `<a href="#${id}" role="doc-backlink" aria-label="${this.says.back}">↩</a>`).join(' ');
+    const back = marks.slice(0, MAX_BACK).map((id, i) => `<a href="#${id}" role="doc-backlink" aria-label="${this.backName(i, marks)}">↩</a>`).join(' ');
     return `<li id="${this.idOf(x, 'note')}">${this.inItem(x.kids.filter((k) => k !== label), label ? `<span class="lbl">${this.line(label, { plain: true })}</span> ` : '')} <span class="back"${this.english}>${back}</span></li>`;
   }
 }
 
 /** Keeps a formula in the text on one line with the bracket before it and the stop behind it. */
 const together = (html) => html.replace(/([([{“‘]{0,4})(<math (?!display)[^]*?<\/math>)([)\]},.;:!?”’%]{0,4})/g, (all, before, math, after) => (before || after ? `<span class="as-one">${all}</span>` : all));
+
+/** How many letters the page shows in a formula where words stand for a sign or a drawing. */
+function wordsFor(tree) {
+  let n = 0;
+  const seen = new Set();
+  const visit = (x) => {
+    if (!x || typeof x !== 'object' || seen.has(x)) return;
+    seen.add(x);
+    if (Array.isArray(x)) { x.forEach(visit); return; }
+    if (typeof x.type === 'string' && typeof x.text === 'string' && x.text.length > 8) n += x.text.length;
+    for (const k of ['kids', 'rows', 'base', 'script', 'low', 'high', 'top', 'bottom', 'to']) visit(x[k]);
+  };
+  visit(tree);
+  return n;
+}
 
 /** Whether the lines of a display have their signs in a column between two others, as those of an eqnarray. */
 function hasSignColumn(tree) {

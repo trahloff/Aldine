@@ -1,0 +1,76 @@
+H1: The Mills of the Valley and Their Wheels
+  Figure alt=Figure: no description by the author yet
+P: Ada Example
+H2: I. WHEELS
+P: A wheel turns slowly when the water is low, and the miller waits.* The second wheel is newer than the first.† 
+  Reference
+    Link: *
+      Span alt=mark star
+  Reference
+    Link: †
+      Span alt=mark dagger
+  Formula alt=u
+  Formula alt=n is less than u is much less than open paren p asterisk q equals m close paren
+Note: ∗ In summer the mill stands still.
+  Lbl: ∗
+    Span alt=star
+  P: In summer the mill stands still.
+Note: † It was built by the baker.
+  Lbl: †
+    Span alt=dagger
+  P: It was built by the baker.
+P: mill(rye, oats) -> flour {
+  Code: mill(rye, oats) -> flour {
+P: if (rye > 0) {
+  Code indent=2: if (rye > 0) {
+    Span alt=indent 1, if
+P: grind(rye);
+  Code indent=4: grind(rye);
+    Span alt=indent 2, grind(rye);
+P: }
+  Code indent=2: }
+    Span alt=indent 1, }
+P: }
+  Code: }
+    Span alt=indent 0, }
+P: The code says what the wheel does with the rye, and nothing of the oats, which are for the horses.
+Sect
+  Caption: TABLE I RYE OF EACH MILL. THE BEST IS IN BOLD.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH: Old
+      TD: 14
+      TD: 23
+        Span alt=bold 23
+    TR
+      TH: New
+      TD: 17
+        Span alt=bold 17
+      TD: 21
+Sect
+  Caption: TABLE II HANDS OF EACH MILL, AND THEIR SUM.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH: Old
+      TD: 4
+      TD: 3
+    TR
+      TH: New
+      TD: 7
+      TD: 1
+    TR
+      TH: Sum
+      TD: 11
+        Span alt=bold 11
+      TD: 4
+        Span alt=bold 4
+H2: APPENDIX A
+P: The hands of the mills are counted in Table 2, and in this appendix we say who they are.

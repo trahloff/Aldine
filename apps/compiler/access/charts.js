@@ -236,7 +236,7 @@ function factorOf(scale, box, lines) {
   const { own, isAcross } = scale;
   const { size } = own[0];
   const [x0, , x1, y1] = box;
-  const near = lines.filter((l) => !l.role && isLevel(l) && /^\s*[-+−×·]?\s*\d*\.?\d*(?:e[-+−]?\d+|[×·]?\s*10[-−]?\d+)\s*$/i.test(l.text || '') && (isAcross
+  const near = lines.filter((l) => !l.role && isLevel(l) && /^\s*(?:[-+−×·]\s*)?\d*\.?\d*(?:e[-+−]?\d+|[×·]?\s*10[-−]?\d+)\s*$/i.test(l.text || '') && (isAcross
     ? l.level < own[0].level + 0.2 * size && l.level > own[0].level - 3.5 * size && l.box[2] > x1 - 8 * size && l.box[0] < x1 + 6 * size
     : l.level > y1 - 0.2 * size && l.level < y1 + REACH * size && l.box[0] < x0 + 6 * size && l.box[2] > own[0].box[0] - 3 * size));
   if (!near.length) return null;

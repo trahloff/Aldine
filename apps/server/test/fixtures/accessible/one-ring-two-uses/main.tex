@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{amsmath,amssymb}
+\title{One Ring, Two Uses}
+\author{A. Writer}
+\begin{document}
+\maketitle
+\section{Beds}
+Let $\tau$ be the map that moves each tree to the next bed, and let $\rho$ move it back. Then $\rho\circ\tau$ leaves every tree where it was, and $\tau\circ\rho$ does the same.
+
+\section{Water}
+The water of a day is mixed by
+\begin{align}
+ w_n &= h(A p_n), \\
+ v_n &= w_n \circ v_{n-1},
+\end{align}
+where $\circ$ denotes the element-wise product of two vectors. Later $v_2 = w_2 \circ v_1$ again, and a mix of both wells is $w_3 \circ v_3 + (2 - w_3) \circ z$.
+\end{document}

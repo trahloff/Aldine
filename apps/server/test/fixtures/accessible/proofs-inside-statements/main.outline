@@ -1,0 +1,20 @@
+H1: Proofs inside statements
+P: Anna Miller
+P: May 2030
+H2: 1 Sacks
+P: Theorem 1 Sacks are heavy.
+P: Proof Since they are full, we weigh one of them. □
+  Formula alt=end of proof
+P: Lemma 1 Carts are slow.
+P: Proof of Lemma 1 Since they have two wheels, nobody waits for a. □
+  Formula alt=a
+  Formula alt=end of proof
+P: Lemma 2 Doors are low.
+P: Proof Since we go through one of them every day. □
+  Formula alt=end of proof
+P: Remark 1 Not all of them are.
+P: Theorem 2 Mills are loud.
+P: Proof We hear one.
+P: And another, by night, as is known. □
+  Formula alt=end of proof
+P: That is all of it.

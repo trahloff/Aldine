@@ -50,6 +50,42 @@ check(pageOf(madeOf('keys')).includes('the left mill is <span class="desc">red s
   check(html.includes('<span role="img" aria-label="star"><sup>*</sup></span> Corresponding author'), 'and so is the one its note begins with');
 }
 
+// ---- what a look says is for the ear too, and for the eye where the page does not show it
+{
+  const html = pageOf(madeOf('odd-corners-and-panels'));
+  check(html.includes('<span class="words">bold\u00a0</span><strong>0.9</strong>'), 'bold where the caption gives it a meaning is said');
+  check(html.includes('<span class="words">underlined\u00a0</span><u>1.3</u>'), 'a line below is drawn and said');
+  check(html.includes('<span class="desc">all blue: </span>'), 'a colour the page does not have is written');
+  check(/<span class="words">struck out\u00a0<\/span><del>/.test(pageOf(madeOf('words-struck-out'))), 'words struck out are said to be');
+}
+
+// ---- what may be wider than a phone is reached by the keyboard, also where its letters do not say how wide it is
+{
+  const wide = /<span class="(?:eq|wide)" role="group" tabindex="0" aria-label="Formula[^"]*"><math[^>]* alttext="[^"]*(?:drawing|diagram)/;
+  check(wide.test(pageOf(madeOf('diagrams'))) && wide.test(pageOf(madeOf('pictures-in-lines'))), 'a drawing in a formula');
+}
+
+// ---- an affiliation leads back to all its marks, also to those further down
+{
+  const html = pageOf(madeOf('notes-in-a-box'));
+  const marks = [...html.matchAll(/<a href="#(note\d+)" id="(mark\d+)"/g)];
+  check(marks.length > 9 && marks.every(([, , id]) => html.includes(`<a href="#${id}"`)), 'each mark has its way back');
+  check(html.includes('aria-label="Back to the text (2)"') && !html.includes('\x01'), 'and each way a name of its own');
+}
+
+// ---- no way leads back to a citation the page does not show
+{
+  const made = madeOf('contents-cites');
+  const page = new Page(made, new Map());
+  const [item, from] = [...page.cited][0];
+  page.cited.set(item, [...from, 'nowhere']);
+  check(!page.write(null).includes('#nowhere'), 'only places of the page are linked');
+}
+
+// ---- a mark is called by its name in the language of the paper
+check(/ role="doc-noteref"[^>]* aria-label="repère étoile"/.test(pageOf(madeOf('french-by-its-words'))), 'the mark of a French note is French');
+check(pageOf(madeOf('marks-in-one-note')).includes('Cleo Mill <span class="desc">mark 3</span>'), 'and stands apart from the name before it');
+
 // ---- every paper: whole, and nothing in it can run or load
 for (const paper of fs.readdirSync(papers).filter((d) => fs.existsSync(path.join(papers, d, 'main.record')))) {
   const html = pageOf(madeOf(paper));
@@ -74,7 +110,7 @@ for (const paper of fs.readdirSync(papers).filter((d) => fs.existsSync(path.join
   const made = madeOf('pictures-in-equations');
   const { drawings } = find(made.doc, (x) => x.role === 'Formula' && x.display && x.drawings.length === 2);
   const html = pageOf(made, new Map(drawings.map((x, i) => [x, { type: 'image/png', data: Buffer.from('xy'[i]), width: 30, height: 20 }])));
-  check(/S<\/mi>[^]*<\/math>[^]{0,60}<span class="eq"><img src="data:image\/png;base64,eA==" width="30" height="20" alt=""><img src="data:image\/png;base64,eQ=="/.test(html), 'the pictures in an equation are seen below it');
+  check(/S<\/mi>[^]*<\/math>[^]{0,60}<span class="eq" role="group" tabindex="0" aria-label="Formula"><img src="data:image\/png;base64,eA==" width="30" height="20" alt=""><img src="data:image\/png;base64,eQ=="/.test(html), 'the pictures in an equation are seen below it');
 }
 {
   const kinds = (paper) => [...pageOf(madeOf(paper)).matchAll(/<mtable class="([^"]*)"/g)].map((m) => m[1]).join();
@@ -271,6 +307,81 @@ for (const [address, safe] of [
     eq(own(alone, 'CC', 'KL'), [true, true], 'capitals that stand by themselves wherever they are, behind their words');
     const products = paper('products.tex', 'One UV, two UV. $UV = VU$, $U = V$, $g_{ab} = 1$, $T_{kq} = v_k$, $xz = 1$, $x = z$, $h_{mo} = h_{om}$, $f\\,dt = 0$, $dt = 1$, $dt$, $wq = qw$, $wq$, $wq$, $e^{ru}$');
     eq(['UV', 'ab', 'kq', 'xz', 'mo', 'om', 'dt', 'wq', 'ru'].filter((word) => products.namesGiven().has(word)), [], 'products and places stay letters');
+    // the same evidence in the words of four languages, with accents typed as they are and as commands
+    for (const [name, ...texts] of [
+      ['EN', 'The endless night (EN) is new. $EN = 3$ with $E$, $N$.',"L'\u00e9nergie noire (EN) est là. $EN = 3$ avec $E$, $N$.",'La energía nueva (EN) es. $EN = 3$ con $E$, $N$.','Die endlose Nacht (EN) ist neu. $EN = 3$ mit $E$, $N$.'],
+      ['CV', 'The coefficient of variation (CV). $CV = s/m$ with $C$, $V$.','Le coefficient de variation (CV). $CV = s/m$ avec $C$, $V$.','El coeficiente de variación (CV). $CV = s/m$ con $C$, $V$.','Der Koeffizient der Variation (KV). $KV = s/m$ mit $K$, $V$.'],
+      ['tr', 'The trace is $tr(x)$, $t$, $r$.','La trace est $tr(x)$, $t$, $r$.','La traza es $tr(x)$, $t$, $r$.','Die Spur ist $tr(x)$, $t$, $r$.'],
+      ['rk', 'The rank is $rk(M)$, $r$, $k$.','Le rang est $rk(M)$, $r$, $k$.','El rango es $rk(M)$, $r$, $k$.','Der Rang ist $rk(M)$, $r$, $k$.'],
+      ['rg', '','Le rang est $rg(M)$, $r$, $g$.','El rango es $rg(M)$, $r$, $g$.','Der Rang ist $rg(M)$, $r$, $g$.'],
+      ['ad', 'The adjoint map $ad(X)$, $a$, $d$.',"L'application adjointe $ad(X)$, $a$, $d$.",'La aplicación adjunta $ad(X)$, $a$, $d$.','Die adjungierte Abbildung $ad(X)$, $a$, $d$.'],
+      ['ind', 'The index $ind(D)$ with $i$, $n$, $d$.',"L'indice $ind(D)$ avec $i$, $n$, $d$.",'El índice $ind(D)$ con $i$, $n$, $d$.','Der Index $ind(D)$ mit $i$, $n$, $d$.'],
+      ['supp', 'The support $supp(f)$, $s$, $u$, $p$.','Le support $supp(f)$, $s$, $u$, $p$.','El soporte $supp(f)$, $s$, $u$, $p$.','Der Tr\u00e4ger $supp(f)$, $s$, $u$, $p$.'],
+      ['vol', 'The volume $vol(M)$, $v$, $o$, $l$.','Le volume $vol(M)$, $v$, $o$, $l$.','El volumen $vol(M)$, $v$, $o$, $l$.','Das Volumen $vol(M)$, $v$, $o$, $l$.'],
+      ['do', 'A causal effect $P(Y | do(X=1))$, $d$, $o$.','Un effet causal $P(Y | do(X=1))$, $d$, $o$.','Un efecto causal $P(Y | do(X=1))$, $d$, $o$.','Ein kausaler Effekt $P(Y | do(X=1))$, $d$, $o$.'],
+      ['HH', 'The Hochschild homology $HH_*(A)$, $H$.',"L'homologie de Hochschild $HH_*(A)$, $H$.",'La homología de Hochschild $HH_*(A)$, $H$.','Die Hochschild-Homologie $HH_*(A)$, $H$.'],
+      ['HP', 'Periodic homology $HP_*(A)$, $H$, $P$.','Homologie p\u00e9riodique $HP_*(A)$, $H$, $P$.','Homología peri\u00f3dica $HP_*(A)$, $H$, $P$.','Periodische Homologie $HP_*(A)$, $H$, $P$.'],
+      ['CH', 'The Chow group $CH^2(X)$, $C$, $H$.','Le groupe de Chow $CH^2(X)$, $C$, $H$.','El grupo de Chow $CH^2(X)$, $C$, $H$.','Die Chow-Gruppe $CH^2(X)$, $C$, $H$.'],
+      ['CH', 'The hull $CH\\{x : y\\}$, $C$, $H$.',"L'enveloppe convexe $CH\\{x : y\\}$, $C$, $H$.",'La envolvente convexa $CH\\{x : y\\}$, $C$, $H$.','Die konvexe H\u00fclle $CH\\{x : y\\}$, $C$, $H$.'],
+      ['SP', 'We write $SP(w)$ for the disc, $S$, $P$.','On \u00e9crit $SP(w)$ pour le disque, $S$, $P$.','Escribimos $SP(w)$ para el disco, $S$, $P$.','Wir schreiben $SP(w)$ f\u00fcr die Scheibe, $S$, $P$.'],
+      ['BC', 'We denote by $BC(X)$ the baked crust of $X$, $B$, $C$.','On note $BC(X)$ la bonne croûte de $X$, $B$, $C$.','Denotamos por $BC(X)$ la buena corteza de $X$, $B$, $C$.','Wir bezeichnen mit $BC(X)$ die braune Cruste von $X$, $B$, $C$.'],
+      ['SU', 'The group $SU(M)$, $S$, $U$.','Le groupe $SU(M)$, $S$, $U$.','El grupo $SU(M)$, $S$, $U$.','Die Gruppe $SU(M)$, $S$, $U$.'],
+      ['pk', 'Encryption by the public key $pk + k p$, the key.','Le chiffrement par la clef publique $pk + k p$, la clef.','El cifrado con la clave p\u00fablica $pk + k p$, la clave.','Die Verschl\u00fcsselung mit dem Schl\u00fcssel $pk + k p$, dem Schl\u00fcssel.'],
+      ['kb', 'The $kb$-band and the $kb$ band, $k$, $b$.','La bande $kb$ et la bande $kb$, $k$, $b$.','La banda $kb$ y la banda $kb$, $k$, $b$.','Das $kb$-Band und das $kb$-Band, $k$, $b$.'],
+      ['BK', 'A $BK$-metric is a $BK$-metric, $B$, $K$.','Une m\u00e9trique $BK$ est une $BK$-m\u00e9trique, $B$, $K$.','Una m\u00e9trica $BK$ es una $BK$-m\u00e9trica, $B$, $K$.','Eine $BK$-Metrik ist eine $BK$-Metrik, $B$, $K$.'],
+      ['dSt', 'Derived stacks, more stacks, $dSt_K$, $d$, $S$, $t$.','Champs d\u00e9riv\u00e9s, stacks, stacks $dSt_K$, $d$, $S$, $t$.','Stacks derivados, stacks, $dSt_K$, $d$, $S$, $t$.','Derivierte Stacks, Stacks, $dSt_K$, $d$, $S$, $t$.'],
+      ['Grp', 'A groupoid in $Grp_\\infty$, $G$, $r$, $p$.','Un groupo\u00efde dans $Grp_\\infty$, $G$, $r$, $p$.','Un grupoide en $Grp_\\infty$, $G$, $r$, $p$.','Ein Gruppoid in $Grp_\\infty$, $G$, $r$, $p$.'],
+      ['AC', 'Absolutely continuous, $AC_{loc}(R)$, $A$, $C$.','Absolument continue, $AC_{loc}(R)$, $A$, $C$.','Absolutamente continua, $AC_{loc}(R)$, $A$, $C$.','Absolut stetig, $AC_{loc}(R)$, $A$, $C$.'],
+      ['ct', 'The counterterm $V_{ct}$, $c$.','Le contre-terme $V_{ct}$, $c$.','El contrat\u00e9rmino $V_{ct}$, $c$.','Der Gegenterm $V_{ct}$, $c$.'],
+      ['th', 'The theory $Q_{th}$ and $Q_{seen}$, $t$.','La th\u00e9orie $Q_{th}$ et $Q_{vue}$, $t$.','La teor\u00eda $Q_{th}$ y $Q_{vista}$, $t$.','Die Theorie $Q_{th}$ und $Q_{gemessen}$, $t$.'],
+      ['ph', 'Photon, photon, photon, photon $r_{ph}$, $p$.','Photon, photon, photon, photon $r_{ph}$, $p$.','Fot\u00f3n, fot\u00f3n, fot\u00f3n, fotones $r_{ph}$, $p$.','Photon, Photon, Photon, Photonen $r_{ph}$, $p$.'],
+      ['pd', 'The photodetector is dark. The photodetector has $I_{pd}$.','Le photodiode est noir. Le photodiode a $I_{pd}$.','El photodiode es negro. El photodiode tiene $I_{pd}$.','Der Photodetektor ist dunkel. Der Photodetektor hat $I_{pd}$.'],
+    ]) texts.forEach((text, i) => { if (text) eq(paper(`language${i}.tex`, text).isWord(name === 'CV' && i === 3 ? 'KV' : name), true, `${name} in ${['English', 'French', 'Spanish', 'German'][i]}`); });
+    for (const [name, italian, portuguese] of [
+      ['tr', 'La traccia \u00e8 $tr(x)$, $t$, $r$.', 'O tra\u00e7o \u00e9 $tr(x)$, $t$, $r$.'],
+      ['supp', 'Il supporto $supp(f)$, $s$, $u$, $p$.', 'O suporte $supp(f)$, $s$, $u$, $p$.'],
+      ['HP', "L'omologia periodica $HP_*(A)$, $H$, $P$.", 'A homologia peri\u00f3dica $HP_*(A)$, $H$, $P$.'],
+      ['SP', 'Scriviamo $SP(w)$ per il disco, $S$, $P$.', 'Escrevemos $SP(w)$ para o disco, $S$, $P$.'],
+      ['EN', "L'energia nuova (EN) \u00e8. $EN = 3$ con $E$, $N$.", 'A energia nova (EN) \u00e9. $EN = 3$ com $E$, $N$.'],
+    ]) eq([paper('it.tex', italian).isWord(name), paper('pt.tex', portuguese).isWord(name)], [true, true], `${name} in Italian and Portuguese`);
+    // what a sentence of any of them calls a product, a bundle or a triangle stays letters
+    for (const [name, ...texts] of [
+      ['AB', 'We denote by $AB$ the product of $A$ and $B$. $AB = C$', 'On note $AB$ le produit de $A$ et $B$. $AB = C$', 'Denotamos por $AB$ el producto de $A$ y $B$. $AB = C$', 'Wir bezeichnen mit $AB$ das Produkt von $A$ und $B$. $AB = C$', 'Denotiamo con $AB$ il prodotto di $A$ e $B$. $AB = C$', 'Denotamos por $AB$ o produto de $A$ e $B$. $AB = C$'],
+      ['PXR', 'Denote by $PXR$ the triangle, $P$, $X$, $R$.', 'On note $PXR$ le triangle, $P$, $X$, $R$.', 'Denotamos por $PXR$ el tri\u00e1ngulo, $P$, $X$, $R$.', 'Wir bezeichnen mit $PXR$ das Dreieck, $P$, $X$, $R$.', 'Denotiamo con $PXR$ il triangolo, $P$, $X$, $R$.', 'Denotamos por $PXR$ o tri\u00e2ngulo, $P$, $X$, $R$.'],
+    ]) texts.forEach((text, i) => eq(paper(`letters${i}.tex`, text).isWord(name), false, `${name} stays letters in language ${i}`));
+    // a small word of a heading in capitals is no short name, a town is
+    eq([['OF', 'The edge $OF$, $O$, $F$. ART OF WAR OF'], ['LA', 'La longueur $LA$ et $L$, $A$. LA BASE DE LA MAISON'], ['ES', 'La recta $ES$, $E$, $S$. ES LA CASA ES'], ['LA', 'The length $LA$, $L$, $A$. LA is a town, LA is big, LA.']].map(([name, text]) => paper('heading.tex', text).isWord(name)), [false, false, false, true], 'small words in capitals');
+    // \mathcal{H}om begins in script; \mathcal{L}u is what an operator does to u, however often
+    eq([['Hom', '$\\mathcal{H}om(A, B)$'], ['Ext', '\\newcommand{\\cE}{\\mathcal{E}} $\\cE xt^1(A, B)$'], ['Bk', '$\\mathscr Bk$ '.repeat(4)], ['Bk', '$\\mathscr Bk$ '.repeat(4) + '$\\mathscr B$'], ['Lu', '$\\mathcal{L}u$ '.repeat(5)], ['Lu', '$\\mathcal Lu$ '.repeat(5)], ['Hub', '$\\mathcal{H}ub$']].map(([name, text]) => paper('script.tex', text).isBegunInScript(name)), [true, true, true, false, false, false, false], 'names begun in script');
+    // T_{PQ} beside M_{PQ} and M_{QP}: places
+    eq(['$T_{\\rm PQ}$, $M_{PQ} - M_{QP}$', '$T_{\\rm PQ}$, $M_{PQ}$'].map((text) => paper('turned.tex', text).namesGiven().has('PQ')), [false, true], 'a pair that is turned round has places');
+    // Q_{brw} beside Q_{ven} of a vent, and h_{dlk} beside h_{s,ven}; Q_{abk} beside Q_{abl} has places
+    const sisters = paper('sisters.tex', 'The rate of ventilation: the ventilation of a wall, a ventilation. $Q_{brw}$, $Q_{ven}$, $h_{dlk}$, $h_{s,ven}$, $Q_{abk} + Q_{abl}$, $Q_{qzi}$, $Q_{q}$, $Q_{z}$.');
+    eq(['ven', 'brw', 'dlk', 'abk', 'abl', 'qzi'].map((run) => sisters.namesGiven().has(run)), [true, true, true, false, false, false], 'sisters of a name');
+    // \mathbf{QRSR} of the matrices Q, R and S; an MLP of the text is one name though M stands in bold too
+    eq(['$\\mathbf{QRSR}$, $\\mathbf{Q}$, $\\mathbf{R}$, $\\mathbf{S}$', 'An MLP, the MLP. $\\mathbf{MLP}$, $\\mathbf{M}$, $\\mathbf{L}$, $\\mathbf{P}$', '$\\mathbf{QRSR}$'].map((text) => { const p = paper('bold.tex', text); return ['QRSR', 'MLP'].some((run) => p.isBoldProduct(run)); }), [true, false, false], 'products in bold');
+    eq(paper('homology.tex', 'The Hochschild homology $HH_p(A)$, $HH_*(A)$ and $H_p(A)$, $H$.').isFactorWith('HH', 'p'), false, 'HH_p beside H_p');
+    // TE beside TM is no small word of a line in capitals, and pr_j of a projection stays one thing beside r_j
+    const beside = paper('beside.tex', 'The wind of the shed is small, and so is the tall (tall-edged/tall-middled or TE-TM) gap of its ladders. The mean height is $h=3h_{TM}h_{TE}/(h_{TE}-h_{TM})$, and $\\eta$ is the TE-TM gap. The projections $pr_j : X \\to Y$ and the rates $r_j$, $p$, $r$.');
+    eq(['TE', 'TM', 'pr'].map((w) => beside.namesGiven().has(w)), [true, true, true], 'names beside their like');
+    eq(paper('products.tex', 'The prices $p$ and the rates $r_j$ give $pr_j$, and no projection is meant.').namesGiven().has('pr'), false, 'a product');
+    // one \text{ij} makes no name of two places; b and w of a width are one, and so is the kl of a KL divergence
+    eq([['ij', 'Each path $a_{ij}$ leads from bed $b_i$ to bed $b_j$, and its length is $c_{ij}$. In winter all paths $a_{\\text{ij}}$ with $i<j$ are closed, where $i,j=1,\\dots,9$.'], ['kl', 'The blocks $B_{kl}$ and $B_{\\text{kl}}$.'], ['bw', 'The width $L_{bw}$ and $L_{\\mathrm{bw}}$, with $b$ and $w$.'], ['kl', 'The loss is $L + \\lambda_{kl} D$, with $\\lambda_{\\text{kl}}$ before the KL divergence.']].map(([run, text], i) => paper(`places${i}.tex`, text).namesGiven().has(run)), [false, false, true, true], 'places set upright once');
+    // names by their use: tr_l is t times r_l, and pr_j the projection
+    const used = paper('used.tex', 'The trace $tr(A)$, $\\exp(tr_l)$, the time $t$, $r_l$. The projection $pr_j$. The standard deviation, $3 \\pm std$. For the unit $i$ and the day $d$, $q_{id}$, $x_i$, $y_d$, and the identity $id(x)$.');
+    eq([used.isFactorWith('tr', 'l'), used.countsBoth('id'), used.isWord('pr'), used.isWord('std')], [true, true, true, true], 'names by their use');
+    eq(['mossy', 'abbab'].map((run) => paper('brackets.tex', `If $has(${run})$ then we wait.`).isWord(run)), [true, false], 'a word in brackets that the text has not');
+    // what an index is by its text: a word begun by it, first letters in its own sentence, or names beside it
+    for (const [yes, no, text] of [
+      ['st', '', 'The ring $R_{cris}$ is crystalline, crystalline indeed. A semistable brick, semistable walls. The ring $R_{st}$ is in $R_{cris}$.'],
+      ['eq neq', '', 'The equilibrium. In equilibrium, out of equilibrium. $s_{eq}$, $s_{neq}$ and $s_{eq}(x)$.'],
+      ['bh wt', '', 'The heat of the bottom hole is $P_{bh}$. The heat of the bottom hole grows with $P_{bh}$. The heat of the wall top is $P_{wt}$, near the wall top.'],
+      ['bp', '', 'Take $C_{per} + C_{bp} + C_{sem}$. Here $C_{per}$, $C_{bp}$ and $C_{sem}$ are the perceptual, brick placing and semantic costs.'],
+      ['', 'st', 'The points $s$, $t$ stand. $x_{st} = x_{ts}$, statistical, statistical, statistical $y_{st}$.'],
+      ['', 'fp', 'For the first part take $x_{fp}$, $x_{fq}$ and $x_{pf}$.'],
+      ['', 'sit', 'A situation, situations, the situation: $y_{sit} = y_{it}$ of $z_s$.'],
+    ]) { const names = paper('below.tex', text).namesGiven(); eq([yes, no].map((all) => all.split(' ').filter((run) => run && names.has(run)).join(' ')), [yes, ''], `below by the text: ${text.slice(0, 40)}`); }
+    eq([...paper('accents.tex', 'Der Schl\u00fcssel und der Schl\\"ussel, \u00e9nergie.').words()].join(' '), 'der,2 schlussel,2 und,1 energie,1', 'a word with an accent is one');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 

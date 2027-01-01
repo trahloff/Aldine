@@ -32,7 +32,7 @@ P: The axiom □(□φ → φ) → □φ is one of modal logic, and xn → 0 ten
   Formula alt=box open paren box phi to phi close paren to box phi
   Formula alt=x sub n goes to 0
 P: The normal order is : ĝp̂ :=: p̂ĝ := W, and a := b defines, as b =: c does.
-  Formula alt=colon g hat p hat colon equals colon p hat g hat colon equals capital W
+  Formula alt=normal order of g hat p hat end normal order equals normal order of p hat g hat end normal order equals capital W
   Formula alt=a is defined as b
   Formula alt=b defines c
 P: The operator Z is no Z, and H is a space. The rate £ug is a Lie derivative.

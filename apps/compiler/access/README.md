@@ -124,13 +124,13 @@ unknown. Pages count from 1.
   "fonts": [ { "name": "Helvetica", "standIn": "NimbusSanL-Regu", "pages": [4], "graphic": "plots/speed.pdf" } ],
   "symbols": [ { "font": "txsym", "code": 17, "page": 7, "file": "main.tex", "line": 210 } ],
   "untagged": [ { "page": 9, "text": "words no tag holds" } ],
-  "notes": [ { "kind": "table", "text": "No header row was recognised in this table. If …", "file": "main.tex", "line": 140, "page": 6 } ],
+  "notes": [ { "kind": "table", "text": "No header row was recognised in this table. If …", "mend": "If its first row names …", "open": true, "file": "main.tex", "line": 140, "page": 6 } ],
   "doubts": [],
   "counts": { "headings": 14, "paragraphs": 95, "lists": 2, "tables": 3, "figures": 4, "formulas": 210, "links": 60, "notes": 5 }
 }
 ```
 
-- `passed`: nothing of the lists below is open. It is this program's own
+- `passed`: no figure, symbol, word outside a tag, font or note below is open. It is this program's own
   check, no certificate.
 - `language.from`: `document`; `words` when the document names none and its
   words are clearly of one language; `default` when neither tells: English,
@@ -265,11 +265,19 @@ unknown. Pages count from 1.
   symbol".
 - `untagged`: words of the page that ended up outside every tag, in 50 places at
   most and 200 characters of each, with the number of those that follow.
-- `notes`: what else needs a look. `kind`: `title`, `heading`, `table`,
-  `language`, `slides` (made for papers, not for them), `order` (words the
-  tags read in another place than the page has them; also a few words pdfTeX
+- `notes`: what else needs a look. `text` says what is wrong and `mend` what the
+  author can do about it, empty when `text` says that too; both are sentences
+  without their last stop, for the app to show as they are. What is found at
+  several places is one note (`notes.js`): `places` has all of them, as
+  `[{ file, line, page }]`, and `file`, `line` and `page` are those of the first.
+  `open`: false when nothing has to be done, and such a note keeps no PDF from
+  passing: the author's own choice (`decoration`), a title taken from the page,
+  numbers in bold that no caption explains to those who see them either, and a
+  picture whose caption tells its parts apart by colour. `kind`: `title`, `heading`, `table`,
+  `language`, `slides` (made for papers, not for them), `order` (a few words pdfTeX
   set from right to left, more of which are refused, reason `direction`), `glyph`
-  (fonts do not have characters of the text: one note for all of them), `decoration` (the only
+  (fonts do not have characters of the text: one note for all of them; also a ×
+  typed as itself in a formula, which LaTeX leaves out), `decoration` (the only
   picture of a figure with a caption has an empty description), `advice` (no
   fault: the caption of a table says that bold, italics, a line below or a
   colour marks something, which a listener does not hear), `sources`
@@ -349,7 +357,11 @@ The checks must not share code with what they check, or both are wrong together.
 
 What a check on trial finds (`ON_TRIAL` in audit.js) stands in the report's
 `doubts`, `[{ check, text, file, line, page }]`, and says nothing about
-`passed`: it is for those who mend the writer, and the app does not show it.
+`passed`: it is for those who mend the writer, and the app
+does not show it. So do words that are read in
+another place than the page has them (`place`, order.js): in 73 papers and 1,230
+made-up documents every one was read where it belongs, as the letters of
+`tasks` or a cell broken over two rows.
 
 ## The web page
 

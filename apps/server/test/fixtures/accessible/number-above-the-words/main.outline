@@ -1,0 +1,63 @@
+H1: Numbers above words
+P: Ada Example
+P: November 14, 2023
+H2: 1 Fruit
+P: The fruit is counted.
+Sect
+  Caption: TABLE 2 Fruit weights per hill
+  Table
+    TR
+      TH: Hill
+      TH: Pears
+      TH: Plums
+    TR
+      TH: North
+      TD: 1
+      TD: 2
+    TR
+      TH: South
+      TD: 3
+      TD: 4
+    TR
+      TH: West
+      TD: 3
+      TD: 5
+Sect
+  Caption: TABLE 3 Fruit weights per vale
+  Table
+    TR
+      TH: Vale
+      TH: Pears
+      TH: Plums
+    TR
+      TH: North
+      TD: 1
+      TD: 2
+    TR
+      TH: South
+      TD: 3
+      TD: 4
+    TR
+      TH: West
+      TD: 3
+      TD: 5
+Sect
+  Caption: Table 2: With a caption of its own.
+  Table
+    TR
+      TH [3x1]: Table 4
+    TR
+      TH [3x1]: Fruit of the valley
+    TR
+      TH: Vale
+      TH: Pears
+      TH: Plums
+    TR
+      TH: North
+      TD: 1
+      TD: 2
+    TR
+      TH: South
+      TD: 3
+      TD: 4
+P: Some words after the table.

@@ -1,0 +1,125 @@
+H1: Mills and pictures
+P: Ada Example
+H2: 1 Pictures
+P: The tables and the figures below are pictures of the mills in the valley, and we say what they are.
+Sect
+  Caption: Table 1: Sacks of each mill.
+  Figure alt=Table 1: no description by the author yet
+Sect
+  Caption: Table 2: Carts of each mill.
+  Figure alt=Table 2: no description by the author yet
+Sect
+  Figure alt=Figure 1: no description by the author yet
+  Caption: Figure 1: Sacks of the old mill in red and of the new mill in blue.
+Sect
+  Figure alt=Figure 2: no description by the author yet
+  Caption: Figure 2: Sacks of the old mill (red, solid) and of the new mill (in blue, dashed) in one year.
+Sect
+  Figure alt=Figure 3: no description by the author yet
+  Caption: Figure 3: The red line is the old mill, the green line the new one.
+H2: 2 Numbers
+Sect
+  Caption: Table 3: Rye and oats of each mill. The best is in bold.
+  Table
+    TR
+      TH: Mill
+      TH: Rye
+      TH: Oats
+    TR
+      TH: Old
+      TD: 14
+      TD: 23
+        Span alt=bold 23
+    TR
+      TH: New
+      TD: 17
+        Span alt=bold 17
+      TD: 21
+    TR
+      TH: Far
+      TD: 12
+      TD: 20
+Sect
+  Caption: Table 4: Bran of each mill.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH: Old
+      TD: 4
+      TD: 3
+    TR
+      TH: New
+      TD: 7
+      TD: 1
+    TR
+      TH: Far
+      TD: 2
+      TD: 2
+Sect
+  Caption: Table 5: Flour of each mill.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH: Old
+      TD: 44
+      TD: 30
+    TR
+      TH: New
+      TD: 37
+      TD: 31
+    TR
+      TH: Far
+      TD: 32
+      TD: 22
+Sect
+  Caption: Table 6: Hands of each mill, and their sum.
+  Table
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH: Old
+      TD: 4
+      TD: 3
+    TR
+      TH: New
+      TD: 7
+      TD: 1
+    TR
+      TH: Sum
+      TD: 11
+      TD: 4
+H2: 3 Lists
+P: What follows has no names for its columns.
+Table
+  TR
+    TH: The old mill grinds
+    TD: rye on Monday
+  TR
+    TH: The new mill grinds
+    TD: oats on Friday
+  TR
+    TH: The far mill stands
+    TD: still all year
+P: A second one stands here, and says when the carts of the baker come to each of them.
+Table
+  TR
+    TH: In May they come
+    TD: to the old mill
+  TR
+    TH: In June they come
+    TD: to the new mill
+  TR
+    TH: In July they stay
+    TD: in the yard
+P: A sack of ab holds 51 pounds, and a cart of cd more.
+  Formula alt=a times b
+  Formula alt=5 plus or minus 1
+  Formula alt=c times d

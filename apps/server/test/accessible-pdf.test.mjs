@@ -98,10 +98,12 @@ const read = readReport({
 eq(read.figures[0], { ...figure, caption: 'Speed over time', nth: 1, source: null, twin: null, command: null, times: 1, inFormula: false, group: null }, 'a figure arrives as it was sent, its caption on one line');
 eq(read.figures.slice(1).map((f) => [f.file, f.line, f.kind, f.parts]), [[null, null, 'other', 1], [null, null, 'other', 1], [null, null, 'other', 1]], 'a file outside the project is no place to go to');
 eq([read.passed, read.pages.standIn, read.notes.length, read.notes[0].text.length], [false, [4], 1, 401], 'other values are dropped or cut');
-eq(readReport({ notes: [{ kind: 'drawing', text: '3 drawings', file: 'main.tex', line: 9, page: 2 }, { kind: 'brand new', text: 'Something else' }, { text: 'No kind' }] }).notes,
-  [{ kind: 'drawing', text: '3 drawings', file: 'main.tex', line: 9, page: 2 }, { kind: 'brand new', text: 'Something else', file: null, line: null, page: null }, { kind: '', text: 'No kind', file: null, line: null, page: null }], 'a note of any kind arrives');
+eq(readReport({ notes: [{ kind: 'drawing', text: '3 drawings', mend: 'Say it', open: false, file: 'main.tex', line: 9, page: 2, places: [{ file: 'main.tex', line: 9, page: 2 }, { file: 7, page: 3 }] }, { kind: 'brand new', text: 'Something else' }, { text: 'No kind' }] }).notes,
+  [{ kind: 'drawing', text: '3 drawings', mend: 'Say it', open: false, file: 'main.tex', line: 9, page: 2, places: [{ file: 'main.tex', line: 9, page: 2 }, { file: null, line: null, page: 3 }] }, ...[['brand new', 'Something else'], ['', 'No kind']].map(([kind, text]) => ({ kind, text, mend: '', open: true, file: null, line: null, page: null, places: [] }))], 'a note of any kind arrives');
+eq(readReport({ notes: [{ kind: 'decoration', text: 'x' }, { kind: 'title', text: 'The source has no \\title, so the PDF is named after the largest text there: "x"' }, { kind: 'title', text: 'x' }, { kind: 'decoration', text: 'x', open: true }] }).notes.map((n) => n.open),
+  [false, false, true, true], 'an older compiler does not say what is only to know');
 const ofErrors = { kind: 'errors', text: 'The document has 2 errors. First error: Undefined control sequence (main.tex, line 4)', file: 'main.tex', line: 4 };
-eq(readReport({ notes: [ofErrors], doubts: [{ check: 'cells', text: 'x' }] }), { ...readReport({}), notes: [{ ...ofErrors, page: null }] }, 'what the writer only doubts is not for authors');
+eq(readReport({ notes: [ofErrors], doubts: [{ check: 'cells', text: 'x' }] }), { ...readReport({}), notes: [{ ...ofErrors, page: null, mend: '', open: true, places: [] }] }, 'what the writer only doubts is not for authors');
 eq(readReport({ named: [{ text: 'ORCID', times: 2 }, { text: 'E-mail' }, { times: 3 }, 'x'] }).named, [{ text: 'ORCID', times: 2 }, { text: 'E-mail', times: 1 }], 'small pictures that say what they are');
 eq(readReport(null).figures, [], 'no report has empty lists');
 const src = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Buffer.from(v)]));
@@ -193,9 +195,9 @@ const names = async () => (await call('GET', `/api/projects/${S}/accessible`, sa
 const held = () => { let free; hold = new Promise((r) => { free = r; }); return () => { hold = null; free(); }; };
 
 let free = held();
-const first = await start(P, owner);
-await until('the first is with the compiler', () => asked.length && fs.readdirSync(path.join(process.env.DATA_DIR, 'accessible-work')).includes(first.job));
 const count = asked.length;
+const first = await start(P, owner);
+await until('the first is with the compiler', () => asked.length > count);
 const second = await start(S, sam);
 eq([second.waiting, second.step, first.waiting], [true, ANOTHER, undefined], 'who comes second waits, and is told what for');
 eq((await start(S, sam)).job, second.job, 'one place for one person and branch');
@@ -213,8 +215,8 @@ await leave(P, first.job, owner);
 eq(await state(P, first.job, owner), 'running', 'not one that has begun');
 free();
 await until('all are made', async () => (await state(P, fourth.job, sam)) === 'done');
-eq(asked.slice(count - 1).map((a) => a.projectDir.split('/')[1]), [first.job, second.job, fourth.job], 'in the order they were asked for, without the one that left');
-check(asked[count].files.includes('late.tex'), 'from the text as it is when the turn comes');
+eq(asked.slice(count).map((a) => a.projectDir.split('/')[1]), [first.job, second.job, fourth.job], 'in the order they were asked for, without the one that left');
+check(asked[count + 1].files.includes('late.tex'), 'from the text as it is when the turn comes');
 check((await names()).url, 'the PDF is there');
 
 free = held();

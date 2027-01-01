@@ -2,9 +2,9 @@ H1: Draws, arrows and units
 P: Otto Oar
 P: A mean is Ea∼π̂i1[x]. a ∼ πi2(· | s) and a ∼ π̂i1(· | s) and yj ∼ π̃θ(· | y<j, H).
   Formula alt=blackboard capital E sub a is distributed as pi hat superscript i sub 1 end superscript end sub open bracket x close bracket
-  Formula alt=a is distributed as pi superscript i sub 2 end superscript open paren dot vertical bar s close paren
-  Formula alt=a is distributed as pi hat superscript i sub 1 end superscript open paren dot vertical bar s close paren
-  Formula alt=y sub j is distributed as pi tilde sub theta open paren dot vertical bar y sub is less than j end sub comma capital H close paren
+  Formula alt=a is distributed as pi superscript i sub 2 end superscript open paren dot given s close paren
+  Formula alt=a is distributed as pi hat superscript i sub 1 end superscript open paren dot given s close paren
+  Formula alt=y sub j is distributed as pi tilde sub theta open paren dot given y sub is less than j end sub comma capital H close paren
 P: ε ∼ (0, σ2I) and αj ∼ (0, Λ), but P(s) ∼ s−τ.
   Formula alt=epsilon is distributed as open paren 0 comma sigma squared capital I close paren
   Formula alt=alpha sub j is distributed as open paren bold 0 comma capital lambda close paren

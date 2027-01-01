@@ -3,7 +3,7 @@ P ADA EXAMPLE
 P Abstract. A short proof.
 H2 1. Result
 P Theorem 1 (Robin). Every bird b sings.
-P Proof. See [1]. Then use (1): b is greater than 0. equation (1) This ends it. □
+P Proof. See [1]. Then use (1): b is greater than 0. equation (1) This ends it. end of proof
 H2 References
 Lbl [1]
 P A. Bird, Songs, 2020.

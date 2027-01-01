@@ -7,6 +7,7 @@
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { mendOf } = require('./notes.js');
 
 const CHILD = path.join(__dirname, 'child.js');
 /**
@@ -144,11 +145,20 @@ function mendSources(message) {
   if (/found no \\bibdata|Bibtex errors/i.test(message)) return 'BibTeX found no \\bibliography with a .bib file in the source, or an error in one. The log says which';
   return message.replace(/^Typesetting failed: /, '');
 }
-/** What the author is told when citations of the document, whose last log is `log`, have no entry; null when all have one: an error that nobody sees is none. */
-function sourcesNote({ message, file = null, line = null }, log) {
-  const missing = new Set([...log.replace(/\r?\n/g, '').matchAll(/Warning: Citation [`']([^`']+)'/g)].map((m) => m[1])).size;
-  if (!missing) return null;
-  return { kind: 'sources', text: `${missing === 1 ? 'One source that is cited is' : `${missing} sources that are cited are`} not in the list, so the page shows a question mark for ${missing === 1 ? 'it' : 'them'}. ${mendSources(message)}`, file, line, page: null };
+/** The names LaTeX's last run did not find, by its log: of sources ("Citation") or of labels ("Reference"). What \nocite asks for has no page, and nobody sees that it is missing. */
+const lostNames = (log, what) => [...new Set([...log.replace(/\r?\n/g, '').matchAll(new RegExp(`Warning: ${what} [\`']([^\`']+)' on page`, 'g'))].map((m) => m[1].slice(0, 60)))];
+const someOf = (names) => (names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names).join(', ').replace(/, ([^,]*)$/, ' and $1');
+/** What the author is told when citations or references have nothing to lead to; `error`: that of BibTeX or Biber, if there was one. An error that nobody sees is none. */
+function lostNotes(error, log) {
+  const [sources, labels] = [lostNames(log, 'Citation'), lostNames(log, 'Reference')];
+  const notes = [];
+  if (sources.length) {
+    const said = `${sources.length === 1 ? 'One source that is cited is' : `${sources.length} sources that are cited are`} not in the list, so the page shows a question mark for ${sources.length === 1 ? 'it' : 'them'}`;
+    const { message, file = null, line = null } = error || {};
+    notes.push(error ? { kind: 'sources', text: `${said}. ${mendSources(message)}`, file, line, page: null } : { kind: 'sources', text: `${said}: ${someOf(sources)}`, mend: 'Correct the names in \\cite, or add the sources to the .bib file', file: null, line: null, page: null });
+  }
+  if (labels.length) notes.push({ kind: 'references', text: `${labels.length === 1 ? 'A reference leads' : `${labels.length} references lead`} to nothing, so the page shows question marks for ${labels.length === 1 ? 'it' : 'them'}: ${someOf(labels)}`, mend: 'Correct the name in \\ref, or put a \\label with that name where it should lead', file: null, line: null, page: null });
+  return notes;
 }
 /** What the author is told when TeX went on after errors. */
 function errorsNote(errors) {
@@ -278,7 +288,7 @@ async function make({ absDir, rootFile, engine, web = false, typeset, run, stopp
 
   const child = await run('prlimit', [
     `--data=${MEM_MB * 1024 * 1024 + codeRange()}`, '--', process.execPath, `--max-old-space-size=${HEAP_MB}`, `--max-semi-space-size=${YOUNG_MB}`, CHILD,
-    JSON.stringify({ dir: absDir, rootFile, runIn, engine, ...files, out, fonts: FONTS, glyphs: inTeX(GLYPHS), missing: lostCharacters(log), web: page && { out: page, font: inTeX(MATH_FONT), until: deadline - LEFT_FOR_ANSWER_MS } }),
+    JSON.stringify({ dir: absDir, rootFile, runIn, engine, ...files, out, fonts: FONTS, glyphs: inTeX(GLYPHS), missing: lostCharacters(log), until: deadline - LEFT_FOR_ANSWER_MS, web: page && { out: page, font: inTeX(MATH_FONT) } }),
   ], { cwd: outAbs, env: fs.existsSync(COMPILED) ? { NODE_COMPILE_CACHE: COMPILED } : {}, read: [absDir, __dirname, process.execPath, FONTS, '/proc/self/limits', '/proc/meminfo'], write: [outAbs], timeoutMs: left() });
   if (stopped()) return no('stopped', null);
   const answer = lastAnswer(child.out);
@@ -288,7 +298,7 @@ async function make({ absDir, rootFile, engine, web = false, typeset, run, stopp
   const { detail, faults = [], ...rest } = answer;
   if (rest.report?.notes) {
     const [ofSources, others] = [true, false].map((is) => errors.filter((e) => OF_THE_SOURCES.test(e.message) === is));
-    const first = [others.length ? errorsNote(others) : null, ofSources.length ? sourcesNote(ofSources[0], log) : null].filter(Boolean);
+    const first = [...(others.length ? [errorsNote(others)] : []), ...lostNotes(ofSources[0], log)].map((note) => ({ mend: mendOf(note), open: true, ...note }));
     if (first.length) { rest.report.notes.unshift(...first); rest.report.passed = false; }
   }
   for (const fault of faults) console.warn(`[compiler] accessible PDF: a rule failed and was left out: ${fault}`);
@@ -319,4 +329,4 @@ function lastAnswer(printed) {
 
 const isFile = (f) => !!fs.lstatSync(f, { throwIfNoEntry: false })?.isFile();
 
-module.exports = { accessible, info, find, room, lastAnswer, lostCharacters, settingsFirst, withErrors, SETTINGS };
+module.exports = { accessible, info, find, room, lastAnswer, lostCharacters, lostNotes, settingsFirst, withErrors, SETTINGS };
