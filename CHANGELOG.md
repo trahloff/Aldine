@@ -11,6 +11,29 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Typing "accessible" in the command palette and pressing Enter opens
   **Accessible PDF…** and no longer switches the feature off. "read aloud",
   "wcag", "pdf/ua" and "ada" find it too.
+- **Read aloud…** works better with a screen reader: a heading, table or search
+  result you choose gets focus and is announced, a step to the next sentence is
+  announced while nothing is spoken, and focus no longer gets lost when a button
+  becomes unavailable or a list closes.
+- **Accessible PDF…**: **Leave it open** can be saved for a question without an
+  answer. It folds the question and writes nothing; before, it asked you to
+  choose something else. The button to make the PDF once more is now named as
+  the message beside it says.
+- Accessible PDF: units behind a number are read in words, "12 meters per second"
+  and no longer "12 m s to the minus 1", in English, French, German, Italian,
+  Portuguese and Spanish. Where a unit can be read in two ways it stays letters.
+- Accessible PDF: the file names the authors of the paper when it can tell all
+  of them for sure from the source.
+- Accessible PDF: the file carries the label PDF/UA-1 only when Aldine's check found
+  nothing open. Before, every copy had it. Mend what the dialog lists, such as a
+  figure without a description or a `\cite` that leads to nothing, and make it
+  again: then the label is there.
+- **Accessible PDF…** no longer says that a PDF is "ready". It says that it is made,
+  and what still needs you: "2 figures still need a description". When nothing is
+  open it says that this is what Aldine's check found, and to listen before you
+  share it.
+- Accessible PDF: each person has one place in line, so nobody can fill the line with
+  many papers. Asking for a second one while the first waits says so and what to do.
 - Making an accessible PDF reads large source files and long logs faster.
 - The compiler image can be built from source again on servers whose kernel
   spreads addresses widely, such as Ubuntu 24.04 (`vm.mmap_rnd_bits=32`). The

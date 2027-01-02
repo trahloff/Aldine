@@ -11,11 +11,16 @@ until you enable it there again.
 
 ## What you can rely on
 
-The structure of the PDF follows PDF/UA, the standard for accessible PDFs, and
-is made to be read by screen readers. That does not mean that your PDF meets
+The PDF is built to follow PDF/UA-1, the standard for accessible PDFs, and is
+made to be read by screen readers. That does not mean that your PDF meets
 PDF/UA, [WCAG](https://www.w3.org/TR/WCAG21/) or a law: nobody has shown that.
-The file carries the label "PDF/UA-1" that programs look for. That is no proof
-either. Many papers still have a place that is read in a misleading way, see
+
+The file carries the label "PDF/UA-1" that programs look for only when Aldine's
+own check found nothing open. It has no label while a figure has no description,
+a table has no header row that was recognised, a `\cite` or `\ref` leads to
+nothing or TeX reports errors, for example. Mend what the dialog lists and make
+the PDF again: then the label is there. Only the questions about your notation
+and your tables do not hold it back. The label is no proof either. Many papers still have a place that is read in a misleading way, see
 [How well it reads](#how-well-it-reads). If you have to meet a rule, hear the
 PDF with [Read aloud](#hear-it-in-aldine) and have it checked by someone who
 uses a screen reader before you hand it in. Read aloud does not replace that
@@ -41,8 +46,10 @@ something may be missing in both.
 
 The same run makes a web page of the paper, see [below](#the-web-page).
 
-The dialog then says in one sentence whether the PDF is ready, and lists what
-is open. You can download it either way. The check is automatic and does not
+The dialog then says that the PDF is made and how much is open, such as "2 figures
+still need a description", and lists it. Nothing open means that Aldine's check
+found nothing, not that nothing is wrong: listen to it before you share it. You
+can download it either way. The check is automatic and does not
 replace a test by someone who uses a screen reader.
 
 ## How well it reads
@@ -58,12 +65,14 @@ to the last and held against their source:
 | In Spanish, French, Portuguese, German or Italian | 5 of 13 | 4 of 13 |
 
 One such place anywhere, in a formula, a table or a note, counts against the
-whole paper, and so does a doubtful one. No questions were answered for this
-table. Of 96 faults put in on purpose 95 were found.
+whole paper, and so does a doubtful one. A fault was found later in one of the
+34. No questions were answered for this table. Of 96 faults put in on purpose 95
+were found.
 
-With the first five questions answered as the paper means it, 38 of the 48 had
-nothing that misleads, and 40 with the names of every table ticked as well. In
-the other languages it was 6 of 13. No answer made a right place wrong.
+With the author's answers it can be more. These are best cases, as every answer
+was right: 38 of the 48 had nothing that misleads with the first five questions
+answered as the paper means it, and 40 with the names of every table ticked as
+well. In the other languages it was 6 of 13. No answer made a right place wrong.
 
 Do not take the 34 for a promise. The day before, 25 of 48 other papers had
 nothing that misleads, and 20 in the version before that, so these papers were
@@ -96,6 +105,25 @@ drawings and signs are read in that language. If a word of a formula has no
 translation, the whole formula is read in English and marked as English, so
 that the screen reader changes its voice. In all other languages formulas are
 read in English.
+
+Units behind a number are read in words, in all six languages: `12 m s⁻¹` is
+"12 meters per second". That holds for `siunitx` and for upright units typed by
+hand with a small space, as in `12\,\mathrm{m\,s^{-1}}`. Where a unit could be read
+in two ways, as in `W/mK` or `ms⁻¹`, or has no number before it, Aldine reads the
+letters. It does the same where a letter may be an element or a constant, as in
+`g C m⁻²` or `h km s⁻¹ Mpc⁻¹`. A single `K`, `T` or `g` is a unit only with a
+package for units, or where the paper has it in a longer unit. Units in plain text stay as they are: your screen reader says them its
+own way.
+
+## Title and authors
+
+The PDF carries the title of the paper. It names the authors when Aldine can tell
+all of them for sure: each in an `\author` of their own or parted by `\and`, or in
+a list where every name has a mark or the last one follows "and". A list with
+commas alone is not enough, since "Jane Doe, New York" looks the same. Every name
+must also stand on the page between the title and the abstract. Otherwise the PDF
+names nobody, so a paper made for a blind review stays blind. To name them
+yourself, load `hyperref` with `pdfauthor`.
 
 ## The web page
 
@@ -131,6 +159,11 @@ screen reader.
 In the text, Space plays and pauses, the arrows left and right go sentence by
 sentence, and H, F, T and G go to the next heading, formula, table and figure,
 with Shift to the one before.
+
+With a screen reader of your own: what you choose in a list or a search gets
+focus, so your screen reader says it. A step to another sentence leaves focus
+where it is, and the sentence is announced. While the voice of the browser
+speaks, nothing is announced, and focus stays on what you pressed.
 
 The words are those of the web page; the PDF has the same, with rare exceptions. Notes of the title page and of table
 cells may come at another point than in the PDF: here each is read behind the
@@ -237,7 +270,8 @@ questions, the most important first. Each question shows how it would be read: "
 "q superscript a". For a sign you can also write your own words, up to 60
 characters: letters, digits and `, . - ' ( )`. They are read as they are, in
 every language. You need not answer: the PDF is no less ready with open
-questions.
+questions. **Leave it open** and **Save answer** fold a question you do not want
+to answer now. Nothing is written, and the next PDF asks it again.
 
 **Save answer** writes a comment line into your main file, directly above
 `\begin{document}`. It holds wherever the notation is used:
@@ -380,6 +414,7 @@ The dialog says why, and what helps:
 | The marks and a package do not get along (LuaLaTeX, XeLaTeX) | Leave out the package or command the dialog names, or typeset with pdfLaTeX |
 | Boxes, tables or formulas stand in each other too deeply | Take some levels out |
 | Too large, or it took too long | Make one of each part, see [below](#long-papers-and-books) |
+| You already have one waiting in line | Try again when that one has begun, or cancel it in the tab where you asked for it. If you closed that tab, wait three minutes |
 | Another one is being made | Try again in a minute. You see this only where several servers share one compiler |
 | The server ran out of memory | Try again when nobody else is typesetting. A paper of more than 300 pages may need more than the server has: make one of each part, see [below](#long-papers-and-books) |
 | The server is short of disk space | Tell whoever runs the server |
@@ -397,8 +432,12 @@ with `\includeonly` for example.
 Everyone who can typeset the project, with "Can view" too; only people who can
 edit can add descriptions. It counts as a typeset toward the server's limits.
 A server makes one at a time, and the others wait in line in the order they were
-asked for. While you wait you can go on typesetting, and **Cancel**, or closing the
-tab, gives up your place. The PDF is made from the text as it is when your turn comes.
+asked for. Each person has one place in line: while one of yours waits, you can
+ask for another only when it has begun, or after you cancel it. On a server
+without sign-in everyone behind one network address counts as one person. While
+you wait you can go on typesetting, and **Cancel**, or closing the tab, gives up
+your place. Where a tab goes without saying so, as when the browser crashes, its
+place is free after three minutes. The PDF is made from the text as it is when your turn comes.
 Guests on a share link cannot typeset. Once somebody has made an accessible PDF
 of the branch, they can download it and its web page, and see when it was made
 and whether the project has changed since. Before that they do not see

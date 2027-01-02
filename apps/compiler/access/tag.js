@@ -16,7 +16,7 @@ const { finish, shortened } = require('./finish.js');
 const { audit, ON_TRIAL } = require('./audit.js');
 const { advice } = require('./advice.js');
 const { linksToNothing } = require('./targets.js');
-const { notesFor } = require('./notes.js');
+const { notesFor, isWhole } = require('./notes.js');
 const { listTables } = require('./tablelist.js');
 const { Refused } = require('./lua/refused.js');
 const { ByPiece } = require('./letters.js');
@@ -27,6 +27,7 @@ const { decisionsIn, listed, notesOnAnswers, questionsOf } = require('./open.js'
 const { clean, whereShown } = require('./hygiene.js');
 const { Typed } = require('./titles.js');
 const { StructureWriter } = require('./structure.js');
+const { authorsOf } = require('./authors.js');
 const { describe } = require('./metadata.js');
 const { nameCitations } = require('./citations.js');
 const { asConnection, mathml } = require('./mathml.js');
@@ -133,7 +134,7 @@ const TELLS_FILES = false;
 /**
  * `pdf`, `record`: the files' bytes; `dir`: the project; `rootFile`: its main
  * file; `runIn`: the folder in it that TeX ran in, when that is not the main file's; `fonts`: the folder of the free fonts; `glyphs`: TeX Live's
- * glyphtounicode.tex; `tellsFiles`: for tests, in place of TELLS_FILES. Returns { pdf, report, outline, standIns, web }: the report is
+ * glyphtounicode.tex; `hasOpen`: whether the author has something to do that the typeset told; `tellsFiles`: for tests, in place of TELLS_FILES. Returns { pdf, report, outline, standIns, web }: the report is
  * README.md's without what the comparison adds, `standIns` where on each page
  * stand-in fonts are ({ box, crop }), for the comparison; `web` is what web.js
  * makes the page from.
@@ -234,7 +235,7 @@ function tag(given) {
   if (language.from === 'default' && builder.language) notes.push({ kind: 'language', text: `The language "${builder.language.slice(0, 40)}" is not known here, so the PDF says English` });
   else if (language.from === 'default' && !isEnglish(prose(doc))) notes.push({ kind: 'language', text: 'The source does not name its language and its words do not tell which it is, so the PDF says American English. Name the language with babel, as in \\usepackage[english]{babel}' });
   if (source.isSlides()) notes.push({ kind: 'slides', text: 'These are slides. This is made for papers: titles are read behind what they stand over, and more may be in a wrong order' });
-  describe(pdf, title.text || 'Untitled', language.tag);
+  const names = gathered('authorsOf', () => authorsOf(source, doc, title.element), () => []);
 
   const told = new Set();
   for (const { font, page, piece } of whereShown(pdf, placed.streams, placed.pages, emptyGlyphs)) {
@@ -333,7 +334,7 @@ function tag(given) {
   const report = {
     version: 1,
     engine: record.engine,
-    standard: 'PDF/UA-1',
+    standard: null,
     title: { text: title.text || 'Untitled', from: title.from },
     language,
     figures: figures.missing.map(({ element: x, label, part, parts, caption, command, times, inFormula, group }) => ({
@@ -357,6 +358,9 @@ function tag(given) {
       figures: count('Figure'), formulas: count('Formula'), links: count('Link'), notes: count('Note'),
     },
   };
+  const isUA = !given.hasOpen && isWhole(report);
+  if (isUA) report.standard = 'PDF/UA-1';
+  describe(pdf, title.text || 'Untitled', language.tag, { names, isUA });
   const web = { doc, title, language: language.tag, pdf, placed, pages: placed.pages, fonts };
   return { pdf: pdf.save('1.7'), report, outline: outline(doc), standIns, web };
 }

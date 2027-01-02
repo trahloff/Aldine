@@ -2,12 +2,12 @@ H1: Names
 P: A. Miller
 H2: 1 Lengths
 P: The dough is 1 µm thick, from 4.5 to 6 µm at µ = 1, on 1 µm2 of the table, in 3 µs and 60 nm.
-  Formula alt=micrometers
+  Formula alt=micrometer
   Formula alt=micrometers
   Formula alt=mu equals 1
-  Formula alt=1 micrometers squared
+  Formula alt=1 micrometer squared
   Formula alt=microseconds
-  Formula alt=nm
+  Formula alt=nanometers
 H2: 2 Mills
 P: The mill fails to reach Holding(apple) and IsOpen(container), or is Open/Close; A and AB are bits. We have s =
   Formula alt=Holding open paren apple close paren

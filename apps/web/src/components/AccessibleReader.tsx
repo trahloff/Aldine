@@ -1,7 +1,7 @@
 import { createElement, memo, startTransition, useCallback, useEffect, useId, useMemo, useReducer, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type AccessiblePlace, type AccessibleReport } from '../api';
-import { entriesOf, findHeard, isRest, lineOf, paperInTurns, placeAt, sourceQueries, type Entry, type Look, type Paper, type Place, type Run } from '../access/reader';
+import { entriesOf, findHeard, isRest, lineOf, paperInTurns, placeAt, sourceQueries, spokenText, type Entry, type Look, type Paper, type Place, type Run } from '../access/reader';
 import { isLocal, RATES, Speaker, voicesFor } from '../access/speaker';
 import { safeStorage } from '../util/safeStorage';
 import { IconChevronLeft, IconChevronRight, IconPause, IconPlay, IconToSource } from './Icons';
@@ -80,6 +80,7 @@ function TableView({ paper, place, at }: { paper: Paper; place: Place; at: numbe
   const cells = useMemo(() => rows.flat(), [rows]);
   const [pointed, setPointed] = useState<number | null>(null);
   const [isWhole, setIsWhole] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   const now = paper.pieces[at]?.cell;
   const sample = useMemo(() => { const n = cells.findIndex((c) => c.names.length > 0); return n < 0 ? cells.findIndex((c) => c.piece !== null) : n; }, [cells]);
   const shown = cells[pointed ?? now ?? sample];
@@ -88,7 +89,7 @@ function TableView({ paper, place, at }: { paper: Paper; place: Place; at: numbe
   return (
     <>
       <p className="reader__line"><Pieces paper={paper} place={{ ...place, count: 1 }} at={at} run={-1} isRoleHidden /></p>
-      <div className="reader__table" tabIndex={0} role="group" aria-label="Table" onMouseLeave={() => setPointed(null)}>
+      <div ref={box} className="reader__table" tabIndex={0} role="group" aria-label="Table" onMouseLeave={() => setPointed(null)}>
         <table>
           <tbody>
             {rows.slice(0, last).map((row, r) => (
@@ -104,7 +105,7 @@ function TableView({ paper, place, at }: { paper: Paper; place: Place; at: numbe
           </tbody>
         </table>
       </div>
-      {last < rows.length && <p className="reader__more"><button type="button" className="btn btn--small" onClick={() => setIsWhole(true)} data-testid="reader-rows">Show all {rows.length.toLocaleString('en-US')} rows</button></p>}
+      {last < rows.length && <p className="reader__more"><button type="button" className="btn btn--small" onClick={() => { box.current?.focus({ preventScroll: true }); setIsWhole(true); }} data-testid="reader-rows">Show all {rows.length.toLocaleString('en-US')} rows</button></p>}
       {shown && (
         <p className="reader__heard" data-testid="reader-heard">
           This cell is heard as: {shown.names.length > 0 && <span className="reader__role">{shown.names.join(', ')}:</span>} {shown.runs.map((x, k) => <RunView key={k} run={x} isNow={false} />)}
@@ -199,6 +200,12 @@ function Reader({ paper, projectId, branch, report, onJump }: { paper: Paper } &
   const [isListOpen, setIsListOpen] = useState(false);
   const [more, setMore] = useState(1);
   const [said, setSaid] = useState('');
+  /** The sentence somebody stepped to while nothing is spoken: no voice says it, and focus stays on what was pressed. */
+  const [step, setStep] = useState<{ text: string; lang: string; n: number } | null>(null);
+  /** Makes each step new, also to a sentence with the same words. */
+  const steps = useRef(0);
+  const playButton = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const [isLooking, setIsLooking] = useState(false);
   const isHere = useRef(true);
 
@@ -291,13 +298,41 @@ function Reader({ paper, projectId, branch, report, onJump }: { paper: Paper } &
     return () => cancelAnimationFrame(frame);
   }, [at, isThere]);
 
+  // ---- focus
+  /** The piece that gets focus once it is on the page: its group may come later. */
+  const wanted = useRef<number | null>(null);
+  useEffect(() => {
+    if (wanted.current === null || !isThere) return;
+    const { from, kind: what } = paper.places[placeAt(paper, wanted.current)];
+    const piece = pane.current?.querySelector<HTMLElement>(`[data-piece="${wanted.current}"]`);
+    // a heading says its level only as a whole
+    const el = what === 'heading' && from === wanted.current ? piece?.closest<HTMLElement>('[data-place]') : piece;
+    wanted.current = null;
+    if (!el) return;
+    el.tabIndex = -1;
+    el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true });
+    el.focus({ preventScroll: true });
+  });
+  // a control that goes away takes focus with it: the voices of the browser may change at any time
+  const focused = useRef<Element | null>(null);
+  useEffect(() => {
+    if (focused.current && !focused.current.isConnected && document.activeElement === document.body) playButton.current?.focus({ preventScroll: true });
+  });
+
   // ---- commands
   const go = useCallback((to: number, isPlay = false) => {
     follows.current = true;
     setSaid('');
+    setStep(null);
     if (isPlay && speaker.voice) speaker.play(to); else speaker.move(to);
   }, [speaker]);
-  const toggle = () => { follows.current = true; if (speaker.isPlaying) speaker.pause(); else speaker.play(at === paper.pieces.length - 1 ? 0 : at); };
+  const stepTo = (to: number) => {
+    if (to < 0 || to >= paper.pieces.length) return;
+    go(to);
+    const piece = paper.pieces[to];
+    if (!speaker.isPlaying) setStep({ text: spokenText(piece), lang: piece.lang, n: ++steps.current });
+  };
+  const toggle = () => { if (!speaker.voice) return; follows.current = true; setStep(null); if (speaker.isPlaying) speaker.pause(); else speaker.play(at === paper.pieces.length - 1 ? 0 : at); };
   const press = (e: MouseEvent) => {
     const el = (e.target as Element).closest('[data-piece]');
     // selecting words to copy is no wish to hear them
@@ -314,15 +349,16 @@ function Reader({ paper, projectId, branch, report, onJump }: { paper: Paper } &
   const keys = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest('button, a, input, select')) return;
     const key = e.key.toLowerCase();
-    if (key === ' ') { if (speaker.voice) toggle(); } else if (key === 'arrowright') go(at + 1);
-    else if (key === 'arrowleft') go(at - 1);
+    if (key === ' ') { if (speaker.voice) toggle(); } else if (key === 'arrowright') stepTo(at + 1);
+    else if (key === 'arrowleft') stepTo(at - 1);
     else if (Object.hasOwn(jumps, key)) {
       const step = e.shiftKey ? -1 : 1;
-      for (let i = at + step; i >= 0 && i < paper.pieces.length; i += step) if (jumps[key](i)) { go(i); break; }
+      for (let i = at + step; i >= 0 && i < paper.pieces.length; i += step) if (jumps[key](i)) { stepTo(i); break; }
     } else return;
     e.preventDefault();
   };
   const toSource = async () => {
+    if (isLooking) return;
     setSaid('');
     const known = lineOf(paper, place, report ?? null);
     if (known) { onJump!({ ...known, page: null }); return; }
@@ -340,12 +376,24 @@ function Reader({ paper, projectId, branch, report, onJump }: { paper: Paper } &
   // ---- the list
   const { found, total } = useMemo(() => findHeard(paper, query), [paper, query]);
   const isSearch = !!query.trim();
-  const list = entries[kind];
+  const listed = entries[kind];
   const about = KINDS.find((k) => k.value === kind)!;
   const count = kind === 'formulas'
-    ? `${list.length.toLocaleString('en-US')} different ${list.length === 1 ? 'formula' : 'formulas'}${entries.single ? '. Single letters and numbers are left out' : ''}.`
-    : `${list.length.toLocaleString('en-US')} ${list.length === 1 ? about.one : `${about.one}s`}${kind === 'figures' && list.some((f) => f.isUndescribed) ? `, ${list.filter((f) => f.isUndescribed).length} without a description` : ''}.`;
-  const pick = (piece: number) => { go(piece); setIsListOpen(false); };
+    ? `${listed.length.toLocaleString('en-US')} different ${listed.length === 1 ? 'formula' : 'formulas'}${entries.single ? '. Single letters and numbers are left out' : ''}.`
+    : `${listed.length.toLocaleString('en-US')} ${listed.length === 1 ? about.one : `${about.one}s`}${kind === 'figures' && listed.some((f) => f.isUndescribed) ? `, ${listed.filter((f) => f.isUndescribed).length} without a description` : ''}.`;
+  const pick = (piece: number) => {
+    go(piece);
+    setIsListOpen(false);
+    // while it speaks the voice says what was chosen, and a screen reader that reads it too would talk over it
+    if (!speaker.isPlaying) wanted.current = piece;
+    // on a narrow screen the list closes
+    else if (isListOpen) playButton.current?.focus({ preventScroll: true });
+  };
+  const showMore = () => {
+    const first = more * MAX_ENTRIES;
+    setMore(more + 1);
+    requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>('button')[first]?.focus());
+  };
   const entry = (e: Entry) => (
     <li key={e.piece + e.text}>
       <button type="button" className="reader__entry" data-level={kind === 'headings' ? Math.min(e.level!, 5) : undefined} aria-current={(kind === 'formulas' ? e.piece === at : e.place === place) || undefined} onClick={() => pick(e.piece)} data-testid="reader-entry">
@@ -355,11 +403,11 @@ function Reader({ paper, projectId, branch, report, onJump }: { paper: Paper } &
   );
 
   return (
-    <div className="reader">
+    <div className="reader" onFocus={(e) => { focused.current = e.target; }}>
       <div className="reader__bar" role="group" aria-label="Read aloud">
-        <button type="button" className="btn btn--primary reader__play" onClick={toggle} disabled={!speaker.voice} data-testid="reader-play">{speaker.isPlaying ? <IconPause /> : <IconPlay />}{speaker.isPlaying ? 'Pause' : 'Play'}</button>
-        <button type="button" className="btn btn--icon" onClick={() => go(at - 1)} disabled={at === 0} aria-label="Previous sentence" data-tip="Previous sentence" data-testid="reader-previous"><IconChevronLeft /></button>
-        <button type="button" className="btn btn--icon" onClick={() => go(at + 1)} disabled={at === paper.pieces.length - 1} aria-label="Next sentence" data-tip="Next sentence" data-testid="reader-next"><IconChevronRight /></button>
+        <button ref={playButton} type="button" className="btn btn--primary reader__play" onClick={toggle} aria-disabled={!speaker.voice || undefined} data-testid="reader-play">{speaker.isPlaying ? <IconPause /> : <IconPlay />}{speaker.isPlaying ? 'Pause' : 'Play'}</button>
+        <button type="button" className="btn btn--icon" onClick={() => stepTo(at - 1)} aria-disabled={at === 0 || undefined} aria-label="Previous sentence" data-tip="Previous sentence" data-testid="reader-previous"><IconChevronLeft /></button>
+        <button type="button" className="btn btn--icon" onClick={() => stepTo(at + 1)} aria-disabled={at === paper.pieces.length - 1 || undefined} aria-label="Next sentence" data-tip="Next sentence" data-testid="reader-next"><IconChevronRight /></button>
         {offered.length > 0 && (
           <>
             <label className="reader__choice"><span className="reader__label">Speed</span>
@@ -375,10 +423,11 @@ function Reader({ paper, projectId, branch, report, onJump }: { paper: Paper } &
           </>
         )}
         <span className="reader__gap" />
-        {onJump && <button type="button" className="btn" onClick={() => void toSource()} disabled={isLooking} data-testid="reader-source"><IconToSource />Show in source</button>}
+        {onJump && <button type="button" className="btn" onClick={() => void toSource()} aria-disabled={isLooking || undefined} data-testid="reader-source"><IconToSource />Show in source</button>}
         <button type="button" className="btn reader__jump" onClick={() => setIsListOpen(!isListOpen)} aria-expanded={isListOpen} aria-controls={`${ids}-list`} data-testid="reader-list-open">{isListOpen ? 'Back to the text' : 'Jump to…'}</button>
       </div>
       <div role={speaker.isPlaying ? undefined : 'status'} className="reader__status" data-testid="reader-status">{[said, note].filter(Boolean).map((t) => <p key={t} className="reader__note">{t}</p>)}</div>
+      <div role={speaker.isPlaying ? undefined : 'status'} className="visually-hidden" data-testid="reader-step">{step && !speaker.isPlaying && <p key={step.n} lang={step.lang}>{step.text}</p>}</div>
       <div className="reader__panes" data-list={isListOpen ? 'open' : undefined}>
         <div className="reader__side" id={`${ids}-list`} role="group" aria-label="Jump to">
           <input
@@ -386,13 +435,13 @@ function Reader({ paper, projectId, branch, report, onJump }: { paper: Paper } &
             onChange={(e) => { setQuery(e.target.value); setMore(1); }} onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.preventDefault(); setQuery(''); } }} data-testid="reader-search"
           />
           {!isSearch && <Segmented value={kind} options={KINDS.map(({ value, label }) => ({ value, label, testId: `reader-${value}` }))} onChange={(k) => { setKind(k); setMore(1); }} label="List" className="reader__kinds" />}
-          <p className="reader__count" role={isSearch && !speaker.isPlaying ? 'status' : undefined} data-testid="reader-count">{isSearch ? total ? `${total.toLocaleString('en-US')} ${total === 1 ? 'sentence' : 'sentences'}${total > found.length ? `, the first ${found.length} here` : ''}.` : 'Nothing that is heard has these words.' : list.length ? count : about.none}</p>
-          <ul className="reader__list">
+          <p className="reader__count" role={isSearch && !speaker.isPlaying ? 'status' : undefined} data-testid="reader-count">{isSearch ? total ? `${total.toLocaleString('en-US')} ${total === 1 ? 'sentence' : 'sentences'}${total > found.length ? `, the first ${found.length} here` : ''}.` : 'Nothing that is heard has these words.' : listed.length ? count : about.none}</p>
+          <ul ref={list} className="reader__list">
             {isSearch
               ? found.map((f) => <li key={f.piece}><button type="button" className="reader__entry" aria-current={f.piece === at || undefined} onClick={() => pick(f.piece)} data-testid="reader-found">{f.before}<mark>{f.hit}</mark>{f.after}</button></li>)
-              : list.slice(0, more * MAX_ENTRIES).map(entry)}
+              : listed.slice(0, more * MAX_ENTRIES).map(entry)}
           </ul>
-          {!isSearch && list.length > more * MAX_ENTRIES && <button type="button" className="btn btn--small" onClick={() => setMore(more + 1)}>Show more</button>}
+          {!isSearch && listed.length > more * MAX_ENTRIES && <button type="button" className="btn btn--small" onClick={showMore}>Show more</button>}
         </div>
         <div
           ref={pane} className="reader__text" tabIndex={0} role="region" aria-label="The paper as it is read" aria-describedby={`${ids}-keys`} lang={paper.lang}

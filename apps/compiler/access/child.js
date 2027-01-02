@@ -4,11 +4,11 @@
  * it confined, under a memory limit, and ends it at the deadline.
  *
  * Its argument is JSON: { dir, rootFile, runIn, engine, original, recorded,
- * record, out, fonts, glyphs, missing, until, web }: `recorded` is the PDF
+ * record, out, fonts, glyphs, missing, hasOpen, until, web }: `recorded` is the PDF
  * `record` describes; for LuaLaTeX and XeLaTeX `record` holds the marks of the second
  * run and `recorded` is the original. `missing` are the characters the engine's
  * log says a font dropped ({ char, font, times }), which the record does not
- * carry; `until`, when all has to be done. `web`, when a web page is wanted:
+ * carry; `hasOpen`, whether index.js has notes of its own for the report; `until`, when all has to be done. `web`, when a web page is wanted:
  * { out, font }, the page's file and a font for its formulas. The last whole
  * line it prints is the answer, JSON: { ok, reason, error, report, compiled,
  * faults }, `faults` for the log (guard.js); the page comes after a first
@@ -17,6 +17,7 @@
 const fs = require('fs');
 const { getCompileCacheDir } = require('module');
 const { tagAnyway } = require('./tag.js');
+const { isWhole } = require('./notes.js');
 const { compareApart, TooLarge } = require('./compare.js');
 const { TooDeep } = require('./depth.js');
 
@@ -38,9 +39,9 @@ function recordOf(file, pdf, engine) {
   return Buffer.from(writeRecord(bytes, pdf, { sameEngine: engine === 'lualatex' }).record, 'latin1');
 }
 
-async function main({ dir, rootFile, runIn, engine, original, recorded, record, out, fonts, glyphs, missing, until, web }) {
+async function main({ dir, rootFile, runIn, engine, original, recorded, record, out, fonts, glyphs, missing, hasOpen, until, web }) {
   const pdf = fs.readFileSync(recorded);
-  const { pdf: tagged, report, standIns, web: made, faults } = tagAnyway({ pdf, dir, rootFile, runIn, fonts, glyphs, missing, until }, () => recordOf(record, pdf, engine));
+  const { pdf: tagged, report, standIns, web: made, faults } = tagAnyway({ pdf, dir, rootFile, runIn, fonts, glyphs, missing, hasOpen, until }, () => recordOf(record, pdf, engine));
   report.engine = engine;
   for (const key of ['figures', 'symbols', 'untagged', 'notes', 'fonts']) report[key] = report[key].slice(0, MAX_ROWS);
   fs.writeFileSync(out, tagged);
@@ -50,8 +51,7 @@ async function main({ dir, rootFile, runIn, engine, original, recorded, record, 
     fs.rmSync(out, { force: true });
     throw err;
   }
-  report.passed = !['figures', 'symbols', 'untagged'].some((key) => report[key].length) && !report.notes.some((note) => note.open)
-    && report.fonts.every((f) => f.standIn) && !report.pages.different.length;
+  report.passed = isWhole(report) && !report.pages.different.length;
   if (report.pages.different.length || !report.pages.total) {
     fs.rmSync(out, { force: true });
     const n = report.pages.different.length;

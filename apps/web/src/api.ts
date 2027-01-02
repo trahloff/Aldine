@@ -1026,14 +1026,14 @@ export const api = {
     req<ChangesJob>(`/api/projects/${id}/changes-pdf`, { method: 'POST', body: JSON.stringify({ branch, since, added, deleted }) }),
   changesPdfStatus: (id: string, job: string) =>
     req<ChangesJob>(`/api/projects/${id}/changes-pdf/${encodeURIComponent(job)}`),
-  /** Has an accessible PDF made of a copy of the branch; the answer links it and says what is still open. */
-  startAccessiblePdf: (id: string, branch: string) =>
-    req<AccessiblePdfJob>(`/api/projects/${id}/accessible`, { method: 'POST', body: JSON.stringify({ branch }) }),
-  accessiblePdfStatus: (id: string, job: string) =>
-    req<AccessiblePdfJob>(`/api/projects/${id}/accessible/${encodeURIComponent(job)}`),
+  /** Has an accessible PDF made of a copy of the branch; the answer links it and says what is still open. `asker`: a name for whoever follows it, so that leaving gives up only their place. */
+  startAccessiblePdf: (id: string, branch: string, asker: string) =>
+    req<AccessiblePdfJob>(`/api/projects/${id}/accessible`, { method: 'POST', body: JSON.stringify({ branch, asker }) }),
+  accessiblePdfStatus: (id: string, job: string, asker?: string) =>
+    req<AccessiblePdfJob>(`/api/projects/${id}/accessible/${encodeURIComponent(job)}${asker ? `?asker=${asker}` : ''}`),
   /** Gives up its place in line; one that has begun goes on. Sent even while the page closes. */
-  leaveAccessiblePdf: (id: string, job: string) =>
-    req<{ ok: boolean }>(`/api/projects/${id}/accessible/${encodeURIComponent(job)}/leave`, { method: 'POST', keepalive: true }),
+  leaveAccessiblePdf: (id: string, job: string, asker: string) =>
+    req<{ ok: boolean }>(`/api/projects/${id}/accessible/${encodeURIComponent(job)}/leave`, { method: 'POST', body: JSON.stringify({ asker }), keepalive: true }),
   /** The one made last on the branch, by anyone; url null when there is none. */
   latestAccessiblePdf: (id: string, branch: string) =>
     req<{ url: string | null; web?: string | null; madeAt?: number; older?: boolean }>(`/api/projects/${id}/accessible?branch=${encodeURIComponent(branch)}`),

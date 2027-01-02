@@ -36,6 +36,9 @@ const JOB_TTL_MS = Number(process.env.ALDINE_ACCESSIBLE_JOB_TTL_MS || 30 * 60_00
 /** ALDINE_ACCESSIBLE_PDF=0: nobody on this server is offered one, and none is made. */
 export const accessibleOff = (): boolean => process.env.ALDINE_ACCESSIBLE_PDF === '0';
 export const ACCESSIBLE_OFF = 'Accessible PDFs are switched off on this server.';
+export const ACCESSIBLE_WAITS = 'You already have an accessible PDF waiting in line, for another project or branch. Try again when that one has begun, or cancel it where you asked for it. If you closed that tab, wait three minutes.';
+/** Without sign-in a person is an address, and another may be behind the same one. */
+export const ACCESSIBLE_WAITS_HERE = 'An accessible PDF from your network address is already waiting in line, for another project or branch. Try again when that one has begun, or cancel it where it was asked for. If that tab was closed, wait three minutes.';
 /**
  * With which engines the app offers one; null: with none, as it is switched off,
  * the compiler's image is too old or it has not answered yet. While the compiler
@@ -607,9 +610,8 @@ export interface AccessibleJob {
   report?: AccessibleReport;
   error?: string;
   status?: number;
-  /** How many dialogs follow it, and when one of them last asked how it is going. */
-  askers: number;
-  seenAt: number;
+  /** The dialogs that follow it, each with when it last asked how it is going. */
+  askers: Map<string, number>;
   place: Place;
 }
 
@@ -632,25 +634,56 @@ export function currentAccessible(owner: string, projectId: string, branch: stri
   return null;
 }
 
-/** Whoever asks for the one there is (currentAccessible): it stays in line until each of them has left. */
-export function joinAccessible(job: AccessibleJob): AccessibleJob {
-  job.askers++;
-  job.seenAt = Date.now();
+/**
+ * Whether this person has one waiting already, whatever it is of: each has one
+ * place in line. One that runs is none, and a place nobody has asked about for
+ * AWAY_MS is given up here, as it would be at its turn.
+ */
+export function waitsForAccessible(owner: string): boolean {
+  for (const j of jobs.values()) {
+    if (!j.waiting || j.owner !== owner) continue;
+    if (isFollowed(j)) return true;
+    forget(j);
+  }
+  return false;
+}
+
+/** Pages from before askers had names send none. They count one by one, and no name of a page looks like these. */
+const OLD = 'old ';
+const MAX_ASKERS = 50;
+let olds = 0;
+const askerOf = (asker: unknown): string | null => (typeof asker === 'string' && /^[\w-]{8,64}$/.test(asker) ? asker : null);
+/** Whether one of its dialogs is still there. */
+const isFollowed = (job: AccessibleJob): boolean => [...job.askers.values()].some((seen) => Date.now() - seen <= AWAY_MS);
+
+/** Whoever asks for the one there is (currentAccessible): it stays in line until each of them has left. `asker`: the name the dialog gave itself. */
+export function joinAccessible(job: AccessibleJob, asker?: unknown): AccessibleJob {
+  const name = askerOf(asker) ?? `${OLD}${olds++}`;
+  job.askers.set(name, Date.now());
+  // the one not heard of for longest makes room
+  if (job.askers.size > MAX_ASKERS) job.askers.delete([...job.askers].reduce((a, b) => (b[1] < a[1] ? b : a))[0]);
   return job;
+}
+
+/** A dialog has asked how it is going. One that never joined, or left, does not join by that. */
+export function followAccessible(job: AccessibleJob, asker?: unknown): void {
+  const name = askerOf(asker);
+  if (name) { if (job.askers.has(name)) job.askers.set(name, Date.now()); return; }
+  for (const own of job.askers.keys()) if (own.startsWith(OLD)) job.askers.set(own, Date.now());
 }
 
 /**
  * Takes a place in line, or starts at once when nobody is in front. The caller
- * has checked who may ask. `begin`, asked when its turn comes, takes what the
+ * has checked who may ask, and that the owner has no other place (waitsForAccessible). `begin`, asked when its turn comes, takes what the
  * run needs of its owner's share: until it says true the job waits and holds
  * nothing. `end` runs once after a job that began, whichever way it ended.
  */
-export function startAccessible(projectId: string, branch: string, owner: string, author?: gitops.CommitAuthor, begin: () => boolean = () => true, end?: () => void): AccessibleJob {
+export function startAccessible(projectId: string, branch: string, owner: string, author?: gitops.CommitAuthor, begin: () => boolean = () => true, end?: () => void, asker?: unknown): AccessibleJob {
   prune();
   const id = crypto.randomBytes(8).toString('hex');
-  const job: AccessibleJob = { id, owner, projectId, branch, state: 'running', waiting: true, step: 'Starting', startedAt: Date.now(), askers: 1, seenAt: Date.now(), place: {
+  const job: AccessibleJob = { id, owner, projectId, branch, state: 'running', waiting: true, step: 'Starting', startedAt: Date.now(), askers: new Map(), place: {
     ready: () => {
-      if (Date.now() - job.seenAt > AWAY_MS) { forget(job); return false; }
+      if (!isFollowed(job)) { forget(job); return false; }
       return begin();
     },
     run: () => {
@@ -659,6 +692,7 @@ export function startAccessible(projectId: string, branch: string, owner: string
       return work(job, author).finally(end);
     },
   } };
+  joinAccessible(job, asker);
   liveFiles.add(id);
   jobs.set(id, job);
   line.join(job.place);
@@ -680,10 +714,11 @@ function work(job: AccessibleJob, author: gitops.CommitAuthor | undefined): Prom
     .finally(() => { job.finishedAt = Date.now(); job.step = ''; });
 }
 
-/** One of those who asked is gone. The last one's leaving gives up the place in line; a job that has begun goes on. */
-export function leaveAccessible(job: AccessibleJob): void {
-  job.askers--;
-  if (job.askers <= 0 && job.waiting) forget(job);
+/** One of those who asked is gone, and no other. The last one's leaving gives up the place in line; a job that has begun goes on. */
+export function leaveAccessible(job: AccessibleJob, asker?: unknown): void {
+  const name = askerOf(asker) ?? [...job.askers.keys()].find((own) => own.startsWith(OLD));
+  if (name) job.askers.delete(name);
+  if (job.waiting && !isFollowed(job)) forget(job);
 }
 
 function forget(job: AccessibleJob): void {
@@ -697,7 +732,6 @@ export function accessibleJob(projectId: string, id: string, owner: string): Acc
   prune();
   const j = jobs.get(id);
   if (!j || j.projectId !== projectId || j.owner !== owner) return null;
-  j.seenAt = Date.now();
   return j;
 }
 

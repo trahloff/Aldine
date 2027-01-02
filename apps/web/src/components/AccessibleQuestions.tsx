@@ -65,7 +65,7 @@ export default function AccessibleQuestions({ questions, keys, asked, tables, sp
     return () => { live = false; };
   }, []);
 
-  const { picks = {}, answers = {}, asking = {}, takenOut = {}, wrote = {} } = session;
+  const { picks = {}, answers = {}, asking = {}, left = {}, takenOut = {}, wrote = {} } = session;
   /** The comment line that answers for a table now. */
   const saidOf = (s: Spot) => saidHead(s.said, answers[s.key], !!takenOut[s.key], wrote[s.key]);
   const states = questions.map((q, i) => answersOf(q, spots[i], answers));
@@ -80,7 +80,7 @@ export default function AccessibleQuestions({ questions, keys, asked, tables, sp
   };
   /** How the table of a question is told now, what the picture does not show included. */
   const headNow = (i: number): Head => toldNow(asked[i]!, answers[spots[i][0].key] ?? questions[i].answer ?? undefined).head;
-  const isAsked = (i: number) => canEdit && (!!asking[keys[i]] || states[i].isPart || (states[i].given === undefined && questions[i].answer === null));
+  const isAsked = (i: number) => canEdit && (!!asking[keys[i]] || states[i].isPart || (states[i].given === undefined && questions[i].answer === null && !left[keys[i]]));
   // one that is answered here stays in its place until the next report
   const isOld = (q: OpenQuestion) => q.answer !== null;
   const open = questions.flatMap((q, i) => (isOld(q) ? [] : [i]));
@@ -98,7 +98,8 @@ export default function AccessibleQuestions({ questions, keys, asked, tables, sp
     const [q, key] = [questions[i], keys[i]];
     const now = answerOf(i);
     const chosen = picks[key] ?? pickOf(i, now);
-    if (!chosen || ('value' in chosen && chosen.value === null && now === null)) {
+    if (chosen && 'value' in chosen && chosen.value === null && now === null) { leave(i); return; }
+    if (!chosen) {
       say(key, 'Choose how it should be read first.');
       radioOf(i)?.focus();
       return;
@@ -148,15 +149,28 @@ export default function AccessibleQuestions({ questions, keys, asked, tables, sp
       for (const t of tableIds) if (t.answer in to) delete ticks[t.id];
       const of = <T,>(all: Record<string, T> | undefined) => Object.fromEntries(Object.entries(all ?? {}).filter(([k]) => !(isAll && k === key) && !(k in to)));
       const takenOut = Object.fromEntries(Object.entries(to).flatMap(([k, v]) => (questions[i].kind === 'table' && v === null ? [[k, true as const]] : [])));
-      return { ...s, picks: of(s.picks), asking: of(s.asking), copied: of(s.copied), ticks, takenOut: { ...s.takenOut, ...takenOut }, wrote: { ...s.wrote, ...at }, answers: { ...s.answers, ...to } };
+      return { ...s, picks: of(s.picks), asking: of(s.asking), left: of(s.left), copied: of(s.copied), ticks, takenOut: { ...s.takenOut, ...takenOut }, wrote: { ...s.wrote, ...at }, answers: { ...s.answers, ...to } };
     });
   };
   const finish = (i: number, value: string | null) => {
     const many = spots[i].length > 1 ? ` for ${spots[i].length} tables` : '';
     onSaid(value === null ? `Answer taken out of the source${many}.` : `Answer added to the source${many}.`);
+    goOn(i);
+  };
+  /** Left open with nothing in the source to take out. */
+  const leave = (i: number) => {
+    const key = keys[i];
+    const without = <T,>(all: Record<string, T> = {}) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== key));
+    setProblems(({ [key]: _, ...rest }) => rest);
+    change((s) => ({ ...s, picks: without(s.picks), asking: without(s.asking), left: { ...s.left, [key]: true } }));
+    onSaid('Left open.');
+    goOn(i);
+  };
+  const goOn = (i: number) => {
     // on to the next one to answer; past the last, to what was just done
     const next = isOld(questions[i]) ? undefined : shown.find((k) => k > i && isAsked(k));
-    (next === undefined ? heads.current.get(keys[i]) : radioOf(next))?.focus();
+    // the name of a question that closes is another element then
+    requestAnimationFrame(() => (next === undefined ? heads.current.get(keys[i]) : radioOf(next))?.focus());
   };
 
   /** The comment of every table the question stands for; those that cannot be written keep it open. */
@@ -249,7 +263,7 @@ export default function AccessibleQuestions({ questions, keys, asked, tables, sp
                 ? <p className="access__done" data-testid="accessible-answer">{given !== undefined && given !== q.answer ? 'Answer added to the source' : 'Answered in the source'}: {toldOf(q, answer)}{others > 0 && `. ${others} of the tables ${others === 1 ? 'has an answer of its own' : 'have answers of their own'}`}</p>
                 : given !== undefined && given !== q.answer
                   ? <p className="access__done" data-testid="accessible-answer">Answer taken out of the source.</p>
-                  : q.now && <p className="access__note">Read now as: {now?.told ?? q.now}</p>}
+                  : (left[key] || q.now) && <p className="access__note" data-testid="accessible-left">{[left[key] && 'Left open', q.now && `Read now as: ${now?.told ?? q.now}`].filter(Boolean).join('. ')}</p>}
               {canEdit && canWrite && (
                 <div className="access__acts">
                   <button type="button" className="btn btn--small btn--ghost" onClick={() => askAgain(i)} aria-label={`Change the answer for ${called}`} data-testid="accessible-answer-change">Change</button>

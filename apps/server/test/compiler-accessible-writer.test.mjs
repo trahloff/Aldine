@@ -845,19 +845,20 @@ Z
   eq(languageByWords('Mlýn stojí na kopci nad řekou, kde fouká silný vítr. '.repeat(20)), { tag: null }, 'a language not known here stays open');
   eq(languageByWords('Ein Satz.'), null, 'a few words tell nothing');
   eq(['The wheel turns.', 'Ein Satz.', 'Mlýn stojí na kopci.', ''].map(isEnglish), [true, false, false, false], 'but English ones are known by one small word');
-  const xmpAfter = (xmp, info = {}) => {
+  const xmpAfter = (xmp, info = {}, more = {}) => {
     const pdf = new Pdf(read('details', 'main.pdf'));
     if (xmp) pdf.root().set('Metadata', pdf.addStream({}, Buffer.from(xmp), true));
     const own = pdf.get(pdf.trailer.get('Info'));
     for (const [k, v] of Object.entries(info)) own.set(k, new Str(Buffer.from(v, 'latin1')));
-    describe(pdf, 'Birds & songs', 'en-US');
+    describe(pdf, 'Birds & songs', 'en-US', more);
     const after = new Pdf(pdf.save('1.7'));
     return after.data(after.get(after.root().get('Metadata'))).toString();
   };
   const authors = (inner) => `<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">${inner}</rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
-  const kept = xmpAfter(authors('<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" pdfaid:part="2"><dc:title><rdf:Alt><rdf:li>Old</rdf:li></rdf:Alt></dc:title><dc:rights><rdf:Alt><rdf:li>CC BY</rdf:li></rdf:Alt></dc:rights><pdfaid:conformance>B</pdfaid:conformance></rdf:Description>'));
+  const kept = xmpAfter(authors('<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" pdfaid:part="2"><dc:title><rdf:Alt><rdf:li>Old</rdf:li></rdf:Alt></dc:title><dc:rights><rdf:Alt><rdf:li>CC BY</rdf:li></rdf:Alt></dc:rights><pdfaid:conformance>B</pdfaid:conformance></rdf:Description>'), {}, { isUA: true });
   check(kept.includes('CC BY') && kept.includes('Birds &amp; songs') && kept.includes('<pdfuaid:part>1<'), 'the licence in the metadata stays');
   check(!kept.includes('Old') && !/pdfaid:(part|conformance)/.test(kept), 'the title is said once, and the copy claims no PDF/A');
+  check(!xmpAfter(authors('<rdf:Description rdf:about="" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/" pdfuaid:part="1"/>')).includes('pdfuaid:part'), 'a claim of the author to be PDF/UA does not pass for the copy');
   const broken = xmpAfter(authors('<rdf:Description><dc:rights>CC BY</rdf:Description>'), { Author: 'Ada Example' });
   check(!broken.includes('CC BY') && broken.includes('<dc:creator><rdf:Seq><rdf:li>Ada Example<'), 'metadata that is no XML is made anew, with the author');
 }

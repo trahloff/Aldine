@@ -100,7 +100,7 @@ async function openDialog(page: Page, request: APIRequestContext, html: string, 
   if (voices) await fakeVoices(page, voices);
   const at = (kind: string) => `/api/projects/${id}/output?branch=main&path=.aldine-out/x.${kind}`;
   await page.route(`**/api/projects/${id}/accessible`, (r) => r.fulfill({ status: 202, json: { job: 'j', state: 'running', step: '', elapsedMs: 0 } }));
-  await page.route(`**/api/projects/${id}/accessible/j`, (r) => r.fulfill({ json: { job: 'j', state: 'done', step: '', elapsedMs: 1, url: at('pdf'), web: at('html'), report } }));
+  await page.route(`**/api/projects/${id}/accessible/j*`, (r) => r.fulfill({ json: { job: 'j', state: 'done', step: '', elapsedMs: 1, url: at('pdf'), web: at('html'), report } }));
   await page.route(`**/api/projects/${id}/output?**x.html`, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
   await openProject(page, id);
   await page.getByTestId('pdf-download').click();
@@ -223,6 +223,76 @@ test.describe('how it is read aloud', () => {
         expect(axe.violations.map((v) => `${theme} ${list} ${v.id}: ${v.nodes.map((n) => `${n.target} ${n.any[0]?.message ?? ''}`).join(' ')}`)).toEqual([]);
       }
     }
+  });
+
+  test('focus stays on something, and what is chosen is announced while no voice speaks', async ({ page, request }) => {
+    id = await openReader(page, request, pageOf('elsarticle'));
+    const focused = page.locator('.reader :focus');
+    const step = page.getByTestId('reader-step');
+    const live = page.getByTestId('accessible-reader').locator('[role="status"], [role="alert"], [aria-live]');
+    // a heading gets focus itself: with its role and level a screen reader says it
+    const heading = page.getByTestId('reader-entry').filter({ hasText: 'Introduction' });
+    await heading.press('Enter');
+    await expect(focused).toHaveText(/1\. Introduction/);
+    await expect(focused).toHaveRole('heading');
+    await expect(step).toHaveText('');
+    await page.getByTestId('reader-search').fill('GREATER than');
+    await page.getByTestId('reader-found').nth(1).press('Enter');
+    await expect(focused).toHaveText(/while .* do/);
+
+    // a step leaves focus on its button, and says the sentence
+    await page.getByTestId('reader-search').fill('birds');
+    await page.getByTestId('reader-search').press('Escape');
+    await page.getByTestId('reader-entry').first().press('Enter');
+    const [previous, next] = [page.getByTestId('reader-previous'), page.getByTestId('reader-next')];
+    while (!(await previous.isDisabled())) await previous.press('Enter');
+    await expect(previous).toBeFocused();
+    await expect(step).toHaveText('Graphical Abstract');
+    await expect(step).toHaveAttribute('role', 'status');
+    await next.press('Enter');
+    await expect(next).toBeFocused();
+    await expect(step).toHaveText('Loud Birds in Towns mark open star');
+
+    // the voice says it then, and nothing talks over it
+    await page.getByTestId('reader-play').press('Enter');
+    await expect(page.getByTestId('reader-play')).toBeFocused();
+    await heading.press('Enter');
+    expect(await last(page)).toMatch(/Introduction/);
+    await expect(heading).toBeFocused();
+    await next.press('Enter');
+    await expect(step).toHaveText('');
+    await expect(live).toHaveCount(0);
+
+    // on a narrow screen the list goes away with the entry that was pressed
+    await page.setViewportSize({ width: 390, height: 800 });
+    const openList = page.getByTestId('reader-list-open');
+    // a key pressed on what is not shown yet goes to what has focus
+    await expect(openList).toBeVisible();
+    await expect(heading).toBeHidden();
+    await openList.press('Enter');
+    await expect(heading).toBeVisible();
+    await heading.press('Enter');
+    await expect(heading).toBeHidden();
+    await expect(page.getByTestId('reader-play')).toBeFocused();
+    await page.getByTestId('reader-play').press('Enter');
+    await openList.press('Enter');
+    await expect(heading).toBeVisible();
+    await heading.press('Enter');
+    await expect(focused).toHaveText(/1\. Introduction/);
+  });
+
+  test('a step to a sentence with the same words is announced too', async ({ page, request }) => {
+    const html = pageOf('elsarticle').replace('<main>', '<main>\n<p>The same words.</p>\n<p>The same words.</p>');
+    id = await openReader(page, request, html);
+    const words = page.getByTestId('reader-step').locator('p');
+    await page.getByTestId('reader-next').press('Enter');
+    await expect(words).toHaveText('The same words.');
+    // a screen reader announces what is new in the document, not what stays there
+    const first = await words.elementHandle();
+    await page.getByTestId('reader-previous').press('Enter');
+    await expect(page.getByTestId('reader-previous')).toBeDisabled();
+    await expect(words).toHaveText('The same words.');
+    expect(await first!.evaluate((el) => el.isConnected)).toBe(false);
   });
 
   test('leads to the line in the source', async ({ page, request }) => {

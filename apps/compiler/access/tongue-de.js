@@ -46,6 +46,10 @@ module.exports = {
   withoutIs: (said) => said.replace(/^(?:ist|wird) /, ''),
   micro: (unit) => `Mikro${unit.toLowerCase()}`,
   ordinal: (word) => `${word}-te`,
+  /** Units behind a number, one and many. */
+  units: { meter: ['Meter', 'Meter'], second: ['Sekunde', 'Sekunden'], gram: ['Gramm', 'Gramm'], kelvin: ['Kelvin', 'Kelvin'], ampere: ['Ampere', 'Ampere'], volt: ['Volt', 'Volt'], watt: ['Watt', 'Watt'], joule: ['Joule', 'Joule'], newton: ['Newton', 'Newton'], tesla: ['Tesla', 'Tesla'], coulomb: ['Coulomb', 'Coulomb'], farad: ['Farad', 'Farad'], henry: ['Henry', 'Henry'], liter: ['Liter', 'Liter'], hertz: ['Hertz', 'Hertz'], pascal: ['Pascal', 'Pascal'], electronvolt: ['Elektronenvolt', 'Elektronenvolt'], mole: ['Mol', 'Mol'], parsec: ['Parsec', 'Parsec'], year: ['Jahr', 'Jahre'], radian: ['Radiant', 'Radiant'], steradian: ['Steradiant', 'Steradiant'], jansky: ['Jansky', 'Jansky'], erg: ['Erg', 'Erg'], hour: ['Stunde', 'Stunden'], minute: ['Minute', 'Minuten'], arcsecond: ['Bogensekunde', 'Bogensekunden'], arcminute: ['Bogenminute', 'Bogenminuten'], ohm: ['Ohm', 'Ohm'], barn: ['Barn', 'Barn'] },
+  prefixed: (prefix, unit) => (prefix ? ({ hecto: 'Hekto', deci: 'Dezi', centi: 'Zenti', micro: 'Mikro', pico: 'Piko' }[prefix] || prefix[0].toUpperCase() + prefix.slice(1)) + unit.toLowerCase() : unit),
+  per: (unit) => `pro ${unit}`,
   words: `
 equals|gleich
 is equal to|gleich
