@@ -81,8 +81,9 @@ Of 62 tables in new papers 13 had something wrong, mostly a name of a row or a
 column that was not marked as one. The dialog asks about 12 of them. With the
 right rows and columns ticked there, all 62 were right, see below.
 
-The kinds of fault found there are mended round by round. What is left shows
-only in papers nobody has read yet, so the count goes on.
+The kinds of fault found in these counts were mended round by round. Another
+round of the same kind would bring little; what is next is the test by people
+who use a screen reader.
 
 Nobody who uses a screen reader every day has tested it yet. So listen to your
 formulas and tables, with [Read aloud](#hear-it-in-aldine) for example, before

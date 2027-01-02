@@ -151,7 +151,8 @@ answers only confirmed what was told already.
 What spoiled the 14: a name of a row or a column that is not told as one (5), a
 name or an index told letter by letter (4), a slash or a bar that means something
 else there (4), a raised label told as a power (2, in the round before 8), and a
-sign told as "equivalent" (1). Some had several.
+sign told as "equivalent" (1). Some had several. The two labels are mended
+since; the number is the one from before.
 
 This version weighs names, raised letters and tables by what many papers show.
 In 172 tables of 84 papers kept aside 40 were wrong (23 %), and 49 by the rules
