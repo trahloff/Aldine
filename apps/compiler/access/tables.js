@@ -598,6 +598,9 @@ function isListOfPeers(grid) {
 }
 function isListOfValues(grid) {
   const rows = grid.map((r) => r.cells.filter((c) => c.pieces.some(shows)));
+  // 60 % is a share and no name, where every other row has one too and no line of its own parts the first from them
+  const isShare = ([, c]) => /^\d+(?:[.,]\d+)?\s*%$/.test(wordsOf(c.pieces).trim());
+  if (rows.length > 2 && rows.every((r) => r.length === 2 && r[1].column === 1 && /\p{L}{2}/u.test(wordsOf(r[0].pieces)) && isShare(r)) && new Set(grid.slice(1).map((r) => !!r.ruled)).size === 1) return true;
   return rows.length > 2 && rows.every((r) => r.length === 2 && r[1].column === 1) && rows.filter(([, c]) => /^[\[(]?[\u2212+-]?\d/.test(wordsOf(c.pieces).trim())).length > 0.8 * rows.length
     && /^[\u2212+-]?(?!(19|20)\d\d\b)\d+(\.\d+)?\s*\S*[^\W\d_]/u.test(wordsOf(rows[0][1].pieces).trim());
 }
