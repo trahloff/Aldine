@@ -1,0 +1,359 @@
+P: Barns.
+Sect
+  Caption: Table 1: Stores of a year
+  Table
+    TR
+      TD: Barn
+      TD: Hay
+      TD: Peat
+      TD: Salt
+    TR
+      TD: Barn 1
+      TD: 63.0
+      TD: 80.2
+      TD: 55.5
+    TR
+      TD: Barn 2
+      TD: 46.9
+      TD: 35.2
+      TD: 61.0
+    TR
+      TD: Barn 3
+      TD: 21.9
+      TD: 21.6
+      TD: 28.1
+    TR
+      TD: Barn 4
+      TD: 16.0
+      TD: 7.3
+      TD: 74.1
+    TR
+      TD: Barn 5
+      TD: 96.3
+      TD: 75.2
+      TD: 36.5
+    TR
+      TD: Barn 6
+      TD: 50.8
+      TD: 50.8
+      TD: 72.8
+    TR
+      TD: Barn 7
+      TD: 11.6
+      TD: 5.0
+      TD: 7.0
+    TR
+      TD: Barn 8
+      TD: 17.2
+      TD: 93.1
+      TD: 5.8
+    TR
+      TD: Barn 9
+      TD: 60.9
+      TD: 19.8
+      TD: 24.8
+    TR
+      TD: Barn 10
+      TD: 50.6
+      TD: 36.4
+      TD: 65.6
+    TR
+      TD: Barn 11
+      TD: 80.5
+      TD: 46.9
+      TD: 78.7
+    TR
+      TD: Barn 12
+      TD: 49.1
+      TD: 77.7
+      TD: 53.0
+    TR
+      TD: Barn 13
+      TD: 69.5
+      TD: 45.9
+      TD: 52.2
+    TR
+      TD: Barn 14
+      TD: 61.9
+      TD: 87.3
+      TD: 66.0
+    TR
+      TD: Barn 15
+      TD: 29.2
+      TD: 93.7
+      TD: 20.7
+    TR
+      TD: Barn 16
+      TD: 87.3
+      TD: 76.1
+      TD: 96.9
+    TR
+      TD: Barn 17
+      TD: 66.6
+      TD: 96.9
+      TD: 76.0
+    TR
+      TD: Barn 18
+      TD: 60.4
+      TD: 4.1
+      TD: 11.9
+    TR
+      TD: Barn 19
+      TD: 76.1
+      TD: 56.4
+      TD: 94.0
+    TR
+      TD: Barn 20
+      TD: 35.1
+      TD: 68.1
+      TD: 56.7
+    TR
+      TD: Barn 21
+      TD: 67.6
+      TD: 82.8
+      TD: 11.7
+    TR
+      TD: Barn 22
+      TD: 8.0
+      TD: 26.3
+      TD: 53.4
+    TR
+      TD: Barn 23
+      TD: 68.5
+      TD: 22.8
+      TD: 34.0
+    TR
+      TD: Barn 24
+      TD: 77.5
+      TD: 58.4
+      TD: 42.7
+    TR
+      TD: Barn 25
+      TD: 72.7
+      TD: 53.3
+      TD: 69.1
+    TR
+      TD: Barn 26
+      TD: 49.6
+      TD: 23.7
+      TD: 63.9
+    TR
+      TD: Barn 27
+      TD: 63.3
+      TD: 6.4
+      TD: 42.4
+    TR
+      TD: Barn 28
+      TD: 62.4
+      TD: 21.7
+      TD: 27.8
+    TR
+      TD: Barn 29
+      TD: 23.9
+      TD: 58.8
+      TD: 50.0
+    TR
+      TD: Barn 30
+      TD: 35.9
+      TD: 33.8
+      TD: 42.4
+    TR
+      TD: Barn 31
+      TD: 49.3
+      TD: 88.8
+      TD: 29.6
+    TR
+      TD: Barn 32
+      TD: 47.7
+      TD: 76.2
+      TD: 83.3
+    TR
+      TD: Barn 33
+      TD: 29.3
+      TD: 80.5
+      TD: 77.3
+    TR
+      TD: Barn 34
+      TD: 85.9
+      TD: 14.3
+      TD: 6.2
+    TR
+      TD: Barn 35
+      TD: 93.0
+      TD: 23.8
+      TD: 70.9
+    TR
+      TD: Barn 36
+      TD: 77.2
+      TD: 61.7
+      TD: 10.0
+    TR
+      TD: Barn 37
+      TD: 12.2
+      TD: 20.9
+      TD: 64.5
+    TR
+      TD: Barn 38
+      TD: 39.9
+      TD: 26.3
+      TD: 82.2
+    TR
+      TD: Barn 39
+      TD: 34.2
+      TD: 95.9
+      TD: 40.5
+    TR
+      TD: Barn 40
+      TD: 35.7
+      TD: 25.1
+      TD: 65.8
+    TR
+      TD: Barn 41
+      TD: 59.7
+      TD: 12.9
+      TD: 76.0
+    TR
+      TD: Barn 42
+      TD: 82.1
+      TD: 61.4
+      TD: 51.8
+    TR
+      TD: Barn 43
+      TD: 54.5
+      TD: 15.0
+      TD: 69.4
+    TR
+      TD: Barn 44
+      TD: 39.5
+      TD: 66.0
+      TD: 31.8
+    TR
+      TD: Barn 45
+      TD: 62.4
+      TD: 8.1
+      TD: 56.6
+    TR
+      TD: Barn 46
+      TD: 44.3
+      TD: 17.2
+      TD: 53.1
+    TR
+      TD: Barn 47
+      TD: 20.4
+      TD: 38.8
+      TD: 53.4
+    TR
+      TD: Barn 48
+      TD: 27.4
+      TD: 7.0
+      TD: 85.3
+    TR
+      TD: Barn 49
+      TD: 46.5
+      TD: 54.8
+      TD: 6.7
+    TR
+      TD: Barn 50
+      TD: 82.3
+      TD: 14.9
+      TD: 68.2
+    TR
+      TD: Barn 51
+      TD: 78.5
+      TD: 73.5
+      TD: 75.8
+    TR
+      TD: Barn 52
+      TD: 71.1
+      TD: 43.4
+      TD: 46.6
+    TR
+      TD: Barn 53
+      TD: 91.0
+      TD: 37.0
+      TD: 23.4
+    TR
+      TD: Barn 54
+      TD: 11.9
+      TD: 25.6
+      TD: 77.6
+    TR
+      TD: Barn 55
+      TD: 27.9
+      TD: 66.3
+      TD: 58.8
+    TR
+      TD: Barn 56
+      TD: 23.5
+      TD: 32.9
+      TD: 26.8
+    TR
+      TD: Barn 57
+      TD: 80.4
+      TD: 39.2
+      TD: 62.3
+    TR
+      TD: Barn 58
+      TD: 83.1
+      TD: 58.9
+      TD: 20.6
+    TR
+      TD: Barn 59
+      TD: 37.2
+      TD: 24.8
+      TD: 96.8
+    TR
+      TD: Barn 60
+      TD: 84.8
+      TD: 70.5
+      TD: 61.0
+    TR
+      TD: Barn 61
+      TD: 94.8
+      TD: 73.4
+      TD: 64.8
+    TR
+      TD: Barn 62
+      TD: 80.2
+      TD: 33.0
+      TD: 45.5
+    TR
+      TD: Barn 63
+      TD: 30.9
+      TD: 82.6
+      TD: 95.7
+    TR
+      TD: Barn 64
+      TD: 79.3
+      TD: 14.1
+      TD: 95.4
+    TR
+      TD: Barn 65
+      TD: 47.7
+      TD: 26.1
+      TD: 55.5
+    TR
+      TD: Barn 66
+      TD: 5.2
+      TD: 44.3
+      TD: 69.1
+    TR
+      TD: Barn 67
+      TD: 53.7
+      TD: 59.2
+      TD: 44.5
+    TR
+      TD: Barn 68
+      TD: 74.0
+      TD: 16.3
+      TD: 45.6
+    TR
+      TD: Barn 69
+      TD: 26.9
+      TD: 14.0
+      TD: 16.6
+    TR
+      TD: Barn 70
+      TD: 9.3
+      TD: 43.4
+      TD: 94.4

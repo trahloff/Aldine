@@ -1,8 +1,20 @@
-import type { AccessiblePlace, AccessibleReport, FigureGroup, OpenFigure } from '../api';
+import type { AccessibleEngines, AccessiblePlace, AccessibleReport, FigureGroup, OpenFigure } from '../api';
 import { safeStorage } from '../util/safeStorage';
 
 export const ACCESSIBLE_FLAG = 'aldine.experimental.accessiblePdf';
-export const accessibleOn = (): boolean => safeStorage.get(ACCESSIBLE_FLAG) === '1';
+/** On unless someone switched it off in this browser. */
+export const accessibleOn = (): boolean => safeStorage.get(ACCESSIBLE_FLAG) !== '0';
+/**
+ * Whether it is offered for a project. `server` has the engines its compiler can
+ * do it with (GET /api/auth/me). Who only fetches, a guest or anyone in a
+ * showcase, needs one that is `made`, not a compiler for it.
+ */
+export const offersAccessible = (server: AccessibleEngines | null, project: { engine?: string } | null, onlyFetches: boolean, made: boolean): boolean =>
+  accessibleOn() && !!server && !!project && (onlyFetches ? made : server[(project.engine || 'pdf') as keyof AccessibleEngines] === true);
+/** Why it cannot be made now, in place of the entry's second line. */
+export const ACCESSIBLE_NO_TEX = 'There is no .tex file to make it from';
+/** The entry, as the Download menu and the Share dialog show it. */
+export const ACCESSIBLE_ENTRY = { label: 'Accessible PDF…', badge: 'Beta', detail: 'For screen readers, following PDF/UA' };
 
 /** Something to do or to know, with its place in the source when there is one, else with its page when the sentence does not name it. */
 export interface ReportLine extends AccessiblePlace { text: string; places?: AccessiblePlace[] }
@@ -100,21 +112,23 @@ export function knownLines(r: AccessibleReport): string[] {
 
 export type Verdict = 'ready' | 'open' | 'none';
 
-/** `left`: figures still without a description, `added`: descriptions written since this PDF was made. `asked`: questions nobody answered, an offer that leaves the state as it is; `answered`: answers written since. */
-export function verdict(r: AccessibleReport, hasPdf: boolean, left: number, added: number, asked = 0, answered = 0): { state: Verdict; text: string } {
+/** `left`: figures still without a description, `added`: descriptions written since this PDF was made. `asked`: questions nobody answered, an offer that leaves the state as it is; `answered`: answers written since, `tables`: those for tables nobody asked about. */
+export function verdict(r: AccessibleReport, hasPdf: boolean, left: number, added: number, asked = 0, answered = 0, tables = 0): { state: Verdict; text: string } {
   const offer = asked ? ` ${asked} ${asked === 1 ? 'question' : 'questions'} could make it read better.` : '';
   if (!hasPdf) {
     const bad = r.pages.different;
     return { state: 'none', text: `There is no accessible PDF of this paper yet: ${bad.length ? `${pagesText(bad)} would not look` : 'its pages would not look'} like your usual PDF. The fault is in Aldine, not in your source.` };
   }
   const other = openLines(r).length;
+  const answers = answered + tables;
+  const done = [...(answered ? [`${answered} ${answered === 1 ? 'question' : 'questions'}`] : []), ...(tables ? [`${tables} ${tables === 1 ? 'table' : 'tables'}`] : [])];
   if (added) {
-    const many = added + answered;
-    const did = `${join([`${added} ${added === 1 ? 'figure' : 'figures'}`, ...(answered ? [`${answered} ${answered === 1 ? 'question' : 'questions'}`] : [])])} ${many === 1 ? 'is' : 'are'} done in the source.`;
+    const many = added + answers;
+    const did = `${join([`${added} ${added === 1 ? 'figure' : 'figures'}`, ...done])} ${many === 1 ? 'is' : 'are'} done in the source.`;
     return { state: 'open', text: `${did}${left ? ` ${figures(left)} yet.` : ''} Make the PDF again to put ${many === 1 ? 'it' : 'them'} in.${offer}` };
   }
-  const more = `${answered ? ` ${answered} ${answered === 1 ? 'question is' : 'questions are'} done in the source. Make the PDF again to use the ${answered === 1 ? 'answer' : 'answers'}.` : ''}${offer}`;
-  if ((r.passed || r.notes.some((n) => !n.open)) && !r.figures.length && !other) return { state: 'ready', text: `The accessible PDF is ready.${more || ' There is nothing left for you to do.'}` };
+  const more = `${answers ? ` ${join(done)} ${answers === 1 ? 'is' : 'are'} done in the source. Make the PDF again to use the ${answers === 1 ? 'answer' : 'answers'}.` : ''}${offer}`;
+  if ((r.passed || r.notes.some((n) => !n.open)) && !r.figures.length && !other) return { state: 'ready', text: `The accessible PDF is ready.${more || ' Aldine found nothing left to do.'}` };
   const what = [left ? figures(left) : '', other ? `${other} ${left ? 'other ' : ''}${other === 1 ? 'thing needs' : 'things need'} a look` : ''].filter(Boolean);
   return { state: 'open', text: `You can download the PDF, but it is not ready yet: ${what.length ? join(what) : 'the check did not pass it, and could not say why'}.${more}` };
 }

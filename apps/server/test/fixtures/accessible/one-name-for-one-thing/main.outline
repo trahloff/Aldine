@@ -6,14 +6,14 @@ P: The tree T = (T, d, ρ) has its bound R(x) ≤ C R(x) for the walk R and the 
   Formula alt=capital R
   Formula alt=a sub left Y sign
   Formula alt=a sub right Y sign
-P: With f ∗ g ∗ · · · ∗ h all signs are the same. The map is 1−Lipschitz on (0 − dimensional faces), and ((n − 1)
+P: With f ∗ g ∗ · · · ∗ h all signs are the same. The map is 1−Lipschitz on (0 − dimensional bricks), and ((n − 1
   Formula alt=f asterisk g asterisk dot dot dot asterisk h
   Formula alt=1 -
-  Formula alt=open paren 0 - dimensional faces close paren
-  Formula alt=open paren open paren n minus 1 close paren - dimensional faces close paren
+  Formula alt=open paren 0 - dimensional bricks close paren
+  Formula alt=open paren open paren n minus 1 close paren - dimensional bricks close paren
   Formula alt=a minus const
   Formula alt=If capital A is a subset of capital B then capital B is not equal to capital A.
   Formula alt=circle
-  Formula alt=open paren 2 comma 3 close paren concatenated with open paren 2 comma dot dot dot close paren equals open paren 2 comma 3 comma 2 comma dot dot dot close paren
+  Formula alt=open paren 4 comma 5 close paren concatenated with open paren 4 comma dot dot dot close paren equals open paren 4 comma 5 comma 4 comma dot dot dot close paren
   Formula alt=s concatenated with dot dot dot concatenated with t
   Formula alt=1 -

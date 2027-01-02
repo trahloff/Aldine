@@ -6,6 +6,8 @@
 const { block, each, isText, leaf, piecesOf, textOf, wordsOf } = require('./elements.js');
 const { replace } = require('./lists.js');
 
+/** Letters of a cell: fewer than this. */
+const SHORT = 24;
 const MARK = /^(?:\d{1,2}|[a-z]|[∗*⋆★†‡§¶‖#]{1,3})$/;
 /** Whether `p` is smaller than `q` beside it and stands higher. */
 const isAbove = (p, q) => !!q && p.stream === q.stream && p.size < 0.85 * q.size && p.y > q.y + 0.15 * q.size;
@@ -16,22 +18,33 @@ const markOfFormula = (x) => { const own = x?.role === 'Formula' && !x.display &
 function marksIn(kids) {
   const out = [];
   // most paragraphs have one size, and no mark
-  let [small, large] = [Infinity, 0];
-  for (const k of kids) {
-    if (k.role === 'Formula' && !k.pieces) continue;
-    for (const p of piecesOf(k)) if (isText(p) && p.text) { const { size } = p; if (size < small) small = size; if (size > large) large = size; }
-  }
+  let [small, large, letters] = [Infinity, 0, 0];
+  const measure = (k) => { for (const p of piecesOf(k)) if (isText(p) && p.text) { const { size } = p; letters++; if (size < small) small = size; if (size > large) large = size; } };
+  for (const k of kids) if (k.pieces || k.role !== 'Formula') measure(k);
+  // in g/cm³ with note e the mark is all that stands beside the formula; no other paragraph needs a look into its formulas, which takes long
+  if (!(small < 0.85 * large) && letters && letters < SHORT) for (const k of kids) if (!k.pieces && k.role === 'Formula') measure(k);
   if (!(small < 0.85 * large) && !kids.some(markOfFormula)) return out;
   let last = null;
+  // behind g/cm³ the mark stands above the line of the formula, not above its power
+  let formula = null;
+  const settle = () => {
+    if (!formula) return;
+    const own = piecesOf(formula).filter((p) => isText(p) && p.text);
+    const most = own.reduce((n, p) => Math.max(n, p.size), 0);
+    last = own.findLast((p) => p.size === most) || last;
+    formula = null;
+  };
   kids.forEach((k, n) => {
     if (!k.pieces) {
       const mark = markOfFormula(k);
-      if (mark) out.push({ mark, n, isFirst: !last, before: last, isApart: !!piecesOf(k).find((p) => isText(p) && p.text)?.space });
-      const own = piecesOf(k).filter((p) => isText(p) && p.text);
-      last = own.at(-1) || last;
+      if (mark) { settle(); out.push({ mark, n, isFirst: !last, before: last, isApart: !!piecesOf(k).find((p) => isText(p) && p.text)?.space }); }
+      // of two formulas beside each other the first may be the only one with letters
+      if (formula) settle();
+      formula = k;
       return;
     }
     const text = k.pieces.filter((p) => isText(p) && p.text);
+    if (text.length) settle();
     // where the next letter of another size stands
     const other = new Uint32Array(text.length);
     for (let i = text.length - 1; i >= 0; i--) other[i] = text[i + 1]?.size === text[i].size ? other[i + 1] : i + 1;

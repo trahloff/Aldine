@@ -354,6 +354,7 @@ maps to|wird abgebildet auf
 maps from|ist Bild von
 maps onto|bildet surjektiv ab auf
 embeds into|bettet ein in
+does not embed into|bettet nicht ein in
 restricted to|eingeschränkt auf
 in equilibrium with|im Gleichgewicht mit
 yields|ergibt
@@ -682,6 +683,7 @@ limit|Limes
 limit superior|Limes superior
 limit inferior|Limes inferior
 a table of|Tabelle mit
+a matrix of|Matrix mit
 with a line after column|mit einem Strich nach Spalte
 with a line after row|mit einem Strich nach Zeile
 and after row|und nach Zeile
@@ -697,6 +699,7 @@ row|Zeile
 columns|Spalten
 column|Spalte
 end table|Ende Tabelle
+end matrix|Ende Matrix
 blank|leer
 a value in|ein Wert je nach Fall,
 cases|Fälle
@@ -884,6 +887,9 @@ electronvolts|Elektronenvolt
 ohms|Ohm
 kilohms|Kiloohm
 megohms|Megaohm
+barns|Barn
+hours|Stunden
+minutes|Minuten
 gigaohms|Gigaohm
 teraohms|Teraohm
 milliohms|Milliohm
@@ -970,6 +976,12 @@ wavy line from|Wellenlinie von
 equal sign from|Gleichheitszeichen von
 corner sign|Eckzeichen
 itself|sich selbst
+each cell of row|jeder Zelle der Zeile
+each cell of column|jeder Zelle der Spalte
+to the next|zur nächsten
+to the one before|zur vorigen
+to the one below|zu der darunter
+to the one above|zu der darüber
 one-to-one|eins zu eins
 empty|leer
 Figure|Abbildung
@@ -1014,6 +1026,13 @@ number|Zahl
 dotted arrow|gepunkteter Pfeil
 dotted arrow from|gepunkteter Pfeil von
 dotted line from|gepunktete Linie von
+thick arrow from|dicker Pfeil von
+thick line from|dicke Linie von
+thick dashed arrow from|dicker gestrichelter Pfeil von
+thick dashed line from|dicke gestrichelte Linie von
+thick dotted arrow from|dicker gepunkteter Pfeil von
+thick dotted line from|dicke gepunktete Linie von
+thick two-way arrow from|dicker Pfeil in beide Richtungen von
 colour bar:|Farbskala:
 colour bar|Farbskala
 names|Namen
@@ -1028,6 +1047,7 @@ levels|Ebenen
 under|unter
 edge|Kante
 a node without words|ein Knoten ohne Worte
+the label beginning|Beschriftung mit dem Anfang
 the first|dem ersten
 the second|dem zweiten
 the third|dem dritten
@@ -1180,6 +1200,7 @@ line|Linie
 lines|Linien
 other line|weitere Linie
 other lines|weitere Linien
+other parts|weitere Teile
 other lines are not told|weitere Linien sind nicht genannt
 the lines and arrows are not told|die Linien und Pfeile sind nicht genannt
 other lines and arrows are not told|weitere Linien und Pfeile sind nicht genannt
@@ -1227,6 +1248,7 @@ how they belong together is not told|was wozu gehört, ist nicht genannt
 in all|insgesamt
 between the labels, not told one by one|zwischen den Beschriftungen, nicht einzeln beschrieben
 the values are not told|die Werte sind nicht genannt
+the bars stand one on another|die Balken stehen übereinander
 other values are not told|weitere Werte sind nicht genannt
 the values and error bars are not told|die Werte und Fehlerbalken sind nicht genannt
 other values and error bars are not told|weitere Werte und Fehlerbalken sind nicht genannt

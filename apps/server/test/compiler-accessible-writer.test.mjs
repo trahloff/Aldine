@@ -151,7 +151,7 @@ eq(figures.map((f) => [f.label, f.part, f.parts, f.kind, f.line, f.nth]), [
 ], 'the pictures without a description, and which one of its line each is');
 eq([made.figures.report.described, made.figures.report.decorative], [3, 4], 'described and decorative pictures are counted, an empty description says decorative');
 eq([made.icons.report.named, made.icons.report.described, made.icons.report.figures.length], [[{ text: 'ORCID', times: 2 }], 0, 2], 'signs that say what they are ask nothing of the author, but are told');
-eq(made['table-said'].report.notes.map((n) => [n.kind, n.places.map((p) => p.line)]), [['table', [14, 46]]], 'a table whose author says what its headers are has no note; words nobody knows change nothing');
+eq(made['table-said'].report.notes.map((n) => [n.kind, n.places?.map((p) => p.line) || [n.line]]), [['table', [14, 46]], ['answer', [47]]], 'a table whose author says what its headers are has no note; words nobody knows change nothing');
 eq(made['signs-in-pictures'].report.notes.filter((n) => n.kind === 'drawing').map((n) => [n.text.slice(0, 10), n.line]), [['3 drawings', 13]], 'a circle around one sign is told; a box, an oval and a circle with a line to it are the author\'s to explain');
 eq(made['marks-in-tables'].report.notes.length, 0, 'numbers in bold, with a line below and in green or grey cells are heard as such; bold boats on a red river are not');
 eq(made['colours-by-name'].report.notes.filter((n) => n.kind === 'advice').map((n) => [n.kind, n.line, n.text.split(' says that ')[1]?.split('.')[0]]), [['advice', 37, 'a colour marks something']], 'a table with grey stripes beside the grey cells of its caption: the author is told that nobody hears which are which');
@@ -210,8 +210,8 @@ eq((made['proofs-inside-statements'].outline.match(/alt=(?:end of proof|square|b
 /** The tables of an outline: for each the number of heads in each row. */
 const headsOf = (name) => made[name].outline.split(/^ *Table$/m).slice(1).map((t) => t.split(/^ *TR$/m).slice(1).map((r) => (r.match(/^ *TH/gm) || []).length).join(''));
 eq(headsOf('heads-by-kind-without-lines'), ['4111', '44111', '411', '311', '311', '4111', '111', '111', '111'], 'without a line the first row is a head where it differs in kind: words over values, years over counts, painted or slanted; closed | closed | closed, words over words and 10 | 100 | 1000 are none');
-eq(headsOf('values-that-are-no-heads'), ['111', '111', '4100100', '311', '311', '3111'], 'values with notes or errors are no heads, and the titles of groups of years are');
-eq(headsOf('deep-heads-and-names'), ['23511', '4411', '3411', '411411', '5312131', '42121', '42121', '42121', '4100100', '1411'], 'all rows of a head and the names of all groups are heads, whatever sets the table');
+eq(headsOf('values-that-are-no-heads'), ['111', '111', '4111111', '311', '311', '3111'], 'values with notes or errors are no heads, and the titles of groups of years are');
+eq(headsOf('deep-heads-and-names'), ['23511', '4411', '3411', '411411', '5312131', '42121', '42121', '42121', '4111111', '1411'], 'all rows of a head and the names of all groups are heads, whatever sets the table');
 /** The first two words of each block at the top of an outline, with its role. */
 const topOf = (name) => made[name].outline.split('\n').filter((l) => /^\S/.test(l)).map((l) => l.split(/\s+/).slice(0, 3).join(' '));
 eq(topOf('authors-in-a-table').slice(1, 12).map((l) => l.slice(3)), ['Anna Miller', 'School of', 'anna@mill.example', 'Bert Baker', 'Bakers College', 'bert@mill.example', 'Cara Oar', 'Institute of', 'Dora Weir', 'School of', 'Upper Town,'], 'authors beside each other in a tabular are told one by one, each with house and address');

@@ -1,0 +1,34 @@
+H1: Over Two Pages
+P: Ada Example
+H2: 1 Table
+Sect
+  Caption: Table 1: Counts.
+  Table
+    TR
+      TH: Bird
+      TH: Count
+    TR
+      TH: Robin
+      TD: 1
+    TR
+      TH: Wren
+      TD: 2
+    TR
+      TH: Owl
+      TD: 3
+    TR
+      TH: Crow
+      TD: 4
+    TR
+      TH: Rook
+      TD: 5
+    TR
+      TH: Swift
+      TD: 6
+    TR
+      TH: Tern
+      TD: 7
+    TR
+      TH: Gull
+      TD: 8
+P: A sentence that begins on one page and has to go on for a while, so that it ends on the next one, whatever num

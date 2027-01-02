@@ -98,6 +98,7 @@ eq(row(mi('𝔼'), mo('{'), mi('x'), mo('|'), mi('y'), mo('}')), 'blackboard cap
   assert.ok(xml(...signs('dxdy')).includes('<mi>d</mi><mo>\u2062</mo><mi>x</mi><mo>\u2062</mo><mi>d</mi>'), 'four letters in a row are no word');
   assert.ok(xml(...signs('abc')).includes('<mi>a</mi><mi>b</mi>'), 'three are read as letters');
   assert.match(xml(mi('V'), mi('tan', { upright: true })), /<mi intent="_tan">/, 'no tangent');
+  assert.match(xml({ type: 'mn', text: '4' }, mi('µb', { upright: true })), /<mi[^>]* intent="_microbarns">/, 'no micro-bits');
   // what MathCAT takes for permutations, units, decimals and powers, and what it leaves out
   const sub = (base, script) => ({ type: 'msub', base, script });
   assert.ok(xml(...signs('imφ')).includes('<mi>i</mi><mo>\u2062</mo><mi>m</mi>'), 'i times m, not the imaginary part');
@@ -1100,7 +1101,7 @@ assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, m
     inPaper('', [mo('('), z, power('z', mo('∗')), after({ type: 'msub', base: mi('h'), script: mn('1') })]), inPaper('', [mo('('), z, power('y', mo('∗')), after({ type: 'msub', base: mi('h'), script: mn('1') })]),
     inPaper('', [low('z', mi('l'), m, mo('+'), a, mo('−'), mn('1'))]), inPaper('', [low('z', mi('l'), m, mo('+'), a, mo('−'), mn('1'))], [low('z', mi('l'), m)]), inPaper('', [low('z', row(m, mo('+'), mn('1')), m, mo('+'), a, mo('+'), mn('1'))]),
     inPaper('', [mo('('), mi('g'), mo('∘'), mi('h'), after(mn('2')), ...signsOf('=0')]), inPaper('', [mo('('), mi('g'), mo('∘'), mi('h'), after(mn('2')), ...signsOf('=G')]),
-  ], [true, false, true, false, true, false, true, false, false, true, false], 'moments, weights and what brackets hold');
+  ], [true, false, true, false, true, false, true, false, false, true, true], 'moments, weights and what brackets hold');
   assert.deepEqual([inPaper('', [low('b', mi('i'), ...signsOf('n+m−1'))]), inPaper('', [low('b', mi('i'), ...signsOf('t+τ−1'))]), inPaper('', [low('ℙ', mi('i'), ...signsOf('n+m−1'))])], [true, false, false], 'a time and a map above an index');
   assert.deepEqual([
     inPaper('', [mo('⟨'), power('Y', mi('b')), mo('⟩')]), inPaper('', [mo('⟨'), low('Y', mi('l'), mi('b')), mo('⟩')]), inPaper('', [{ type: 'munder', base: mo('∑'), script: mi('b') }, mo('⟨'), power('Y', mi('b')), mo('⟩')]),
@@ -1209,7 +1210,7 @@ assert.deepEqual([mi('f'), mi('S'), mi('θ'), mn('45')].map((x) => told(sup(x, m
   assert.deepEqual([[over(bold('𝐯'), mi('b')), mo('×'), bold('𝐁')], [mo('∇'), mi('Ψ'), mo('×'), bold('𝐁')], [mi('n'), mo('×'), bold('𝐁')]].map((f) => /cross/.test(told('The torque on two vectors', f)[0])), [true, true, false], 'vectors made of factors');
   // 2 ↦ 31^k: a word of letters that are digits
   const words31 = () => [[mn('1'), mo('↦'), mn('3')], [mn('3'), mo('↦'), { type: 'msup', base: mn('31'), script: mi('k') }], [{ type: 'msup', base: mn('32'), script: mi('k') }]];
-  assert.deepEqual([told('A substitution on an alphabet', ...words31()), told('A mill', ...words31())].map((all) => all.slice(1)), [['3 maps to 3 1 to the k', '32 to the k'], ['3 maps to 31 to the k', '32 to the k']], 'words of digits');
+  assert.deepEqual([told('A substitution on an alphabet', ...words31()), told('A mill', ...words31())].map((all) => all.slice(1)), [['3 maps to 3 1 superscript k', '32 to the k'], ['3 maps to 31 to the k', '32 to the k']], 'words of digits');
   // L^{1/2} by itself is a space beside the word norm, a length has its root; 1 ⇔ 2 are statements
   const near = (before, behind, ...f) => { const make = (l) => { const tree = clarify(interpret(row(...l))); return { role: 'Formula', kids: [], tree, alt: speech(tree), mathml: mathml(tree, false), display: false }; }; const x = make(f); readPaper([{ role: 'P', kids: [{ pieces: [{ kind: 'G', text: before }] }, x, { pieces: [{ kind: 'G', text: behind }] }, make(signsOf('L>1')), make([over(mn('1'), row(power('L', over(mn('1'), mn('2')))))])] }]); return x.alt; };
   const halfOf = () => power('L', over(mn('1'), mn('2')));

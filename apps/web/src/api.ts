@@ -320,6 +320,8 @@ export interface CompileStatus {
   numbersOld?: boolean;
   /** The main document as of its last run. */
   mainDocument?: string;
+  /** An accessible PDF of the branch is there to fetch. Said only to those who cannot have one made: guests, and everyone in a showcase. */
+  accessibleMade?: true;
   /** Without a `result`: the PDF an earlier run left, which the server no longer remembers. */
   lastPdf?: Required<Pick<CompileResult, 'rootFile' | 'pdf' | 'pdfUrl' | 'pdfStale' | 'pdfErrors' | 'compileId'>>;
 }
@@ -700,6 +702,8 @@ export interface SubmissionJob {
   error?: string;
 }
 
+/** With which engines the server can make an accessible PDF. */
+export interface AccessibleEngines { pdf: boolean; lualatex: boolean; xelatex: boolean }
 export interface AccessiblePlace { file: string | null; line: number | null; page: number | null }
 /** A figure without a description. */
 export interface OpenFigure extends AccessiblePlace {
@@ -733,6 +737,8 @@ export interface FigureGroup extends AccessiblePlace {
   source: string | null;
   twin?: OpenFigure['twin'];
 }
+/** A line about a table, as it was typeset (server accessible.ts). */
+export interface TableLine { file: string; line: number; source: string | null; twin?: OpenFigure['twin'] }
 /** Something a formula or a table alone does not tell, and its author can (server accessible.ts). */
 export interface OpenQuestion extends AccessiblePlace {
   kind: 'script' | 'sign' | 'name' | 'table';
@@ -747,7 +753,31 @@ export interface OpenQuestion extends AccessiblePlace {
   /** What the source said already when the PDF was made; null: the question is open. */
   answer: string | null;
   /** The comment line of that answer, `tex` as typed there, '' for a table; null when open or not known. Absent from older servers. */
-  said?: { file: string; line: number; tex: string } | null;
+  said?: { file: string; line: number; tex: string; also?: TableLine[] } | null;
+  /** The other tables one answer stands for; `said.also`: their comment lines. Absent for other kinds, and from older compilers. */
+  also?: TableLine[];
+  source: string | null;
+  twin?: OpenFigure['twin'];
+}
+/** A table as the PDF tells it, by its first rows (server accessible.ts). */
+export interface AccessibleTable extends AccessiblePlace {
+  /** How its caption begins, or "Table on page 4". */
+  name: string;
+  /** At most 8 rows of 12 columns; '' an empty cell, null a place another cell covers. */
+  cells: Array<Array<string | null>>;
+  /** The cells over more than one place, [row, column, rows, columns], counted from 1. Absent from older compilers. */
+  spans?: Array<[number, number, number, number]>;
+  /** How many it has in all. */
+  rows: number;
+  columns: number;
+  /** From 1. `rows`: how many at the top name the columns, or which; `columns`: those that name the rows. */
+  head: { rows: number | number[]; columns: number[] };
+  /** A comment of the author decides it. */
+  said: boolean;
+  /** That comment; null or absent without one or when not known. */
+  saidAt?: TableLine | null;
+  /** The same for tables built alike; '' when not known. */
+  build: string;
   source: string | null;
   twin?: OpenFigure['twin'];
 }
@@ -774,6 +804,10 @@ export interface AccessibleReport {
   webError: 'limit' | 'failed' | null;
   /** Questions to its authors: the open ones, the most important first, then those with an answer; `more`: how many open ones are not listed. Absent from older servers. */
   open?: { ask: OpenQuestion[]; more: number };
+  /** Every table, in reading order. Absent from older compilers. */
+  tables?: AccessibleTable[];
+  /** How many more there are. */
+  tablesMore?: number;
 }
 /** An accessible PDF being made: in line or running, then done (`url` null when its pages did not look the same) or failed. */
 export interface AccessiblePdfJob {
@@ -1341,7 +1375,7 @@ export const api = {
   deleteComment: (id: string, cid: string) =>
     req<{ ok: boolean }>(`/api/projects/${id}/comments/${cid}`, { method: 'DELETE' }),
 
-  me: () => req<{ authEnabled: boolean; passwordAuth: boolean; user: AuthUser | null; providers: OAuthProviderInfo[]; admin: boolean; mcpEnabled?: boolean; mcpSync?: boolean; runner?: boolean; publicUrl?: string | null; sendsEmail?: boolean; signup?: 'open' | 'approval'; importMaxMb?: number; outside?: boolean; tour?: boolean }>('/api/auth/me'),
+  me: () => req<{ authEnabled: boolean; passwordAuth: boolean; user: AuthUser | null; providers: OAuthProviderInfo[]; admin: boolean; mcpEnabled?: boolean; mcpSync?: boolean; runner?: boolean; publicUrl?: string | null; sendsEmail?: boolean; signup?: 'open' | 'approval'; importMaxMb?: number; outside?: boolean; tour?: boolean; accessible?: AccessibleEngines | null }>('/api/auth/me'),
   /** The guest this browser is in `project` without an account, if any. */
   guestMe: (project: string) => req<{ guest: GuestInfo | null }>(`/api/auth/guest?project=${encodeURIComponent(project)}`),
   /** Stop being a guest in `project`: off its link, and out of this browser. */

@@ -22,27 +22,27 @@ P: The rate is dπm h(s), the mean Eπk[f] and Eπm [f], and the field B0a i, B0
   Formula alt=e to the power pi sub k end power
   Formula alt=open paren 1 minus x close paren to the power epsilon minus n end power
   Formula alt=a sub i to the 10
-  Formula alt=the integral from 0 to infinity of t superscript n end superscript e to the power minus t end power d t equals n factorial comma, the fraction 1 over 2 pi t superscript n end fraction comma, the integral from t superscript n to t superscript n plus 1 end superscript of f open paren s close paren d s.
+  Formula alt=the integral from 0 to infinity of t to the power n end power e to the power minus t end power d t equals n factorial comma, the fraction 1 over 2 pi t to the n end fraction comma, the integral from t to the n to t to the power n plus 1 end power of f open paren s close paren d s.
 H1: 2 Tensors with bars
-P: The parts βā, Hb̄ ā c d = (h̄h)b̄ ā c d, βd ā, βda beside βa, κa b = ∇avb, [h, h]ā, (∆Dα)µ and βf e are no pow
+P: The parts βā, Gc̄ ā d b = (ḡg)c̄ ā d b, βd ā, βda beside βa, κa b = ∇awb, [h, h]ā, (∆Dα)µ and βf e are no powe
   Formula alt=beta superscript a bar end superscript
-  Formula alt=script capital H superscript b bar end superscript sub a bar end sub superscript c sub d equals open paren h bar h close paren superscript b bar end superscript sub a bar end sub superscript c sub d
+  Formula alt=script capital G superscript c bar end superscript sub a bar end sub superscript d sub b equals open paren g bar g close paren superscript c bar end superscript sub a bar end sub superscript d sub b
   Formula alt=beta superscript d sub a bar end sub
   Formula alt=beta superscript d a end superscript
   Formula alt=beta superscript a
-  Formula alt=kappa superscript a sub b equals nabla sub a v superscript b
+  Formula alt=kappa superscript a sub b equals nabla sub a w superscript b
   Formula alt=open bracket h comma h close bracket superscript a bar end superscript
   Formula alt=open paren capital delta sub capital D end sub alpha close paren superscript mu
   Formula alt=beta superscript f sub e
-  Formula alt=3 d sub 112 open paren capital Z superscript 1 close paren squared capital Z superscript 2
+  Formula alt=6 d sub 223 open paren capital Y superscript 2 close paren squared capital Y superscript 3
   Formula alt=capital Z sub 1-loop superscript BRST
   Formula alt=log capital Z superscript 1-loop
   Formula alt=x to the power 1 minus n end power
 H1: 3 Sets of ordinals
-P: Let S2 0 = ω2 ∩ cof(ω), β ∈ S3 0 and S ⊆ S3 0, and Sλ+ λ, ℵM[G] 2 = ℵM 2, 2λ+ . There is a quantifier ∃QI ψ(I)
+P: Let S2 0 = ω2 ∩ cof(ω), β ∈ S3 0 and T ⊆ S3 0, and Sλ+ λ, ℵM[G] 2 = ℵM 2, 2λ+ . There is a quantifier ∃QI ψ(I)
   Formula alt=capital S sub 0 superscript 2 equals omega sub 2 intersection cof open paren omega close paren
   Formula alt=beta in capital S sub 0 superscript 3
-  Formula alt=capital S is a subset of or equal to capital S sub 0 superscript 3
+  Formula alt=capital T is a subset of or equal to capital S sub 0 superscript 3
   Formula alt=capital S sub lambda superscript lambda superscript plus end superscript
   Formula alt=aleph sub 2 superscript bold capital M open bracket capital G close bracket end superscript equals aleph sub 2 superscript bold capital M
   Formula alt=2 to the power lambda superscript plus end power
@@ -50,7 +50,7 @@ P: Let S2 0 = ω2 ∩ cof(ω), β ∈ S3 0 and S ⊆ S3 0, and Sλ+ λ, ℵM[G] 
   Formula alt=the sum sub 0 is less than or equal to i is less than or equal to n minus 1 end sub xi sub i plus 1
   Formula alt=the sum, for i from 1 to n a sub i
   Formula alt=capital sigma sub 0
-  Formula alt=capital M is an elementary submodel of capital H open paren theta close paren
+  Formula alt=capital N is an elementary submodel of capital H open paren chi close paren
   Formula alt=a precedes b
   Formula alt=SVT superscript 2 open paren lambda close paren
   Formula alt=SVT superscript n open paren lambda close paren

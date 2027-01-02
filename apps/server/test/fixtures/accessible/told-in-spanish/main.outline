@@ -15,7 +15,7 @@ P: El seto crece junto al muro, y su altura es x2 + y3 = zn con un número aij p
 H2: 2. El pozo
 P: El agua del pozo no sube por encima del borde, porque se tiene lím n→∞ xn = máx x∈Rn log∥x∥ − 1,5, y el pozo e
   Formula alt=el límite cuando n tiende a infinito de x subíndice n igual a max sobre x en R mayúscula de doble trazo a la n de log doble barra vertical x doble barra vertical menos 1 coma 5,
-  Formula alt=M mayúscula igual a abre paréntesis tabla de 2 filas; fila 1: a, b; fila 2: c, d; fin tabla cierra paréntesis
+  Formula alt=M mayúscula igual a abre paréntesis matriz de 2 filas; fila 1: a, b; fila 2: c, d; fin matriz cierra paréntesis
   Formula alt=X mayúscula distribuido como N mayúscula caligráfica abre paréntesis mu coma sigma al cuadrado cierra paréntesis
 H2: 3. El camino
 P: El camino va del seto al pozo. El diagrama lo muestra con los lugares de los árboles: A B C D f Se tiene ∀ε > 

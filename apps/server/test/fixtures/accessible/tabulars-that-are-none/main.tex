@@ -1,0 +1,61 @@
+% Answers to choose from, pictures, statements around their sign and nested lines: no tables.
+\documentclass{article}\usepackage{amsmath,tikz,booktabs,longtable,array}
+\newcolumntype{H}{>{\setbox0=\hbox\bgroup}c<{\egroup}@{}}
+\title{No tables}\author{A. Miller}
+\begin{document}\maketitle
+\section{Start}
+How many mills are there?
+
+\begin{tabular}{ll}
+(A) & Ten mills\\
+(B) & Six mills\\
+(C) & No mill at all
+\end{tabular}
+
+\noindent And how many wheels?
+
+\begin{tabular}{rl}
+a) & Ten wheels\\
+b) & Six wheels
+\end{tabular}
+
+\begin{table}[h]\centering
+\begin{tabular}{cc}
+\begin{tikzpicture}\draw(0,0)--(1,1);\draw(0,1)--(1,0);\end{tikzpicture} & \begin{tikzpicture}\draw(0,0) circle (.5);\end{tikzpicture}\\
+\begin{tikzpicture}\draw(0,0)--(1,0);\end{tikzpicture} & \begin{tikzpicture}\draw(0,0) rectangle (1,1);\end{tikzpicture}
+\end{tabular}\caption{Four wheels}\end{table}
+
+\begin{table}[h]\centering
+\begin{tabular}{cc}
+\begin{tikzpicture}\draw(0,0)--(3,3);\draw(0,3)--(3,0);\end{tikzpicture} & \begin{tikzpicture}\draw(0,0) circle (1.5);\end{tikzpicture}\\
+\begin{tikzpicture}\draw(0,0)--(3,0);\end{tikzpicture} & \begin{tikzpicture}\draw(0,0) rectangle (3,2);\end{tikzpicture}
+\end{tabular}\caption{Four large wheels}\end{table}
+\begin{longtable}{lll}\caption{What was said}\\
+\toprule Mill & Score & Words\\\midrule\endfirsthead \toprule Mill & Score & Words\\\midrule\endhead
+\begin{tabular}[t]{@{}l@{}}Old mill\\ Rye to oats\end{tabular} & 6 & It was good.\\
+\begin{tabular}[t]{@{}l@{}}New mill\\ Oats to rye\end{tabular} & 7 & It was not good.\\
+\begin{tabular}[t]{@{}l@{}}Third mill\\ Bran to rye\end{tabular} & 5 & It was so.\\
+\begin{tabular}[t]{@{}l@{}}Fourth mill\\ Rye to bran\end{tabular} & 4 & It was not so.\\
+\bottomrule\end{longtable}
+
+\begin{table}[h]\centering
+\begin{tabular}{lcHc}\hline item & weight & $w$ & price \\\hline A & 5 & 4 & 7 \\ B & 6 & 4 & 8\\ C & 7 & 4 & 9\\\hline \end{tabular}\caption{Prices}\end{table}
+
+\begin{table}[h]\centering
+\begin{tabular}{lcc}\hline item & weight & to fill in \\\hline A & 5 &  \\ B & 6 & \\\hline \end{tabular}\caption{A form}\end{table}
+
+The set is set as follows.
+
+\begin{tabular}{rcl}
+$B(G)$ & $=$ & the sum of all parts of $G$\\
+ & $=$ & the set of all mills in $G$
+\end{tabular}
+
+\begin{tabular}{ll} $A_1 :=$ & $\begin{pmatrix}1&0\\0&1\end{pmatrix}$ \\ $A_2 :=$ & $\begin{pmatrix}0&1\\1&0\end{pmatrix}$ \end{tabular}
+
+\begin{tabular}{ll} \textbf{Input:} & all sacks of the day \\ & the rule for the last sack\\ \textbf{Output:} & the count \end{tabular}
+
+\begin{tabular}{ll} $x$ & the first mill\\ $y$ & the second mill\\ $z$ & the third mill\end{tabular}
+
+\begin{tabular}{cc} 1 & 2\\ 3 & 4\end{tabular}
+\end{document}

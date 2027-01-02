@@ -69,19 +69,19 @@ Sect
       TH: Price
     TR
       TH [1x2]: Oak
-      TD: dry
+      TH: dry
       TD: 6
       TD: 7
     TR
-      TD: dry
+      TH: dry
       TD: 5
       TD: 6
     TR
       TH [1x2]: Ash
-      TD: dry
+      TH: dry
       TD: 4
       TD: 8
     TR
-      TD: dry
+      TH: dry
       TD: 7
       TD: 9

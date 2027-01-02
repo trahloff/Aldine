@@ -77,20 +77,20 @@ Sect
     TR
       TH: 1
       TD [1x2]: Rye
-      TD: Upper
+      TH: Upper
       TD: 4
     TR
       TH: 2
-      TD: Lower
+      TH: Lower
       TD: 5
     TR
       TH: 3
       TD [1x2]: Oats
-      TD: Upper
+      TH: Upper
       TD: 6
     TR
       TH: 4
-      TD: Lower
+      TH: Lower
       TD: 7
 Sect
   Caption: Table 5: How much of it. • yes, • no, ◦ in part.

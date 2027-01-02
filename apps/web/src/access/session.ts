@@ -1,4 +1,6 @@
 import type { AccessiblePdfJob } from '../api';
+import type { Wrote } from './questions';
+import type { Head } from './tables';
 
 /**
  * What the dialog keeps while it is closed, for this page load: descriptions
@@ -21,9 +23,19 @@ export interface AccessibleSession {
   asking?: Record<string, true>;
   /** All questions are shown, not only the first. */
   allAsked?: boolean;
+  /** What is ticked in the picture of a table and not saved (tables.ts tableKeys `id`). */
+  ticks?: Record<string, Head>;
+  /** Answers that were written for a table because it is built like another one. */
+  copied?: Record<string, true>;
+  /** Answers about tables that were taken out of the source since: one given again stands above its table, and not where the report has it. */
+  takenOut?: Record<string, true>;
+  /** Where an older answer about a table stands that was changed since. */
+  wrote?: Record<string, Wrote>;
+  /** The list of tables is open. */
+  tablesOpen?: boolean;
 }
-/** An option's answer; `own`: in the author's words; null: left open. */
-export type Pick = { value: string | null } | { own: string };
+/** An option's answer; `own`: in the author's words; `ticks`: as ticked in the picture of the table; null: left open. */
+export type Pick = { value: string | null } | { own: string } | { ticks: Head };
 
 const sessions = new Map<string, AccessibleSession>();
 const keyOf = (projectId: string, branch: string) => JSON.stringify([projectId, branch]);

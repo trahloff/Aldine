@@ -1,0 +1,94 @@
+H1: 1 Lawns
+Sect
+  P: x
+  Caption: Figure 1: A lawn of 6402 tiles, unlike the 3202 tiles, seen at 450 here.
+    Formula alt=superscript 2
+    Formula alt=superscript 2
+    Formula alt=superscript 0
+P: A lawn of 6402 tiles. The mth gate and the ith gate. The lawns Lw(A) and Lwr(B) with L and w.
+  Formula alt=superscript 2
+  Formula alt=m-th
+  Formula alt=i-th
+  Formula alt=Lw open paren capital A close paren
+  Formula alt=Lw sub r open paren capital B close paren
+  Formula alt=capital L
+  Formula alt=w
+P: The logic QLFix and QLFix. We take 3Re Zk and b Im ∫︁1 0 e2πixdx and (ReΩ, ImΩ). The abelian maps Mab = [Ma, M
+  Formula alt=QL sub Fix
+  Formula alt=QL sub Fix
+  Formula alt=3 Re capital Z sub k
+  Formula alt=b Im the integral from 0 to 1 of e to the power 2 pi i x end power d x
+  Formula alt=open paren Re capital omega comma Im capital omega close paren
+  Formula alt=capital M superscript a b end superscript equals open bracket capital M superscript a comma capital M superscript b close bracket
+  Formula alt=capital L sub a b end sub
+P: The width is 30µ F, tens of µeV, and 35 nm of wire, with Wnm and the energy Eq,MeV.
+  Formula alt=30 microfarads
+  Formula alt=microelectronvolts
+  Formula alt=nm
+  Formula alt=capital W sub n m end sub
+  Formula alt=capital E sub q comma MeV end sub
+P: The tensor Tabcd and Tabcd. The dyad WW κ with W = 2. Each of the n shelves holds s jars, ns k in all with ∑︁n
+  Formula alt=capital T sub a b c d end sub
+  Formula alt=capital T sub a b c d end sub
+  Formula alt=the fraction bold capital W bold capital W over kappa end fraction
+  Formula alt=bold capital W equals 2
+  Formula alt=n
+  Formula alt=s
+  Formula alt=the fraction n s over k end fraction
+  Formula alt=the sum from i equals 1 to n of x sub i
+  Formula alt=s equals 3
+  Formula alt=3 ns
+P: Yards I and II and the state ϕA,I,II. The width Tm Kim = 3 and Tm Lee = 4.
+  Formula alt=capital I
+  Formula alt=II
+  Formula alt=phi sub capital A comma capital I comma II end sub
+  Formula alt=capital T sub m Kim end sub equals 3
+  Formula alt=capital T sub m Lee end sub equals 4
+Table
+  TR
+    TH: mxmymz
+      Formula alt=m sub x m sub y m sub z
+    TH: gates
+  TR
+    TH: 5 0 7
+    TD: 3
+  TR
+    TH: 4 1 2
+    TD: 5
+H1: 2 Words
+P: We call shut_valves and sub_gap and add_gap(C).
+  Formula alt=shut underscore valves
+  Formula alt=the word sub underscore gap
+  Formula alt=add underscore gap open paren capital C close paren
+P: The space BiAlg and BiAlg(x). The map β ⊗ Id. We use Ṽol(K) = 3 for the volume Vol(K). The Haček lemma holds.
+  Formula alt=script BiAlg
+  Formula alt=script BiAlg open paren x close paren
+  Formula alt=beta tensor Id
+  Formula alt=Vol tilde open paren capital K close paren equals 3
+  Formula alt=Vol open paren capital K close paren
+P: The salt NaFe3(Ge1−ySiy)2 and NaFe3Ge2 and NaFe3Si2, where the Fe sites and VGe − VSi count.
+  Formula alt=Na Fe sub 3 open paren Ge sub 1 minus y end sub Si sub y close paren sub 2
+  Formula alt=sub 3
+  Formula alt=sub 2
+  Formula alt=sub 3
+  Formula alt=sub 2
+  Formula alt=Fe
+  Formula alt=capital V sub Ge minus capital V sub Si
+P: We keep garden key slots {GKi} beside GK, with G and K. The row (zi1, zi2, . . . , zid) has the identity of ea
+  Formula alt=open brace GK sub i close brace
+  Formula alt=script GK
+  Formula alt=capital G
+  Formula alt=capital K
+  Formula alt=open paren z sub i 1 end sub comma z sub i 2 end sub comma dot dot dot comma z sub i d end sub close paren
+  Formula alt=bold capital W
+  Formula alt=tr open paren bold capital W transpose bold capital U close paren
+  Formula alt=diag open paren u comma v close paren
+  Formula alt=t
+  Formula alt=r
+  Formula alt=fo colon capital A to capital B
+  Formula alt=fo star
+P: The heights Hcosθ and 3(cosux + cosuy). The pooling stage TxtPool feeds gTxtPool(u).
+  Formula alt=capital H cosine theta
+  Formula alt=3 open paren cosine u sub x plus cosine u sub y close paren
+  Formula alt=TxtPool
+  Formula alt=g sub TxtPool open paren u close paren

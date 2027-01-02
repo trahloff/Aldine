@@ -1,0 +1,71 @@
+H1: What the marks of an axis say
+P: Otto Oar
+Sect
+  Figure alt=Figure 1: drawing with x axis: day, names Mon, Tue, Wed, Thu; y axis: sacks, numbers 2 to 8; line, values 3, 5, 4, 8 at Mon, Tue, Wed, Thu; line, values 2, 2.5, 6, 7 at Mon, Tue, Wed, Thu; no description by the author yet
+  Caption: Figure 1: Plot number 1.
+Sect
+  Figure alt=Figure 2: drawing with x axis: share, numbers 20 to 96.5; y axis: sacks, numbers 2 to 8; line through 4 points (2 times); the values are not told; no description by the author yet
+  Caption: Figure 2: Plot number 2.
+Sect
+  Figure alt=Figure 3: drawing with x axis: share, numbers 5 to 20; y axis: sacks, numbers 2 to 8; line, values 3, 5, 4, 8 at 5, 7, 11, 20; line, values 2, 2.5, 6, 7 at 5, 7, 11, 20; no description by the author yet
+  Caption: Figure 3: Plot number 3.
+Sect
+  Figure alt=Figure 4: drawing with x axis: sacks, numbers 3 to 8; y axis: mill, names New, Old, Lower, Upper; points, values 3, 5, 4, 8 at Upper, Lower, Old, New; no description by the author yet
+  Caption: Figure 4: Plot number 4.
+Sect
+  Figure alt=Figure 5: drawing with x axis: sacks, numbers 3 to 8; y axis: mill, names Old, Lower, Upper; 4 points; the values are not told; no description by the author yet
+  Caption: Figure 5: Plot number 5.
+Sect
+  Figure alt=Figure 6: drawing with x axis: day, names Mon, Tue, Wed; y axis: sacks, numbers 2 to 6; legend: rye, oats; bars rye, values 3, 5, 4 at Mon, Tue, Wed; bars oats, values 2, 6, 1 at Mon, Tue, Wed; error bars are not told; no description by the author yet
+  Caption: Figure 6: Plot number 6.
+Sect
+  Figure alt=Figure 7: drawing with x axis: day, names Mon, Tue, Wed; y axis: sacks, numbers 3 to 5; bars, values 3, 5, 4 at Mon, Tue, Wed; no description by the author yet
+  Caption: Figure 7: Plot number 7.
+Sect
+  Figure alt=Figure 8: drawing with x axis: day, names Mon, Tue, Wed; y axis: sacks, numbers 4 to 10; bars, values 3, 5, 4 at Mon, Tue, Wed; bars, values 2, 6, 1 at Mon, Tue, Wed; the bars stand one on another; no description by the author yet
+  Caption: Figure 8: Plot number 8.
+Sect
+  Figure alt=Figure 9: drawing with x axis: size, numbers 1 to 81; y axis: loss, numbers 4 to 8; line, values 9, 7, 5, 4, 3 at 1, 3, 9, 27, 81; no description by the author yet
+  Caption: Figure 9: Plot number 9.
+Sect
+  Figure alt=Figure 10: drawing with x axis: day, numbers 1 to 4; y axis: sacks, numbers 40 to 80; line through 4 points; the values are not told; no description by the author yet
+  Caption: Figure 10: Plot number 10.
+Sect
+  Figure alt=Figure 11: drawing with x axis: day, numbers 11 to 14; y axis: sacks, numbers 4 to 8; line through 4 points; the values are not told; no description by the author yet
+  Caption: Figure 11: Plot number 11.
+Sect
+  Figure alt=Figure 12: drawing with x axis: day, numbers 1 to 3; y axis: sacks, numbers 2 to 6; line through 3 points; the values are not told; no description by the author yet
+  Caption: Figure 12: Plot number 12.
+Sect
+  Figure alt=Figure 13: drawing with x axis: day, numbers 1 to 3; y axis: sacks, numbers 4 to 10; line through 3 points (2 times); the values are not told; no description by the author yet
+  Caption: Figure 13: Plot number 13.
+Sect
+  Figure alt=Figure 14: drawing with x axis: day, numbers 1 to 4; y axis: sacks, numbers 0 to 8; line, values 3, 5, 4, 8 at 1, 2, 3, 4; marked points are not told; no description by the author yet
+  Caption: Figure 14: Plot number 14.
+Sect
+  Figure alt=Figure 15: drawing with x axis: day, numbers 1 to 4; y axis: sacks, numbers 4 to 8; line, values 3, 5, 4, 8 at 1, 2, 3, 4; line, values 5, 6 at 1, 2; points, value 4 at 4; error bars are not told; no description by the author yet
+  Caption: Figure 15: Plot number 15.
+Sect
+  Figure alt=Figure 16: drawing with x axis: day, numbers 10% to 40%; y axis: sacks, numbers 4 to 8; line, values 3, 5, 4, 8 at 10%, 20%, 30%, 40%; no description by the author yet
+  Caption: Figure 16: Plot number 16.
+Sect
+  Figure alt=Figure 17: drawing with x axis: day, numbers 1 to 3; y axis: sacks, names 10k, 1k; line, values 1000, 5000, 10000 at 1, 2, 3; the label dot 10 to the 4; no description by the author yet
+  Caption: Figure 17: Plot number 17.
+Sect
+  Figure alt=Figure 18: drawing with x axis: day, names Mon, Tue, Wed; y axis: sacks, numbers 4 to 8; line through 4 points; the values are not told; no description by the author yet
+  Caption: Figure 18: Plot number 18.
+Sect
+  Figure alt=Figure 19: drawing with the labels 2001, 2006; bars are not told; no description by the author yet
+  Caption: Figure 19: Small bars.
+Sect
+  Figure alt=Figure 20: drawing with the labels Loaf, cross no water, Rye, Mill; 2 arrows are not told; how they belong together is not told; no description by the author yet
+  Caption: Figure 20: Ways with a head that a style gives.
+Sect
+  Figure alt=Figure 21: drawing with the labels Oats, Mill; line from Oats to Mill; no description by the author yet
+  Caption: Figure 21: The same style without.
+Sect
+  Figure alt=Figure 22: drawing with x axis: sacks, names 10, 300, all; y axis: loss, numbers 2 to 6; line, values 6, 4, 3, 2 at 10, 300, 1500, all; no description by the author yet
+  Caption: Figure 22: A name among the numbers of one scale.
+Sect
+  Figure alt=Figure 23: drawing with x axis: sacks, numbers 0 to 6; y axis: names Old, Lower, Upper; bars, values 4, 7, 5 at Upper, Lower, Old; numbers; no description by the author yet
+  Caption: Figure 23: Numbers set a little aside.

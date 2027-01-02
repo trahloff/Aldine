@@ -41,17 +41,17 @@ Sect
       TH: Size
     TR
       TH [1x2]: North
-      TD: A
+      TH: A
       TD: 1
     TR
-      TD: B
+      TH: B
       TD: 2
     TR
       TH [1x2]: South
-      TD: C
+      TH: C
       TD: 3
     TR
-      TD: D
+      TH: D
       TD: 
 Sect
   Caption: Table 3: Values each with its own line.

@@ -1,0 +1,359 @@
+P: Lofts.
+Sect
+  Caption: Table 1: Lofts of a year
+  Table
+    TR
+      TD: Loft
+      TD: Hay
+      TD: Peat
+      TD: Salt
+    TR
+      TD: Loft 1
+      TD: 85.8
+      TD: 18.5
+      TD: 55.3
+    TR
+      TD: Loft 2
+      TD: 86.5
+      TD: 56.9
+      TD: 80.8
+    TR
+      TD: Loft 3
+      TD: 76.7
+      TD: 41.7
+      TD: 76.6
+    TR
+      TD: Loft 4
+      TD: 17.7
+      TD: 96.5
+      TD: 84.7
+    TR
+      TD: Loft 5
+      TD: 51.1
+      TD: 79.3
+      TD: 83.7
+    TR
+      TD: Loft 6
+      TD: 50.3
+      TD: 5.7
+      TD: 34.0
+    TR
+      TD: Loft 7
+      TD: 40.9
+      TD: 9.4
+      TD: 81.2
+    TR
+      TD: Loft 8
+      TD: 56.5
+      TD: 37.4
+      TD: 23.2
+    TR
+      TD: Loft 9
+      TD: 10.8
+      TD: 17.7
+      TD: 33.1
+    TR
+      TD: Loft 10
+      TD: 24.2
+      TD: 50.1
+      TD: 82.3
+    TR
+      TD: Loft 11
+      TD: 32.9
+      TD: 75.6
+      TD: 23.7
+    TR
+      TD: Loft 12
+      TD: 49.1
+      TD: 31.2
+      TD: 88.4
+    TR
+      TD: Loft 13
+      TD: 60.8
+      TD: 12.7
+      TD: 8.2
+    TR
+      TD: Loft 14
+      TD: 62.9
+      TD: 15.1
+      TD: 46.1
+    TR
+      TD: Loft 15
+      TD: 95.7
+      TD: 9.5
+      TD: 10.2
+    TR
+      TD: Loft 16
+      TD: 47.8
+      TD: 43.8
+      TD: 9.3
+    TR
+      TD: Loft 17
+      TD: 58.0
+      TD: 6.3
+      TD: 81.2
+    TR
+      TD: Loft 18
+      TD: 58.2
+      TD: 19.3
+      TD: 37.0
+    TR
+      TD: Loft 19
+      TD: 4.2
+      TD: 71.1
+      TD: 91.5
+    TR
+      TD: Loft 20
+      TD: 16.7
+      TD: 69.0
+      TD: 31.1
+    TR
+      TD: Loft 21
+      TD: 25.3
+      TD: 64.4
+      TD: 30.4
+    TR
+      TD: Loft 22
+      TD: 4.7
+      TD: 8.3
+      TD: 15.1
+    TR
+      TD: Loft 23
+      TD: 18.0
+      TD: 80.8
+      TD: 29.8
+    TR
+      TD: Loft 24
+      TD: 30.5
+      TD: 37.7
+      TD: 68.2
+    TR
+      TD: Loft 25
+      TD: 7.6
+      TD: 28.9
+      TD: 48.5
+    TR
+      TD: Loft 26
+      TD: 72.5
+      TD: 56.1
+      TD: 74.5
+    TR
+      TD: Loft 27
+      TD: 6.1
+      TD: 9.6
+      TD: 34.3
+    TR
+      TD: Loft 28
+      TD: 50.6
+      TD: 81.6
+      TD: 90.1
+    TR
+      TD: Loft 29
+      TD: 49.6
+      TD: 8.3
+      TD: 93.1
+    TR
+      TD: Loft 30
+      TD: 84.1
+      TD: 88.1
+      TD: 74.7
+    TR
+      TD: Loft 31
+      TD: 12.3
+      TD: 27.4
+      TD: 27.8
+    TR
+      TD: Loft 32
+      TD: 2.4
+      TD: 20.7
+      TD: 85.6
+    TR
+      TD: Loft 33
+      TD: 10.6
+      TD: 85.9
+      TD: 5.4
+    TR
+      TD: Loft 34
+      TD: 64.1
+      TD: 70.0
+      TD: 80.7
+    TR
+      TD: Loft 35
+      TD: 80.1
+      TD: 82.4
+      TD: 39.7
+    TR
+      TD: Loft 36
+      TD: 53.8
+      TD: 17.4
+      TD: 41.8
+    TR
+      TD: Loft 37
+      TD: 23.9
+      TD: 48.9
+      TD: 58.3
+    TR
+      TD: Loft 38
+      TD: 20.9
+      TD: 2.8
+      TD: 57.2
+    TR
+      TD: Loft 39
+      TD: 61.3
+      TD: 13.6
+      TD: 84.1
+    TR
+      TD: Loft 40
+      TD: 86.2
+      TD: 16.9
+      TD: 2.0
+    TR
+      TD: Loft 41
+      TD: 95.4
+      TD: 79.0
+      TD: 24.3
+    TR
+      TD: Loft 42
+      TD: 93.6
+      TD: 92.5
+      TD: 57.5
+    TR
+      TD: Loft 43
+      TD: 78.1
+      TD: 61.2
+      TD: 76.3
+    TR
+      TD: Loft 44
+      TD: 2.7
+      TD: 76.2
+      TD: 75.1
+    TR
+      TD: Loft 45
+      TD: 13.8
+      TD: 3.4
+      TD: 68.3
+    TR
+      TD: Loft 46
+      TD: 53.5
+      TD: 67.3
+      TD: 27.5
+    TR
+      TD: Loft 47
+      TD: 4.3
+      TD: 24.0
+      TD: 68.4
+    TR
+      TD: Loft 48
+      TD: 8.6
+      TD: 65.2
+      TD: 43.1
+    TR
+      TD: Loft 49
+      TD: 74.1
+      TD: 2.4
+      TD: 84.3
+    TR
+      TD: Loft 50
+      TD: 93.4
+      TD: 19.1
+      TD: 21.4
+    TR
+      TD: Loft 51
+      TD: 59.5
+      TD: 85.9
+      TD: 62.6
+    TR
+      TD: Loft 52
+      TD: 4.3
+      TD: 50.9
+      TD: 52.7
+    TR
+      TD: Loft 53
+      TD: 61.6
+      TD: 75.5
+      TD: 20.1
+    TR
+      TD: Loft 54
+      TD: 7.3
+      TD: 14.0
+      TD: 89.7
+    TR
+      TD: Loft 55
+      TD: 8.8
+      TD: 58.3
+      TD: 19.5
+    TR
+      TD: Loft 56
+      TD: 65.0
+      TD: 56.9
+      TD: 91.3
+    TR
+      TD: Loft 57
+      TD: 16.1
+      TD: 57.8
+      TD: 75.9
+    TR
+      TD: Loft 58
+      TD: 65.7
+      TD: 7.3
+      TD: 69.6
+    TR
+      TD: Loft 59
+      TD: 85.8
+      TD: 56.7
+      TD: 43.0
+    TR
+      TD: Loft 60
+      TD: 73.5
+      TD: 36.0
+      TD: 43.2
+    TR
+      TD: Loft 61
+      TD: 45.6
+      TD: 50.0
+      TD: 96.2
+    TR
+      TD: Loft 62
+      TD: 9.2
+      TD: 86.7
+      TD: 83.0
+    TR
+      TD: Loft 63
+      TD: 94.2
+      TD: 79.7
+      TD: 79.9
+    TR
+      TD: Loft 64
+      TD: 78.8
+      TD: 55.9
+      TD: 67.0
+    TR
+      TD: Loft 65
+      TD: 18.2
+      TD: 7.4
+      TD: 47.7
+    TR
+      TD: Loft 66
+      TD: 82.0
+      TD: 95.5
+      TD: 14.1
+    TR
+      TD: Loft 67
+      TD: 3.9
+      TD: 9.7
+      TD: 38.3
+    TR
+      TD: Loft 68
+      TD: 72.8
+      TD: 66.5
+      TD: 9.5
+    TR
+      TD: Loft 69
+      TD: 26.5
+      TD: 58.8
+      TD: 3.4
+    TR
+      TD: Loft 70
+      TD: 73.8
+      TD: 82.6
+      TD: 22.2

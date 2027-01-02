@@ -1,0 +1,265 @@
+P: Ovens, each tried by several bakers.
+Sect
+  Caption: Table 1: Shares behind a number
+  Table
+    TR
+      TH: Crew
+      TH: Morning
+      TH: Evening
+      TH: Loaves
+    TR
+      TH: 1
+      TD: 17% (n = 6)
+        Formula alt=n equals 6
+      TD: 26% (n = 4)
+        Formula alt=n equals 4
+      TD: 308
+    TR
+      TH: 1
+      TD: 83% (n = 9)
+        Formula alt=n equals 9
+      TD: 74% (n = 7)
+        Formula alt=n equals 7
+      TD: 911
+    TR
+      TH: 2
+      TD: 38% (n = 5)
+        Formula alt=n equals 5
+      TD: 95% (n = 8)
+        Formula alt=n equals 8
+      TD: 206
+    TR
+      TH: 2
+      TD: 62% (n = 3)
+        Formula alt=n equals 3
+      TD: 5% (n = 2)
+        Formula alt=n equals 2
+      TD: 754
+Sect
+  Caption: Table 2: With a spread
+  Table
+    TR
+      TH: Ovens
+      TH: Rye
+      TH: Oat
+      TH: Spelt
+    TR
+      TH: 4
+      TD: 15 ± 4
+        Formula alt=plus or minus
+      TD: 48 ± 9
+        Formula alt=plus or minus
+      TD: 507
+    TR
+      TH: 4
+      TD: 17 ± 2
+        Formula alt=plus or minus
+      TD: 39 ± 5
+        Formula alt=plus or minus
+      TD: 612
+    TR
+      TH: 9
+      TD: 16 ± 11
+        Formula alt=plus or minus
+      TD: 56 ± 1
+        Formula alt=plus or minus
+      TD: 433
+    TR
+      TH: 9
+      TD: 18 ± 13
+        Formula alt=plus or minus
+      TD: 67 ± 4
+        Formula alt=plus or minus
+      TD: 718
+Sect
+  Caption: Table 3: Trays
+  Table
+    TR
+      TH: Kitchen
+      TH: Smallest
+      TH: Largest
+      TH: Racks
+    TR
+      TH [1x2]: Harbour
+      TD: 310 × 190 mm
+        Formula alt=times
+      TD: 870 × 640 mm
+        Formula alt=times
+      TD: many
+    TR
+      TD: 270 × 220 mm
+        Formula alt=times
+      TD: 930 × 580 mm
+        Formula alt=times
+      TD: few
+    TR
+      TH [1x2]: Mill
+      TD: 420 × 160 mm
+        Formula alt=times
+      TD: 790 × 710 mm
+        Formula alt=times
+      TD: many
+    TR
+      TD: 350 × 240 mm
+        Formula alt=times
+      TD: 880 × 660 mm
+        Formula alt=times
+      TD: few
+Sect
+  Caption: Table 4: Marks
+  Table
+    TR
+      TH: Crust
+      TH: Crumb
+      TH: Smell
+    TR
+      TD: Mark: 31.7
+      TD: Mark: 58.2
+      TD: Mark: 46.9
+    TR
+      TD: Mark: 92.4
+      TD: Mark: 27.5
+      TD: Mark: 63.8
+    TR
+      TD: Mark: 74.1
+      TD: Mark: 85.6
+      TD: Mark: 19.3
+Sect
+  Caption: Table 5: Left out
+  Table
+    TR
+      TH: Flour
+      TH: Day 3
+      TH: · · ·
+        Formula alt=dot dot dot
+      TH: Day 7
+      TH: Day 9
+    TR
+      TH: Rye
+      TH: good
+      TD: · · ·
+        Formula alt=dot dot dot
+      TD: 47
+      TD: 81
+    TR
+      TH: Rye
+      TH: good
+      TD: · · ·
+        Formula alt=dot dot dot
+      TD: 61
+      TD: 43
+    TR
+      TH: Oat
+      TH: fair
+      TD: · · ·
+        Formula alt=dot dot dot
+      TD: 93
+      TD: 24
+    TR
+      TH: Oat
+      TH: fair
+      TD: · · ·
+        Formula alt=dot dot dot
+      TD: 72
+      TD: 57
+    TR
+      TH: Spelt
+      TH: poor
+      TD: · · ·
+        Formula alt=dot dot dot
+      TD: 15
+      TD: 69
+Sect
+  Caption: Table 6: Ways to stack so many loaves in so many heaps
+  Table
+    TR
+      TH: n
+        Formula alt=n
+      TH: 1
+      TH: 2
+      TH: 3
+      TH: 4
+      TH: 5
+      TH: 6
+    TR
+      TH: 1
+      TD: 1
+      TD: 
+      TD: 
+      TD: 
+      TD: 
+      TD: 
+    TR
+      TH: 2
+      TD: 2
+      TD: 7
+      TD: 
+      TD: 
+      TD: 
+      TD: 
+    TR
+      TH: 3
+      TD: 3
+      TD: 8
+      TD: 12
+      TD: 
+      TD: 
+      TD: 
+    TR
+      TH: 4
+      TD: 4
+      TD: 9
+      TD: 16
+      TD: 23
+      TD: 
+      TD: 
+    TR
+      TH: 5
+      TD: 5
+      TD: 11
+      TD: 19
+      TD: 27
+      TD: 34
+      TD: 
+    TR
+      TH: 6
+      TD: 6
+      TD: 13
+      TD: 21
+      TD: 29
+      TD: 38
+      TD: 46
+Sect
+  Caption: Table 7: A share that is a setting
+  Table
+    TR
+      TH: Dough
+      TH: Water
+      TH: Rise
+      TH: Weight
+    TR
+      TH [1x3]: Rye
+      TH: 55%
+      TD: 41.8%
+      TD: 703
+    TR
+      TH: 65%
+      TD: 57.3%
+      TD: 826
+    TR
+      TH: 75%
+      TD: 49.6%
+      TD: 948
+    TR
+      TH [1x3]: Oat
+      TH: 55%
+      TD: 36.2%
+      TD: 687
+    TR
+      TH: 65%
+      TD: 62.9%
+      TD: 814
+    TR
+      TH: 75%
+      TD: 53.4%
+      TD: 972

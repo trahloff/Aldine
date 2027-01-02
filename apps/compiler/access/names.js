@@ -21,7 +21,9 @@
 const { withoutFormulas } = require('./formulas.js');
 const { wordsWithGlosses } = require('./glosses.js');
 const { utf8 } = require('./record.js');
-const { byPlaceOf, doubtsIn, placesIn, weighName } = require('./namescore.js');
+const { gatherEvidence } = require('./nameevidence.js');
+const { DOUBT, NAME, pointsOf } = require('./namepoints.js');
+const { byPlaceOf, doubtsIn, isUnit, placesIn, weighName } = require('./namescore.js');
 const { typedNames } = require('./typednames.js');
 
 const DISPLAYS = 'equation|align|gather|multline|eqnarray|displaymath|math|flalign|alignat|tikzpicture';
@@ -160,6 +162,8 @@ function boldNamesIn(source, text) {
 const isSpelledOut = (source, run) => source.own().some((file) => new RegExp(`(?<!\\p{L})${[...run].map((c) => `${c}\\p{L}{2,}`).join('[\\s~-]+')}`, 'iu').test(source.plainLines(file).join('\n')));
 
 /** The capitals typed in one group of script, \\mathcal{BT}_n: a product has one for each letter, and \\mathcal{AB} may be A and B. The bundle \\mathcal{TM} of M is none. */
+/** BC_n, the one root system with two letters, in a paper about roots. */
+const isOfRoots = (words) => words.has('roots') || (words.has('root') && ['system', 'systems', 'weyl'].some((w) => words.has(w)));
 function scriptNamesIn(source, text) {
   const words = source.words();
   const bodies = [...source.definitions()].filter(([, { body }]) => body && body.length < 60).map(([, { body }]) => body).join('\n');
@@ -167,7 +171,7 @@ function scriptNamesIn(source, text) {
   for (const [, run, more] of script.matchAll(/\\(?:mathcal|mathscr)\s*\{\s*([A-Z]{2,4})\s*\}([a-z]?)/g)) (more ? parted : runs).add(run); // \mathcal{RH}om is R and Hom
   // {\mathcal P\mathcal S\mathcal G}(X), the plane strip group
   for (const [whole] of script.matchAll(/(?:\\(?:mathcal|mathscr)\s*(?:\{\s*[A-Z]\s*\}|(?<=\s)[A-Z](?![A-Za-z]))\s*){3,4}/g)) { const run = whole.replace(/\\[a-z]+/g, '').match(/[A-Z]/g).join(''); if (isSpelledOut(source, run)) runs.add(run); }
-  return new Set([...runs].filter((run) => !parted.has(run) && [...run].some((c, i) => i && c.charCodeAt() !== run.charCodeAt(i - 1) + 1) && !(/^T.$/.test(run) && [...words.keys()].some((w) => /^(?:co)?tang/.test(w))) && !runs.has([...run].reverse().join(''))));
+  return new Set([...runs].filter((run) => !parted.has(run) && ([...run].some((c, i) => i && c.charCodeAt() !== run.charCodeAt(i - 1) + 1) || (run === 'BC' && isOfRoots(words))) && !(/^T.$/.test(run) && [...words.keys()].some((w) => /^(?:co)?tang/.test(w))) && !runs.has([...run].reverse().join(''))));
 }
 
 const JOINS = /^(?:et|ou|or|and|und)$/;
@@ -188,15 +192,24 @@ function namesBegunInScript(source, text) {
   const own = [...source.definitions()].map(([name, { body, count: holes }]) => [name, !holes && /^\s*(?:\{\s*)?(?:\\ensuremath\s*\{\s*)?\\(?:mathcal|mathscr|cal|scr)(?![A-Za-z])\s*(?:\{\s*)?([A-Z])[\s}]*$/.exec(body || '')?.[1]]).filter(([name, letter]) => letter && /^[A-Za-z]+$/.test(name));
   const plain = own.reduce((t, [name, letter]) => t.replace(new RegExp(`\\\\${name}(?![A-Za-z])`, 'g'), `\\mathcal{${letter}}`), text);
   const [tails, others, inOne] = [new Map(), new Set(), new Set()];
-  for (const [, a, b, c, tail] of plain.matchAll(/(?:\{\s*\\(?:cal|scr)\s+([A-Z])\s*\}|\\(?:mathcal|mathscr|cal|scr)(?:\s*\{\s*[RL]?([A-Z])\s*\}|\s+([A-Z])))\s*([a-z]{0,5})(?![A-Za-z])/g)) { const letter = a || b || c; if (tail) count(tails, letter + tail); else others.add(letter); if (c && /^[a-ei-t]$/.test(tail)) inOne.add(letter + tail); }
+  for (const [, a, b, c, tail] of plain.matchAll(/(?:\{\s*\\(?:cal|scr)\s+([A-Z])\s*\}|\\(?:mathcal|mathscr|cal|scr)(?:\s*\{\s*[RL]?([A-Z])\s*\}|\s+([A-Z])))\s*([a-z]{0,5}(?:(?<=[a-z])[A-Z][a-z]{2,4})?)(?![A-Za-z])/g)) { const letter = a || b || c; if (tail) count(tails, letter + tail); else others.add(letter); if (c && /^[a-ei-t]$/.test(tail)) inOne.add(letter + tail); }
   const words = source.words();
   // \mathscr Bk again and again without braces, and G never in script by itself; \mathcal{L}u is what an operator does to u
   const isAlways = (run) => inOne.has(run) && !others.has(run[0]) && tails.get(run) > 3 && [...tails.keys()].filter((o) => o[0] === run[0]).every((o) => tails.get(o) > 3);
   // \mathcal{F}en for the set of all fences
-  const isSaid = (run) => !others.has(run[0]) && /[aeiouy]/.test(run.slice(1)) && [...words.keys()].some((w) => w.startsWith(run.toLowerCase()) && w.length !== run.length + 1);
-  const begun = [...tails.keys()].filter((run) => (run.length > 2 && (BEGUN_IN_SCRIPT.test(run) || (run.length > 3 && words.has(run.toLowerCase())) || isSaid(run))) || (run.length === 2 && isAlways(run)));
+  const isSaid = (run) => (!others.has(run[0]) || (run.length > 2 && !/^d/.test(run.slice(1)) && [...words.keys()].some((w) => w.length > run.length + 1 && w.startsWith(run.toLowerCase())))) && /[aeiouy]/.test(run.slice(1)) && [...words.keys()].some((w) => w.startsWith(run.toLowerCase()) && w.length !== run.length + 1);
+  const begun = [...tails.keys()].filter((run) => (run.length > 2 && (/[a-z][A-Z]/.test(run) || BEGUN_IN_SCRIPT.test(run) || (run.length > 3 && words.has(run.toLowerCase())) || isSaid(run))) || (run.length === 2 && isAlways(run)));
   // \mathscr Wl, once, beside \mathscr Bk
   return new Set(begun.some((run) => run.length === 2) ? [...begun, ...[...tails.keys()].filter((run) => run.length === 2 && inOne.has(run) && !others.has(run[0]))] : begun);
+}
+
+/** Two small letters that one \mathfrak holds, where none does either alone: no product of two ideals. */
+function pairsInFraktur(text) {
+  const all = [...text.matchAll(/\\(?:mathfrak|frak)(?![A-Za-z])\s*(?:\{\s*([a-z]{1,2})\s*\}|([a-z])(?![A-Za-z]))/g)].map((m) => m[1] || m[2]);
+  const alone = new Set(all.filter((run) => run.length === 1));
+  const times = new Map();
+  for (const run of all) if (run.length === 2) count(times, run);
+  return [...times.keys()].filter((run) => times.get(run) > 1 && run[0] !== run[1] && ![...run].some((c) => alone.has(c)));
 }
 
 /** What the first group of an expression holds, each once. */
@@ -221,16 +234,23 @@ function namesIn(source) {
   // c_{krb} of the spot (k, r), or added up over k and r, has three indices, whatever stands beside it
   let isSpread = () => false;
   const add = (name, why, place = false) => { if (why === 'sister' && !names.has(name) && isSpread(name)) return; if (!place) onlyBelow.delete(name); else if (!names.has(name) || (place === 'words' && onlyBelow.has(name))) onlyBelow.set(name, place); if (!names.has(name)) names.set(name, why); };
-  const found = { names, below: onlyBelow, bold: new Set() };
+  const found = { names, below: onlyBelow, bold: new Set(), taken: new Set() };
   const parts = [...source.partsInFormulas(false, true)].join('\n');
   found.bold = boldNamesIn(source, parts);
   found.script = scriptNamesIn(source, parts);
   // \DeclareMathOperator{\GK}{\mathbb{GK}}: one name, where \mathbb{RP} may be two
   // $\sf Hut$ without braces, \mathfrak{turn}, and {\bf bh}(w)
-  found.faced = new Set([...[...parts.matchAll(/\\(?:sf|mathsf)(?:\s+|\s*\{\s*)([A-Za-z]{2,8})(?![A-Za-z])/g)].filter(([, run]) => run.length > 2 && !NEVER.test(run)).map(([, run]) => `sf ${run}`), ...[...parts.matchAll(/\\(?:mathfrak|frak)(?:\s+|\s*\{\s*)([a-z]{3,10})(?![A-Za-z])/g)].filter(([, run]) => /[aeiouy]/.test(run)).map(([, run]) => `frak ${run}`), ...[...parts.matchAll(/\{\s*\\bf\s+([a-z]{2,6})\s*\}\s*\(/g)].map(([, run]) => `bf ${run}`),
+  found.faced = new Set([...[...parts.matchAll(/\\(?:sf|mathsf)(?:\s+|\s*\{\s*)([A-Za-z]{2,8})(?![A-Za-z])/g)].filter(([, run]) => run.length > 2 && !NEVER.test(run)).map(([, run]) => `sf ${run}`), ...[...parts.matchAll(/\\(?:mathfrak|frak)(?:\s+|\s*\{\s*)([a-z]{3,10})(?![A-Za-z])/g)].filter(([, run]) => /[aeiouy]/.test(run)).map(([, run]) => `frak ${run}`),
+    // \mathfrak{ce} again and again, and neither c nor e in fraktur by itself
+    ...pairsInFraktur(parts).map((run) => `frak ${run}`), ...[...parts.matchAll(/\{\s*\\bf\s+([a-z]{2,6})\s*\}\s*\(/g)].map(([, run]) => `bf ${run}`),
     // \mathbf{ev} of an evaluation, though \mathbf{e} and \mathbf{v} are there too
     ...[...parts.matchAll(/\\mathbf\s*\{\s*([a-z]{2,4})\s*\}/g)].filter(([, run]) => !NEVER.test(run) && !SMALL.test(run) && [...source.words()].some(([w, n]) => w.length > run.length + 4 && w.startsWith(run) && n > 0)).map(([, run]) => `bf ${run}`)]);
   found.board = new Set(source.own().flatMap((file) => [...source.plainLines(file).join('\n').matchAll(/\\DeclareMathOperator\*?\s*(?:\{\s*)?\\[A-Za-z]+\s*(?:\}\s*)?\{\s*\\(?:mathbb|mathds|Bbb)\s*\{\s*([A-Z]{2,4})\s*\}\s*\}/g)].map((m) => m[1])));
+  // \mathbb{AW} again and again, capitals that one \mathbb holds, where no other holds them turned round; \mathbb{CP}^2 stays as it is, for its 2 is no square
+  found.onBoard = new Set();
+  const onBoard = new Map();
+  for (const [, run] of parts.matchAll(/\\(?:mathbb|mathds|Bbb)\s*\{\s*([A-Z]{2,4})\s*\}/g)) if (new Set(run).size > 1 && !/^(?:[NZQRCF]{2}|[CRH]P)$/.test(run)) count(onBoard, run);
+  for (const [run, n] of onBoard) if (n > 1 && !found.board.has(run) && !onBoard.has([...run].reverse().join(''))) found.onBoard.add(run);
   found.begun = namesBegunInScript(source, parts);
   const all = [...source.partsInFormulas()].join('\n');
   for (const [, w] of all.matchAll(/(?:^|\n|[$,;&]|\\\()\s*([A-Za-z]{3,})\s*(?:\\gets(?![A-Za-z])|\\leftarrow(?![A-Za-z])|:=|\\coloneqq(?![A-Za-z]))/g)) if (/^[A-Za-z][a-z]{2,}$/.test(w) && /[aeiouy]/i.test(w)) add(w, 'given');
@@ -250,7 +270,11 @@ function namesIn(source) {
   const typed = [parts, ...bodies].join('\n');
   const { runs, below, called, siblings, scripted, alone, counts, single } = runsIn(inOneBrace(typed).replace(SET, ' ').replace(/([_^])\s*\\(?:infty|ast|star|perp|prime|dagger|circ|bullet|top|times|vee|pm|mp)(?![A-Za-z])/g, '$1{} ').replace(/\\[A-Za-z@]+|\\./g, ' '));
   const short = [...runs.keys()].filter((run) => run.length > 1 && run.length < 6 && !NEVER.test(run));
-  if (!short.length && ![...below.keys()].some((run) => run.length > 5 || /^(?:d[a-z]|st|nd|th|rd)$/.test(run))) return found;
+  // each run is held against the others: a paper has some 150, and no writer waits a minute for a text made to be slow
+  if (runs.size > 1500) return found;
+  const ofTwo = placesOfTwo(typed);
+  found.places = new Set(ofTwo);
+  if (!short.length && !/(?<![A-Za-z])(?:III?|df|BC|[XYZ]{2,3}|(?:[A-Z][a-z]+){2,})(?![A-Za-z])/.test([...runs.keys()].join(' ')) && ![...below.keys()].some((run) => run.length > 5 || /^(?:d[a-z]|st|nd|th|rd)$/.test(run))) return found;
   const isPair = (run) => runs.has(run) && !NEVER.test(run) && run.length < 6;
   const calls = new Set([...called].filter(([run, n]) => 2 * n >= runs.get(run)).map(([run]) => run));
   const apart = (run) => new Set([...run].filter((c) => alone.has(c))).size;
@@ -384,8 +408,8 @@ function namesIn(source) {
   // but not \lambda_{kl} where the text speaks of a KL divergence
   const isShort = (run) => texts.some((text) => new RegExp(`(?<=[\\s(~])${run.toUpperCase()}[\\s~-]+\\p{Ll}{4,}`, 'u').test(text.replace(/\$[^$]*\$/g, ' $ ')));
   const isAbelian = (run) => run === 'ab' && [...words.keys()].some((w) => /^ab[eé]lian/.test(w));
-  const arePlaces = (run) => !isShort(run) && !isAbelian(run) && /^[a-z]{2,3}$/.test(run) && PLACES.test(run) && new Set(run).size === run.length && ([...run].every((c, i) => !i || c.charCodeAt() - run.charCodeAt(i - 1) === 1) || (run.length === 2 && ([...run].every((c) => counts.has(c)) || isListed(run))));
-  found.places = new Set(isTypedAt.filter(([base, run]) => setAt.has(`${base} ${run}`) && arePlaces(run)).map(([, run]) => run));
+  const arePlaces = (run) => /^(?:[i-n]{4,5}|[a-d]{4})$/.test(run) || (!isShort(run) && !isAbelian(run) && /^[a-z]{2,3}$/.test(run) && PLACES.test(run) && new Set(run).size === run.length && ([...run].every((c, i) => !i || c.charCodeAt() - run.charCodeAt(i - 1) === 1) || (run.length === 2 && ([...run].every((c) => counts.has(c)) || isListed(run)))));
+  found.places = new Set(isTypedAt.filter(([base, run]) => setAt.has(`${base} ${run}`) && arePlaces(run)).map(([, run]) => run).concat([...ofTwo]));
   for (const [base, run] of isTypedAt) if (!arePlaces(run) && setAt.has(`${base} ${run}`) && !pairsAt.has(run[1] + run[0]) && runs.has(run) && !names.has(run) && (isPair(run) || /^d[a-z]$/.test(run))) add(run, 'set', 'index');
   const isTurned = (run) => run.length === 2 && run[0] !== run[1] && pairsAt.has(run[1] + run[0]);
   const family = [...pairsAt].filter((run) => !isTurned(run));
@@ -745,7 +769,7 @@ function namesIn(source) {
   if (below.has('hi') && below.has('lo')) for (const run of ['hi', 'lo']) if (!names.has(run)) add(run, 'label', 'index');
   // s_{I/II} of the phases I and II
   for (const [, run] of typed.matchAll(/[_^]\s*\{\s*I\s*\/\s*(II)\s*\}/g)) if (!names.has(run) && inText.has(run)) add(run, 'given', 'index');
-  for (const [run, why, place] of typedNames({ runs, below, called, scripted, names, typed, texts, words, formulas, whole: source.own().map((file) => source.plainLines(file).join('\n')) })) add(run, why, place);
+  for (const [run, why, place] of typedNames({ runs, below, called, scripted, names, typed, texts, words, formulas, parts, commands: source.definitions(), whole: source.own().map((file) => source.plainLines(file).join('\n')) })) add(run, why, place);
   // all that speaks for a name and against it, where nothing settled it alone
   const places = placesIn(texts.flatMap((text) => prosesIn(withMarks(text))));
   const setAsWord = firstOf(/\\(?:mathrm|text|textrm|textnormal|operatorname|mathsf|mathit)\*?\s*\{\s*([A-Za-z]{2,})\s*\}/g, `${typed}\n${parts}`);
@@ -767,13 +791,87 @@ function namesIn(source) {
   const tails = firstOf(/\\(?:mathcal|mathscr|cal|scr)(?![A-Za-z])\s*(?:\{\s*)?[A-Z]\s*(?:\}|\s|\{|\\!|\\mathit|\\kern)*([a-z]+)/g, parts);
   // CO_2 and NH_3 are two elements
   const ofElements = firstOf(/(?<![A-Za-z\\])(CO|NO|CH|NH|SO|PO|HO|OH|CN|CF|HF|NF|SF|BF|SH)\s*_\s*(?:\{\s*)?[2-9]/g, typed);
-  const open = [...short, ...[...runs.keys()].filter((run) => /^(?:d[a-ik-z]|st|nd|th|rd)$/.test(run) && isOnlyBelow(run))].filter((run) => !names.has(run) && slanted.has(run) && !tails.has(run) && !ofElements.has(run) && !(source.isAbroad() ? STOP : /^(?:of|in|on|to|by|an|at|as|is|or|so|no|do|am|if|it|we|be|he|us|my|me|up)$/).test(run) && (run === 'eq' || !SMALL.test(run)));
+  const open = [...short, ...[...runs.keys()].filter((run) => /^(?:d[a-ik-z]|st|nd|th|rd|or)$/.test(run) && isOnlyBelow(run))].filter((run) => !names.has(run) && slanted.has(run) && !tails.has(run) && !ofElements.has(run) && !(run === 'or' && isOnlyBelow(run) && !source.isAbroad() ? /^$/ : source.isAbroad() ? STOP : /^(?:of|in|on|to|by|an|at|as|is|or|so|no|do|am|if|it|we|be|he|us|my|me|up)$/).test(run) && (run === 'eq' || !SMALL.test(run)));
+  // GK_i of the slots of a garden key beside \mathcal{GK}
+  for (const run of found.script) if (runs.has(run) && !names.has(run) && isSpelledOut(source, run)) add(run, 'set');
   found.scores = new Map(open.map((run) => [run, weighName(run, scored)]));
-  for (const [run, { sum, beside, reasons }] of found.scores) if (sum >= 2 && (!NEVER.test(run) || beside >= (isOnlyBelow(run) ? 2.5 : 3))) add(run, 'scored', isOnlyBelow(run) ? 'index' : apart(run) > 0 && !(reasons[0]?.startsWith('initials') && isGivenValue(run)) && 'words');
+  for (const [run, { sum, beside, reasons }] of found.scores) if (sum >= 2 && ((!NEVER.test(run) && run !== 'or') || beside >= (isOnlyBelow(run) ? 2.5 : 3))) add(run, 'scored', isOnlyBelow(run) ? 'index' : apart(run) > 0 && !(reasons[0]?.startsWith('initials') && isGivenValue(run)) && 'words');
   // \Theta_{nm} of the n-th and the m-th block in a paper with 300~$\mathrm{nm}$: one word below a letter only where the text has "(ab)" for it or the index itself is set upright
-  for (const run of [...names.keys()]) if (PAIRS.test(run) && below.has(run) && names.get(run) !== 'set' && !(names.get(run) === 'called' && texts.some((text) => new RegExp(`\\(\\s*\\$?\\s*${run}\\s*\\$?\\s*\\)`).test(text))) && !new RegExp(`[_^]\\s*(?:\\{\\s*)?(?:\\\\(?:text|mathrm|textrm|rm)\\s*\\{|\\\\rm\\s)\\s*${run}\\s*\\}`).test(parts)) { names.delete(run); onlyBelow.delete(run); }
+  for (const run of [...names.keys()]) if (PAIRS.test(run) && below.has(run) && names.get(run) !== 'set' && !(names.get(run) === 'called' && texts.some((text) => new RegExp(`\\(\\s*\\$?\\s*${run}\\s*\\$?\\s*\\)`).test(text))) && !new RegExp(`[_^]\\s*(?:\\{\\s*)?(?:\\\\(?:text|mathrm|textrm|rm)\\s*\\{|\\\\rm\\s)\\s*${run}\\s*\\}`).test(parts)) { names.delete(run); onlyBelow.delete(run); found.taken.add(run); }
+  // not x_{id} and x_{od}, which the paper sets or explains as words: only what no proof but its look made a name
+  for (const run of ofTwo) if (/^(?:set|prose|ordinal)$/.test(names.get(run))) found.places.delete(run); else { found.taken.add(run); names.delete(run); onlyBelow.delete(run); }
+  found.products = new Set([...runs.keys()].filter((run) => isUnit(run) && !names.has(run) && apart(run) === run.length));
   found.doubts = doubtsIn(found.scores, names, runs, NEVER, (run) => scripted.has(run) || called.has(run) || below.get(run) === runs.get(run), (run) => setAsWord.has(run));
   return found;
 }
 
-module.exports = { namesIn, withoutAccents, withoutMarks };
+/**
+ * S_{uv} beside S_{\mathrm{uu}}, W_{\mathrm{kr}} = h_{\mathrm k} - h_{\mathrm r}, and C_{Ne} beside
+ * C_{Ni} where N, e and i are indices each by itself: two places, whatever the two letters spell.
+ */
+function placesOfTwo(typed) {
+  const found = new Set();
+  const FACE = String.raw`(?:\\(?:mathrm|text|textrm|rm|mathit)(?![A-Za-z])\s*(?:\{\s*)?)?`;
+  const pairs = [...typed.matchAll(new RegExp(String.raw`([A-Za-z])\s*\}?\s*_\s*\{\s*${FACE}([A-Za-z]{2})\s*\}`, 'g'))].map(([, base, run]) => `${base} ${run}`);
+  const all = new Set(pairs);
+  const counts = new Set([...typed.matchAll(new RegExp(String.raw`_\s*(?:\{\s*)?${FACE}([A-Za-z])(?![A-Za-z])`, 'g'))].map((m) => m[1]));
+  // both sides of each difference: "kr" of W_{kr} = h_k - h_r
+  const differences = new Set([...typed.matchAll(new RegExp(String.raw`_\s*\{\s*${FACE}([A-Za-z]{2})[\s}]*=\s*([A-Za-z])\s*\}?\s*_\s*(?:\{\s*)?${FACE}([A-Za-z])[\s}]*[-+]\s*([A-Za-z])\s*_\s*(?:\{\s*)?${FACE}([A-Za-z])(?![A-Za-z])`, 'g'))].filter(([, run, one, a, other, b]) => one === other && run === a + b).map((m) => m[1]));
+  const upright = new Set([...typed.matchAll(/\\(?:mathrm|text|textrm|rm|operatorname)(?![A-Za-z])\s*(?:\{\s*)?([A-Za-z]{2})(?![A-Za-z])/g)].map((m) => m[1]));
+  const kinds = new Map();
+  for (const pair of all) if (/ [A-Z][a-z]$/.test(pair)) { const key = pair.slice(0, -1); kinds.set(key, [...(kinds.get(key) || []), pair.at(-1)]); }
+  for (const pair of all) {
+    const [base, one, other] = [pair[0], pair[2], pair[3]];
+    if (one === other || ![one, other].every((c) => counts.has(c))) continue;
+    const isDoubled = all.has(`${base} ${one}${one}`) || all.has(`${base} ${other}${other}`);
+    const isOfKinds = (kinds.get(pair.slice(0, -1)) || []).filter((c) => counts.has(c)).length > 1;
+    // what stands upright as one word is one, unless the paper takes it apart itself
+    if (differences.has(one + other) || ((isDoubled || isOfKinds) && !upright.has(one + other))) { found.add(one + other); for (const c of [one, other]) if (all.has(`${base} ${c}${c}`)) found.add(c + c); }
+  }
+  return found;
+}
+
+/**
+ * Weighs every other run that stands side by side in a formula, after all the rules: a name where
+ * nearly all speaks for it, a question for the author where much does (namepoints.js).
+ */
+function weighRest(source, found) {
+  const { names, below } = found;
+  const taken = found.taken || new Set();
+  const doubts = (found.doubts ||= new Map());
+  const evidence = gatherEvidence(source, new Map(names));
+  // that letters stand nowhere else tells nothing in a text of a page or two
+  if (evidence.words < 1500) return found;
+  // each run is held against all others: no paper has so many
+  if (evidence.runs.size > 800) return found;
+  const weighed = new Map();
+  // N\log N typed by letters, the triangle DEF, and the om of \mathcal{H}om
+  const isNone = (run, at) => /^[A-Za-z]+(?:log|ln|exp|sin|cos|tan|max|min)[A-Za-z]$|^[a-zA-Z](?:log|exp|sin|cos|tan)$/.test(run) || at.some((x) => /\\(?:big)?triangle(?:up)?\s*$|\\angle\s*$|\\(?:mathcal|mathscr|mathfrak|cal|scr)(?![A-Za-z])[\s{]*[A-Z]?[\s}]*$/.test(x.before));
+  for (const { run, place, at } of evidence.runs.values()) {
+    // what a rule took for a name though nearly all speaks against it
+    if (names.has(run) && below.get(run) !== 'words' && run.length === 2 && !doubts.has(run) && at.every((x) => x.face === 'italic' && !x.isJoined)) {
+      const points = pointsOf(evidence.of(run, place));
+      if (points <= -2) doubts.set(run, { points, times: at.length, doubt: 0.1 });
+    }
+    if (run.length > 12 || names.has(run) || taken.has(run) || /^(?:d[A-Za-z])+$/.test(run) || (NEVER.test(run) && !(run === 'th' && place === 'above')) || 2 * at.filter((x) => x.face !== 'italic').length >= at.length || isNone(run, at) || found.behindLetter?.has(run) || source.isWord(run)) continue;
+    const kinds = evidence.of(run, place);
+    weighed.set(run, [...(weighed.get(run) || []), { place, points: pointsOf(kinds), times: at.length, isKnown: kinds.some((kind) => /^(?:a function|a unit|an element|a group)/.test(kind)) }]);
+  }
+  for (const [run, places] of weighed) {
+    const sure = places.filter((x) => x.points >= NAME).map((x) => x.place);
+    if (sure.length) {
+      names.set(run, 'weighed');
+      if (!sure.includes('line')) below.set(run, sure.includes('call') ? 'words' : 'index');
+      // no proof: a pair that is nothing known is a question too, behind all that is told letter by letter
+      if (run.length === 2 && !places.some((x) => x.isKnown)) doubts.set(run, { points: Math.max(...places.map((x) => x.points)), times: places.reduce((n, x) => n + x.times, 0), doubt: 0.02 });
+      else doubts.delete(run);
+      continue;
+    }
+    const points = Math.max(...places.map((x) => x.points));
+    const doubt = 1 / (1 + Math.exp(0.5 - points)); // the share of names among such runs, as the readers judged them
+    if (points >= DOUBT && !(doubts.get(run)?.doubt >= doubt)) doubts.set(run, { points, times: places.reduce((n, x) => n + x.times, 0), doubt, isApart: true });
+  }
+  return found;
+}
+
+module.exports = { weighRest, namesIn, withoutAccents, withoutMarks };

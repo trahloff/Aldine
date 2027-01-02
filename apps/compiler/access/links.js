@@ -10,10 +10,16 @@ const { lettersTyped, lettersOnPage, nodesAbove, typedIn } = require('./plots.js
 const { SIGNS, MARKS } = require('./typed.js');
 const { ordinal } = require('./trees.js');
 const { expanded, frameOf, placeOf, keyOf, reckon } = require('./places.js');
+const { maxOf, minOf } = require('./lists.js');
 const { PLAIN, COLOUR, endOf, optionsIn, stylesIn, withoutDrawings, tipsIn } = require('./options.js');
 
 /** More links than this are only counted. */
 const MOST_LINKS = 16;
+/** A label of more words is not said again in full at each of its lines. */
+const LONGEST_NAME = 13;
+const LEAST_OF_NAME = 4;
+/** Words behind which nobody stops: an index, a bracket that opens, what joins two. */
+const UNFINISHED = /(?:^| )(?:sub|superscript|open \S+|open|capital|calligraphic|blackboard|fraktur|script|bold|sans-serif|the|of|to|over|a|an|and|in|for|with|by|from|or|is|are|comma|plus|minus|times|equals|fraction|power|root|end|close)$/;
 const MOST_ARROWS = 4;
 /** What is read of one drawing at most. */
 const MOST_STATEMENTS = 3000;
@@ -163,6 +169,7 @@ function writeLoopsOut(text, state, depth = 0) {
 }
 
 /** Reads options: { start, end } of a path, whether it has a head there, null where that is not known; its look; whether it is drawn at all. */
+const WIDTHS = { 'ultra thin': 0.1, 'very thin': 0.2, thin: 0.4, semithick: 0.6, thick: 0.8, 'very thick': 1.2, 'ultra thick': 1.6 };
 function readOptions(text, styles, into, depth = 0) {
   for (const option of optionsIn(text)) {
     // styles that call each other
@@ -174,6 +181,7 @@ function readOptions(text, styles, into, depth = 0) {
     if (/^(?:draw\s*=\s*none|opacity\s*=\s*0|draw opacity\s*=\s*0|transparent|white|draw\s*=\s*white|color\s*=\s*white)$/.test(option)) { into.isHidden = true; continue; }
     const [, far, unit] = /^line width\s*=\s*([\d.]+)\s*(mm|pt|cm|em|ex)?$/.exec(option) || [];
     if (far) into.wide = far * (UNITS[unit] || 1);
+    if (WIDTHS[option]) into.wide = WIDTHS[option];
     const [, clear] = /^(?:draw )?opacity\s*=\s*([\d.]+)$/.exec(option) || [];
     if (clear) into.clear = Number(clear);
     if (/^draw(?:\s*=|$)/.test(option)) into.isDrawn = true;
@@ -626,7 +634,7 @@ class Reading {
         if (s.points[i].isUnknown) { last = -1; isCut = true; }
         if (id === null) return;
         const on = last < 0 ? [] : s.steps.slice(last, i).flat();
-        if (last >= 0 && (id !== known[last] || (i === last + 1 && s.kinds[last] !== '--')) && !isOverOthers(s, last, i, [known[last], id])) { this.links.push({ from: known[last], to: id, through: this.allBetween(s, last, i, ends), labels: on.filter(Boolean), look: s.look.look, start: s.start && last === 0, end: s.end && i === known.length - 1, isKnown: s.look.isKnown, isStraight: i === last + 1 && s.kinds[last] === '--', at: [s.points[last], s.points[i]] }); isTold = true; }
+        if (last >= 0 && (id !== known[last] || (i === last + 1 && s.kinds[last] !== '--')) && !isOverOthers(s, last, i, [known[last], id])) { this.links.push({ from: known[last], to: id, through: this.allBetween(s, last, i, ends), labels: on.filter(Boolean), look: s.look.look, wide: s.look.wide, start: s.start && last === 0, end: s.end && i === known.length - 1, isKnown: s.look.isKnown, isStraight: i === last + 1 && s.kinds[last] === '--', at: [s.points[last], s.points[i]] }); isTold = true; }
         last = i;
       });
       // with loose ends it is only told through what it goes
@@ -645,6 +653,8 @@ class Reading {
       const wayOf = (l) => `${l.start && l.end ? 'both' : l.end ? keyOf(l.at[1].place) : keyOf(l.at[0].place)}`;
       return headed.length ? [...all.filter((l) => !headed.includes(l)), ...headed.filter((l, i) => headed.findIndex((o) => wayOf(o) === wayOf(l)) < i)] : all.slice(1);
     }));
+    // what stays is as wide as the widest of them
+    for (const all of drawn.values()) for (const l of all) l.wide = maxOf(all.map((o) => o.wide || 0));
     this.links = this.links.filter((l) => !again.has(l));
     // of lines without a name between the same two the ones with a corner would sound like the straight one once more
     const isBare = (l) => l.isStraight !== undefined && !l.start && !l.end && !l.labels.length && !l.through.length;
@@ -707,7 +717,7 @@ function commandsThatDraw(source) {
 /** Commands for the size of letters, which a class may define anew with an @ in them, and those of TeX: they draw nothing. */
 const NO_DRAWING = /^(?:tiny|scriptsize|footnotesize|small|normalsize|[lL]arge|LARGE|[hH]uge|def|let|vdots|dots|ldots|cdots)$/;
 /** What an arrow is typed with; -| and |- are lines with a corner. */
-const HEADS = /->|<-|-\s*\{|\}\s*-|>\s*=|=\s*[|<>]|-\s*[|>]+(?=\s*[,\]])|arrow|latex|stealth|\bto\s*path|decorat|\btip/i;
+const HEADS = /->|<-|-\s*\{|\}\s*-|>\s*=|=\s*[|<>]|-\s*[|>]+(?=\s*[,\]])|-\s*(?:Kite|Triangle|To|Implies|Straight Barb|Computer Modern|Classical TikZ|triangle|angle|to|implies)\b|arrow|latex|stealth|\bto\s*path|decorat|\btip/i;
 
 /** The names of all commands of the author that draw, themselves or by another one, or that may, as their inner workings are not known. */
 function allThatDraw(source) {
@@ -723,10 +733,30 @@ function allThatDraw(source) {
 /** A head drawn as a path of its own, as Mathcha writes it: \draw [shift={(256,79)}, rotate = 180] … (10.93,-3.29) .. controls (6.95,-1.4) … */
 const OWN_HEAD = /\[\s*shift\s*=\s*\{\([^()]*\)\}\s*,?\s*rotate[\s\S]{0,300}?\.\.\s*controls/;
 
+/** Whether a small area has a notch, as the head of an arrow does and no other mark: it says so whatever is typed. */
+function isNotched({ points = [] }) {
+  if (points.length !== 4) return false;
+  const turns = points.map((a, i) => { const [b, c] = [points[(i + 1) % 4], points[(i + 2) % 4]]; return Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])); });
+  return turns.filter((t) => t > 0).length === 1 || turns.filter((t) => t < 0).length === 1;
+}
+
 /** Whether neither a drawing nor a style that it names has an arrow. */
 function typesNoHead(text, source) {
   const used = [...source.stylesForAll].filter(([name]) => name.startsWith('every ') || text.includes(name)).map(([, value]) => String(value));
-  return ![text, ...used].some((t) => HEADS.test(t)) && !OWN_HEAD.test(text);
+  return ![text, ...used].some((t) => HEADS.test(t)) && !OWN_HEAD.test(text) && ![...headedStyles(source)].some((name) => text.includes(name));
+}
+/** The styles that have a head where they are made anywhere: another drawing may make one of the same name without. */
+function headedStyles(source) {
+  if (source.headedStyles) return source.headedStyles;
+  source.headedStyles = new Set();
+  for (const file of source.own()) {
+    const text = source.bare(file);
+    for (const m of text.matchAll(/([A-Za-z][\w -]{0,40})\/\.(?:append )?style(?: \w+ args)?\s*=\s*(?=\{)/g)) {
+      const end = endOf(text, m.index + m[0].length);
+      if (end > 0 && end - m.index < 2000 && HEADS.test(text.slice(m.index + m[0].length, end))) source.headedStyles.add(m[1].trim());
+    }
+  }
+  return source.headedStyles;
 }
 
 /** The text of a drawing with such commands written out, but for those that it defines or counts itself. */
@@ -759,7 +789,7 @@ function linksIn(labels, builder, tips = []) {
     if (!text || /\\begin\s*\{(?:semilog|loglog|polar|ternary|smith)?[xy]?axis|\{groupplot\}/.test(text)) continue;
     source.stylesForAll ??= stylesForAll(source.own().map((file) => source.bare(file)).join('\n'));
     const written = withDrawn(text, source);
-    if (drawings.size === 1) labels.isWithoutHeads = typesNoHead(written, source);
+    if (drawings.size === 1) labels.isWithoutHeads = typesNoHead(written, source) && !tips.some(isNotched);
     const reading = readLinks(written, source.stylesForAll);
     if (!reading) continue;
     // what a command draws that could not be written out is missing
@@ -798,9 +828,23 @@ function linksIn(labels, builder, tips = []) {
     const same = Map.groupBy(used.filter(nameOf), nameOf);
     const partOf = (l) => { const parts = new Set([l.from, l.to, ...l.through].filter((id) => id !== null).map((id) => labelOf.get(id)?.part)); return parts.size === 1 ? [...parts][0] : undefined; };
     let inPart = null;
-    const called = (name) => { const all = same.get(nameOf(name)).filter((n) => inPart === null || labelOf.get(n)?.part === inPart); return all.length > 1 ? `the ${ordinal(all.indexOf(name))} ${nameOf(name)}` : nameOf(name); };
-    // of 12, 7, 3 that stand there more than once nobody knows which are joined
-    const isDoubtful = (id) => { const x = labelOf.get(id); return !!x && x.kind === 'number' && own.filter((y) => y.kind === 'number' && y.text === x.text).length > used.filter((o) => nameOf(o) === nameOf(id)).length; };
+    /** A long label is told once in full; at its lines only so much of it as no other label begins with. */
+    const startOf = (full) => {
+      const all = full.split(' ');
+      if (all.length <= LONGEST_NAME) return full;
+      const heard = new Set(own.filter((x) => x.kind).map((x) => x.words()));
+      // one that is called otherwise than it is read, or has parts of its own, is no help to find
+      if (!heard.has(full) || full.includes(';')) return full;
+      const others = [...new Set([...heard, ...own.filter((x) => x.kind).map((x) => x.name())])].filter((w) => w && w !== full);
+      for (let n = LEAST_OF_NAME; n <= LONGEST_NAME - 3; n++) {
+        const start = all.slice(0, n).join(' ').replace(/[,;:.]$/, '');
+        if (!UNFINISHED.test(start) && !others.some((w) => w.startsWith(start))) return `the label beginning ${start}`;
+      }
+      return full;
+    };
+    const called = (name) => { const all = same.get(nameOf(name)).filter((n) => inPart === null || labelOf.get(n)?.part === inPart); return all.length > 1 ? `the ${ordinal(all.indexOf(name))} ${nameOf(name)}` : startOf(nameOf(name)); };
+    // of 12, 7, 3, or of two a's, that stand there more often than lines are told from them nobody knows which are joined
+    const isDoubtful = (id) => { const x = labelOf.get(id); return !!x && own.filter((y) => y.kind === x.kind && !y.role && y.text === x.text && y.words() === x.words()).length > used.filter((o) => nameOf(o) === nameOf(id)).length; };
     const told = reading.links.filter((l) => ![l.from, l.to].some((id) => id !== null && nameOf(id) && isDoubtful(id))).filter((l) => (l.from === null ? reading.isWhole && l.through.every(nameOf) : nameOf(l.from) && nameOf(l.to)));
     let others = reading.others + reading.links.length - told.length;
     const isPart = (n) => n >= 0 && n < labels.count;
@@ -825,6 +869,9 @@ function linksIn(labels, builder, tips = []) {
         const far = (x) => Math.hypot(...[0, 1].map((i) => middle(x.box, i) - (middle(ends[0], i) + middle(ends[1], i)) / 2));
         return list.reduce((a, b) => (far(b) < far(a) ? b : a));
       };
+      // a way that is drawn twice as wide as the others is meant to be seen
+      const widths = told.filter((l) => l.from !== null).map((l) => l.wide);
+      const isThick = (l) => l.from !== null && widths.every((w) => w > 0) && told.every((o) => o.isKnown) && l.wide >= 0.8 && l.wide > 1.9 * minOf(widths);
       const lines = told.map((l) => {
         inPart = isByPart ? partOf(l) : null;
         const on = l.labels.map((typed) => { const list = find(typed) || []; if (!isOne(list)) return ''; const label = nearest(l, list.filter((x) => !x.role)) || list[0]; if (label) label.role = 'link'; return label?.words() || ''; }).filter(Boolean);
@@ -832,7 +879,7 @@ function linksIn(labels, builder, tips = []) {
         const kind = kindOf(l);
         const between = l.through.every(nameOf) ? l.through.map(called) : [];
         if (from !== l.from) between.reverse();
-        const words = l.from === null ? `${l.look}line through ${between.join(', ')}` : !kind ? `${called(from)} joined to ${called(to)}` : `${l.look}${kind} from ${called(from)} to ${from === to ? 'itself' : called(to)}${between.length ? ` through ${between.join(', ')}` : ''}`;
+        const words = l.from === null ? `${l.look}line through ${between.join(', ')}` : !kind ? `${called(from)} joined to ${called(to)}` : `${isThick(l) ? 'thick ' : ''}${l.look}${kind} from ${called(from)} to ${from === to ? 'itself' : called(to)}${between.length ? ` through ${between.join(', ')}` : ''}`;
         return `${words}${on.length ? `, labelled ${on.join(' and labelled ')}` : ''}`;
       });
       for (const id of new Set(told.flatMap((l) => [l.from, l.to, ...l.through]))) { const all = (id !== null && find(typedNameOf(id, reading.nodes) || '')) || []; const one = labelOf.get(id); for (const x of all) if (!one || x.words() === one.words()) x.isNamed = true; }

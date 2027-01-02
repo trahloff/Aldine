@@ -1,0 +1,26 @@
+P: Here (w, −yw) 0 0 (w, v) G = (︃ )︃ and the rank of E1 E2 (︁ )︁ and F1 0m×p E1W1 = S (︁ )︁ and 0 P P† 0 P̃ = (︃
+  Formula alt=capital G equals open paren a matrix of 2 rows; row 1: open paren w comma minus y w close paren, 0; row 2: 0, open paren w comma v close paren; end matrix close paren
+  Formula alt=open paren capital E sub 1, capital E sub 2 close paren
+  Formula alt=capital E sub 1 capital W sub 1 equals capital S open paren a matrix of 1 row: capital F sub 1, 0 sub m times p end sub; end matrix close paren
+  Formula alt=capital P tilde equals open paren a matrix of 2 rows; row 1: 0, capital P; row 2: capital P dagger, 0; end matrix close paren
+  Formula alt=x equals open paren a table of 2 rows; row 1: a; row 2: b; end table close paren
+  Formula alt=capital A x equals open bracket a matrix of 2 rows; row 1: 1, 2; row 2: 3, 4; end matrix close bracket open bracket a matrix of 2 rows; row 1: a; row 2: b; end matrix close bracket
+  Formula alt=vertical bar a matrix of 2 rows; row 1: a, b; row 2: c, d; end matrix vertical bar
+  Formula alt=double vertical bar a matrix of 2 rows; row 1: a, b; row 2: c, d; end matrix double vertical bar
+  Formula alt=a table of 2 rows; row 1: a, b; row 2: c, d; end table
+  Formula alt=n choose k
+  Formula alt=open bracket a matrix of 2 rows, with a line after column 2; row 1: 1, 0, a; row 2: 0, 1, b; end matrix close bracket
+  Formula alt=open brace a table of 2 rows; row 1: a, b; row 2: c, d; end table close brace
+  Formula alt=v transpose equals open paren x y close paren
+  Formula alt=open paren a matrix of 2 rows; row 1: a, b; row 2: c, d; end matrix close paren
+  Formula alt=the fraction 1 over g end fraction open paren a matrix of 2 rows; row 1: a open paren x close paren, b open paren x close paren; row 2: c open paren x close paren, d open paren x close paren; end matrix close paren
+  Formula alt=capital A to the minus 1 equals open paren a matrix of 2 rows; row 1: a, b; row 2: c, d; end matrix close paren to the minus 1
+  Formula alt=w open bracket capital A sub 1 end sub h sub 1 open paren x close paren; plus i capital B sub 1 h sub 2 open paren x close paren, equation (1)
+  Formula alt=a equals a value in 2 cases; case 1: the integral from 0 to t of g open paren s close paren d s, if c is greater than t; case 2: the integral from c to t of g open paren s close paren d s, if t is greater than c; end cases, equation (2)
+  Formula alt=a equals a value in 2 cases; case 1: the integral from 0 to t of g open paren s close paren d s, if c is greater than t; case 2: the integral from c to t of g sub h open paren s close paren d s minus capital Y open paren c close paren e to the minus t, if t is greater than c; end cases, equation (3)
+  Formula alt=h equals a value in 2 cases; case 1: 2, if capital G is less than 1; case 2: 3, if capital G is greater than 1; end cases, equation (4)
+  Formula alt=q equals open brace a table of 4 rows; row 1: sum u sub capital B v sub capital B, when p equals q; row 2: capital B equals 1 comma 2; row 3: sum w sub capital B, when p is not equal to q; row 4: capital B equals 1 comma 2; end table, equation (5)
+  Formula alt=capital W open paren capital U close paren equals open brace q in capital H superscript 1 open paren capital U close paren such that capital E q in capital H superscript 1 open paren capital U close paren comma, there exists open paren h comma g close paren in capital L superscript 2 open paren capital U close paren times capital L superscript 2 open paren capital G close paren comma q verifies open paren capital P close paren close brace, equation (6)
+  Formula alt=the product over j is greater than or equal to 1; j is not equal to a blackboard capital Z of x sub j comma, the sum over i is less than n; i is not equal to 2 of x sub i comma, the sum over i is less than n; i is not equal to 2 of x sub i
+  Formula alt=open brace x equals 1; y equals 2; end brace, open brace x equals 1; y equals 2; end brace, equation (7)
+  Formula alt=z equals a value in 2 cases; case 1: 1, if x is greater than 0; case 2: 0, if x is less than or equal to 0; end cases, open brace a table of 2 rows; row 1: 1, x is greater than 0; row 2: 0, else; end table close brace

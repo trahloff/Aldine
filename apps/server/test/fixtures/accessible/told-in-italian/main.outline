@@ -15,7 +15,7 @@ P: La siepe cresce lungo il muro, e la sua altezza è x2 + y3 = zn con un numero
 H2: 2 Il pozzo
 P: L’acqua del pozzo non sale sopra il bordo, perché si ha lim n→∞ xn = max x∈Rn log∥x∥ − 1,5, e il pozzo è nel m
   Formula alt=il limite per n che tende a infinito di x pedice n uguale a max su x in R maiuscola a doppio tratto alla n di log doppia barra verticale x doppia barra verticale meno 1 virgola 5,
-  Formula alt=M maiuscola uguale a parentesi aperta tabella di 2 righe; riga 1: a, b; riga 2: c, d; fine tabella parentesi chiusa
+  Formula alt=M maiuscola uguale a parentesi aperta matrice di 2 righe; riga 1: a, b; riga 2: c, d; fine matrice parentesi chiusa
   Formula alt=X maiuscola distribuito come N maiuscola calligrafica parentesi aperta mu virgola sigma al quadrato parentesi chiusa
 H2: 3 Il sentiero
 P: Il sentiero va dalla siepe al pozzo. Il diagramma lo mostra con i luoghi degli alberi: A B C D f Si ha ∀ε > 0 

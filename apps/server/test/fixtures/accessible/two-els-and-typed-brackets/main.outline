@@ -6,8 +6,8 @@ P: There are l blocks, and ℓ = 2, . . . , l + 1 counts them: fℓ, xℓ and W(
   Formula alt=x sub script l
   Formula alt=capital W sub l superscript open paren script l close paren
 H1: 2 Brackets typed as text
-P: We write [A, B] for a commutator and [x] for a class, and (a). A bracket alone, [a, stays.
-  Formula alt=open bracket capital A comma capital B close bracket
+P: We write [K, B] for a commutator and [x] for a class, and (a). A bracket alone, [a, stays.
+  Formula alt=open bracket capital K comma capital B close bracket
   Formula alt=open bracket x close bracket
   Formula alt=( a )
   Formula alt=[ a

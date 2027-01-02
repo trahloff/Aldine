@@ -35,7 +35,7 @@ test('Share with many people keeps its title and invite field in place', async (
       expect(box.height, `room for the list at ${size}`).toBeGreaterThanOrEqual(room);
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.wheel(0, 5000);
-      await expect(dialog.getByTestId('share-links-empty')).toBeInViewport();
+      await expect(scroller.locator('> :last-child')).toBeInViewport();
       expect(await at(), size).toEqual(before);
       for (const l of fixed) await expect(l, size).toBeInViewport({ ratio: 1 });
       expect(await dialog.evaluate((e) => e.scrollHeight - e.clientHeight), `the dialog itself does not scroll at ${size}`).toBeLessThanOrEqual(0);

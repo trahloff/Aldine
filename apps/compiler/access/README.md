@@ -258,15 +258,29 @@ unknown. Pages count from 1.
   until the author says what it has, in a comment line in the table or above
   it: `% !header = none`, `first row`, `2 rows` (up to 3), `first column`,
   `2 columns` (up to 3), or both, as `first row, first column`; heads further
-  down by their numbers, `rows 1, 7 and 13`. It goes before what the writer
+  down and names further right by their numbers, `rows 1, 7 and 13`,
+  `columns 1 and 3`. It goes before what the writer
   finds, and says all: `first column` alone means no other column and no row.
   Tables with two readings are questions to the author (`sure.js`).
-- Numbers in the first column name the rows where they count them, or where they
-  rise or fall from each row to the next, stand under a head that names them, and
-  nearly only numbers stand behind them: Depth over 1, 8, 32. Every other number
-  is a value. Where only two columns of numbers together tell the rows apart, as
-  depth and width, none of them is a name. A number and the word behind it
-  are, where no two rows have both alike: 10 and Oak, 10 and Elm.
+- Which columns name the rows is decided by points (`score.js`): what the rules
+  in `tables.js` found is one observation among others, such as numbers behind
+  it, decimals in it, or that the columns before it tell all rows apart already.
+  The weights come from tables of papers that two people each had read. Numbers
+  at the left name the rows, whether they rise or not, and so does a later
+  column of sizes that starts again below each name; a column near the line is a
+  question to the author (`sure.js`).
+- `tables`: every table, at most 60, in the order they are read, for an author
+  who goes through them: `{ "file": "main.tex", "line": 31, "page": 4,
+  "name": "Table 2: Gains", "cells": [["Mill", "May"], ["Oak", "4"]],
+  "spans": [], "rows": 9, "columns": 2, "head": { "rows": [1], "columns": [1] },
+  "said": false, "build": "..." }`. `cells` has the first 8 rows and 12 columns,
+  40 characters each, a span in its first cell and `null` in the others;
+  `spans` has `[row, column, rows, columns]` for each. `head` has the numbers of
+  the rows that are heads and of the columns that name the rows. All numbers
+  count from 1. `tablesMore` is how many tables there are beyond the 60. A comment line above `line` changes them, `% !header =`
+  with `none`, `first row`, `2 rows`, `rows 1, 7`, `first column`, `2 columns`,
+  `columns 1, 3`, or rows and columns joined by `and`. `said`: one decides it
+  already, that at `saidAt`. Tables with the same `build` are made alike.
 - `named`: pictures without a description that say what they are: signs such as
   `\usym{2713}`, and small ones in a line that are a link, called "ORCID",
   "E-mail" or the host it leads to. Nothing is open for these.
@@ -381,9 +395,30 @@ of that, `author`, `place` (the formula shows it), `paper` (something else in th
 paper does) or `nothing` (the plain name, "superscript", "vertical bar"). In 193
 papers half had two entries or fewer that rest on nothing.
 
-`open.ask` are the questions for the author made of it: at most ten, of what
+Whether x^k is "x to the k" or "x superscript k" is told in two steps. First the
+rules, powers.js and what runs before it: what they prove, one way or the other,
+stands. What they leave open is weighed in raised.js, by one table of points for
+all that is seen of the notation in the paper, and gets one name throughout.
+"Superscript" is never false, so a power must be likely three to one. On 164
+papers nobody had fitted it to, powers that are told "superscript" fell from 108
+places to 78. To change a point, mark places first and fit anew: a point moved
+by hand mends one paper and breaks the next.
+
+Last comes surelabels.js, for what no letter of a paper can change: 0^m and the
+vector 0^d, ℝ^{+∗}, a word of bits as 110^n1, m^{1S} where the text has 1S, δ³(x)
+in a paper with Dirac's function, and ³He, whose number TeX hangs on the letter
+before it. It only ever takes a power back.
+
+`open.ask` are the questions for the author made of it: at most twenty, of what
 rests on nothing and stands twice or in a display, and `more` says how many were
-left out. `told` is how each answer would sound, in the language of the paper.
+left out. They stand in one order, whatever they are about: how often it is
+heard, times the chance that it is told wrongly, times what that costs, three
+for a false sense and one for a clumsy word. The app shows the first five,
+at most two of them about tables where there is anything else. Raised letters are asked about where the points
+say neither, one question for the same above several letters. Tables with the
+same names of their columns are one question too, asked of the largest, and
+`also` has the places of the others, `[{ file, line }]`: the comment goes above
+each. `told` is how each answer would sound, in the language of the paper.
 Behind them stands what has been answered, with its `answer` and the comment it
 is from, `said`, `{ file, line, tex }`, `tex` as the author typed it. Questions
 and answers of no use change nothing of `passed`. An answer is a

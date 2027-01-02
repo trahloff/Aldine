@@ -24,14 +24,14 @@ Sect
       TH: July
     TR
       TH [1x5]: Upper
-      TD: 1
+      TH: 1
       TD: 44
       TD: 47
         Span alt=up arrow
       TD: 40
         Span alt=down arrow
     TR
-      TD: 2
+      TH: 2
       TD: 45
       TD: 43
         Span alt=down arrow
@@ -39,14 +39,14 @@ Sect
         Span alt=down arrow
         Span alt=down arrow
     TR
-      TD: 3
+      TH: 3
       TD: 46
       TD: 48
         Span alt=up arrow
       TD: 41
         Span alt=down arrow
     TR
-      TD: 4
+      TH: 4
       TD: 47
       TD: 49
         Span alt=up arrow
@@ -54,7 +54,7 @@ Sect
         Span alt=down arrow
         Span alt=down arrow
     TR
-      TD: 5
+      TH: 5
       TD: 48
       TD: 41
         Span alt=down arrow

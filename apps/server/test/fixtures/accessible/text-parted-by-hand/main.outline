@@ -1,0 +1,90 @@
+H1: Lines
+P: A. Bee 1, C. Dee 2
+  Reference
+  Reference
+P: 1 Institute of Mills, Street 5,
+P: Norland and School of Wheels,
+P: Building 7, Norland.
+P: 2 College of Water, Town
+P: November 14, 2023
+H2: Abstract
+P: We measure wheels of wood.
+P: Codes: 11.22.Xy, 33.44.Zz
+H2: 1 Start
+P: Mills have been built in the valley since the river was straightened by the first settlers of it, who came fro
+P: A new thought starts here and goes on for a while, so that the line is full and another one begins below it.
+P: A third thought is much shorter than the others but it also has more than one line, as you can see here now.
+P: Test of purity Purity of the sample was tested with water. It was found to be good, and the sample was used in
+P: Test of weight. The weight was tested with a scale, and it was found to be right in all but two of the cases.
+P: Some wheels are of unequal length.
+P: - mean drift : (1) a = b
+  Formula alt=a equals b, equation (1)
+P: - mean speed : (2) a = c
+  Formula alt=a equals c, equation (2)
+P: And so we have a = b. (3)
+  Formula alt=a equals b. equation (3)
+P: Funding. This project was paid by X.
+P: Theorem 1. Let X be a wheel, for which one of these two holds.
+  Formula alt=capital X
+P: (a) The form is closed.
+P: (b) X is a compact ball.
+  Formula alt=capital X
+P: If v solves the equation, then v is constant.
+  Formula alt=v
+  Formula alt=v
+P: Our aims are as follows :
+P: 1 We build a mill of wood and stone.
+  Span lang=en-US alt=circled 1
+P: 2 With it we test the river.
+  Span lang=en-US alt=circled 2
+P: 3 We compare the two.
+  Span lang=en-US alt=circled 3
+P: He wrote:
+BlockQuote
+  P: We say the plate is flat.
+P: I now turn to the next point.
+H2: 2 Next
+H3: 2.1. Cats and dogs.
+P: Text goes on about cats and about dogs and how they live together in one mill.
+H3: 2.2. Mice and owls.
+P: Text goes on about mice and about owls and how they live together in one mill.
+L
+  LI
+    Lbl: –
+    LBody
+      P: Red method by Foo (called R), which paints the wheel and then turns it until it is dry.
+  LI
+    Lbl: –
+    LBody
+      P: Blue method by Bar (called B), which paints the wheel and then turns it until it is dry.
+  LI
+    Lbl: –
+    LBody
+      P: Green method by Baz (called G), which paints the wheel and then turns it until it is dry.
+  LI
+    Lbl: –
+    LBody
+      P: White method by Qux (called W), which paints the wheel and then turns it until it is dry.
+Sect
+  Caption: Table 1: Counts
+  Table
+    TR
+      TD: a
+      TD: b
+    TR
+      TD: 1
+      TD: 2
+H2: References
+L
+  LI
+    Lbl: [1]
+    LBody
+      P: A. Author, J. Foo 3, 4 (1999).
+  LI
+    Lbl: [2]
+    LBody
+      P: B. Author, J. Foo 4, 5 (1999).
+  LI
+    Lbl: [3]
+    LBody
+      P: C. Author, J. Foo 5, 6 (1999).

@@ -3,9 +3,9 @@ P: A. Miller
 H2: 1 Signs
 P: For any vector the i-th component is indicated by a superscript. The loss is (my0,y1 t)i = yi + λi and (−1)i, 
   Formula alt=i
-  Formula alt=open paren m sub t superscript y sub 0 comma y sub 1 end superscript close paren superscript i equals y superscript i end superscript plus lambda superscript i
+  Formula alt=open paren m sub t superscript y sub 0 comma y sub 1 end superscript close paren to the i equals y superscript i end superscript plus lambda superscript i
   Formula alt=open paren minus 1 close paren to the i
-  Formula alt=m sub 1 open paren y close paren superscript i equals exp open paren minus lambda superscript i close paren y superscript i
+  Formula alt=m sub 1 open paren y close paren to the i equals exp open paren minus lambda superscript i close paren y superscript i
   Formula alt=capital H similar-or-equal sign ell sub ion
   Formula alt=capital G similar-or-equal sign capital H
   Formula alt=f sub capital S comma cal end sub

@@ -2,19 +2,38 @@
 
 The PDF LaTeX makes says where each letter goes, and little about what it is.
 A screen reader needs more: this is a heading, that is a table, here is a
-figure and this is what it shows. **Download accessible PDF** makes a copy of
+figure and this is what it shows. **Accessible PDF…** makes a copy of
 your PDF that says so, and tells you what only you can add.
 
-It is experimental and off. Switch it on for your browser in the command
-palette: **Enable experimental accessible PDF**.
+It is a beta, on for everybody. To take it out of your menus, choose **Disable
+accessible PDF (beta)** in the command palette. It stays off in that browser
+until you enable it there again.
+
+## What you can rely on
+
+The structure of the PDF follows PDF/UA, the standard for accessible PDFs, and
+is made to be read by screen readers. That does not mean that your PDF meets
+PDF/UA, [WCAG](https://www.w3.org/TR/WCAG21/) or a law: nobody has shown that.
+The file carries the label "PDF/UA-1" that programs look for. That is no proof
+either. Many papers still have a place that is read in a misleading way, see
+[How well it reads](#how-well-it-reads). If you have to meet a rule, hear the
+PDF with [Read aloud](#hear-it-in-aldine) and have it checked by someone who
+uses a screen reader before you hand it in. Read aloud does not replace that
+check.
+
+The guidelines: [WCAG 2.1](https://www.w3.org/TR/WCAG21/),
+[PDF/UA](https://pdfa.org/resource/iso-14289-pdfua/) and the
+[PDF techniques for WCAG](https://www.w3.org/WAI/WCAG21/Techniques/#pdf).
 
 ## Make one
 
-Choose **Download accessible PDF…** in the Download menu over the PDF, or in
-the command palette. Aldine typesets a copy of your project, marks its parts
-and compares each page with your usual PDF. That can take a few times as long
-as a typeset. Your source stays as it is, and so do the pages. If a page
-would look different, you get no PDF, and the dialog names the page.
+Choose **Accessible PDF…** in the Download menu over the PDF, in the **Share**
+dialog of the open project, or in the command palette. It is made from the main
+document, also while the preview shows another one. Aldine typesets a copy of
+your project, marks its parts and compares each page with your usual PDF. That
+can take a few times as long as a typeset. Your source stays as it is, and so
+do the pages. If a page would look different, you get no PDF, and the dialog
+names the page.
 
 When TeX reports errors but still makes a whole PDF, you get the accessible one
 too. The dialog says how many errors there are and where the first is, as
@@ -28,24 +47,29 @@ replace a test by someone who uses a screen reader.
 
 ## How well it reads
 
-Many papers still have a place that misleads: about half of those in English,
-and more in other languages. On 1 January 2027, arXiv papers that had not been
-used to build this were read from the first word to the last and held against
-their source:
+Many papers still have a place that misleads: in the last count three in ten of
+those in English, and more than half in other languages. On 2 January 2027,
+arXiv papers that had not been used to build this were read from the first word
+to the last and held against their source:
 
 | Papers | Nothing that misleads | The version before |
 |---|---|---|
-| In English, from all fields, drawn by lot | 25 of 48 | 20 of 48 |
-| In Spanish, French, Portuguese, German or Italian | 6 of 15 | 6 of 15 |
+| In English, from all fields, drawn by lot | 34 of 48 | 32 of 48 |
+| In Spanish, French, Portuguese, German or Italian | 5 of 13 | 4 of 13 |
 
 One such place anywhere, in a formula, a table or a note, counts against the
-whole paper, and so does a doubtful one. Of 96 faults put in on purpose 91 were
-found, so the true numbers are rather lower. Most often a name is read letter by
-letter, or a label as a power.
+whole paper, and so does a doubtful one. No questions were answered for this
+table. Of 96 faults put in on purpose 95 were found.
 
-No questions were answered for this table. With the first five answered, as the
-paper means it, it is 25 and 6 again: an answer puts its own places right, but
-most papers that fail have another fault that nobody is asked about yet.
+With the first five questions answered as the paper means it, 38 of the 48 had
+nothing that misleads, and 40 with the names of every table ticked as well. In
+the other languages it was 6 of 13. No answer made a right place wrong.
+
+Do not take the 34 for a promise. The day before, 25 of 48 other papers had
+nothing that misleads, and 20 in the version before that, so these papers were
+easier. With 48 papers the true share may be anywhere from 57 to 82 %. Most
+often a name of a row or a column is not told as one, a name is read letter by
+letter, or a slash or a bar means something else in that paper.
 
 The reading was done by software. No person has listened to these papers yet.
 
@@ -53,16 +77,16 @@ Drawings typed in the paper are told by their labels and arrows. Of 50 new ones
 11 misled or were wrong, most often plots. Write a description for a drawing that
 matters.
 
-Of 70 tables in new papers 23 had something wrong, mostly a name of a row or a
-column that was not marked as one. A comment above the table puts it right, see
-below.
+Of 62 tables in new papers 13 had something wrong, mostly a name of a row or a
+column that was not marked as one. The dialog asks about 12 of them. With the
+right rows and columns ticked there, all 62 were right, see below.
 
 The kinds of fault found there are mended round by round. What is left shows
 only in papers nobody has read yet, so the count goes on.
 
 Nobody who uses a screen reader every day has tested it yet. So listen to your
-formulas and tables before you share the PDF, above all where a sign means
-something of your own.
+formulas and tables, with [Read aloud](#hear-it-in-aldine) for example, before
+you share the PDF, above all where a sign means something of your own.
 
 ## Languages
 
@@ -84,6 +108,41 @@ It opens in any browser, also without a connection. It holds no scripts and
 loads nothing from the internet. Put it on your own website or send it along;
 it needs no other file. When the page cannot be made, the dialog says so and
 you still get the PDF.
+
+## Hear it in Aldine
+
+**Read aloud…** in the same dialog shows the paper as a screen reader gets it,
+from the first word to the last: headings with their level, pictures with their
+description or without one, notes, and each formula as it is printed with its
+words beside it. So you can see a formula that is read wrong without knowing a
+screen reader.
+
+- **Play** speaks it with a voice of your browser, and what is spoken is marked.
+  Press a sentence to hear it from there. Nothing is spoken before you ask.
+- **Headings**, **Formulas**, **Tables** and **Figures** list what there is. Each
+  formula stands there once, and single letters and numbers are left out. Search
+  finds words as they are heard.
+- Under a table stands how a cell is heard, with the names of its row and column.
+  Point at another cell to see its own.
+- **Show in source** goes to the line, where Aldine can tell it: for a table, a
+  figure without a description, and text that stands only once in your source.
+
+In the text, Space plays and pauses, the arrows left and right go sentence by
+sentence, and H, F, T and G go to the next heading, formula, table and figure,
+with Shift to the one before.
+
+The words are those of the web page; the PDF has the same, with rare exceptions. Notes of the title page and of table
+cells may come at another point than in the PDF: here each is read behind the
+paragraph, the title or the table that calls for it. Screen readers differ a little:
+each has its own way to say that a heading or a table begins, and some are set to
+skip it. Here that part is in English, French, German, Italian, Portuguese or
+Spanish. So this does not replace a test by someone who uses a screen reader.
+
+Aldine sends the text nowhere. Some browsers also have online voices, and those
+send what they speak to their maker. They are marked **(online)**, and one is only
+used by itself when your device has no voice for the language of the paper. Without
+any voice there is the text. Guests on a share link can read and hear the paper
+too, without the way to the source.
 
 ## Describe your figures
 
@@ -109,6 +168,10 @@ Write plain words, no LaTeX. **Add description** puts them into your source:
 This is an edit like any other: your co-authors see it, and Undo takes it
 back. **Change** shows the field again; saved empty, it takes the description out
 of the source. It does not show on the page. When you are done, press **Make it again**.
+
+If two of you describe the same picture at the same moment, one description
+stays: LaTeX stops at a picture with two pairs of brackets for them. Look at the
+source, and change it there if you prefer the other one.
 
 **Only decoration** is for a picture that says nothing, such as a logo or an
 ornament. It writes an empty description, `alt={}`, and screen readers skip
@@ -206,9 +269,14 @@ replaces the one you have for it:
 \begin{tabular}{ll}
 ```
 
+Where tables are built alike, one answer does for all of them: the question says
+how many there are, and the same line goes above each, in other files too. If
+one of them cannot be written, Aldine writes the others, names the one that is
+missing and keeps the question open.
+
 It can also be `none`, `2 rows`, `first column`, `2 columns`, rows and columns as in
-`first row and 2 columns`, or `rows 1, 7 and 13` where there are more headers
-further down.
+`first row and 2 columns`, `rows 1, 7 and 13` where there are more headers
+further down, or `columns 1 and 3` where another column stands between them.
 
 This is an edit like any other, and Undo takes it back. If someone else has
 answered the same question since, your Undo leaves their answer as it is. Press
@@ -220,6 +288,35 @@ file or with another spelling of the notation, such as a command of your own.
 If `\begin{document}` is not in the main file itself, Aldine writes nothing and
 shows you the line to add. If the line of an answer is no longer there, nothing
 is changed: make the PDF again to renew the list.
+
+## Check your tables
+
+A screen reader says the names of a cell before the cell: "North, 2025: 4.1".
+Aldine has to guess which rows and columns hold those names, and in a difficult
+table the guess is often wrong. So look at each of them: open **Check how 7
+tables are read** under Tables in the dialog.
+
+Each table shows its first rows, up to 8, and up to 12 columns. Cells told as
+names are bold and tinted. Tick above a column that names the rows, and beside
+a row that names the columns. The sentence below says at once how one cell is
+heard then. If cells of a column are heard with the same names, a hint says which
+tick would tell them apart. It is only a hint: you can save all the same.
+**Save answer** writes the comment above the table:
+
+```latex
+% !header = 2 rows and first column
+\begin{tabular}{lrrr}
+```
+
+If other tables are built the same way, **Use for 3 tables like this** writes it
+to them too. A table you answered for by itself is left out. **Undo my answer**
+takes the line out again. A line you wrote yourself is changed where it stands,
+in another file too. If Aldine no longer finds it, it changes nothing and says so.
+A row of names further down than the picture goes stays one when you save.
+
+Where one of the questions is about a table, **Something else** shows the same
+picture. The answer is the same in both places. If a question stands for several
+tables, you can still give one of them another answer here.
 
 ## Your source still typesets everywhere
 
@@ -301,25 +398,46 @@ edit can add descriptions. It counts as a typeset toward the server's limits.
 A server makes one at a time, and the others wait in line in the order they were
 asked for. While you wait you can go on typesetting, and **Cancel**, or closing the
 tab, gives up your place. The PDF is made from the text as it is when your turn comes.
-Guests on a share link cannot typeset. They download the accessible PDF and
-the web page made last on the branch, and see when they were made and whether the project
-has changed since.
+Guests on a share link cannot typeset. Once somebody has made an accessible PDF
+of the branch, they can download it and its web page, and see when it was made
+and whether the project has changed since. Before that they do not see
+**Accessible PDF…**. The same holds for everyone in a read-only showcase, where
+nobody can make one: make a copy of the project, and make one there.
+
+In a project without a `.tex` file **Accessible PDF…** is greyed out. Where the
+server cannot make one you do not see it at all, see [below](#on-your-server).
 
 ## On your server
 
+It is on for everybody who uses the server. `ALDINE_ACCESSIBLE_PDF=0` switches it
+off for all of them: the entries are gone from the menus, and a request for one
+is refused. Nothing else changes.
+
+It costs nothing until someone asks for one. Then it takes a few times as long
+as a typeset of the same paper, one at a time and behind the typesets, see
+[below](#what-it-takes-of-the-server).
+
 The app asks the compiler service, which needs an image that can make
-accessible PDFs. With an older one the dialog says so. The interface is in
+accessible PDFs. It looks at that when it starts and every few minutes. Until
+the compiler has answered, with an older image, or for an engine the image
+cannot do it with, people do not see **Accessible PDF…**. Someone who had the
+project open sees it after a reload. The interface is in
 `apps/compiler/access/README.md`.
 
 | Variable | Default | |
 |---|---|---|
+| `ALDINE_ACCESSIBLE_PDF` | on | App container. `0` switches accessible PDFs off for the whole server |
 | `ALDINE_ACCESSIBLE_TIMEOUT_MS` | `420000` | App container. How long the app waits for the compiler. Keep it above the compiler's own limit, `ACCESSIBLE_TIMEOUT_MS` |
 | `ALDINE_ACCESSIBLE_KEEP_FREE_MB` | `200` | App container. Disk space that is never used for this. Below it the dialog says that the server is short of disk space |
 | `ACCESSIBLE_TIMEOUT_MS` | `300000` | Compiler container. How long one accessible PDF may take |
 | `ACCESSIBLE_MEM_MB` | `1536` | Compiler container. How much memory writing one may take; a paper that needs more gets none, and the dialog says so |
 | `ACCESSIBLE_KEEP_FREE_MB` | `200` | Compiler container. As `ALDINE_ACCESSIBLE_KEEP_FREE_MB`, for the files it makes on the way |
 
-`deploy/docker-compose.full.yml` passes all of them through from `.env`.
+`deploy/docker-compose.full.yml` passes all of them through from `.env`. With
+`deploy/docker-compose.yml`, `ALDINE_ACCESSIBLE_PDF` passes too; add the others
+under `environment:` of their service.
+
+### What it takes of the server
 
 Nobody's typeset waits for an accessible PDF. It is made beside them, one at a
 time, with what they leave of the processor, so on a busy server it takes
@@ -340,3 +458,6 @@ As a rule it needs 0.4 GB, and 0.8 GB more for each 1000 full pages:
 A server with 2 GB in all has about 1.3 to 1.5 GB left for the compiler while
 nobody typesets. On a slow processor the time ends first: with half a core,
 800 pages took four minutes, and 1000 did not fit into `ACCESSIBLE_TIMEOUT_MS`.
+With one core, 1250 pages with LuaLaTeX took four to five minutes and were once
+cut off. For books of more than 1000 pages raise it, and
+`ALDINE_ACCESSIBLE_TIMEOUT_MS` with it.

@@ -1,0 +1,43 @@
+\documentclass{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,amssymb,tikz,tikz-cd}
+\title{Said in fewer words}\author{Otto Oar}\date{}
+\begin{document}\maketitle
+A mill is known by its sacks. The sacks of a day and those of a week fit into one another:
+\[\begin{tikzcd}
+0\arrow[r]&S\arrow[r]&W\arrow[r]&W/S\arrow[r]&0
+\end{tikzcd}\]
+Each row of the next one is such a row, and the lower one is a copy of the upper:
+\[\begin{tikzcd}
+0\arrow[r]&S\arrow[r]\arrow[d,"u"]&W\arrow[r]\arrow[d,"v"]&W/S\arrow[r]\arrow[d,"w"]&0\\
+0\arrow[r]&T\arrow[r]&V\arrow[r]&V/T\arrow[r]&0
+\end{tikzcd}\]
+Every sack is emptied into the one below it, but the last of the four has a name on its way:
+\[\begin{tikzcd}
+A_1\arrow[d]&A_2\arrow[d]&A_3\arrow[d]\\
+B_1\arrow[d]&B_2\arrow[d]&B_3\arrow[d,"q"]\\
+C_1&C_2&C_3
+\end{tikzcd}\]
+A pond feeds the same wheel twice, and the places behind it are empty:
+\[\begin{tikzcd}
+M\arrow[r,"a"]\arrow[d,"b"]&M\arrow[d,"c"]&&&R\\
+M\arrow[r,"d"]&H(M\otimes M,\,K)\arrow[r,"e"]&H(M\otimes M,\,K)&&\\
+\cdots\arrow[u]&\cdots&\cdots&\cdots
+\end{tikzcd}\]
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[box/.style={draw,align=center,inner sep=5pt}]
+\node[box] (a) at (0,0) {The miller of the lower pond weighs each sack of rye before noon and after it};
+\node[box] (b) at (0,-1.5) {The miller of the upper pond weighs no sack of oats at all in the whole year};
+\node[box] (c) at (0,-3) {Flour};
+\draw[->] (a) -- (b);\draw[->] (b) -- (c);
+\end{tikzpicture}
+\caption{Two long labels, told in full once.}
+\end{figure}
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\draw (0,0) circle (1.3);\node at (0,0) {pond};\node at (0,0.5) {reed};\node at (0,-1.8) {(a)};
+\draw (2.4,-1) rectangle (8,1);\node at (4,0.5) {wheel};\node at (6,-0.3) {shaft};\node at (5,-1.8) {(b)};
+\end{tikzpicture}
+\caption{A small part and a large one, each with its letter.}
+\end{figure}
+\end{document}

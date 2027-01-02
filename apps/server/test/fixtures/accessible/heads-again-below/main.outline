@@ -10,43 +10,43 @@ Sect
     TR
       TH [1x3]: AGB (v = 30)
         Formula alt=v equals 30
-      TD: 0
+      TH: 0
       TD: 0.03
       TD: 1.1
     TR
-      TD: −1
+      TH: −1
       TD: 0.06
       TD: 1.2
     TR
-      TD: −2
+      TH: −2
       TD: 0.07
       TD: 1.3
     TR
       TH [1x4]: Massive (v = 150)
         Formula alt=v equals 150
-      TD: 0
+      TH: 0
       TD: 0.04
       TD: 2.1
     TR
-      TD: −1
+      TH: −1
       TD: 0.05
       TD: 2.2
     TR
-      TD: −2
+      TH: −2
       TD: 0.08
       TD: 2.3
     TR
-      TD: −3
+      TH: −3
       TD: 0.09
       TD: 2.4
     TR
       TH [1x2]: Massive (v = 300)
         Formula alt=v equals 300
-      TD: 0
+      TH: 0
       TD: 0.05
       TD: 3.1
     TR
-      TD: −1
+      TH: −1
       TD: 0.06
       TD: 3.2
 Sect
@@ -61,20 +61,20 @@ Sect
       TH: Type
     TR
       TH [1x2]: HD 1
-      TD: TESS
+      TH: TESS
       TD: 14
       TD: 120 s
       TD: Oar 1990
       TD: Photometry
     TR
-      TD: TESS
+      TH: TESS
       TD: 15
       TD: 120 s
       TD: Oar 1990
       TD: Photometry
     TR
       TH: HD 2
-      TD: TESS
+      TH: TESS
       TD: 40
       TD: 20 s
       TD: Stein 1991
@@ -88,14 +88,14 @@ Sect
       TH: Type
     TR
       TH: HD 1
-      TD: Coralie
+      TH: Coralie
       TD: Euler
       TD: 141
       TD: Mill 1992
       TD: RV
     TR
       TH: HD 2
-      TD: Hires
+      TH: Hires
       TD: Keck
       TD: 12
       TD: Mill 1993
@@ -117,13 +117,13 @@ Sect
       TH: χ2 ν
         Formula alt=chi sub nu squared
     TR
-      TD: 4/3
+      TH: 4/3
       TD: 0.25
       TD: 0.98
       TD: 30.73/5
       TD: 2.76
     TR
-      TD: 4.99
+      TH: 4.99
       TD: 0.26
       TD: 0.87
       TD: 4.25/4
@@ -142,13 +142,13 @@ Sect
       TH: χ2 ν
         Formula alt=chi sub nu squared
     TR
-      TD: 4.3
+      TH: 4.3
       TD: 0.66
       TD: 17
       TD: 87.91/4
       TD: 5.74
     TR
-      TD: 5.4
+      TH: 5.4
       TD: 0.36
       TD: 16
       TD: 33.51/5

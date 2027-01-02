@@ -2,7 +2,7 @@ H1: Series
 P: A. Miller
 H2: 1 Series
 P: The coefficient [xn]f(x) of f(x) = ∑︁ n≥0 anxn, and g(z) = ∑︁∞ k=0 bkzk. A vector is v = ∑︁n i=1 viei.
-  Formula alt=open bracket x superscript n close bracket f open paren x close paren
+  Formula alt=open bracket x to the n close bracket f open paren x close paren
   Formula alt=f open paren x close paren equals the sum over n is greater than or equal to 0 of a sub n end sub x to the n
   Formula alt=g open paren z close paren equals the sum from k equals 0 to infinity of b sub k end sub z to the k
   Formula alt=v equals the sum from i equals 1 to n of v sub i end sub e superscript i

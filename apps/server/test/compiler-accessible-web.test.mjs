@@ -130,7 +130,8 @@ check(/<h2[^>]*>Part I Water/.test(pageOf(madeOf('book'))), 'the parts of a book
   check(/<th scope="col"/.test(html) && /<thead>/.test(html), 'a table has its heads');
   check(/colspan="\d/.test(html), 'cells over several columns stay so');
   const lists = pageOf(madeOf('lists'));
-  check(/<ul>\s*<li>/.test(lists) && /<ol class="labelled" role="list">/.test(lists), 'lists with bullets, and with labels of their own');
+  check(/<ol class="labelled" role="list">/.test(lists) && lists.includes('<li><span class="lbl" role="img" aria-label="plus">+</span> a miller</li>'), 'lists with labels of their own, also one among bullets');
+  check(/<ul>\s*<li>/.test(pageOf(madeOf('filenames'))), 'a list with bullets alone is the one of every reader');
   const formulas = pageOf(madeOf('formulas'));
   check(/<math display="block" alttext="/.test(formulas) && /<span class="no">\(\d/.test(formulas), 'formulas with their words, the number beside them');
   const german = pageOf(madeOf('german'));
@@ -189,6 +190,32 @@ for (const [address, safe] of [
   check(absolute.includes('<mi>a</mi><msup><mrow><mo>|</mo><mi>b</mi><mo>|</mo></mrow><mi>n</mi></msup>'), `two bars are one absolute value (got ${absolute})`);
   const gaps = pageMath({ type: 'mrow', kids: [mi('a'), { type: 'mspace' }, mi('b'), { type: 'mtext', text: ' ' }, mi('c'), { type: 'mspace' }, { type: 'mtext', text: 'if' }] }, true, '');
   eq(gaps.replace(/^<math[^>]*>|<\/math>$/g, ''), '<mrow><mi>a</mi><mo lspace="0" rspace="1em">\u2063</mo><mi>b</mi><mi class="gap">c</mi><mtext class="quad">if</mtext></mrow>', 'gaps are seen, and none is an element of its own');
+}
+
+// ---- the marks of a list: each heard once and seen, and none where the paper has none
+{
+  const html = pageOf(madeOf('marks-of-entries'));
+  const entry = (words) => /<li[^>]*>(.*)$/.exec(html.split('\n').find((line) => line.includes(words)))[1].replace(/<math.*<\/math>/, (math) => math.replace(/<[^>]*>/g, ''));
+  eq(entry('short way'), '<span class="lbl">⇒</span> The short way is wet.</li>', 'an arrow typed as the mark');
+  eq(entry('long way'), '<span class="lbl">⇐</span> The long way is dry.</li>', 'and the other way');
+  eq(entry('Pears come'), '<span class="lbl">(ii)</span> Pears come last.</li>', 'a number typed as the mark');
+  eq(['third shelf', 'first shelf', 'next shelf'].map((words) => /lbl">(.*?)</.exec(entry(words))[1]).join(' '), '3. 1. 1.', 'numbers as the paper has them, in whatever order');
+  eq(entry('No mark'), 'No mark is here.</li>', 'an empty mark is none');
+  eq(entry('A bullet is'), '<span class="lbl" aria-hidden="true">•</span> A bullet is here.</li>', 'a bullet beside it is for the eye');
+  eq(/<(\w+ class="[^"]*") role="list">\n<li>Bare straw/.exec(html)?.[1], 'ul class="labelled"', 'a list without marks shows none');
+  check(/<span class="lbl" aria-hidden="true">(?:<i>)?⋆(?:<\/i>)?<\/span> A star for rye/.test(html), 'bullets of another look are seen, and say nothing');
+  eq(entry('gate is'), '<span class="lbl" role="img" aria-label="check mark">✓</span> The gate is shut.</li>', 'a sign by its name');
+  eq(entry('roof is'), '<span class="lbl" role="img" aria-label="cross">✗</span> The roof is open.</li>', 'and its opposite');
+  eq(entry('loud pear'), '<span class="lbl" role="img" aria-label="exclamation mark">!</span> A loud pear.</li>', '! is no factorial there');
+  eq(entry('is far'), '<span class="lbl" role="img" aria-label="minus">–</span> It is far.</li>', 'what is against has a minus beside a plus');
+  const drawn = pageOf(madeOf('box-bullets'));
+  check(/<ul>\s*<li>we rub it/.test(drawn) && drawn.includes('<span class="lbl" aria-hidden="true">•</span> We grind'), 'a bullet that is drawn is one');
+  check(/<li>\(a\) Rest/.test(drawn), 'and \\item[] beside it has none');
+  const words = (text) => leaf([{ kind: 'G', text, space: false }]);
+  const item = (mark, text) => block('LI', [element('Lbl', [words(mark)]), block('LBody', [block('P', [words(text)])])]);
+  const inTongue = (language) => pageOf({ title: { text: 'T', element: null }, language, pdf: new Pdf(read('lists', 'main.pdf')), pages: [], doc: [block('L', [item('•', 'a'), item('✗', 'b')])] });
+  check(inTongue('de-DE').includes('aria-label="Kreuz">✗') && inTongue('fr-FR').includes('aria-label="croix">✗'), 'in the language of the page');
+  check(inTongue('pl-PL').includes('aria-label="cross" lang="en">✗'), 'or in English, and marked as such');
 }
 
 // ---- words in another script
@@ -398,9 +425,34 @@ for (const [address, safe] of [
       ['cr', true, 'We look at the critical slope $\\Bold{\\psi}_0^{cr}(t)$, with $c$ and $r$ alone in $c = 2r$.'],
       ['cr', false, 'The critical slope is $2^{cr} + (x)^{cr}$, with $c$ and $r$ alone in $c = 2r$.'],
       ['nm', false, 'The nested matrix $M_{nm}$ is small. The slit is 300 $\\mathrm{nm}$ wide, or $20nm$.'],
+      ['ns', false, 'Each of the $n$ shelves holds $s$ jars, so a cook finds $\\frac{ns}{k}$ of them with $\\sum_{i=1}^{n} x_i$. The lid opens for 20 ns, 30 ns or $3\\,\\mathrm{ns}$.'],
+      ['ms', false, 'The $m$ shelves with $s$ jars hold $ms$ jars. The lid opens for 4 ms, 5 ms, 6 ms and $3\\,\\mathrm{ms}$.'],
       ['ij', false, 'The inner joints have the width $w_{ij}$, and $3ij$.'],
+      ['diag', true, 'The bed is $B = diag(b_1, b_2)$, with $d$, $i$, $a$ and $g$.'],
+      ['Re', true, 'The tide is $b\\, Re \\oint f(w)\\, dw$ with a radius $R$ and $e = 3$, and $Im \\{ w \\}$.'],
+      ['Re', false, 'The cost is $3 Re$ with a radius $R$ and $e = 3$.'],
+      ['fo', true, 'We use the folding map $fo: A \\to B$, with $f$ and $o = 2$.'],
+      ['II', true, 'The yards $I$ and $II$ are wide.'],
+      ['II', false, 'The square is $3II_2$.'],
+      ['fp', true, 'A false alarm is $x_{fp}$ and a positive one is $x_{tp}$, with $f$ and $p$.'],
+      ['ir', true, 'The irrelevant part has $n_{ir}$ terms. An irrelevant one is small, and irrelevant ones are many, with $\\sum_i b_i$ and $r$.'],
+      ['ir', false, 'The row has $n_{ir}$ terms, with $\\sum_i b_i$ and $r$.'],
+      ['df', true, 'The degrees of freedom are $\\mathrm{df}_\\lambda$, and here $df = 4$.'],
+      ['qs', true, 'The lawn has $\\mathbf{W}_{lawn}$, the gate has $\\mathbf{W}_{gate}$ and the rest $\\mathbf{W}_{qs}$.'],
+      ['qs', false, 'The force $F_{eff}$ is effective, $F_{out}$ goes out, and $F_{\\mu\\nu}$ and $F_{qs}$ are of two places.'],
+      ['TxtPool', true, 'The pooling stage $TxtPool$ feeds $g$.'],
+      ['id', false, 'The row is $(z_{i1}, \\dots, z_{id})$, and each has the identity of a gate.'],
+      ['cos', true, 'The height is $3(cos u_x + 2)$.'],
       ['mn', false, 'The mean is $M_{\\mathrm{mn}}$, and $K_{mn}$.'],
       ['ab', true, 'We write $x_{ab}$ for the apple basket (ab) of the day, with $ab$.'],
+      // everyday words as an index, and what "the sign function" is
+      ['or', true, 'The outer ring has the radius $r_{or}$ and the inner ring $r_{ir}$. Here $o$ is small.'],
+      ['or', false, 'The product $x_{or} = x_o x_r$, where $o$ and $r$ are two rows.'],
+      ['int', true, 'Let $W_{int}$ be the inside, with int the interior of a wall. Here $i$, $n$ and $t$ count, $x_i$, $x_n$, $x_t$.'],
+      ['int', false, 'The places $x_{int}$ and $x_{ijt}$ are interesting.'],
+      ['sng', true, 'We put $h = sng(x) |x|$, with $sng$ the sign function.'],
+      ['sng', false, 'The number $sng$ is $s$ times $n$ times $g$.'],
+      ['sm', true, 'The small bricks have the weight $w_{sm}$, with $s$ and $m$.'],
       ['fm', true, 'The stone weighs 3 GeV/$fm^{3}$.'],
       ['fm', false, 'The push is $fm^{3}$, with $f$ and $m$.'],
       ['th', false, 'The thermal part is $x_{th}$ beside $x_{ht}$, with $t$ and $h$.'],
@@ -417,10 +469,58 @@ for (const [address, safe] of [
       ['rb', false, 'Each rain barrel keeps its level $w_{rb}$ until Friday. The level $w_{\\mathrm{rb}}$ is high.'],
       ['ij', false, 'The inner joint is $x_{ij}$.'],
     ]) eq(paper('open.tex', text).namesInDoubt().has(run), isOpen, `open, ${run}: ${text}`);
+    // in a text of some pages every other run is weighed: told, asked or left as letters; in a short one none is told by that alone
+    const long = `${'The bakers weigh the dough and carry every loaf to the oven before the guests arrive. '.repeat(120)}\n\n${'We write $a$, $b$, $c$, $k_i$, $t$, $x$, $y_j$, $s$, $r_i$, $A$, $B$, $F_n$, $T$, $R$ and $S_k$; again $a+b$, $x+c$, $t-s$, $A+B$, $k+r$, $T-R$, $a b$, $x\\,t$. '.repeat(4)}\n\n`;
+    const howTold = (source, run) => (source.namesGiven().has(run) ? 'name' : source.namesInDoubt().has(run) ? 'asked' : 'letters');
+    for (const [run, how, text] of [
+      ['LQ', 'name', 'The loaf quota $LQ_i$ is high, as the loaf quota $LQ_j$ of the LQ list is. The loaf quota $LQ_k$ falls.'],
+      ['NN', 'asked', 'A neural network with $NN^\\theta$ tells the crust.'],
+      ['Rd', 'asked', 'The reward $Rd(S,A)$ of a tray $S$ and an oven $A$.'],
+      ['lk', 'asked', 'Its linking number is $lk(\\alpha,\\beta)$, and $lk(\\beta,\\gamma)=0$.'],
+      ['th', 'name', 'The $n^{th}$ loaf and the $k^{th}$ oven.'],
+      ['df', 'name', 'The test has $df=3$ degrees of freedom.'],
+      ['zr', 'letters', 'The crumb grows with $zr^2$, where $z$ is the depth and $r$ the width; $r$ and $z$ are small.'],
+      ['TX', 'letters', 'The tangent bundle $TX$ and $TY$ of $X$ and $Y$.'],
+      ['Ax', 'letters', 'We have $Ax=b$ with $A$ and $x$.'],
+      ['DEF', 'letters', 'The triangle $\\triangle DEF$ is a slice.'],
+    ]) eq(howTold(paper('long.tex', `\\documentclass{article}\n\\begin{document}\n${long}${text}\n\\end{document}`), run), how, `weighed, ${run}: ${text}`);
+    eq(howTold(paper('short.tex', 'The loaf quota $LQ_i$ is high.'), 'LQ') === 'name', true, 'a rule still tells it');
+    // names whose letters all stand alone as well: a root system, a chain of spins, a pair in one \mathfrak
+    for (const [run, isName, text] of [
+      ['BC', true, 'The root systems $B_n$ and $BC_n$ have many roots, with $B$ and $C$.'],
+      ['BC', false, 'The product $BC_n$ of $B$ and $C_n$.'],
+      ['XXZ', true, 'The spins of the $XXZ$ chain with $X$ and $Z$ turn.'],
+      ['XY', false, 'The spin turns. The $XY$ product of $X$ and $Y$.'],
+      ['NN', true, 'The energy is $\\sqrt{s_{NN}} = 5$ GeV with $N$.'],
+      ['NN', false, 'The entry $a_{NN}$ is the last, with $N$.'],
+      ['dg', true, 'A dg category and dg algebras, all dg modules over $A$ form $D_{dg}(A)$ with $d$ and $g$.'],
+      ['dg', false, 'The index $x_{dg}$ of day $d$ and gate $g$.'],
+      ['iii', true, 'By point $iii)$ we are done.'],
+      ['iii', false, 'The cube $iii$ of $i$.'],
+      ['TMTSF', true, 'The salt $(TMTSF)_2PF_6$ with $T$.'],
+      ['ABCDE', false, 'The word $ABCDE$ of five.'],
+    ]) eq(paper('known.tex', text).namesGiven().has(run), isName, `known, ${run}: ${text}`);
+    eq(['We take $\\mathfrak{ce}(x)$ and $d_{\\mathfrak{ce}}$.', 'We take $\\mathfrak{ce}$ and $\\mathfrak{ce}$ of two ideals $\\mathfrak{c}$, $\\mathfrak{e}$.'].map((text) => paper('frak.tex', text).isFacedName('frak', 'ce')), [true, false], 'a pair in fraktur');
+    eq(['The space $\\mathbb{CP}^3$ and $\\mathbb{CP}^2$.', 'The space $\\mathbb{WB}$ of bakers, $\\mathbb{WB}_2$.', 'The ring $\\mathbb{ZQ}$.'].map((text, i) => paper('board.tex', text).isBoardPair(['CP', 'WB', 'ZQ'][i])), [false, true, false], 'capitals of one blackboard group');
+    eq(paper('mixed.tex', 'We get $QxP(\\log x, \\log Q)$ with $Q$, $x$.').isWord('QxP'), false, 'three factors before a bracket of two');
+    eq(paper('mixed.tex', 'The IoQ of two loaves is $IoQ(b_i, y_k) = \\frac{b_i}{y_k}$, and $IoQ$ is small, with $I$, $o$ and $Q$.').isWord('IoQ'), true, 'a name of the text before a bracket of two');
+    // two places below a letter, whatever they spell
+    for (const [run, isTwo, text] of [
+      ['uv', true, 'The load $S_{uv}$ and $S_{\\mathrm{uu}}$ of a loaf, with $x_u$ and $x_v$.'],
+      ['Ne', true, 'The cost $C_{Ne}$ and $C_{Ni}$ of a north oven, $C_N$, with $x_e$ and $x_i$.'],
+      ['Ne', false, 'The neon $C_{Ne}$ and the nickel $C_{Ni}$ are rare.'],
+      ['kr', true, 'The step is $W_{\\mathrm{kr}} = h_{\\mathrm{k}} - h_{\\mathrm{r}}$.'],
+      ['kr', false, 'The crust is $W_{\\mathrm{kr}} = h_1 - h_2$.'],
+      ['id', false, 'The load $S_{\\mathrm{id}}$ and $S_{ii}$ of a loaf, with $x_i$ and $x_d$.'],
+    ]) eq(paper('two.tex', text).arePlaces(run), isTwo, `two places, ${run}: ${text}`);
+    // a text made to be slow: three thousand different runs, each of which would be held against all others
+    { const letter = (i) => 'abcdefghijklmnopqrstuvwxyz'[i % 26]; const many = Array.from({ length: 3000 }, (_, i) => `a loaf $${letter(i)}${letter(Math.floor(i / 26))}${letter(Math.floor(i / 676))}$ is`).join(' '); const slow = paper('slow.tex', `${long}${many}`); const from = Date.now(); slow.namesGiven(); eq(Date.now() - from < 2000, true, 'many runs are not weighed for a minute'); }
     // an old lone CR ends a line for TeX too
     { const own = paper('ends.tex', 'one\rtwo\r\nthree'); eq(own.lines(1).slice(1).map((l) => l.trim()).filter(Boolean).slice(-3).join('|').includes('two'), true, 'lines end at a lone CR'); }
     // the same in a paper where each of their letters stands alone too
     const apart = ' Here $a$, $b$, $r$, $u$, $n$, $W$, $T$, $h$, $o$ and $w$ are letters.';
+    // a unit set upright behind a number names no product of the same two letters
+    eq(['and $n + s = 9$', ''].map((more) => paper('shelves.tex', `There are $ns$ jars on the shelves ${more}. The lid opens for $3\\,\\mathrm{ns}$.`).isShortName('ns')), [false, true], 'n shelves with s jars');
     for (const [run, text] of [['rb', 'Each rain barrel keeps its level $w_{rb}$ until Friday.'], ['un', 'Here $\\kappa_{un}$ belongs to the unlit corner.'], ['WT', 'For a wooden trellis group we write $WT(k)$.'], ['ho', 'In the half-open greenhouse the warmth is $z_{ho}^{3}$.']]) eq(paper('apart.tex', text + apart).namesGiven().has(run), true, `${run} among its letters`);
     // names by their use: tr_l is t times r_l, and pr_j the projection
     const used = paper('used.tex', 'The trace $tr(A)$, $\\exp(tr_l)$, the time $t$, $r_l$. The projection $pr_j$. The standard deviation, $3 \\pm std$. For the unit $i$ and the day $d$, $q_{id}$, $x_i$, $y_d$, and the identity $id(x)$.');

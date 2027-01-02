@@ -2,11 +2,11 @@ H1: Stacks of ropes
 P: Mira Lobe
 P: November 14, 2023
 H2: 1 Matrices
-P: The matrix (︁P S )︁ has full column rank, and so has a minor of (︁P Bi )︁ . We find U with UA = (︁I6 0 )︁ , an
-  Formula alt=open paren a table of 2 rows; row 1: capital P; row 2: capital S; end table close paren
-  Formula alt=open paren a table of 2 rows; row 1: capital P; row 2: capital B sub i; end table close paren
-  Formula alt=capital U
-  Formula alt=capital U capital A equals open paren a table of 2 rows; row 1: capital I sub 6; row 2: 0; end table close paren
+P: The matrix (︁Q S )︁ has full column rank, and so has a minor of (︁Q Rj )︁ . We find V with VD = (︁I7 0 )︁ , an
+  Formula alt=open paren a table of 2 rows; row 1: capital Q; row 2: capital S; end table close paren
+  Formula alt=open paren a table of 2 rows; row 1: capital Q; row 2: capital R sub j; end table close paren
+  Formula alt=capital V
+  Formula alt=capital V capital D equals open paren a table of 2 rows; row 1: capital I sub 7; row 2: 0; end table close paren
   Formula alt=x equals open paren a table of 2 rows; row 1: u; row 2: v; end table close paren
   Formula alt=b divides m
   Formula alt=b

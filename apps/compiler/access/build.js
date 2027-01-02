@@ -32,6 +32,8 @@ const { boxAround, append, maxOf, minOf, replace } = require('./lists.js');
 const { labelled, wordsApart, wordsOfDrawing } = require('./drawings.js');
 
 const FLOAT = /^(figure|SCfigure|wrapfigure|teaserfigure|marginfigure|sidewaysfigure|table|sidewaystable|wraptable|SCtable|margintable|floatingfigure|algorithm|breakablealgorithm|algorithm2e|listing|codelisting|program|floatrow|longtable|xltabular|(mp)?supertabular|(mp)?xtabular)\*?$/;
+/** Lists whose entries have a bullet unless \item[] takes it away: a bullet that is no character was drawn. */
+const OF_BULLETS = /^(?:itemize\*?|compactitem|asparaitem|IEEEitemize)$/;
 const LIST = /^(itemize|enumerate|description|compactitem|compactenum|inparaenum|inparaitem|inparadesc|asparaenum|asparaitem|asparadesc|compactdesc|thebibliography|bibitemlist|IEEEitemize|IEEEenumerate|IEEEdescription|tablenotes|references|thenomenclature|itemize\*|enumerate\*|description\*)$/;
 /** LaTeX's commands for headings, by level. */
 const COMMAND_OF = ['part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph', 'subparagraph'];
@@ -484,7 +486,7 @@ class Builder {
     this.calls = new DrawnCalls(source, (name) => DRAWING.test(name));
     /** The events of drawings shown where they were not made. */
     this.copied = new Set();
-    this.math = new MathList({ isWord: (word) => source.isWord(word), hasWord: (word) => source.words().has(word), isShortName: (word) => source.isShortName(word), isOfPlaces: (word) => source.isOfPlaces(word), isNameBelow: (word) => source.isNameBelow(word), isBoldName: (word) => source.isBoldName(word), isScriptName: (word) => source.isScriptName(word), isBoardName: (word) => source.isBoardName(word), isFacedName: (face, word) => source.isFacedName(face, word), isBegunInScript: (word) => source.isBegunInScript(word), isCalled: (word) => source.isCalled(word), isBoldProduct: (word) => source.isBoldProduct(word), isBehindLetter: (word) => source.isBehindLetter(word), isFactorWith: (word, index) => source.isFactorWith(word, index), countsBoth: (word) => source.countsBoth(word), arePlaces: (word) => source.arePlaces(word), isAbroad: () => source.isAbroad(), isGiven: (word) => source.namesGiven().get(word) === 'given', typesPart: (name) => source.types(name), setsApart: (one, other) => source.setsApart(one, other), hasSpheres: ['sphere', 'spheres'].some((word) => source.words().has(word)), hasUnits: ['siunitx', 'SIunits', 'siunits', 'units', 'physunits', 'unitsdef'].some((name) => source.uses(name)), isSans: source.uses('sfmath'), fonts: record.fonts, told: (f, c) => record.meanings.get(`${f} ${c}`), meaning: placed.meaning, formula: (t) => this.nestedFormula(t), formulas: record.formulas });
+    this.math = new MathList({ isWord: (word) => source.isWord(word), hasWord: (word) => source.words().has(word), isShortName: (word, isAmount) => source.isShortName(word, isAmount), isOfPlaces: (word) => source.isOfPlaces(word), isNameBelow: (word) => source.isNameBelow(word), isBoldName: (word) => source.isBoldName(word), isScriptName: (word) => source.isScriptName(word), isBoardName: (word) => source.isBoardName(word), isBoardPair: (word) => source.isBoardPair(word), isFacedName: (face, word) => source.isFacedName(face, word), isBegunInScript: (word) => source.isBegunInScript(word), isCalled: (word) => source.isCalled(word), isSquareInBold: (run) => source.isSquareInBold(run), isElement: (run) => source.isElement(run), isBoldProduct: (word) => source.isBoldProduct(word), isBehindLetter: (word) => source.isBehindLetter(word), isFactorWith: (word, index) => source.isFactorWith(word, index), countsBoth: (word) => source.countsBoth(word), arePlaces: (word) => source.arePlaces(word), isAbroad: () => source.isAbroad(), isOrdinal: () => source.countsWithTh(), isGiven: (word) => source.namesGiven().get(word) === 'given', typesPart: (name) => source.types(name), setsApart: (one, other) => source.setsApart(one, other), hasSpheres: ['sphere', 'spheres'].some((word) => source.words().has(word)), hasUnits: ['siunitx', 'SIunits', 'siunits', 'units', 'physunits', 'unitsdef'].some((name) => source.uses(name)), isSans: source.uses('sfmath'), fonts: record.fonts, told: (f, c) => record.meanings.get(`${f} ${c}`), meaning: placed.meaning, formula: (t) => this.nestedFormula(t), formulas: record.formulas });
     const letters = new Map();
     for (const p of placed.pieces) if (isText(p)) for (const c of p.text) letters.set(c, (letters.get(c) || 0) + 1);
     tellApart((c) => letters.get(c) || 0);
@@ -660,12 +662,14 @@ class Builder {
   document() {
     const out = [];
     let list = null;
+    // \thebibliography{99} with no \begin before it: nothing tells of an environment
+    const isBare = (event) => /^[^%]*(?<!\\begin\s*\{)\\thebibliography(?![A-Za-z])/.test(this.source.lines(event.file)?.[event.line] || '');
     const close = () => { if (list) append(out, this.list(list.kids, 'thebibliography')); list = null; };
     for (const x of this.blocks(this.parts(this.tree.root))) {
-      if (x.list) { close(); list = { event: x.list, kids: [] }; continue; }
+      if (x.list) { close(); list = { event: x.list, kids: [], isBare: isBare(x.list) }; continue; }
       const by = list && !x.item && firstText(x);
       // biblatex begins its list without an environment; all of it comes from the place of \printbibliography
-      if (by && (by.file !== list.event.file || Math.abs(by.place - list.event.place) > 3)) close();
+      if (by && !list.isBare && (by.file !== list.event.file || Math.abs(by.place - list.event.place) > 3)) close();
       // what follows on the same line of the source is a heading, or stands in larger letters
       const entry = list && firstText(list.kids.find((k) => !k.item) || { kids: [] });
       if (entry && (x.role === 'H' || by?.size > 1.2 * entry.size)) close();
@@ -741,7 +745,7 @@ class Builder {
       } else {
         switch (x.kind) {
           case 'X':
-            if (callOf(x) === 'I' || (callOf(x) === 'B' && this.isItem(x.from))) out.push({ item: true });
+            if (callOf(x) === 'I' || (callOf(x) === 'B' && this.isItem(x.from))) out.push({ item: true, isBare: /^\s*\[\s*\]/.test((this.source.lines(x.event.file)[x.event.line] || '').slice(x.event.column)) });
             // biblatex names the publishers of a source with \list{publisher}
             else if (callOf(x) === 'L' && !(/\.bbl$/.test(x.event.file || '') && /^\s*\\list\{/.test(this.source.lines(x.event.file)[x.event.line] || ''))) {
               // an \item before the list begins is one of its heading, which memoir sets with \flushright
@@ -1969,9 +1973,9 @@ class Builder {
     if (name === 'mtc@verse') return kids.filter((x) => !x.item);
     const before = [];
     const items = [];
+    const bare = new Set();
     for (const x of kids) {
-      if (x.item) items.push([]);
-      else (items[items.length - 1] || before).push(x);
+      if (x.item) { items.push([]); if (x.isBare) bare.add(items.at(-1)); } else (items[items.length - 1] || before).push(x);
     }
     const full = items.filter((i) => i.length);
     if (IN_LINE.test(name)) giveBackJoins(full);
@@ -1986,7 +1990,7 @@ class Builder {
     }
     const out = full.map((item, i) => {
       const label = labels[i];
-      return block('LI', [...(label ? [element('Lbl', [label])] : []), block('LBody', item)]);
+      return block('LI', [...(label ? [element('Lbl', [label])] : []), block('LBody', item)], OF_BULLETS.test(name) && !label && !bare.has(item) ? { isMarkDrawn: true } : undefined);
     });
     return out.length ? [...before, block('L', name === 'algorithmic' ? algorithms.nest(algorithms.tellBraces(out, (file) => this.source.lines(file))) : out, { numbered: NUMBERED.test(name) })] : before;
   }
@@ -2612,12 +2616,12 @@ class Builder {
   /** Whether the raised digit is typed as a formula behind a word, AS$^2$, below the authors: in an argument TeX tells only its end, and AS2 would be another name. */
   isTypedBehindWord(node) {
     const [digit, ...more] = this.under(node).filter(isText);
-    if (more.length || !/^[2-9]$/.test(digit?.text || '') || (!this.float && node.from < this.firstHeading)) return false;
+    if (more.length || !/^[02-9]$/.test(digit?.text || '') || (!this.float && node.from < this.firstHeading)) return false;
     // S$^2$F goes on behind it: a name in one
     const next = this.placed.pieces[digit.order + 1];
     if (next && isText(next) && !next.space && !next.newline && /^\p{L}/u.test(next.text)) return false;
     let word = '';
-    for (let p = this.placed.pieces[digit.order - 1]; p && isText(p) && /^\p{L}+$/u.test(p.text) && word.length < 24; p = this.placed.pieces[p.order - 1]) { word = p.text + word; if (p.space || p.newline) break; }
+    for (let p = this.placed.pieces[digit.order - 1]; p && isText(p) && /^(?:\p{L}+|\d+)$/u.test(p.text) && word.length < 24; p = this.placed.pieces[p.order - 1]) { word = p.text + word; if (p.space || p.newline) break; }
     return !!word && this.source.namesWithDigit().has(`${word}^${digit.text}`);
   }
 
@@ -3102,6 +3106,7 @@ class Builder {
     const rest = own.size ? pieces.filter((p) => !own.has(p)) : pieces;
     // align and its like are typeset twice, first to be measured
     this.math.shown = this.shownIn(alignment || node, rest);
+    this.math.amount = null;
     this.math.crossed = 0;
     const end = this.event(node.to) || node.event;
     const tex = utf8(this.source.between(node.event, end));
@@ -3112,6 +3117,7 @@ class Builder {
     this.math.typed = inArgument ? this.source.wordsInFormulas() : toItsEnd.replace(/\\[A-Za-z@]+/g, ' ').replace(/(?<=\(\s*mod)(?=[A-Z])/g, ' ').match(/[A-Za-z]{3,}|(?<=_\s*\{\s*)th(?=\s*\})/g) || []; // (modF_i), K_{th}
     // 186\ ms, but not 3ms
     if (/\d\s*(?:\\[ ,;:]|~)\s*ms(?![A-Za-z])/.test(toItsEnd)) this.math.typed.push('ms');
+    this.math.amount = (/[\d.]\s*(?:~|\\[ ,])*\s*(?:\$|\\\()\s*[a-zA-Z]?$/.test(this.source.before(node.event, 12)) && /^\s*([munpfkc]m|[munp]s|[munk]g|[mk][VAW]|[kMG]Hz|[kMGT]?eV|[kMG]?pc|[kM]yr|[hkMG]Pa)\s*(?:\$|\\\)|$)/.exec(toItsEnd)?.[1]) || null;
     const energy = /\d\s*(?:\\[ ,;:]|~|\\text\s*\{\s*\})*\s*([kMGTm]?eV)(?![A-Za-z])/.exec(toItsEnd)?.[1];
     if (energy) this.math.typed.push(energy);
     // DR_{all}, a name where the paper has it upright elsewhere
@@ -3121,6 +3127,9 @@ class Builder {
     if (given.size) this.math.typed = [...this.math.typed, ...(inArgument ? [...given.keys()] : toItsEnd.replace(/\\[A-Za-z@]+/g, ' ').match(/(?<![A-Za-z])[A-Za-z]{2}(?![A-Za-z])/g) || []).filter((name) => name.length === 2 && given.has(name))];
     if (given.size) this.math.typed = [...this.math.typed, ...[...given.keys()].filter((name) => /^[A-Z][a-z]{2,}$/.test(name) && new RegExp(`[_^][a-z]${name}(?![a-z])`).test(toItsEnd))]; // ^pRic
     if (given.size) this.math.typed = [...this.math.typed, ...(toItsEnd.match(/(?<![A-Za-z\\])[A-Za-z]{2,4}\d{1,2}(?!\d)/g) || []).filter((name) => given.has(name))]; // $dk1$
+    // \sqrt{PrRa} of a Prandtl and a Rayleigh number
+    this.math.pairs = new Map(given.size ? [...new Set(toItsEnd.match(/(?<![A-Za-z\\])(?:[A-Z][a-z]){2}(?![A-Za-z])/g) || [])].map((run) => [run, [run.slice(0, 2), run.slice(2)]]).filter(([run, both]) => !given.has(run) && both.every((name) => given.has(name) && this.source.isNameBelow(name) !== 'index')) : []);
+    this.math.typed = [...this.math.typed, ...[...this.math.pairs.values()].flat()];
     // ln(P), typed without the stroke before it; not the sum over ln ≤ L
     if (/(?<![A-Za-z\\])ln(?:\s*(?:\\left\s*)?[(|\d]|\s+[A-Za-z])/.test(toItsEnd) && this.source.typesLogarithm()) this.math.typed.push('ln');
     // \newcommand{\rateHA}{\Gamma^{HA}}: the name is typed in the command
@@ -3167,7 +3176,7 @@ class Builder {
     if (this.source.uses('chemformula')) joinReactions(tree);
     this.keepWhole(tree);
     openCases(tree);
-    if (/[Ω′″]/.test(wordsIn(tree))) {
+    if (/[Ω′″]|\d\s*h\s*\d+\s*m|\d\s*\p{L}*(?:pc|eV|Hz|[nµμcmk]m|kg|yr|Pa|s)(?!\p{L})/u.test(wordsIn(tree))) {
       const first = pieces.find(isText);
       // 5 Ω, 0.3 m$\Omega$ and 50-$\Omega$
       const [last, before] = first ? [1, 2].map((n) => this.placed.pieces[first.order - n]) : [];
@@ -3202,7 +3211,7 @@ class Builder {
       // the comma has a thin space behind it, which some readers take for a blank
       const digits = signs.filter(isText);
       // 0.001 023, as siunitx parts its digits, would be two numbers
-      const isGrouped = digits.some((p, i) => i && /^\d/.test(p.text) && /\d$/.test(digits[i - 1].text) && p.x - digits[i - 1].x2 > 0.1 * p.size && p.x - digits[i - 1].x2 < 0.35 * p.size);
+      const isGrouped = digits.some((p, i) => i && /^\d/.test(p.text) && /\d$/.test(digits[i - 1].text) && p.x - digits[i - 1].x2 > 0.1 * p.size && p.x - digits[i - 1].x2 < 0.35 * p.size) && digits.every((p, i) => !i || /\.\d/.test(digits[i - 1].text) || digits.slice(0, i).some((q) => /\./.test(q.text)) || /^\d{3}(?!\d)/.test(p.text) || !/^\d/.test(p.text) || p.x - digits[i - 1].x2 <= 0.1 * p.size);
       // $16^{th}$ in the letters of the text around it
       if (isPlainOrdinal(tree)) for (const p of digits) if (!p.reads && /^[\u{1d400}-\u{1d7ff}ℎ]$/u.test(p.text)) { p.text = p.text.normalize('NFKC'); p.reads = { text: p.text }; }
       if ((hasDecimals || isGrouped) && digits.every((p, i) => !p.reads && (!i || (!p.newline && p.stream === digits[0].stream)))) { const reads = { text: digits.map((p) => p.text).join('') }; for (const p of digits) p.reads = reads; }
@@ -3817,7 +3826,8 @@ class Builder {
       return true;
     }
     // J$\ddot{o}$rgensen: the accent a word of the text carries was typed in a formula
-    const accented = x?.type === 'mover' && x.accent && x.base?.type === 'mi' ? accentedLetter(x.script?.text === '^' ? 'ˆ' : x.script?.text, x.base.text.normalize('NFKC')) : '';
+    const under = x?.base?.type === 'mrow' && x.base.kids.length === 1 ? x.base.kids[0] : x?.base; // \check{\text{c}}
+    const accented = x?.type === 'mover' && x.accent && (under?.type === 'mi' || (under?.type === 'mtext' && /^\p{L}$/u.test(under.text))) ? accentedLetter(x.script?.text === '^' ? 'ˆ' : x.script?.text, under.text.normalize('NFKC')) : '';
     if (accented) {
       const own = pieces.filter(isText).sort((p, q) => p.order - q.order);
       const at = (n) => { const q = this.placed.pieces[n]; return q && isText(q) && q.stream === own[0].stream && /\p{L}$/u.test(q.text) ? q : null; };
@@ -4207,7 +4217,10 @@ function takeLabel(item, { source }, name) {
     // an entry without a number begins with a name: Yu. Miller
     const isInitial = name === 'thebibliography' && /^\p{Lu}(\p{L}{0,3}|[^[\]\d]*,[^[\]\d]*)\.$/u.test(wordsOf(pieces.slice(0, n)).trim());
     // and where names and years are the keys, with a year or with several words
-    const isKeyless = name === 'thebibliography' && /^\((1[5-9]|20)\d\d[a-z]?\)$|^[^[\s]+\s+\S/.test(wordsOf(pieces.slice(0, n)).trim());
+    // or with the initials of the first author behind the name: Oaken T, Elmer M.
+    const isSurname = () => /^\p{Lu}[\p{L}’'-]{2,}$/u.test(wordsOf(pieces.slice(0, n)).trim()) && /^\s*\p{Lu}(?:\.?-?\p{Lu}){0,3}(?:[,.]|\s+and\s)/u.test(wordsOf(pieces.slice(n, n + 12)));
+    // and the dash or the comma behind a line, where the author is the one of the entry before
+    const isKeyless = name === 'thebibliography' && (/^[\s,.:;–—-]+$/.test(wordsOf(pieces.slice(0, n))) || /^\((1[5-9]|20)\d\d[a-z]?\)$|^[^[\s]+\s+\S/.test(wordsOf(pieces.slice(0, n)).trim()) || isSurname());
     // of a description it may be a sentence, set in the font of labels
     const isLong = /^description/.test(name) && !!(next || behind)?.font && (next || behind).font !== pieces[0].font && wordsOf(pieces.slice(0, n)).length < 300 && pieces.slice(0, n).every((p) => p.font === pieces[0].font);
     if (n && apart && ((!isWord && !isBegun(n)) || isRaised) && !isStep && !isInitial && !isKeyless && !isArgument(pieces.slice(0, n), source) && (wordsOf(pieces.slice(0, n)).length < 40 || isLong)) {

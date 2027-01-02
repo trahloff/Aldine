@@ -11,7 +11,7 @@ import { decodeText } from './detect.js';
 import { unzip } from './unzip.js';
 import { guessRoot } from './root.js';
 import { safeJoin } from './util.js';
-import { CompilerUnavailableError, outputOnDisk } from './compile.js';
+import { CompilerUnavailableError, compilerInfoNow, outputOnDisk, type CompilerInfo } from './compile.js';
 import { isVolumeFull } from './diskerror.js';
 import { Line, type Place } from './ratelimit.js';
 
@@ -33,15 +33,36 @@ import { Line, type Place } from './ratelimit.js';
 /** Above the compiler's own limit (ACCESSIBLE_TIMEOUT_MS, 300 s), whose answer says more than a cut connection. */
 const TIMEOUT_MS = Number(process.env.ALDINE_ACCESSIBLE_TIMEOUT_MS || 420_000);
 const JOB_TTL_MS = Number(process.env.ALDINE_ACCESSIBLE_JOB_TTL_MS || 30 * 60_000);
+/** ALDINE_ACCESSIBLE_PDF=0: nobody on this server is offered one, and none is made. */
+export const accessibleOff = (): boolean => process.env.ALDINE_ACCESSIBLE_PDF === '0';
+export const ACCESSIBLE_OFF = 'Accessible PDFs are switched off on this server.';
+/**
+ * With which engines the app offers one; null: with none, as it is switched off,
+ * the compiler's image is too old or it has not answered yet. While the compiler
+ * is away, what it said last holds.
+ */
+export function accessibleOffer(): CompilerInfo['accessible'] {
+  if (accessibleOff()) return null;
+  const now = compilerInfoNow();
+  if (now?.ok) offer = now.accessible;
+  return offer;
+}
+let offer: CompilerInfo['accessible'] = null;
+
 /** So much of the disk a run leaves free, as the compiler does (ACCESSIBLE_KEEP_FREE_MB): people's own work needs it. */
 const keepFree = () => Number(process.env.ALDINE_ACCESSIBLE_KEEP_FREE_MB || 200) * 1024 * 1024;
 /** Longest list and text a report is passed on with: it describes a PDF nobody vouches for. */
 const MAX_ENTRIES = 500;
 const MAX_TEXT = 400;
 /** Questions about the notation: open ones, those with an answer, and the choices of each. */
-const MAX_QUESTIONS = 10;
+const MAX_QUESTIONS = 20;
 const MAX_ANSWERED = 40;
 const MAX_OPTIONS = 8;
+/** Tables the author can go through, and what is shown of each. */
+const MAX_TABLES = 60;
+const MAX_ROWS = 8;
+const MAX_COLUMNS = 12;
+const MAX_CELL = 40;
 
 export interface AccessiblePlace { file: string | null; line: number | null; page: number | null }
 export interface OpenFigure extends AccessiblePlace {
@@ -77,6 +98,8 @@ export interface FigureGroup extends AccessiblePlace {
   source: string | null;
   twin: OpenFigure['twin'];
 }
+/** A line about a table, as it was typeset (OpenFigure `source`). */
+export interface TableLine { file: string; line: number; source: string | null; twin: OpenFigure['twin'] }
 /** Something a formula or a table alone does not tell, and its author can. */
 export interface OpenQuestion extends AccessiblePlace {
   kind: 'script' | 'sign' | 'name' | 'table';
@@ -91,8 +114,32 @@ export interface OpenQuestion extends AccessiblePlace {
   times: number;
   /** What the source says already; null: the question is open. */
   answer: string | null;
-  /** The comment line of that answer, `tex` as typed there, '' for a table; null when open or not known. */
-  said: { file: string; line: number; tex: string } | null;
+  /** The comment line of that answer, `tex` as typed there, '' for a table; null when open or not known. `also`: those of the other tables. */
+  said: { file: string; line: number; tex: string; also?: TableLine[] } | null;
+  /** The other tables one answer stands for. Absent for other kinds, and from older compilers. */
+  also?: TableLine[];
+  /** The line as it was typeset, as for OpenFigure. */
+  source: string | null;
+  twin: OpenFigure['twin'];
+}
+/** A table as the PDF tells it, by its first rows. */
+export interface AccessibleTable extends AccessiblePlace {
+  name: string;
+  /** '' an empty cell, null a place another cell covers. Every row is as long as the others. */
+  cells: Array<Array<string | null>>;
+  /** The cells over more than one place, [row, column, rows, columns], counted from 1. Absent from older compilers, which do not say which cell covers a place. */
+  spans?: Array<[number, number, number, number]>;
+  /** How many it has in all. */
+  rows: number;
+  columns: number;
+  /** From 1. `rows`: how many at the top name the columns, or which; `columns`: those that name the rows. */
+  head: { rows: number | number[]; columns: number[] };
+  /** A comment of the author decides it. */
+  said: boolean;
+  /** That comment, its line as it was typeset; null without one or when not known. */
+  saidAt: ({ file: string; line: number } & Pick<OpenFigure, 'source' | 'twin'>) | null;
+  /** The same for tables built alike; '' when not known. */
+  build: string;
   /** The line as it was typeset, as for OpenFigure. */
   source: string | null;
   twin: OpenFigure['twin'];
@@ -125,6 +172,10 @@ export interface AccessibleReport {
   webError: 'limit' | 'failed' | null;
   /** An offer to its authors: nothing here makes the PDF less ready. `ask`: the open ones, the most important first, then those with an answer. `more`: how many open ones are not listed. */
   open: { ask: OpenQuestion[]; more: number };
+  /** In reading order. Absent when the compiler lists none of them. */
+  tables?: AccessibleTable[];
+  /** How many more there are. */
+  tablesMore?: number;
 }
 
 export class AccessibleError extends Error {
@@ -189,7 +240,7 @@ const isChosen = (n: Obj): boolean => n.kind === 'decoration' || (n.kind === 'ti
 function saidAt(v: unknown, kind: OpenQuestion['kind']): OpenQuestion['said'] {
   const o = obj(v);
   const { file, line } = place(o);
-  const tex = kind === 'table' ? '' : exact(o.tex, 80);
+  const tex = kind === 'table' ? '' : exact(o.tex, 200);
   return file && line && tex !== null ? { file, line, tex } : null;
 }
 const isKind = (v: unknown): v is OpenQuestion['kind'] => v === 'script' || v === 'sign' || v === 'name' || v === 'table';
@@ -208,6 +259,35 @@ function question(q: Obj): Omit<OpenQuestion, 'source' | 'twin'> | null {
   // of a sign the author can say it in words of their own, and an answer can be taken out
   if (!options.length && kind !== 'sign' && answer === null) return null;
   return { ...place(q), kind, notation, tex, options, now: text(q.now) ?? '', times: count(q.times) || 1, answer, said: answer === null ? null : saidAt(q.said, kind) };
+}
+
+/** Numbers of rows or columns, from 1, in order. */
+const numbers = (v: unknown, most: number): number[] => [...new Set(pageList(v))].filter((n) => n <= most).sort((a, b) => a - b);
+/** A table with something to show, or none. */
+function tableOf(t: Obj): Omit<AccessibleTable, 'source' | 'twin' | 'saidAt'> | null {
+  const sent = (Array.isArray(t.cells) ? t.cells.slice(0, MAX_ROWS) : []).map((r) => (Array.isArray(r) ? r.slice(0, MAX_COLUMNS) : []));
+  const width = Math.max(0, ...sent.map((r) => r.length));
+  if (!width) return null;
+  const short = (v: unknown) => { const s = [...(text(v) ?? '')]; return s.length > MAX_CELL ? `${s.slice(0, MAX_CELL - 1).join('')}…` : s.join(''); };
+  const at = place(t);
+  const head = obj(t.head);
+  const rows = Math.max(count(t.rows), sent.length);
+  const columns = Math.max(count(t.columns), width);
+  const spans = (Array.isArray(t.spans) ? t.spans.slice(0, MAX_ROWS * MAX_COLUMNS) : []).flatMap((s): Array<[number, number, number, number]> => {
+    const [row, column, down, across] = Array.isArray(s) && s.length === 4 ? s.map(count) : [];
+    return row && column && down && across && down * across > 1 && row + down - 1 <= sent.length && column + across - 1 <= width ? [[row, column, down, across]] : [];
+  });
+  const build = typeof t.build === 'string' ? t.build : '';
+  return {
+    ...at, name: text(t.name) ?? (at.page ? `Table on page ${at.page}` : 'Table'),
+    cells: sent.map((r) => Array.from({ length: width }, (_, i) => (r[i] === null ? null : short(r[i])))),
+    ...(Array.isArray(t.spans) && { spans }),
+    rows, columns,
+    head: { rows: Array.isArray(head.rows) ? numbers(head.rows, rows) : Math.min(count(head.rows), rows), columns: numbers(head.columns, columns) },
+    said: t.said === true,
+    // only compared: cut, two that differ would be the same
+    build: build.length > MAX_TEXT ? crypto.createHash('sha256').update(build).digest('hex') : build,
+  };
 }
 
 /** The compiler's report in the shape the browser relies on, whatever it sent. `files`: the source it is about. */
@@ -230,10 +310,24 @@ export function readReport(raw: unknown, files: Files = {}): AccessibleReport {
     const same = all.flatMap((l, i) => (l === all![at.line! - 1] ? [i + 1] : []));
     return { source, twin: { nth: same.indexOf(at.line!) + 1, of: same.length } };
   };
+  /** Other tables or their comments: each line once, and not that of `own`. */
+  const linesOf = (v: unknown, own: AccessiblePlace | null): TableLine[] => {
+    const seen = new Set([`${own?.file}:${own?.line}`]);
+    return list(v).map(place).flatMap(({ file, line }) => {
+      if (!file || !line || seen.has(`${file}:${line}`)) return [];
+      seen.add(`${file}:${line}`);
+      return [{ file, line, ...lineIn({ file, line, page: null }) }];
+    }).slice(0, MAX_TABLES);
+  };
+  const alsoOf = (q: Obj, asked: Omit<OpenQuestion, 'source' | 'twin'>) => {
+    if (asked.kind !== 'table') return asked;
+    const notes = obj(q.said).also;
+    return { ...asked, ...(Array.isArray(q.also) && { also: linesOf(q.also, asked) }), said: asked.said && { ...asked.said, ...(Array.isArray(notes) && { also: linesOf(notes, { ...asked.said, page: null }) }) } };
+  };
   const r = obj(raw);
   const pages = obj(r.pages);
   const webError = obj(r.web).error;
-  const all = list(obj(r.open).ask).flatMap((o) => question(o) ?? []);
+  const all = list(obj(r.open).ask).flatMap((o) => { const q = question(o); return q ? [alsoOf(o, q)] : []; });
   // one comment answers for a notation: it is asked about once, and not when it has an answer
   const asked = all.filter((q) => !q.tex || q === (all.find((x) => x.tex === q.tex && x.answer !== null) ?? all.find((x) => x.tex === q.tex)));
   const said = (v: unknown, key: string) => { const o = obj(v); const t = text(o[key]); return t ? { [key]: t, from: text(o.from) ?? '' } : null; };
@@ -265,6 +359,7 @@ export function readReport(raw: unknown, files: Files = {}): AccessibleReport {
       ask: [asked.filter((q) => q.answer === null).slice(0, MAX_QUESTIONS), asked.filter((q) => q.answer !== null).slice(0, MAX_ANSWERED)].flat().map((q) => ({ ...q, ...lineIn(q) })),
       more: count(obj(r.open).more),
     },
+    ...(Array.isArray(r.tables) && { tables: list(r.tables).slice(0, MAX_TABLES).flatMap((o) => { const t = tableOf(o); const at = place(obj(o.saidAt)); return t ? [{ ...t, saidAt: t.said && at.file && at.line ? { file: at.file, line: at.line, ...lineIn(at) } : null, ...lineIn(t) }] : []; }), tablesMore: count(r.tablesMore) + Math.max(0, r.tables.length - MAX_TABLES) }),
   };
 }
 

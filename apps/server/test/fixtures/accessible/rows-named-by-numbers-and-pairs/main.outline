@@ -107,15 +107,15 @@ Sect
       TH: Loss
       TH: Sum
     TR
-      TD: 1.1
+      TH: 1.1
       TD: 3.0
       TD: 4.1
     TR
-      TD: 1.9
+      TH: 1.9
       TD: 3.3
       TD: 5.2
     TR
-      TD: 1.4
+      TH: 1.4
       TD: 2.8
       TD: 4.2
 Sect
@@ -165,15 +165,15 @@ Sect
       TH: What is done
     TR
       TH: 0
-      TD: lift
+      TH: lift
       TD: the sack goes up
     TR
       TH: 1
-      TD: turn
+      TH: turn
       TD: the wheel goes round
     TR
       TH: 2
-      TD: drop
+      TH: drop
       TD: the sack goes down
 Sect
   Caption: Table 8: L4
@@ -202,18 +202,18 @@ Sect
       TH: Ropes
       TH: Mills
     TR
-      TD: 1901
+      TH: 1901
       TD: 12
       TD: 5
     TR
-      TD: 1911
+      TH: 1911
       TD: 14
       TD: 7
     TR
-      TD: 1921
+      TH: 1921
       TD: 19
       TD: 9
     TR
-      TD: 0121
+      TH: 0121
       TD: 45
       TD: 21

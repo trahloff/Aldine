@@ -1,13 +1,13 @@
 H1: 1 Moments
-P: We have E(X4) ≤ B(E(X2))2 and (E(X2))2 ≤ E(X4), Var[fk] = 1 − E2[fk], E2[X], E2[X], E[f]2, (E[X])2, (EX)2, (E[
-  Formula alt=capital E open paren capital X to the 4 close paren is less than or equal to capital B open paren capital E open paren capital X squared close paren close paren squared
+P: We have E(Y4) ≤ 3C(E(Y2))2 and (E(X2))2 ≤ E(X4), Var[fk] = 1 − E2[fk], E2[X], E2[X], E[f]2, (E[X])2, (EX)2, (E
+  Formula alt=capital E open paren capital Y to the 4 close paren is less than or equal to 3 capital C open paren capital E open paren capital Y squared close paren close paren squared
   Formula alt=open paren capital E open paren capital X squared close paren close paren squared is less than or equal to capital E open paren capital X to the 4 close paren
   Formula alt=Var open bracket f sub k close bracket equals 1 minus bold capital E squared open bracket f sub k close bracket
   Formula alt=blackboard capital E superscript 2 open bracket capital X close bracket
   Formula alt=capital E squared open bracket capital X close bracket
   Formula alt=bold capital E open bracket f close bracket squared
   Formula alt=open paren blackboard capital E open bracket capital X close bracket close paren squared
-  Formula alt=open paren capital E capital X close paren superscript 2
+  Formula alt=open paren capital E capital X close paren squared
   Formula alt=open paren bold capital E open bracket f close bracket close paren squared
 H1: 2 Bars
 P: Here |Pa|−|Pb| |P|, |a| − |b|, |Pa| − |Pb|, |xi| + |yi| ≤ |xi + yi|, ||Pa| − |Pb||, |a|−|b| 2, |Pa||Pb|, |Ai ∩

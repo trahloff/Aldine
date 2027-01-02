@@ -1,0 +1,39 @@
+H1: 1 Kites
+P: The sizes of a kite are a2, b3, 2m+1, 104, rm−1, (1 + r)m−1, (1 − s)p−1, λ2, λ3, and 3x2 + y2 = r2 with m ≥ 2,
+  Formula alt=a squared
+  Formula alt=b cubed
+  Formula alt=2 to the power m plus 1 end power
+  Formula alt=10 to the 4
+  Formula alt=r to the power m minus 1 end power
+  Formula alt=open paren 1 plus r close paren to the power m minus 1 end power
+  Formula alt=open paren 1 minus s close paren to the power p minus 1 end power
+  Formula alt=lambda squared
+  Formula alt=lambda cubed
+  Formula alt=3 x squared plus y squared equals r squared
+  Formula alt=m is greater than or equal to 2
+  Formula alt=p is greater than 1
+  Formula alt=m equals 3
+P: Let ∇2h be its bend. The pull is κ(U) = ∇Uκ(U) − ∇Lκ(L), and ∇∇hk = −3h−p−1∇h.
+  Formula alt=nabla squared h
+  Formula alt=kappa open paren capital U close paren equals nabla superscript capital U end superscript kappa open paren capital U close paren minus nabla superscript capital L end superscript kappa open paren capital L close paren
+  Formula alt=nabla superscript nabla h end superscript k equals minus 3 h to the power minus p minus 1 end power nabla h
+P: A kite is a closed manifold (Km, h). Let p ∈ Km be a point, f a map on Km with f ≤ 1, and Km ⊂ K.
+  Formula alt=open paren capital K superscript m comma h close paren
+  Formula alt=p in capital K superscript m
+  Formula alt=f
+  Formula alt=capital K superscript m
+  Formula alt=f is less than or equal to 1
+  Formula alt=capital K superscript m is a subset of capital K
+P: Write k≤p for the part of k of degree at most p. Then k2 = k k≤p and kp = k≤p + 1, and k3 = k2k≤p.
+  Formula alt=k superscript is less than or equal to p end superscript
+  Formula alt=k
+  Formula alt=p
+  Formula alt=k squared equals k k superscript is less than or equal to p end superscript
+  Formula alt=k to the p equals k superscript is less than or equal to p end superscript plus 1
+  Formula alt=k cubed equals k squared k superscript is less than or equal to p end superscript
+P: The strings are (⃗σ)j = σj, and (1 − r)j = sj with j = 1. A wing is flat. Let (Dp, h) be a small and smooth ma
+  Formula alt=open paren sigma with arrow above close paren superscript j equals sigma to the j
+  Formula alt=open paren 1 minus r close paren to the j equals s to the j
+  Formula alt=j equals 1
+  Formula alt=open paren capital D superscript p comma h close paren
+  Formula alt=s in capital D superscript p

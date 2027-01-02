@@ -38,32 +38,32 @@ Sect
       TH: Day
       TH: Sacks
     TR
-      TD: 1
+      TH: 1
       TD: a
     TR
-      TD: 2
+      TH: 2
       TD: b
     TR
-      TD: 3
+      TH: 3
       TD: c
     TR
-      TD: 4
+      TH: 4
       TD: d
     TR
-      TD: 5
+      TH: 5
       TD: e
     TR
-      TD: 6
+      TH: 6
       TD: f
     TR
-      TD: 7
+      TH: 7
       TD: g
     TR
-      TD: 8
+      TH: 8
       TD: h
     TR
-      TD: 9
+      TH: 9
       TD: i
     TR
-      TD: 10
+      TH: 10
       TD: j

@@ -2,6 +2,7 @@ import * as Y from 'yjs';
 import { ChangeSet, type ChangeSpec } from '@codemirror/state';
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { wsUrl } from '../basePath';
+import { keepOneDescription } from '../access/joined';
 import { accepts } from './acceptSteps';
 import { fileSpots, type SpotStore } from './fileSpots';
 import { reconnectProvider } from './syncStatus';
@@ -451,7 +452,15 @@ export function createDocCache<D extends Parkable>(connect: (name: string) => D,
   };
 }
 
-const cache = createDocCache(connectDoc, fileSpots);
+// not in connectDoc: a probe (serverHasFileOf) sends nothing
+const cache = createDocCache((name) => {
+  const doc = connectDoc(name);
+  const { provider } = doc;
+  // before the first sync is over the text may not be all there
+  const look = keepOneDescription(doc.ytext, () => provider.isSynced && provider.authorizedScope !== 'readonly' && /\.(tex|ltx|sty|cls)$/i.test(doc.name));
+  provider.on('synced', look);
+  return doc;
+}, fileSpots);
 export const openDoc = cache.open;
 export const parkDoc = cache.park;
 export const closeParkedDocs = cache.closeParked;

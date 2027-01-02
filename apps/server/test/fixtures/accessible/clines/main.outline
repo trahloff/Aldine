@@ -4,30 +4,18 @@ Sect
     TR
       TH: Notation
       TH: Meaning
-      TH: 
-      TH: 
-      TH: 
     TR
       TH: x(t)
         Formula alt=x open paren t close paren
       TD: Place of the mill
-      TD: 
-      TD: 
-      TD: 
     TR
       TH: y(t)
         Formula alt=y open paren t close paren
       TD: Speed of the wind
-      TD: 
-      TD: 
-      TD: 
     TR
       TH: z(t)
         Formula alt=z open paren t close paren
       TD: Weight of the stone
-      TD: 
-      TD: 
-      TD: 
 Sect
   Caption: Table 2: Chances
   Table
@@ -153,11 +141,11 @@ Table
     TH: Nests kept
   TR
     TH: Day 1
-    TD: 16
+    TH: 16
     TD: 13
   TR
     TH: Day 2
-    TD: 15
+    TH: 15
     TD: 12
   TR
     TH [3x1]: Autumn
@@ -167,9 +155,9 @@ Table
     TH: Nests kept
   TR
     TH: Day 1
-    TD: 9
+    TH: 9
     TD: 8
   TR
     TH: Day 2
-    TD: 7
+    TH: 7
     TD: 7

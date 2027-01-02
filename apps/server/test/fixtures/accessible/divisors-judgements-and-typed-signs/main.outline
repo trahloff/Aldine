@@ -1,10 +1,10 @@
 H1: 1 Divisors
-P: Two divisors are linearly equivalent, D ∼ nL, and Q-linearly equivalent, D ∼Q L, with KY + ∆ ∼ 0 and KY + ∆ ∼Q
+P: Two divisors are linearly equivalent, D ∼ nL, and Q-linearly equivalent, D ∼Q L, with KZ + ∆ ∼ 0 and KZ + ∆ ∼Q
   Formula alt=capital D is linearly equivalent to n capital L
   Formula alt=blackboard capital Q
   Formula alt=capital D is blackboard capital Q-linearly equivalent to capital L
-  Formula alt=capital K sub capital Y plus capital delta is linearly equivalent to 0
-  Formula alt=capital K sub capital Y plus capital delta is blackboard capital Q-linearly equivalent to 0
+  Formula alt=capital K sub capital Z plus capital delta is linearly equivalent to 0
+  Formula alt=capital K sub capital Z plus capital delta is blackboard capital Q-linearly equivalent to 0
   Formula alt=capital D is blackboard capital R-linearly equivalent to capital E
   Formula alt=capital G is a subgroup of SL open paren 2 comma blackboard capital C close paren
 H1: 2 Judgements
@@ -15,14 +15,14 @@ P: The set {x : X, u : Y[1] | (∃h : Y[2]) A(x, h)} and {x : X | A(x)} and {x :
   Formula alt=open brace x colon capital X such that f open paren x close paren equals y close brace
   Formula alt=capital X superscript open bracket 1 close bracket times open bracket 1 close bracket end superscript
   Formula alt=capital K 3 superscript open bracket k close bracket
-  Formula alt=is-mono open paren f close paren
+  Formula alt=is-flat open paren f close paren
   Formula alt=script capital J sub full-id
   Formula alt=capital K open paren capital X comma dash close paren
   Formula alt=open paren dash close paren superscript c colon capital K to capital K
   Formula alt=open paren dash close paren composed with open paren dash close paren
   Formula alt=open bracket open bracket dash close bracket close bracket
   Formula alt=open bracket open bracket capital A close bracket close bracket sub open paren dash close paren end sub
-  Formula alt=capital pi capital omega is isomorphic to 1
+  Formula alt=capital pi capital psi is isomorphic to 1
   Formula alt=x is approximately equal to 0.98
 H1: 3 Brackets
 P: The invariants ⟨α, β⟩Y γ ̸= 0 and ⟨α⟩W0 g,β are those of Y, while ⟨x, y⟩2 and ⟨x⟩n are powers. The forms ωp E 
@@ -37,15 +37,15 @@ P: The invariants ⟨α, β⟩Y γ ̸= 0 and ⟨α⟩W0 g,β are those of Y, whi
   Formula alt=Gr sub capital F superscript 2 end superscript capital H superscript 3
   Formula alt=1 in capital H superscript 2 dim capital X end superscript open paren capital X comma blackboard capital Q close paren
 H1: 4 Typed signs
-P: The s′ js and G′ is are sections; X” ⊂ X × X′ and dim(S”) > dim(S) with σ”. The age(g) is a number, with age(g
+P: The s′ js and G′ is are sections; Z” ⊂ Z × Z′ and dim(S”) > dim(S) with σ”. The age(g) is a number, with age(g
   Formula alt=s prime sub j end sub s
   Formula alt=capital G prime sub i end sub s
-  Formula alt=capital X double prime is a subset of capital X times capital X prime
+  Formula alt=capital Z double prime is a subset of capital Z times capital Z prime
   Formula alt=dim open paren capital S double prime close paren is greater than dim open paren capital S close paren
   Formula alt=sigma double prime
   Formula alt=age open paren g close paren
   Formula alt=age open paren g close paren is greater than or equal to 1
-  Formula alt=epsilon is of the same order as the fraction d plus log open paren 1 slash beta close paren over capital T end fraction
+  Formula alt=epsilon is of the same order as the fraction b plus log open paren 1 slash delta close paren over capital N end fraction
   Formula alt=psi is defined as quantity quantity minus 2 a plus b end quantity choose a s end quantity in blackboard capital R squared
   Formula alt=n choose k
   Formula alt=ell superscript 2

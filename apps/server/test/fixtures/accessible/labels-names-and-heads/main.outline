@@ -6,12 +6,12 @@ P: The coefficients b Q̂ i, b Q̂u i, bq̂ i and bq̂2 i belong to the operator
   Formula alt=b sub i superscript q hat squared end superscript
   Formula alt=lambda sub c superscript phi squared end superscript
   Formula alt=phi squared
-  Formula alt=epsilon superscript capital A capital B capital C end superscript
+  Formula alt=epsilon superscript capital B capital C capital D end superscript
   Formula alt=epsilon squared
   Formula alt=a sub 1 superscript minus 1 equals minus a sub 1 superscript 1
   Formula alt=sigma sub x y end sub superscript 2 capital D end superscript equals 3
-  Formula alt=open paren 2 plus delta close paren th
-  Formula alt=capital L superscript 18 over 7 end superscript
+  Formula alt=open paren 3 plus delta close paren th
+  Formula alt=capital L superscript 22 over 9 end superscript
   Formula alt=gr open paren capital A close paren superscript i
   Formula alt=i
 H1: 2 Names
@@ -29,9 +29,9 @@ P: Ready ← 1, and ¬Ready stops the wheel. Then totalFlour is told, whatever i
   Formula alt=x sub l
   Formula alt=x sub m
 H1: 3 Signs
-P: f(z) z→0∼ z3, ∫︂∞ maxt g(z) dz = 2, C = bn[σn]2 k + ∫︂1 0 g(z) dz. The points PA ∼ λPA are one. The sizes Pin,
+P: f(z) z→0∼ z3, ∫︂∞ maxt g(z) dz = 2, C = bn[σn]2 k + ∫︂1 0 g(z) dz. The points QA ∼ µQA are one. The sizes Pin,
   Formula alt=f open paren z close paren tilde sign with z goes to 0 above, z cubed comma, the integral from max sub t to infinity of g open paren z close paren d z equals 2 comma, capital C equals b sub n open bracket sigma sub n close bracket sub k squared plus the integral from 0 to 1 of g open paren z close paren d z.
-  Formula alt=capital P superscript capital A tilde sign lambda capital P superscript capital A
+  Formula alt=capital Q superscript capital A tilde sign mu capital Q superscript capital A
   Formula alt=capital P sub in, r slash m end sub
   Formula alt=capital P sub in, circle, out end sub
   Formula alt=f in open bracket 5 to 25 close bracket

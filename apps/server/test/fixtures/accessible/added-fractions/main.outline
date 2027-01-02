@@ -41,11 +41,11 @@ Table
     TH: 2020
     TH: 2021
   TR
-    TD: 1201
+    TH: 1201
     TD: 1310
     TD: 1400
   TR
-    TD: 1202
+    TH: 1202
     TD: 1311
     TD: 1401
 Table
@@ -53,8 +53,8 @@ Table
     TH: Wheel
     TH: Teeth
   TR
-    TD: 1
+    TH: 1
     TD: 40
   TR
-    TD: 2
+    TH: 2
     TD: 12

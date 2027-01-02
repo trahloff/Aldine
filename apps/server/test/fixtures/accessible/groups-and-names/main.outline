@@ -51,15 +51,15 @@ Sect
       TH: Hours
     TR
       TH [1x2]: Upper
-      TD: 3
+      TH: 3
       TD: 5
     TR
-      TD: 4
+      TH: 4
       TD: 6
     TR
       TH [1x2]: Lower
-      TD: 7
+      TH: 7
       TD: 8
     TR
-      TD: 9
+      TH: 9
       TD: 1

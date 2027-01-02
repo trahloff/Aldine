@@ -1,0 +1,22 @@
+\documentclass[review,3p,authoryear]{elsarticle}
+\def\xfnm[#1]{\unskip\space#1}
+\begin{document}
+\section{Results}
+Trees grow \citep{oak} and \citep{elm}.
+\begin{thebibliography}{9}
+\providecommand{\bibinfo}[2]{#2}
+\ifx\xfnm\undefined \def\xfnm[#1]{\unskip,\space#1}\fi
+%Type = Article
+\bibitem[{Oaken and Elmer(2012)}]{oak}
+\bibinfo{author}{Oaken\xfnm[ T]}, \bibinfo{author}{Elmer\xfnm[ M]}.
+\newblock \bibinfo{title}{Growing trees in the yard}.
+\newblock \bibinfo{journal}{Tree Journal} \bibinfo{year}{2012}.
+\bibitem[{Elmer(2014)}]{elm}
+\bibinfo{author}{Elmer\xfnm[ VD]}.
+\newblock \bibinfo{title}{Growing hedges}.
+\newblock \bibinfo{journal}{Tree Journal} \bibinfo{year}{2014}.
+\bibitem[{Ashen(2015)}]{ash}
+\bibinfo{author}{Ashen\xfnm[ A]}.
+\newblock \bibinfo{title}{Growing hedges}.
+\end{thebibliography}
+\end{document}

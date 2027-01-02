@@ -68,17 +68,17 @@ Sect
       TH: (kg/s)
     TR
       TH [1x2]: Old
-      TD: 3
+      TH: 3
       TD: 4
     TR
-      TD: 5
+      TH: 5
       TD: 6
     TR
       TH [1x2]: New
-      TD: 7
+      TH: 7
       TD: 4
     TR
-      TD: 8
+      TH: 8
       TD: 6
 Sect
   Caption: Table 5: T1

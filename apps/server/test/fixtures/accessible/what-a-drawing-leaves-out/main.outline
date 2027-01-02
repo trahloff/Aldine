@@ -1,8 +1,8 @@
-P: An arrow typed from its end, and a loop. A B f g An arrow typed once more for its name. F E N M Φ πF πE ϕ Long
+P: An arrow typed from its end, and a loop. A B f g An arrow typed once more for its name. K L R S Θ κK κL θ Long
   Formula alt=a diagram of 1 row; row 1: capital A, capital B; arrow from capital B to capital A, labelled f; arrow from capital B to itself, labelled g; end diagram
-  Formula alt=a diagram of 2 rows; row 1: capital F, capital E; row 2: capital N, capital M; arrow from capital F to capital E, labelled capital phi; arrow from capital F to capital N, labelled pi sub capital F; arrow from capital E to capital M, labelled pi sub capital E; arrow from capital N to capital M, labelled phi; end diagram
+  Formula alt=a diagram of 2 rows; row 1: capital K, capital L; row 2: capital R, capital S; arrow from capital K to capital L, labelled capital theta; arrow from capital K to capital R, labelled kappa sub capital K; arrow from capital L to capital S, labelled kappa sub capital L; arrow from capital R to capital S, labelled theta; end diagram
   Formula alt=x sub a
-  Formula alt=pi sub quantity capital A to capital B end quantity
+  Formula alt=kappa sub quantity capital A to capital B end quantity
   Formula alt=a diagram of 2 rows; row 1: capital gamma open paren capital T star capital N close paren tensor capital gamma open paren capital E close paren tensor capital gamma open paren capital E close paren, capital B; row 2: capital C, capital gamma open paren capital T star capital M close paren tensor capital gamma open paren capital F close paren tensor capital gamma open paren capital F close paren; arrow from row 1 column 1 to capital B, labelled f; arrow from row 1 column 1 to capital C, labelled g; arrow from capital B to row 2 column 2; arrow from capital C to row 2 column 2; end diagram
   Formula alt=mu restricted to capital A
   Formula alt=lambda superscript n minus 1 end superscript restricted to open brace a is less than z close brace
@@ -39,7 +39,7 @@ Sect
   Figure alt=Figure 9: drawing with the labels e, c, b, a, d; the lines are not told; no description by the author yet
   Caption: Figure 9: Letters at points.
 Sect
-  Figure alt=Figure 10: drawing with x axis: Sacks, names 100, 500, 1k, full; y axis: numbers 0 to 1,000; line, values 200, 600, 700, 1000 at 100, 500, 1k, full; the label approximately 500; other lines are not told; no description by the author yet
+  Figure alt=Figure 10: drawing with x axis: Sacks, names 30, 200, 1k, rest; y axis: numbers 0 to 1,200; line, values 250, 520, 810, 990 at 30, 200, 1k, rest; the label approximately 200; other lines are not told; no description by the author yet
   Caption: Figure 10: Numbers and names along one axis, and a line at a value.
 Sect
   Figure alt=Figure 11: drawing with numbers 1 to 4 from left to right; numbers 5 to 8 from left to right; other numbers; the lines are not told; no description by the author yet

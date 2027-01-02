@@ -29,7 +29,7 @@ Sect
       TH: UDS
       TH: DEP
     TR
-      TD: 157/210
+      TH: 157/210
       TD: 7/15
       TD: 21/44
       TD: 9/14
@@ -43,7 +43,7 @@ Sect
       TH: HCC
       TH: Total
     TR
-      TD: 13/24
+      TH: 13/24
       TD: 4/4
       TD: 34/72
       TD: 2/2

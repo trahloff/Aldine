@@ -902,7 +902,7 @@ function joinUnderscores(pieces) {
     }
     if (p.kind !== 'R' || !p.box || inLine.has(p)) continue;
     loose = p;
-    if (!last || (last.turned && !isQuarter(last.turned)) || !/[\p{L}\p{N}_)\]*∗./\\=&?-]$/u.test(last.text)) continue;
+    if (!last || (last.turned && !isQuarter(last.turned)) || !/[\p{L}\p{N}_()[\]{<"“:*∗./\\=&?-]$/u.test(last.text)) continue;
     const box = boxes.get(p);
     const [x0, , x1] = box;
     const em = last.size;

@@ -7,7 +7,7 @@ P: a = b c = d e = f g = h a = b c = d e = f g = h a = b c = d e = f g = h a = b
   Formula alt=a table of 3 rows; row 1: 1, 2, 3; row 2: 4, 5, 6; row 3: 7, 8, 9; end table; next, a table of 3 rows; row 1: a, b, c; row 2: d, e, f; row 3: g, h, i; end table
   Formula alt=a table of 3 rows; row 1: 1, 2, 3; row 2: 4, 5, 6; row 3: 7, 8, 9; end table; next, e equals f; g equals h, x equals 1
   Formula alt=a table of 2 rows; row 1: 1, 2; row 2: 3, 4; end table; next, a table of 2 rows; row 1: a, b; row 2: c, d; end table
-  Formula alt=open paren a table of 2 rows; row 1: 1, 2; row 2: 3, 4; end table close paren open paren a table of 2 rows; row 1: a, b; row 2: c, d; end table close paren
+  Formula alt=open paren a matrix of 2 rows; row 1: 1, 2; row 2: 3, 4; end matrix close paren open paren a matrix of 2 rows; row 1: a, b; row 2: c, d; end matrix close paren
 Table
   TR
     TD: 1

@@ -194,7 +194,7 @@ function nameAxes(own, text, isGroup, source) {
   }
   for (const [axis, ...keys] of [['x', 'xticklabels', 'symbolic x coords'], ['y', 'yticklabels', 'symbolic y coords']]) {
     const names = new Set(keys.flatMap((key) => typedValues(ofPlot, key)).flatMap(entriesOf).map((t) => lettersTyped(t, source).want).filter(Boolean));
-    // ≈ 500 is a note; of 100, 500, 1k, full the first two are names like the others, where they stand in line with them
+    // ≈ 200 is a note; of 30, 200, 1k, rest the first two are names like the others, where they stand in line with them
     const hits = free().filter((x) => x.kind !== 'sign' && names.has(lettersOnPage(x)));
     const isInLine = (a, b) => (axis === 'x' ? Math.abs(a.box[1] - b.box[1]) < 0.4 * a.size : Math.abs(a.box[2] - b.box[2]) < 0.4 * a.size);
     const more = own.filter((x) => !x.role && x.kind === 'number' && names.has(lettersOnPage(x)) && hits.some((y) => isInLine(x, y) && Math.abs(x.size - y.size) < 0.1 * x.size));
@@ -205,7 +205,7 @@ function nameAxes(own, text, isGroup, source) {
 const LEGEND = /\\addlegendentry|\\legend(?![A-Za-z])|legend entries/;
 
 /** Options of a plot that do not change what kind it is. */
-const OF_PLOT = /^(?:mark(?: options| size| repeat| phase)?|smooth|tension|domain|y domain|samples(?: y| at)?|name path(?: global)?|forget plot|error bars\/.*|restrict .*|bar (?:width|shift)|pattern(?: color)?|[xy] filter\/.*|const plot(?: mark (?:left|right|mid))?|jump mark (?:left|right|mid)|area legend|no marks|no markers|mark=none|nodes near coords.*|every .*|point meta.*|visualization depends on|shader|colormap.*|unbounded coords|id|variable|legend .*|sharp plot|stack plots|area style|[xyz] ?(?:min|max|label|tick.*)|mesh\/.*|surf\/.*|scatter\/.*|fill between\/.*|on layer|very \w+)$/;
+const OF_PLOT = /^(?:mark(?: options| size| repeat| phase)?|smooth|tension|domain|y domain|samples(?: y| at)?|name path(?: global)?|forget plot|error bars\/.*|[xyz] (?:dir|explicit|fixed)(?: relative)?|error (?:bar style|mark)|restrict .*|bar (?:width|shift)|pattern(?: color)?|[xy] filter\/.*|const plot(?: mark (?:left|right|mid))?|jump mark (?:left|right|mid)|area legend|no marks|no markers|mark=none|nodes near coords.*|every .*|point meta.*|visualization depends on|shader|colormap.*|unbounded coords|id|variable|legend .*|sharp plot|stack plots|area style|[xyz] ?(?:min|max|label|tick.*)|mesh\/.*|surf\/.*|scatter\/.*|fill between\/.*|on layer|very \w+)$/;
 
 /** What an \addplot draws, or '' for nothing one sees or that is not known; `options`: those of the axis and its own. */
 function kindOfPlot(own, ofAxis, isDeep, source) {
@@ -250,6 +250,22 @@ function pointsIn(text) {
 const MOST_POINTS = 12;
 const MOST_VALUES = 48;
 const MOST_PLOTS = 8;
+
+/** 1,...,4 and 0,5,...,20 written out. */
+function inSteps(marks) {
+  const at = marks.findIndex((m) => /^(?:\.\.\.|\\[lc]?dots)$/.test(m));
+  if (at < 1 || at !== marks.length - 2) return marks;
+  const [first, end] = [Number(marks[at - 1]), Number(marks[at + 1])];
+  const step = at > 1 ? first - Number(marks[at - 2]) : Math.sign(end - first);
+  const more = Math.round((end - first) / step);
+  return more > 0 && more < 100 ? [...marks.slice(0, at), ...Array.from({ length: more }, (_, i) => String(Number((first + (i + 1) * step).toPrecision(12))))] : marks;
+}
+const placeOf = (m) => (m.trim() && Number.isFinite(Number(m)) ? Number(m) : m.trim());
+/** The number that the name of a mark is only another way to write: $10^{3}$, 20k. NaN for other names. */
+function worthOfMark(name) {
+  const [, value, power, thousands] = /^([-+]?[\d.]*)(?:(?:\\(?:cdot|times))?10\^([-+]?\d+))?([kKM]?)$/.exec(name.replace(/[$\s{}]|\\[,;! ]|(?<=\d),(?=\d{3})/g, '').replace(/^10\^/, '110^').replace(/^110\^/, '1\\cdot10^')) || [];
+  return value ? Number(value) * (power ? 10 ** Number(power) : 1) * ({ k: 1e3, K: 1e3, M: 1e6 }[thousands] || 1) : NaN;
+}
 
 /** Whether all points of a plot lie beyond one end of an axis that is typed in numbers, where nobody sees them. */
 function isOutside(points, options) {
@@ -313,12 +329,18 @@ function plotted(text, ofGroup, own, builder) {
     const same = `${options}${rest.replace(/\\addlegendentry[\s\S]*/, '')}`.replace(/[\s;]+/g, '');
     if (seen.has(same)) continue;
     seen.add(same);
+    // the colour of a bar and, in front of it, its pattern
+    const isForgotten = /(?:^|,)\s*forget plot\s*(?:=\s*true\s*)?(?:,|$)/.test(options);
+    const data = points?.length ? JSON.stringify(points) : rest.replace(/\\addlegendentry[\s\S]*/, '').replace(/[\s;]+/g, '');
+    const under = plots.findIndex((p) => p.kind === kind && (p.isForgotten || isForgotten || (kind !== 'bars' && points?.length)) && p.data === data);
+    if (under >= 0 && plots[under].isForgotten) plots.splice(under, 1);
+    else if (under >= 0 && isForgotten) continue;
     const look = options.replace(/(?:^|,)\s*(?:domain|samples|forget plot)\b(?:\s*=[^,]*)?/g, '').replace(/\s/g, '');
     const isPiece = !points && plots.some((p) => !p.points && p.look === look && p.isPart && options !== p.options);
     // what is not known is seen all the same
     if (!kind && !/draw\s*=\s*none|draw opacity\s*=\s*0(?![.\d])/.test(options)) isAll = areAllBars = false;
     if (isOther && /graphics/.test(rest.slice(0, 40))) isAll = areAllBars = false;
-    if (kind && !isOther && !isOutside(points, ofAxis)) plots.push(Object.assign(plot, { look, options, count: points?.length || lines, isPiece, isPart: /(?:^|,)\s*domain\s*=/.test(options), kind, points }));
+    if (kind && !isOther && !isOutside(points, ofAxis)) plots.push(Object.assign(plot, { look, data, options, isForgotten, count: points?.length || lines, isPiece, isPart: /(?:^|,)\s*domain\s*=/.test(options), kind, points }));
   }
   if (!plots.length) return '';
   const within = (m) => text.slice(m.index + m[0].length + 1, endOf(text, m.index + m[0].length));
@@ -326,7 +348,6 @@ function plotted(text, ofGroup, own, builder) {
   const typed = /\\legend\s*(?=\{)/.exec(text);
   if (!entries.length) entries.push(...entriesOf(typed ? within(typed) : typedValues(ofAxis, 'legend entries')[0] || '', true));
   items.sort((a, b) => a.index - b.index).forEach((p, i) => { p.name = entries[i] || ''; });
-  const isAcross = /(?:^|,)\s*xbar/.test(ofAxis);
   // null for a name that is typed in a way that is not known
   const number = (s) => {
     const [, sign, value, power] = /^([-+]?)([\d.]+)(?:[eE]([-+]?\d+))?$/.exec(s) || [];
@@ -337,9 +358,24 @@ function plotted(text, ofGroup, own, builder) {
     return `${sign === '-' ? 'minus ' : ''}${!times ? said : Number(value) === 1 ? times : `${said} times ${times}`}`;
   };
   // the marks of an axis may have names: xtick={1,2}, xticklabels={Jan,Feb}
-  const along = isAcross ? 'y' : 'x';
-  const [marks, names] = [`${along}tick`, `${along}ticklabels`].map((key) => entriesOf(typedValues(ofAxis, key)[0] || ''));
-  const named = new Map(marks.length === names.length ? marks.map((m, i) => [m, names[i]]) : []);
+  // and where a point stands at none of them, or nobody knows at which, its number is not what one reads there
+  const named = ['x', 'y'].map((axis, n) => {
+    const names = entriesOf(typedValues(ofAxis, `${axis}ticklabels`)[0] || '').map((name) => name.trim());
+    if (!names.some(Boolean)) return null;
+    const marks = typedValues(ofAxis, `${axis}tick`)[0]?.trim() || '';
+    const at = marks === 'data' ? (plots[0].points || []).map((q) => q[n]) : inSteps(entriesOf(marks).map((m) => m.trim()));
+    if (at.length !== names.length) return new Map();
+    const isNumber = names.map((name, i) => { const worth = worthOfMark(name); return Math.abs(worth - Number(at[i])) <= 1e-9 * Math.abs(worth); });
+    // 30, 200, 1k and "rest" along one scale: what stands between them is read by the numbers
+    return Object.assign(new Map(at.map((m, i) => [placeOf(m), names[i]])), { areNumbers: isNumber.every(Boolean), hasScale: isNumber.filter(Boolean).length > 1 && names.every((name, i) => isNumber[i] || Number.isNaN(worthOfMark(name))) });
+  });
+  // 5000 between 1k and 10k: none of them by its name then
+  const told = (p, q, n) => (!named[n] || (named[n].areNumbers && !p.points.every((o) => named[n].has(placeOf(o[n])))) ? number(q[n]) : named[n].has(placeOf(q[n])) ? number(named[n].get(placeOf(q[n]))) : named[n].hasScale ? number(q[n]) : null);
+  const hasNames = (n) => !!named[n] && !named[n].areNumbers;
+  const isAcross = /(?:^|,)\s*xbar/.test(ofAxis) || (hasNames(1) && !hasNames(0) && plots.every((p) => p.kind === 'points'));
+  // what is added to the one below it, or changed on its way to the page, stands at another number than the typed one
+  const isStacked = /(?:^|,)\s*(?:stack plots\s*=\s*[+-]?[xy]|[xy]bar stacked)/.test(ofAxis);
+  const isMoved = (p) => /(?<![A-Za-z])filter\s*[/=]/.test(`${ofAxis},${p.options}`) || optionsIn(p.options).some((o) => /^(?:[xy]?shift|[xy]scale)\s*=/.test(o)) || (isStacked && p.kind !== 'bars');
   const isFew = plots.reduce((n, p) => n + (p.points && p.points.length <= MOST_POINTS ? p.points.length : 0), 0) <= MOST_VALUES;
   const said = plots.map((p) => {
     const name = p.name ? wordsOn(legend, p.name) : null;
@@ -347,15 +383,14 @@ function plotted(text, ofGroup, own, builder) {
     if (!p.points?.length) return { kind: p.kind, isPiece: p.isPiece };
     const { kind } = p;
     const count = { kind, text: /s$/.test(kind) ? `${p.points.length} ${what}` : `${what} through ${p.points.length} points` };
-    if (p.points.length > MOST_POINTS || !isFew) return count;
-    const [places, values] = isAcross ? [p.points.map((q) => q[1]), p.points.map((q) => q[0])] : [p.points.map((q) => q[0]), p.points.map((q) => q[1])];
-    if (/arrow$/.test(kind) && values.length === 2) return { kind, text: `${what} from ${[0, 1].map((i) => `x ${number(p.points[i][0])}, y ${number(p.points[i][1])}`).join(' to ')}` };
+    if (p.points.length > MOST_POINTS || !isFew || isMoved(p)) return count;
+    const [places, values] = [0, 1].map((n) => p.points.map((q) => told(p, q, isAcross ? 1 - n : n)));
+    if (/arrow$/.test(kind) && values.length === 2 && ![...places, ...values].includes(null)) return { kind, text: `${what} from ${p.points.map((q) => `x ${told(p, q, 0)}, y ${told(p, q, 1)}`).join(' to ')}` };
     // a line straight up or across, as one at a limit
     const level = kind === 'line' && values.length > 1 && [0, 1].find((n) => p.points.every((q) => Number(q[n]) === Number(p.points[0][n])));
-    if (level === 0 || level === 1) { const at = number(p.points[0][level]); return at === null ? count : { kind, text: `${level ? 'horizontal' : 'vertical'} ${what} at ${at}` }; }
-    const told = [values.map(number), places.map((p) => number(named.get(p) || p))];
-    if (told.flat().includes(null)) return count;
-    return { kind, text: `${what}, value${values.length > 1 ? 's' : ''} ${told.map((list) => list.join(', ')).join(' at ')}` };
+    if (level === 0 || level === 1) { const at = told(p, p.points[0], level); return at === null ? count : { kind, text: `${level ? 'horizontal' : 'vertical'} ${what} at ${at}` }; }
+    if ([...places, ...values].includes(null)) return count;
+    return { kind, text: `${what}, value${values.length > 1 ? 's' : ''} ${values.join(', ')} at ${places.join(', ')}` };
   });
   // many of one kind, as the arrows of a field, only by their number
   if (said.filter((x) => x.text).length > MOST_PLOTS) for (const x of said) delete x.text;
@@ -366,9 +401,34 @@ function plotted(text, ofGroup, own, builder) {
   const areOthers = said.some(hasValues);
   const missing = said.every(hasValues) ? (hasErrors ? 'error bars are not told' : '') : hasErrors ? (areOthers ? 'other values and error bars are not told' : 'the values and error bars are not told') : areOthers ? 'other values are not told' : 'the values are not told';
   // a bar with a colour of its own is a plot of its own
-  const areSeries = plots.every((p) => p.kind !== 'bars' || p.count > 1);
+  const areStacked = isStacked && said.filter((x) => x.kind === 'bars').length > 1;
+  // nor are two of one colour two series to whoever looks at them
+  const coloursOf = (p) => optionsIn(p.options).filter((o) => /^(?:fill|color|pattern(?: color)?)\s*=/.test(o) || COLOUR.test(o)).join();
+  const bars = plots.filter((p) => p.kind === 'bars').map(coloursOf).filter(Boolean);
+  const areSeries = plots.every((p) => p.kind !== 'bars' || p.count > 1) && new Set(bars).size === bars.length;
   const many = (kind, n, isSure) => (kind === 'bars' && areAllBars && n > 1 && areSeries ? `bars in ${n} series` : /s$|area$|mesh$/.test(kind) ? kind : !isSure ? `${said.some((x) => x.text?.startsWith(kind)) ? 'other ' : ''}${kind}s` : `${n} ${said.some((x) => x.text?.startsWith(kind)) ? 'other ' : ''}${kind}${n > 1 ? 's' : ''}`);
-  return [...said.filter((x) => x.text).map((x) => x.text), [...others].map(([kind, l]) => many(kind, l.length, isAll && !l.some((x) => x.isPiece))).join(' and '), missing].filter(Boolean).join('; ');
+  // a plot of no known kind beside others is none that one could count, nor are they all
+  const hasMore = others.size > 1 && others.delete('plot');
+  const isSure = isAll && !hasMore;
+  // "points and 4 lines": 4 lines and points are heard as 4 of both
+  const list = [...others].map(([kind, l]) => many(kind, l.length, isSure && !l.some((x) => x.isPiece))).sort((a, b) => /^\d/.test(a) - /^\d/.test(b));
+  const texts = new Map();
+  for (const { text } of said) if (text) texts.set(text, (texts.get(text) || 0) + 1);
+  return [...[...texts].map(([text, n]) => (n > 1 ? `${text} (${n} times)` : text)), list.join(' and '), areStacked ? 'the bars stand one on another' : '', missing, hasMore ? 'other parts are not told' : ''].filter(Boolean).join('; ');
+}
+
+/** What is drawn into a plot with no \addplot and is no line, as whole sentences. */
+function byHand(drawn) {
+  const found = new Set();
+  for (const [own, name] of drawn.matchAll(/\\(draw|path|fill|filldraw|shade|shadedraw)(?![A-Za-z])[^;]*;/g)) {
+    const isSolid = !/^(?:draw|path)$/.test(name) || /(?<![A-Za-z])fill(?!\s*=\s*none)/.test(own);
+    const width = Number(/line width\s*=\s*([\d.]+)\s*(?:pt|$|[,\]])/.exec(own)?.[1] || 0);
+    if (/(?<![A-Za-z])circle(?![A-Za-z])/.test(own)) found.add(isSolid ? 'marked points are not told' : 'other parts are not told');
+    else if (isSolid) found.add('coloured areas are not told');
+    // a line as thick as that is a bar
+    else if (width > 5) found.add('other parts are not told');
+  }
+  return [...found];
 }
 
 /** The numbers of the axes of a plot whose cells hold numbers too: the row below all of them, and the column at its left. The others get `isValue`. */
@@ -510,7 +570,8 @@ function axesIn(labels, scales, builder) {
       const what = bodies.length === groups.length ? plotted(bodies[n], optionsAtBegin(ofGroup), own, builder) : '';
       const drawn = bodies.length === groups.length ? bodies[n] : text;
       // a line at a value, typed by itself
-      const left = !/\\(?:draw|path)(?![A-Za-z])/.test(drawn) || !what ? '' : /->|<-|arrow|latex|stealth/i.test(drawn) ? 'other lines and arrows are not told' : 'other lines are not told';
+      const lines = !/\\(?:draw|path)(?![A-Za-z])/.test(drawn) || !what ? '' : /->|<-|arrow|latex|stealth/i.test(drawn) ? 'other lines and arrows are not told' : 'other lines are not told';
+      const left = [lines, ...(what ? byHand(drawn) : [])].filter(Boolean).join('; ');
       if (line || what) { panels.push([line, what, left].filter(Boolean).join('; ')); at.push(n); }
       if (!what) isUntold = true;
     });
@@ -568,6 +629,9 @@ function plotsIn(labels, way) {
 /** The words for the power of ten at a mark, "10 to the 2" as those beside it. */
 const powerOf = (words) => words.replace(/^10 squared$/, '10 to the 2').replace(/^10 cubed$/, '10 to the 3');
 
+/** Of two numbers that nearly touch and are one label, 0.2 0.5, the outer one. */
+const endOfScale = (x, i) => { const words = x.words(); return /^-?[\d.]+(?: -?[\d.]+)+$/.test(words) ? words.split(' ').at(i) : words; };
+
 /** Adds to the `names` of a plot's axes from which number to which each goes, where it has one scale across and one upwards. */
 function giveScales(plot, scales, names, text) {
   const factors = plot.filter((x) => /^[·×⋅]10/.test(x.text));
@@ -593,7 +657,7 @@ function giveScales(plot, scales, names, text) {
     const own = factors.filter((x) => !x.role && (x.box[1] > maxOf(scale.map((y) => y.box[1]))) !== scale.isAcross);
     if (own.length > 1) return;
     const by = own.map((x) => `, times ${x.words().replace(/^(dot|times) /, '')}`).join('');
-    names[name] = [names[name], `numbers ${powerOf(scale[0].words())} to ${powerOf(scale.at(-1).words())}${by}`].filter(Boolean).join(', ');
+    names[name] = [names[name], `numbers ${powerOf(endOfScale(scale[0], 0))} to ${powerOf(endOfScale(scale.at(-1), -1))}${by}`].filter(Boolean).join(', ');
     for (const x of [...scale, ...own]) x.role = 'scale';
   };
   // of plots told by their places only one has the bar

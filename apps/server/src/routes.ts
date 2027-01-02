@@ -49,7 +49,7 @@ import { unzip, zipEntryCount, ZipError } from './unzip.js';
 import { IMPORT_LIMIT } from './importlimit.js';
 import { archiveFolderName, branchArchive } from './archive.js';
 import { currentSubmission, jobView as submissionView, startSubmission, submissionJob, SUBMISSION_FILE_RE } from './submission.js';
-import { ACCESSIBLE_FILE_RE, accessibleJob, accessibleView, currentAccessible, joinAccessible, latestAccessible, leaveAccessible, olderThanSource, startAccessible } from './accessible.js';
+import { ACCESSIBLE_FILE_RE, ACCESSIBLE_OFF, accessibleJob, accessibleOff, accessibleOffer, accessibleView, currentAccessible, joinAccessible, latestAccessible, leaveAccessible, olderThanSource, startAccessible } from './accessible.js';
 import { ADDED_STYLES, CHANGES_FILE_RE, changesJob, changesView, currentChanges, DELETED_STYLES, startChanges, type AddedStyle, type DeletedStyle } from './changes.js';
 import { guessRoot, detectRoot, adoptRootIfUnset, detectBranchEngine } from './root.js';
 import { config } from './config.js';
@@ -445,6 +445,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       outside: !outsideOff(),
       // ALDINE_TOUR=0: no onboarding tour, no offer and no way to start it
       tour: process.env.ALDINE_TOUR !== '0',
+      accessible: accessibleOffer(),
     };
   });
 
@@ -3354,6 +3355,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // GET /:job follows it, POST /:job/leave gives up a place in line. GET without a job is the PDF made last on the branch and its web page, for
   // whoever may read the project's PDF, guests among them.
   app.post<{ Params: { id: string }; Body: { branch?: string } }>('/api/projects/:id/accessible', async (req, reply) => {
+    if (accessibleOff()) return reply.code(409).send({ error: ACCESSIBLE_OFF });
     const branch = req.body?.branch || 'main';
     if (!BRANCH_RE.test(branch)) return reply.code(400).send({ error: 'invalid branch name' });
     const user = reqUser(req);
@@ -3420,7 +3422,10 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const of = [req.params.id, req.query.branch || 'main', typeof req.query.rootFile === 'string' ? req.query.rootFile : undefined] as const;
     const status = compileStatus(...of);
     const lastPdf = status.result ? null : await lastPdfOnDisk(...of);
-    return lastPdf ? { ...status, lastPdf } : status;
+    // Who may not have an accessible PDF made is shown the way to one only where there is one (GET /accessible).
+    const onlyFetches = (reqUser(req) as { guest?: boolean } | null)?.guest || protectedProjects.has(req.params.id);
+    const accessibleMade = onlyFetches && !accessibleOff() && !!(await latestAccessible(of[0], of[1]).catch(() => null));
+    return { ...status, ...(lastPdf ? { lastPdf } : {}), ...(accessibleMade ? { accessibleMade } : {}) };
   });
 
   // per-user plan usage (compile-minutes this month) — for a billing/plan UI

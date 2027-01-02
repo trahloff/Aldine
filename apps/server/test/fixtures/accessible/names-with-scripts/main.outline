@@ -1,9 +1,9 @@
 H1: 1 Names with something above
-P: The knots 31 and 3m 1, together 31/3m 1, are as many as mn 31/3m 1 of 2 43/n with n = 223 and C3/C4. The direc
+P: The knots 31 and 3m 1, together 31/3m 1, are as many as mk 31/3m 1 of 2 43/n with n = 223 and C3/C4. The direc
   Formula alt=3 sub 1
   Formula alt=3 sub 1 superscript m
   Formula alt=3 sub 1 end sub slash 3 sub 1 superscript m
-  Formula alt=m sub quantity 3 sub 1 end sub slash 3 sub 1 superscript m end quantity superscript n
+  Formula alt=m sub quantity 3 sub 1 end sub slash 3 sub 1 superscript m end quantity superscript k
   Formula alt=2 to the power 43 end power over n
   Formula alt=n equals 2 to the 23
   Formula alt=capital C sub 3 slash capital C sub 4
@@ -28,15 +28,15 @@ Sect
       TH: Direction
       TH: Coefficient
     TR
-      TD: (1, 1)
+      TH: (1, 1)
         Formula alt=open paren 1 comma 1 close paren
       TD: five of the mills
     TR
-      TD: (−1, 1)
+      TH: (−1, 1)
         Formula alt=open paren minus 1 comma 1 close paren
       TD: four of the mills
     TR
-      TD: (1, −1)
+      TH: (1, −1)
         Formula alt=open paren 1 comma minus 1 close paren
       TD: none
 H1: References

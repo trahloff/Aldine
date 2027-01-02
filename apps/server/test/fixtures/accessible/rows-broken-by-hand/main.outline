@@ -40,24 +40,24 @@ Sect
       TH: Sacks
     TR
       TH [1x2]: Upper
-      TD: Rye (dark)
+      TH: Rye (dark)
       TD: 12
     TR
       TD: 
       TD: 14
     TR
       TH [1x2]: Lower
-      TD: Oats
+      TH: Oats
       TD: 13
     TR
-      TD: Bran
+      TH: Bran
       TD: 15
     TR
       TH [1x2]: Third (new)
-      TD: [0, 1)
+      TH: [0, 1)
       TD: –
     TR
-      TD: (2, 3]
+      TH: (2, 3]
       TD: 16
 Sect
   Caption: TABLE III. Loads of two ways, each way in a row of its own.

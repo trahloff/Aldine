@@ -15,7 +15,7 @@ P: A sebe cresce junto ao muro, e a sua altura é x2 + y3 = zn com um número ai
 H2: 2 O poço
 P: A água do poço não sobe acima da borda, porque temos limn→∞ xn = max x∈Rn log∥x∥ − 1,5, e o poço está no muro 
   Formula alt=o limite quando n tende a infinito de x subscrito n igual a max sobre x em R maiúsculo vazado elevado a n de log barra vertical dupla x barra vertical dupla menos 1 vírgula 5,
-  Formula alt=M maiúsculo igual a abre parêntese tabela de 2 linhas; linha 1: a, b; linha 2: c, d; fim tabela fecha parêntese
+  Formula alt=M maiúsculo igual a abre parêntese matriz de 2 linhas; linha 1: a, b; linha 2: c, d; fim matriz fecha parêntese
   Formula alt=X maiúsculo distribuído como N maiúsculo caligráfico abre parêntese mi vírgula sigma ao quadrado fecha parêntese
 H2: 3 O caminho
 P: O caminho vai da sebe ao poço. O diagrama mostra o caminho com os lugares das árvores: A B C D f Temos ∀ε > 0 

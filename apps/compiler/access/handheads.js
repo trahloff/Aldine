@@ -147,4 +147,39 @@ function nameHandmade(doc, { inContents, fonts, at, isBoldPiece, source, level }
   }
 }
 
-module.exports = { nameHandmade };
+/**
+ * "3.1. Cats and dogs." in bold before the words of its paragraph, in a section
+ * with a number and with 3.2 behind it: sections the author counts by hand. One alone may be
+ * anything, and so may a number that goes on with no other.
+ */
+function nameCounted(doc, { fonts, isBoldPiece }) {
+  let section = null;
+  const runs = [];
+  doc.forEach((x) => {
+    if (x.role === 'H' && !x.isTitle && x.heading) { const n = /^\s*(\d{1,2})[.\s]/.exec(textOf(x)); section = n ? { number: n[1], level: x.heading.level } : x.heading.level > (section?.level ?? 99) ? section : null; if (section && n) runs.push([]); return; }
+    if (x.role !== 'P' || !section || !x.kids[0]?.pieces) return;
+    const own = x.kids[0].pieces.filter((p) => isText(p) && p.text.trim());
+    if (!/^\d/.test(own[0]?.text || '') || !isBoldPiece(own[0], fonts)) return;
+    const end = own.findIndex((p) => !isBoldPiece(p, fonts) && /[\p{L}\p{N}]/u.test(p.text));
+    if (end < 0) return;
+    const m = /^(\d{1,2})\.(\d{1,2})\.?\s+(?!(?:theorem|lemma|proof|proposition|corollary|definition|remark|example|claim|assumption|conjecture|notation|problem|exercise|question|satz|bemerkung|beispiel|théorème|lemme|corollaire|définition|remarque|exemple|teorema|lema|corolario|definición)s?\b)(?=[\p{Lu}(])(?:[^()]|\([^()]*\)){3,90}[.:?!]$/iu.exec(wordsOf(own.slice(0, end)).trim());
+    // some count on from a section that has another number by now
+    const run = runs.at(-1);
+    if (m && m[1] === (run[0]?.number ?? m[1]) && +m[2] === run.length + 1) run.push({ x, next: own[end], level: section.level + 1, number: m[1] });
+  });
+  for (const run of runs) if (run.length > 1) for (const { x, next, level } of run) {
+    const { pieces } = x.kids[0];
+    const k = pieces.indexOf(next);
+    doc.splice(doc.indexOf(x), 0, block('H', [leaf(pieces.slice(0, k))], { heading: { level, isHandmade: true } }));
+    x.kids[0] = leaf(pieces.slice(k));
+  }
+}
+
+/** Appendix A, B and C set by hand in letters of two sizes: the same series has the same level. */
+function levelAppendices(doc) {
+  const own = doc.filter((x) => x.role === 'H' && x.heading && !x.heading.args && !x.isTitle && /^\s*(?:appendix|anhang|annexe|apéndice|apêndice|appendice)\s+[A-Z\d]\b(?!\.\d)/i.test(textOf(x)));
+  const level = Math.min(...own.map((x) => x.heading.level));
+  for (const x of own) x.heading.level = level;
+}
+
+module.exports = { nameHandmade, nameCounted, levelAppendices };

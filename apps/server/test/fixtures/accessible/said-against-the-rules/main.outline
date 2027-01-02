@@ -1,0 +1,386 @@
+P: Sheds.
+Sect
+  Caption: Table 1: Loads of a year
+  Table
+    TR
+      TD: Shed
+      TD: Straw
+      TD: Clay
+      TD: Lime
+    TR
+      TD: Shed 1
+      TD: 42.1
+      TD: 24.8
+      TD: 24.4
+    TR
+      TD: Shed 2
+      TD: 80.0
+      TD: 21.1
+      TD: 33.8
+    TR
+      TD: Shed 3
+      TD: 28.4
+      TD: 4.0
+      TD: 7.8
+    TR
+      TD: Shed 4
+      TD: 30.6
+      TD: 31.3
+      TD: 73.9
+    TR
+      TD: Shed 5
+      TD: 14.4
+      TD: 11.8
+      TD: 87.3
+    TR
+      TD: Shed 6
+      TD: 91.7
+      TD: 37.5
+      TD: 74.2
+    TR
+      TD: Shed 7
+      TD: 64.0
+      TD: 63.6
+      TD: 11.8
+    TR
+      TD: Shed 8
+      TD: 13.7
+      TD: 69.2
+      TD: 94.9
+    TR
+      TD: Shed 9
+      TD: 49.6
+      TD: 6.2
+      TD: 58.7
+    TR
+      TD: Shed 10
+      TD: 76.8
+      TD: 44.6
+      TD: 37.6
+    TR
+      TD: Shed 11
+      TD: 55.4
+      TD: 76.8
+      TD: 81.7
+    TR
+      TD: Shed 12
+      TD: 53.1
+      TD: 75.5
+      TD: 69.8
+    TR
+      TD: Shed 13
+      TD: 43.4
+      TD: 24.3
+      TD: 21.6
+    TR
+      TD: Shed 14
+      TD: 89.0
+      TD: 45.5
+      TD: 27.2
+    TR
+      TD: Shed 15
+      TD: 16.4
+      TD: 41.6
+      TD: 73.6
+    TR
+      TD: Shed 16
+      TD: 10.3
+      TD: 11.5
+      TD: 25.3
+    TR
+      TD: Shed 17
+      TD: 93.4
+      TD: 6.2
+      TD: 47.8
+    TR
+      TD: Shed 18
+      TD: 30.7
+      TD: 39.6
+      TD: 39.8
+    TR
+      TD: Shed 19
+      TD: 5.6
+      TD: 24.9
+      TD: 21.9
+    TR
+      TD: Shed 20
+      TD: 55.1
+      TD: 49.8
+      TD: 58.3
+    TR
+      TD: Shed 21
+      TD: 23.1
+      TD: 12.6
+      TD: 43.1
+    TR
+      TD: Shed 22
+      TD: 88.4
+      TD: 41.1
+      TD: 58.2
+    TR
+      TD: Shed 23
+      TD: 51.8
+      TD: 57.8
+      TD: 40.5
+    TR
+      TD: Shed 24
+      TD: 92.2
+      TD: 45.1
+      TD: 9.9
+    TR
+      TD: Shed 25
+      TD: 50.7
+      TD: 95.4
+      TD: 81.3
+    TR
+      TD: Shed 26
+      TD: 63.2
+      TD: 9.2
+      TD: 22.1
+    TR
+      TD: Shed 27
+      TD: 93.1
+      TD: 45.9
+      TD: 6.7
+    TR
+      TD: Shed 28
+      TD: 94.8
+      TD: 17.6
+      TD: 89.4
+    TR
+      TD: Shed 29
+      TD: 37.7
+      TD: 51.0
+      TD: 18.5
+    TR
+      TD: Shed 30
+      TD: 45.2
+      TD: 56.1
+      TD: 18.4
+    TR
+      TD: Shed 31
+      TD: 31.9
+      TD: 25.8
+      TD: 50.3
+    TR
+      TD: Shed 32
+      TD: 57.2
+      TD: 13.6
+      TD: 28.7
+    TR
+      TD: Shed 33
+      TD: 5.2
+      TD: 67.3
+      TD: 92.7
+    TR
+      TD: Shed 34
+      TD: 32.3
+      TD: 56.2
+      TD: 45.5
+    TR
+      TD: Shed 35
+      TD: 88.7
+      TD: 10.0
+      TD: 60.7
+    TR
+      TD: Shed 36
+      TD: 8.4
+      TD: 67.5
+      TD: 56.4
+    TR
+      TD: Shed 37
+      TD: 7.2
+      TD: 57.2
+      TD: 78.7
+    TR
+      TD: Shed 38
+      TD: 43.9
+      TD: 46.2
+      TD: 37.5
+    TR
+      TD: Shed 39
+      TD: 12.8
+      TD: 75.4
+      TD: 80.4
+    TR
+      TD: Shed 40
+      TD: 11.1
+      TD: 92.9
+      TD: 95.2
+    TR
+      TD: Shed 41
+      TD: 88.4
+      TD: 91.2
+      TD: 52.4
+    TR
+      TD: Shed 42
+      TD: 94.3
+      TD: 48.1
+      TD: 24.0
+    TR
+      TD: Shed 43
+      TD: 60.9
+      TD: 22.5
+      TD: 26.3
+    TR
+      TD: Shed 44
+      TD: 57.5
+      TD: 95.2
+      TD: 51.0
+    TR
+      TD: Shed 45
+      TD: 86.8
+      TD: 79.2
+      TD: 55.6
+    TR
+      TD: Shed 46
+      TD: 8.8
+      TD: 73.7
+      TD: 41.2
+    TR
+      TD: Shed 47
+      TD: 36.3
+      TD: 49.0
+      TD: 61.6
+    TR
+      TD: Shed 48
+      TD: 86.7
+      TD: 40.3
+      TD: 95.2
+    TR
+      TD: Shed 49
+      TD: 7.4
+      TD: 45.5
+      TD: 55.3
+    TR
+      TD: Shed 50
+      TD: 5.5
+      TD: 28.4
+      TD: 53.9
+    TR
+      TD: Shed 51
+      TD: 94.3
+      TD: 80.8
+      TD: 77.5
+    TR
+      TD: Shed 52
+      TD: 11.5
+      TD: 42.1
+      TD: 74.6
+    TR
+      TD: Shed 53
+      TD: 76.0
+      TD: 42.8
+      TD: 86.5
+    TR
+      TD: Shed 54
+      TD: 18.3
+      TD: 59.3
+      TD: 92.5
+    TR
+      TD: Shed 55
+      TD: 20.5
+      TD: 87.4
+      TD: 43.4
+    TR
+      TD: Shed 56
+      TD: 5.5
+      TD: 84.0
+      TD: 91.9
+    TR
+      TD: Shed 57
+      TD: 60.6
+      TD: 79.0
+      TD: 92.4
+    TR
+      TD: Shed 58
+      TD: 84.1
+      TD: 80.2
+      TD: 50.1
+    TR
+      TD: Shed 59
+      TD: 73.0
+      TD: 32.8
+      TD: 89.1
+    TR
+      TD: Shed 60
+      TD: 6.3
+      TD: 6.1
+      TD: 51.3
+    TR
+      TD: Shed 61
+      TD: 96.1
+      TD: 36.8
+      TD: 19.1
+    TR
+      TD: Shed 62
+      TD: 32.5
+      TD: 84.0
+      TD: 52.2
+    TR
+      TD: Shed 63
+      TD: 11.2
+      TD: 17.9
+      TD: 19.9
+    TR
+      TD: Shed 64
+      TD: 33.6
+      TD: 90.0
+      TD: 48.8
+    TR
+      TD: Shed 65
+      TD: 89.7
+      TD: 32.5
+      TD: 44.8
+    TR
+      TD: Shed 66
+      TD: 25.7
+      TD: 37.4
+      TD: 59.8
+    TR
+      TD: Shed 67
+      TD: 71.3
+      TD: 18.3
+      TD: 46.6
+    TR
+      TD: Shed 68
+      TD: 82.3
+      TD: 61.4
+      TD: 25.2
+    TR
+      TD: Shed 69
+      TD: 29.5
+      TD: 14.5
+      TD: 27.7
+    TR
+      TD: Shed 70
+      TD: 49.2
+      TD: 74.6
+      TD: 91.1
+P: Carts.
+Sect
+  Caption: Table 2: Two carts for each road
+  Table
+    TR
+      TD: Road
+      TD: Cart
+      TD: Out
+      TD: Back
+    TR
+      TD [1x2]: North
+      TD: Red
+      TD: 34.7
+      TD: 58.3
+    TR
+      TD: Blue
+      TD: 71.9
+      TD: 26.5
+    TR
+      TD [1x2]: South
+      TD: Red
+      TD: 45.2
+      TD: 83.6
+    TR
+      TD: Blue
+      TD: 19.8
+      TD: 67.1

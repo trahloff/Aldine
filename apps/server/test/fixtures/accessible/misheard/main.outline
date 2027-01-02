@@ -30,7 +30,7 @@ P: The metric is g = 1 Σ∆ + 1 3m2, the radius Γ 100 2 , the constant √ π/
   Formula alt=the square root of 2 end root h sub 0 the square root of min open paren a comma b close paren end root
   Formula alt=capital E sub c superscript obs
   Formula alt=capital E sub iso
-  Formula alt=capital A equals open paren a table of 3 rows; row 1: 1, a, b; row 2: blank, c, d; row 3: blank, blank, e; end table close paren comma, capital C equals open bracket a table of 2 rows; row 1: 0, bold 1 transpose; row 2: minus bold 1, capital S; end table close bracket, equation (1)
+  Formula alt=capital A equals open paren a matrix of 3 rows; row 1: 1, a, b; row 2: blank, c, d; row 3: blank, blank, e; end matrix close paren comma, capital C equals open bracket a matrix of 2 rows; row 1: 0, bold 1 transpose; row 2: minus bold 1, capital S; end matrix close bracket, equation (1)
   Formula alt=drawing without a description psi bar open paren x close paren psi open paren y close paren equals capital S open paren x minus y close paren, equation (2); equals integral k. equation (3)
 H2: 4 Two formulas, two names
 P: µµ, SS, ȧb, a · b, z∗w, f ∗ g, K−2, K−2, |α−⟩, |α⟩−, |a, b⟩, M∗ B, MB∗, a bc, a bc, a/bc and E = mc2.
@@ -58,7 +58,7 @@ P: 1 µ + σ2, √ 2 + 1, n 2 × n, N/2 + 1, log ρ M, Exc cos(α), σ = 0.71+0.
   Formula alt=the fraction n over 2 end fraction times n
   Formula alt=capital N slash 2 plus 1
   Formula alt=log the fraction rho over capital M end fraction
-  Formula alt=capital E sub x end sub c cos open paren alpha close paren
+  Formula alt=capital E sub x end sub c cosine open paren alpha close paren
   Formula alt=sigma equals 0.71 with plus 0.20 above and minus 0.28 below
   Formula alt=q tilde left sub 2 capital F sub 1 open paren a close paren
   Formula alt=10 kpc to 10 Mpc

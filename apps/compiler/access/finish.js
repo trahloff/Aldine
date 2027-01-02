@@ -4,9 +4,10 @@ const { inOutput, placeOf, unescape, utf8 } = require('./record.js');
 const { serialise, Str, textOfString } = require('./pdf.js');
 const { BROKEN, MONOSPACED, option, argumentsInText } = require('./build.js');
 const { isBoldPiece, joinPages } = require('./tables.js');
-const { applySaid, questionAgain, questionOf } = require('./sure.js');
+const { applySaid, buildOf, questionAgain, questionOf } = require('./sure.js');
+const { settleNames } = require('./score.js');
 const { goesOn, NO_LETTER } = require('./place.js');
-const { nameHandmade } = require('./handheads.js');
+const { nameHandmade, nameCounted, levelAppendices } = require('./handheads.js');
 const { findTypedLists } = require('./typedlists.js');
 const { tellAuthorMarks, tellSignsOfNotes } = require('./authormarks.js');
 const { findTypedNotes } = require('./tablenotes.js');
@@ -777,13 +778,15 @@ function linkCells(doc, labels, isCalledAgain) {
     const leafs = inCell ? x.kids.filter((k) => k.pieces) : [];
     const last = leafs.at(-1);
     if (!last || x.kids.at(-1) !== last) return;
-    const text = leafs.flatMap((k) => k.pieces.filter(isText)).filter((p) => p.text.trim());
+    const shown = (k) => piecesOf(k).filter((p) => isText(p) && p.text.trim());
+    const text = x.kids.flatMap(shown);
+    const least = text.length - shown(last).length;
     let n = text.length;
     const word = () => text.slice(0, n).findLast((p) => p.size > 1.15 * text.at(-1).size);
-    while (n > 1 && word() && text[n - 1].size < 0.85 * word().size && text[n - 1].y > word().y + 0.15 * word().size) n--;
+    while (n > Math.max(1, least) && word() && text[n - 1].size < 0.85 * word().size && text[n - 1].y > word().y + 0.15 * word().size) n--;
     const marks = text.slice(n);
     const note = noteFor(marks.map((p) => p.text).join(''));
-    if (!marks.length || !n || !note || !isCalled(marks.map((p) => p.text).join(''), text[n - 1].text.at(-1)) || !marks.every((p) => last.pieces.includes(p))) return;
+    if (!marks.length || !n || !note || !isCalled(marks.map((p) => p.text).join(''), (n === least && word() && !/\d/.test(marks[0].text) ? word() : text[n - 1]).text.at(-1)) || !marks.every((p) => last.pieces.includes(p))) return;
     const from = last.pieces.indexOf(marks[0]);
     const before = last.pieces.slice(0, from);
     x.kids.splice(-1, 1, ...(before.length ? [leaf(before)] : []), element('Reference', [leaf(last.pieces.slice(from))], { note }));
@@ -1300,6 +1303,30 @@ const withoutNotes = (x) => (x.pieces ? x : { ...x, kids: x.kids.filter((k) => k
 const textWithoutNotes = (x) => textOf(withoutNotes(x));
 
 const sizeAt = (p) => p?.size || 0;
+/**
+ * Lines each put in the middle by \\centerline make no paragraphs for TeX: title,
+ * name and places would be read in one breath. They are parted in the head of a
+ * paper where the author leaves an empty line or room between two.
+ */
+function partCentred(doc, source) {
+  for (let i = 0; i < doc.length && !(doc[i].role === 'H' && i > 1); i++) {
+    const x = doc[i];
+    if (x.role !== 'P' || x.pieces) continue;
+    const text = textPieces(x);
+    const next = text.find((p, n) => {
+      const last = text[n - 1];
+      if (!n || last.file !== p.file || !(p.line > last.line)) return false;
+      const typed = typedFrom(last, p, source);
+      return /\\centerline(?![A-Za-z])/.test(typed) && APART.test(typed) && !/,$/.test(last.text);
+    });
+    if (text[0]?.file !== undefined && /\\centerline(?![A-Za-z])/.test(source.lines(text[0].file)[text[0].line] || '')) x.isCentred = true;
+    if (!next) continue;
+    const [head, rest] = cutKids(x.kids, next);
+    if (!head.length || !rest.length) continue;
+    doc.splice(i, 1, { ...x, kids: head }, { ...x, kids: rest });
+  }
+}
+
 /** The words a paragraph begins with when they are larger than the rest of it: { head, rest } (kids), or null. */
 function splitBySize({ kids }) {
   const text = kids.flatMap((x) => (x.pieces ? x.pieces.filter(isText) : []));
@@ -1406,7 +1433,7 @@ function usualSize(doc) {
 
 /** The largest text of the first page, when it is clearly larger than the rest. No table or list, which may be drawn larger to fill the line. */
 function titleBySize(doc, front, firstStream, isBold, isSheet) {
-  const isFirst = (x) => firstText(x)?.stream === firstStream && !x.heading && !/^(?:Table|L)$/.test(x.role) && !CONTENTS.test(textOf(x).trim());
+  const isFirst = (x) => firstText(x)?.stream === firstStream && !x.heading && !/^(?:Table|L)$/.test(x.role) && !CONTENTS.test(textOf(x).trim()) && !/^(?:appendix|anhang|annexe)\s+[A-Z\d]\b/i.test(textOf(x).trim());
   const top = Math.max(0, maxOf(front.filter(isFirst).map((x) => sizeAt(firstText(x)))));
   const mixed = top <= 1.15 * usualSize(doc) ? -1 : front.findIndex((x) => isFirst(x) && x.role === 'P' && sizeAt(firstText(x)) > 0.98 * top);
   const parts = mixed >= 0 && splitBySize(front[mixed]);
@@ -1423,16 +1450,39 @@ function titleBySize(doc, front, firstStream, isBold, isSheet) {
   const largest = Math.max(0, maxOf(sizes));
   const from = sizes.findIndex((s) => s > 0.98 * largest);
   let to = from + 1;
-  while (to < onFirst.length && sizes[to] > 0.98 * largest) to++;
+  // a name as large as the title stands apart from it, and in other letters
+  const isApart = (a, b) => { const [last, first] = [lastText([withoutNotes(a)]), firstText(b)]; return !!last && !!first && last.stream === first.stream && last.y - first.y > 2 * last.size && !textPieces(withoutNotes(a)).some((p) => p.font === first.font); };
+  while (to < onFirst.length && sizes[to] > 0.98 * largest && !isApart(onFirst[to - 1], onFirst[to])) to++;
   // each line of the title may be a paragraph
   const others = sizes.filter((s, i) => (isSheet ? s <= 0.98 * largest : i <= from || i >= to)).sort((a, b) => a - b);
   const common = Math.max(others[others.length >> 1] || 0, usualSize(doc));
   // a little larger is enough for bold words the first page begins with
   const least = from === 0 && isBold(onFirst[0]) ? 1.03 : 1.15;
-  if (from < 0 || largest <= least * common || textOf(onFirst[from]).length <= 5) return null;
+  if (from < 0 || largest <= least * common || textOf(onFirst[from]).length <= 5) return titleInMiddle(doc, onFirst, isBold);
   // names below a larger heading, a chapter in a collection say, are no title
   if (front.slice(0, front.indexOf(onFirst[from])).some((x) => x.heading && firstText(x)?.stream === firstStream && size(x) > largest)) return null;
   return { element: makeTitle(doc, onFirst, from, to), tex: '' };
+}
+
+/** The bold words a paper begins with in the middle of the line, no larger than its text, with names and a summary or a section below them. */
+function titleInMiddle(doc, front, isBold) {
+  const [first, second] = front;
+  if (first?.role !== 'P' || second?.role !== 'P' || !first.isCentred || !isBold(withoutNotes(first)) || (isBold(second) && !second.isCentred)) return null;
+  const words = textWithoutNotes(first).trim();
+  return words.length > 12 && words.length < 250 && /^[\p{Lu}\p{N}“"]/u.test(words) && /\p{L}{3,}\s.*\p{L}{3,}/u.test(words) && !/[.:;,]$/.test(words) ? { element: makeTitle(doc, front, 0, 1), tex: '' } : null;
+}
+
+/** ²0000-0002: a raised mark right in front of a number is no digit of it. */
+function partMarksFromNumbers(doc) {
+  each(doc, (x) => {
+    if (x.role === 'Formula' || x.role === 'Code') return;
+    let last = null;
+    for (const k of x.kids || []) for (const p of k.pieces || (k.role === 'Formula' || k.role === 'Reference' || k.role === 'Link' || k.role === 'Span' ? piecesOf(k) : [])) {
+      if (!isText(p) || !p.text) continue;
+      if (k.pieces && last && /^\d/.test(p.text) && /^\d$/.test(last.text) && !p.space && !p.newline && last.stream === p.stream && last.size < 0.85 * p.size && last.y > p.y + 0.15 * p.size) p.space = true;
+      last = p;
+    }
+  });
 }
 
 /** The title the author gave the PDF, by hyperref say; '' without one. */
@@ -1690,6 +1740,8 @@ const BEGINS_LABELLED = /^\p{Lu}[^.:;,]{1,40}:(?:\s|$)/u;
 const GOES_ON = /(?:[,;–-]|(?:^|\s)(?:and|or|of|the|a|an|for|to|in|on|at|with|by|from|as|is|are))$/i;
 /** The same of a line that ends by hand, where "Portland, OR" is a place. */
 const STAYS_OPEN = /(?:[,;–-]|(?:^|\s)(?:and|or|of|the|a|an|for|to|in|on|at|with|by|from|as|is|are|was|were|be|been|has|have|had|each|every|that|which|whose|its|their|our|than|when|where|while|because|if|into|between))$/;
+/** "Fig.\\ 3" and "et al.\\ say", where a blank was meant, end none; nor does "J. Smith". */
+const endsSentence = (words) => /(?:[\p{Ll}\d]{2}|[)\]’”"%])(?:[.?!]| ?:)["”’)\]]*$/u.test(words) && !/(?:^|[\s(])(?:figs?|eqs?|eqns?|secs?|sects?|refs?|tabs?|al|cf|vs|resp|approx|no|nos|vol|pp|dr|prof|mr|mrs|st|ca|chap|thm|lem|prop|cor|abb|bzw|etc|ed|eds|jr|inc|ltd|dept|univ)\.$/i.test(words);
 /** Whether lines ended by hand, given by their words, are each for itself: a list of names, or lines that begin with a label. */
 function areLines(lines) {
   if (lines.length > 3 && lines.every((w) => /^[\p{Lu}\p{N}]/u.test(w) && !/[.,;:]$/.test(w) && w.split(' ').length < 6)) return true;
@@ -1713,9 +1765,10 @@ function partAtEmptyLines(list, source, at, isBody = false) {
     const text = textPieces(x);
     const steps = text.flatMap((p, n) => (n && p.newline && p.stream === text[n - 1].stream && text[n - 1].y - p.y > 0.8 * p.size ? [text[n - 1].y - p.y] : []));
     const line = Math.min(minOf(steps), 1.4 * (text[0]?.size || 0));
+    const isBehindDisplay = new Set(x.kids.flatMap((k, n) => (n && x.kids[n - 1].role === 'Formula' && x.kids[n - 1].display ? [firstText(k)] : [])));
     /** What is typed between two characters, the second in a new line or on a new page. */
     const typedBetween = (last, p) => {
-      if (!last || !p || (!p.newline && p.stream === last.stream) || last.file !== p.file || !(p.line >= last.line) || tableOf(p) || tableOf(last)) return '';
+      if (!last || !p || (!p.newline && p.stream === last.stream && !isBehindDisplay.has(p)) || last.file !== p.file || !(p.line >= last.line) || tableOf(p) || (tableOf(last) && !isBehindDisplay.has(p))) return '';
       return withoutFloats(typedFrom(last, p, source));
     };
     const isEnded = (last, p) => ENDS_LINE.test(typedBetween(last, p));
@@ -1747,6 +1800,8 @@ function partAtEmptyLines(list, source, at, isBody = false) {
       if (isBody && /\\centerline(?![A-Za-z])/.test(typed) && APART.test(typed)) return !/,$/.test(last.text);
       // "won: neither \\[4pt] Attack succeeded", and a name in bold that ends its line: read on they would be one statement
       if (isBody && ENDS_LINE.test(typed) && /^[\p{Lu}\p{N}“"]/u.test(p.text) && !/[,;–-]$/.test(last.text) && (ROOM_BELOW.test(typed) || last.font !== p.font && !isMended(last, p, typed)) && !STAYS_OPEN.test(wordsOf(text.slice(Math.max(0, text.indexOf(last) - 8), text.indexOf(last) + 1)).trim())) return true;
+      // a sentence that ends with its line, and one that begins in the next
+      if (isBody && ENDS_LINE.test(typed) && /^[\p{Lu}\p{N}“"(–-]/u.test(p.text) && endsSentence(wordsOf(text.slice(Math.max(0, text.indexOf(last) - 24), text.indexOf(last) + 1)).trim())) return true;
       if (last.stream === p.stream && last.y > p.y && last.y - p.y < 1.6 * line) return false;
       return EMPTY_LINE.test(typed);
     };
@@ -3735,8 +3790,12 @@ function joinMicro(doc) {
   let isTimed = false;
   each(doc, (x) => { if (!isTimed && /^(?:P|LBody|Caption|TD)$/.test(x.role) && /\d\s*[μµ]\s?s(?!\p{L})|\d\s?[mn]s\b|\bmicroseconds?\b/u.test(textOf(x))) isTimed = true; });
   each(doc, (x) => { if (x.role === 'Formula' && /<mi[^>]*>[μµ]<\/mi>(?!\s*<mi[^>]*>[a-zA-Z])/.test(x.mathml || '') && /[=<>≤≥∼∈]|<msu[bp]/.test(x.mathml)) isLetter = true; if (x.role === 'P' && /\d\s?(?:nm|mm|cm)\b|\bmicro(?:n|met)|\bwavelengths?\b/.test(textOf(x))) measures = true; });
+  let hasMicroseconds = false;
+  each(doc, (x) => { if (x.role === 'Formula' && /\d<\/mn>(?:<mspace[^>]*\/>)?<mi[^>]*>[μµ](?:<\/mi>(?:<mspace[^>]*\/>)?<mi[^>]*>)?s<\/mi>/.test(x.mathml || '')) hasMicroseconds = true; });
   const isMu = (k) => k?.type === 'mi' && /^[μµ]$/.test(k.text);
   const unit = (letters) => ({ type: 'mi', text: `µ${letters}`, upright: true });
+  /** f_{5.8 μm} in a fraction, in brackets and in a table. */
+  const below = (all) => all.filter(Boolean).map((x) => (/^m(?:sub|subsup)$/.test(x.type) ? inside(x.script || x.low) : below([x.top, x.bottom, ...(x.rows || []).flat(), ...(x.kids || [])]))).some(Boolean);
   /** 5.34 μm as all of a formula or of what stands below something. */
   const inside = (x, isCounted = false) => {
     const kids = x?.type === 'mrow' ? x.kids.filter((k) => k.type !== 'mspace') : [];
@@ -3748,7 +3807,7 @@ function joinMicro(doc) {
     const isSign = (k) => !k || (k.type === 'mo' && /^[=<>≤≥∼≈≃,.;]$/.test(k.text));
     const at = isLetter && !measures ? -1 : kids.findIndex((k, n) => k.type === 'mn' && isMu(kids[n + 1]) && kids[n + 2]?.type === 'mi' && /^[msgWVA]$/.test(kids[n + 2].text) && n > 0 && isSign(kids[n - 1]) && (isSign(kids[n + 3]) || /^[⋅·/]$/.test(kids[n + 3].text || '')));
     if (at > 0) { if (/^[⋅·]$/.test(kids[at + 3]?.text || '') && /^[KAVWT]$/.test(kids[at + 4]?.text || '')) Object.assign(kids[at + 4], { upright: true, isUnit: true }); x.kids.splice(x.kids.indexOf(kids[at + 1]), 2, unit(kids[at + 2].text)); return true; }
-    return [x?.script, x?.low].filter(Boolean).map((k) => inside(k)).some(Boolean) || (x?.kids || []).map((k) => (/^m(sub|subsup)$/.test(k.type) || (k.type === 'mrow' && !k.fenced)) && inside(k)).some(Boolean);
+    return [x?.script, x?.low].filter(Boolean).map((k) => inside(k)).some(Boolean) || below([x?.top, x?.bottom, ...(x?.rows || []).flat(), ...(x?.kids || []).filter((k) => k.fenced)]) || (x?.kids || []).map((k) => (/^m(sub|subsup)$/.test(k.type) || (k.type === 'mrow' && !k.fenced)) && inside(k)).some(Boolean);
   };
   each(doc, (x) => {
     for (let i = 0; i < x.kids.length; i++) {
@@ -3757,6 +3816,8 @@ function joinMicro(doc) {
       if (inside(formula.tree, !!last?.pieces && /\d\s*$/.test(wordsOf(last.pieces)))) { Object.assign(formula, { alt: speech(formula.tree), mathml: mathml(formula.tree, false) }); continue; }
       if (formula.display) continue;
       const kids = (formula.tree.type === 'mrow' ? formula.tree.kids : [formula.tree]).filter((k) => k.type !== 'mspace');
+      // much shorter ($\mu s$): all there is, in a paper that has 50 µs too
+      if (hasMicroseconds && kids.length === 2 && isMu(kids[0]) && kids[1].text === 's' && kids[1].type === 'mi') { formula.tree = unit('s'); Object.assign(formula, { alt: speech(formula.tree), mathml: mathml(formula.tree, false) }); continue; }
       if (!isMu(kids.at(-1)) || !text?.pieces || formula.tree.fenced) continue;
       const isCounted = kids.length > 1 ? kids.at(-2).type === 'mn' : !!last?.pieces && /\d\s*$/.test(wordsOf(last.pieces));
       if (kids.length > 1 && !isCounted) continue;
@@ -3884,13 +3945,16 @@ function settleTables(doc, builder) {
   each(doc, (x) => {
     if (x.role !== 'Table') return;
     if (x.answer) {
+      // by how it is told without its answer, as the question it was asked in
+      const build = buildOf(x);
       applySaid(x, x.answer);
       const { answer, ...question } = questionAgain(x);
-      builder.unsureTables.push({ element: x, event: x.event, ...question, said: { answer, file: x.answer.file, line: x.answer.line, typed: '!header' } });
+      builder.unsureTables.push({ element: x, event: x.event, build, ...question, said: { answer, file: x.answer.file, line: x.answer.line, typed: '!header' } });
       return;
     }
+    settleNames(x);
     const question = x.event && questionOf(x);
-    if (question) builder.unsureTables.push({ element: x, event: x.event, ...question });
+    if (question) builder.unsureTables.push({ element: x, event: x.event, build: buildOf(x), ...question });
   });
 }
 
@@ -3926,11 +3990,16 @@ function finish(builder, placed, pdf) {
   const titles = doc.filter((x) => x.isTitle && firstText(x));
   const largest = maxOf(titles.map((x) => firstText(x).size));
   for (const x of titles) if (firstText(x).size < 0.95 * largest) x.isTitle = false;
+  partCentred(doc, builder.source);
   const title = findTitle(doc, builder, placed.streams.find((s) => s.page && s.pieces.length), titleOfFile(pdf));
   joinCutSentences(doc, builder.source);
   nameHeadings(doc, builder.source, builder.topLevel);
   nameParts(doc, builder.source, builder.topLevel);
   nameHandmade(doc, { inContents: (x) => inContents(x, builder.source), fonts: builder.record.fonts, at: builder.tree.at, isBoldPiece, source: builder.source, level: builder.topLevel });
+  nameCounted(doc, { fonts: builder.record.fonts, isBoldPiece });
+  levelAppendices(doc);
+  // \\keywords{}: a name with nothing behind it is the head of nothing
+  doc.forEach((x, i) => { if (x.role === 'H' && !x.isTitle && doc[i + 1]?.role === 'H' && /^\s*(?:key\s?words?|index terms)[.:]?\s*$/i.test(textOf(x))) { x.role = 'P'; delete x.heading; } });
   if (title.element) titleFirst(doc, title.element, builder.maketitle, placed.pages);
   abstractAsShown(doc);
   doc = findContents(doc, builder.source, builder.topLevel);
@@ -3952,6 +4021,7 @@ function finish(builder, placed, pdf) {
   dropFrames(doc, placed);
   signBoxes(doc, placed);
   joinGroups(doc);
+  partMarksFromNumbers(doc);
   const links = findLinks(pdf, placed.pages, placed.streams, builder.record);
   noteDrawings(doc, placed, builder);
   partKeys(doc);

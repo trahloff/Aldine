@@ -33,13 +33,13 @@ December 2026: arXiv papers that had not been used to build it, each read
 whole, by software and not by people. One misleading place anywhere, in a formula, a table, a note
 or a label, counts against the whole paper.
 
-| | Until the third round | Fourth round | Fifth round | Sixth round | Seventh round | Eighth round | Ninth round | Tenth round | Eleventh round |
-|---|---|---|---|---|---|---|---|---|---|
-| Papers in English, by lot, without a misleading place | 34 of 97 | 20 of 42 | 23 of 48 | 16 of 48 | 14 of 24 | 23 of 48 | 25 of 48 | 25 of 48 | 25 of 48 |
-| Papers with four tables or more without one | not counted apart | 9 of 11 | not counted again | not counted again | not counted again | not counted again | not counted again | not counted again | not counted again |
-| Papers in other languages without one | not counted | 5 of 18 | 0 of 8 | not counted | 0 of 8 | 4 of 16 | 3 of 12 | 1 of 15 | 6 of 15 |
-| Papers that get an accessible PDF, in another count | 450 of 450 | 450 of 450 | 170 of 170 | 170 of 170 | 170 of 170 | 450 of 450 | 450 of 450 | not counted again | not counted again |
-| Letters lost in those | none | none | none | none | none | none | not counted again | not counted again | not counted again |
+| | Until the third round | Fourth round | Fifth round | Sixth round | Seventh round | Eighth round | Ninth round | Tenth round | Eleventh round | Twelfth round |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Papers in English, by lot, without a misleading place | 34 of 97 | 20 of 42 | 23 of 48 | 16 of 48 | 14 of 24 | 23 of 48 | 25 of 48 | 25 of 48 | 25 of 48 | 34 of 48 |
+| Papers with four tables or more without one | not counted apart | 9 of 11 | not counted again | not counted again | not counted again | not counted again | not counted again | not counted again | not counted again | not counted again |
+| Papers in other languages without one | not counted | 5 of 18 | 0 of 8 | not counted | 0 of 8 | 4 of 16 | 3 of 12 | 1 of 15 | 6 of 15 | 5 of 13 |
+| Papers that get an accessible PDF, in another count | 450 of 450 | 450 of 450 | 170 of 170 | 170 of 170 | 170 of 170 | 450 of 450 | 450 of 450 | not counted again | not counted again | not counted again |
+| Letters lost in those | none | none | none | none | none | none | not counted again | not counted again | not counted again | not counted again |
 
 The fifth round was counted while it was being built: its first versions had 7
 of 18, its last two 16 of 24 from all fields and none of 6 in pure mathematics.
@@ -128,13 +128,49 @@ questions do no harm and free next to nothing yet: of 22 names told by letters,
 16 were not asked about. What is asked has to come from the same weighing that
 decides how a name or a raised letter is told. That is the next step.
 
+The twelfth was counted on 48 new papers in English and 13 in other languages,
+by the same rule. Of the 48, 34 had nothing that misleads, 3 were doubtful and
+11 were not free. The version before has 32 of the same 48: three papers are
+free only in the new version, one only in the old one. So these papers were
+easier than those of the eleventh round, and most of the step from 25 to 34
+comes from them. Of the kinds of places that differ, judged without knowing
+which version was which, 8 were wrong only in the old version and 2 only in the
+new one, both a raised label told as a power. Of the 13, five had nothing that
+misleads, and four in the version before; one gets no PDF from either, as a page
+would look different. Of 96 faults put in on purpose 95 were found. In one of the 34 a fault was found afterwards, an index told letter by
+letter. With 48 papers the true share may be anywhere from 57 to 82 %.
+
+The answers of an author help now. With the first five questions answered as the
+paper means it 38 of the 48 had nothing that misleads, with all questions 38 too,
+and with every table ticked 40. In other languages it was 6 of 13 each time. No
+answer made a right place wrong. These numbers are rather too high: only the
+places that changed and the known faults were looked at again, and who answered
+had the source and the pages before them, but did not write the paper. 38 of 65
+answers only confirmed what was told already.
+
+What spoiled the 14: a name of a row or a column that is not told as one (5), a
+name or an index told letter by letter (4), a slash or a bar that means something
+else there (4), a raised label told as a power (2, in the round before 8), and a
+sign told as "equivalent" (1). Some had several.
+
+This version weighs names, raised letters and tables by what many papers show.
+In 172 tables of 84 papers kept aside 40 were wrong (23 %), and 49 by the rules
+before. In 62 tables of 27 more papers 13 were wrong, and 16 in the version
+before, which is within chance; 12 of the 13 are asked about, and with the
+author's ticks all 62 were right. Fewer than one in ten is not reached without
+the author. Weighing signs the same way made more of them wrong, so signs keep
+their rules.
+
+Another round of the same kind would bring little. What is next is the test by
+people who use a screen reader every day.
+
 The automatic check passes more papers than a reader does, so its number alone
 says too little. Most faults were upper indices told as powers and signs that
 mean something else in one paper than in most. So a sign or an index gets a
 meaning only where the paper gives a reason for it, and else its plain name.
-Each new paper still brings a kind nobody has seen. So names, raised letters,
-signs and tables are now weighed by what many papers show, and no longer by one
-rule for each kind.
+Each new paper still brings a kind nobody has seen. So names, raised letters
+and tables are now weighed by what many papers show, and no longer by one rule
+for each kind.
 The goal is 95 of 100.
 
 ## Known so far
@@ -157,12 +193,18 @@ The goal is 95 of 100.
 
 ## What people see
 
-Built, experimental and off: **Download accessible PDF…** and its dialog
+Built, a beta that is on for everybody: **Accessible PDF…** in the Download menu
+and the Share dialog, and its dialog
 ([ACCESSIBLE_PDF.md](../../ACCESSIBLE_PDF.md)). `apps/server/src/accessible.ts`
 makes the copy and checks the compiler's report,
 `apps/web/src/components/AccessibleDialog.tsx` shows it, and
 `apps/web/src/access/describe.ts` plans the edits to the source. Every run
 makes the web page too; **Download web page** stands beside **Download PDF**.
+**Read aloud…** (`AccessibleReader.tsx`, `access/reader.ts`, `access/speaker.ts`)
+shows and speaks that web page, read as inert data: it has no words of its own
+for formulas. In the test papers they equal the PDF's tags but for two places, which the web page
+itself has otherwise. Notes of a title page or of table cells can come in another
+order than in the PDF.
 
 - **What is written into the source must typeset without Aldine.** Tried with
   pdfLaTeX, LuaLaTeX and XeLaTeX on TeX Live 2023 and 2026:

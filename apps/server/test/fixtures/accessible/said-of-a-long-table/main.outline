@@ -1,0 +1,347 @@
+P: Mills.
+Sect
+  Caption: Table 1: Turns of a wheel
+  Table
+    TR
+      TH: Share
+      TH: Turns
+      TH: Wet
+      TH: Dry
+    TR
+      TH: 0.11
+      TD: 23.4
+      TH: 0.17
+      TD: 0.13
+    TR
+      TH: 0.12
+      TD: 60.4
+      TH: 0.46
+      TD: 0.44
+    TR
+      TH: 0.13
+      TD: 36.4
+      TH: 0.75
+      TD: 0.75
+    TR
+      TH: 0.14
+      TD: 73.4
+      TH: 0.31
+      TD: 0.27
+    TR
+      TH: 0.15
+      TD: 49.4
+      TH: 0.60
+      TD: 0.58
+    TR
+      TH: 0.16
+      TD: 25.4
+      TH: 0.89
+      TD: 0.89
+    TR
+      TH: 0.17
+      TD: 62.4
+      TH: 0.45
+      TD: 0.41
+    TR
+      TH: 0.18
+      TD: 38.4
+      TH: 0.74
+      TD: 0.72
+    TR
+      TH: 0.19
+      TD: 75.4
+      TH: 0.30
+      TD: 0.24
+    TR
+      TH: 0.20
+      TD: 51.4
+      TH: 0.59
+      TD: 0.55
+    TR
+      TH: 0.21
+      TD: 27.4
+      TH: 0.88
+      TD: 0.86
+    TR
+      TH: 0.22
+      TD: 64.4
+      TH: 0.44
+      TD: 0.38
+    TR
+      TH: 0.23
+      TD: 40.4
+      TH: 0.73
+      TD: 0.69
+    TR
+      TH: 0.24
+      TD: 77.4
+      TH: 0.29
+      TD: 0.21
+    TR
+      TH: 0.25
+      TD: 53.4
+      TH: 0.58
+      TD: 0.52
+    TR
+      TH: 0.26
+      TD: 29.4
+      TH: 0.87
+      TD: 0.83
+    TR
+      TH: 0.27
+      TD: 66.4
+      TH: 0.43
+      TD: 0.35
+    TR
+      TH: 0.28
+      TD: 42.4
+      TH: 0.72
+      TD: 0.66
+    TR
+      TH: 0.29
+      TD: 79.4
+      TH: 0.28
+      TD: 0.18
+    TR
+      TH: 0.30
+      TD: 55.4
+      TH: 0.57
+      TD: 0.49
+    TR
+      TH: 0.31
+      TD: 31.4
+      TH: 0.86
+      TD: 0.80
+    TR
+      TH: 0.32
+      TD: 68.4
+      TH: 0.42
+      TD: 0.32
+    TR
+      TH: 0.33
+      TD: 44.4
+      TH: 0.71
+      TD: 0.63
+    TR
+      TH: 0.34
+      TD: 81.4
+      TH: 0.27
+      TD: 0.15
+    TR
+      TH: 0.35
+      TD: 57.4
+      TH: 0.56
+      TD: 0.46
+    TR
+      TH: 0.36
+      TD: 33.4
+      TH: 0.85
+      TD: 0.77
+    TR
+      TH: 0.37
+      TD: 70.4
+      TH: 0.41
+      TD: 0.29
+    TR
+      TH: 0.38
+      TD: 46.4
+      TH: 0.70
+      TD: 0.60
+    TR
+      TH: 0.39
+      TD: 83.4
+      TH: 0.26
+      TD: 0.91
+    TR
+      TH: 0.40
+      TD: 59.4
+      TH: 0.55
+      TD: 0.43
+    TR
+      TH: 0.41
+      TD: 35.4
+      TH: 0.84
+      TD: 0.74
+    TR
+      TH: 0.42
+      TD: 72.4
+      TH: 0.40
+      TD: 0.26
+    TR
+      TH: 0.43
+      TD: 48.4
+      TH: 0.69
+      TD: 0.57
+    TR
+      TH: 0.44
+      TD: 24.4
+      TH: 0.25
+      TD: 0.88
+    TR
+      TH: 0.45
+      TD: 61.4
+      TH: 0.54
+      TD: 0.40
+    TR
+      TH: 0.46
+      TD: 37.4
+      TH: 0.83
+      TD: 0.71
+    TR
+      TH: 0.47
+      TD: 74.4
+      TH: 0.39
+      TD: 0.23
+    TR
+      TH: 0.48
+      TD: 50.4
+      TH: 0.68
+      TD: 0.54
+    TR
+      TH: 0.49
+      TD: 26.4
+      TH: 0.24
+      TD: 0.85
+    TR
+      TH: 0.50
+      TD: 63.4
+      TH: 0.53
+      TD: 0.37
+    TR
+      TH: 0.51
+      TD: 39.4
+      TH: 0.82
+      TD: 0.68
+    TR
+      TH: 0.52
+      TD: 76.4
+      TH: 0.38
+      TD: 0.20
+    TR
+      TH: 0.53
+      TD: 52.4
+      TH: 0.67
+      TD: 0.51
+    TR
+      TH: 0.54
+      TD: 28.4
+      TH: 0.23
+      TD: 0.82
+    TR
+      TH: 0.55
+      TD: 65.4
+      TH: 0.52
+      TD: 0.34
+    TR
+      TH: 0.56
+      TD: 41.4
+      TH: 0.81
+      TD: 0.65
+    TR
+      TH: 0.57
+      TD: 78.4
+      TH: 0.37
+      TD: 0.17
+    TR
+      TH: 0.58
+      TD: 54.4
+      TH: 0.66
+      TD: 0.48
+    TR
+      TH: 0.59
+      TD: 30.4
+      TH: 0.22
+      TD: 0.79
+    TR
+      TH: 0.60
+      TD: 67.4
+      TH: 0.51
+      TD: 0.31
+    TR
+      TH: 0.61
+      TD: 43.4
+      TH: 0.80
+      TD: 0.62
+    TR
+      TH: 0.62
+      TD: 80.4
+      TH: 0.36
+      TD: 0.14
+    TR
+      TH: 0.63
+      TD: 56.4
+      TH: 0.65
+      TD: 0.45
+    TR
+      TH: 0.64
+      TD: 32.4
+      TH: 0.21
+      TD: 0.76
+    TR
+      TH: 0.65
+      TD: 69.4
+      TH: 0.50
+      TD: 0.28
+    TR
+      TH: 0.66
+      TD: 45.4
+      TH: 0.79
+      TD: 0.59
+    TR
+      TH: 0.67
+      TD: 82.4
+      TH: 0.35
+      TD: 0.90
+    TR
+      TH: 0.68
+      TD: 58.4
+      TH: 0.64
+      TD: 0.42
+    TR
+      TH: 0.69
+      TD: 34.4
+      TH: 0.20
+      TD: 0.73
+    TR
+      TH: 0.70
+      TD: 71.4
+      TH: 0.49
+      TD: 0.25
+    TR
+      TH: 0.71
+      TD: 47.4
+      TH: 0.78
+      TD: 0.56
+    TR
+      TH: 0.72
+      TD: 23.4
+      TH: 0.34
+      TD: 0.87
+    TR
+      TH: 0.73
+      TD: 60.4
+      TH: 0.63
+      TD: 0.39
+    TR
+      TH: 0.74
+      TD: 36.4
+      TH: 0.19
+      TD: 0.70
+Sect
+  Table
+    TR
+      TH [3x1]: A name of more than forty letters over all columns of it
+    TR
+      TH: Mill
+      TH: May
+      TH: June
+    TR
+      TH: Oak
+      TD: 4
+      TD: 7 8
+        P: 7
+        P: 8
+    TR
+      TH: Elm
+      TD: 6
+      TD: 9

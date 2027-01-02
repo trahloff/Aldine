@@ -1102,8 +1102,9 @@ nothing warns about one they do not name:
   [docs/BRANDING.md](../docs/BRANDING.md)), which need a volume too: set both
   under the `app` service in an override file.
 - `deploy/docker-compose.yml`, the small one, passes on `AUTH_ENABLED`,
-  `ALDINE_PUBLIC_URL`, `COMPILE_SANDBOX` and `LIVE_PAGES` only. Add a line
-  under `environment:` for anything else, or use the full file.
+  `ALDINE_PUBLIC_URL`, `ALDINE_ACCESSIBLE_PDF`, `COMPILE_SANDBOX` and
+  `LIVE_PAGES` only. Add a line under `environment:` for anything else, or use
+  the full file.
 
 `docker compose … exec app env` (the same files as at start) shows what
 arrived.
@@ -1165,6 +1166,7 @@ arrived.
 | `ALDINE_AI_MODEL`, `ALDINE_AI_BASE_URL` | Override AI model / OpenAI-compatible endpoint. With `ALDINE_OUTSIDE_SERVICES=off`, a service of your own named here [stays on](../docs/OUTSIDE_SERVICES.md#your-own-ai-service) |
 | `ALDINE_AI_AUTOFIX` | `1` = a failed typeset someone asked for is diagnosed in the AI fix panel without a click, unless the panel still lists fixes that can be applied; auto-typeset runs are not (default off) |
 | `ALDINE_TOUR` | `0` = no onboarding tour on this instance: no "Take a 2-minute tour" offer, and no "Show the tour" in the palette, the menus or Settings. Default on. With accounts, how far each person got is kept on their account |
+| `ALDINE_ACCESSIBLE_PDF` | `0` = no accessible PDFs (beta) on this instance: no **Accessible PDF…** in the Download menu and the Share dialog, and a request for one is refused. Default on. What one takes of the server, and its limits: [docs/ACCESSIBLE_PDF.md](../docs/ACCESSIBLE_PDF.md#on-your-server) |
 | `ALDINE_OUTSIDE_SERVICES` | `off` = the server sends no request to an outside service: no literature search, DOI or arXiv look-up, Zotero, reference look-ups, profile pictures, publishers' templates, AI error fix or public git hosts. What you name in a setting of its own stays: identity provider, mail server, your git host, your own AI service. Default `on`. The list of hosts is in [docs/OUTSIDE_SERVICES.md](../docs/OUTSIDE_SERVICES.md) |
 | `ALDINE_REFERENCE_CHECK` | `on` (default) = **Check references** in the References panel may send a project's cited titles, DOIs and arXiv ids to Crossref, OpenAlex, DBLP, doi.org and arXiv, after someone in that project agreed once; `off` = no lookups on this instance, only the local checks (missing keys, duplicates, uncited entries). See [docs/REFERENCE_CHECK.md](../docs/REFERENCE_CHECK.md) |
 | `ALDINE_PDF_CHECK` | The check of the typeset PDF in **Check before submission** ([docs/PRESUBMISSION.md](../docs/PRESUBMISSION.md#the-typeset-pdf)): `auto` (default) = after every complete typeset, in the compiler container, in a slot of its own; `on-demand` = only when someone presses **Check the typeset PDF**; `off` = never, and the project setting is hidden (`on` reads as `auto`). A project's owner can choose `auto` or `on-demand` for it |

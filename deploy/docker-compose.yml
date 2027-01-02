@@ -14,6 +14,8 @@ services:
     environment:
       AUTH_ENABLED: ${AUTH_ENABLED:-}
       ALDINE_PUBLIC_URL: ${ALDINE_PUBLIC_URL:-}
+      # 0 = no accessible PDFs on this server (docs/ACCESSIBLE_PDF.md)
+      ALDINE_ACCESSIBLE_PDF: ${ALDINE_ACCESSIBLE_PDF:-}
     volumes:
       - aldine-data:/data
       - aldine-secrets:/secrets

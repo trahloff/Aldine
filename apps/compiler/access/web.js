@@ -18,7 +18,8 @@ const { Targets } = require('./targets.js');
 const { letters } = require('./source.js');
 const { isText, isInline: standsInLine, piecesOf, textPieces, firstText, textOf, each, find } = require('./elements.js');
 const { maxOf, minOf } = require('./lists.js');
-const { PAGE, pageWords } = require('./tongue.js');
+const { wordOf } = require('./speech.js');
+const { PAGE, inTongue, pageWords } = require('./tongue.js');
 
 const MAX_BYTES = 80 * 1024 * 1024;
 /** What is wider than this many letters' height may not fit a phone: it scrolls by itself, and the keyboard reaches it. */
@@ -30,7 +31,11 @@ const MAX_BACK = 30;
 /** A paragraph of more characters than this is no line by itself. */
 const LONG = 120;
 
-const BULLET = /^[^\p{L}\p{N}]?$/u;
+const SIGN = /^[^\p{L}\p{N}\s]$/u;
+/** Bullets and what stands for them: the same one before each entry says no more than that there is an entry. */
+const ORNAMENT = /^[•◦∘○●·⋅∙⋄–—−‐∗*⋆★☆■□▪▫▸▹►▻▶▷‣◆◇♦♢❖△▲✦✱➢➤➔➜☞-]$/u;
+/** As marks of entries, for the ear; the others by their names in formulas. */
+const MARKS = { '-': 'dash', '–': 'dash', '—': 'dash', '!': 'exclamation mark', '×': 'cross', '◦': 'circle', '∘': 'circle', '∗': 'asterisk', '*': 'asterisk' };
 const RIGHT_TO_LEFT = /^(ar|fa|he|ur|und-Arab)\b/;
 const languageAttribute = (tag) => ` lang="${escape(tag)}"${RIGHT_TO_LEFT.test(tag) ? ' dir="rtl"' : ''}`;
 /** Elements that have an attribute of their own when they are in one language. */
@@ -501,17 +506,35 @@ class Page {
     return `<pre${long ? ` role="group" tabindex="0"${this.english} aria-label="${this.says.code}"` : ''}><code>${lines.map((l, i) => { const { at = 0, level = '' } = told.get(i) || {}; return `${ids.get(i) || ''}${escape(l.slice(0, at))}${level}${escape(l.slice(at))}`; }).join('\n')}</code></pre>`;
   }
 
+  /**
+   * A list with the marks of the paper: numbers, words, signs, none. Bullets that are all
+   * alike are for the eye alone, as the list tells its entries; so is a • among other marks.
+   */
   list(x) {
     const items = x.kids.filter((k) => k.role === 'LI');
     const label = (item) => item.kids.find((k) => k.role === 'Lbl');
-    const bullets = items.every((item) => !label(item) || BULLET.test(textOf(label(item)).trim()));
-    const html = items.map((item) => {
+    const marks = items.map((item) => (label(item) ? textOf(label(item)).trim() : item.isMarkDrawn ? '•' : ''));
+    const areAlike = ORNAMENT.test(marks[0]) && marks.every((mark) => mark === marks[0]);
+    const areSigns = marks.every((mark) => !mark || SIGN.test(mark));
+    // the reader's own bullets do
+    const arePlain = areAlike && marks[0] === '•';
+    const html = items.map((item, i) => {
       const rest = item.kids.filter((k) => k !== label(item)).flatMap((k) => (k.role === 'LBody' ? k.kids : [k]));
-      let lead = '';
-      if (!bullets && label(item)) lead = `<span class="lbl">${this.line(label(item), { plain: true })}</span> `;
+      const lead = !marks[i] || arePlain ? '' : `<span class="lbl"${areAlike || marks[i] === '•' ? ' aria-hidden="true"' : this.nameOfMark(label(item), marks.includes('+') && /^[–-]$/.test(marks[i]) ? '−' : marks[i])}>${label(item) ? this.line(label(item), { plain: true }) : '•'}</span> `;
       return `<li${this.idAttribute(item)}${this.languageAttribute(item)}>${this.inItem(rest, lead)}${this.backLinks(item)}</li>`;
     });
-    return bullets ? `<ul>\n${html.join('\n')}\n</ul>` : `<ol class="labelled" role="list">\n${html.join('\n')}\n</ol>`;
+    if (arePlain) return `<ul>\n${html.join('\n')}\n</ul>`;
+    const tag = areSigns ? 'ul' : 'ol';
+    return `<${tag} class="labelled${areSigns && marks.some(Boolean) ? ' marked' : ''}" role="list">\n${html.join('\n')}\n</${tag}>`;
+  }
+
+  /** A ✗ or ! before an entry by its name: many screen readers pass over such a sign. A formula names itself. */
+  nameOfMark(label, mark) {
+    if (!SIGN.test(mark) || find([label], (y) => y.role === 'Formula' || !!y.alt)) return '';
+    const words = MARKS[mark] || wordOf(mark);
+    if (words === mark) return '';
+    const own = this.language.slice(0, 2) === 'en' ? words : inTongue(words, this.language);
+    return ` role="img" aria-label="${text(own ?? words)}"${own === null ? this.english : ''}`;
   }
 
   /** What an item or a cell holds: a first paragraph stands in it by itself. */

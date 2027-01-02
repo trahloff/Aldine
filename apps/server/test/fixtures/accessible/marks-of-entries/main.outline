@@ -1,0 +1,99 @@
+H1: Marks of entries
+P: November 14, 2023
+P: Two ways to the barn:
+L
+  LI
+    Lbl: ⇒
+      Formula alt=right double arrow
+    LBody
+      P: The short way is wet.
+  LI
+    Lbl: ⇐
+      Formula alt=implied by
+    LBody
+      P: The long way is dry.
+P: Said by the miller:
+L
+  LI
+    Lbl: (i)
+    LBody
+      P: Plums come first.
+  LI
+    Lbl: (ii)
+    LBody
+      P: Pears come last.
+P: Out of order:
+L
+  LI
+    Lbl: 3.
+    LBody
+      P: The third shelf.
+  LI
+    Lbl: 1.
+    LBody
+      P: The first shelf.
+  LI
+    Lbl: 1.
+    LBody
+      P: The next shelf.
+P: One of them without:
+L
+  LI
+    LBody
+      P: No mark is here.
+  LI
+    Lbl: •
+    LBody
+      P: A bullet is here.
+P: None at all:
+L
+  LI
+    LBody
+      P: Bare straw.
+  LI
+    LBody
+      P: Bare hay.
+P: Bullets of another look:
+L
+  LI
+    Lbl: ⋆
+    LBody
+      P: A star for rye.
+  LI
+    Lbl: ⋆
+    LBody
+      P: A star for oats.
+L
+  LI
+    Lbl: ✓
+    LBody
+      P: The gate is shut.
+  LI
+    Lbl: ✗
+    LBody
+      P: The roof is open.
+P: Among bullets:
+L
+  LI
+    Lbl: •
+    LBody
+      P: A calm plum.
+  LI
+    Lbl: !
+    LBody
+      P: A loud pear.
+  LI
+    Lbl: x2
+      Formula alt=x sub 2
+    LBody
+      P: A counted fig.
+P: For and against:
+L
+  LI
+    Lbl: +
+    LBody
+      P: It is warm.
+  LI
+    Lbl: –
+    LBody
+      P: It is far.

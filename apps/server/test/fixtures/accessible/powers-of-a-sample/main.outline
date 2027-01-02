@@ -1,7 +1,7 @@
 H1: 1 Powers of a sample
 P: The density is f(x) = ωxω−1(1 − xω) with xω (1), x > 0. The error is hp beside hp n, h > 0, Chp and O(hp). We 
   Formula alt=f open paren x close paren equals omega x to the power omega minus 1 end power open paren 1 minus x to the omega close paren
-  Formula alt=x sub open paren 1 close paren end sub superscript omega
+  Formula alt=x sub open paren 1 close paren end sub to the omega
   Formula alt=x is greater than 0
   Formula alt=h to the p
   Formula alt=h sub n to the p
@@ -9,7 +9,7 @@ P: The density is f(x) = ωxω−1(1 − xω) with xω (1), x > 0. The error is 
   Formula alt=capital C h to the p
   Formula alt=capital O open paren h to the p close paren
   Formula alt=the sum from i equals 0 to n of c sub i end sub y to the i
-  Formula alt=y sub j superscript i
+  Formula alt=y sub j to the i
   Formula alt=the sum from i equals 0 to infinity of c sub i end sub y to the i
   Formula alt=y is greater than 0
   Formula alt=capital E open bracket capital Z superscript p close bracket

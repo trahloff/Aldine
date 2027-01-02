@@ -121,7 +121,7 @@ import { asPng, droppedImagePath, freePath, KEPT_TYPES, labelsIn, lacksGraphicx,
 import PasteImageDialog from '../components/PasteImageDialog';
 import SubmissionDialog from '../components/SubmissionDialog';
 import AccessibleDialog, { LatestAccessibleDialog } from '../components/AccessibleDialog';
-import { ACCESSIBLE_FLAG, accessibleOn } from '../access/report';
+import { ACCESSIBLE_FLAG, ACCESSIBLE_NO_TEX, accessibleOn, offersAccessible } from '../access/report';
 import { lineNow, type TextChange } from '../access/describe';
 import { toBase64 } from '../util/upload';
 import { SPELLCHECK, SPELLCHECK_LANG, spellLangKnown } from '../editor/spellcheck';
@@ -537,7 +537,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const [changesOpen, setChangesOpen] = useState(false);
   /** The response letter just written: the Revision panel opens on it. */
   const [newLetter, setNewLetter] = useState<string | null>(null);
-  const { authEnabled, user, admin, setUser, guest, setGuest, mcpSync, mcpEnabled, runner, tourOn, sendsEmail, publicUrl } = useAuth();
+  const { authEnabled, user, admin, setUser, guest, setGuest, mcpSync, mcpEnabled, runner, tourOn, accessible: accessibleEngines, sendsEmail, publicUrl } = useAuth();
   // A guest (no account, here on a share link) never typesets: they see
   // the PDF the others typeset. A ref, for the typeset callbacks.
   const asGuest = authEnabled && !user && guest?.projectId === id;
@@ -870,6 +870,10 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   noTexRef.current = noTex;
   /** The preview is on screen and says itself that there is nothing to typeset. */
   const noTexShown = useRef(false);
+  /** The branch that has an accessible PDF to fetch, as the server tells a guest or a showcase's visitor. */
+  const [accessibleMade, setAccessibleMade] = useState<string | null>(null);
+  const withAccessible = offersAccessible(accessibleEngines, project, asGuest || !!project?.readOnly, accessibleMade === `${id}::${branch}`);
+  const accessibleNot = noTex ? ACCESSIBLE_NO_TEX : undefined;
 
   // Before the project first opens, a refusal or a failed request is shown in
   // place (ProjectUnavailable); once open, a reload that fails keeps the
@@ -1270,6 +1274,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     const lastRun = api.compileStatus(id, branch, doc);
     pdfThere.current = lastRun.then((s) => !!lastShown(s)?.pdfUrl, () => false);
     lastRun.then((s) => {
+      if (s.accessibleMade) setAccessibleMade(`${id}::${branch}`);
       const run = lastShown(s);
       if (branchRef.current !== branch || docRef.current !== doc || !run?.pdfUrl || !mayShowOnOpen(shownRunIdRef.current, run.runId)) return;
       shownRunIdRef.current = run.runId;
@@ -3394,7 +3399,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         id: 'download-pdf', group: 'Project', title: 'Download PDF', keywords: 'save export', icon: <IconDownload />,
         run: () => { const url = compile.result?.pdfUrl; if (url) startDownload(url, pdfFileName(otherDoc ? docTitle(otherDoc) : project?.name ?? '')); else toast(NO_PDF, 'info', NO_PDF_TOAST); },
       },
-      ...(accessibleOn() ? [{ id: 'download-accessible', group: 'Project', title: 'Download accessible PDF or web page…', keywords: 'save export html screen reader tagged ua blind alt text description figure accessibility', icon: <IconDownload />, run: () => setAccessibleOpen(true) }] : []),
+      ...(withAccessible && !noTex ? [{ id: 'download-accessible', group: 'Project', title: 'Download accessible PDF or web page…', detail: 'Beta', keywords: 'save export html screen reader tagged ua blind alt text description figure accessibility', icon: <IconDownload />, run: () => setAccessibleOpen(true) }] : []),
       { id: 'download-zip', group: 'Project', title: 'Download source', detail: `.zip, ${branch}`, keywords: 'save export archive overleaf zip', icon: <IconDownload />, run: () => startDownload(api.archiveUrl(id, branch)) },
       ...outputs.map((f) => ({
         id: `download-${f.name}`, group: 'Project', title: `Download ${f.name}`, icon: <IconDownload />,
@@ -3451,9 +3456,9 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
       livePagesOn()
         ? { id: 'experimental-live-pages-off', group: 'View', title: 'Disable experimental live pages', setting: true, keywords: 'pdf preview typing instant fast', run: () => { safeStorage.set(LIVE_FLAG, '0'); location.reload(); } }
         : { id: 'experimental-live-pages', group: 'View', title: 'Enable experimental live pages: draw the page you edit as you type', setting: true, keywords: 'pdf preview typing instant fast', run: () => { safeStorage.set(LIVE_FLAG, '1'); location.reload(); } },
-      accessibleOn()
-        ? { id: 'experimental-accessible-pdf-off', group: 'View', title: 'Disable experimental accessible PDF', setting: true, keywords: 'screen reader tagged accessibility', run: () => { safeStorage.set(ACCESSIBLE_FLAG, '0'); location.reload(); } }
-        : { id: 'experimental-accessible-pdf', group: 'View', title: 'Enable experimental accessible PDF: a download for screen readers', setting: true, keywords: 'tagged ua alt text accessibility', run: () => { safeStorage.set(ACCESSIBLE_FLAG, '1'); location.reload(); } },
+      ...(!accessibleEngines ? [] : [accessibleOn()
+        ? { id: 'beta-accessible-pdf-off', group: 'View', title: 'Disable accessible PDF (beta)', setting: true, keywords: 'screen reader tagged accessibility', run: () => { safeStorage.set(ACCESSIBLE_FLAG, '0'); location.reload(); } }
+        : { id: 'beta-accessible-pdf', group: 'View', title: 'Enable accessible PDF (beta): a download for screen readers', setting: true, keywords: 'tagged ua alt text accessibility', run: () => { safeStorage.set(ACCESSIBLE_FLAG, '1'); location.reload(); } }]),
       { id: 'show-history', group: 'Git', title: 'Show history', keywords: 'versions checkpoints commits', icon: <IconHistory />, run: () => { setTab('history'); setSidebar(false); } },
       ...(authEnabled && user ? [{ id: 'since-visit', group: 'Git', title: 'Show what others changed since you last looked', keywords: 'new changes away visit seen unread co-authors diff', icon: <IconHistory />, run: () => { void showSince(); } }] : []),
       { id: 'review-claude', group: 'Git', title: 'Review the assistant’s recent edits', keywords: 'agent ai assistant claude chatgpt session revert undo', icon: <IconSpark />, run: () => { void reviewClaudeEdits(); } },
@@ -3547,7 +3552,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
     // Someone here on a share link may not reconfigure the project: these would only be refused.
     if (authEnabled && project && !project.isMember) return cmds.filter((c) => !VISITOR_REFUSES.has(c.id) && !c.id.startsWith('engine-'));
     return cmds;
-  }, [pluginCommands, deleteWithUndo, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, showSince, user, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest, tourOn, typesetTargets, chooseDocument, otherDoc]);
+  }, [withAccessible, noTex, accessibleEngines, pluginCommands, deleteWithUndo, files, activeFile, id, branch, auto, spellcheck, vim, toggleVim, changeMarks, toggleChangeMarks, doCompile, toggleAuto, jumpToPdf, jumpToSource, compile.result != null, compile.result?.pdfUrl, outputs, setEngine, setStopOnFirstError, project?.stopOnFirstError, setManualCommits, project?.manualCommits, project?.remote, project?.readOnly, project?.isOwner, project?.isMember, authEnabled, insertAtCursor, loadFiles, loadProject, toast, ignored, setIgnored, draftTypeset, startComment, keys.typeset, keys.jump, keys.comment, keys.search, openSearch, sidebarHidden, setSidebar, mode, paneMode, appearance, reviewClaudeEdits, showSince, user, onDeleted, identity, project?.rootFile, project?.canEdit, project?.role, previewing, phone, shown, formatDocument, asGuest, tourOn, typesetTargets, chooseDocument, otherDoc]);
 
   // Before anything is typed: what was chosen here last, else the other open
   // files, then a few verbs. The open file is already on screen.
@@ -3874,7 +3879,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
   const canSync = !authEnabled || !!project.isMember;
   // Access exists only with sign-in, and only the owner may change it.
   const canManageSharing = authEnabled && !!project.isOwner;
-  const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(otherDoc ? docTitle(otherDoc) : project.name), outputs, ...(offersSubmission(project, asGuest) ? { onSubmission: () => setSubmissionOpen(true) } : {}), ...(accessibleOn() ? { onAccessible: () => setAccessibleOpen(true) } : {}) };
+  const downloads = { projectId: id, branch, pdfUrl: compile.result?.pdfUrl || null, pdfName: pdfFileName(otherDoc ? docTitle(otherDoc) : project.name), outputs, ...(offersSubmission(project, asGuest) ? { onSubmission: () => setSubmissionOpen(true) } : {}), ...(withAccessible ? { onAccessible: () => setAccessibleOpen(true), accessibleNot, ...(otherDoc ? { accessibleOf: project.rootFile } : {}) } : {}) };
 
   // The documents a typeset can start from: the ones with \documentclass, and the main one.
 
@@ -5126,7 +5131,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
 
       {aboutOpen && <About onClose={() => setAboutOpen(false)} />}
       {submissionOpen && <SubmissionDialog projectId={id} branch={branch} onClose={() => setSubmissionOpen(false)} />}
-      {accessibleOpen && (asGuest || project.readOnly) && <LatestAccessibleDialog projectId={id} branch={branch} onClose={() => setAccessibleOpen(false)} />}
+      {accessibleOpen && (asGuest || project.readOnly) && <LatestAccessibleDialog projectId={id} branch={branch} isShowcase={!!project.readOnly && !asGuest} onClose={() => setAccessibleOpen(false)} />}
       {accessibleOpen && !asGuest && !project.readOnly && (
         <AccessibleDialog
           projectId={id} branch={branch} rootFile={project.rootFile} files={files} canEdit={!locked}
@@ -5302,6 +5307,8 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
           project={project}
           canManage={canManageSharing}
           onClose={() => setShareOpen(false)}
+          onAccessible={withAccessible ? () => setAccessibleOpen(true) : undefined}
+          accessibleNot={accessibleNot}
           onSaved={(updated) => { setShareOpen(false); setProject((prev) => (prev ? { ...prev, share: updated.share } : prev)); }}
         />
       )}

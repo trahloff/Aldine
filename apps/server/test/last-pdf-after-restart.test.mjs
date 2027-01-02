@@ -38,7 +38,7 @@ const port = await new Promise((resolve) => { const s = net.createServer(); s.li
 Object.assign(process.env, { DATA_DIR: dataDir, META_DIR: path.join(tmp, 'meta'), CACHE_DIR: path.join(tmp, 'cache'), COMPILER_URL: `http://127.0.0.1:${port}`, ALDINE_PDF_CHECK: 'off' });
 for (const k of ['AUTH_ENABLED', 'DATABASE_URL', 'REDIS_URL', 'BASE_PATH', 'ALDINE_PROTECTED_PROJECTS', 'ALDINE_MCP_TOKEN', 'REMOTE_PROVIDERS']) delete process.env[k];
 const compiler = spawn(process.execPath, [path.resolve(here, '../../compiler/server.js')], {
-  env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, PORT: String(port), ALDINE_PREAMBLE_CACHE: '0', ALDINE_THUMBNAILS: '0', ALDINE_TEST_HOW: how },
+  env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, PORT: String(port), ALDINE_PREAMBLE_CACHE: '0', ALDINE_THUMBNAILS: '0', COMPILE_SANDBOX: 'off', ALDINE_TEST_HOW: how },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 await new Promise((resolve, reject) => {

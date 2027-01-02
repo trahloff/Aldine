@@ -1,0 +1,15 @@
+H1: Given by Its Place
+P: A. Writer
+P: November 14, 2023
+H2: 1 Pots
+P: A random pot has the height G(β | W = w) := inf{h : FH|W(h | w) ≥ β}. Later G(β | w) is the same.
+  Formula alt=capital G open paren beta given capital W equals w close paren is defined as inf open brace h such that capital F sub capital H given capital W end sub open paren h given w close paren is greater than or equal to beta close brace.
+  Formula alt=capital G open paren beta given w close paren
+H2: 2 Walks
+P: A gardener takes the step bt ∼ π(b | rt). The plan is u(k + i | k), and the cost is C(Γ(· | W)).
+  Formula alt=b sub t is distributed as pi open paren b given r sub t close paren
+  Formula alt=u open paren k plus i given k close paren
+  Formula alt=capital C open paren capital gamma open paren dot given capital W close paren close paren
+H2: 3 Lists
+P: The gate Λ(B1, B2 | c1, c2) has boards and nails.
+  Formula alt=capital lambda open paren capital B sub 1 comma capital B sub 2 vertical bar c sub 1 comma c sub 2 close paren

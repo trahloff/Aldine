@@ -14,6 +14,8 @@ export interface MenuAction {
   kind?: 'item';
   id: string;
   label: string;
+  /** A word after the label, such as "Beta": read with it. */
+  badge?: string;
   onSelect(): void;
   icon?: ReactNode;
   /** The command's keys, shown on the right. */
@@ -518,16 +520,17 @@ function MenuLevel({ tree, depth, items, anchor, initialFocus, focusNonce, label
       );
     }
     const detail = e.kind !== 'submenu' ? e.detail : undefined;
+    const text = e.kind !== 'submenu' && e.badge ? <>{e.label} <span className="badge">{e.badge}</span></> : e.label;
     const lead = (
       <>
         {hasCheck && <span className="menu__check" aria-hidden="true">{e.kind !== 'submenu' && e.checked ? <IconCheck /> : null}</span>}
         {hasIcon && <span className="menu__icon" aria-hidden="true">{e.icon}</span>}
         {detail ? (
           <span className="menu__stack">
-            <span className="menu__text" id={`${rowId(i)}-label`}>{e.label}</span>
+            <span className="menu__text" id={`${rowId(i)}-label`}>{text}</span>
             <span className="menu__detail" id={`${rowId(i)}-detail`}>{detail}</span>
           </span>
-        ) : <span className="menu__text" data-level={e.kind !== 'submenu' && e.level ? Math.min(e.level, 3) : undefined}>{e.label}</span>}
+        ) : <span className="menu__text" data-level={e.kind !== 'submenu' && e.level ? Math.min(e.level, 3) : undefined}>{text}</span>}
       </>
     );
     if (e.kind === 'submenu') {

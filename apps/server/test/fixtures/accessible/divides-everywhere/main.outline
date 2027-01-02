@@ -8,8 +8,8 @@ P: Let N be an integer with its divisors and ℓ a prime. We have ∑︁ d|N µ(
   Formula alt=the sum over d divides capital N of mu open paren d close paren equals 0
   Formula alt=the product over delta divides capital N of delta superscript r sub delta end superscript
   Formula alt=the sum over d divides gcd open paren k comma p minus 1 close paren of d
-  Formula alt=ell divides m
-  Formula alt=ell divides open paren e minus 1 close paren
+  Formula alt=ell divides n
+  Formula alt=ell divides open paren h minus 1 close paren
   Formula alt=3 divides n
   Formula alt=a divides b
   Formula alt=x sub 1 divides open paren y minus 1 close paren

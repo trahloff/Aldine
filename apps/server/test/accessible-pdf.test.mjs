@@ -133,19 +133,50 @@ eq(askedOf([{ ...power, file: '../x.tex', times: 'many', page: 'x', answer: 'lab
 const typed = { file: 'parts/b.tex', line: 8, tex: '\\qq^a' };
 const saidOf = (said, answer = 'label') => askedOf([{ ...power, answer, said }])[0].said;
 eq([saidOf({ ...typed, more: 1 }), saidOf({ ...typed, file: './parts/../b.tex' })], [typed, { ...typed, file: 'b.tex' }], 'an answer comes with the place of its comment');
-eq([undefined, 'x', { ...typed, file: '../b.tex' }, { ...typed, file: '/b.tex' }, { ...typed, line: 0 }, { ...typed, line: '8' }, { ...typed, tex: 'q'.repeat(81) }, { ...typed, tex: 'q\n^a' }, { ...typed, tex: '' }].map((x) => saidOf(x)), Array(9).fill(null), 'a place that cannot be edited is none');
+eq([undefined, 'x', { ...typed, file: '../b.tex' }, { ...typed, file: '/b.tex' }, { ...typed, line: 0 }, { ...typed, line: '8' }, { ...typed, tex: 'q'.repeat(201) }, { ...typed, tex: 'q\n^a' }, { ...typed, tex: '' }].map((x) => saidOf(x)), Array(9).fill(null), 'a place that cannot be edited is none');
 eq(saidOf(typed, null), null, 'nor has an open question one');
 const table = { kind: 'table', notation: '', now: 'none', options: [{ answer: 'none', told: 'no head' }], file: 'a.tex', line: 2, answer: 'none' };
 eq(askedOf([{ ...table, said: { file: 'a.tex', line: 1, tex: undefined } }, { ...table, options: [], said: { file: 'a.tex', line: 1, tex: '% !header' } }, { ...table, said: { file: '/a.tex', line: 1 } }, { ...table, options: [], answer: null }]).map((q) => [q.answer, q.said]), [['none', { file: 'a.tex', line: 1, tex: '' }], ['none', { file: 'a.tex', line: 1, tex: '' }], ['none', null]], 'an answered table comes with its comment line');
+const alike = { 'a.tex': '\\begin{tabular}{l}\n% !header = none\n\\begin{tabular}{l}', 'b.tex': '\\begin{tabular}{l}' };
+const alsoOf = (more) => readReport({ open: { ask: [{ ...table, line: 1, said: { file: 'a.tex', line: 2 }, ...more }] } }, src(alike)).open.ask[0];
+const tabular = '\\begin{tabular}{l}';
+eq(alsoOf({ also: [{ file: 'a.tex', line: 3, more: 1 }, { file: 'b.tex', line: 1 }, { file: 'a.tex', line: 3 }, { file: 'a.tex', line: 1 }, { file: '../b.tex', line: 1 }, { file: 'b.tex' }, 'x'] }).also, [{ file: 'a.tex', line: 3, source: tabular, twin: { nth: 2, of: 2 } }, { file: 'b.tex', line: 1, source: tabular, twin: { nth: 1, of: 1 } }], 'the other tables of a question come once each, with their lines, and not the one it asks about');
+eq([alsoOf({}), alsoOf({ also: 'x' })].map((q) => [Object.hasOwn(q, 'also'), Object.hasOwn(q.said, 'also')]), [[false, false], [false, false]], 'none from an older compiler');
+eq(alsoOf({ also: Array.from({ length: 90 }, (_, i) => ({ file: 'c.tex', line: i + 1 })) }).also.length, 60, 'sixty at most');
+eq(alsoOf({ said: { file: 'b.tex', line: 1, also: [{ file: 'a.tex', line: 2 }, { file: 'b.tex', line: 1 }, { file: '/a.tex', line: 2 }] } }).said, { file: 'b.tex', line: 1, tex: '', also: [{ file: 'a.tex', line: 2, source: '% !header = none', twin: { nth: 1, of: 1 } }] }, 'and so do their comments');
+eq(Object.hasOwn(askedOf([{ ...power, also: [{ file: 'a.tex', line: 1 }] }])[0], 'also'), false, 'a notation has none');
 const rows = { kind: 'table', notation: '', options: ['2 columns', 'rows 1, 7 and 13', `rows ${Array.from({ length: 20 }, (_, i) => 101 + i * 7).join(', ')} and 3 columns`, 'r'.repeat(401)].map((answer) => ({ answer, told: 'x' })), file: 'a.tex', line: 1 };
 eq(askedOf([rows])[0].options, rows.options.slice(0, 3), 'the heads of a long table are listed in full');
 const several = (n, letter, more) => Array.from({ length: n }, (_, i) => ({ ...power, tex: `${letter}^${i}`, ...more }));
-eq(askedOf([...several(50, 'r', { answer: 'label' }), ...several(30, 'q')]).map((q) => [q.tex, q.answer]), [...Array.from({ length: 10 }, (_, i) => [`q^${i}`, null]), ...Array.from({ length: 40 }, (_, i) => [`r^${i}`, 'label'])], 'ten open ones at most, then forty with an answer, the first of each');
+eq(askedOf([...several(50, 'r', { answer: 'label' }), ...several(30, 'q')]).map((q) => [q.tex, q.answer]), [...Array.from({ length: 20 }, (_, i) => [`q^${i}`, null]), ...Array.from({ length: 40 }, (_, i) => [`r^${i}`, 'label'])], 'twenty open ones at most, then forty with an answer, the first of each');
 eq(askedOf([{ ...power, kind: 'else' }, 'x', { ...power, tex: '' }, { ...power, tex: 'q'.repeat(81) }, { ...power, tex: 'q\n^a' }, { ...power, tex: 'q\u202e^a' }, { ...power, options: [] }, { ...power, options: 'x' }]), [], 'what cannot be answered is not asked');
 eq(askedOf([{ ...power, now: 'a' }, { ...power, now: 'b' }, { ...power, tex: 'r^b' }, { ...power, tex: 'r^b', answer: 'label' }]).map((q) => [q.tex, q.now, q.answer]), [['q^a', 'a', null], ['r^b', 'q superscript a', 'label']], 'one comment answers for a notation, so it is asked about once');
 const [told] = askedOf([{ ...power, notation: 'n'.repeat(900), now: 't'.repeat(900), options: [{ answer: 'v'.repeat(61), told: 'x' }, { answer: 'a\nb', told: 'x' }, { answer: 'power', told: 'y'.repeat(900) }, { answer: 'power', told: 'again' }, { answer: 'label' }, 'x', 'x', 'x', { answer: 'ninth' }] }]);
 eq([told.notation.length, told.now.length, told.options.map((x) => [x.answer, x.told.length])], [401, 401, [['power', 401], ['label', 5]]], 'texts to show are cut, answers are not');
 eq(askedOf([{ kind: 'sign', notation: '~', tex: '\\sim' }, { kind: 'table', notation: '', comment: '% !header', options: [{ answer: 'none', told: 'no head' }], file: 'a.tex', line: 1 }]).map((q) => [q.kind, q.tex, q.options.length]), [['sign', '\\sim', 0], ['table', '', 1]], 'a sign takes own words, a table has no formula');
+
+// ---- every table of the paper, as it is told
+const loaves = { file: 'a.tex', line: 2, page: 4, name: 'Loaves sold', cells: [['Bakery', '2025'], ['North', null]], rows: 2, columns: 2, head: { rows: 1, columns: [1] }, said: false, build: 'll/1' };
+const tablesOf = (tables, files) => readReport({ tables }, files).tables;
+eq([Object.hasOwn(readReport({}), 'tables'), tablesOf('x'), tablesOf([])], [false, undefined, []], 'an older compiler lists no tables');
+eq(tablesOf([loaves], src({ 'a.tex': 'x\n\\begin{tabular}{ll}\n\\begin{tabular}{ll}' })), [{ ...loaves, saidAt: null, source: '\\begin{tabular}{ll}', twin: { nth: 1, of: 2 } }], 'a table arrives as it was sent, with its line');
+eq(tablesOf([{ ...loaves, more: 1, file: '../a.tex', name: 7, page: 4, cells: [['a\u0007b', 5], ['x'], 'y'], rows: -1, columns: 'x', head: 'x', said: 'yes', build: 3 }]), [{ file: null, line: null, page: 4, name: 'Table on page 4', cells: [['a b', ''], ['x', ''], ['', '']], rows: 3, columns: 2, head: { rows: 0, columns: [] }, said: false, saidAt: null, build: '', source: null, twin: null }], 'other values are dropped, and short rows filled up');
+eq(tablesOf([{ ...loaves, rows: 30, columns: 20, head: { rows: [9, 1, 1, '2', 31, 0, -3], columns: [3, 1, 21] } }, { ...loaves, head: { rows: 9, columns: 1 } }]).map((t) => t.head), [{ rows: [1, 9], columns: [1, 3] }, { rows: 2, columns: [] }], 'only rows and columns the table has');
+const spansOf = (spans, more = {}) => tablesOf([{ ...loaves, spans, ...more }])[0].spans;
+eq([spansOf(undefined), spansOf('x'), spansOf([])], [undefined, undefined, []], 'a compiler that sends no spans is told from a table without any');
+eq(spansOf([[2, 1, 1, 2], [1, 1, 2, 2], [1, 1, 1, 1], [0, 1, 2, 1], [1, 1, 0, 2], [1, -1, 1, 2], [2, 1, 2, 1], [1, 2, 1, 2], [1, 1, 1.5, 2], ['1', 1, 1, 2], [1, 1, 2], [1, 1, 2, 1, 1], null, 'x', {}]), [[2, 1, 1, 2], [1, 1, 2, 2]], 'only spans of more than one place, within the picture');
+eq(spansOf(Array(200).fill([1, 1, 1, 2])).length, 96, 'and no more than places');
+const saidAtOf = (saidAt, more = {}) => tablesOf([{ ...loaves, said: true, saidAt, ...more }], src({ 'b.tex': 'x\n% !header = none\n% !header = none' }))[0].saidAt;
+eq(saidAtOf({ file: 'b.tex', line: 3 }), { file: 'b.tex', line: 3, source: '% !header = none', twin: { nth: 2, of: 2 } }, 'the comment that decides, in another file, with its line');
+eq(saidAtOf({ file: 'c.sty', line: 3, more: 1 }), { file: 'c.sty', line: 3, source: null, twin: null }, 'or without, where the file is not known');
+eq([undefined, 'x', {}, { file: '../b.tex', line: 2 }, { file: '/b.tex', line: 2 }, { file: 'b.tex' }, { file: 'b.tex', line: 0 }].map((v) => saidAtOf(v)), Array(7).fill(null), 'nothing outside the project or without a line');
+eq(saidAtOf({ file: 'b.tex', line: 2 }, { said: false }), null, 'and none of a table that nobody spoke for');
+const [wide] = tablesOf([{ ...loaves, cells: Array(20).fill(Array(20).fill('\u{1F956}'.repeat(50))), rows: 20, columns: 20, build: 'b'.repeat(900) }]);
+eq([wide.cells.length, wide.cells[0].length, [...wide.cells[0][0]].length, wide.rows, wide.columns, wide.build.length], [8, 12, 40, 20, 20, 64], 'eight rows of twelve columns, and short texts');
+eq(new Set(tablesOf(['b', 'c'].map((x) => ({ ...loaves, build: 'b'.repeat(900) + x }))).map((t) => t.build)).size, 2, 'long ways to build one stay apart');
+eq([tablesOf(Array(70).fill(loaves)).length, tablesOf([{ ...loaves, cells: [] }, { ...loaves, cells: [[]] }, { ...loaves, cells: 'x' }, 'x'])], [60, []], 'sixty at most, and none without cells');
+eq([{ tablesMore: 15 }, {}, { tablesMore: -1 }, { tablesMore: '15' }, { tables: Array(70).fill(loaves), tablesMore: 5 }].map((r) => readReport({ tables: [loaves], ...r }).tablesMore), [15, 0, 0, 0, 15], 'how many are not listed');
+eq(readReport({ tablesMore: 3 }).tablesMore, undefined, 'and nothing of it without a list');
 eq(Object.hasOwn(readReport({ decisions: [{ text: 'x' }] }), 'decisions'), false, 'what the writer decided stays here');
 
 // ---- a PDF, its web page and its report
@@ -182,6 +213,8 @@ const gus = { cookie: [joined.headers['set-cookie']].flat().find((c) => c.starts
 eq((await call('POST', base, gus, {})).statusCode, 403, 'a guest never typesets');
 const latest = await call('GET', base, gus);
 eq(latest.statusCode, 200, 'but sees the one made last');
+const madeSaid = async (who, branch = 'main') => (await call('GET', `/api/projects/${P}/compile-status?branch=${branch}`, who)).json().accessibleMade;
+eq([await madeSaid(gus), await madeSaid(gus, 'empty'), await madeSaid(owner)], [true, undefined, undefined], 'and is told that there is one as the project opens, where there is; who can make one needs no telling');
 eq((await call('GET', latest.json().url, gus)).body, '%PDF-1.7\nrun 2', 'and downloads it, as they do the PDF');
 eq([latest.json().older, Date.now() - latest.json().madeAt < 60_000], [false, true], 'made just now, from the text as it is');
 eq((await call('GET', latest.json().web, gus)).body, '<!DOCTYPE html>\n<title>run 2</title>', 'and its web page');

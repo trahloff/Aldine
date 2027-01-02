@@ -11,22 +11,22 @@ P: The curves A+−, A(+−), A(−) +−, B+− 0,0, B++ 0,0 and B−+(x) have 
   Formula alt=x superscript plus
   Formula alt=open paren capital T sub x end sub capital U close paren superscript omega equals capital T sub x end sub capital V
   Formula alt=omega
-  Formula alt=capital G equals the square from i equals 1 to n of capital P sub m sub i end sub
+  Formula alt=capital H equals the square from j equals 1 to k of capital P sub m sub j end sub
   Formula alt=capital G square capital H
   Formula alt=20 times 2 to the power j minus 4 end power quantity quantity k minus 1 end quantity choose quantity j minus 4 end quantity end quantity plus 9 times 2 to the power j minus 1 end power
   Formula alt=2 to the power s end power s plus 2 to the power j end power j
   Formula alt=2 to the s
 H1: 2 Ends of displays
-P: The bound is x ≤ a n − 1 − ϵ4, ϵ4 < ϵ2, and the point is P = (︃ 12 35 ≈ 0.0039 , − 29 57 )︃ as above. (1) a = 
-  Formula alt=x is less than or equal to the fraction a over n minus 1 end fraction minus epsilon sub 4,
-  Formula alt=epsilon sub 4 is less than epsilon sub 2
+P: The bound is x ≤ a n − 1 − ϵ5, ϵ5 < ϵ3, and the point is P = (︃ 12 35 ≈ 0.0039 , − 29 57 )︃ as above. (1) a = 
+  Formula alt=x is less than or equal to the fraction a over n minus 1 end fraction minus epsilon sub 5,
+  Formula alt=epsilon sub 5 is less than epsilon sub 3
   Formula alt=capital P equals open paren 12 over 35 is approximately 0.0039,
   Formula alt=minus 29 over 57 close paren
   Formula alt=a equals b, equation (1)
   Formula alt=k -
   Formula alt=n -
   Formula alt=k minus 1
-  Formula alt=capital U equals open bracket a table of 2 rows; row 1: 1, 0; row 2: 0, 1; end table close bracket comma, capital V equals open paren a table of 2 rows; row 1: 1, blank; row 2: blank, 1; end table close paren.
+  Formula alt=capital U equals open bracket a matrix of 2 rows; row 1: 1, 0; row 2: 0, 1; end matrix close bracket comma, capital V equals open paren a matrix of 2 rows; row 1: 1, blank; row 2: blank, 1; end matrix close paren.
 H1: 3 Proofs typed by hand
 P: Theorem 1. All is well with x.
   Formula alt=x

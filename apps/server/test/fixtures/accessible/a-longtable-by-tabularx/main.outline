@@ -1,7 +1,7 @@
 H1: 1 Norms and compact sets
-P: For all η ∈ K and a ∈ K we have (1) q+ (︃ 1 N + ||η(t, x)||ℓ1 )︃ ≤ sup x (︁ 1 + ||η(t, x)||p ℓ1 )︁ . And ⃓ ⃓ E
-  Formula alt=bold eta in bold script capital K
-  Formula alt=a in script capital K
+P: For all η ∈ M and a ∈ M we have (1) q+ (︃ 1 N + ||η(t, x)||ℓ1 )︃ ≤ sup x (︁ 1 + ||η(t, x)||p ℓ1 )︁ . And ⃓ ⃓ E
+  Formula alt=bold eta in bold script capital M
+  Formula alt=a in script capital M
   Formula alt=q sub plus open paren the fraction 1 over capital N end fraction plus double vertical bar eta open paren t comma x close paren double vertical bar sub ell sub 1 end sub close paren is less than or equal to the sup over x of open paren 1 plus double vertical bar eta open paren t comma x close paren double vertical bar sub ell sub 1 end sub to the p close paren. equation (1)
   Formula alt=capital E open bracket vertical bar capital S open paren n plus 1 close paren vertical bar given capital F sub n close bracket
 Sect
@@ -34,7 +34,7 @@ Sect
       TH: Terms
       TH: Name
     TR
-      TD: 8
+      TH: 8
       TD: 1, 7, 41, . . .
         Formula alt=1 comma 7 comma 41 comma dot dot dot
       TD: A name: the numbers of the mill
@@ -43,7 +43,7 @@ Sect
         P: the numbers of the mill
           Formula alt=the numbers of the mill
     TR
-      TD: 9
+      TH: 9
       TD: 1, 8, 55, . . .
         Formula alt=1 comma 8 comma 55 comma dot dot dot
       TD: no name

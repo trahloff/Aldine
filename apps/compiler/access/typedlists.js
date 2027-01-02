@@ -80,13 +80,19 @@ function findTypedLists(doc) {
       const sign = signOf(list[i])?.sign;
       if (!sign) continue;
       let end = i + 1;
+      // a table or a figure that floats between two of them stands behind the list
+      const floats = [];
+      let before = null;
       for (; end < list.length; end++) {
+        let n = end;
+        while (list[n]?.float) n++;
+        if (n > end && signOf(list[n])?.sign === sign) { before ??= [...list]; floats.push(...list.slice(end, n)); replace(list, end, n - end, []); }
         const more = linesOf(list[end]);
         if (more.length > 1) replace(list, end, 1, more);
         if (signOf(list[end])?.sign !== sign) break;
       }
-      if (end - i < (DASH.test(sign) ? 3 : 2)) continue;
-      replace(list, i, end - i, [block('L', list.slice(i, end).map(itemOf))]);
+      if (end - i < (DASH.test(sign) ? 3 : 2)) { if (before) replace(list, 0, list.length, before); continue; }
+      replace(list, i, end - i, [block('L', list.slice(i, end).map(itemOf)), ...floats]);
     }
   }
 }

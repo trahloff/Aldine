@@ -10,7 +10,7 @@ const SCRIPTED = /^m(?:sub|sup|subsup)$/;
 /** What the paper has to speak of for a name of two or three letters to be one. */
 const NAMES = {
   an: /\banalytif|\b(?:complex|rigid|real)[- ]analytic|\banalytic\s+(?:space|variet|stack|manifold|geometry|topology|GAGA)|\bGAGA\b/i,
-  top: /\btopological/i, et: /\b[ée]tale/i, ab: /\babelian/i, op: /\bopposite/i, sep: /\bseparab/i, sm: /\bsmooth\s+(?:locus|part|points?)/i,
+  top: /\btopological/i, et: /\b[ée]tale/i, ab: /\babelian/i, ac: /\babsolutely[- ]continuous/i, op: /\bopposite/i, sep: /\bseparab/i, sm: /\bsmooth\s+(?:locus|part|points?)/i,
   sh: /\bstrict(?:ly)?\s+hensel/i, nr: /\bunramified/i, ur: /\bunramified/i, cl: /\bclosure|\bclass(?:ical|\s+group)/i, tor: /\btorsion/i, alg: /\balgebraic/i, al: /\balgebraic/i,
   perf: /\bperfect/i, rig: /\brigid/i, cris: /\bcrystalline/i, ss: /\bsemi-?(?:simple|stable)/i, hol: /\bholomorphic/i,
 };
@@ -51,10 +51,11 @@ function isOwner(x, isMap) {
 
 /** The names a paper has: { names, romans }; `speaks(regex)`: whether its words do. romans: the letters and numbers that have a II. */
 function scriptNames(trees, speaks) {
-  const [names, romans] = [new Set(), new Set()];
+  const [names, romans, below, above] = [new Set(), new Set(), new Set(), new Set()];
   for (const tree of trees) {
     each(tree, (x) => {
       for (const key of scriptsOf(x)) {
+        (isAbove(x, key) ? above : below).add(wordOf(x[key]) || plain(x[key]));
         const last = x[key]?.type === 'mrow' ? x[key].kids.findLastIndex((k) => k.type === 'mo' && k.text === ',') : -1;
         const word = wordOf(last < 0 ? x[key] : { type: 'mrow', kids: x[key].kids.slice(last + 1).filter((k) => k.type !== 'mspace') });
         if (!word) continue;
@@ -66,6 +67,8 @@ function scriptNames(trees, speaks) {
   }
   // X^{al} beside X^{an}; alone it may be a product
   if (!names.has('an')) names.delete('al');
+  // M^{ab} beside M^a and M^b, or beside L_{ab}: two places, whatever group is abelian
+  if (below.has('ab') || (above.has('a') && above.has('b')) || ['ba', 'bc', 'ac', 'cd'].some((pair) => above.has(pair) || below.has(pair))) names.delete('ab');
   return { names, romans };
 }
 

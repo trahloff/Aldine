@@ -28,11 +28,11 @@ Table
 P: shows it.
 Table
   TR
-    TH: CEP
-    TD: Critical End Point
+    TH: HWM
+    TD: High Water Mark
   TR
-    TH: DSE
-    TD: Dyson-Schwinger Equations
+    TH: NBS
+    TD: North-Bound Streams
   TR
-    TH: QCD
-    TD: Quantum Chromo Dynamics
+    TH: OLC
+    TD: Old Locks Canal

@@ -1,5 +1,5 @@
 H1: 1 Columns of two
 P: Let e+ = (︁a b )︁ and 1 2 3 4 (︃ x+ x− )︃ = P (︃ y+ y− )︃ , P = (︃ )︃ , (u, v)P (︃ u v )︃ . There are (︁5 2 )︁
   Formula alt=e sub plus equals open paren a table of 2 rows; row 1: a; row 2: b; end table close paren
-  Formula alt=open paren a table of 2 rows; row 1: x sub plus; row 2: x sub minus; end table close paren equals capital P open paren a table of 2 rows; row 1: y sub plus; row 2: y sub minus; end table close paren comma, capital P equals open paren a table of 2 rows; row 1: 1, 2; row 2: 3, 4; end table close paren comma, open paren u comma v close paren capital P open paren a table of 2 rows; row 1: u; row 2: v; end table close paren.
+  Formula alt=open paren a matrix of 2 rows; row 1: x sub plus; row 2: x sub minus; end matrix close paren equals capital P open paren a matrix of 2 rows; row 1: y sub plus; row 2: y sub minus; end matrix close paren comma, capital P equals open paren a matrix of 2 rows; row 1: 1, 2; row 2: 3, 4; end matrix close paren comma, open paren u comma v close paren capital P open paren a matrix of 2 rows; row 1: u; row 2: v; end matrix close paren.
   Formula alt=5 choose 2

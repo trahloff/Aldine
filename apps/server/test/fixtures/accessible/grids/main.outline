@@ -37,26 +37,26 @@ Sect
       TH: Fleeces
     TR
       TH [1x2]: White
-      TD: 1–2
+      TH: 1–2
       TD: 12
     TR
-      TD: 2–3
+      TH: 2–3
       TD: 15
     TR
       TH [1x5]: Grey + Brown
-      TD: 1–2
+      TH: 1–2
       TD: 97
     TR
-      TD: 2–3
+      TH: 2–3
       TD: 74
     TR
-      TD: 3–4
+      TH: 3–4
       TD: 44
     TR
-      TD: 4–5
+      TH: 4–5
       TD: 14
     TR
-      TD: 5–6
+      TH: 5–6
       TD: 9
 Sect
   Caption: Table 3: Ways to two mills.

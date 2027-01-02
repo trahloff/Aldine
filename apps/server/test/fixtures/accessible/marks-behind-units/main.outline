@@ -1,0 +1,48 @@
+P: Mills. The mill stands on a hill, and the wind is strong there in May.
+Sect
+  Caption: TABLE I. W1 letters
+  Table
+    TR
+      TH: Sack
+      TH: Press
+      TH: Weight
+      TH: Pull
+    TR
+      TH: Rye
+      TD: 4 kPa b
+        Reference
+      TD: g/cm3e
+        Formula alt=g over cm cubed
+        Reference
+      TD: 7.5 N a
+        Reference
+    TR
+      TH: Oat
+      TD: 6 kPa
+      TD: t/m3c
+        Formula alt=t over m cubed
+        Reference
+      TD: 7.7 a
+        Reference
+    TR
+      TH: Corn
+      TD: 9 kPa d
+        Reference
+      TD: 7.1
+      TD: 8.8 kN b
+        Reference
+  Note: a In May.
+    Lbl: a
+    P: In May.
+  Note: b By hand.
+    Lbl: b
+    P: By hand.
+  Note: c By the miller.
+    Lbl: c
+    P: By the miller.
+  Note: d By night.
+    Lbl: d
+    P: By night.
+  Note: e By the cart.
+    Lbl: e
+    P: By the cart.

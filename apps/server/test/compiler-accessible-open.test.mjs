@@ -72,7 +72,7 @@ eq(said.notes.filter((x) => x.kind === 'answer').map((x) => [x.line, x.text]), [
   [18, 'This answer is empty: % !say \\prec'],
 ], 'answers of no use are told');
 const open = said.open.ask.filter((x) => !x.answer).map((x) => x.tex);
-eq(open, ['w^t, z^t, \\hat{w}^s', '\\star'], 'one question for one letter with what stands above it, and for the same above another; none for u_i^t and K^t, which are no powers, and none for a bar at an end and for what has a clear name');
+eq(open, ['w^t, z^t', '\\star'], 'one question for the same above several letters, and another for another above one of them; none for u_i^t and K^t, which are no powers, and none for a bar at an end and for what has a clear name');
 for (const told of ['q to the b', 'q to the power b sub 1 end power', 'a or b']) check(words.includes(told), `one comment for several, and ∨ as ∧: ${told}`);
 eq(said.open.ask.filter((x) => x.answer).map((x) => `${x.tex} = ${x.answer}`).sort(), ['AGE = name', 'Ro = name', '\\equiv = is defined as', '\\wedge = and', 'q^b, q^{b_{1}} = power', '\\mathbf{v}^k = power', '\\rho^N = power', '\\sim = has the distribution', 'm^a = label', '| = divides'].sort(), 'what has been answered is shown with its answer');
 check(said.open.ask.findIndex((x) => x.answer) >= open.length, 'behind what is open');
@@ -87,6 +87,43 @@ const spanish = made('answers-in-spanish');
 const enEspanol = spanish.formulas.map((x) => x.alt);
 for (const told of ['X mayúscula tiene la distribución Y mayúscula', 'f is given g', 'm superíndice a']) check(enEspanol.includes(told), `${told}: ${enEspanol}`);
 check(spanish.open.ask.some((x) => x.tex === 'w^t' && x.options[0].told === 'w a la t'), 'the questions are in the language of the paper');
+
+// ---- one order for all kinds: how often, how likely wrong, and what that costs
+const entry = (kind, tex, more) => ({ kind, key: tex, notation: tex, basis: 'nothing', times: more.worth, ask: () => ({ tex, now: '', options: [] }), ...more });
+const mixed = [
+  entry('name', 'ab', { worth: 9, doubt: 0.9 }), entry('name', 'cd', { worth: 9, doubt: 0.2 }), entry('sign', '\\perp', { worth: 12 }), entry('table', '!header', { worth: 4, doubt: 0.8 }),
+  entry('script', 'x^k', { worth: 20, doubt: 0.6 }), entry('name', 'ef', { worth: 9, doubt: 0.2, harm: 3 }),
+];
+eq(questionsOf(mixed, (x) => x, () => '').ask.map((x) => x.tex), ['x^k', '!header', 'ab', '\\perp', 'ef', 'cd'], 'one order for all kinds of questions');
+const lots = Array.from({ length: 23 }, (_, i) => entry('name', `n${i}`, { worth: 30 - i, doubt: 0.5 }));
+eq([questionsOf(lots, (x) => x, () => '').ask.length, questionsOf(lots, (x) => x, () => '').more], [20, 3], 'twenty, and how many more there are');
+
+const places = (list) => questionsOf(list, (x) => x, () => '').ask.map((x) => x.tex).join(' ');
+const often = (kind, letter, n, worth) => Array.from({ length: n }, (_, i) => entry(kind, `${letter}${i}`, { worth: worth - i, doubt: 0.5 }));
+eq(places([...often('table', 't', 4, 40), ...often('name', 'n', 4, 9)]), 't0 t1 n0 n1 n2 t2 t3 n3', 'two tables at most among the first five');
+eq(places(often('table', 't', 4, 40)), 't0 t1 t2 t3', 'where there is nothing else, all of them');
+eq(places([entry('name', 'once', { worth: 1, doubt: 0.6 }), entry('name', 'rare', { worth: 1, doubt: 0.4 }), entry('name', 'sure', { worth: 9, doubt: 0.02, harm: 3 }), entry('name', 'much', { worth: 40, doubt: 0.02, harm: 3 })]), 'much once', 'no question about a name that hardly anybody would hear told wrongly');
+
+// ---- how sure a sign is: signscore.js says it
+const signAt = (text, more) => ({ role: 'Formula', kids: [], tree: { type: 'mrow', kids: [{ type: 'mi', text: 'a' }, { type: 'mo', text, ...more }, { type: 'mi', text: 'b' }] } });
+const ofSigns = (signs) => questionsOf(decisionsIn(signs, () => 1, () => ({ file: 'main.tex', line: 1 })), (x) => x, () => '').ask.map((x) => [x.tex, x.times, x.now]);
+const signs = (n, ...sign) => Array.from({ length: n }, () => signAt(...sign));
+eq(ofSigns([...signs(3, '≃', { said: 'similar-or-equal sign' }), ...signs(3, '∘', { said: 'circle' }), ...signs(3, '⊥', { said: 'perpendicular sign', doubt: 0.2 })]).map(([tex]) => tex), ['\\circ', '\\simeq', '\\perp'], 'by how likely a sign has a meaning');
+eq(ofSigns([...[0.1, 0.9, 0.9].map((doubt) => signAt('⊥', { said: 'perpendicular sign', doubt })), ...signs(3, '≃', { said: 'similar-or-equal sign' })]).map(([tex]) => tex), ['\\perp', '\\simeq'], 'the mean of its places');
+eq(ofSigns(signs(2, '∼', { said: 'is about', doubt: 0.1 })), [], 'no question about a word that is likely right');
+eq(ofSigns(signs(2, '∼', { said: 'is about', doubt: 0.4 })), [['\\sim', 2, 'a is about b']], 'but about one that is likely wrong');
+eq(ofSigns([...signs(2, '∼', { said: 'is about', doubt: 0.4 }), ...signs(2, '∼', { said: 'tilde', doubt: 0.9 }), ...signs(3, '∼', { said: 'scales as', doubt: 0.4 })]), [['\\sim', 2, 'a tilde b']], 'one question for a sign, for its bare name first');
+
+// ---- one question for the tables of one build, asked of the largest
+const tableAt = (line, more) => ({ element: { line }, now: 'first row', options: ['first row', '2 rows'].map((answer) => ({ answer, told: `${answer} named` })), ...more });
+const tablesIn = (tables) => questionsOf(decisionsIn([], () => 1, ({ line }) => ({ file: line ? 'main.tex' : null, line }), tables), (x) => x, (at) => at.file);
+const ofBuild = tablesIn([tableAt(10, { times: 4, build: 'Oven | Loaves' }), tableAt(20, { times: 9, build: 'Oven | Loaves' }), tableAt(30, { times: 12, build: 'Tray | Rolls' }), tableAt(null, { times: 2, build: 'Oven | Loaves' }), tableAt(40, { times: 1, build: null }), tableAt(50, { times: 1 })]);
+eq(ofBuild.ask.map((x) => [x.line, x.times, x.also]), [[20, 3, [{ file: 'main.tex', line: 10 }]], [30, 1, undefined], [40, 1, undefined], [50, 1, undefined]], 'tables of one build are one question, and those of none one each');
+check(ofBuild.ask.every((x) => !('tex' in x) && x.notation === '' && x.comment === '% !header'), 'with the comment for a table');
+const saidAt = (line, answer) => tableAt(line + 1, { build: 'Oven | Loaves', now: answer, said: { answer, file: 'main.tex', line, typed: '!header' } });
+eq(tablesIn([saidAt(9, '2 rows'), saidAt(19, '2 rows'), saidAt(29, 'first row')]).ask.map((x) => [x.answer, x.said]), [
+  ['2 rows', { file: 'main.tex', line: 9, tex: '!header', also: [{ file: 'main.tex', line: 19 }] }], ['first row', { file: 'main.tex', line: 29, tex: '!header' }],
+], 'and what was answered for all of them is changed for all');
 
 // ---- what an author's comment may hold
 const read = (typed, answer) => readAnswers([{ typed, answer }], (tex) => tex)[0];
@@ -152,7 +189,7 @@ eq([cut.length, cut.filter((x) => x.basis === 'author').length], [200, 1], 'the 
 const named = made('signs-in-the-papers-words');
 const ofPaper = named.formulas.map((x) => x.alt);
 for (const told of [
-  'the number of capital S', '2 the number of capital S', 'capital D sub KL open paren capital P relative to capital Q close paren', 'capital D sub JS open paren capital P double vertical bar capital Q close paren',
+  'the number of capital S', '2 the number of capital S', 'the number of capital A the number of capital B is less than or equal to n the number of capital C', 'capital D sub KL open paren capital P relative to capital Q close paren', 'capital D sub JS open paren capital P double vertical bar capital Q close paren',
   'capital H open bracket c relative to d close bracket', 'mu sub capital Y given capital X end sub', 'f vertical bar sub capital X', 'a sub i vertical bar j end sub', 'f convolved with g', 'capital V star capital W',
   'the product over delta divides capital N of eta sub delta', 'x join y', 'x meet y', 'fraktur p sub 1 to the power k sub 1 end power', 'fraktur a superscript e',
 ]) check(ofPaper.includes(told), `in the paper's words: ${told}, of ${ofPaper.join(' / ')}`);
@@ -163,11 +200,11 @@ for (const told of [
   'capital X hash capital Y', 'hash capital H', 'open angle bracket capital S subject to capital R close angle bracket', 'open angle bracket x vertical bar y close angle bracket', 'capital G asterisk capital H', 'f asterisk g',
   'alpha wedge beta', 'gamma vee delta', 'fraktur m superscript i',
 ]) check(ofOthers.includes(told), `and not where it has others: ${told}, of ${ofOthers.join(' / ')}`);
-eq(others.open.ask.map((x) => x.tex), ['*', '\\vee', 'v^i, u^j, v^{j+1}, v^{i_{1}}'], 'no matrices, no simplices, no states, no transpose; and ∧ has the name of forms');
-// names near the line come first, told as a name or not
+eq(others.open.ask.map((x) => x.tex), ['u^i, v^i', '*', '\\vee'], 'the same above two letters is one question, v^{j+1} would be another; no matrices, no simplices, no states, no transpose; and ∧ has the name of forms');
+// names near the line: one told as a name, which may be a product, costs more than one told by its letters
 const near = [['XY', true], ['QR', false]].map(([name, isName]) => ({ role: 'Formula', kids: [], tree: { type: 'mrow', kids: isName ? [{ type: 'mi', text: name, upright: true }, { type: 'mn', text: '2' }] : [...name].map((text) => ({ type: 'mi', text, face: 'it', upright: false })) } }));
 const doubted = questionsOf(decisionsIn([...wedges, ...wedges, ...near], () => 1, () => ({ file: 'main.tex', line: 1 }), [], new Map([['XY', { doubt: 0.5 }], ['QR', { doubt: 1 }]])), (x) => x, () => '').ask;
-eq(doubted.map((x) => [x.tex, x.now]), [['QR', 'capital Q capital R'], ['XY', 'XY'], ['\\wedge', 'a wedge b']], 'names first, the most doubtful before the others');
+eq(doubted.map((x) => [x.tex, x.now]), [['\\wedge', 'a wedge b'], ['XY', 'XY'], ['QR', 'capital Q capital R']], 'one order: the sign stands six times, the name may be false, the letters are only clumsy');
 
 // ---- a square by its own place, whatever labels the letter has elsewhere
 const squares = made('squares-beside-labels').formulas.map((x) => x.alt);
@@ -177,11 +214,15 @@ for (const told of [
   'capital C superscript 2 open paren capital omega close paren', 'f in capital L superscript 2', 'w superscript 1 minus w superscript 2', 'capital F superscript 2 equals capital B union capital C', 'omega sub 34 superscript 2 equals delta',
   'b sub 0 superscript 3 open paren u close paren equals b sub 0 superscript 3 plus 1', 'open brace u superscript 0 comma u superscript 2 comma dot dot dot comma u superscript 2 k end superscript close brace', '1 plus u squared', 'v sub k superscript 1 minus s end superscript',
 ]) check(squares.includes(told), `squares and labels: ${told}, of ${squares.join(' / ')}`);
+for (const told of [
+  'capital K sub 1 superscript 3 equals k sub 1 superscript 3 plus k sub 1 superscript capital G comma 3 end superscript', 'capital E colon capital Y squared equals capital X cubed plus capital A capital X plus capital B',
+  'capital theta squared equals theta sub 2 squared equals 0', 'h sub 1 superscript 2 plus h sub 2 superscript 2',
+]) check(squares.includes(told), `of an equation all or none: ${told}, of ${squares.join(' / ')}`);
 const simplex = made('a-simplex-has-dimensions').formulas.map((x) => x.alt);
 for (const told of ['capital delta superscript m minus 1 end superscript', 'capital delta squared plus 1', 'open paren 1 plus capital delta close paren to the power m minus 1 end power']) check(simplex.includes(told), `a simplex: ${told}`);
 
 // ---- the limits of the dialog, and one answer against several
-const raisedTo = (base, high) => ({ role: 'Formula', kids: [], tree: { type: 'msup', base: { type: 'mi', text: base, face: 'it', upright: false }, script: { type: 'mi', text: high, face: 'it', upright: false } } });
+const raisedTo = (base, high) => ({ role: 'Formula', kids: [], tree: { type: 'msup', base: { type: 'mi', text: base, face: 'it', upright: false }, script: { type: 'mi', text: high, face: 'it', upright: false, points: 5 } } });
 const many = [...'abcdfghjkqruvwxyz'].map((base) => raisedTo(base, 'n'));
 const askOf = (doc) => questionsOf(decisionsIn(doc, () => 1, () => ({ file: 'main.tex', line: 1 })), (x) => x, () => 'main.tex').ask;
 const [joined] = askOf(many);
@@ -189,3 +230,17 @@ check(joined.tex.length <= 80 && joined.tex.split(', ').length > 9, `no longer t
 const answeredWith = (...lines) => { const own = byKey(readAnswers(lines.map(([typed, answer], i) => ({ typed, answer, file: 1, line: i + 1 })), (tex) => tex)); for (const x of many) { delete x.tree.answered; delete x.tree.script.upper; answer(x.tree, own); } return askOf(many); };
 const afterwards = answeredWith(['b^n', 'label'], [joined.tex, 'power']);
 eq(afterwards.map((x) => [x.answer, x.said.tex]).sort(), [['label', 'b^n'], ['power', joined.tex]], 'one line beats the joint one for its letter, wherever it stands; the joint one comes back as it was; and what did not fit in is not asked again');
+
+// ---- what only a power can be, what none can, and the larger of two numbers
+for (const [name, ...all] of [
+  ['what-only-a-power-can-be', 'the sum from i equals 0 to infinity of the fraction s to the i over i factorial end fraction', 'the sum from k equals 0 to infinity of lambda to the k', 'the integral from 0 to infinity of v to the power a minus 1 end power e to the power minus v end power d v',
+    'open paren a plus b close paren to the beta is less than or equal to a to the power beta end power plus b to the beta', 'open paren mu circle sign sigma close paren cubed equals mu cubed circle sign sigma cubed', '1 minus u to the n', 'capital W sub k squared capital F', 'open bracket phi close bracket equals capital L squared',
+    'the fraction open paren the sum over j of capital I sub j close paren squared over the sum over j of capital I sub j squared end fraction', 'capital M sub r to the gamma', 'capital J plus capital S to the power minus 1 over 2 end power capital B capital S to the power minus 1 over 2 end power in capital V'],
+  ['what-is-no-exponent', 'double vertical bar u double vertical bar sub beta comma r end sub superscript open bracket a comma plus infinity close paren', 's superscript 4 capital D end superscript', 'h sub 2 superscript minus epsilon rho end superscript', 'e to the power open paren t plus 1 close paren end power', '12 superscript 0', '10 to the 0',
+    'mu superscript 4 He', '5 d superscript 2 capital D sub 5 over 2 end sub', '4 f superscript 2 capital F sub 7 over 2 end sub', 'x squared'],
+  ['names-that-stand-above', 'blackboard capital Q superscript capital T', 'QL superscript 3', 'SNR cubed', 'vertical bar v vertical bar sub En superscript r', 'vertical bar v vertical bar sub En to the r', 'open brace f comma g close brace superscript open paren m minus 2 close paren',
+    'open paren f plus g close paren to the power open paren m minus 2 close paren end power', 'open paren y minus capital A theta close paren superscript t end superscript capital V open paren y minus capital A theta close paren', 'open paren 1 plus r close paren to the t',
+    'superscript 3 capital D sub 5 superscript 2 over 0 end superscript', 'capital delta superscript 17 end superscript capital O', 'eta sub 1 superscript 11', 'blackboard capital F sub 128 to the 45', 'open bracket 0 comma 1 close bracket to the power n choose 2 end power', 'bold 1 superscript m', 'script capital F superscript capital M', 'Sym superscript a minus b end superscript capital E', 'BVO superscript minus 1', 'capital V superscript circle 2 end superscript', 'capital A elementwise times capital B', '0.7 slash 10 to the minus 4', '3 over 4'],
+  ['components-above', 'capital J a equals open paren 2 a superscript 2 minus a superscript 3 minus a superscript 4 close paren e sub 1 plus open paren a superscript 1 minus a superscript 3 close paren e sub 2.', '2 b squared minus b cubed minus b to the 4 equals 0'],
+  ['the-larger-of-two-numbers', 's max t is defined as max open brace s comma t close brace', 's min t', 'f convolved with g', 'natural log capital L asterisk open paren 1 minus epsilon close paren'],
+]) { const own = made(name).formulas.map((x) => x.alt); for (const told of all) check(own.includes(told), `${name}: ${told}, of ${own.join(' / ')}`); }
