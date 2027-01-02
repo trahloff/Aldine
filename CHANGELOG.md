@@ -7,6 +7,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Fixed
+- The compiler image can be built from source again on servers whose kernel
+  spreads addresses widely, such as Ubuntu 24.04 (`vm.mmap_rnd_bits=32`). The
+  memory check of the recording pdfTeX often died there before it began, and the
+  build stopped with `AddressSanitizer:DEADLYSIGNAL`.
+
 ## [1.30.0] — 2027-01-02
 
 Papers can now be made for people who listen to them: Aldine makes a copy of

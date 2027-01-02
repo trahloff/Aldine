@@ -48,6 +48,8 @@ static void setup(void) {
 }
 
 int main(int argc, char **argv) {
+  FILE *started = getenv("STARTED_FILE") ? fopen(getenv("STARTED_FILE"), "w") : NULL;
+  if (started) fclose(started);
   int mode = argc > 1 ? atoi(argv[1]) : 0, arg = argc > 2 ? atoi(argv[2]) : 1000;
   setup();
   setenv("ALDINE_TAGS", getenv("TAGS_FILE") ? getenv("TAGS_FILE") : "/dev/null", 1);
