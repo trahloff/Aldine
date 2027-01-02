@@ -3964,6 +3964,11 @@ function finish(builder, placed, pdf) {
   keepTypedGaps(placed.pieces, builder.source);
   let doc = builder.document();
   settle();
+  // the number of a section in the contents is none of a footnote
+  if (builder.slides) {
+    doc = findContents(doc, builder.source, builder.topLevel);
+    for (const x of doc) if (x.role === 'TOC') x.isSlide = true;
+  }
   dropMereLines(doc);
   findLateHeadings(doc, builder);
   findLateCaptions(doc, builder);
@@ -3994,10 +3999,13 @@ function finish(builder, placed, pdf) {
   partCentred(doc, builder.source);
   const title = findTitle(doc, builder, placed.streams.find((s) => s.page && s.pieces.length), titleOfFile(pdf));
   joinCutSentences(doc, builder.source);
-  nameHeadings(doc, builder.source, builder.topLevel);
-  nameParts(doc, builder.source, builder.topLevel);
-  nameHandmade(doc, { inContents: (x) => inContents(x, builder.source), fonts: builder.record.fonts, at: builder.tree.at, isBoldPiece, source: builder.source, level: builder.topLevel });
-  nameCounted(doc, { fonts: builder.record.fonts, isBoldPiece });
+  // the titles of frames are the headings of slides: what looks like one elsewhere is a date, or the name of a box
+  if (!builder.slides) {
+    nameHeadings(doc, builder.source, builder.topLevel);
+    nameParts(doc, builder.source, builder.topLevel);
+    nameHandmade(doc, { inContents: (x) => inContents(x, builder.source), fonts: builder.record.fonts, at: builder.tree.at, isBoldPiece, source: builder.source, level: builder.topLevel });
+    nameCounted(doc, { fonts: builder.record.fonts, isBoldPiece });
+  }
   levelAppendices(doc);
   // \\keywords{}: a name with nothing behind it is the head of nothing
   doc.forEach((x, i) => { if (x.role === 'H' && !x.isTitle && doc[i + 1]?.role === 'H' && /^\s*(?:key\s?words?|index terms)[.:]?\s*$/i.test(textOf(x))) { x.role = 'P'; delete x.heading; } });
@@ -4011,7 +4019,7 @@ function finish(builder, placed, pdf) {
   partNames(doc);
   partAtEmptyLines(doc, builder.source, builder.tree.at);
   // "Abstract \\\\ In this work" below another summary is a line of its own only now
-  for (const x of doc.slice(doc.findIndex((y) => y.role === 'H') + 1)) if (x.role === 'P' && !inContents(x, builder.source) && !/^\d/.test(textOf(x)) && UNNUMBERED.test(textOf(x).trim().normalize('NFC'))) Object.assign(x, { role: 'H', heading: { level: builder.topLevel } });
+  if (!builder.slides) for (const x of doc.slice(doc.findIndex((y) => y.role === 'H') + 1)) if (x.role === 'P' && !inContents(x, builder.source) && !/^\d/.test(textOf(x)) && UNNUMBERED.test(textOf(x).trim().normalize('NFC'))) Object.assign(x, { role: 'H', heading: { level: builder.topLevel } });
   abstractAsShown(doc);
   joinCentredLines(doc, builder.source);
   findTypedLists(doc);

@@ -235,7 +235,7 @@ function tag(given) {
   structure.document(doc, links);
   if (language.from === 'default' && builder.language) notes.push({ kind: 'language', text: `The language "${builder.language.slice(0, 40)}" is not known here, so the PDF says English` });
   else if (language.from === 'default' && !isEnglish(prose(doc))) notes.push({ kind: 'language', text: 'The source does not name its language and its words do not tell which it is, so the PDF says American English. Name the language with babel, as in \\usepackage[english]{babel}' });
-  if (source.isSlides()) notes.push({ kind: 'slides', text: 'These are slides. This is made for papers: titles are read behind what they stand over, and more may be in a wrong order' });
+  if (source.isSlides()) notes.push({ kind: 'slides', text: builder.slides ? 'These are slides. The title of each frame is a heading, and what a frame uncovers step by step is told once. Names of sections are told only where a slide shows them' : 'These are slides of a kind this is not made for: titles may be read behind what they stand over, and more may be in a wrong order' });
   describe(pdf, title.text || 'Untitled', language.tag);
 
   const told = new Set();

@@ -16,8 +16,10 @@ P: The sacks are counted first, so that none of them is forgotten.
 P: The weights go to the board, and from there to the baker.
   Figure alt=A full sack on a scale
 P: The miller signs the list, and the baker gets a copy of it.
+H1: Two sieves
 P: One line says it: sieve(rye, 2) twice.
-P: Two sieves
+H1: Closing
 P: stop() ends the day.
-P: Closing
+H1: The mill
+Figure alt=Figure: no description by the author yet
 Link: 

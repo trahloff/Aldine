@@ -361,7 +361,12 @@ Each entry says what you can do, and leads to the line when it is known.
   Characters a font does not have, which the page does not show either.
 - The language, when the source does not name one. Load `babel` with yours.
 - Words that are read in another place than the page has them.
-- Slides. This is made for papers, so listen to the PDF before you share it.
+- Slides. In those of beamer the title of each frame is a heading and is read
+  first, bullets and boxes of the theme are silent, and what a frame uncovers
+  step by step is told once. Names of sections are told where a slide shows
+  them, as a contents frame does. Listen to the PDF before you share it, and
+  more so with another class for slides: there titles may be read behind what
+  they stand over.
 - Places where the PDF and its page do not agree. Those are faults in Aldine;
   read them in the PDF before you share it.
 

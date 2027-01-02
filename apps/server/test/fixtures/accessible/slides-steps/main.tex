@@ -1,0 +1,62 @@
+\documentclass{beamer}
+\usetheme{Madrid}
+\usepackage{tikz}
+\title{Bread in steps}
+\author{Ada Miller}
+\date{2 March 2026}
+\begin{document}
+\begin{frame}
+\titlepage
+\end{frame}
+\section{Rising}
+\begin{frame}{The morning}
+\begin{itemize}[<+->]
+\item Light the oven.
+\item Fold the dough twice.
+\begin{itemize}
+\item Wait between the folds.
+\end{itemize}
+\item Bake it.
+\end{itemize}
+\end{frame}
+\begin{frame}{Two answers}
+How long does the dough rest?
+\begin{itemize}
+\item \only<1>{In summer one hour.}\only<2>{In winter three hours.}
+\item The bowl is covered.
+\end{itemize}
+\only<2>{\alert{A cold kitchen needs more.}}
+\end{frame}
+\begin{frame}{A sum}
+The flour weighs $f = 500$ grams.
+\pause
+\[ w = 0.7 f = 350 \]
+\pause
+So take $350$ grams of water.
+\end{frame}
+\begin{frame}{A loaf grows}
+\only<1>{\includegraphics[width=2cm]{example-image-a}}%
+\only<2>{\includegraphics[width=2cm]{example-image-b}}
+\begin{tikzpicture}
+\draw (0,0) rectangle (2,1);
+\draw<2> (0,0) rectangle (3,2);
+\end{tikzpicture}
+
+\begin{tabular}{ll}
+Hour & Height\\
+1 & 4 cm\\
+2 & \only<2>{7 cm}\\
+\end{tabular}
+\end{frame}
+\begin{frame}[allowframebreaks]{Long list}
+\begin{itemize}
+\item Flour \item Water \item Salt \item Yeast \item Seeds \item Oil \item Milk \item Honey \item Malt \item Sugar \item Eggs \item Butter \item Rye \item Oats \item Nuts \item Figs \item Plums \item Anise \item Fennel \item Mace
+\end{itemize}
+\end{frame}
+\begin{frame}{The sign \includegraphics[width=1cm]{example-image-c}}
+It hangs over the door.
+\end{frame}
+\begin{frame}
+\sectionpage
+\end{frame}
+\end{document}

@@ -308,7 +308,7 @@ unknown. Pages count from 1.
   passing: the author's own choice (`decoration`), a title taken from the page,
   numbers in bold that no caption explains to those who see them either, and a
   picture whose caption tells its parts apart by colour. `kind`: `title`, `heading`, `table`,
-  `language`, `slides` (made for papers, not for them), `order` (a few words pdfTeX
+  `language`, `slides` (to be listened to first), `order` (a few words pdfTeX
   set from right to left, more of which are refused, reason `direction`), `glyph`
   (fonts do not have characters of the text: one note for all of them; also a ×
   typed as itself in a formula, which LaTeX leaves out), `decoration` (the only
@@ -625,11 +625,34 @@ as signs of their own (²ⁿᵈ) as they were typed.
 
 beamer writes the text of every fragile frame into the same `.vrb`, so the lines
 the record tells of are gone when the writer reads them. index.js finds such
-files in the log (`\openout` more than once); one with fewer lines than the
-record tells of is one too. `rewritten.js` then looks for each place where the
+files in the log (`\openout` more than once); a `.vrb` with fewer lines than
+the record tells of is one too. `rewritten.js` then looks for each place where the
 author typed it, in the frame, and takes it only when the words that were set
 there stand in those lines. Any other place becomes file 0, "not known": the
 words are told, without what the source would have said about them.
+
+## Slides
+
+`slides.js` is for beamer only; powerdot, seminar and ltx-talk go the way of
+papers and get a note that says so. beamer sets each slide as
+`beamer@frameslide`, in it the frame (`beamer@framepauses`) and behind that the
+title, whatever the theme looks like. So the title needs no guess by size or
+place: it is a heading, below those of sections, and goes first. Nothing else of
+a deck becomes a heading except a slide that shows a section's name alone.
+
+What a theme draws is known by how it is called. `\begin{pgfpicture}` of a
+theme shows up twice in the record, `\tikz` of an author once; and where the
+project itself types `pgfpicture`, such drawings stay pictures. What stands
+between `\item` and its first word is a bullet, unless `\includegraphics` or a
+drawing of the author's put it there. Words in such drawings, the number on a
+ball, stay words. A picture in the title of one frame alone is the author's.
+
+A frame in steps is several slides from one place. They are compared part by
+part (`join`): what two have is told once, as the fuller one has it, what
+differs is told one behind the other. A drawing counts as the same only when all
+its lines, letters and pictures are in the other one; of two drawings nothing is
+known of, both are told. The contents (`TOC`) of slides are shown on the web
+page too, since most decks name their sections nowhere else.
 
 ## A rule that throws
 

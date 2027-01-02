@@ -23,7 +23,7 @@ function lastLines({ events, streams }) {
 /**
  * Finds the places in such files where the author typed them, or gives them up:
  * a place that is not certain becomes that of no file. `names`: the files TeX
- * opened for writing more than once; one with fewer lines than the record
+ * opened for writing more than once; a .vrb with fewer lines than the record
  * tells of was written again too.
  */
 function settleRewritten(record, source, names) {
@@ -31,7 +31,8 @@ function settleRewritten(record, source, names) {
   record.files.forEach((name, file) => {
     if (!name || !last.has(file) || !source.nameOf(file)) return;
     const isNamed = names.some((one) => `/${name}`.endsWith(`/${one.replace(/^\.\//, '')}`));
-    if (isNamed || last.get(file) > source.lines(file).length) settle(record, source, file);
+    // elsewhere a line beyond the end is a package's own count, as luamplib has one behind each drawing
+    if (isNamed || (/\.vrb$/.test(name) && last.get(file) > source.lines(file).length)) settle(record, source, file);
   });
 }
 
@@ -42,7 +43,13 @@ function settle(record, source, file) {
   let frame = null;
   events.forEach((e, moment) => {
     if (!e) return;
-    if (e.file === file) { groups.at(-1).events.push(e); return; }
+    if (e.file === file) {
+      const group = groups.at(-1);
+      group.events.push(e);
+      // a frame may hold a picture and no word
+      if (e.code === 'X' && /^G\b/.test(e.text)) group.words.push({ group, line: e.line, text: '\\includegraphics', isCall: true });
+      return;
+    }
     if (!source.nameOf(e.file)) return;
     if (e.code === 'V' && e.text === 'frame') frame = e;
     if (groups.at(-1).events.length || groups.at(-1).frame !== frame) groups.push({ from: moment, frame, events: [], pieces: [], words: [] });
@@ -66,12 +73,12 @@ function settle(record, source, file) {
    * How many of the words stand in the lines of a file, each `down` lines
    * further down; 0 when too many do not. One in an argument over several lines,
    * as all of a verbatim is, has the place of its end: then an earlier line from
-   * `first` on has it.
+   * `first` on has it. A command of the author's own may call for a picture, so that none there says nothing.
    */
   const found = (words, lines, down, first, sure) => {
-    const own = words.filter((w) => WORD.test(w.text));
+    const own = words.filter((w) => (w.isCall ? sure === SURE : WORD.test(w.text)));
     const has = own.filter((w) => lines[w.line + down]?.includes(w.text));
-    const rest = own.filter((w) => !has.includes(w) && !lines.slice(first, Math.max(first, w.line + down)).some((line) => line.includes(w.text)));
+    const rest = own.filter((w) => !w.isCall && !has.includes(w) && !lines.slice(first, Math.max(first, w.line + down)).some((line) => line.includes(w.text)));
     return has.length >= sure * rest.length ? has.length : 0;
   };
   let isLeft = false;

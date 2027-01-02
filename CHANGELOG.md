@@ -15,6 +15,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Beamer slides with fragile frames, those with code in them, get an accessible
   PDF. It stopped with "could not be made" where a frame was longer than the
   last one, and read places of one frame by the text of another.
+- Accessible PDFs of beamer slides begin each frame with its title, as a
+  heading. Bullets, numbered balls and boxes of the theme are no longer listed
+  as pictures without a description, a frame shown in steps is told once, and a
+  contents frame keeps its entries on the web page.
 - The compiler image can be built from source again on servers whose kernel
   spreads addresses widely, such as Ubuntu 24.04 (`vm.mmap_rnd_bits=32`). The
   memory check of the recording pdfTeX often died there before it began, and the

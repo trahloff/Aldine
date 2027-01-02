@@ -1,0 +1,119 @@
+H1: Bread in steps
+P: Ada Miller
+P: 2 March 2026
+H2: The morning
+L
+  LI
+    LBody
+      P: Light the oven.
+  LI
+    LBody
+      P: Fold the dough twice.
+      L
+        LI
+          LBody
+            P: Wait between the folds.
+  LI
+    LBody
+      P: Bake it.
+H2: Two answers
+P: How long does the dough rest?
+L
+  LI
+    LBody
+      P: In summer one hour.
+  LI
+    LBody
+      P: In winter three hours.
+  LI
+    LBody
+      P: The bowl is covered.
+P: A cold kitchen needs more.
+H2: A sum
+P: The flour weighs f = 500 grams. w = 0.7f = 350 So take 350 grams of water.
+  Formula alt=f equals 500
+  Formula alt=w equals 0.7 f equals 350
+H2: A loaf grows
+Figure alt=Figure: no description by the author yet
+Figure alt=Figure: no description by the author yet
+Figure alt=Figure: no description by the author yet
+Table
+  TR
+    TD: Hour
+    TD: Height
+  TR
+    TD: 1
+    TD: 4 cm
+  TR
+    TD: 2
+    TD: 7 cm
+H2: Long list I
+L
+  LI
+    LBody
+      P: Flour
+  LI
+    LBody
+      P: Water
+  LI
+    LBody
+      P: Salt
+  LI
+    LBody
+      P: Yeast
+  LI
+    LBody
+      P: Seeds
+  LI
+    LBody
+      P: Oil
+  LI
+    LBody
+      P: Milk
+  LI
+    LBody
+      P: Honey
+  LI
+    LBody
+      P: Malt
+  LI
+    LBody
+      P: Sugar
+  LI
+    LBody
+      P: Eggs
+  LI
+    LBody
+      P: Butter
+  LI
+    LBody
+      P: Rye
+H2: Long list II
+L
+  LI
+    LBody
+      P: Oats
+  LI
+    LBody
+      P: Nuts
+  LI
+    LBody
+      P: Figs
+  LI
+    LBody
+      P: Plums
+  LI
+    LBody
+      P: Anise
+  LI
+    LBody
+      P: Fennel
+  LI
+    LBody
+      P: Mace
+H2: The sign
+  Figure alt=Figure: no description by the author yet
+P: It hangs over the door.
+H2: Section 1 Rising
+  Link: Rising
+Link: 

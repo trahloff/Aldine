@@ -133,10 +133,10 @@ class Page {
   resolveLinks() {
     // the address a note begins with takes its number into the link
     const inMark = new Set();
-    // a citation in the table of contents is not shown on the page (TOC renders to nothing),
+    // a citation in the table of contents is not shown on the page (TOC renders to nothing there),
     // so it is no place a reference can send the reader back to — it gets no back-link.
     const inContents = new Set();
-    each(this.doc, (x) => { if (x.role === 'TOC') each(x.kids, (y) => inContents.add(y)); });
+    each(this.doc, (x) => { if (x.role === 'TOC' && !x.isSlide) each(x.kids, (y) => inContents.add(y)); });
     each(this.doc, (x) => {
       if (x.role === 'Note') for (const k of x.kids) if (k.role === 'Lbl') each(k.kids, (y) => inMark.add(y));
       if (x.role !== 'Link' || inMark.has(x)) return;
@@ -436,7 +436,8 @@ class Page {
       case 'Table': return this.table(x);
       case 'Sect': return x.float ? this.float(x) : this.blocks(x.kids);
       case 'Note': this.note(x); return '';
-      case 'TOC': return '';
+      // that of slides is a slide like others, and the only place that names the sections
+      case 'TOC': return x.isSlide ? `<ul>\n${x.kids.map((entry) => `<li>${this.line({ ...entry, kids: entry.kids.flatMap((k) => k.kids || [k]) })}</li>`).join('\n')}\n</ul>` : '';
       case 'BlockQuote': return `<blockquote>\n${this.blocks(x.kids)}\n</blockquote>`;
       case 'Span': return x.alt && !x.isNumberInLook ? `<p class="desc"${this.wordsAttribute(x)}>${text(x.alt)}</p>` : x.alt ? `<p>${this.looked(x, { begun: false })}</p>` : this.blocks(x.kids);
       default: return /^H\d$/.test(x.role) ? this.heading(x) : this.blocks(x.kids);
