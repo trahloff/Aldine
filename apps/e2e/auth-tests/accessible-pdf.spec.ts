@@ -39,7 +39,7 @@ test('accessible PDF: a viewer sees what is open without fields, a guest gets th
   try {
     expect((await viewer.request.post('/api/share-links/join', { data: { project: id, token: await link(false) } })).ok()).toBeTruthy();
     await viewer.route(`**/api/projects/${id}/accessible`, (r) => r.fulfill({ status: 202, json: { job: 'j', state: 'running', step: '', elapsedMs: 0 } }));
-    await viewer.route(`**/api/projects/${id}/accessible/j`, (r) => r.fulfill({ json: { job: 'j', state: 'done', step: '', elapsedMs: 1, url: `/api/projects/${id}/output?branch=main&path=.aldine-out/x.pdf`, report } }));
+    await viewer.route(`**/api/projects/${id}/accessible/j?**`, (r) => r.fulfill({ json: { job: 'j', state: 'done', step: '', elapsedMs: 1, url: `/api/projects/${id}/output?branch=main&path=.aldine-out/x.pdf`, report } }));
     await viewer.goto(`/p/${id}`);
     await viewer.getByTestId('pdf-download').click();
     await viewer.getByTestId('download-accessible').click();
@@ -95,6 +95,7 @@ test('accessible PDF: a viewer sees what is open without fields, a guest gets th
     await owner.getByTestId('share-project').click();
     await expect(owner.getByTestId('share-modal').getByRole('button', { name: 'Accessible PDF… Beta', exact: true })).toBeEnabled();
   } finally {
+    for (const page of [owner, viewer, guest]) await page.unrouteAll({ behavior: 'ignoreErrors' });
     await owner.request.delete(`/api/projects/${id}?permanent=1`);
   }
 });
