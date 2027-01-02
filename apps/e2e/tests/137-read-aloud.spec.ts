@@ -225,6 +225,62 @@ test.describe('how it is read aloud', () => {
     }
   });
 
+  test('focus stays on something, and what is chosen is announced while no voice speaks', async ({ page, request }) => {
+    id = await openReader(page, request, pageOf('elsarticle'));
+    const focused = page.locator('.reader :focus');
+    const step = page.getByTestId('reader-step');
+    const live = page.getByTestId('accessible-reader').locator('[role="status"], [role="alert"], [aria-live]');
+    // a heading gets focus itself: with its role and level a screen reader says it
+    const heading = page.getByTestId('reader-entry').filter({ hasText: 'Introduction' });
+    await heading.press('Enter');
+    await expect(focused).toHaveText(/1\. Introduction/);
+    await expect(focused).toHaveRole('heading');
+    await expect(step).toHaveText('');
+    await page.getByTestId('reader-search').fill('GREATER than');
+    await page.getByTestId('reader-found').nth(1).press('Enter');
+    await expect(focused).toHaveText(/while .* do/);
+
+    // a step leaves focus on its button, and says the sentence
+    await page.getByTestId('reader-search').fill('birds');
+    await page.getByTestId('reader-search').press('Escape');
+    await page.getByTestId('reader-entry').first().press('Enter');
+    const [previous, next] = [page.getByTestId('reader-previous'), page.getByTestId('reader-next')];
+    while (!(await previous.isDisabled())) await previous.press('Enter');
+    await expect(previous).toBeFocused();
+    await expect(step).toHaveText('Graphical Abstract');
+    await expect(step).toHaveAttribute('role', 'status');
+    await next.press('Enter');
+    await expect(next).toBeFocused();
+    await expect(step).toHaveText('Loud Birds in Towns mark open star');
+
+    // the voice says it then, and nothing talks over it
+    await page.getByTestId('reader-play').press('Enter');
+    await expect(page.getByTestId('reader-play')).toBeFocused();
+    await heading.press('Enter');
+    expect(await last(page)).toMatch(/Introduction/);
+    await expect(heading).toBeFocused();
+    await next.press('Enter');
+    await expect(step).toHaveText('');
+    await expect(live).toHaveCount(0);
+
+    // on a narrow screen the list goes away with the entry that was pressed
+    await page.setViewportSize({ width: 390, height: 800 });
+    const openList = page.getByTestId('reader-list-open');
+    // a key pressed on what is not shown yet goes to what has focus
+    await expect(openList).toBeVisible();
+    await expect(heading).toBeHidden();
+    await openList.press('Enter');
+    await expect(heading).toBeVisible();
+    await heading.press('Enter');
+    await expect(heading).toBeHidden();
+    await expect(page.getByTestId('reader-play')).toBeFocused();
+    await page.getByTestId('reader-play').press('Enter');
+    await openList.press('Enter');
+    await expect(heading).toBeVisible();
+    await heading.press('Enter');
+    await expect(focused).toHaveText(/1\. Introduction/);
+  });
+
   test('leads to the line in the source', async ({ page, request }) => {
     id = await openReader(page, request, pageOf('elsarticle'));
     await page.getByTestId('reader-search').fill('This takes two lines');

@@ -11,6 +11,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Typing "accessible" in the command palette and pressing Enter opens
   **Accessible PDF…** and no longer switches the feature off. "read aloud",
   "wcag", "pdf/ua" and "ada" find it too.
+- **Read aloud…** works better with a screen reader: a heading, table or search
+  result you choose gets focus and is announced, a step to the next sentence is
+  announced while nothing is spoken, and focus no longer gets lost when a button
+  becomes unavailable or a list closes.
 - Making an accessible PDF reads large source files and long logs faster.
 - The compiler image can be built from source again on servers whose kernel
   spreads addresses widely, such as Ubuntu 24.04 (`vm.mmap_rnd_bits=32`). The

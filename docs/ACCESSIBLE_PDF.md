@@ -132,6 +132,11 @@ In the text, Space plays and pauses, the arrows left and right go sentence by
 sentence, and H, F, T and G go to the next heading, formula, table and figure,
 with Shift to the one before.
 
+With a screen reader of your own: what you choose in a list or a search gets
+focus, so your screen reader says it. A step to another sentence leaves focus
+where it is, and the sentence is announced. While the voice of the browser
+speaks, nothing is announced, and focus stays on what you pressed.
+
 The words are those of the web page; the PDF has the same, with rare exceptions. Notes of the title page and of table
 cells may come at another point than in the PDF: here each is read behind the
 paragraph, the title or the table that calls for it. Screen readers differ a little:
