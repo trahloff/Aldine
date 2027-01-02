@@ -165,6 +165,11 @@ function errorsNote(errors) {
   const [{ file = null, line = null }] = errors;
   return { kind: 'errors', text: `The document has ${countOf(errors)}. The accessible PDF shows what the ordinary PDF shows; something may be missing in both. ${firstOf(errors)}`, file, line, page: null };
 }
+/** What the typeset itself leaves to do, as notes of the report. */
+function notesOfTypeset(errors, log) {
+  const [ofSources, others] = [true, false].map((is) => errors.filter((e) => OF_THE_SOURCES.test(e.message) === is));
+  return [...(others.length ? [errorsNote(others)] : []), ...lostNotes(ofSources[0], log)].map((note) => ({ mend: mendOf(note), open: true, ...note }));
+}
 const countOf = (errors) => (errors.length === 1 ? 'an error' : `${errors.length} errors`);
 const firstOf = ([{ message, file, line }]) => {
   const place = [file, line && `line ${line}`].filter(Boolean).join(', ');
@@ -286,9 +291,10 @@ async function make({ absDir, rootFile, engine, web = false, typeset, run, stopp
   const share = mostRecord(engine) / fs.statSync(files.record).size;
   if (share < 1) return no('limit', TOO_LARGE, { pages, fit: Math.max(1, Math.floor(pages * share)) });
 
+  const first = notesOfTypeset(errors, log);
   const child = await run('prlimit', [
     `--data=${MEM_MB * 1024 * 1024 + codeRange()}`, '--', process.execPath, `--max-old-space-size=${HEAP_MB}`, `--max-semi-space-size=${YOUNG_MB}`, CHILD,
-    JSON.stringify({ dir: absDir, rootFile, runIn, engine, ...files, out, fonts: FONTS, glyphs: inTeX(GLYPHS), missing: lostCharacters(log), hasErrors: errors.some((e) => !OF_THE_SOURCES.test(e.message)), until: deadline - LEFT_FOR_ANSWER_MS, web: page && { out: page, font: inTeX(MATH_FONT) } }),
+    JSON.stringify({ dir: absDir, rootFile, runIn, engine, ...files, out, fonts: FONTS, glyphs: inTeX(GLYPHS), missing: lostCharacters(log), hasOpen: first.length > 0, until: deadline - LEFT_FOR_ANSWER_MS, web: page && { out: page, font: inTeX(MATH_FONT) } }),
   ], { cwd: outAbs, env: fs.existsSync(COMPILED) ? { NODE_COMPILE_CACHE: COMPILED } : {}, read: [absDir, __dirname, process.execPath, FONTS, '/proc/self/limits', '/proc/meminfo'], write: [outAbs], timeoutMs: left() });
   if (stopped()) return no('stopped', null);
   const answer = lastAnswer(child.out);
@@ -297,8 +303,6 @@ async function make({ absDir, rootFile, engine, web = false, typeset, run, stopp
   if (!answer) return no('limit', TOO_LARGE, { pages });
   const { detail, faults = [], ...rest } = answer;
   if (rest.report?.notes) {
-    const [ofSources, others] = [true, false].map((is) => errors.filter((e) => OF_THE_SOURCES.test(e.message) === is));
-    const first = [...(others.length ? [errorsNote(others)] : []), ...lostNotes(ofSources[0], log)].map((note) => ({ mend: mendOf(note), open: true, ...note }));
     if (first.length) { rest.report.notes.unshift(...first); rest.report.passed = false; }
   }
   for (const fault of faults) console.warn(`[compiler] accessible PDF: a rule failed and was left out: ${fault}`);
@@ -329,4 +333,4 @@ function lastAnswer(printed) {
 
 const isFile = (f) => !!fs.lstatSync(f, { throwIfNoEntry: false })?.isFile();
 
-module.exports = { accessible, info, find, room, lastAnswer, lostCharacters, lostNotes, settingsFirst, withErrors, SETTINGS };
+module.exports = { accessible, info, find, room, lastAnswer, lostCharacters, lostNotes, notesOfTypeset, settingsFirst, withErrors, SETTINGS };

@@ -16,7 +16,7 @@ const { finish, shortened } = require('./finish.js');
 const { audit, ON_TRIAL } = require('./audit.js');
 const { advice } = require('./advice.js');
 const { linksToNothing } = require('./targets.js');
-const { notesFor, fallsShort } = require('./notes.js');
+const { notesFor, isWhole } = require('./notes.js');
 const { listTables } = require('./tablelist.js');
 const { Refused } = require('./lua/refused.js');
 const { ByPiece } = require('./letters.js');
@@ -134,7 +134,7 @@ const TELLS_FILES = false;
 /**
  * `pdf`, `record`: the files' bytes; `dir`: the project; `rootFile`: its main
  * file; `runIn`: the folder in it that TeX ran in, when that is not the main file's; `fonts`: the folder of the free fonts; `glyphs`: TeX Live's
- * glyphtounicode.tex; `hasErrors`: whether TeX reported errors; `tellsFiles`: for tests, in place of TELLS_FILES. Returns { pdf, report, outline, standIns, web }: the report is
+ * glyphtounicode.tex; `hasOpen`: whether the author has something to do that the typeset told; `tellsFiles`: for tests, in place of TELLS_FILES. Returns { pdf, report, outline, standIns, web }: the report is
  * README.md's without what the comparison adds, `standIns` where on each page
  * stand-in fonts are ({ box, crop }), for the comparison; `web` is what web.js
  * makes the page from.
@@ -172,7 +172,7 @@ function tag(given) {
   if (selected && selected.slice(0, 2) !== language.tag.slice(0, 2).toLowerCase()) Object.assign(language, { tag: selected, from: 'document' });
   // [french,american]{babel} and a text in French from its first word to its last
   else if (isSpoken && !selected && weight > 5 && own.split(/\s+/).length > 300 && !areNear(spoken.tag.slice(0, 2), language.tag.slice(0, 2).toLowerCase())) {
-    notes.push({ kind: 'language', isBeside: true, text: `The document says it is in ${languageName(language.tag)}, but its words are ${spoken.name}, so the PDF says that. Name the language of the text last in the options of babel` });
+    notes.push({ kind: 'language', text: `The document says it is in ${languageName(language.tag)}, but its words are ${spoken.name}, so the PDF says that. Name the language of the text last in the options of babel` });
     Object.assign(language, { tag: spoken.tag, from: 'words' });
   }
   // [english]{babel} in a paper whose text is Chinese
@@ -183,7 +183,7 @@ function tag(given) {
   const byWords = (language.from === 'default' || isOfClass) && !builder.language ? languageByWords(prose(doc)) : null;
   if (byWords?.name && (!isOfClass || byWords.tag.slice(0, 2) !== language.tag.slice(0, 2).toLowerCase())) {
     Object.assign(language, { tag: byWords.tag, from: 'words' });
-    notes.push({ kind: 'language', isBeside: true, text: `The document does not say its language. Its words are ${byWords.name}, so the PDF says that. Name the language with babel, polyglossia or hyperref's pdflang` });
+    notes.push({ kind: 'language', text: `The document does not say its language. Its words are ${byWords.name}, so the PDF says that. Name the language with babel, polyglossia or hyperref's pdflang` });
   }
   markTitles(doc, source);
   markLanguages(doc, new Passages(source, language.tag, record));
@@ -287,7 +287,7 @@ function tag(given) {
     const raw = record.engine === 'pdftex' && source.rawInput();
     const cause = isOld ? '. XeLaTeX and LuaLaTeX need package fontspec for the letters of other languages, not \\usepackage[T1]{…}'
       : raw ? `. LaTeX does not read this source as UTF-8, because of \\UseRawInputEncoding in ${raw}. Take that out` : '';
-    notes.push({ kind: 'glyph', isBeside: true, text: `${text}, so ${isOne ? 'it is' : 'they are'} missing from the page${times}${beside}${cause}`, event: source.typedNear(gone.raw, gone.event) || at });
+    notes.push({ kind: 'glyph', text: `${text}, so ${isOne ? 'it is' : 'they are'} missing from the page${times}${beside}${cause}`, event: source.typedNear(gone.raw, gone.event) || at });
   }
 
   const pageOfPiece = (p) => placed.pages.indexOf(p.stream.page) + 1;
@@ -331,14 +331,10 @@ function tag(given) {
   notes.push(...notesOnAnswers(builder.answers || [], (at) => source.nameOf(at.file)));
   for (const { said, event } of source.unreadHeaders?.values() || []) notes.push({ kind: 'answer', text: `This answer on a table cannot be read: % !header = ${shortened(said)}`, mend: 'Write it as first row, 2 rows, first column, 2 columns, rows 1, 7 or columns 1, 3, or as none', event });
   notes.push(...notesOnAsides(pageOf));
-  const found = notes.filter(({ element: x }) => !x || (written.has(x) && !x.head));
-  const unnamed = symbols();
-  const isUA = !given.hasErrors && !figures.missing.length && !unnamed.length && !outside.rows.length && fontList.every((f) => f.standIn) && !found.some(fallsShort);
-  describe(pdf, title.text || 'Untitled', language.tag, { names, isUA });
   const report = {
     version: 1,
     engine: record.engine,
-    standard: isUA ? 'PDF/UA-1' : null,
+    standard: null,
     title: { text: title.text || 'Untitled', from: title.from },
     language,
     figures: figures.missing.map(({ element: x, label, part, parts, caption, command, times, inFormula, group }) => ({
@@ -349,9 +345,9 @@ function tag(given) {
     named: [...figures.named].slice(0, MAX_NAMED).map(([text, times]) => ({ text, times })),
     decorative: builder.decorative || 0,
     fonts: fontList,
-    symbols: unnamed,
+    symbols: symbols(),
     untagged: outside.rows,
-    notes: notesFor(found.map((note) => ({ ...note, ...where(note.event), page: note.element ? pageOf(note.element) : note.page ?? null }))),
+    notes: notesFor(notes.filter(({ element: x }) => !x || (written.has(x) && !x.head)).map((note) => ({ ...note, ...where(note.event), page: note.element ? pageOf(note.element) : note.page ?? null }))),
     open,
     decisions: listed(decisions),
     tables: all.tables,
@@ -362,6 +358,9 @@ function tag(given) {
       figures: count('Figure'), formulas: count('Formula'), links: count('Link'), notes: count('Note'),
     },
   };
+  const isUA = !given.hasOpen && isWhole(report);
+  if (isUA) report.standard = 'PDF/UA-1';
+  describe(pdf, title.text || 'Untitled', language.tag, { names, isUA });
   const web = { doc, title, language: language.tag, pdf, placed, pages: placed.pages, fonts };
   return { pdf: pdf.save('1.7'), report, outline: outline(doc), standIns, web };
 }

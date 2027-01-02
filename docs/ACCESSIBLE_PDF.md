@@ -16,13 +16,11 @@ made to be read by screen readers. That does not mean that your PDF meets
 PDF/UA, [WCAG](https://www.w3.org/TR/WCAG21/) or a law: nobody has shown that.
 
 The file carries the label "PDF/UA-1" that programs look for only when Aldine's
-own check found nothing that falls short of it. It has no label while a figure
-has no description, a table has no header row that was recognised, the paper has
-no title, a font is not in the file or TeX reports errors, for example. Mend
-what the dialog lists and make the PDF again: then the label is there. Questions
-about your notation do not hold it back. Neither does what your usual PDF lacks
-too, such as a source that is not in the bibliography. The label is no proof
-either. Many papers still have a place that is read in a misleading way, see
+own check found nothing open. It has no label while a figure has no description,
+a table has no header row that was recognised, a `\cite` or `\ref` leads to
+nothing or TeX reports errors, for example. Mend what the dialog lists and make
+the PDF again: then the label is there. Only the questions about your notation
+and your tables do not hold it back. The label is no proof either. Many papers still have a place that is read in a misleading way, see
 [How well it reads](#how-well-it-reads). If you have to meet a rule, hear the
 PDF with [Read aloud](#hear-it-in-aldine) and have it checked by someone who
 uses a screen reader before you hand it in. Read aloud does not replace that

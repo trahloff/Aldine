@@ -14,8 +14,8 @@ const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const access = path.resolve(here, '../../compiler/access');
 const { tag } = require(path.join(access, 'tag.js'));
-const { notesFor, mendOf, fallsShort } = require(path.join(access, 'notes.js'));
-const { lostNotes } = require(path.join(access, 'index.js'));
+const { notesFor, mendOf, isWhole } = require(path.join(access, 'notes.js'));
+const { lostNotes, notesOfTypeset } = require(path.join(access, 'index.js'));
 const { linksToNothing, safeAddress } = require(path.join(access, 'targets.js'));
 const { Pdf, Str, Name } = require(path.join(access, 'pdf.js'));
 const { isEnglish } = require(path.join(access, 'languages.js'));
@@ -51,14 +51,19 @@ for (const name of ['copies', 'meant-columns', 'items-of-tasks', 'code-over-the-
   const described = typed.replace('{example-image-a}', '[alt={A bird in the morning.}]{example-image-a}').replace('][alt', ',alt');
   const whole = made(described);
   eq([whole.report.figures.length, ...labelOf(whole)], [0, true, 'PDF/UA-1'], 'made again with one: the label is there');
-  eq(labelOf(made(described, { hasErrors: true })), [false, null], 'not where TeX stopped at an error: what is missing nobody knows');
+  eq(labelOf(made(described, { hasOpen: true })), [false, null], 'not where the typeset leaves something to do');
   fs.rmSync(dir, { recursive: true });
   const asked = write('answers');
   eq([asked.report.open.ask.length > 0, ...labelOf(asked)], [true, true, 'PDF/UA-1'], 'questions about the notation could make it read better, and do not count');
   const header = write('brackets-in-french');
   eq([header.report.notes.filter((n) => n.open).map((n) => n.kind), ...labelOf(header)], [['table'], false, null], 'a table without a header row does');
-  const open = { kind: 'glyph', text: 'The page shows an empty box', open: true };
-  eq([open, { ...open, isBeside: true }, { kind: 'decoration', text: 'x' }].map(fallsShort), [true, false, false], 'what the page itself lacks, and what is for information, do not');
+  const warned = (what) => `LaTeX Warning: ${what} on page 1 undefined on input line 9.\n`;
+  eq([[[], ''], [[{ type: 'error', message: 'Undefined control sequence' }], ''], [[], warned("Citation `rye'")], [[], warned("Reference `fig:mill'")]].map(([errors, log]) => notesOfTypeset(errors, log).map((n) => [n.kind, n.open])), [[], [['errors', true]], [['sources', true]], [['references', true]]], 'an error of TeX, a source and a label that are missing are such');
+  const nothing = { figures: [], symbols: [], untagged: [], fonts: [{ name: 'Helvetica', standIn: 'NimbusSanL-Regu' }], notes: [{ kind: 'decoration', open: false }], open: { ask: [{}] }, doubts: [{}] };
+  eq(isWhole(nothing), true, 'a font with another in its place, a note for information and a question leave nothing open');
+  for (const open of [{ figures: [{}] }, { symbols: [{}] }, { untagged: [{}] }, { fonts: [{ name: 'Odd', standIn: null }] }, { notes: [{ kind: 'unsure', open: true }] }]) eq(isWhole({ ...nothing, ...open }), false, `${Object.keys(open)}: something is open`);
+  const badges = write('badges');
+  eq([badges.report.fonts.length, badges.report.notes.filter((n) => n.open).length, ...labelOf(badges)], [1, 0, false, null], 'a font that is not in the file, and nothing else');
 }
 
 // ---- each thing once, with its places and with what to do

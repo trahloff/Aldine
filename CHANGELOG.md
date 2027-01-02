@@ -25,8 +25,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 - Accessible PDF: the file names the authors of the paper when it can tell all
   of them for sure from the source.
 - Accessible PDF: the file carries the label PDF/UA-1 only when Aldine's check found
-  nothing that falls short of it, such as a figure without a description. Before,
-  every copy had it. Add what is missing and make it again, and the label is there.
+  nothing open. Before, every copy had it. Mend what the dialog lists, such as a
+  figure without a description or a `\cite` that leads to nothing, and make it
+  again: then the label is there.
 - **Accessible PDF…** no longer says that a PDF is "ready". It says that it is made,
   and what still needs you: "2 figures still need a description". When nothing is
   open it says that this is what Aldine's check found, and to listen before you

@@ -2981,7 +2981,7 @@ function describeFigures(doc, inFormulas, builder) {
     x.alt = x.alt.replaceAll(OWN, '');
     x.isUndescribed = true;
     if (isBarelyTold(words)) builder.notes.push({ kind: 'advice', same: 'barely', name: label, element: x, event: x.picture?.event, text: `${label || 'A drawing'} is told by little more than its labels: what leads where and what belongs together is not sure enough to be told. Describe it, and a listener hears your words instead` });
-    if (isPutIn && parts === 1 && OF_TABLES.test(label || '') && !find(sects.get(float)?.kids || [], (y) => y.role === 'Table')) builder.notes.push({ kind: 'table', same: 'pictured', isBeside: true, name: label, element: x, event: x.picture.event, text: `${label} is a picture, so nobody can go through its rows and columns with a screen reader` });
+    if (isPutIn && parts === 1 && OF_TABLES.test(label || '') && !find(sects.get(float)?.kids || [], (y) => y.role === 'Table')) builder.notes.push({ kind: 'table', same: 'pictured', name: label, element: x, event: x.picture.event, text: `${label} is a picture, so nobody can go through its rows and columns with a screen reader` });
     missing.push({ element: x, label, part, parts, caption: caption ? (label && caption.startsWith(label) ? caption.slice(label.length).replace(/^[\s.:]+/, '') : caption) : null });
   });
   for (const x of inFormulas) {
