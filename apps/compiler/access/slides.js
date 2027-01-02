@@ -384,20 +384,26 @@ function shapesOf(list) {
 
 /** So many places are tried for what has moved. */
 const MOST_SHIFTS = 200;
+/** Between two steps the number of a formula may move by this much, in points. */
+const SAME_PLACE = 3;
+
 /** Whether one slide shows all that another one does, which may have moved as a whole: beamer centres what a frame holds. */
 function isIn(few, many, most = MOST_SHIFTS) {
   if (!few.length) return true;
   if (few.length > many.length) return false;
+  const cell = (v) => Math.round(v / SAME_PLACE);
   const places = new Map();
   for (const [what, x, y] of many) {
-    const key = `${what} ${Math.round(x)} ${Math.round(y)}`;
+    const key = `${what} ${cell(x)} ${cell(y)}`;
     places.set(key, [...(places.get(key) || []), [x, y]]);
   }
   const has = ([what, x, y]) => {
-    for (const a of [0, -1, 1]) for (const b of [0, -1, 1]) if (places.get(`${what} ${Math.round(x) + a} ${Math.round(y) + b}`)?.some(([m, n]) => Math.abs(m - x) < 1 && Math.abs(n - y) < 1)) return true;
+    for (const a of [0, -1, 1]) for (const b of [0, -1, 1]) if (places.get(`${what} ${cell(x) + a} ${cell(y) + b}`)?.some(([m, n]) => Math.abs(m - x) < SAME_PLACE && Math.abs(n - y) < SAME_PLACE)) return true;
     return false;
   };
   const counts = Map.groupBy(many, ([what]) => what);
+  // two narrow letters may stand where the other one has one of them
+  if ([...Map.groupBy(few, ([what]) => what)].some(([what, all]) => all.length > (counts.get(what)?.length || 0))) return false;
   // what the other one has least of leaves the fewest places to try
   const rare = few.reduce((a, b) => ((counts.get(b[0])?.length || 0) < (counts.get(a[0])?.length || 0) ? b : a));
   const shifts = [[0, 0], ...(counts.get(rare[0]) || []).map(([, x, y]) => [x - rare[1], y - rare[2]])].slice(0, most);
@@ -437,4 +443,4 @@ function goesOn(a, b) {
   return parts && [...parts[0], ...b, ...parts[1]];
 }
 
-module.exports = { Slides, sectionsIn, hideCovered, FRAME, NO_LIST, UNCOVERED };
+module.exports = { Slides, isIn, sectionsIn, hideCovered, FRAME, NO_LIST, UNCOVERED };

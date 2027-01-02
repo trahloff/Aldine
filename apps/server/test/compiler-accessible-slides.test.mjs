@@ -19,7 +19,7 @@ const { Source } = require(path.join(access, 'source.js'));
 const { settleRewritten } = require(path.join(access, 'rewritten.js'));
 const { Page } = require(path.join(access, 'web.js'));
 const { isPageNumber } = require(path.join(access, 'running.js'));
-const { sectionsIn } = require(path.join(access, 'slides.js'));
+const { isIn, sectionsIn } = require(path.join(access, 'slides.js'));
 const { rewrittenFiles } = require(path.join(access, 'index.js'));
 
 const papers = path.join(here, 'fixtures/accessible');
@@ -109,6 +109,14 @@ const make = (name, dir = path.join(papers, name), more = {}) => tag({ pdf: read
   eq(steps('Covered answer'), [['How many blades has the large wheel?'], ['How many blades has the small wheel?'], ['How many blades has the large wheel? Twelve.']], 'an answer is told in the step that shows it');
   eq(steps('One picture').map((told) => told.length), [2, 2], 'a picture is told in each step');
   eq(made.report.figures.map((f) => [f.graphic, f.line]), [['example-image-a', 51]], 'and its description is asked for once');
+}
+
+// ---- what one step shows of another ----
+{
+  const one = [['a', 0, 0], ['(', 50, 0], ['l', 60, 0]];
+  const moved = (by, ...more) => [['a', 7, 9], ['(', 57 + by, 9], ['l', 67, 9], ...more];
+  eq([isIn(one, moved(0, ['b', 0, 40])), isIn(one, moved(2)), isIn(one, moved(5)), isIn(moved(0), one.slice(1))], [true, true, false, false], 'all of it moved as a whole, or the number of a formula a little');
+  eq(isIn([['l', 60, 0], ['l', 62.5, 0]], [['l', 60, 0], ['i', 62.5, 0]]), false, 'two narrow letters are not one');
 }
 
 // ---- drawings that are not the theme's ----
