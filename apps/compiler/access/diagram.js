@@ -7,6 +7,15 @@ const { withoutComment } = require('./source.js');
 const MOST_ARROWS = 500;
 /** A cell with more words than these is called by its place. */
 const LONGEST_NAME = 13;
+/** In a diagram of many arrows each cell is called often: there a shorter one is too long already. */
+const LONGEST_OF_MANY = 6;
+const MANY = 8;
+/** So many plain arrows of a row are told as one. */
+const LEAST_FOR_ALL = 3;
+/** Of these more than two in a row are counted: nobody asks which. */
+const IN_A_RUN = /^(?:empty|dot dot dot|(?:vertical|diagonal|rising diagonal) dots)$/;
+/** Of cells that are alike a name so long is said with its place, and a longer one is not. */
+const LONGEST_AGAIN = 4;
 const STEP = { r: [0, 1], l: [0, -1], u: [-1, 0], d: [1, 0] };
 /** How an arrow looks, by the option of tikz-cd or the tip of Xy-pic. */
 const LOOKS = [
@@ -501,10 +510,14 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
     }
     const c = cells[row]?.[column];
     // a long formula is said once, in its row
-    if (c && c.split(' ').length > LONGEST_NAME) return `row ${row + 1} column ${column + 1}`;
+    if (c && c.split(' ').length > (arrows.length > MANY ? LONGEST_OF_MANY : LONGEST_NAME)) return `${cells.length === 1 ? '' : `row ${row + 1} `}column ${column + 1}`;
     // D: in its row is D where an arrow goes from it
     const own = c?.replace(/:$/, '');
-    return c && count.get(c) === 1 ? own : `${c ? `${own} in ` : ''}row ${row + 1} column ${column + 1}`;
+    if (c && count.get(c) === 1) return own;
+    // of the place only what parts it from its like
+    const where = cells.length === 1 ? `column ${column + 1}` : !c || own.split(' ').length > LONGEST_AGAIN ? `row ${row + 1} column ${column + 1}`
+      : cells[row].filter((x) => x === c).length === 1 ? `row ${row + 1}` : cells.filter((x) => x[column] === c).length === 1 ? `column ${column + 1}` : `row ${row + 1} column ${column + 1}`;
+    return c && own.split(' ').length <= LONGEST_AGAIN ? `${own} in ${where}` : where;
   };
   // the same arrow typed twice in a cell is drawn over itself
   const drawn = new Set();
@@ -525,7 +538,30 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
   // one that ends beside the dots of a row it does not lead to
   const open = [];
   const isOpen = (arrow) => ['from', 'to'].some((end) => !arrow[end].arrow && /^(?:dot dot dot|(?:vertical|diagonal|rising diagonal) dots)?$/.test(cells[arrow[end].row]?.[arrow[end].column] || '') && besideCell(arrow, end) > IN_THE_OPEN);
+  // 0 → A → B → C → 0, and the same plain arrow from every cell to the one below: once for all
+  const ofAll = new Map();
+  const kindOf = (looks) => {
+    let kind = [...looks, 'arrow'].join(' ');
+    if (looks.includes('line')) kind = [...looks.filter((l) => l !== 'line'), 'line'].join(' ');
+    if (looks.includes('equal sign')) kind = 'equal sign';
+    // both heads stand at its end
+    return kind === 'two-headed arrow' ? 'arrow with a double head' : kind;
+  };
+  const isPlain = (a, i) => isDrawn(a) && !names[i] && !a.sign && !a.from.arrow && !a.to.arrow && !isBent(a) && !isLoop(a) && !throughOf(a) && !looksOf(a).includes('phantom') && arrows.filter((b) => [[b.from, b.to], [b.to, b.from]].some(([one, other]) => !one.arrow && !other.arrow && one.row === a.from.row && one.column === a.from.column && other.row === a.to.row && other.column === a.to.column)).length === 1;
+  const plain = Map.groupBy(arrows.filter((a, i) => isPlain(a, i) && Math.abs(a.to.row - a.from.row) + Math.abs(a.to.column - a.from.column) === 1), (a) => JSON.stringify([kindOf(looksOf(a)), a.to.row - a.from.row, a.to.column - a.from.column]));
+  for (const [key, all] of plain) {
+    const [kind, down, right] = JSON.parse(key);
+    const at = (what, n) => Array.from({ length: what === 'row' ? Math.max(...cells.map((x) => x.length)) : cells.length }, (_, k) => (what === 'row' ? cells[n]?.[k] : cells[k]?.[n]) || '');
+    const tell = (list, words) => { if (list.length >= LEAST_FOR_ALL && list.every((a) => !ofAll.has(a))) list.forEach((a, k) => ofAll.set(a, k ? '' : `${kind} ${words}`)); };
+    for (const [what, other, isAlong] of [['row', 'column', right], ['column', 'row', down]]) for (const [n, list] of Map.groupBy(all, (a) => a.from[what])) {
+      const filled = at(what, n).flatMap((c, k) => (c ? [k] : []));
+      const from = new Set(list.map((a) => a.from[other]));
+      if (isAlong) { if (filled.every((k, i) => !i || k === filled[i - 1] + 1) && from.size === list.length && list.length === filled.length - 1 && list.every((a) => filled.includes(a.from[other]) && filled.includes(a.to[other]))) tell(list, what === 'row' ? `from each cell of row ${n + 1} ${isAlong > 0 ? 'to the next' : 'to the one before'}` : `from each cell of column ${n + 1} ${isAlong > 0 ? 'to the one below' : 'to the one above'}`); }
+      else if (what === 'row' && from.size === list.length && list.length === filled.length && filled.every((k) => from.has(k) && cells[n + down]?.[k])) tell(list, `from each cell of row ${n + 1} ${down > 0 ? 'to the one below' : 'to the one above'}`);
+    }
+  }
   const said = arrows.map((arrow, i) => {
+    if (ofAll.has(arrow)) return ofAll.get(arrow);
     if (isDrawn(arrow) && looksOf(arrow).includes('line') && isOpen(arrow)) { open.push(arrow); return ''; }
     if (isAgain(arrow, i) || isBare(arrow, i)) return '';
     const looks = looksOf(arrow);
@@ -542,12 +578,7 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
     }
     if (arrow.sign) return `${[arrow.sign, name].filter(Boolean).join(' ')} between ${nameOf(arrow.from)} and ${nameOf(arrow.to)}`;
     if (looks.includes('phantom')) return name && `${name} between ${nameOf(arrow.from)} and ${nameOf(arrow.to)}`;
-    let kind = [...looks, 'arrow'].join(' ');
-    if (looks.includes('line')) kind = [...looks.filter((l) => l !== 'line'), 'line'].join(' ');
-    if (looks.includes('equal sign')) kind = 'equal sign';
-    // both heads stand at its end
-    if (kind === 'two-headed arrow') kind = 'arrow with a double head';
-    return `${kind} from ${nameOf(arrow.from)} to ${isLoop(arrow) ? 'itself' : nameOf(arrow.to)}${throughOf(arrow)}${name ? `, labelled ${/^1 minus 1$/.test(name) ? 'one-to-one' : name}` : ''}`;
+    return `${kindOf(looks)} from ${nameOf(arrow.from)} to ${isLoop(arrow) ? 'itself' : nameOf(arrow.to)}${throughOf(arrow)}${name ? `, labelled ${/^1 minus 1$/.test(name) ? 'one-to-one' : name}` : ''}`;
   });
   // an arrow between two others behind these
   const order = [];
@@ -564,7 +595,15 @@ function describeDiagram({ cells: given, text, isXy, arrows = arrowsOf(text, isX
   if (arrows.isCut) told.push('other arrows are not told');
   // frames and words that Xy-pic puts beside its cells
   if (isXy && /\\(?:save|drop|POS|connect)(?![A-Za-z])/.test(text)) told.push('other parts are not told');
-  return `a diagram of ${cells.length} ${cells.length === 1 ? 'row' : 'rows'}; ${cells.map((r, i) => `row ${i + 1}: ${r.map((c) => c || 'empty').join(', ').replace(/:, /g, ': ')}`).join('; ')}; ${told.join('; ')}; end diagram`;
+  const ofRow = (row, i) => {
+    // what is empty behind the last cell of a row is nothing to look for, unless an arrow goes there
+    let end = row.length;
+    while (end > 1 && !row[end - 1] && !arrows.some((a) => [a.from, a.to].some((x) => !x.arrow && x.row === i && x.column === end - 1))) end--;
+    const list = [];
+    for (const words of row.slice(0, end).map((c) => c || 'empty')) { if (list.at(-1)?.words === words) list.at(-1).count++; else list.push({ words, count: 1 }); }
+    return list.flatMap(({ words, count }) => (count > 2 && IN_A_RUN.test(words) ? `${words} (${count} times)` : Array(count).fill(words)));
+  };
+  return `a diagram of ${cells.length} ${cells.length === 1 ? 'row' : 'rows'}; ${cells.map((r, i) => `row ${i + 1}: ${ofRow(r, i).join(', ').replace(/:, (?=empty)/g, ', ').replace(/:, /g, ': ')}`).join('; ')}; ${told.join('; ')}; end diagram`;
 }
 
 module.exports = { loneArrow, describeDiagram, arrowsOf, arrowsOfCd };

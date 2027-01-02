@@ -39,9 +39,9 @@ const isPlainCapital = (x) => isLetter(x) && /^\p{Lu}$/u.test(plain(x)) && (/^[A
 /** Letters with a word on them for what they are as a base: spaces and degrees of these are no powers of a half. */
 const SPACES = /^[BCFHKLW]$/;
 /** Reasons that hold for whatever letter it is, with an index below or without: the paper shows this very power. */
-const SURE = new Set(['unit', 'a square by its place', 'of an ideal', 'a relation', 'shares of a product', 'a term of a series', 'a fraction above', 'a logarithm above', 'in a fraction', 'in a sum of squares', 'applied twice', 'polynomial', 'a moment', 'in an order', 'beside the unit', 'distance', 'against itself', 'constant', 'volume', 'reckoned with an index', 'an indexed exponent', 'a letter over itself and more', 'in brackets', 'a colour factor', 'of a ring of polynomials', 'over both places', 'shown elsewhere', 'beside its variation', 'a number of things above', 'applied', 'an exponent elsewhere, with an index', 'beside the same power']);
+const SURE = new Set(['unit', 'by its nature', 'a square by its place', 'of an ideal', 'a relation', 'shares of a product', 'a term of a series', 'a fraction above', 'a logarithm above', 'in a fraction', 'in a sum of squares', 'applied twice', 'polynomial', 'a moment', 'in an order', 'beside the unit', 'distance', 'against itself', 'constant', 'volume', 'reckoned with an index', 'an indexed exponent', 'a letter over itself and more', 'in brackets', 'a colour factor', 'of a ring of polynomials', 'over both places', 'shown elsewhere', 'beside its variation', 'a number of things above', 'applied', 'an exponent elsewhere, with an index', 'beside the same power']);
 /** Reasons that stand against all labels of the letter elsewhere. */
-const OF_PLACE = new Set(['a square by its place', 'in an order', 'shown elsewhere']);
+const OF_PLACE = new Set(['a square by its place', 'by its nature', 'in an order', 'shown elsewhere']);
 /** Letters that are exponents more often than numbers of a row. */
 const EXPONENTS = /^[pqrsαβγδεθκλξρσ]$/;
 const LOGS = /^(sin|cos|tan|cot|sec|csc|sinh|cosh|tanh|coth|arcsin|arccos|arctan|log|ln|lg|exp|det|sinc|sech|csch|Re|Im|tr|Tr|sn|cn|dn|sgn|erf|deg|dim|rank|max|min)$/;
@@ -55,14 +55,18 @@ const indexedName = (x) => `${stem(x).text} ${kidsOf(lowOf(x)).map((k) => k.text
 /** "C ℓ" for C_ℓ with something above it. */
 const familyOf = (x) => `${stem(x).text} ${kidsOf(lowOf(x)).map((k) => `${k.text ?? ''}${stem(k)?.text ?? ''}`).join(' ')}`;
 
+/** The same with the accent of its letter: p̃_i^k may be of the round k where p_i is a number. */
+const markOf = (x) => (SCRIPTED.test(x?.type) ? markOf(x.base) : x?.type === 'mover' && x.accent ? x.script?.text || '' : '');
+const markedFamilyOf = (x) => `${markOf(x)}${familyOf(x)}`;
+
 /** V^+_{ℤβ}, or such a one in brackets with a number above them: what a bracket holds that is no number. */
 const isPartOfCapital = (held) => (held.length === 1 && SCRIPTED.test(held[0].type) && isPlainCapital(stem(held[0]))) || (held.length > 2 && isSign(held[0], '(') && signOf(held.at(-1)) === ')' && !!highOf(held.at(-1)) && isPartOfCapital(held.slice(1, -1)));
 /** What stands in a tree, by its signs. */
 const partName = (held) => held.map((k) => (k.text ?? '') + partsOf(k).map((y) => partName([y])).join('')).join(' ');
 
 /** What the formulas of a paper tell of its letters. */
-function knownFrom(trees, { capitals = new Set(), named = new Set(), isOnGenera = false, listed = new Set(), primes = new Set(), constants = new Set(), volumes = new Set(), hasComponentsAbove = false, hasMultiIndices = false, results = new Set(), components = new Set(), hasThird = false, hasReplicas = false, isPlastic = false, hasIdeals = false, hasMasses = false, hasSimplices = false, isOfPauli = false, isOfGellMann = false, calledE = new Set() } = {}) {
-  const known = { numbers: new Set(capitals), sets: new Set(), vectors: new Set(), squares: new Set(), families: new Set(), labels: new Set(), proven: new Set(), aboveE: new Set(), components, hasThird, hasReplicas, hasIdeals, hasMasses, hasSimplices, isOfPauli, isOfGellMann, calledE, doubled: new Set(), hasComponentsAbove, hasMultiIndices, results, levels: new Set(), indices: new Set(), hasLevels: false, rows: listed, isOnGenera, shares: new Set(), derived: new Set(), acts: new Set(), primes, raised: new Set(primes), exponents: new Set(), below: new Set(), firsts: new Set(), besideUnit: new Set(), placed: new Set(), wordsAbove: new Set(), alone: new Set(), shown: new Set(), polynomials: new Set(), sequences: new Set(), constants, volumes, indexedExponents: new Set(), named, firstOfName: new Set(), algebras: new Set(), halves: new Set(), lows: new Set(), hasBrackets: false };
+function knownFrom(trees, { capitals = new Set(), named = new Set(), isOnGenera = false, listed = new Set(), primes = new Set(), constants = new Set(), volumes = new Set(), hasComponentsAbove = false, hasMultiIndices = false, results = new Set(), components = new Set(), hasThird = false, hasReplicas = false, isPlastic = false, hasIdeals = false, hasMasses = false, hasSimplices = false, hasPartitions = false, isOfPauli = false, isOfGellMann = false, calledE = new Set(), calledExponents = new Set() } = {}) {
+  const known = { numbers: new Set(capitals), sets: new Set(), vectors: new Set(), squares: new Set(), families: new Set(), labels: new Set(), proven: new Set(), aboveE: new Set(), components, hasThird, hasReplicas, hasIdeals, hasMasses, hasSimplices, hasPartitions, isOfPauli, isOfGellMann, calledE, calledExponents, doubled: new Set(), hasComponentsAbove, hasMultiIndices, results, levels: new Set(), indices: new Set(), hasLevels: false, rows: listed, isOnGenera, shares: new Set(), derived: new Set(), acts: new Set(), primes, raised: new Set(primes), exponents: new Set(), below: new Set(), firsts: new Set(), besideUnit: new Set(), placed: new Set(), wordsAbove: new Set(), alone: new Set(), shown: new Set(), polynomials: new Set(), sequences: new Set(), constants, volumes, indexedExponents: new Set(), named, firstOfName: new Set(), algebras: new Set(), halves: new Set(), lows: new Set(), hasBrackets: false };
   const { numbers, sets, vectors, squares, families, labels, shares, derived, acts } = known;
   // q^1, …, q^{3−m}; e^i beside e_i; F(a)^C beside ·^C
   known.counted = new Set();
@@ -83,6 +87,8 @@ function knownFrom(trees, { capitals = new Set(), named = new Set(), isOnGenera 
   known.numbered = new Set();
   known.degrees = new Set();
   known.iterated = new Set();
+  /** x of x = e^{iφ} and x = exp(…): a number. */
+  known.rooted = new Set();
   known.signsAbove = new Set();
   known.drawn = new Set();
   known.enumerated = new Set();
@@ -157,6 +163,10 @@ function knownFrom(trees, { capitals = new Set(), named = new Set(), isOnGenera 
     if (row) {
       // s ∈ {−, +} and s = ±: an index that stands for a sign
       row.forEach((k, i) => { const held = isSign(row[i + 1], '∈') && isSign(row[i + 2], '{') ? heldBy(row, i + 2) : isSign(row[i + 1], '=') && isSign(row[i + 2], '±∓') && (!row[i + 3] || isSign(row[i + 3], ',;)')) ? row.slice(i + 2, i + 3) : []; if (isLetter(k) && held.length && held.every((y) => isSign(y, '+−-±∓,'))) known.signsAbove.add(k.text); });
+      // ε, ρ = ±: both
+      row.forEach((k, i) => { if (isSign(k, ',') && isLetter(row[i - 1]) && isLetter(row[i + 1]) && known.signsAbove.has(row[i + 1].text)) known.signsAbove.add(row[i - 1].text); });
+      // x = e^{iφ}
+      row.forEach((k, i) => { const of = row[i + 2]; if (isLetter(stem(k)) && !highOf(k) && isSign(row[i + 1], '=≔') && ((plain(stem(of)) === 'e' && highOf(of) && !lowOf(of)) || of?.text === 'exp') && (!i || isSign(row[i - 1], ',;') || row[i - 1].type === 'mtext')) known.rooted.add(markedFamilyOf(k)); });
       const heights = new Map();
       row.forEach((k, i) => { if (k.type === 'msup' && isLetter(k.base) && /^[2-9]$/.test(k.script.text || '')) { const all = heights.get(familyOf(k)) || new Set(); all.add(k.script.text); if (row[i - 1]?.type === 'mn') all.isCounted = true; heights.set(familyOf(k), all); } });
       for (const [family, all] of heights) if (all.size > 1 && all.isCounted) inSums.add(family);
@@ -359,6 +369,11 @@ function knownFrom(trees, { capitals = new Set(), named = new Set(), isOnGenera 
   for (const [name, n] of reckoned) if (n > 1 && (numbers.has(name) || squares.has(name)) && !vectors.has(name) && !(sets.has(name) && !isSmall({ type: 'mi', text: name }))) known.raised.add(name);
   known.ofOne = ofOne;
   known.highsOf = highsOf;
+  /** The letters with an index below and one letter above, η_1^l of the layer l, and no small number: η_1^{11} is of the layer 11. */
+  const [layered, squared] = [new Set(), new Set()];
+  for (const [family, highs] of highsOf) { const [letter, low] = family.split(' '); if (low && [...highs].some((text) => /^[a-z]$/.test(text))) layered.add(letter); if ([...highs].some((text) => /^[2-9]$/.test(text))) squared.add(letter); }
+  known.layered = new Set([...layered].filter((letter) => !squared.has(letter)));
+  known.listedAbove = new Set([...highsOf].flatMap(([family, highs]) => [...highs].filter((text) => /,/.test(text)).flatMap((text) => text.split(',').filter((part) => /^[2-9]$/.test(part)).map((part) => `${family.split(' ')[0]} ${part}`))));
   known.inExponents = new Set([...wholeHighs.values()].flatMap((highs) => [...highs].flatMap((text) => /^(?:[+−-]?[\d/]*)\p{L}(?:[+−-]|$)/u.test(text) && !/^\p{L}$/u.test(text) ? [...text].filter((c) => /\p{L}/u.test(c)) : [])));
   // q^s and q^t beside k^s and k^t: of the source and the target, or of a student and a teacher
   const inPairs = [...wholeHighs].filter(([, highs]) => highs.has('s') && highs.has('t')).map(([family]) => family);
@@ -401,7 +416,8 @@ function standsForSpace(x, { kids, i, isOfNorm }) {
   if (!isPlainCapital(stem(x.base))) return false;
   if (isOfNorm) return true;
   // s → Q² is a limit, S³ → X a map
-  if ([last, next].some((k) => isSign(k, '∈∉⊂⊆⊃⊇→⟶↦:∶⊗⊕∩∪∖≅≃⋊')) && !(isSign(last, '→⟶') && isSmall(kids[i - 2]) && i === 2)) return true;
+  // … S^{−1/2} ∈ V: what is an element is the product
+  if ([last, kidsOf(highOf(x)).some((k) => k.type === 'mfrac' || isSign(k, '−-/')) && isSign(next, '∈') ? null : next].some((k) => isSign(k, '∈∉⊂⊆⊃⊇→⟶↦:∶⊗⊕∩∪∖≅≃⋊')) && !(isSign(last, '→⟶') && isSmall(kids[i - 2]) && i === 2)) return true;
   return SPACES.test(plain(stem(x.base))) && isSign(next, '(') && kids.slice(i + 2, Math.min(i + WIDEST, brackets(kids).to[i + 1])).some((k) => isLetter(stem(k)) && (NUMBERS.test(stem(k).text) || isPlainCapital(stem(k)) || plain(stem(k)) === 'Ω'));
 }
 
@@ -611,6 +627,13 @@ function isNameWithNumber(x, base, above, known, { kids = [], i = 0 }) {
   return highOf(x).type === 'mn' && known.mapped.has(`${base.text} ${below}`);
 }
 
+/** Whether it stands in a list of parts and how often there is each, the largest first: T_{4^2,2^m}, and (3^2, 1^5) of 11. */
+function isOfPartition(kids, i) {
+  const isPart = (k) => k?.type === 'msup' && k.base.type === 'mn' && /^\d+$/.test(k.base.text);
+  const all = [kids[i]];
+  for (const step of [-1, 1]) for (let n = i + step; isSign(kids[n], ',') && isPart(kids[n + step]) && all.length < WIDEST; n += 2 * step) all[step < 0 ? 'unshift' : 'push'](kids[n + step]);
+  return all.length > 1 && all.every((k, n) => isPart(k) && (!n || Number(k.base.text) < Number(all[n - 1].base.text)));
+}
 /** Whether a number with an h, an m or an s above has another such one beside it: 12^h 30^m, a time or a place in the sky. */
 const isOfClock = (kids, i) => [[i, i + 1], [i - 1, i]].some((pair) => /^(?:hm|ms)$/.test(pair.map((n) => (kids?.[n]?.type === 'msup' && kids[n].base.type === 'mn' ? plain(highOf(kids[n])) : '?')).join('')));
 
@@ -651,7 +674,7 @@ function isRelation(x, { kids, i }) {
   return !!names && (held.length ? held.every((k) => names.has(familyOf(k))) : isLetter(x.base) && names.has(familyOf(x)));
 }
 /** Why what stands above x is a power, '', or null where another power of the same letter tells nothing. `kids`, `i`: the row x stands in. */
-const isRelating = (k) => isSign(k, '=≠≤≥<>⩽⩾≈≃∼≡≔≲≳⪅⪆∝,;') || k?.type === 'mtext' || k?.role === 'rel' && !isSign(k, '|∣:∶→⟶');
+const isRelating = (k) => isSign(k, '=≠≤≥<>⩽⩾≈≃∼≡≔≲≳⪅⪆∝,;:∶') || k?.type === 'mtext' || k?.role === 'rel' && !isSign(k, '|∣→⟶');
 /** The sides of the relations in the bracket around the place `i`, each as its terms, [[places]], with the number of the side and of the term that hold it. */
 function termsAround(kids, i) {
   const { from, to } = brackets(kids);
@@ -675,18 +698,22 @@ function termsAround(kids, i) {
  * Whether the 2 or 3 above a letter is a power by its own place, whatever the
  * letter has above it elsewhere: a label of it, A^{(0)} or A^±, says nothing of
  * its squares. Where a 1 stands above the letter too, they may be two of a row.
+ * 'own' where the letter shows it by itself, 'beside' where other squares do:
+ * then it is none if one of these keeps its label.
  */
 function isSquaredHere(x, { kids, i, sums, isInFraction }, known) {
   const [base, high] = [stem(x.base), highOf(x)];
-  if (!isLetter(base) || NUMBERS.test(base.text) || /^[ℍℙ𝕊𝕋𝔸𝔻𝔹]$/u.test(base.text) || !kids || kids.length > WIDEST) return false;
+  if (!isLetter(base) || NUMBERS.test(base.text) || /^[ℍℙ𝕊𝕋𝔸𝔻𝔹]$/u.test(base.text) || !kids || kids.length > WIDEST) return '';
   const [last, next] = [kids[i - 1], kids[i + 1]];
-  if ([last, next].some((k) => isSign(k, '∈∉⊂⊆⊃⊇→⟶↦↪×⊗⊕≅∩∪∖⋊⋉:∶;'))) return false;
+  // E : Y² = X³ + AX + B
+  const opensEquation = isSign(last, ':∶') && isSign(next, '=');
+  if ([last, next].some((k) => isSign(k, '∈∉⊂⊆⊃⊇→⟶↦↪×⊗⊕≅∩∪∖⋊⋉:∶;') && !(k === last && opensEquation))) return '';
   const isOwn = (k) => isLetter(stem(k)) && stem(k).text === base.text && familyOf(k) === familyOf(x);
   const isNumbered = known.firsts.has(base.text) || known.numbered.has(familyOf(x)) || known.counts.has(familyOf(x));
   const isCalled = isSign(next, '([');
   const isSpace = isPlainCapital(base) && SPACES.test(plain(base)) && !lowOf(x);
   const { sides, side, term } = termsAround(kids, i);
-  if (side < 0) return false;
+  if (side < 0) return '';
   const own = sides[side];
   const textOf = (k) => (highOf(k)?.type === 'mn' ? highOf(k).text : '');
   const holdsNumber = (t) => t.some((n) => kids[n].type === 'mn' || (kids[n].type === 'mfrac' && isNumeral(kids[n])));
@@ -695,40 +722,98 @@ function isSquaredHere(x, { kids, i, sums, isInFraction }, known) {
   if (!isCalled && others.length) {
     const [bare, raised] = [others.some((t) => t.some((n) => isOwn(kids[n]) && !highOf(kids[n]))), others.some((t) => t.some((n) => isOwn(kids[n]) && /^[2-9]$/.test(textOf(kids[n])) && textOf(kids[n]) !== high.text))];
     const isOfNumbers = own.some(holdsNumber);
-    if ((bare && (isOfNumbers || (!isNumbered && own.length > 2))) || (raised && (isOfNumbers || !isNumbered))) return true;
+    if ((bare && (isOfNumbers || (!isNumbered && own.length > 2))) || (raised && (isNumbered ? isOfNumbers && !known.counts.has(familyOf(x)) : true))) return 'own';
   }
-  if (isNumbered) return false;
-  const isSquared = (k) => textOf(k) === high.text && !isOwn(k) && !(isLetter(stem(k)) && (known.firsts.has(stem(k).text) || NUMBERS.test(stem(k).text) || (isPlainCapital(stem(k)) && SPACES.test(plain(stem(k))) && !lowOf(k))));
+  if (isNumbered) return '';
+  // j^{F,3} makes the 3 of j^3 one of a list, and J³ = j³ + … may be the third of three
+  const isListed = (k) => isLetter(stem(k)) && known.listedAbove?.has(`${stem(k).text} ${textOf(k)}`);
+  if (isListed(x)) return '';
+  const isSquared = (k) => textOf(k) === high.text && !isOwn(k) && !isListed(k) && !(isLetter(stem(k)) && (known.firsts.has(stem(k).text) || NUMBERS.test(stem(k).text) || (isPlainCapital(stem(k)) && SPACES.test(plain(stem(k))) && !lowOf(k))));
   const isOfBracket = (k) => isSquared(k) && /^[)\]|∣‖∥]$/.test(signOf(k) || '');
   // N² = m² + M², and ℋ′ + ℋ² − β²
-  if (!isCalled && others.some((t) => t.some((n) => isSquared(kids[n])))) return true;
+  if (!isCalled && high.text !== '3' && others.some((t) => t.some((n) => isSquared(kids[n])))) return 'beside';
   // what stands beside a small letter shows no more: ω_{34}² = −ω_{43}² are components, and λ_i^8 λ_j^8 matrices
-  if (isSmall(base)) return false;
+  if (isSmall(base)) return '';
   // P² = P, S² = 1 and D² = 0, Q² = Q ∘ Q; H_ℓ² = 0 is a group that vanishes
   const isAlone = own.length === 1 && own[0].length === 1;
   const facing = sides.filter((_, n) => Math.abs(n - side) === 1);
-  if (isAlone && !isSpace && facing.some((other) => other.length === 1 && other[0].length > 0 && (other[0].every((n) => isOwn(kids[n]) ? !highOf(kids[n]) : isSign(kids[n], '∘')) || (other[0].length === 1 && (SPACES.test(plain(base)) ? /^(?:[𝟏𝟙]|I|Id|id)$/u : /^(?:[01𝟏𝟙]|I|Id|id)$/u).test(kids[other[0][0]].text || ''))))) return true;
+  if (isAlone && !isSpace && facing.some((other) => other.length === 1 && other[0].length > 0 && (other[0].every((n) => isOwn(kids[n]) ? !highOf(kids[n]) : isSign(kids[n], '∘')) || (other[0].length === 1 && (SPACES.test(plain(base)) ? /^(?:[𝟏𝟙]|I|Id|id)$/u : /^(?:[01𝟏𝟙]|I|Id|id)$/u).test(kids[other[0][0]].text || ''))))) return 'own';
   // R² = E[(a − b)²] and E² = (dr/dt)² + U; D² = C²
   const isWhole = own.length === 1 && own[0][0] !== undefined && kids[own[0][0]] === x && (isAlone || (own[0].length === 2 && isCalled));
   const holdsSquare = (t) => t.some((n) => isOfBracket(kids[n])) || t.some((n) => isSign(kids[n], ')]') && kids.slice(brackets(kids).from[n] + 1, n).some(isOfBracket));
-  if (isWhole && !isSpace && sides.some((other, n) => n !== side && other.some(holdsSquare))) return true;
-  if (isAlone && lowOf(x) && facing.some((other) => other.length === 1 && other[0].length === 1 && isSquared(kids[other[0][0]]))) return true;
+  if (isWhole && !isSpace && sides.some((other, n) => n !== side && other.some(holdsSquare))) return 'own';
+  if (isAlone && !isSpace && high.text !== '3' && facing.some((other) => other.length === 1 && other[0].length === 1 && isSquared(kids[other[0][0]]) && (lowOf(x) || lowOf(kids[other[0][0]])))) return 'beside';
   // G² = η² + Γ², and V² = U³ + KU + L
-  const isRaised = (k) => isSquared(k) || (/^[2-9]$/.test(textOf(k)) && isLetter(stem(k)) && !isOwn(k) && !known.firsts.has(stem(k).text) && !NUMBERS.test(stem(k).text));
-  if (isAlone && facing.some((other) => other.length > 1 && other.some((t) => t.some((n) => isRaised(kids[n]))))) return true;
+  const isRaised = (k) => (high.text !== '3' && isSquared(k)) || (textOf(k) !== high.text && /^[2-9]$/.test(textOf(k)) && isLetter(stem(k)) && !isOwn(k) && !isListed(k) && !known.firsts.has(stem(k).text) && !NUMBERS.test(stem(k).text));
+  if (isAlone && facing.some((other) => other.length > 1 && other.some((t) => t.some((n) => isRaised(kids[n]))))) return 'beside';
   // ∑_{i≠j} A_{ij}²
   const below = kidsOf(lowOf(x));
-  if (high.text === '2' && below.length > 0 && below.every(isLetter) && below.some((k) => sums?.has(k.text)) && !isCalled) return true;
+  if (high.text === '2' && below.length > 0 && below.every(isLetter) && below.some((k) => sums?.has(k.text)) && !isCalled) return 'own';
   // L_x² / N_x
   const isOver = isSign(next, '/') || isSign(last, '/') || isInFraction;
-  if (isOver && !isCalled && (lowOf(x) ? !/^[HKE]$/.test(plain(base)) : !isPlainCapital(base))) return true;
-  if (isSpace || /^[HKE]$/.test(plain(base)) && lowOf(x) && isCalled) return false;
+  if (isOver && !isCalled && (lowOf(x) ? !/^[HKE]$/.test(plain(base)) : !isPlainCapital(base))) return 'own';
+  if (isSpace || /^[HKE]$/.test(plain(base)) && lowOf(x) && isCalled) return '';
   // C_U² C_V² N, and ½ ρ 𝐔²
   const beside = own[term].filter((n) => kids[n] !== x);
-  if (!isCalled && /^[24]$/.test(high.text) && beside.some((n) => isSquared(kids[n])) && (lowOf(x) || !isPlainCapital(base))) return true;
-  if (!isCalled && holdsNumber(beside) && (sides.length > 1 || others.length) && !isSign(last, '∘')) return true;
+  if (!isCalled && /^[24]$/.test(high.text) && beside.some((n) => isSquared(kids[n])) && (lowOf(x) || !isPlainCapital(base))) return 'beside';
+  if (!isCalled && holdsNumber(beside) && (sides.length > 1 || others.length) && !isSign(last, '∘')) return 'own';
   // tr(H² G)
-  return high.text === '2' && !isCalled && isSign(kids[own[term][0] - 1], '([') && /^(?:tr|Tr|trace)$/.test(kids[own[term][0] - 2]?.text || '');
+  return high.text === '2' && !isCalled && isSign(kids[own[term][0] - 1], '([') && /^(?:tr|Tr|trace)$/.test(kids[own[term][0] - 2]?.text || '') ? 'own' : '';
+}
+
+/** Whether what stands above is none that anything is raised to, whatever it stands above: signs alone, E^{−/+}, a range, [a, ∞), and 4D. */
+function isNoExponent(x, text, above, known) {
+  const base = stem(x.base);
+  if ((/^[+−±∓/-]+$/.test(text) && above.every((k) => k.type === 'mo')) || /^[1-6]D$/.test(text)) return true;
+  if (above.length > 3 && /^[[(]/.test(text) && /[\])]$/.test(text) && above.filter((k) => isSign(k, ',;')).length === 1 && above.some((k) => k.text === '∞')) return true;
+  // P^{−ερ} where ε, ρ = ±
+  if (plain(base) !== 'e' && above.every((k) => isSign(k, '+−-') || isLetter(stem(k))) && above.some(isLetter) && above.every((k) => isSign(k, '+−-') || known.signsAbove.has(stem(k).text))) return true;
+  // about 12^0, a zero for the ring of a degree: nobody raises 12 to 0
+  if (x.base.type === 'mn' && text === '0' && Number(x.base.text) > 10 && !/^10*$/.test(x.base.text)) return true;
+  // the order of a derivative, (t u)^{(M+1)} beside u^{(M)}
+  const order = /^\((\p{L})[+−-]\d\)$/u.exec(text)?.[1];
+  return !!order && plain(base) !== 'e' && x.base.type !== 'mn' && [...(known.highsOf || [])].some(([, highs]) => highs.has(`(${order})`));
+}
+/**
+ * Whether mathematics leaves nothing but a power: s^i over i!, s^{t−1} where s
+ * is integrated over, x^n where x = e^{iφ}, a^β beside (a + b)^β, x^β of "the
+ * exponent β", [v] = L T^{−1}.
+ */
+function isRaisedByNature(x, { kids, i, sums, facts }, above, text, known) {
+  const base = stem(x.base);
+  const isReckonedWith = (k) => k.type === 'mn' || k.type === 'mfrac' || isLetter(stem(k)) || isSign(k, '+−-/·⋅()');
+  if (!kids || !above.every(isReckonedWith)) return false;
+  const own = isLetter(base) ? familyOf(x) : '';
+  if (isLetter(base) && !NUMBERS.test(base.text) && !known.firsts.has(base.text) && !known.vectors.has(base.text)) {
+    const isSpace = isPlainCapital(base) && SPACES.test(plain(base));
+    if (!isSpace && above.some((k) => isLetter(k) && facts.factorials.has(k.text)) && !(lowOf(x) && !isSmall(base))) return true;
+    if (!lowOf(x) && facts.bound.has(base.text) && isSmall(base)) return true;
+    if (isLetter(base) && known.rooted.has(markedFamilyOf(x))) return true;
+    if (above.every((k) => k.type === 'mn' || isSign(k, '+−-/·⋅') || isLetter(k)) && above.some((k) => isLetter(k) && known.calledExponents.has(k.text) && !known.lows.has(k.text)) && !isSpace && plain(base) !== 'ℓ' && base.text !== 'ℓ') return true;
+    if (facts.spread.has(`${own}^${text}`)) return true;
+    // s_0^{K δ²}: a square above is reckoned with; G_m^{w²−m}(c) is the name of what has all these numbers
+    if (above.length > 1 && !(isPlainCapital(base) && lowOf(x) && isSign(kids[i + 1], '(')) && above.some((k) => highOf(k)?.type === 'mn' && /^[2-9]$/.test(highOf(k).text) && !highOf(k).upper)) return true;
+    // W_k² beside W_k^{−1}
+    const highs = known.highsOf?.get(own);
+    if (/^[2-9]$/.test(text) && highs?.has('−1') && !highs.has('0') && !highs.has('1') && !/^[HKECΩ]$/.test(plain(base)) && (lowOf(x) || !isSpace)) return true;
+    // ∑_{N ≥ 0} g(N) s^N and ∑_{k=0}^∞ λ^k
+    const last = above.length === 1 && isLetter(above[0]) ? above[0].text : '';
+    if (last && isSmall(base) && !lowOf(x) && sums?.get(last) && (!isSmall(above[0]) || (/^[∑]$/.test(stem(kids[i - 1])?.text || kids[i - 1]?.base?.text || '') && !kids[i + 1]))) return true;
+  }
+  // [φ] = L² T^{−1}
+  if (isLetter(base) && /^[LMTEQ]$/.test(plain(base)) && !lowOf(x) && isNumeral(highOf(x)) && isSign(kids[0], '[')) {
+    const to = brackets(kids).to[0] ?? -1;
+    if (to > 0 && to < 8 && isSign(kids[to + 1], '=') && i > to + 1 && kids.slice(to + 2).every((k) => (isLetter(stem(k)) && /^[LMTEQ]$/.test(plain(stem(k)))) || isSign(k, '.,·⋅/'))) return true;
+  }
+  // (mass)², (2 + w)^c, (μ ∘ σ)³ = μ³ ∘ σ³ and (∑_j I_j)² / ∑_j I_j²
+  if ((signOf(x) || kidsOf(x.base).at(-1)?.text) === ')' && highOf(x).type !== 'mtext') {
+    const from = brackets(kids).from[i] ?? -1;
+    const held = from >= 0 && i - from < WIDEST ? kids.slice(from + 1, i) : kidsOf(x.base).slice(1, -1);
+    if (/^[2-9]$/.test(text) && held.length && held.every((k) => k.type === 'mtext' || (k.type === 'mi' && /^\p{L}{3,}$/u.test(k.text)))) return true;
+    if (/^\p{Ll}$/u.test(text) && !isLetter(stem(kids[from - 1])) && held.some((k) => k.type === 'mn') && held.some((k) => isSign(k, '+−-')) && !held.some((k) => isSign(k, ','))) return true;
+    if (/^[2-9]$/.test(text) && held.length && !isLetter(stem(kids[from - 1])) && held.some((y) => holds(y, (z) => isLetter(z) && facts.digits.has(`${z.text}^${text}`)))) return true;
+  }
+  return false;
 }
 
 function reasonFor(x, place, known) {
@@ -736,6 +821,7 @@ function reasonFor(x, place, known) {
   const high = highOf(x);
   const above = kidsOf(high).filter((k) => !/^[\u2061-\u2064]$/.test(k.text || ''));
   if (!above.length) return '';
+  place.isLabelled = true;
   const [base, first] = [stem(x.base), above[0]];
   // OPT_T^{p/(p+1)}
   if (base?.type === 'mi' && /^\p{L}{2,}$/u.test(base.text) && isOverItself(above)) return 'a letter over itself and more';
@@ -743,9 +829,14 @@ function reasonFor(x, place, known) {
   // c_1^{c_1}
   if (isLetter(base) && above.length === 1 && lowOf(x) && !highOf(first) && lowOf(first) && familyOf(first) === familyOf(x)) return 'against itself';
   if (isRelation(x, place)) return 'a relation';
+  if (isNoExponent(x, text, above, known)) return '';
+  if (isRaisedByNature(x, place, above, text, known)) return 'by its nature';
+  // j^3 beside j^{F,3}: the third in a list
+  if (high.type === 'mn' && isLetter(base) && known.listedAbove?.has(`${base.text} ${text}`) && !isBesideNumber(kids || [], i)) return '';
+  if (high.type === 'mn' && /^\d{2,}$/.test(text) && isLetter(base) && lowOf(x) && !NUMBERS.test(base.text) && known.layered?.has(base.text) && !isInFraction) return '';
   // Δ^{m−1}, a simplex of so many dimensions, whatever Δ is besides
   if (known.hasSimplices && plain(base) === 'Δ' && !lowOf(x) && /^[a-zA-Z](?:[+−-]\d)?$/.test(text)) return '';
-  if (high.type === 'mn' && /^[2-9]$/.test(high.text) && isSquaredHere(x, place, known)) return 'a square by its place';
+  if (high.type === 'mn' && /^[2-9]$/.test(high.text) && (place.shownBy = isSquaredHere(x, place, known))) return 'a square by its place';
   // J_a^3 beside J_a^±, and b_0^3 beside b_{−1}^+: one of three
   if (text === '3' && isLetter(base) && (lowOf(x) || /^[JSTLIKστ]$/.test(plain(base))) && [...(known.highsOf || [])].some(([family, highs]) => family.startsWith(`${base.text} `) && ['+', '−', '±'].some((sign) => highs.has(sign))) && !isAmongPowers(x, place, known)) return '';
   // {u^0, u^2, …, u^{2k}}: members of a list, one of them with 0
@@ -819,7 +910,7 @@ function reasonFor(x, place, known) {
   if (/^[)\]}⟩]$/.test(signOf(x) || kidsOf(x.base).at(-1)?.text || '') && kidsOf(lowOf(x)).some((k) => isSign(k, '=≠≤≥<>∈⩽⩾')) && !(text === '2' && isRaisedValue(kidsOf(lowOf(x))))) return '';
   // ⟨x⟩_π^f and the row [m]^n
   if (isLoneLetter && isLetter(first) && !/^[pqd]$/.test(plain(first)) && ((signOf(x) === '⟩' && !!lowOf(x)) || (signOf(x) === ']' && isOneIn(kids, i)))) return '';
-  if (isLetter(base) && !NUMBERS.test(base.text) && known.defined.has(familyOf(x)) && (!isSign(first, '−-') || text === '−i') && !(first.type === 'mn' && isLetter(above[1])) && above.some((k) => isLetter(stem(k))) && above.every((k) => isLetter(stem(k)) || k.type === 'mn' || isSign(k, '+−-∗*()'))) return '';
+  if (isLetter(base) && !NUMBERS.test(base.text) && known.defined.has(familyOf(x)) && (!isSign(first, '−-') || text === '−i') && !(first.type === 'mn' && isLetter(above[1])) && above.some((k) => isLetter(stem(k))) && above.every((k) => isLetter(stem(k)) || k.type === 'mn' || isSign(k, '+−-∗*()'))) { place.isLabelled = false; place.isDefined = true; return ''; }
   if (above.length > 1 && above.every((k) => isLetter(k) && known.composed.has(k.text))) return '';
   if (isLetter(base) && known.enumerated.has(familyOf(x)) && !isSign(first, '−-') && above.every((k) => isLetter(stem(k)) || k.type === 'mn' || isSign(k, '+−-∗*'))) return '';
   if (isLetter(base) && lowOf(x) && above.length === 2 && first.type === 'mn' && isLetter(above[1]) && (known.pairsBelowOf.get(text)?.size || 0) > 1 && !known.pairsBelowOf.get(text).has(base.text)) return '';
@@ -827,7 +918,7 @@ function reasonFor(x, place, known) {
   if (known.isOfWords && plain(base) === 'e' && above.length > 1 && above.every((k) => isLetter(k) && /^[a-z]$/.test(plain(k))) && (text[0] !== 'i' || /^i(?:d|n|mg|np|nt|tem)$/.test(text))) return '';
   // z^{+0.1}_{−0.2}: how far a value may be off
   if (isSign(first, '+') && above[1]?.type === 'mn' && isSign(kidsOf(lowOf(x))[0], '−-')) return '';
-  if (isLetter(base) && isLoneLetter && /^[st]$/.test(text) && known.inPairs.has(familyOf(x))) return '';
+  if (isLetter(base) && isLoneLetter && /^[st]$/.test(text) && known.inPairs.has(familyOf(x))) { place.isLabelled = false; return ''; }
   if (isLetter(base) && isLoneLetter && /^[ep]$/.test(text) && known.isParted.has(familyOf(x))) return '';
   if (isLetter(base) && isLetter(first) && /^\p{Ll}(?:\+1)?$/u.test(text) && known.followsSteps(familyOf(x), text[0])) return '';
   // π^i and π^2, the policies of players
@@ -914,6 +1005,8 @@ function reasonFor(x, place, known) {
   if (isNumeral(high) && base?.upright && kids && kids[i - 1]?.type === 'msub' && !plain(kids[i - 1].base) && lowOf(kids[i - 1])?.type === 'mn' && /^[A-Z][a-z]?$/.test(plain(base))) return null;
   if (isLetter(base) && isNumeral(high) && high.type !== 'mn' && isOfDegree(x, kids, i)) return '';
   if (isLetter(base) && isLoneLetter && !lowOf(x) && known.orders.has(`${base.text}^${text}`)) return 'in an order';
+  // what the rules above have for a label stays one; what comes now only fails to show a power (raised.js)
+  place.isLabelled = false;
   const byForm = kids && reasonByForm(x, above, place, known);
   if (byForm) return byForm;
   // ω_{ab} θ^b: the b stands below something in the same formula
@@ -937,7 +1030,7 @@ function reasonFor(x, place, known) {
   if (base?.type === 'mn' && lowOf(x)) return '';
   if (base?.type === 'mo' && !/^[!)\]}|∣‖∥⦀⌋⌉⟩]$/.test(base.text)) return '';
   // d^c beside d
-  if (isLetter(base) && plain(base) === 'd' && text === 'c') return '';
+  if (isLetter(base) && plain(base) === 'd' && text === 'c') { place.isLabelled = true; return ''; }
   // A³ = −A, J² = −I and T² = 1: nothing else stands there; H² = 0 is a space
   if (isLetter(base) && high.type === 'mn' && high.text !== '1' && high.text !== '0' && (!lowOf(x) || (isLetter(lowOf(x)) && !SPACES.test(plain(base)))) && isAgainstItself(kids, i, base)) return 'against itself';
   if (isLetter(base) && isNumeral(high) && !lowOf(x) && known.constants.has(base.text) && !(isSign(kids[i + 1], '([') && !(kids[i - 1]?.type === 'mn' || kids[i + 2]?.type === 'mn'))) return 'constant';
@@ -964,6 +1057,7 @@ function reasonFor(x, place, known) {
   if (base?.type === 'mn' && base.text !== '10' && kids?.length === 1 && !place.isAbove && !isInFraction && known.hasNotes && /^[2-9]$/.test(text)) return '';
   // 0^k and 1^λ are words of so many zeros and ones: as powers they would be 0 and 1
   if (base?.type === 'mn' && /^[01]$/.test(base.text) && isLetter(stem(first)) && !(kids?.[i - 1]?.type === 'mn')) return '';
+  if (base?.type === 'mn' && (place.isIndex || (known.hasPartitions && !place.isAbove)) && isOfPartition(kids, i)) return '';
   if (base?.type === 'mn') return 'number';
   // e^s beside A^s, T^s and C^s: the paper has e with nothing else above it, and s is a label
   if (plain(base) === 'e' && !lowOf(x) && isLoneLetter && known.aboveE.size === 1 && [...known.labels].filter((l) => l.endsWith(` ${first.text}`) && !l.startsWith(base.text)).length > 3) return null;
@@ -974,8 +1068,8 @@ function reasonFor(x, place, known) {
   // C^{[t−1]}, the step before, and φ^{𝟏}, a direction
   if (isSign(first, '[') && brackets(above).to[0] === above.length - 1) return '';
   if (above.some((k) => k.type === 'mn' && /[\u{1d7ce}-\u{1d7d7}]/u.test(k.text)) && isLetter(base) && /^[A-Za-zα-ωΑ-Ω]$/.test(plain(base)) && base.text === plain(base)) return '';
-  if (signOf(x) && brackets(kids).from[i] > 0 && /^(Hom|End|Der|Ext|Tor|Map|gr)$/.test(stem(kids[brackets(kids).from[i] - 1])?.text || '')) return '';
-  if (isLetter(base) && known.algebras.has(base.text)) return '';
+  if (signOf(x) && brackets(kids).from[i] > 0 && /^(Hom|End|Der|Ext|Tor|Map|gr)$/.test(stem(kids[brackets(kids).from[i] - 1])?.text || '')) { place.isLabelled = true; return ''; }
+  if (isLetter(base) && known.algebras.has(base.text)) { place.isLabelled = true; return ''; }
   // the inverse, of a number, a map or a set
   if (/^[−-]1$/.test(text)) return 'inverse';
   if (/^m(frac|sqrt)$/.test(base?.type) || base?.type === 'mroot') return 'fraction';
@@ -1021,7 +1115,7 @@ function reasonFor(x, place, known) {
     if (NUMBERS.test(base.text)) return !/^[−-]/.test(text) && above.every((k, n) => isInBars(n) || !(isLetter(stem(k)) && known.sets.has(stem(k).text) && !known.numbers.has(stem(k).text))) && !(isLetter(first) && first.text === 'c') ? 'numbers' : '';
     if (isSmall(base)) {
       // τ^2 beside τ^1 and τ^r
-      if (high.type === 'mn' && (known.counts.has(familyOf(x)) || isSecond)) return '';
+      if (high.type === 'mn' && (known.counts.has(familyOf(x)) || isSecond)) { place.isLabelled = true; return ''; }
       if (isNumeral(high)) return known.rows.has(base.text) && !known.shares.has(base.text) && !lowOf(x) && high.type === 'mn' && !isCountedWith(x, { kids, i, isInFraction, known }) && !isOfOrder(kids, i) ? '' : 'square';
       if (known.named.has(base.text)) return '';
       if (known.derived.has(base.text)) return 'derived';
@@ -1171,18 +1265,40 @@ function weighPowers(tree, known, find) {
   const isFraction = (x) => x.type === 'msqrt' || (x.type === 'mfrac' && !x.isBinomial);
   const lows = new Set();
   holds(tree, (x) => { if (SCRIPTED.test(x.type) && lowOf(x)) for (const k of kidsOf(lowOf(x))) if (isLetter(k)) lows.add(k.text); return false; });
+  // i of i!, s of ∫ … ds, and a^β beside (a + b)^β
+  const facts = { factorials: new Set(), bound: new Set(), spread: new Set(), digits: new Set() };
+  let hasIntegral = false;
+  holds(tree, (x) => {
+    if (/^[∫∬∭∮]$/.test(x.text || '')) hasIntegral = true;
+    if (SCRIPTED.test(x.type) && isLetter(stem(x.base)) && /^[2-9]$/.test(highOf(x)?.text || '')) facts.digits.add(`${stem(x.base).text}^${highOf(x).text}`);
+    const row = x.kids ? flat(x.kids) : [];
+    row.forEach((k, n) => {
+      if (isLetter(k) && isSign(row[n + 1], '!')) facts.factorials.add(k.text);
+      if (plain(k) === 'd' && isLetter(row[n + 1])) facts.bound.add(row[n + 1].text);
+      const from = signOf(k) === ')' && highOf(k) && !highOf(k).mark ? brackets(row).from[n] ?? -1 : -1;
+      if (from < 0 || n - from > 12 || isLetter(stem(row[from - 1]))) return;
+      const held = row.slice(from + 1, n);
+      if (held.every((y) => isLetter(y) || isSign(y, '+−-')) && held.some((y) => isSign(y, '+−-'))) for (const y of held) if (isLetter(y)) facts.spread.add(`${familyOf(y)}^${kidsOf(highOf(k)).map(plain).join('')}`);
+    });
+    return false;
+  });
+  if (!hasIntegral) facts.bound.clear();
   const seen = new Set();
   const all = [];
   const weighOne = (x, at) => {
-    const place = { ...at, lows };
+    const place = { ...at, lows, facts };
     if (seen.has(x) || !SCRIPTED.test(x.type)) return;
     seen.add(x);
     const high = highOf(x);
-    if (!high || high.mark || x.isRange || countOf(x) || (high.upper && high.upper !== 'unproven' && !(high.isByPaper && high.type === 'mn'))) return;
+    if (!high || high.mark || x.isRange || countOf(x) || (high.upper && high.upper !== 'unproven' && !high.isByPaper)) return;
     if (high.upper || claimsPower(x)) all.push({ x, high, place, letter: isLetter(stem(x.base)) ? stem(x.base).text : '' });
   };
   visit({ type: 'mrow', kids: [tree] }, new Map());
-  for (const p of all) { p.reason = reasonFor(p.x, p.place, known); if (isUnderCapital(p) && !mayTakeCapital(p, known)) p.reason = null; }
+  for (const p of all) { p.reason = reasonFor(p.x, p.place, known); if (p.reason !== 'by its nature' && isUnderCapital(p) && !mayTakeCapital(p, known)) p.reason = null; }
+  // J³ = j³ + …: of an equation all are powers or none
+  for (const p of all) if (((p.place.shownBy === 'beside' && p.reason === 'a square by its place') || (p.reason === 'in a sum' && !isSmall(stem(p.x.base)))) && all.some((q) => q !== p && q.place.kids === p.place.kids && /^[2-9]$/.test(plain(q.high)) && !q.high.isByPaper && (q.reason === '' || q.reason === null || (q.high.upper === true && !SURE.has(q.reason))))) p.reason = '';
+  // k_1^2 + k_2^2: of one letter as well
+  for (const p of all) if (p.reason === 'square' && p.high.type === 'mn' && lowOf(p.x) && all.some((q) => q !== p && q.letter === p.letter && lowOf(q.x) && q.place.kids === p.place.kids && q.high.text === p.high.text && (q.reason === null || q.reason === ''))) p.reason = '';
   // C^r z^r: of two letters side by side with the same above them both are powers or none; ∑ w^m h^m of modules shows neither
   const reasonOf = new Map(all.map((p) => [p.x, SURE.has(p.reason) || !p.high.upper ? p.reason : '']));
   for (const p of all) if (p.reason === '' && p.letter && isSmall(p.high) && /^[nkmrpq]$/.test(plain(p.high)) && !lowOf(p.x) && !(SPACES.test(plain(stem(p.x))) && !/[\u{1d504}-\u{1d537}\u{1d56c}-\u{1d59f}ℭℌℑℜℨ]/u.test(p.letter)) && !known.vectors.has(p.letter) && [-1, 1].some((step) => { const y = p.place.kids[p.place.i + step]; return !!reasonOf.get(y) && !lowOf(y) && highOf(y).text === p.high.text && isLetter(y.base); })) p.reason = 'beside the same power';
@@ -1203,13 +1319,15 @@ function weighPowers(tree, known, find) {
   const proven = new Set(all.filter((p) => p.reason && p.reason !== 'inverse' && !p.high.upper).map((p) => p.letter));
   for (const { x, high, place, letter, reason } of all) {
     const isLikeOther = !!letter && proven.has(letter);
+    // no rule has it for a label: raised.js may weigh it
+    const isOpen = !!reason || !place.isLabelled ? (place.isDefined ? 'defined' : true) : false;
     // what other places of the paper say of the letter gives way to this one
-    if (high.isByPaper) { if (!OF_PLACE.has(reason)) continue; high.upper = false; high.isByPaper = false; isTold = true; continue; }
+    if (high.isByPaper) { if (!OF_PLACE.has(reason)) { high.isOpen = isOpen; continue; } high.upper = false; high.isByPaper = false; isTold = true; continue; }
     if (high.upper) {
       // p^k beside 1 − p, x^{n−1} behind its n, and ρ^k beside ρ^{2k−1}: nothing in the letter's own look shows it, but the paper does
-      if (reason !== 'coefficient' && !SURE.has(reason) && (lowOf(x) || !(isSmall(x.base) || known.raised.has(letter)) || !(known.shares.has(letter) || known.derived.has(letter) || known.raised.has(letter) || reason === 'order' || reason === 'an exponent elsewhere' || isLikeOther) || known.vectors.has(letter) || (!known.primes.has(letter) && kidsOf(high).some((k) => isLetter(k) && /^[ij]$/.test(plain(k)))) || !reason)) continue;
+      if (reason !== 'coefficient' && !SURE.has(reason) && (lowOf(x) || !(isSmall(x.base) || known.raised.has(letter)) || !(known.shares.has(letter) || known.derived.has(letter) || known.raised.has(letter) || reason === 'order' || reason === 'an exponent elsewhere' || isLikeOther) || known.vectors.has(letter) || (!known.primes.has(letter) && kidsOf(high).some((k) => isLetter(k) && /^[ij]$/.test(plain(k)))) || !reason)) { high.isOpen = isOpen; continue; }
       high.upper = false;
-    } else if (reason || (isLikeOther && reason !== null && isNumeral(high) && !standsForSpace(x, place))) continue; else high.upper = true;
+    } else if (reason || (isLikeOther && reason !== null && isNumeral(high) && !standsForSpace(x, place))) continue; else { high.upper = true; high.isOpen = isOpen; }
     isTold = true;
   }
   return isTold;

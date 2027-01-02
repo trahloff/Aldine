@@ -28,7 +28,7 @@ P: We write X⃗× Z Y or × ⃗ Y Z X, and X × Z Y, over CX//Y.
   Formula alt=capital X times with capital Z below, capital Y
   Formula alt=script capital C sub capital X slash slash capital Y end sub
 P: W X =⇒ Y ∆n
-  Formula alt=a diagram of 3 rows; row 1: empty, capital W, empty; row 2: capital X, double arrow, capital Y; row 3: empty, blackboard capital delta superscript n, empty; arrow from capital W to capital X; arrow from capital W to capital Y; arrow from capital X to blackboard capital delta superscript n; arrow from capital Y to blackboard capital delta superscript n; end diagram
+  Formula alt=a diagram of 3 rows; row 1: empty, capital W; row 2: capital X, double arrow, capital Y; row 3: empty, blackboard capital delta superscript n; arrow from capital W to capital X; arrow from capital W to capital Y; arrow from capital X to blackboard capital delta superscript n; arrow from capital Y to blackboard capital delta superscript n; end diagram
 H2: 4 Fields
 P: The energy is T = ∇µϕa∇νϕa + L.
   Formula alt=capital T equals nabla sub mu end sub phi superscript a end superscript nabla sub nu end sub phi superscript a end superscript plus capital L

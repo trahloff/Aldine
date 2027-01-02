@@ -1,0 +1,102 @@
+P: Mills.
+Sect
+  Caption: Table 1: A11
+  Table
+    TR
+      TH: λ0
+        Formula alt=lambda sub 0
+      TD: 0.7 m
+      TH: b0
+        Formula alt=b sub 0
+      TD: 15 J
+    TR
+      TH: λm
+        Formula alt=lambda sub m
+      TD: 3.1 m
+      TH: ψs
+        Formula alt=psi sub s
+      TD: 2.3 m
+    TR
+      TH: λq
+        Formula alt=lambda sub q
+      TD: 4.4 m
+      TH: ψt
+        Formula alt=psi sub t
+      TD: 8.9 J
+Sect
+  Caption: Table 2: A11b
+  Table
+    TR
+      TH: re
+      TD: 293
+      TH: fa
+      TD: 349
+    TR
+      TH: mi
+      TD: 329
+      TH: sol
+      TD: 392
+    TR
+      TH: la
+      TD: 440
+      TH: si
+      TD: 493
+Sect
+  Caption: Table 3: A11c said
+  Table
+    TR
+      TH: re
+      TD: 293
+      TH: fa
+      TD: 349
+    TR
+      TH: mi
+      TD: 329
+      TH: sol
+      TD: 392
+    TR
+      TH: la
+      TD: 440
+      TH: si
+      TD: 493
+Sect
+  Caption: Table 4: A11d said
+  Table
+    TR
+      TH: Mill
+      TH: Year
+      TH: Owner
+      TH: Load
+    TR
+      TH: Oak
+      TD: 1812
+      TH: Ada
+      TD: 4.4
+    TR
+      TH: Elm
+      TD: 1830
+      TH: Ida
+      TD: 3.9
+    TR
+      TH: Ash
+      TD: 1841
+      TH: Ben
+      TD: 2.5
+Sect
+  Caption: Table 5: No pairs
+  Table
+    TR
+      TH: Oak
+      TH: 41
+      TH: Elm
+      TH: 52
+    TR
+      TH: dry
+      TD: 12
+      TD: wet
+      TD: 19
+    TR
+      TH: dry
+      TD: 17
+      TD: wet
+      TD: 23

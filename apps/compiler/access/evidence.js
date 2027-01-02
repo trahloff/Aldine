@@ -380,7 +380,10 @@ const loneTilde = (kids, i) => (kids[i + 1] && !isSign(kids[i + 1], ')],;|') ? '
 function wordOfPerp(kids, i, says, near) {
   const beside = [kids[i - 1], kids[i + 1]];
   const [isOrthogonal, isIndependent] = [says('isOrthogonal'), says('isIndependent')];
-  const areLetters = beside.every(isLetterLike);
+  // U ⊥ (G, H, V): some of them at once
+  const areSeveral = isSign(beside[1], '(') && isLetterLike(kids[i + 2]) && isSign(kids[i + 3], ',');
+  const areLetters = beside.every(isLetterLike) || (areSeveral && isLetterLike(beside[0]));
+  if (isIndependent && areSeveral && isLetterLike(beside[0]) && !/\borthogonal|\bperpendicular/i.test(near)) return 'is independent of';
   // μ ⊥ ν is singular
   const areMeasures = beside.every((y) => /^[μνλπρσ]$/.test(plain(y)));
   // no farther than such a statement reaches: a row may be as long as a paper

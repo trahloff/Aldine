@@ -290,12 +290,14 @@ try {
   execFileSync('git', ['checkout', '-q', '-b', 'late'], { cwd: store.repoDir(old.id) });
   fs.writeFileSync(path.join(store.repoDir(old.id), 'late.tex'), 'late\n');
   execFileSync('git', ['add', 'late.tex'], { cwd: store.repoDir(old.id) });
-  execFileSync('git', ['commit', '-qm', 'Later work'], { cwd: store.repoDir(old.id), env: { ...process.env, GIT_COMMITTER_DATE: '2027-01-02T03:04:05Z' } });
+  // newer than what this test commits itself, whatever day it runs
+  const later = new Date(Math.floor(Date.now() / 1000) * 1000 + 86_400_000).toISOString();
+  execFileSync('git', ['commit', '-qm', 'Later work'], { cwd: store.repoDir(old.id), env: { ...process.env, GIT_COMMITTER_DATE: later } });
   execFileSync('git', ['checkout', '-q', 'main'], { cwd: store.repoDir(old.id) });
   const first = (await ok('GET', '/api/projects', 'ada', undefined, 'the list')).find((r) => r.id === old.id);
   eq(first.lastEdit, null, 'the list answers at once, before the history is read');
   await activity.backfillSettled();
-  eq(await lastEdit(old.id), { at: '2027-01-02T03:04:05.000Z', byId: null, byName: null, branch: 'late' }, 'then the newest branch tip: its time and branch, nobody named');
+  eq(await lastEdit(old.id), { at: later, byId: null, byName: null, branch: 'late' }, 'then the newest branch tip: its time and branch, nobody named');
   const rows = await ok('GET', '/api/projects', 'ada', undefined, 'the list');
   eq(rows[0].id, old.id, 'and it sorts by that time');
 

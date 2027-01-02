@@ -22,7 +22,7 @@ delete process.env.REDIS_URL;
 // A stub orcid.org: the token response carries the iD and name; the public
 // API lists an email only for the researcher who made one public.
 const PRIVATE = '0000-0002-1825-0097';
-const PUBLIC = '0000-0001-5109-3700';
+const PUBLIC = '0000-0000-7654-3213';
 const stub = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };

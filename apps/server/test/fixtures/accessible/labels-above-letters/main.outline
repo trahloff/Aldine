@@ -13,9 +13,9 @@ P: The spaces ℓ2 1 and (ℓ2 ∞)∗ = ℓ2 1 have two dimensions, ℓ3 ∞ ha
   Formula alt=pi superscript 3 colon script capital P superscript 3 to script capital Q superscript 3
   Formula alt=pi superscript 3
   Formula alt=r
-  Formula alt=tau superscript r end superscript plus open paren alpha superscript r close paren transpose w is greater than or equal to 0
-  Formula alt=tau superscript 1 plus open paren alpha superscript 1 close paren transpose w
-  Formula alt=tau superscript 2 plus open paren alpha superscript 2 close paren transpose w
+  Formula alt=sigma superscript r end superscript plus open paren beta superscript r close paren transpose u is greater than or equal to 0
+  Formula alt=sigma superscript 1 plus open paren beta superscript 1 close paren transpose u
+  Formula alt=sigma superscript 2 plus open paren beta superscript 2 close paren transpose u
   Formula alt=beta superscript k equals open paren beta sub 1 superscript k comma dot dot dot comma beta sub m superscript k close paren
   Formula alt=beta superscript k
   Formula alt=psi transpose i sigma superscript 2 end superscript psi
@@ -25,7 +25,7 @@ P: The spaces ℓ2 1 and (ℓ2 ∞)∗ = ℓ2 1 have two dimensions, ℓ3 ∞ ha
 H2: 2 Powers
 P: But x2 + y2 = z2, σ2 is a variance, d2 = 4 and λ1/2 a root. Every number is ∑︁k−1 i=0 aipi, the digit at pi is
   Formula alt=x squared plus y squared equals z squared
-  Formula alt=sigma squared
+  Formula alt=sigma superscript 2
   Formula alt=d squared equals 4
   Formula alt=lambda to the power 1 over 2 end power
   Formula alt=the sum from i equals 0 to k minus 1 of a sub i end sub p to the i

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { AccessibleReport, OpenQuestion } from '../../api';
-import { byHand, headPlan, nameOf, ownProblem, ownWords, questionKeys, sayPlan, toldOf, usedText, type AnswerPlan } from '../questions';
-import { describePlan } from '../describe';
+import type { AccessibleReport, AccessibleTable, OpenQuestion } from '../../api';
+import { answersOf, byHand, headFile, headPlan, headsPlan, nameOf, ownProblem, ownWords, questionKeys, saidHead, sayPlan, spotsOf, toldOf, usedText, writeHeads, type AnswerPlan } from '../questions';
+import { describePlan, type TextChange } from '../describe';
+import { tableKeys } from '../tables';
 import { verdict } from '../report';
 
 const apply = (text: string, plan: AnswerPlan) => ('refused' in plan ? plan.refused : [...plan.changes].sort((a, b) => b.from - a.from).reduce((t, c) => t.slice(0, c.from) + c.insert + t.slice(c.to), text));
@@ -173,6 +174,47 @@ describe('the head of a table in the source', () => {
     const two = `% !header = none\n${'Words.\n'.repeat(20)}% !header = none\n${table}`;
     expect(apply(two, headPlan(two, { ...place, line: 23 }, null, { line: 22 }))).toBe(far);
   });
+  it('is changed in another file than its table, and never written twice', () => {
+    // a table of loaves in main.tex; its answer is the second of three in tables.sty
+    const place = { file: 'main.tex', line: 9, source: '\\loaves', twin: { nth: 1, of: 1 } };
+    const sty = '% !header = none\n\\def\\bricks{}\n% !header = first row\n\\def\\loaves{}\n% !header = first row\n\\def\\rain{}\n';
+    const said = { file: 'tables.sty', line: 3, source: '% !header = first row', twin: { nth: 1, of: 2 } };
+    const at = (t: string, value: string | null, s: Parameters<typeof headPlan>[3] = said) => apply(t, headPlan(t, place, value, s));
+    const changed = sty.replace('first row', '2 rows');
+    expect(headFile(place, said)).toBe('tables.sty');
+    expect(at(sty, '2 rows')).toBe(changed);
+    expect(at(sty, null)).toBe(sty.replace('% !header = first row\n', ''));
+    expect(at(`New.\n\n${sty}`, '2 rows')).toBe(`New.\n\n${changed}`);
+    // what was written since is what stands there now
+    expect(at(changed, 'none', { ...said, now: '2 rows' })).toBe(sty.replace('first row', 'none'));
+    // gone, or not to be told from those of other tables
+    for (const t of ['', 'Words.\n', changed, `New.\n${changed}`, sty.replace('% !header = first row\n', '')]) for (const value of ['2 columns', null]) expect(at(t, value), t).toBe('elsewhere');
+  });
+  it('is not taken from another table when its own is lost', () => {
+    const t = `% !header = none\n${table}${'Words.\n'.repeat(20)}${table}`;
+    const place = { file: 'a.tex', line: 25, source: '\\begin{tabular}{ll}', twin: { nth: 2, of: 2 } };
+    const said = { file: 'a.tex', line: 9, source: '% !header = first row', twin: { nth: 1, of: 1 } };
+    expect(headPlan(t, place, '2 rows', said)).toEqual({ refused: 'elsewhere' });
+    // inside the table
+    const inside = table.replace('\n', '\n% !header = first row\n');
+    expect(apply(inside, headPlan(inside, { ...place, line: 1, twin: { nth: 1, of: 1 } }, '2 rows', { ...said, line: 2 }))).toBe(inside.replace('first row', '2 rows'));
+  });
+  it('stands where the report has it until it is taken out', () => {
+    const at = { file: 'tables.sty', line: 3, source: null, twin: null };
+    const wrote = { line: 5, row: null };
+    expect([saidHead(at, undefined, false), saidHead(at, 'none', false, wrote)]).toEqual([at, { ...at, now: 'none', wrote }]);
+    expect([saidHead(at, null, true), saidHead(at, 'none', true, wrote), saidHead(null, 'none', false), saidHead(undefined, undefined, false)]).toEqual([null, null, null, null]);
+  });
+  it('is found again after it was changed, where the lines have moved since the report', () => {
+    const sty = 'New.\n% !header = 2 rows\nA\n% !header = first row\nB\n% !header = 2 rows\n';
+    const job = (value: string, more = {}) => [{ place: { file: 'main.tex', line: 9, source: 'x', twin: null }, value, said: { file: 'a.sty', line: 3, source: '% !header = first row', twin: { nth: 1, of: 1 }, ...more } }];
+    const first = headsPlan(sty, job('2 rows'));
+    const once = apply(sty, first);
+    expect([once, first.done]).toEqual([sty.replace('first row', '2 rows'), [{ wrote: { line: 4, row: null }, isThere: true }]]);
+    expect(apply(once, headsPlan(once, job('none', { now: '2 rows', wrote: { line: 4, row: null } })))).toBe(sty.replace('first row', 'none'));
+    // without the place none of the three can be told from the others
+    expect(headsPlan(once, job('none', { now: '2 rows' })).done).toEqual([{ refused: 'elsewhere' }]);
+  });
   it('lets a description above the same line be', () => {
     const t = '\\pair{a}{b}';
     const place = { line: 1, source: t, twin: { nth: 1, of: 1 } };
@@ -214,12 +256,108 @@ describe('what the dialog says about questions', () => {
     expect(verdict(r, true, 0, 0, 3)).toEqual({ state: 'ready', text: 'The accessible PDF is ready. 3 questions could make it read better.' });
     expect(verdict(r, true, 0, 0, 1)).toEqual({ state: 'ready', text: 'The accessible PDF is ready. 1 question could make it read better.' });
     expect(verdict(r, true, 0, 0, 0, 1)).toEqual({ state: 'ready', text: 'The accessible PDF is ready. 1 question is done in the source. Make the PDF again to use the answer.' });
-    expect(verdict(r, true, 0, 0, 0, 0).text).toBe('The accessible PDF is ready. There is nothing left for you to do.');
+    expect(verdict(r, true, 0, 0, 0, 0).text).toBe('The accessible PDF is ready. Aldine found nothing left to do.');
   });
   it('tells questions apart from what is open', () => {
     const f = { file: 'main.tex', line: 8, page: 2, kind: 'includegraphics' as const, graphic: 'a', label: 'Figure 1', caption: null, part: 1, parts: 1, nth: 1, source: null };
     const r = report({ passed: false, figures: [f], open: { ask: [question()], more: 0 } });
     expect(verdict(r, true, 1, 0, 2)).toEqual({ state: 'open', text: 'You can download the PDF, but it is not ready yet: 1 figure has no description. 2 questions could make it read better.' });
     expect(verdict(r, true, 0, 1, 1, 2).text).toBe('1 figure and 2 questions are done in the source. Make the PDF again to put them in. 1 question could make it read better.');
+  });
+});
+
+describe('one answer for several tables', () => {
+  const loaf = (name: string) => `\\begin{tabular}{lr}\nLoaf & ${name}\\\\\n\\end{tabular}\n`;
+  const main = `${loaf('North')}${loaf('South')}${loaf('West')}`;
+  const kilns = `Bricks.\n${loaf('East')}`;
+  const SOURCE = '\\begin{tabular}{lr}';
+  const at = (file: string, line: number, nth = 1, of = 1) => ({ file, line, source: SOURCE, twin: { nth, of } });
+  const [north, south, east] = [at('main.tex', 1, 1, 3), at('main.tex', 4, 2, 3), at('kilns.tex', 2)];
+  const q = question({ kind: 'table', notation: '', tex: '', times: 3, page: 1, now: 'none', options: [{ answer: 'first row', told: 'x' }], ...north, also: [south, east] });
+  const table = (place: typeof north, more: Partial<AccessibleTable> = {}): AccessibleTable => ({ ...place, page: 1, name: 'Loaves', cells: [['Loaf', 'x']], rows: 1, columns: 2, head: { rows: 0, columns: [] }, said: false, build: 'lr/1', ...more });
+  const of = (ask: OpenQuestion[], tables?: AccessibleTable[]) => {
+    const r = report({ open: { ask, more: 0 }, ...(tables && { tables }) });
+    const asks = questionKeys(r);
+    const keys = tableKeys(r, asks);
+    return { asks, keys, spots: spotsOf(r, asks, keys) };
+  };
+  /** A project of files, and what was edited in turn. */
+  const project = (files: Record<string, string>) => {
+    const edited: string[] = [];
+    const edit = (file: string, change: (text: string) => TextChange[] | null) => {
+      edited.push(file);
+      if (!(file in files)) return Promise.resolve(false);
+      const changes = change(files[file]);
+      if (changes) files[file] = apply(files[file], { changes });
+      return Promise.resolve(true);
+    };
+    return { files, edited, edit };
+  };
+  const above = (text: string, line: number, answer: string) => text.split('\n').flatMap((l, i) => (i === line - 1 ? [`% !header = ${answer}`, l] : [l])).join('\n');
+  const isOpen = () => true;
+
+  it('is kept for each under its own name, listed or not', () => {
+    const { asks, keys, spots } = of([question(), q], [table(at('main.tex', 7, 3, 3)), table(north), table(south)]);
+    expect(keys.map((k) => k.ask)).toEqual([-1, 1, 1]);
+    expect(spots.map((s) => s.map((x) => x.key))).toEqual([[asks[0]], [keys[1].id, keys[2].id, '["at","kilns.tex",2]']]);
+    expect(spots[1].map((s) => s.table)).toEqual([1, 2, -1]);
+    // about one table it is kept with the question, as before
+    const alone = of([{ ...q, also: [] }], [table(north)]);
+    expect([alone.keys[0].answer, alone.spots[0][0].key]).toEqual([alone.asks[0], alone.asks[0]]);
+  });
+  it('is given once every table has it', () => {
+    const [spots] = of([q]).spots;
+    const [a, b, c] = spots.map((s) => s.key);
+    const now = (answers: Record<string, string | null>, x = q) => { const { given, has, isPart } = answersOf(x, spots, answers); return [given, has, isPart]; };
+    expect([now({}), now({ [a]: 'none', [b]: 'none' }), now({ [a]: 'none', [b]: 'none', [c]: 'none' }), now({ [a]: null, [b]: null, [c]: null })]).toEqual([[undefined, 0, false], [undefined, 2, true], ['none', 3, false], [null, 0, false]]);
+    const old = { ...q, answer: 'first row' };
+    expect([now({}, old), now({ [b]: null }, old), now({ [a]: null, [b]: null, [c]: null }, old)]).toEqual([[undefined, 3, false], [undefined, 2, true], [null, 0, false]]);
+    expect(answersOf(old, spots, { [a]: null }).one).toBe('first row');
+  });
+  it('goes above each, in one edit for each file, and is changed and taken out with the others', async () => {
+    const { files, edited, edit } = project({ 'main.tex': main, 'kilns.tex': kilns });
+    const [spots] = of([q]).spots;
+    const all = (value: string | null, values = spots.map(() => value)) => writeHeads(spots.map((place, k) => ({ place, value: values[k], said: null })), edit, isOpen);
+    const got = await all('first row');
+    expect(files).toEqual({ 'main.tex': above(above(main, 4, 'first row'), 1, 'first row'), 'kilns.tex': above(kilns, 2, 'first row') });
+    expect(edited).toEqual(['main.tex', 'kilns.tex']);
+    expect(got).toEqual([{ wrote: { line: 1, row: 2 }, isThere: false }, { wrote: { line: 5, row: 6 }, isThere: false }, { wrote: { line: 2, row: 3 }, isThere: false }]);
+    // each may keep a head of its own
+    await all('', ['none', 'rows 1, 30', 'none']);
+    expect(files['main.tex']).toBe(above(above(main, 4, 'rows 1, 30'), 1, 'none'));
+    await all(null);
+    expect(files).toEqual({ 'main.tex': main, 'kilns.tex': kilns });
+  });
+  it('is written for the others when one cannot be', async () => {
+    const { files, edit } = project({ 'main.tex': main.replace(loaf('South'), '').replace(loaf('West'), '') });
+    const spots = [...of([q]).spots[0], ...of([{ ...q, ...at('figures.pgf', 1) }]).spots[0].slice(0, 1)];
+    const got = await writeHeads(spots.map((place) => ({ place, value: 'none', said: null })), edit, isOpen);
+    expect(files['main.tex']).toBe(`% !header = none\n${loaf('North')}`);
+    expect(got!.map((g) => ('problem' in g ? g.problem : 'done'))).toEqual([
+      'done', 'This table is no longer in main.tex. Make the PDF again to renew the list.', 'kilns.tex did not open for editing, so nothing was changed. Try again.',
+      'Aldine does not know where to write the answer. Write this above it yourself: % !header = none',
+    ]);
+    expect(await writeHeads([{ place: spots[0], value: 'none', said: null }], edit, () => false)).toBeNull();
+  });
+  it('changes the comments the report has, where they stand', async () => {
+    const sty = '% !header = first row\n\\def\\loaves{}\n';
+    const { files, edit } = project({ 'main.tex': above(main, 4, 'first row'), 'kilns.tex': kilns, 'loaves.sty': sty });
+    const note = (file: string, line: number, nth = 1, n = 1) => ({ file, line, source: '% !header = first row', twin: { nth, of: n } });
+    const old = { ...q, ...north, answer: 'first row', also: [{ ...south, line: 5 }], said: { file: 'loaves.sty', line: 1, tex: '', also: [note('main.tex', 4)] } };
+    const spots = of([old]).spots[0];
+    expect(spots.map((s) => s.said?.file)).toEqual(['loaves.sty', 'main.tex']);
+    const write = (value: string | null) => writeHeads(spots.map((place) => ({ place, value, said: place.said })), edit, isOpen);
+    await write('2 rows');
+    expect(files).toEqual({ 'main.tex': above(main, 4, '2 rows'), 'kilns.tex': kilns, 'loaves.sty': sty.replace('first row', '2 rows') });
+    // the comments alone, as when the tables are not named
+    const bare = of([{ ...old, also: undefined, said: { ...old.said, also: [note('main.tex', 4), note('loaves.sty', 1)] } }]).spots[0];
+    expect(bare.map((s) => [s.file, s.said?.file, s.said?.line])).toEqual([['main.tex', 'loaves.sty', 1], [null, 'main.tex', 4]]);
+    const wrote = { 'main.tex': { line: 4, row: null }, 'loaves.sty': { line: 1, row: null } };
+    const got = await writeHeads(bare.map((place) => ({ place, value: null, said: { ...place.said!, now: '2 rows', wrote: wrote[place.said!.file as 'main.tex'] } })), edit, isOpen);
+    expect(got!.every((g) => 'wrote' in g && g.isThere)).toBe(true);
+    expect(files).toEqual({ 'main.tex': main, 'kilns.tex': kilns, 'loaves.sty': sty.replace('% !header = first row\n', '') });
+  });
+  it('says for how many tables it stands', () => {
+    expect(usedText(q)).toBe('3 tables like this, and one answer for all of them');
   });
 });

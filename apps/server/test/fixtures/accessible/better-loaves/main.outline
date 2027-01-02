@@ -1,4 +1,4 @@
-P: A loaf τ is said to be better than σ, written τ ≺ σ, if all like it. So σ ≻ τ, τ ⪯ ρ, ρ ⪰ τ, and ρ ̸≺ σ or σ ̸
+P: We call a loaf τ better than σ and write τ ≺ σ when all like it. So σ ≻ τ, τ ⪯ ρ, ρ ⪰ τ, and ρ ̸≺ σ or σ ̸∼ ρ.
   Formula alt=tau
   Formula alt=sigma
   Formula alt=tau is better than sigma

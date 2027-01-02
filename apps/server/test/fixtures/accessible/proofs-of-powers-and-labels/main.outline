@@ -11,7 +11,7 @@ P: Here x ∈ [0, 1] and 1 − x. Here x > 0 and x ≥ 1. Here x−1 is the inve
   Formula alt=x squared plus y squared
   Formula alt=capital O open paren x squared close paren
   Formula alt=capital O open paren x log x close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub x superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub x to the k
   Formula alt=x is proportional to z to the minus 2
   Formula alt=w is proportional to x cubed
   Formula alt=log x
@@ -53,7 +53,7 @@ P: Here σ ∈ [0, 1] and 1 − σ. Here σ > 0 and σ ≥ 1. Here σ−1 is the
   Formula alt=sigma squared plus y squared
   Formula alt=capital O open paren sigma squared close paren
   Formula alt=capital O open paren sigma log sigma close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub sigma superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub sigma to the k
   Formula alt=sigma is proportional to z to the minus 2
   Formula alt=w is proportional to sigma cubed
   Formula alt=log sigma
@@ -76,7 +76,7 @@ P: Here c ∈ [0, 1] and 1 − c. Here c > 0 and c ≥ 1. Here c−1 is the inve
   Formula alt=capital O open paren c log c close paren
   Formula alt=the sum from k equals 0 to infinity of a sub k end sub c to the k
   Formula alt=c is proportional to z to the minus 2
-  Formula alt=w is proportional to c superscript 3
+  Formula alt=w is proportional to c cubed
   Formula alt=log c
   Formula alt=e to the c
   Formula alt=the square root of c
@@ -95,7 +95,7 @@ P: Here y ∈ [0, 1] and 1−y. Here y > 0 and y ≥ 1. Here y−1 is the invers
   Formula alt=y squared plus y squared
   Formula alt=capital O open paren y squared close paren
   Formula alt=capital O open paren y log y close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub y superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub y to the k
   Formula alt=y is proportional to z to the minus 2
   Formula alt=w is proportional to y cubed
   Formula alt=log y
@@ -116,7 +116,7 @@ P: Here u ∈ [0, 1] and 1−u. Here u > 0 and u ≥ 1. Here u−1 is the invers
   Formula alt=u squared plus y squared
   Formula alt=capital O open paren u squared close paren
   Formula alt=capital O open paren u log u close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub u superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub u to the k
   Formula alt=u is proportional to z to the minus 2
   Formula alt=w is proportional to u cubed
   Formula alt=log u
@@ -137,7 +137,7 @@ P: Here b ∈ [0, 1] and 1 − b. Here b > 0 and b ≥ 1. Here b−1 is the inve
   Formula alt=b squared plus y squared
   Formula alt=capital O open paren b squared close paren
   Formula alt=capital O open paren b log b close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub b superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub b to the k
   Formula alt=b is proportional to z to the minus 2
   Formula alt=w is proportional to b cubed
   Formula alt=log b
@@ -158,7 +158,7 @@ P: Here λ ∈ [0, 1] and 1−λ. Here λ > 0 and λ ≥ 1. Here λ−1 is the i
   Formula alt=lambda squared plus y squared
   Formula alt=capital O open paren lambda squared close paren
   Formula alt=capital O open paren lambda log lambda close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub lambda superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub lambda to the k
   Formula alt=lambda is proportional to z to the minus 2
   Formula alt=w is proportional to lambda cubed
   Formula alt=log lambda
@@ -179,7 +179,7 @@ P: Here θ ∈ [0, 1] and 1−θ. Here θ > 0 and θ ≥ 1. Here θ−1 is the i
   Formula alt=theta squared plus y squared
   Formula alt=capital O open paren theta squared close paren
   Formula alt=capital O open paren theta log theta close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub theta superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub theta to the k
   Formula alt=theta is proportional to z to the minus 2
   Formula alt=w is proportional to theta cubed
   Formula alt=log theta
@@ -242,7 +242,7 @@ P: Here v ∈ [0, 1] and 1−v. Here v > 0 and v ≥ 1. Here v−1 is the invers
   Formula alt=v squared plus y squared
   Formula alt=capital O open paren v squared close paren
   Formula alt=capital O open paren v log v close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub v superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub v to the k
   Formula alt=v is proportional to z to the minus 2
   Formula alt=w is proportional to v cubed
   Formula alt=log v
@@ -263,7 +263,7 @@ P: Here z ∈ [0, 1] and 1−z. Here z > 0 and z ≥ 1. Here z−1 is the invers
   Formula alt=z squared plus y squared
   Formula alt=capital O open paren z squared close paren
   Formula alt=capital O open paren z log z close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub z superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub z to the k
   Formula alt=z is proportional to z to the minus 2
   Formula alt=w is proportional to z cubed
   Formula alt=log z
@@ -284,7 +284,7 @@ P: Here ψ ∈ [0, 1] and 1 − ψ. Here ψ > 0 and ψ ≥ 1. Here ψ−1 is the
   Formula alt=psi squared plus y squared
   Formula alt=capital O open paren psi squared close paren
   Formula alt=capital O open paren psi log psi close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub psi superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub psi to the k
   Formula alt=psi is proportional to z to the minus 2
   Formula alt=w is proportional to psi cubed
   Formula alt=log psi
@@ -305,7 +305,7 @@ P: Here φ ∈ [0, 1] and 1 − φ. Here φ > 0 and φ ≥ 1. Here φ−1 is the
   Formula alt=phi squared plus y squared
   Formula alt=capital O open paren phi squared close paren
   Formula alt=capital O open paren phi log phi close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub phi superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub phi to the k
   Formula alt=phi is proportional to z to the minus 2
   Formula alt=w is proportional to phi cubed
   Formula alt=log phi
@@ -326,7 +326,7 @@ P: Here ξ ∈ [0, 1] and 1−ξ. Here ξ > 0 and ξ ≥ 1. Here ξ−1 is the i
   Formula alt=xi squared plus y squared
   Formula alt=capital O open paren xi squared close paren
   Formula alt=capital O open paren xi log xi close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub xi superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub xi to the k
   Formula alt=xi is proportional to z to the minus 2
   Formula alt=w is proportional to xi cubed
   Formula alt=log xi
@@ -347,7 +347,7 @@ P: Here ζ ∈ [0, 1] and 1−ζ. Here ζ > 0 and ζ ≥ 1. Here ζ−1 is the i
   Formula alt=zeta squared plus y squared
   Formula alt=capital O open paren zeta squared close paren
   Formula alt=capital O open paren zeta log zeta close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub zeta superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub zeta to the k
   Formula alt=zeta is proportional to z to the minus 2
   Formula alt=w is proportional to zeta cubed
   Formula alt=log zeta
@@ -389,7 +389,7 @@ P: Here κ ∈ [0, 1] and 1−κ. Here κ > 0 and κ ≥ 1. Here κ−1 is the i
   Formula alt=kappa squared plus y squared
   Formula alt=capital O open paren kappa squared close paren
   Formula alt=capital O open paren kappa log kappa close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub kappa superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub kappa to the k
   Formula alt=kappa is proportional to z to the minus 2
   Formula alt=w is proportional to kappa cubed
   Formula alt=log kappa
@@ -410,7 +410,7 @@ P: Here ω ∈ [0, 1] and 1 − ω. Here ω > 0 and ω ≥ 1. Here ω−1 is the
   Formula alt=omega squared plus y squared
   Formula alt=capital O open paren omega squared close paren
   Formula alt=capital O open paren omega log omega close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub omega superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub omega to the k
   Formula alt=omega is proportional to z to the minus 2
   Formula alt=w is proportional to omega cubed
   Formula alt=log omega
@@ -431,7 +431,7 @@ P: Here χ ∈ [0, 1] and 1 − χ. Here χ > 0 and χ ≥ 1. Here χ−1 is the
   Formula alt=chi squared plus y squared
   Formula alt=capital O open paren chi squared close paren
   Formula alt=capital O open paren chi log chi close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub chi superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub chi to the k
   Formula alt=chi is proportional to z to the minus 2
   Formula alt=w is proportional to chi cubed
   Formula alt=log chi
@@ -452,7 +452,7 @@ P: Here r ∈ [0, 1] and 1−r. Here r > 0 and r ≥ 1. Here r−1 is the invers
   Formula alt=r squared plus y squared
   Formula alt=capital O open paren r squared close paren
   Formula alt=capital O open paren r log r close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub r superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub r to the k
   Formula alt=r is proportional to z to the minus 2
   Formula alt=w is proportional to r cubed
   Formula alt=log r
@@ -473,7 +473,7 @@ P: Here δ ∈ [0, 1] and 1−δ. Here δ > 0 and δ ≥ 1. Here δ−1 is the i
   Formula alt=delta squared plus y squared
   Formula alt=capital O open paren delta squared close paren
   Formula alt=capital O open paren delta log delta close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub delta superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub delta to the k
   Formula alt=delta is proportional to z to the minus 2
   Formula alt=w is proportional to delta cubed
   Formula alt=log delta
@@ -515,7 +515,7 @@ P: Here γ ∈ [0, 1] and 1−γ. Here γ > 0 and γ ≥ 1. Here γ−1 is the i
   Formula alt=gamma squared plus y squared
   Formula alt=capital O open paren gamma squared close paren
   Formula alt=capital O open paren gamma log gamma close paren
-  Formula alt=the sum from k equals 0 to infinity of a sub k end sub gamma superscript k
+  Formula alt=the sum from k equals 0 to infinity of a sub k end sub gamma to the k
   Formula alt=gamma is proportional to z to the minus 2
   Formula alt=w is proportional to gamma cubed
   Formula alt=log gamma
@@ -634,9 +634,9 @@ P: The views are ψa and ψb with ⟨ψa, ψb⟩ and ψv for view v, ∑︁ v ψ
   Formula alt=psi superscript a
   Formula alt=psi superscript b
   Formula alt=open angle bracket psi superscript a comma psi superscript b close angle bracket
-  Formula alt=psi superscript v
+  Formula alt=psi to the v
   Formula alt=v
-  Formula alt=the sum over v of psi superscript v
+  Formula alt=the sum over v of psi to the v
 P: In state s the value is φs, E[φs], ∑︁ s∈S πsφs, φs′, πsφs.
   Formula alt=s
   Formula alt=phi superscript s
@@ -646,9 +646,9 @@ P: In state s the value is φs, E[φs], ∑︁ s∈S πsφs, φs′, πsφs.
   Formula alt=pi superscript s end superscript phi superscript s
 P: Node v has ξv, its parent ξp(v), and ∑︁ u∈N(v) ξu, ξuv, ξe.
   Formula alt=v
-  Formula alt=xi superscript v
-  Formula alt=xi superscript p open paren v close paren end superscript
-  Formula alt=the sum over u in capital N open paren v close paren of xi superscript u
+  Formula alt=xi to the v
+  Formula alt=xi to the power p open paren v close paren end power
+  Formula alt=the sum over u in capital N open paren v close paren of xi to the u
   Formula alt=xi superscript u v end superscript
   Formula alt=xi superscript e
 P: After epoch e it is ζe, after n rounds ζn, ζn+1 = ζn + 1, ζn−1, ∥ζn − ζ∗∥.
@@ -666,12 +666,12 @@ P: Player 1 has η1, player 2 has η2, player 3 has η3, f(η1, η2, η3), η2 +
   Formula alt=f open paren eta superscript 1 comma eta superscript 2 comma eta superscript 3 close paren
   Formula alt=eta superscript 2 plus eta superscript 3
 P: Up and down are κu and κd, with κu = 2, κd = 1 2, κuκd = 1, κu > κd.
-  Formula alt=kappa superscript u
+  Formula alt=kappa to the u
   Formula alt=kappa superscript d
-  Formula alt=kappa superscript u equals 2
+  Formula alt=kappa to the u equals 2
   Formula alt=kappa superscript d equals 1 over 2
-  Formula alt=kappa superscript u end superscript kappa superscript d equals 1
-  Formula alt=kappa superscript u is greater than kappa superscript d
+  Formula alt=kappa to the power u end power kappa superscript d equals 1
+  Formula alt=kappa to the u is greater than kappa superscript d
 P: Bid and ask are ωb and ωa, the spread is ωa − ωb, the mid ωa+ωb 2.
   Formula alt=omega superscript b
   Formula alt=omega superscript a
@@ -705,11 +705,11 @@ P: They are βc, βr, βcr, βmax and βnew, βc ≤ βr, L = βc + βr.
   Formula alt=capital L equals beta superscript c end superscript plus beta superscript r
 P: For class c we have γc, maxc γc, ∑︁C c=1 γc, log γc, − ∑︁ c yc log γc.
   Formula alt=c
-  Formula alt=gamma superscript c
-  Formula alt=the max over c of gamma superscript c
-  Formula alt=the sum from c equals 1 to capital C of gamma superscript c
-  Formula alt=log gamma superscript c
-  Formula alt=minus the sum over c of y superscript c end superscript log gamma superscript c
+  Formula alt=gamma to the c
+  Formula alt=the max over c of gamma to the c
+  Formula alt=the sum from c equals 1 to capital C of gamma to the c
+  Formula alt=log gamma to the c
+  Formula alt=minus the sum over c of y to the power c end power log gamma to the c
 P: In coordinates α = (α1, . . . , αn), αi, α̇i = vi(α), ∂/∂αi, dαi, dα1 ∧ dα2.
   Formula alt=alpha equals open paren alpha superscript 1 comma dot dot dot comma alpha superscript n close paren
   Formula alt=alpha superscript i

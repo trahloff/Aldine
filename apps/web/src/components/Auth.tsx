@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type JSX } from 'react';
 import { useLocation } from 'react-router-dom';
 import { BASE_PATH, withBase } from '../basePath';
-import { api, ApiError, AuthUser, OAuthProviderInfo, type GuestInfo } from '../api';
+import { api, ApiError, AuthUser, OAuthProviderInfo, type AccessibleEngines, type GuestInfo } from '../api';
 import Wordmark from './Wordmark';
 import { OperatorCredit, SignupAgreement, SupportLink } from './Operator';
 import { INSTANCE } from '../instance';
@@ -38,6 +38,8 @@ interface AuthState {
   runner: boolean;
   /** The onboarding tour is on for this instance (ALDINE_TOUR=0 turns it off). */
   tourOn: boolean;
+  /** With which engines this server makes accessible PDFs; null when it makes none. */
+  accessible: AccessibleEngines | null;
   /** ALDINE_PUBLIC_URL as the server knows it (null when unset). */
   publicUrl: string | null;
   /** Confirmation links go out by mail (otherwise the operator relays them from the log). */
@@ -61,7 +63,7 @@ interface AuthState {
 /** What a server that does not report its limit accepts (every release before ALDINE_IMPORT_MAX_MB). */
 const DEFAULT_IMPORT_MAX_MB = 60;
 
-const Ctx = createContext<AuthState>({ loading: true, authEnabled: false, user: null, admin: false, rights: 'asking', askRights: () => {}, providers: [], passwordAuth: true, mcpEnabled: false, mcpSync: false, runner: false, tourOn: false, publicUrl: null, sendsEmail: false, signupApproval: false, importMaxMb: DEFAULT_IMPORT_MAX_MB, outside: true, emailNotice: null, clearEmailNotice: () => {}, setUser: () => {}, refresh: async () => {}, guest: null, setGuest: () => {} });
+const Ctx = createContext<AuthState>({ loading: true, authEnabled: false, user: null, admin: false, rights: 'asking', askRights: () => {}, providers: [], passwordAuth: true, mcpEnabled: false, mcpSync: false, runner: false, tourOn: false, accessible: null, publicUrl: null, sendsEmail: false, signupApproval: false, importMaxMb: DEFAULT_IMPORT_MAX_MB, outside: true, emailNotice: null, clearEmailNotice: () => {}, setUser: () => {}, refresh: async () => {}, guest: null, setGuest: () => {} });
 
 const CONFIRM_PARAM = 'confirm_email';
 const CONFIRMED = 'Your email address is confirmed. Projects shared with it are in your list now, and invitations to it are on this page.';
@@ -130,6 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [mcpEnabled, setMcpEnabled] = useState(false);
   const [mcpSync, setMcpSync] = useState(false);
   const [tourOn, setTourOn] = useState(false);
+  const [accessible, setAccessible] = useState<AccessibleEngines | null>(null);
   const [publicUrl, setPublicUrl] = useState<string | null>(null);
   const [sendsEmail, setSendsEmail] = useState(false);
   const [signupApproval, setSignupApproval] = useState(false);
@@ -162,6 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setMcpSync(me.mcpSync === true);
       // a server from before the switch has the tour's offer on
       setTourOn(me.tour !== false);
+      setAccessible(me.accessible ?? null);
       setPublicUrl(me.publicUrl || null);
       setSendsEmail(me.sendsEmail === true);
       setOutside(me.outside !== false);
@@ -271,7 +275,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return signIn();
   }
 
-  return <Ctx.Provider value={{ loading, authEnabled, user, admin: !!mine?.admin, rights: mine ? 'known' : unanswered && unanswered === account ? 'failed' : 'asking', askRights, providers, passwordAuth, mcpEnabled, mcpSync, runner: !!mine?.runner, tourOn, publicUrl, sendsEmail, signupApproval, importMaxMb, outside, emailNotice, clearEmailNotice: () => setEmailNotice(null), setUser, refresh, guest: user ? null : guest, setGuest }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ loading, authEnabled, user, admin: !!mine?.admin, rights: mine ? 'known' : unanswered && unanswered === account ? 'failed' : 'asking', askRights, providers, passwordAuth, mcpEnabled, mcpSync, runner: !!mine?.runner, tourOn, accessible, publicUrl, sendsEmail, signupApproval, importMaxMb, outside, emailNotice, clearEmailNotice: () => setEmailNotice(null), setUser, refresh, guest: user ? null : guest, setGuest }}>{children}</Ctx.Provider>;
 }
 
 /** The share link token project `projectId`'s page came with, kept for

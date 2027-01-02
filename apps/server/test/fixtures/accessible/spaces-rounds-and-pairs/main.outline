@@ -1,0 +1,81 @@
+H1: 1 Dough
+P: For a dough x and a number n > 2 of folds we have xn + xm = xm(1 + xn−m) and ym < xm, where n = 3 and m < 5. T
+  Formula alt=x
+  Formula alt=n is greater than 2
+  Formula alt=x to the power n end power plus x to the m equals x to the power m end power open paren 1 plus x to the power n minus m end power close paren
+  Formula alt=y to the m is less than x to the m
+  Formula alt=n equals 3
+  Formula alt=m is less than 5
+  Formula alt=n x to the power n end power y to the power n end power over 2
+  Formula alt=open paren 1 plus y close paren to the n
+  Formula alt=2 to the power n end power plus 3 to the m
+  Formula alt=4 to the power n minus 1 end power
+  Formula alt=q equals 7 to the power m minus 1 end power
+  Formula alt=n factorial
+  Formula alt=z
+  Formula alt=3 z superscript m
+  Formula alt=z superscript m plus 1 end superscript equals z z superscript m
+P: A curve in the projective plane P2 meets a line of P2, and Pn−1 has the dimension n − 1. In P3 it is a surface
+  Formula alt=blackboard capital P superscript 2
+  Formula alt=blackboard capital P superscript 2
+  Formula alt=blackboard capital P superscript n minus 1 end superscript
+  Formula alt=n minus 1
+  Formula alt=bold capital P superscript 3
+P: We take the mean M̂ = 1 2(M̂1 + M̂2) of two weights. The share s = softmax(Bq) ∈ ∆2 has three parts. The heat 
+  Formula alt=capital M hat equals the fraction 1 over 2 end fraction open paren capital M hat superscript 1 plus capital M hat superscript 2 close paren
+  Formula alt=s equals softmax open paren capital B q close paren in capital delta superscript 2
+  Formula alt=capital delta superscript 2 end superscript u equals 0
+P: Let K ∩ Pω be what is left of P2, and Lω the same of L. Two cakes are close where |fδ − gδ| < 1 with a family 
+  Formula alt=capital K intersection capital P superscript omega
+  Formula alt=capital P superscript 2
+  Formula alt=capital L superscript omega
+  Formula alt=capital L
+  Formula alt=vertical bar f superscript delta end superscript minus g superscript delta vertical bar is less than 1
+  Formula alt=open brace f superscript delta close brace sub delta is greater than 0 end sub
+  Formula alt=2 to the delta is less than 3
+  Formula alt=delta is less than 1
+  Formula alt=delta x to the delta
+  Formula alt=open paren capital B circled times capital N close paren superscript phi equals p end superscript
+  Formula alt=p sub i equals e to the power quantity minus i over 2 end quantity comma, p tilde sub i superscript k equals p tilde sub i superscript k minus 1 end superscript plus 1
+  Formula alt=k
+P: The edges are F ⊆ [W]2, and B ∈ [ω2]ℵ1 is large, as 2ℵ0 < 3ℵ0. For the tray p we have L2 p = [k1, k2], and L2 
+  Formula alt=capital F is a subset of or equal to open bracket capital W close bracket superscript 2
+  Formula alt=capital B in open bracket omega sub 2 close bracket superscript aleph sub 1 end superscript
+  Formula alt=2 to the power aleph sub 0 end power is less than 3 to the power aleph sub 0 end power
+  Formula alt=p
+  Formula alt=capital L sub p superscript 2 equals open bracket k sub 1 comma k sub 2 close bracket
+  Formula alt=capital L sub p superscript 2
+  Formula alt=w superscript capital K superscript open paren b close paren end superscript
+  Formula alt=capital K
+  Formula alt=the sum over j of d sub a comma c comma n end sub superscript m
+P: The surface RP2 has one side, and RP2 is small. The grids Gk m(c) are many, and Gw2−2s 2s(w + 1) are few. The 
+  Formula alt=blackboard capital R blackboard capital P superscript 2
+  Formula alt=blackboard capital R blackboard capital P superscript 2
+  Formula alt=capital G sub m superscript k open paren c close paren
+  Formula alt=capital G sub 2 s end sub superscript w squared minus 2 s end superscript open paren w plus 1 close paren
+  Formula alt=2 capital H to the t
+  Formula alt=3 capital H to the power t minus 1 end power
+  Formula alt=capital H to the power t plus 1 end power plus capital H to the power t minus 1 end power
+  Formula alt=5 capital H squared capital H to the t
+P: The powers Q2 and Q3 of Q stand beside xmQt, and 5Qt 1 beside Qt 2 + 1.
+  Formula alt=capital Q squared
+  Formula alt=capital Q cubed
+  Formula alt=capital Q
+  Formula alt=x to the power m end power capital Q to the t
+  Formula alt=5 capital Q sub 1 superscript t
+  Formula alt=capital Q sub 2 superscript t end superscript plus 1
+P: All of this is small: 32 + 52 + 72 + 112 + 132, 23 + 33 + 53 + 73, (1 + x)2, (1 − x)2, (2 + x)3, (3 − x)3, (5 
+  Formula alt=3 squared plus 5 squared plus 7 squared plus 11 squared plus 13 squared
+  Formula alt=2 cubed plus 3 cubed plus 5 cubed plus 7 cubed
+  Formula alt=open paren 1 plus x close paren squared
+  Formula alt=open paren 1 minus x close paren squared
+  Formula alt=open paren 2 plus x close paren cubed
+  Formula alt=open paren 3 minus x close paren cubed
+  Formula alt=open paren 5 plus y close paren squared
+  Formula alt=open paren 7 minus y close paren squared
+  Formula alt=2 to the power n plus 1 end power
+  Formula alt=3 to the power m plus 1 end power
+  Formula alt=5 to the n
+  Formula alt=7 to the m
+  Formula alt=11 to the n
+  Formula alt=13 to the m

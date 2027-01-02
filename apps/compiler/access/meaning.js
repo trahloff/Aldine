@@ -556,6 +556,15 @@ const opensHere = (x) => !x || (x.type === 'mo' && !CLOSE.test(x.text) && !/^[,;
  */
 function withAngles(kids) {
   const list = kids.filter((x) => x.type !== 'mspace');
+  // |a>, typed by hand: behind that > stands nothing it could be greater than, and the bar before it has no mate
+  list.forEach((x, j) => {
+    if (!isSign(x, '>') || (list[j + 1] && !(list[j + 1].type === 'mo' && /^[+−=,;.)\]}<∈⊗-]$/.test(list[j + 1].text)))) return;
+    const at = list.slice(0, j).findLastIndex((y) => isBar(y));
+    const held = list.slice(at + 1, j);
+    const from = list.slice(0, j).findLastIndex((y) => /^[⟩>]$/.test(y.text || '')) + 1;
+    if (at < 0 || !held.length || !isOperand(held.at(-1)) || !isBalanced(held) || held.some((y) => y.type === 'mtext' || (y.type === 'mo' && RELATION.test(y.text))) || list.slice(from, at + 1).filter((y) => isBar(signOf(y) || {})).length !== 1 || list.slice(from, at).some((y) => isSign(y, '<'))) return;
+    x.text = '⟩';
+  });
   for (let i = 0; i < list.length; i++) {
     if (!isSign(list[i], '<')) continue;
     const j = list.findIndex((x, n) => n > i && signOf(x)?.text === '>');
@@ -921,12 +930,15 @@ function readSpansBeside(tree) {
   const BOUND = /^[<>≤≥⩽⩾≲≳⪅⪆]$/;
   const isEnd = (k) => !k || isSign(k, /^[,;)\]]$/);
   const isTen = (k) => k?.type === 'msup' && k.base?.text === '10' && !Number.isNaN(valueOf(k));
+  // 2^7 - 2^9
+  const powerOf = (k) => (k?.type === 'msup' && k.base?.type === 'mn' && k.base.text !== '10' && k.script.type === 'mn' ? Number(k.base.text) ** Number(k.script.text) : NaN);
   /** The amount that begins or ends at `i`, 7 or 7 × 10³ or 10³: { value, from, to, isMany }. */
   const amountAt = (i, step) => {
     const [a, b, c] = [kids[i], kids[i + step], kids[i + 2 * step]];
     const [count, sign, ten] = step > 0 ? [a, b, c] : [c, b, a];
     if (count?.type === 'mn' && isSign(sign, /^[×·⋅]$/) && isTen(ten)) return { value: valueOf(count) * valueOf(ten), count: valueOf(count), ten: valueOf(ten), end: i + 2 * step };
     if (isTen(a)) return { value: valueOf(a), count: 1, ten: valueOf(a), end: i, isPower: true };
+    if (powerOf(a) > 0) return { value: powerOf(a), end: i };
     return a?.type === 'mn' ? { value: valueOf(a), end: i } : null;
   };
   const isUnitAt = (from, isFirst) => {
@@ -944,7 +956,8 @@ function readSpansBeside(tree) {
     const { low, high, before, from, next } = span;
     if (before && !isSign(before, /^[=<>≤≥⩽⩾∼≈≃≲≳⪅⪆,;([]$/)) continue;
     const isInBound = isSign(before, /^\($/) && isSign(kids[from - 2], BOUND) && isSign(kids[next], /^\)$/);
-    if (!high.ten ? !(low.value < high.value) : !(low.ten ? low.value < high.value : low.value < high.count)) {
+    // 0.98 - 10^{-9} is a little less than 0.98
+    if (!high.ten ? !(low.value < high.value) : !(low.ten || high.isPower ? low.value < high.value : low.value < high.count)) {
       // 10^{-6} - 10^{-8} m, from the larger to the smaller
       if (low.isPower && high.isPower && high.ten < low.ten && low.ten < 1 && !from && (next === kids.length || isUnitAt(next, true))) span.k.said = 'to';
       continue;
@@ -952,9 +965,14 @@ function readSpansBeside(tree) {
     const isBehind = isEnd(kids[next]) || hasGap(kids[next]);
     const isMany = !!high.ten && isBehind && (!!low.ten || low.value > 1 || high.ten > 1);
     const isBound = isEnd(kids[next]) && isSign(before, BOUND);
+    // ∼ 200 - 400 K, and 5 × (1.2 - 38)
+    const isNear = isSign(before, /^[∼<>≤≥⩽⩾≲≳]$/) && kids[next]?.type === 'mi' && isEnd(kids[next + 1]) && !!unitOf(wordsIn(kids[next]));
+    const isFactor = isSign(before, /^\($/) && isSign(kids[from - 2], /^[×]$/) && kids[from - 3]?.type === 'mn' && isSign(kids[next], /^\)$/);
     const isListed = isAlone(span) && spans.some((other) => other !== span && isAlone(other)) && kids.some((y) => isSign(y, /^;$/));
-    if (isMany || isBound || isInBound || isListed || isUnitAt(next, !from)) span.k.said = 'to';
+    if ((isMany && (!!low.ten || high.ten > 1 || low.value > 1)) || (isBound && (!high.ten || !!low.ten || high.ten > 1)) || isInBound || isNear || isFactor || isListed || isUnitAt(next, !from)) span.k.said = 'to';
   }
+  // the pictures e)-g)
+  if (kids.length === 5 && isSign(kids[1], /^\)$/) && isSign(kids[4], /^\)$/) && isSign(kids[2], /^[−-]$/) && [kids[0], kids[3]].every((k) => /^[a-z]$/.test((k.text || '').normalize('NFKC'))) && kids[0].text.normalize('NFKC') < kids[3].text.normalize('NFKC')) kids[2].said = 'to';
   // 10^{3.5-7}: the number itself would have been typed for the difference
   for (const k of kids) {
     const inner = k.type === 'msup' && k.base?.text === '10' && k.script?.type === 'mrow' ? k.script.kids.filter((y) => y.type !== 'mspace') : [];
@@ -1293,6 +1311,8 @@ function readPair(list, from, to, before) {
 
 /** The formula of a substance: upright letters. */
 const isSubstance = (x) => (/^m(sub|sup|subsup)$/.test(x?.type) ? isSubstance(x.base) : (x?.type === 'mtext' || (x?.type === 'mi' && x.upright)) && /^\s*[A-Z]/.test(x.text));
+/** The isotopes that are measured by how much of them there is, of elements of one letter. */
+const ISOTOPES = /^(?:13C|15N|1[78]O|3[346]S|11B)$/;
 /** Whether a formula is one of substances: Exact(0, d) is a function, NaCl(aq) none. */
 const holdsSubstance = (list) => list.some((x, i) => isSubstance(x) && (list[i + 1]?.text !== '(' || (/^(aq|s|l|g|gas|liq|solid)$/.test(list[i + 2]?.text?.trim() || '') && list[i + 3]?.text === ')')));
 
@@ -1470,6 +1490,24 @@ function tellIndices(root) {
     const held = all.slice(from + 1, -1);
     return isOne(held) || (held.some((y) => y.text === '⊗') && held.every((y) => y.text === '⊗' || isLetter(stem(y)))) || (close === ']' && isCapital(before));
   };
+  /** What the brackets hold that end with this base, a part of its own or the end of the row so far; null where they do not begin here. */
+  const heldBefore = (base, { row, at }) => {
+    const all = (base?.kids || [...(row || []).slice(Math.max(0, at - WIDEST), at - 1), base]).filter((y) => y && y.type !== 'mspace');
+    if (!/^[)\]}]$/.test(all.at(-1)?.text || '')) return null;
+    for (let from = all.length - 1, depth = 0; from >= 0; from--) {
+      const text = all[from].text || (all[from].base && textOf(all[from].base)) || '';
+      if (/^[)\]}]$/.test(text)) depth++; else if (/^[([{]$/.test(text) && !--depth) return all.slice(from + 1, -1);
+    }
+    return null;
+  };
+  const isPair = (held) => !!held?.some((k) => isSign(k, ',')) && held.some((k) => isLetter(stem(k)) || /^[·⋅∙]$/.test(k.text || ''));
+  /** Whether what brackets held stands in brackets again further on in the product, as in a quadratic form. */
+  const standsAgain = (held, { row, at }) => {
+    const text = (held || []).map(textOf).join('');
+    const behind = (row || []).slice(at).filter((y) => y.type !== 'mspace');
+    const end = behind.findIndex((y) => y.type === 'mo' && /^[=<>≤≥,;]$/.test(y.text || ''));
+    return [...text].length > 2 && behind.slice(0, end < 0 ? undefined : end).map(textOf).join('').includes(`(${text})`);
+  };
   /** Whether the bar before `at` has another one before it on its side of a relation, |A|²|B|^N. */
   const isClosing = ({ row, at } = {}) => {
     const before = (row || []).slice(0, at - 1);
@@ -1529,6 +1567,10 @@ function tellIndices(root) {
     if (high && !high.mark && isClosedIn(x.base, high)) high.upper = true;
     // C^{⊥_0} and i^{*_n}: a sign with an index is no power
     if (high?.type === 'msub' && !high.mark && /^[⊥⊤∗*⋆†‡]$/.test(high.base?.text || '')) high.upper = true;
+    // {f, g}^{(m−2)}: of a pair nobody takes a power, and least one in brackets; [0, 1]^{n choose 2} is of a set
+    if (high?.kids?.length > 2 && !high.mark && isSign(high.kids[0], '(') && isSign(high.kids.at(-1), ')') && !high.kids.some((k) => k.isBinomial) && isPair(heldBefore(x.base, rest))) high.upper = true;
+    // (y − Aθ)^t V (y − Aθ)
+    if (high?.text === 't' && !high.mark && standsAgain(heldBefore(x.base, rest), rest)) high.upper = true;
     // (AB)^t and E(p)^t, no sum as (1+r)^t: a small t is a time or a transpose more often than a number
     if (high?.text === 't' && !high.mark && (high.raises !== 'number' || (textOf(x.base) === ')' && holdsLettersOnly(rest))) && textOf(x.base).endsWith(')') && !holdsSum(x.base, rest)) high.upper = true;
     for (const row of x.rows || []) for (const cell of row) if (cell) begin(cell);
@@ -1606,7 +1648,8 @@ function tellOrdinals(x) {
     if (k?.type !== 'msup' || k.base?.text !== ')' || textOf(k.script) !== 'th') return;
     const from = lastBefore(x.kids, i, (y) => y?.text === '(') + 1;
     const inner = i - from > WIDEST ? '' : x.kids.slice(from, i).map(textOf).join('');
-    if (k.script.type === 'mtext' || /^\d{0,2}[a-z][+−-]\d+$/i.test(inner) || (from === 1 && i === x.kids.length - 1 && /^[2-9][+−-]\p{Ll}$/u.test(inner))) k.script.ordinal = true;
+    const isUpright = k.script.type === 'mi' ? k.script.upright : (k.script.kids || []).length > 0 && k.script.kids.every((y) => y.upright);
+    if (k.script.type === 'mtext' || (isUpright && /^[\p{L}\d]+(?:[+−-][\p{L}\d]+)+$/u.test(inner)) || /^\d{0,2}[a-z][+−-]\d+$/i.test(inner) || (from === 1 && i === x.kids.length - 1 && /^[2-9][+−-]\p{Ll}$/u.test(inner))) k.script.ordinal = true;
   });
   partsOf(x).forEach(tellOrdinals);
 }
@@ -1797,7 +1840,9 @@ function interpret(x, before, open = null) {
     let last = from - 1;
     while (x.kids[last]?.type === 'mspace') last--;
     const before = x.kids[last];
-    return i - from > 1 && x.kids[from]?.text === ':' && (!before || before.type === 'mtext' || (before.type === 'mo' && !/^[)\]}⟩|∣!]$/.test(before.text)));
+    // c :A B:\\ = E, with a blank before its =, which no := has
+    const isParted = !!x.kids[i].blankBehind || x.kids[i + 1]?.type === 'mspace';
+    return i - from > 1 && x.kids[from]?.text === ':' && (!before || (isParted && i - from > 2) || before.type === 'mtext' || (before.type === 'mo' && !/^[)\]}⟩|∣!]$/.test(before.text)));
   };
   x.kids = joined(x.kids, (k, i) => {
     const [one, two, three] = [k, x.kids[i + 1], x.kids[i + 2]].map((y) => (y?.type === 'mo' ? y.text : ''));
@@ -1840,8 +1885,10 @@ function interpret(x, before, open = null) {
   kids.forEach((k, i) => {
     // 13 before C: no power of what stands before it
     if (k.type === 'msup' && isNothing(k.base) && kids[i + 1]?.type === 'mi' && k.script.type === 'mn') k.script.upper = true;
+    // ³D_5^{2/0}, a level of an atom
+    if (k.type === 'msup' && isNothing(k.base) && k.script.type === 'mn' && kids[i + 1]?.type === 'msubsup' && /^[SPDFGHI]$/.test((kids[i + 1].base?.text || '').normalize('NFKC')) && /^\d+(?:\/\d+)?$/.test(textOf(kids[i + 1].low)) && /^\d\/\d$/.test(textOf(kids[i + 1].high))) kids[i + 1].high.upper = true;
     // δ^{18}O, how much of an isotope there is
-    if (k.type === 'msup' && /^[δΔε]$/u.test((k.base?.text || '').normalize('NFKC')) && k.script.type === 'mn' && /^\d{1,3}$/.test(k.script.text) && Number(k.script.text) > 3 && isSubstance(kids[i + 1])) k.script.upper = true;
+    if (k.type === 'msup' && /^[δΔε]$/u.test((k.base?.text || '').normalize('NFKC')) && k.script.type === 'mn' && /^\d{1,3}$/.test(k.script.text) && Number(k.script.text) > 3 && (isSubstance(kids[i + 1]) || (isLetter(kids[i + 1]) && ISOTOPES.test(k.script.text + kids[i + 1].text.normalize('NFKC'))))) k.script.upper = true;
     // \mathfrak{Re} z, a word or two letters
     if (kids[i + 1]?.type === 'mi' && /^(ℜ𝔢|ℑ𝔪)$/u.test(k.text + kids[i + 1].text)) k.text += kids.splice(i + 1, 1)[0].text;
     if (k.type === 'mrow' && k.kids.length < 3 && k.kids.every((y) => y.type === 'mi') && /^(ℜ𝔢|ℑ𝔪)$/u.test(k.kids.map((y) => y.text).join(''))) kids[i] = k = { ...k.kids[0], text: k.kids.map((y) => y.text).join('') };
@@ -2254,6 +2301,9 @@ function mendTyped(x, isMatrix = false) {
     let at = i - 1;
     while (x.kids[at]?.type === 'mspace') at--;
     if (x.kids[at]?.type !== 'mi' || x.kids[at].text.normalize('NFKC') !== 'd' || !isLetter(stem(x.kids.slice(i + 1).find((y) => y.type !== 'mspace')))) return;
+    // 5d\,^2D_{5/2}, the term of an electron: of two states it has the number
+    const term = x.kids.slice(i + 1).find((y) => y.type !== 'mspace');
+    if (x.kids[at - 1]?.type === 'mn' && /^m(?:sub|subsup)$/.test(term.type) && /^[SPDFGH]$/.test(term.base?.text?.normalize('NFKC') || '') && /^\d+\/2$/.test(textOf(term.script || term.low))) return;
     k.base = x.kids[at];
     x.kids[at] = { type: 'mrow', kids: [] };
   });

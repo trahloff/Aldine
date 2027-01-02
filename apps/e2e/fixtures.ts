@@ -30,6 +30,14 @@ export const choseSource = (page: Page) => page.addInitScript(() => {
   localStorage.setItem('aldine.editorMode', 'source');
 });
 
+/** The server says its compiler makes accessible PDFs with these engines (null: with none), whatever
+ *  the one under test can do: a compiler outside the image makes none, and the app then offers none. */
+export const makesAccessible = (on: Page | BrowserContext, engines: Record<'pdf' | 'lualatex' | 'xelatex', boolean> | null = { pdf: true, lualatex: true, xelatex: true }) =>
+  on.route('**/api/auth/me', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), accessible: engines } });
+  });
+
 /** What browsers reported as blocked, or as breaking a policy that is only reported, since the running test began. */
 const blocked: string[] = [];
 const watched = new WeakSet<BrowserContext>();

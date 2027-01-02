@@ -1,0 +1,62 @@
+% Paragraphs the author parts with a line end, a theorem's last sentence, lists
+% by hand with a table afloat in them, sections counted by hand, and a list of
+% references begun by the bare command.
+\documentclass{article}\usepackage{amsmath,amsthm}\newtheorem{thm}{Theorem}
+\usepackage{tikz}\newcommand\ring[1]{\tikz[baseline=(c.base)]{\node[shape=circle,draw,inner sep=1pt](c){#1};}}
+\title{Lines}\author{A. Bee$^1$, C. Dee$^2$ \\ {\small $^1$ Institute of Mills, Street 5,} \\ {\small Norland and School of Wheels,} \\ {\small Building 7, Norland.} \\ {\small $^2$ College of Water, Town}}
+\begin{document}\maketitle
+\begin{abstract} We measure wheels of wood. \\\\Codes: 11.22.Xy, 33.44.Zz \end{abstract}
+\section{Start}
+Mills have been built in the valley since the river was straightened by the first settlers of it, who came from afar.\\
+A new thought starts here and goes on for a while, so that the line is full and another one begins below it.\\
+A third thought is much shorter than the others but it also has more than one line, as you can see here now.
+
+\textbf{Test of purity}
+Purity of the sample was tested with water. It was found to be good, and the sample was used in all the other tests.
+
+\textbf{Test of weight.} The weight was tested with a scale, and it was found to be right in all but two of the cases.
+
+Some wheels are of unequal length.\newline
+\textbf{- mean drift : }
+\begin{equation} a=b \end{equation}
+
+\textbf{- mean speed : }
+\begin{equation} a=c \end{equation}
+
+And so we have
+\begin{eqnarray} a=b.\label{z}\end{eqnarray}\\\\
+\noindent{\bf Funding.} This project was paid by X.
+
+\begin{thm}Let $X$ be a wheel, for which one of these two holds.
+\item[(a)] The form is closed.
+\item[(b)] $X$ is a compact ball.\\
+If $v$ solves the equation, then $v$ is constant.\end{thm}
+
+Our aims are as follows :\\
+\ring{1} We build a mill of wood and stone. \\
+\ring{2} With it we test the river. \\
+\ring{3} We compare the two.
+
+He wrote:
+\begin{quote} We say the plate is flat. \end{quote}
+I now turn to the next point.
+
+\section{Next}
+\noindent {\bf 2.1. Cats and dogs.} Text goes on about cats and about dogs and how they live together in one mill.
+
+\noindent {\bf 2.2. Mice and owls.} Text goes on about mice and about owls and how they live together in one mill.
+
+\emph{-- Red method by Foo} (called R), which paints the wheel and then turns it until it is dry.
+
+\emph{-- Blue method by Bar} (called B), which paints the wheel and then turns it until it is dry.
+\begin{table}[t]\begin{tabular}{cc}a&b\\1&2\end{tabular}\caption{Counts}\end{table}
+
+\emph{-- Green method by Baz} (called G), which paints the wheel and then turns it until it is dry.
+
+\emph{-- White method by Qux} (called W), which paints the wheel and then turns it until it is dry.
+
+\thebibliography{99}
+\bibitem{a} A. Author, {\it J. Foo} {\bf 3}, 4 (1999).
+\bibitem{b} B. Author, {\it J. Foo} {\bf 4}, 5 (1999).
+\bibitem{c} C. Author, {\it J. Foo} {\bf 5}, 6 (1999).
+\end{document}

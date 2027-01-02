@@ -70,6 +70,9 @@ function wordsBeside(run, places, isCalled) {
   return [best, why];
 }
 
+/** Units that are two quantities as well: \frac{ns}{m} of n shelves with s jars each, in a paper that also waits 20~ns. */
+const isUnit = (run) => /^(?:[munpckd]m|[munpk]?g|[munp]s|[mk]?pc|ml|dl|mol|rad|mV|kV|mA|kW|mW|kN)$/.test(run);
+
 /** The sum of all evidence, and what it is made of. */
 function weighName(run, c) {
   const reasons = [];
@@ -87,10 +90,11 @@ function weighName(run, c) {
   const isNear = beside >= 2.5 && (isBelow || isCalled || (beside >= 3 && why.startsWith('initials') && /^[A-Z]{2,4}$/.test(run) && c.isGivenValue(run)));
   const weaker = (n) => (isNear ? 0 : n);
   add(beside, why);
-  const inText = c.inText.get(run) || 0;
+  const isProduct = !isBelow && apart === letters.length && isUnit(run);
+  const inText = isProduct ? 0 : c.inText.get(run) || 0;
   add(inText > 2 ? 2 : inText ? 1.5 : 0, 'in the text');
   if (/^[a-z]+$/.test(run) && c.inText.get(run.toUpperCase()) > 1) add(1, 'in capitals in the text');
-  if (c.setAsWord.has(run)) add(3, 'set as a word');
+  if (!isProduct && c.setAsWord.has(run)) add(3, 'set as a word');
   // \widetilde{cro} of a crowbar, and Env: more letters that begin a word are less a chance
   if (run.length > 2 && /^[A-Z]?[a-z]+$/.test(run) && run.length < 6 && beside === 1.5 && why.startsWith('beginning')) add(1, 'three letters of a word');
   if (/^[A-Z][a-z]{2,4}$/.test(run) && /[aeiouy]/i.test(run) && c.words && [...c.words.keys()].some((w) => w.length > run.length + 2 && w.startsWith(run.toLowerCase()))) add(4, 'a capital and the letters of a word');
@@ -146,10 +150,12 @@ function doubtsIn(scores, names, runs, never, hasPlace, isSet) {
     if (names.has(run) && !isName) continue;
     // capitals with an index or an argument, "the Loaf-Tray group $LT_K(A)$", whatever L and T are besides
     const isMarked = /^[A-Z]{2,4}$/.test(run) && hasPlace(run);
-    if (isName ? sum > LINE + 1 : sum < LINE - (isMarked ? 5 : 2.5) || !(beside >= 1.5)) continue;
+    // w_{or}, of which neither letter is anything by itself: no reason for a product, and none for a name in the words. x_{ah} beside x_{bt} and x_{ab} is of four places
+    const isFree = /^[a-z]{2,4}$/.test(run) && hasPlace(run) && sum > 0 && reasons.some((why) => /^letters apart \+/.test(why)) && ![...runs.keys()].some((o) => o !== run && o.length === run.length && !names.has(o) && hasPlace(o) && [...o].some((x) => run.includes(x)));
+    if (isName ? sum > LINE + 1 : !isFree && (sum < LINE - (isMarked ? 5 : 2.5) || !(beside >= 1.5))) continue;
     doubts.set(run, { points: sum, times: runs.get(run), doubt: 1 - Math.abs(sum - LINE) / 6 });
   }
   return doubts;
 }
 
-module.exports = { byPlaceOf, doubtsIn, placesIn, weighName };
+module.exports = { byPlaceOf, doubtsIn, isUnit, placesIn, weighName };

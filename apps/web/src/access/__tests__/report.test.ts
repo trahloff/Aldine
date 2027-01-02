@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AccessibleReport, FigureGroup, OpenFigure } from '../../api';
-import { askedFor, figureName, groupKey, knownLines, openLines, pagesText, verdict } from '../report';
+import { ACCESSIBLE_FLAG, accessibleOn, askedFor, figureName, groupKey, knownLines, offersAccessible, openLines, pagesText, verdict } from '../report';
+import { safeStorage } from '../../util/safeStorage';
 import { graphicFile } from '../files';
 
 const report = (r: Partial<AccessibleReport> = {}): AccessibleReport => ({
@@ -10,6 +11,34 @@ const report = (r: Partial<AccessibleReport> = {}): AccessibleReport => ({
 type Note = AccessibleReport['notes'][number];
 const note = (n: Partial<Note>): Note => ({ kind: 'table', text: '', mend: '', open: true, file: null, line: null, page: null, places: [], ...n });
 const figure = (f: Partial<OpenFigure> = {}): OpenFigure => ({ file: 'main.tex', line: 8, page: 2, kind: 'includegraphics', graphic: 'plots/a.pdf', label: 'Figure 1', caption: null, part: 1, parts: 1, nth: 1, source: null, ...f });
+
+describe('whether an accessible PDF is offered', () => {
+  const all = { pdf: true, lualatex: true, xelatex: true };
+  const stored = (value: string | null) => vi.spyOn(safeStorage, 'get').mockImplementation((key) => (key === ACCESSIBLE_FLAG ? value : null));
+  afterEach(() => { vi.restoreAllMocks(); });
+  it('is on by default, and earlier choices hold', () => {
+    stored(null);
+    expect(accessibleOn()).toBe(true);
+    stored('1');
+    expect(accessibleOn()).toBe(true);
+    stored('0');
+    expect(accessibleOn()).toBe(false);
+    expect(offersAccessible(all, {}, false, false)).toBe(false);
+    expect(offersAccessible(all, {}, true, true)).toBe(false);
+  });
+  it('only where this server can make one of this project', () => {
+    expect(offersAccessible(all, {}, false, false)).toBe(true);
+    expect(offersAccessible(all, null, false, false), 'no project yet').toBe(false);
+    expect(offersAccessible(null, { engine: 'pdf' }, false, false), 'an older compiler, or switched off').toBe(false);
+    const lua = { ...all, pdf: false };
+    expect([undefined, 'pdf', 'lualatex', 'xelatex'].map((engine) => offersAccessible(lua, { engine }, false, false))).toEqual([false, false, true, true]);
+  });
+  it('to a guest or in a showcase only once there is one to fetch', () => {
+    expect(offersAccessible(all, {}, true, false)).toBe(false);
+    expect(offersAccessible(all, {}, true, true)).toBe(true);
+    expect(offersAccessible(null, {}, true, true), 'switched off').toBe(false);
+  });
+});
 
 describe('what the accessible PDF dialog says', () => {
   it('is ready when a figure is decoration by choice, and says so', () => {

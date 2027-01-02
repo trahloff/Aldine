@@ -189,8 +189,9 @@ They exist for the test suites and for tuning, and may change in any release.
 ([RUNNER.md](RUNNER.md)). Other experimental features are switched on per
 browser, from the command palette (`aldine.experimental.*` flags:
 `agentPresence`, the agent's edit highlights; `runner`, the Run panel;
-`visualJoin`, paragraph joining in Visual mode). All of these may change or
-disappear in any release.
+`visualJoin`, paragraph joining in Visual mode). [Accessible PDF](ACCESSIBLE_PDF.md)
+is a beta: on for everybody, `accessiblePdf` switches it off in a browser. All of
+these may change or disappear in any release.
 
 `DATABASE_URL` and `REDIS_URL` are stable settings, but running more than
 one app node with them is not a supported topology

@@ -256,8 +256,34 @@ function clarify(tree) {
       let inner = alone(x[key]);
       while (inner?.type === 'msub' && isNothing(inner.base)) { x[key] = alone(inner.script); inner = alone(x[key]); }
     }
+    const states = (y) => y?.type === 'mrow' && y.kids.some((k) => k.type === 'mo' && /^[=≠<>≤≥⩽⩾∈∉⊂⊆∣|]$/.test(k.text));
+    // \sum_{\underset{g ≥ b}{u ∈ S}} and \prod_{\stackrel{j ≥ 1}{j ≠ a}}: two lines below a sum, as \substack sets them
+    if (/^(?:msub|msubsup|munder|munderover)$/.test(x.type) && x.base?.large) for (const key of ['script', 'low']) {
+      const y = x[key];
+      if (/^m(?:under|over)$/.test(y?.type) && !y.accent && states(y.base) && states(y.script)) x[key] = { type: 'mtable', rows: (y.type === 'munder' ? [y.base, y.script] : [y.script, y.base]).map((k) => [k]) };
+      // readers would count the rows and the one column of each
+      if (x[key]?.type === 'mtable' && x[key].rows.every((row) => row.length === 1)) x[key].lines = true;
+    }
+    // a ^<_∼ b, which was typed before there was an ≲; and |ρ|_∼^> 3
+    const isBuilt = (y) => y.type === 'msubsup' && isSign(y.low, '∼') && isSign(y.high, '<>') && (isNothing(y.base) || isSign(y.base, '|∣)'));
+    if (x.kids?.some(isBuilt)) x.kids = x.kids.flatMap((k) => (isBuilt(k) ? [...(isNothing(k.base) ? [] : [k.base]), { type: 'mo', text: k.high.text === '<' ? '≲' : '≳', role: 'rel' }] : [k]));
+    // \not\hookrightarrow: the stroke went to the hook alone
+    if (x.kids) for (let i = x.kids.length - 2; i >= 0; i--) if (isSign(x.kids[i + 1], '→⟶') && x.kids[i].type === 'mo' && /^[↩↪]\u0338$/.test(x.kids[i].text)) x.kids.splice(i, 2, { ...x.kids[i], text: '↪\u0338', said: 'does not embed into', role: 'rel' });
+    // F \xrightarrow{\cdot\cdot} G: dots that stand for a name, with nothing to multiply
+    if (/^m(?:over|under)$/.test(x.type) && isSign(x.base, '→⟶←⟵') && x.script?.kids?.length > 1 && x.script.kids.every((k) => isSign(k, '·⋅'))) for (const k of x.script.kids) k.said = 'dot';
+    // a \stackrel{0}{→} b
+    if (x.kids) for (let i = x.kids.length - 2; i >= 0; i--) if (isSign(x.kids[i], '→⟶') && x.kids[i].large && x.kids[i + 1].type === 'msup' && isNothing(x.kids[i + 1].base)) { const { upper, ...script } = x.kids[i + 1].script; x.kids.splice(i, 2, { type: 'mover', base: { ...x.kids[i], said: 'right arrow' }, script }); }
+    // 𝐰.𝐦 is their product, and the . of ‖.‖ the place of what it takes
+    x.kids?.forEach((k, i) => {
+      if (!isSign(k, '.') || k.said) return;
+      const [last, next] = [x.kids[i - 1], x.kids[i + 1]];
+      const isBoldLetter = (y) => isLetter(y) && (/^(?:bf|bi)$/.test(y.face || '') || /^[\u{1d400}-\u{1d433}\u{1d468}-\u{1d49b}]$/u.test(y.text));
+      if ((isBoldLetter(bodyOf(last)) && isBoldLetter(bodyOf(next)) && !k.blankBehind) || ([last, next].every((y) => /^[‖∥|∣]$/.test(signOf(y || {}))))) k.said = 'dot';
+    });
     const high = highOf(x);
     if (x.turned) x.said = turnedWord(x);
+    // \overset{{}_{def}}{=}: a word set smaller is no index of nothing
+    if (x.type === 'mover' && !x.accent) { const above = x.script?.type === 'mrow' && x.script.kids.length === 1 ? x.script.kids[0] : x.script; if (above?.type === 'msub' && isNothing(above.base)) x.script = above.script; }
     // \overset{\hat{}}{G}: the accent over nothing is that of G
     if (x.type === 'mover' && !x.accent) {
       const above = x.script?.type === 'mrow' && x.script.kids.length === 1 ? x.script.kids[0] : x.script;

@@ -2,7 +2,7 @@ H1: The best of the barns
 P: A. Miller
 P: November 14, 2023
 Sect
-  Caption: Table 1: The barns. Rank-1 and Rank-2 denote the best and second-best results.
+  Caption: Table 1: The barns. Rank-1 and Rank-2 mark the first and the second barn of each crop.
   Table
     TR
       TH: Barn

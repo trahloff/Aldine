@@ -45,6 +45,7 @@ export default function ActionSheet({ label, title, items, onClose, testId, prim
     // a sheet is a list of taps: a field belongs to the menu it was drawn in
     if (e.kind === 'submenu' || e.kind === 'field') return;
     if (sep) rows.push(sep);
+    const text = e.badge ? <>{e.label} <span className="badge">{e.badge}</span></> : e.label;
     rows.push(
       <button
         key={e.id}
@@ -63,10 +64,10 @@ export default function ActionSheet({ label, title, items, onClose, testId, prim
         {hasIcon && <span className="action-sheet__icon" aria-hidden="true">{e.icon}</span>}
         {e.detail ? (
           <span className="action-sheet__stack">
-            <span>{e.label}</span>
+            <span>{text}</span>
             <span className="action-sheet__desc" id={`${ownId}-${i}-detail`}>{e.detail}</span>
           </span>
-        ) : <span className="action-sheet__text" data-level={e.level ? Math.min(e.level, 3) : undefined}>{e.label}</span>}
+        ) : <span className="action-sheet__text" data-level={e.level ? Math.min(e.level, 3) : undefined}>{text}</span>}
         {details && e.shortcut && <span className="action-sheet__detail">{e.shortcut}</span>}
         {e.checked && <span className="action-sheet__check" aria-hidden="true"><IconCheck size="m" /></span>}
       </button>,

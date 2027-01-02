@@ -1,14 +1,19 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import AccessibleBeta from './AccessibleBeta';
 import AccessibleQuestions from './AccessibleQuestions';
+import AccessibleTables from './AccessibleTables';
 import Modal from './Modal';
 import { startDownload } from './DownloadMenu';
 import { api, ApiError, type AccessiblePdfJob, type AccessiblePlace, type AccessibleReport, type OpenFigure, type TreeEntry } from '../api';
 import { changePlan, describePlan, type DescribePlan, type PicturePlace, type TextChange } from '../access/describe';
 import { askedFor, figureName, groupKey, knownLines, openLines, verdict, type Asked } from '../access/report';
-import { questionKeys } from '../access/questions';
+import { answersOf, questionKeys, spotsOf } from '../access/questions';
+import { tableKeys, tablesAsked } from '../access/tables';
 import { keepSession, sessionOf, type AccessibleSession } from '../access/session';
 import { graphicFile } from '../access/files';
 import { pdfThumbnail } from '../editor/visual/widgets/pdfThumb';
+
+const AccessibleReader = lazy(() => import('./AccessibleReader'));
 
 interface Props {
   projectId: string;
@@ -80,6 +85,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [said, setSaid] = useState('');
   const [large, setLarge] = useState<string | null>(null);
+  const [isReading, setIsReading] = useState(false);
   const open = useRef(true);
   const leaving = useRef(false);
   /** The job that has a place in line for this dialog. */
@@ -128,7 +134,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
         if (!job.waiting) inLine.current = null;
       }
       if (!open.current) return;
-      if (job.state === 'done') change((s) => ({ ...s, job, done: {}, changing: {}, answers: {}, asking: {} }));
+      if (job.state === 'done') change((s) => ({ ...s, job, done: {}, changing: {}, answers: {}, asking: {}, copied: {}, takenOut: {}, wrote: {} }));
       else setError(job.error ?? 'The accessible PDF could not be made');
     } catch (err) {
       if (open.current) { leaveLine(); setError(err instanceof Error ? err.message : String(err)); }
@@ -148,7 +154,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
       open.current = false;
       window.removeEventListener('pagehide', leaveLine);
       leaveLine();
-      if (!leaving.current) keepSession(projectId, branch, { job: null, drafts: latest.current.drafts, done: {}, apart: latest.current.apart, picks: latest.current.picks });
+      if (!leaving.current) keepSession(projectId, branch, { job: null, drafts: latest.current.drafts, done: {}, apart: latest.current.apart, picks: latest.current.picks, ticks: latest.current.ticks });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -166,10 +172,17 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
   const questions = report?.open?.ask ?? [];
   const asks = questionKeys(report);
   const answers = session.answers ?? {};
-  const answerNow = (i: number) => (asks[i] in answers ? answers[asks[i]] : questions[i].answer);
+  const tableNames = tableKeys(report, asks);
+  const spots = spotsOf(report, asks, tableNames);
+  const answeredAt = questions.map((q, i) => answersOf(q, spots[i], answers));
+  const answerNow = (i: number) => (answeredAt[i].isPart ? null : answeredAt[i].given === undefined ? questions[i].answer : answeredAt[i].given);
   const unanswered = questions.filter((_, i) => answerNow(i) === null).length;
   const answered = questions.filter((q, i) => answerNow(i) !== q.answer).length;
-  const result = report && job ? verdict(report, !!job.url, left, added, unanswered, answered) : null;
+  const tables = report?.tables ?? [];
+  const askedAt = tablesAsked(report);
+  // what a question is about counts there, once all its tables have the answer
+  const checked = new Set(tableNames.filter((k, i) => (k.ask < 0 || answeredAt[k.ask].isPart) && k.answer in answers && (answers[k.answer] !== null || tables[i].said)).map((k) => k.answer)).size;
+  const result = report && job ? verdict(report, !!job.url, left, added, unanswered, answered, checked) : null;
   const others = report && job?.url ? openLines(report) : [];
   const known = report && job?.url ? knownLines(report) : [];
 
@@ -178,7 +191,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
     const there = await fetch(url.replace('/output?', '/output/exists?')).then((r) => r.json(), () => null).catch(() => null) as { exists?: boolean } | null;
     if (!open.current) return;
     if (there?.exists) { startDownload(url); return; }
-    change((s) => ({ ...s, job: null, done: {}, changing: {}, answers: {}, asking: {} }));
+    change((s) => ({ ...s, job: null, done: {}, changing: {}, answers: {}, asking: {}, copied: {}, takenOut: {}, wrote: {} }));
     setError('It is no longer on the server. Make it again.');
   };
 
@@ -307,11 +320,12 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
   };
 
   const again = job ? 'Make it again' : 'Try again';
-  const stale = added > 0 || answered > 0 || !!job?.older;
+  const stale = added > 0 || answered > 0 || checked > 0 || !!job?.older;
   return (
-    <Modal onClose={onClose} label="Download accessible PDF" className="modal--access" initialFocus="panel" testId="accessible-dialog">
-      <h2>Download accessible PDF</h2>
+    <Modal onClose={onClose} label="Download accessible PDF, beta" className="modal--access" initialFocus="panel" testId="accessible-dialog">
+      <h2>Download accessible PDF <span className="badge">Beta</span></h2>
       <p className="modal__sub">A copy of your PDF that a screen reader can read: with headings, tables, formulas and figure descriptions. Your source and the look of the pages stay as they are. The web page has the same text as one file, for a phone or for large print.</p>
+      <AccessibleBeta />
       <div role="status" className="access__verdict" data-state={busy ? 'busy' : result?.state ?? 'idle'} data-testid="accessible-status">
         {busy ? <p>{progress?.step || 'Starting'}.{progress?.job !== '' && !progress?.waiting && ' This can take a few times as long as a typeset.'}<span aria-hidden="true">{progress && progress.elapsedMs >= 1000 ? ` ${Math.round(progress.elapsedMs / 1000)}\u00a0s` : ''}</span></p> : result && <p><span className="visually-hidden">{said} </span>{result.text}</p>}
       </div>
@@ -323,8 +337,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
       {error && <p className="field__error" role="alert" data-testid="accessible-error">{error}</p>}
       {report && job?.url && !busy && (
         <>
-          {job.older && !added && !answered && <p className="access__older" data-testid="accessible-older">The project has changed since this PDF was made. Make it again to bring it up to date.</p>}
-          <p className="access__note" data-testid="accessible-people">This automatic check does not replace a test by someone who uses a screen reader.</p>
+          {job.older && !added && !answered && !checked && <p className="access__older" data-testid="accessible-older">The project has changed since this PDF was made. Make it again to bring it up to date.</p>}
           {figures.length > 0 && (
             <section aria-labelledby={`${ids}-figures`} data-testid="accessible-figures">
               <h3 id={`${ids}-figures`}>Figures without a description</h3>
@@ -338,7 +351,14 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
           )}
           {questions.length > 0 && (
             <AccessibleQuestions
-              questions={questions} keys={asks} more={report.open?.more ?? 0} rootFile={rootFile} canEdit={canEdit}
+              questions={questions} keys={asks} asked={askedAt.map((k) => tables[k] ?? null)} tables={tables} spots={spots} tableIds={tableNames} more={report.open?.more ?? 0} rootFile={rootFile} canEdit={canEdit}
+              session={session} change={change} writing={writing} setWriting={setWriting} isOpen={() => open.current}
+              onEdit={onEdit} onJump={jump} onSaid={setSaid}
+            />
+          )}
+          {tables.length > 0 && (
+            <AccessibleTables
+              tables={tables} more={report.tablesMore ?? 0} keys={tableNames} questions={tableNames.map((k) => questions[k.ask] ?? null)} canEdit={canEdit}
               session={session} change={change} writing={writing} setWriting={setWriting} isOpen={() => open.current}
               onEdit={onEdit} onJump={jump} onSaid={setSaid}
             />
@@ -375,17 +395,20 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
         {!busy && job?.url && added > 0 && <span className="access__count" aria-hidden="true" data-testid="accessible-count">{added} of {figures.length} done</span>}
         <button type="button" className="btn" onClick={onClose} aria-describedby={busy && progress?.job ? `${ids}-cancel` : undefined} data-testid="accessible-close">{busy ? 'Cancel' : 'Close'}</button>
         {!busy && (job || error) && <button type="button" className={`btn${stale || !job?.url ? ' btn--primary' : ''}`} onClick={() => void make()} disabled={writing !== null} data-testid="accessible-again">{again}</button>}
+        {!busy && job?.web && <button type="button" className="btn" onClick={() => setIsReading(true)} data-testid="accessible-read">Read aloud…</button>}
         {!busy && job?.web && <button type="button" className="btn" onClick={() => void download(job.web!)} data-testid="accessible-download-web">Download web page</button>}
         {!busy && job?.url && <button type="button" className={`btn${stale ? '' : ' btn--primary'}`} onClick={() => void download(job.url!)} data-testid="accessible-download">Download PDF</button>}
       </div>
+      {isReading && job?.web && <Suspense><AccessibleReader projectId={projectId} branch={branch} url={job.web} report={report} onClose={() => setIsReading(false)} onJump={jump} /></Suspense>}
     </Modal>
   );
 }
 
 /** For who may read the project and not typeset it (guests, a showcase): the accessible PDF made last, and its web page. */
-export function LatestAccessibleDialog({ projectId, branch, onClose }: { projectId: string; branch: string; onClose(): void }) {
+export function LatestAccessibleDialog({ projectId, branch, isShowcase, onClose }: { projectId: string; branch: string; isShowcase: boolean; onClose(): void }) {
   const [made, setMade] = useState<Awaited<ReturnType<typeof api.latestAccessiblePdf>> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isReading, setIsReading] = useState(false);
   useEffect(() => {
     let live = true;
     api.latestAccessiblePdf(projectId, branch).then((m) => { if (live) setMade(m); }, (err) => { if (live) setError(`Could not get the accessible PDF: ${err instanceof Error ? err.message : String(err)}`); });
@@ -394,20 +417,23 @@ export function LatestAccessibleDialog({ projectId, branch, onClose }: { project
   const url = made?.url;
   const when = made?.madeAt ? new Date(made.madeAt).toLocaleString('en', { dateStyle: 'long', timeStyle: 'short' }) : null;
   return (
-    <Modal onClose={onClose} label="Download accessible PDF" className="modal--access" initialFocus="panel" testId="accessible-dialog">
-      <h2>Download accessible PDF</h2>
+    <Modal onClose={onClose} label="Download accessible PDF, beta" className="modal--access" initialFocus="panel" testId="accessible-dialog">
+      <h2>Download accessible PDF <span className="badge">Beta</span></h2>
       <p className="modal__sub">A copy of the PDF that a screen reader can read: with headings, tables, formulas and figure descriptions.</p>
+      <AccessibleBeta />
       <div role="status" className="access__verdict" data-state={made ? 'idle' : 'busy'} data-testid="accessible-status">
         {!made ? !error && <p>Looking for it.</p> : url
           ? <p>This one was made on {when}.{made.older ? ' The project has changed since, so it may differ from the text as it is now.' : ' The project has not changed since.'}</p>
-          : <p>There is no accessible PDF of this paper yet. Someone who can typeset it has to make one first.</p>}
+          : <p>There is no accessible PDF of this paper yet. {isShowcase ? 'This project is read-only. Make a copy of it, and make one there.' : 'Someone who can typeset it has to make one first.'}</p>}
       </div>
       {error && <p className="field__error" role="alert" data-testid="accessible-error">{error}</p>}
       <div className="modal__row">
         <button type="button" className="btn" onClick={onClose} data-testid="accessible-close">Close</button>
+        {url && made.web && <button type="button" className="btn" onClick={() => setIsReading(true)} data-testid="accessible-read">Read aloud…</button>}
         {url && made.web && <button type="button" className="btn" onClick={() => startDownload(made.web!)} data-testid="accessible-download-web">Download web page</button>}
         {url && <button type="button" className="btn btn--primary" onClick={() => startDownload(url)} data-testid="accessible-download">Download PDF</button>}
       </div>
+      {isReading && made?.web && <Suspense><AccessibleReader projectId={projectId} branch={branch} url={made.web} onClose={() => setIsReading(false)} /></Suspense>}
     </Modal>
   );
 }

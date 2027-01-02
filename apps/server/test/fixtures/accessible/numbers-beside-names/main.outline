@@ -99,18 +99,18 @@ Sect
       TH: Dry
       TH: Wet
     TR
-      TD: 10
-      TD: Oakham
+      TH: 10
+      TH: Oakham
       TD: 1.2
       TD: 3.4
     TR
-      TD: 10
-      TD: Oakham
+      TH: 10
+      TH: Oakham
       TD: 1.3
       TD: 3.1
     TR
-      TD: 20
-      TD: Elmton
+      TH: 20
+      TH: Elmton
       TD: 2.2
       TD: 4.4
 Sect
@@ -138,3 +138,91 @@ Sect
       TD: .31
       TD: .44
       TD: .58
+Sect
+  Caption: Table 6: P1
+  Table
+    TR
+      TH [1x2]: Input length
+      TH [3x1]: With
+      TH [3x1]: Without
+    TR
+      TH: Avg. (mJ)
+        P: Avg.
+        P: (mJ)
+      TH: Dev.
+      TH: Rate
+      TH: Avg. (mJ)
+        P: Avg.
+        P: (mJ)
+      TH: Dev.
+      TH: Rate
+    TR
+      TH: 1
+      TD: 3.1
+      TD: 0.2
+      TD: 7.5
+      TD: 4.1
+      TD: 0.3
+      TD: 8.1
+    TR
+      TH: 8
+      TD: 3.3
+      TD: 0.2
+      TD: 7.5
+      TD: 4.4
+      TD: 0.3
+      TD: 8.0
+    TR
+      TH: 32
+      TD: 3.9
+      TD: 0.3
+      TD: 7.5
+      TD: 4.9
+      TD: 0.3
+      TD: 7.8
+    TR
+      TH: 64
+      TD: 5.1
+      TD: 0.2
+      TD: 7.5
+      TD: 6.1
+      TD: 0.4
+      TD: 7.1
+    TR
+      TH: 128
+      TD: 7.1
+      TD: 0.6
+      TD: 7.5
+      TD: 9.1
+      TD: 0.5
+      TD: 6.1
+Sect
+  Caption: Table 7: P3
+  Table
+    TR
+      TH [1x2]: Load
+      TH [1x2]: Mill
+      TH [2x1]: Weather
+    TR
+      TH: Dry
+      TH: Wet
+    TR
+      TH: 10
+      TH: Oak
+      TD: 1.2
+      TD: 3.4
+    TR
+      TH: 10
+      TH: Elm
+      TD: 1.3
+      TD: 3.1
+    TR
+      TH: 20
+      TH: Oak
+      TD: 2.2
+      TD: 4.4
+    TR
+      TH: 20
+      TH: Elm
+      TD: 2.5
+      TD: 4.1

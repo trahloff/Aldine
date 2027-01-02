@@ -120,7 +120,7 @@ Sect
       TH: 5D
     TR
       TD: 
-      TD: 32
+      TH: 32
       TD: 42.2
       TD: 73.4
       TD: 85.8
@@ -131,7 +131,7 @@ Sect
       TD: 10.9
     TR
       TD: 
-      TD: 64
+      TH: 64
       TD: 51.1
       TD: 54.7
       TD: 18.1
@@ -142,7 +142,7 @@ Sect
       TD: 42.3
     TR
       TD: 
-      TD: 128
+      TH: 128
       TD: 86.8
       TD: 98.9
       TD: 56.6
@@ -165,7 +165,7 @@ Sect
       TH: 5D
     TR
       TD: 
-      TD: 12
+      TH: 12
       TD: 71.7
       TD: 7.9
       TD: 70.2
@@ -176,7 +176,7 @@ Sect
       TD: 99.9
     TR
       TD: 
-      TD: 24
+      TH: 24
       TD: 24.2
       TD: 13.3
       TD: 25.8
@@ -187,7 +187,7 @@ Sect
       TD: 35.9
     TR
       TD: 
-      TD: 48
+      TH: 48
       TD: 72.9
       TD: 78.9
       TD: 51.7

@@ -41,19 +41,19 @@ Sect
       TH: July
     TR
       TH [1x2]: Old
-      TD: 1.2
+      TH: 1.2
       TD: 3.4
       TD: 5.6
     TR
-      TD: closed
+      TH: closed
       TD: open
       TD: open
     TR
       TH [1x2]: New
-      TD: 2.2
+      TH: 2.2
       TD: 4.4
       TD: 6.6
     TR
-      TD: open
+      TH: open
       TD: open
       TD: closed

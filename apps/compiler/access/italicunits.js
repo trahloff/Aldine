@@ -68,7 +68,7 @@ function tellItalicUnits(formulas, own, sayAnew) {
       if (/^m(?:i|text)$/.test(unit?.type) && (unit.upright || unit.type === 'mtext')) upright.add(unit.text.trim());
       const behind = unitsBehind(y.kids, i);
       if (!behind) return;
-      found.push({ x, row: y, ...behind });
+      found.push({ x, row: y, number: k, ...behind });
       for (const { parts } of behind.units) for (const p of parts) used.add(p.k.type === 'msup' ? p.k.base : p.k);
     }));
   }
@@ -76,8 +76,9 @@ function tellItalicUnits(formulas, own, sayAnew) {
   for (const x of formulas) visit(x.tree, (y) => { const letter = letterOf(y); if (letter && !used.has(y)) alone.add(letter); });
   let words = null;
   const isInWords = (unit) => (words ??= own.map(prose).join('\n')).search(new RegExp(`[\\d¤]\\s?${unit}(?![\\p{L}\\d])`, 'u')) >= 0;
-  const isUnit = ({ text }) => (text.length > 1 ? [...text].some((c) => !alone.has(c)) || text.length > 3 || /^(?:[kMGTmh](?:Hz|Pa|eV)|Hz)$/.test(text) || upright.has(text) || isInWords(text) : !alone.has(text));
-  const byFormula = Map.groupBy(found.filter(({ units }) => (units.some(({ text }) => text.length > 1) ? units.filter(({ text }) => text.length > 1) : units).every(isUnit)), ({ x }) => x);
+  // 10^7 cm, where c and m are letters of the paper too: no product has such a factor
+  const isUnit = ({ text }, number) => (text === 'cm' && number.type === 'msup' && number.base.text === '10') || (text.length > 1 ? [...text].some((c) => !alone.has(c)) || text.length > 3 || /^(?:[kMGTmh](?:Hz|Pa|eV)|Hz)$/.test(text) || upright.has(text) || isInWords(text) : !alone.has(text));
+  const byFormula = Map.groupBy(found.filter(({ units, number }) => (units.some(({ text }) => text.length > 1) ? units.filter(({ text }) => text.length > 1) : units).every((unit) => isUnit(unit, number))), ({ x }) => x);
   for (const [x, list] of byFormula) sayAnew(x, () => {
     for (const { row, units } of list) for (const { text, parts } of units) {
       const last = parts.at(-1).k;
@@ -97,6 +98,9 @@ function joinAngles(formulas, sayAnew) {
     let isChanged = false;
     for (let i = 0; i < kids.length; i++) {
       const x = kids[i];
+      // the sign of gensymb stands on the line
+      const point = x.type === 'mn' && /^\d+$/.test(x.text) && /^[°′″]$/.test(kids[i + 1]?.text || '') && kids[i + 2]?.type === 'mn' && /^\.(\d+)$/.exec(kids[i + 2].text);
+      if (point) { kids.splice(i, 3, { ...x, text: `${x.text}.${point[1]}` }, kids[i + 1]); isChanged = true; continue; }
       if (!isAngle(x)) continue;
       const hasPoint = x.type === 'msubsup' && isPoint(x.low);
       if (x.type === 'msubsup' && !hasPoint) continue;

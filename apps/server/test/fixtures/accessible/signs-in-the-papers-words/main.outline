@@ -2,12 +2,13 @@ H1: Signs the Text Has Words For
 P: A. Writer
 P: November 14, 2023
 H2: 1 Sizes
-P: The cardinality of a finite set S is #S, and #(S ∩ T) and 2#S are numbers; so is |#E(F) − 1|.
+P: The cardinality of a finite set S is #S, and #(S ∩ T) and 2#S are numbers; so is |#E(F) − 1|. A sharp bound is
   Formula alt=capital S
   Formula alt=the number of capital S
   Formula alt=the number of open paren capital S intersection capital T close paren
   Formula alt=2 the number of capital S
   Formula alt=vertical bar the number of capital E open paren capital F close paren minus 1 vertical bar
+  Formula alt=the number of capital A the number of capital B is less than or equal to n the number of capital C
 H2: 2 Distances
 P: The Kullback divergence is DKL(P∥Q), and KL(p(x|t)∥q(x)) as well; the one of Jensen is DJS(P∥Q). Here ∥P∥ and 
   Formula alt=capital D sub KL open paren capital P relative to capital Q close paren
@@ -32,9 +33,9 @@ P: The convolution is f ∗ g, and (f ∗ g)(x); the dual is V∗, and V∗W. Th
   Formula alt=x meet y
   Formula alt=a join b is defined as max open brace a comma b close brace
 H2: 4 Ideals
-P: Let m be the maximal ideal. Then miF/mi+1F and pk1 1 are powers; ae, p(n) and m∗ are none.
+P: Let m be the maximal ideal. Then mjG/mj+1G and pk1 1 are powers; ae, p(n) and m∗ are none.
   Formula alt=fraktur m
-  Formula alt=fraktur m to the power i end power capital F slash fraktur m to the power i plus 1 end power capital F
+  Formula alt=fraktur m to the power j end power capital G slash fraktur m to the power j plus 1 end power capital G
   Formula alt=fraktur p sub 1 to the power k sub 1 end power
   Formula alt=fraktur a superscript e
   Formula alt=fraktur p superscript open paren n close paren

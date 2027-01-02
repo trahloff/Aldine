@@ -350,6 +350,7 @@ maps to|se aplica en
 maps from|es imagen de
 maps onto|se aplica sobreyectivamente en
 embeds into|se incluye en
+does not embed into|no se incluye en
 restricted to|restringido a
 in equilibrium with|en equilibrio con
 yields|da
@@ -678,6 +679,7 @@ limit|límite
 limit superior|límite superior
 limit inferior|límite inferior
 a table of|tabla de
+a matrix of|matriz de
 with a line after column|con una línea tras la columna
 with a line after row|con una línea tras la fila
 and after row|y tras la fila
@@ -693,6 +695,7 @@ row|fila
 columns|columnas
 column|columna
 end table|fin tabla
+end matrix|fin matriz
 blank|vacío
 a value in|un valor en
 cases|casos
@@ -880,6 +883,9 @@ electronvolts|electronvoltios
 ohms|ohmios
 kilohms|kiloohmios
 megohms|megaohmios
+barns|barns
+hours|horas
+minutes|minutos
 gigaohms|gigaohmios
 teraohms|teraohmios
 milliohms|miliohmios
@@ -966,6 +972,12 @@ wavy line from|línea ondulada de
 equal sign from|signo igual de
 corner sign|signo de esquina
 itself|sí misma
+each cell of row|cada celda de la fila
+each cell of column|cada celda de la columna
+to the next|a la siguiente
+to the one before|a la anterior
+to the one below|a la de abajo
+to the one above|a la de arriba
 one-to-one|uno a uno
 empty|vacío
 Figure|Figura
@@ -1010,6 +1022,13 @@ number|número
 dotted arrow|flecha de puntos
 dotted arrow from|flecha de puntos de
 dotted line from|línea de puntos de
+thick arrow from|flecha gruesa de
+thick line from|línea gruesa de
+thick dashed arrow from|flecha gruesa discontinua de
+thick dashed line from|línea gruesa discontinua de
+thick dotted arrow from|flecha gruesa de puntos de
+thick dotted line from|línea gruesa de puntos de
+thick two-way arrow from|flecha gruesa en ambos sentidos de
 colour bar:|escala de colores:
 colour bar|escala de colores
 names|nombres
@@ -1024,6 +1043,7 @@ levels|niveles
 under|debajo de
 edge|arista
 a node without words|un nodo sin palabras
+the label beginning|la etiqueta que empieza por
 the first|el primer
 the second|el segundo
 the third|el tercer
@@ -1176,6 +1196,7 @@ line|línea
 lines|líneas
 other line|otra línea
 other lines|otras líneas
+other parts|otras partes
 other lines are not told|hay otras líneas que no se describen
 the lines and arrows are not told|las líneas y flechas no se describen
 other lines and arrows are not told|hay otras líneas y flechas que no se describen
@@ -1223,6 +1244,7 @@ how they belong together is not told|no se indica qué corresponde a qué
 in all|en total
 between the labels, not told one by one|entre las etiquetas, no descritas individualmente
 the values are not told|los valores no se indican
+the bars stand one on another|las barras están apiladas
 other values are not told|hay otros valores que no se indican
 the values and error bars are not told|los valores y las barras de error no se indican
 other values and error bars are not told|hay otros valores y barras de error que no se indican

@@ -23,7 +23,10 @@ const { BOLD_ELL } = require('./mathchars.js');
 const { answer, byKey, findOpen, noteReasons } = require('./open.js');
 const { gathered, readingPaper, Watched } = require('./guard.js');
 const { findProven, knownFrom, weighPowers } = require('./powers.js');
+const { weighRaised } = require('./raised.js');
+const { tellSureLabels } = require('./surelabels.js');
 const { eachNode: each, flatRow, isLeaf, partsOf } = require('./nodes.js');
+const { doubtSigns } = require('./signscore.js');
 
 const SCRIPTED = /^m(sub|sup|subsup)$/;
 const lowOf = (x) => (x?.type === 'msub' ? x.script : x?.type === 'msubsup' ? x.low : null);
@@ -690,7 +693,7 @@ function tell(tree, facts) {
       // K(−) stands for a functor in this paper: so does (−)^c, and ⟦−⟧
       if (facts.hasDashes && k.type === 'mo' && k.text === '−' && k.said !== 'dash' && isSign(kids[i - 1], '([⟦') && /^[)\]⟧]$/.test((kids[i + 1]?.base || kids[i + 1])?.text || '')) { k.said = 'dash'; isTold = true; }
       // G ≤ SL(2, ℂ); but K ≤ O(log n) is a bound, and O and U name a group only when they stand upright
-      if (isSign(k, '≤⩽') && !k.said && isCapital(kids[i - 1]) && /^m(i|text)$/.test(kids[i + 1]?.type) && GROUPS.test(kids[i + 1].text) && (kids[i + 1].text.length > 1 || kids[i + 1].upright) && isSign(kids[i + 2], '(')) { k.said = 'is a subgroup of'; isTold = true; }
+      if (isSign(k, '≤⩽') && !k.said && isCapital(kids[i - 1]) && /^m(i|text)$/.test(stem(kids[i + 1])?.type) && GROUPS.test(stem(kids[i + 1]).text) && (stem(kids[i + 1]).text.length > 1 || stem(kids[i + 1]).upright) && isSign(kids[i + 2], '(')) { k.said = 'is a subgroup of'; isTold = true; }
       // ω ∧ η, dx ∧ dy in a paper on forms
       if (isSign(k, '∧') && facts.isOnForms && !/wedge/.test(k.said || '') && isMeetOfForms(kids, i)) { k.said = 'wedge'; isTold = true; }
       // x_1 ∧ ⋯ ∧ x_k and ∧ by itself where the paper speaks of the wedge product
@@ -909,8 +912,13 @@ const OF_PAIRS = /^\s*(?:distributions?|relations?|relationships?|correlations?|
 const OF_NORMS = /^\s*(?:-\s*)?(?:errors?|norms?|changes?|distances?|projections?|convergence|loss(?:es)?|inner\s+products?|functions?|spaces?|bounds?|estimates?)\b/;
 const OF_TWO = /^\s*(?:bi-?(?:co)?modules?|correspondences?|domain\s+walls?|interfaces?|dualit(?:y|ies)|junctions?)\b/;
 const OF_ONE = /^\s*(?:algebras?|coalgebras?|(?:bi)?modules?|rings?|spaces?|categor(?:y|ies)|functors?|(?:in|equi)variant|linear|graded|torsion|adic|perfect|regular|connected|manifolds?|bundles?|graphs?)\b/;
+/** One thing named by two: the p-q model, α-β mixing, the P/Q-S/T relation, a 4-1 flip. Of counts, the n - k pairs, many are spoken of. */
+const OF_NAMED = /^\s*(?:models?|schemes?|mixing|(?:anti[-‐ ]?)?correlation|hybridi[sz]ation|interaction|coupling|competition|duality|degeneracy|trade-?off|relation|relationship|diagram|plane|plot|curve|interface|boundary|junction|coexistence|conversion)\b/;
+const OF_MOVES = /^\s*(?:flips?|moves?|transitions?|switch(?:es)?)\b/;
 const OF_KIND = /^\s*(?:(?:co)?algebras?|(?:bi)?modules?|categor(?:y|ies)|functors?|bundles?)\b/;
-const OF_AXES = /^\s*(?:planes?|scans?|axes|cuts?)\b/;
+const OF_AXES = /^\s*(?:planes?|scans?|axes|cuts?|coordinates?|positions?)\b/;
+/** What a formula with a dash at its end is the first half of: the $z-$ spin. */
+const OF_HALVES = /^\s*(?:spins?|axis|components?|directions?|polari[sz]ations?|measurements?|coordinates?|values?|scores?|tests?|statistics?|planes?|rays?)\b/;
 /**
  * The dash of a formula that is a name of two parts, or stands by itself in a
  * word or between two numbers: $\theta - 2\theta$ scan, S$-$doped, 10\%$\sim$40\%.
@@ -928,6 +936,31 @@ function tellDashes(doc) {
       // a nice E_1-\text{algebra}
       if (kids.indexOf(signs[0]) > 0 && (OF_TWO.test(after) || (/^m(?:text|i)$/.test(next?.type) && OF_ONE.test(next.text || '')))) { sayAnew(x, () => { signs[0].said = 'dash'; }); return; }
     }
+    // the p-q model, α-β mixing, the P/Q - Ṡ/T relation
+    if (signs.length === 1 && !signs[0].said && kids.every((k) => k === signs[0] || isLetter(stem(k)) || isSign(k, '/') || k.type === 'mn')) {
+      const n = kids.indexOf(signs[0]);
+      const [one, other] = [kids.slice(0, n), kids.slice(n + 1)];
+      const isName = (part) => part.length > 0 && isLetter(stem(part[0])) && (part.length === 1 || (part.length === 3 && isSign(part[1], '/') && isLetter(stem(part[2]))));
+      const areNumbers = one.length === 1 && other.length === 1 && one[0].type === 'mn' && other[0].type === 'mn';
+      if ((isName(one) && isName(other) && !/\b(?:value|difference|distance|number|sum)\s*$/i.test(before) && OF_NAMED.test(after)) || (areNumbers && OF_MOVES.test(after))) { sayAnew(x, () => { signs[0].said = 'dash'; }); return; }
+    }
+    // the h-w/D_3 plot with its quotient typed as a fraction
+    if (signs.length === 1 && !signs[0].said && kids.length === 3 && isSign(kids[1], '−-') && /^\s*(?:plots?|diagrams?|planes?|curves?|charts?|graphs?)\b/.test(after)
+      && [kids[0], kids[2]].every((k) => isLetter(stem(k)) || (k.type === 'mfrac' && k.bar !== false && [k.top, k.bottom].every((y) => isLetter(stem(y)))))) { sayAnew(x, () => { kids[1].said = 'dash'; }); return; }
+    // along Λ-Q: the way from one named point to another
+    if (kids.length === 3 && isSign(kids[1], '−-') && !kids[1].said && [kids[0], kids[2]].every((k) => isCapital(k) && !SCRIPTED.test(k.type)) && stem(kids[0]).text !== stem(kids[2]).text && /\b(?:along|(?:on|in) the (?:lines?|paths?|directions?|cuts?)|(?:lines?|paths?|directions?|cuts?)\s+(?:along|from))\s*$/i.test(siblings[at - 2]?.role === 'Formula' && /^\s*(?:and|or|,)\s*$/.test(before) ? textOf(siblings[at - 3] || { kids: [] }) : before)) { sayAnew(x, () => { kids[1].said = 'dash'; }); return; }
+    // assumptions 2)-5)
+    if (kids.length >= 4 && kids.length < 6 && isSign(kids[1], ')') && isSign(kids[2], '−-') && !kids[2].said && kids[0].type === 'mn' && kids[3].type === 'mn' && Number(kids[0].text) < Number(kids[3].text) && (kids.length === 4 || isSign(kids[4], ')'))) { sayAnew(x, () => { kids[2].said = 'to'; }); return; }
+    // the mass relation (N_reed - N_pond), and a depth of ≥ 7-9 m
+    if (kids.length === 3 && isSign(kids[1], '−-') && !kids[1].said && [kids[0], kids[2]].every((k) => isLetter(stem(k))) && /\b(?:relation|correlation|relationship|plane|diagram)\s*\(\s*$/.test(before) && /^\s*\)/.test(after)) { sayAnew(x, () => { kids[1].said = 'dash'; }); return; }
+    if (kids.length === 5 && isSign(kids[0], '≥≤⩾⩽><∼≈') && isSign(kids[2], '−-') && !kids[2].said && kids[1].type === 'mn' && kids[3].type === 'mn' && Number(kids[1].text) < Number(kids[3].text) && kids[4].type !== 'mo') { sayAnew(x, () => { kids[2].said = 'to'; }); return; }
+    // the 6N-dimensional space, the z- spin: the formula holds the hyphen of the word behind it
+    if (isSign(kids.at(-1), '−-') && !kids.at(-1).said && kids.length > 1 && kids.length < 5 && kids.slice(0, -1).every((k) => isLetter(stem(k)) || k.type === 'mn') && ((/^\p{Ll}{3}/u.test(after) && !firstText(siblings[at + 1])?.space) || (kids.length === 2 && OF_HALVES.test(after)))) { sayAnew(x, () => { kids.at(-1).said = 'hyphen'; }); return; }
+    if ((kids.length === 3 || (kids.length === 4 && kids[3].text === '%')) && isSign(kids[1], '−-') && !kids[1].said && kids[0].type === 'mn' && kids[0].text === kids[2].text && (kids[3] || /^(?:\s*%|\s+(?:splits?|chances?|probabilit|mix|odds|correspondence|shares?)\b)/.test(after))) { sayAnew(x, () => { kids[1].said = 'dash'; }); return; }
+    // the V1-V6 leads
+    if (kids.length === 5 && isSign(kids[2], '−-') && !kids[2].said && isCapital(kids[0]) && kids[0].text === kids[3].text && kids[1].type === 'mn' && kids[4].type === 'mn' && Number(kids[1].text) < Number(kids[4].text) && /^\s*\p{Ll}{2,}s\b/u.test(after)) { sayAnew(x, () => { kids[2].said = 'to'; }); return; }
+    // a redshift z = 1-2
+    if (kids.length === 5 && isSign(kids[1], '=≈∼') && isSign(kids[3], '−-') && !kids[3].said && kids[0].text?.normalize('NFKC') === 'z' && Number(kids[2].text) < Number(kids[4].text) && doc.some((y) => /\bredshifts?\b/i.test(textOf(y)))) { sayAnew(x, () => { kids[3].said = 'to'; }); return; }
     // heats from 2 × 10^{−14} − 1 × 10^{−11}
     const minus = kids.findIndex((k) => isSign(k, '−-'));
     const sizeOf = (l) => (l.length === 3 && l[0].type === 'mn' && isSign(l[1], '×·⋅') && l[2].type === 'msup' && l[2].base?.text === '10' ? Number(l[0].text) * 10 ** Number((l[2].script.type === 'mrow' ? l[2].script.kids : [l[2].script]).map((k) => k.text).join('').replace('−', '-')) : NaN);
@@ -958,6 +991,28 @@ function tellDashes(doc) {
     const areAxes = /^[xyzkq]$/.test(a) && /^[xyzkq]$/.test(b) && a !== b && other.length === 1;
     if ((isTwice && /^\s*(?:scans?|curves?|geometry|diffraction|patterns?|measurements?|mode)\b/.test(after)) || (areCapitals && OF_CAPITALS.test(after)) || (areAxes && OF_AXES.test(after))) sayAnew(x, () => { kids[n].said = 'dash'; });
   });
+}
+
+/**
+ * "A bridge s-t", "the edge u_1-v_1": what goes from one point to another is named by
+ * the two. Where the noun stands right before such a pair twice, the same two letters
+ * are a name elsewhere too, by themselves or as what a name is called with, W(s-t).
+ */
+const OF_ENDS = /\b(?:bridges?|edges?|arcs?|links?|paths?|walks?|trails?|routes?|segments?|bonds?|connections?|geodesics?)\s*$/i;
+function tellEnds(doc, formulas) {
+  const isOpen = (k) => isSign(k, '−-') && !k.said;
+  const keyOf = (kids, i) => [kids[i - 1], kids[i + 1]].map((k) => (isLetter(stem(k)) ? stem(k).text : '')).sort().join(' ');
+  const pairIn = (x) => { const kids = flat([x.tree]).filter((k) => k.type !== 'mspace'); return kids.length === 3 && isOpen(kids[1]) && [kids[0], kids[2]].every((k) => isLetter(stem(k))) ? kids : null; };
+  const named = [];
+  eachElement(doc, (x, siblings) => {
+    const kids = x.role === 'Formula' && x.tree && !x.display ? pairIn(x) : null;
+    const before = kids && siblings[siblings.indexOf(x) - 1];
+    if (before && before.role !== 'Formula' && OF_ENDS.test(textOf(before))) named.push(keyOf(kids, 1));
+  });
+  if (named.length < 2) return;
+  const names = new Set(named);
+  const isEnd = (k) => !k || isSign(k, '(),');
+  tellEach(formulas, (tree) => rowsOf(tree).flatMap(({ kids: all }) => { const kids = all.filter((k) => k.type !== 'mspace'); return kids.filter((k, i) => isOpen(k) && i && kids[i + 1] && isEnd(kids[i - 2]) && isEnd(kids[i + 2]) && names.has(keyOf(kids, i))); }), { said: 'dash' });
 }
 
 /**
@@ -1257,7 +1312,9 @@ function readStacked(doc, formulas) {
       const areNames = [top, bottom].every((p) => nameOf(p) || isZero(p)) && !(isZero(top) && isZero(bottom));
       // x = \binom{u}{v}, a vector, and no count: that has an n or a k
       const areParts = /\bvectors?\b/i.test(near) && [top, bottom].every((p) => isLetter(stem(p)) && !/^[nkmrNKMR]$/.test(stem(p).text.normalize('NFKC')));
-      if (isMatrix(y) || (((areNames && OF_MATRIX.test(near)) || areParts) && !OF_CHOICE.test(near))) { stacked.add(y); if (nameOf(top) && !isUnitMatrix(top)) tops.add(nameOf(top)); }
+      // 1/3 (1 b)^T: nobody chooses b of one thing; \binom{1}{x} p^x q^{1−x} is the one way to do so
+      const isOverOne = top?.type === 'mn' && /^[01]$/.test(top.text) && isLetter(bottom) && /^[a-fuvwα-ω]$/.test(bottom.text.normalize('NFKC'));
+      if (isMatrix(y) || (isOverOne && !OF_CHOICE.test(near)) || (((areNames && OF_MATRIX.test(near)) || areParts) && !OF_CHOICE.test(near))) { stacked.add(y); if (nameOf(top) && !isUnitMatrix(top)) tops.add(nameOf(top)); }
     }
   });
   // P is a matrix elsewhere too
@@ -1320,6 +1377,9 @@ function tellLoneBottom(formulas, doc, facts) {
 
 /** 5^{a} in a table that has a note ^{a} below it: the mark of the note, and no power. */
 function tellMarksInTables(doc) {
+  // 0.7/10^{−4} that is all of a cell: two values of one thing more often than what one is over the other
+  const isPair = (tree) => tree?.kids?.length === 3 && tree.kids[0].type === 'mn' && /\./.test(tree.kids[0].text) && isSign(tree.kids[1], '/') && !tree.kids[1].said && tree.kids[2].type === 'msup' && tree.kids[2].base.text === '10';
+  eachElement(doc, (cell) => { if (cell.role === 'TD') for (const x of cell.kids || []) if (x.role === 'Formula' && isPair(x.tree) && cell.kids.every((y) => y === x || !textOf(y).trim())) sayAnew(x, () => { x.tree.kids[1].said = 'slash'; }); });
   const lone = (tree) => (tree?.type === 'msup' && tree.base.type === 'mrow' && !tree.base.kids.length && tree.script.type === 'mi' ? tree.script.text : '');
   eachElement(doc, (float) => {
     const tables = (float.kids || []).filter((k) => k.role === 'Table');
@@ -1328,6 +1388,58 @@ function tellMarksInTables(doc) {
     eachElement(float.kids.filter((k) => k.role !== 'Table'), (x) => { if (x.role === 'Formula' && lone(x.tree)) marks.add(lone(x.tree)); });
     if (marks.size) eachElement(tables, (x) => { if (x.role === 'Formula' && x.tree?.type === 'msup' && x.tree.base.type === 'mn' && marks.has(x.tree.script.text)) sayAnew(x, () => { x.tree.script.upper = true; }); });
   });
+}
+
+/**
+ * What stands above and is a name by the look the paper gives it: the 3 of the
+ * logic QL^3, where nobody reckons with QL, the T of the tropical ℚ^T, and the
+ * r of |v|^{\rm r}, where no upright r stands for a number.
+ */
+function tellNamesAbove(formulas, own) {
+  const isUpright = (y) => isLetter(y) && !!y.upright && y.face === 'rm';
+  const isWord = (y) => y?.type === 'mi' && y.upright && !y.operator && /^\p{Lu}{2,}$/u.test(y.text);
+  const [words, letters] = [new Set(), new Set()];
+  const reckons = (k) => k?.type === 'mn' || k?.type === 'mfrac' || isSign(k, '=≈<>≤≥+−-±/×·⋅∝');
+  each(formulas.map((x) => x.tree), (x) => {
+    if (x.type === 'mfrac' || x.type === 'msqrt') for (const y of [x.top, x.bottom, ...(x.kids || [])]) if (isWord(stem(y))) words.add(stem(y).text);
+    (x.kids || []).forEach((k, i) => {
+      if (isWord(stem(k)) && [x.kids[i - 1], x.kids[i + 1]].some(reckons)) words.add(stem(k).text);
+      if (isUpright(stem(k))) letters.add(stem(k).text);
+    });
+  });
+  const isOnes = (base) => /^[𝟏𝟙]$/u.test(base?.text || '');
+  const isOfSpaces = own.some((x) => /\bspaces?\b/i.test(textOf(x)));
+  const isTropical = own.some((x) => /\btropical/i.test(textOf(x)));
+  const isName = (x) => {
+    const [base, high] = [stem(x), highOf(x)];
+    if (!high || high.mark || high.upper || high.said) return false;
+    // 𝟏^m, a column of so many ones
+    if (isOnes(base) && isLetter(high)) return true;
+    // the space BVO^{−1}
+    if (isOfSpaces && isWord(base) && !words.has(base.text) && wordsIn(high) === '−1') return true;
+    if (high.type === 'mn') return isWord(base) && /^[3-9]$/.test(high.text) && !words.has(base.text);
+    if (isTropical && /^[𝔹ℕℚℝℤ]$/u.test(base?.text || '') && isLetter(high) && high.text.normalize('NFKC') === 'T') return true;
+    return isUpright(high) && /^[a-z]$/.test(high.text) && !letters.has(high.text) && base?.type !== 'mn' && !(isLetter(base) && (isUpright(base) || base.text.normalize('NFKC') === 'e'));
+  };
+  for (const x of formulas) if (holds(x.tree, isName)) sayAnew(x, () => each([x.tree], (y) => { if (isName(y)) highOf(y).upper = true; }));
+}
+
+/** Each formula of a paper with the words around it, other formulas among them between two $. */
+function wordsAround(doc) {
+  const around = [];
+  const said = (list) => list.map((y) => (y.role === 'Formula' && y.tree ? ` $${wordsIn(y.tree)}$ ` : textOf(y))).join('').replace(/\s+/g, ' ');
+  eachElement(doc, (x, siblings) => {
+    if (x.role !== 'Formula' || !x.tree) return;
+    const at = siblings.indexOf(x);
+    around.push({ tree: x.tree, before: said(siblings.slice(Math.max(0, at - 12), at)), behind: said(siblings.slice(at + 1, at + 9)) });
+  });
+  return around;
+}
+/** Tells what stands above for a power where nothing else has spoken and enough speaks for it, each notation one way in all of the paper. */
+function tellRaised(doc, formulas) {
+  const powers = new Set();
+  for (const { points, isPower, places } of gathered('weighRaised', () => weighRaised(wordsAround(doc)), () => [])) for (const x of places) { highOf(x).points = points; if (isPower) powers.add(x); }
+  if (powers.size) for (const x of formulas) if (holds(x.tree, (y) => powers.has(y))) sayAnew(x, () => each([x.tree], (y) => { if (powers.has(y)) highOf(y).upper = false; }));
 }
 
 /** |a⟩ is a ket only where a paper speaks of physics: in one on Petri nets a transition. */
@@ -2187,10 +2299,13 @@ function tellPrimes(formulas) {
     if (!isWord(k) || kids.slice(i + 1).some((y) => y.type !== 'mspace' && !isSign(y, ',;'))) return false;
     const before = kids.slice(0, i);
     const bar = before.findLast((y) => isSign(y, '|∣,;'));
+    // q ≤ T prime: the q is
+    const isBounded = before.slice(before.findLastIndex((y) => isSign(y, ',;')) + 1).some((y) => isSign(y, '<>≤≥⩽⩾≠∈'));
+    if (isBounded && !isSign(bar, '|∣')) return isDivisor;
     return isLetter(stem(before.findLast((y) => y.type !== 'mspace'))) && (isSign(bar, '|∣') ? isDivisor && bar.said === 'divides' : !isDivisor);
   }));
-  tellEach(formulas, (tree) => wordsOfPrimes(tree, false), { said: 'is prime' });
-  tellEach(formulas, (tree) => wordsOfPrimes(tree, true), { said: 'and is prime' });
+  tellEach(formulas, (tree) => wordsOfPrimes(tree, false), { said: 'is prime', meant: 'is prime' });
+  tellEach(formulas, (tree) => wordsOfPrimes(tree, true), { said: 'and is prime', meant: 'and is prime' });
 }
 
 /** log₂ 97: "log sub 2 97" would be one number. */
@@ -2227,7 +2342,7 @@ function tellRaisedAlike(formulas) {
 
 /**
  * \sum \mu^j beside \mu^{k+1}: a letter that is a number with powers in two places or more has them
- * everywhere, unless something else stands above it too that is none: s^0, b^*, u^{(k)}, a^\mathbf{t}, x^i beside x_i.
+ * everywhere, unless something else stands above it too that is none: s^0, b^*, u^{(k)}, a^\mathbf{t}, u^μ, x^i beside x_i.
  */
 function tellPowersAlike(formulas) {
   const kidsOf = (y) => (y?.type === 'mrow' ? y.kids : y ? [y] : []).filter((k) => k.type !== 'mspace');
@@ -2241,7 +2356,7 @@ function tellPowersAlike(formulas) {
     if (isPlain(lowOf(y)) && isLetter(stem(y.base)) && isPlain(highOf(y))) indexed.add(stem(y.base).text);
     if (!isBare(y)) return;
     const [kids, high] = [kidsOf(y.script), y.script];
-    if (high.mark || (high.upper && (/^[01]$/.test(high.text || '') || kids.some((k) => isSign(k, '∗*⋆†′()') || /^(?:bf|bb|cal|frak|sf|tt)$/.test(k.face || '') || k.type === 'mtext' || (k.upright && k.type === 'mi'))))) others.add(y.base.text);
+    if (high.mark || (high.upper && (/^[01μνρσκ]$/.test(high.text || '') || kids.some((k) => isSign(k, '∗*⋆†′()') || /^(?:bf|bb|cal|frak|sf|tt)$/.test(k.face || '') || k.type === 'mtext' || (k.upright && k.type === 'mi'))))) others.add(y.base.text);
     else if (!high.upper && isCount(kids) && !(kids.length === 2 && kids[1].text === '1')) count(powers, y.base.text);
   });
   // \frac1M \sum_{m=1}^M z^m, a mean of what there is of each
@@ -2339,6 +2454,16 @@ function tellUnsure(formulas, sentences) {
   const isBarOf = (k, word) => isSign(k, '|∣') && k.said === word && !k.pair && !k.fence;
   const openAt = (kids, i) => { const { to } = brackets(kids); for (let n = i - 1; n >= 0; n--) if (/^[([{]$/.test(signOf(kids[n]) || '') && !(to[n] >= 0 && to[n] < i)) return n; return -1; };
   const nameAt = (kids, i) => { const k = stem(kids[openAt(kids, i) - 1]); return k?.type === 'mi' || k?.type === 'mtext' ? k.text : ''; };
+  /** What stands at the bar itself: Q(τ | X = x), a ∼ π(a | s), K(· | x), u(k + i | k) as foreseen at k, and the F_{Y|X} of F_{Y|X}(y | x). */
+  const isBorne = (kids, i) => {
+    const open = openAt(kids, i);
+    if (open < 1) return false;
+    const end = closing(kids, open);
+    const [before, behind] = [kids.slice(open + 1, i), kids.slice(i + 1, end < 0 ? undefined : end)];
+    const [only] = behind;
+    return behind.some((y) => isSign(y, '=')) || isSign(before.at(-1), '·⋅∙') || isSign(kids[open - 2], '∼') || holds(lowOf(kids[open - 1]) || { type: 'mrow', kids: [] }, (y) => isSign(y, '|∣'))
+      || (behind.length === 1 && isLetter(only) && before.length > 1 && before.some((y) => y.text === only.text));
+  };
   const guesses = [];
   let sure = 0;
   const named = new Set();
@@ -2347,9 +2472,19 @@ function tellUnsure(formulas, sentences) {
     const name = nameAt(kids, i);
     if (!k.isGuess) { if (name) sure++; return; }
     guesses.push({ x, k, name });
-    if (CHANCE.test(sentences(x))) named.add(name);
+    if (CHANCE.test(sentences(x)) || isBorne(kids, i)) named.add(name);
   });
   if (sure < 3) for (const x of new Set(guesses.map((g) => g.x))) tellEach([x], () => guesses.filter((g) => g.x === x && !named.has(g.name)).map((g) => g.k), { said: 'vertical bar' });
+
+  // the bar in the index of F_{Y|X}(y | x) says what the one behind it does
+  tellEach(formulas, (tree) => rowsOf(tree).flatMap(({ kids: all }) => {
+    const kids = all.filter((k) => k.type !== 'mspace');
+    return kids.flatMap((k, i) => {
+      const open = isBarOf(k, 'given') ? openAt(kids, i) : -1;
+      const index = open > 0 ? (lowOf(kids[open - 1])?.kids || []).filter((y) => y.type !== 'mspace') : [];
+      return index.length === 3 && isSign(index[1], '|∣') && !index[1].pair && /^(?:vertical bar)?$/.test(index[1].said || '') && [index[0], index[2]].every((y) => isLetter(stem(y))) ? [index[1]] : [];
+    });
+  }), { said: 'given' });
 
   // |f|_{C^k} and c |u v|²: two bars of one level, the second with a script, are a pair
   const isSpace = (y) => { const k = y?.type === 'mrow' ? y.kids[0] : y; return !!highOf(k) && /^[BCHLWℓ]$/.test((stem(k)?.text || '').normalize('NFKC')); };
@@ -2372,6 +2507,34 @@ function tellUnsure(formulas, sentences) {
     });
   }), { said: 'evaluated at' });
 
+  // E → E/E_0; g → gQ in one list put one thing for another: what stands before the arrow is there again behind it
+  tellEach(formulas, (tree) => rowsOf(tree).flatMap(({ kids: all, of }) => {
+    const kids = all.filter((k) => k.type !== 'mspace');
+    const put = of ? [] : kids.filter((k, i) => {
+      if (!isSign(k, '→⟶') || !/^(?:goes to|to|right arrow)?$/.test(k.said || '') || i < 1) return false;
+      const start = kids.slice(0, i).findLastIndex((y) => isSign(y, ',;')) + 1;
+      const end = kids.findIndex((y, n) => n > i && isSign(y, ',;'));
+      const [before, behind] = [kids.slice(start, i), kids.slice(i + 1, end < 0 ? undefined : end)];
+      const own = before.length === 1 && isLetter(stem(before[0])) ? shapeOf(before[0]) : '';
+      return !!own && behind.length > 0 && behind.some((y) => shapeOf(y) === own || allIn(y, (z) => shapeOf(z) === own).length) && !behind.some((y) => isSign(y, '→⟶∞'));
+    });
+    return put.length > 1 ? put : [];
+  }), { said: 'to' });
+
+  // ℋ_{n-d} in upright letters: the initials of two words
+  const isUprightOne = (k) => k?.type === 'mi' && k.upright && !k.operator && /^\p{L}$/u.test(k.text);
+  tellEach(formulas, (tree) => rowsOf(tree).flatMap(({ kids: all, of }) => { const kids = all.filter((k) => k.type !== 'mspace'); return of && kids.length === 3 && isSign(kids[1], '−-') && !kids[1].said && isUprightOne(kids[0]) && isUprightOne(kids[2]) ? [kids[1]] : []; }), { said: 'dash' });
+
+  // {D_w : {w ∈ W}}
+  tellEach(formulas, (tree) => rowsOf(tree).flatMap(({ kids: all }) => {
+    const kids = all.filter((k) => k.type !== 'mspace');
+    return kids.filter((k, i) => {
+      const open = isSign(k, ':∶') && k.said === 'colon' ? openAt(kids, i) : -1;
+      if (open < 0 || !isSign(kids[open], '{') || i < open + 2 || !isLetter(stem(kids[i + 1])) || !isSign(kids[i + 2], '∈')) return false;
+      return kids.slice(open + 1, i).some((y) => allIn(y, (z) => isLetter(z) && z.text === stem(kids[i + 1]).text).length);
+    });
+  }), { said: 'such that' });
+
   const isBareOf = (kids, i) => {
     const open = openAt(kids, i);
     const close = closing(kids, open);
@@ -2390,6 +2553,8 @@ function tellUnsure(formulas, sentences) {
     const at = (word, is, said) => tellEach([x], (tree) => rowsOf(tree).flatMap(({ kids }) => kids.filter((k, i) => k.type === 'mo' && (k.said || wordOf(k.text)) === word && i > 0 && is(k, ...sidesOf(kids, i).map((part) => part.filter((y) => !isSign(y, '.,;')))))), { said });
     // θ ∼ π of an angle, and ψ ∼ π ± 0.3
     if (hasPi && !isLawOfPi && !CHANCE.test(near)) for (const word of ['is distributed as', 'tilde sign', 'is asymptotically equal to', 'is asymptotically equivalent to']) at(word, (k, before, after) => isSign(k, '∼') && before.length === 1 && /^[\p{Ll}]$/u.test((stem(before[0])?.text || '').normalize('NFKC')) && !isBold(stem(before[0])) && /^[π𝜋]$/u.test(after[0]?.text || '') && (after.length === 1 || (isSign(after[1], '±+−') && after[2]?.type === 'mn' && after.length === 3)), 'is about');
+    // w ∼ +412
+    at('tilde sign', (k, before, after) => isSign(k, '∼') && after.length === 2 && isSign(after[0], '+') && after[1].type === 'mn', 'is about');
     // G(s) ∼ 3 + ∑ b_k s^{-k} goes on for large s
     at('is about', (k, before, after) => { const own = new Set(before.slice(1).flatMap((y) => allIn(y, (z) => isLetter(z) && z.text))); return isSign(k, '∼') && before.some((y) => isSign(y, '(')) && after.length > 1 && after[0].type === 'mn' && after.slice(1).some((y) => allIn(y, (z) => isLetter(z) && own.has(z.text)).length); }, 'tilde sign');
     // a typical size tends to nothing
@@ -2421,6 +2586,33 @@ function tellUnsure(formulas, sentences) {
     const isPower = before.length === 1 && before[0].type === 'msup' && highOf(before[0]).type === 'mn' && !highOf(before[0]).upper;
     return (isPower && after.length === 1 && isLone(after[0])) || (after.length === 2 && after.every(isLone) && !/^[χ𝜒]$/u.test(stem(after[1]).text) && !laws.has(stem(after[1]).text) && before.length === 1 && isLetter(stem(before[0])) && !isCapital(before[0]));
   })), { said: 'tilde sign' });
+}
+
+/** Signs whose word one look at the place settles, where no rule before had one. */
+function tellSettled(doc, formulas) {
+  const isBar = (k) => isSign(k, '|∣') && !k.pair && !k.fence;
+  const rows = (tree) => rowsOf(tree).map(({ kids }) => kids.filter((k) => k.type !== 'mspace'));
+  const isOpen = (k) => /^(?:|circle(?: sign)?)$/.test(k.said || '');
+  // "the composition U ∘ F", and ω ∘ logit(q), a function with a name of its own
+  eachElement(doc, (x, siblings) => {
+    if (x.role !== 'Formula' || !x.tree || !/∘/.test(x.mathml || '')) return;
+    const before = siblings[siblings.indexOf(x) - 1];
+    const isCalled = before && before.role !== 'Formula' && /\bcomposi(?:tions?|te)(?:\s+(?:maps?|functions?|operators?))?\s*$/i.test(textOf(before));
+    tellEach([x], (tree) => rows(tree).flatMap((kids) => kids.filter((k, i) => isSign(k, '∘') && isOpen(k) && i && kids[i + 1] && (isCalled || (kids[i + 1].type === 'mi' && /^\p{L}{3,}$/u.test(kids[i + 1].text) && isSign(kids[i + 2], '(') && isLetter(stem(kids[i - 1])))))), { said: 'composed with' });
+  });
+  // ≫_K: the constant depends on K
+  for (const [sign, word] of [['≪', 'is at most a constant times'], ['≫', 'is at least a constant times']]) tellEach(formulas, (tree) => allIn(tree, (y) => y.type === 'msub' && isSign(y.base, sign) && /^(?:$|is much |much-)/.test(y.base.said || '') && y.base), { said: word });
+  // diag(κ_B | B ∈ ℬ) has nothing to divide
+  tellEach(formulas, (tree) => rows(tree).flatMap((kids) => kids.filter((k, i) => isBar(k) && /^(?:divides|vertical bar)?$/.test(k.said || '') && isLetter(kids[i + 1]) && isSign(kids[i + 2], '∈') && holds({ type: 'mrow', kids: kids.slice(Math.max(0, i - 6), i) }, (y) => y.text === kids[i + 1].text))), { said: 'such that' });
+  // O(K d |X| log |X|): the bars of an order come in pairs
+  tellEach(formulas, (tree) => rows(tree).flatMap((kids) => kids.flatMap((k, i) => {
+    const end = isSign(k, '(') && /^[O𝒪ΘoΩ]$/.test((stem(kids[i - 1])?.text || '').normalize('NFKC')) ? closing(kids, i) : -1;
+    const bars = end < 0 ? [] : outside(kids.slice(i + 1, end), isBar).map((n) => kids[i + 1 + n]);
+    return bars.length > 1 && bars.length % 2 === 0 && bars.some((y) => y.said === 'given') ? bars : [];
+  })), { said: 'vertical bar' });
+  // of two things in an order of preference ∼ says that nobody prefers the one
+  const isOfChoice = (k) => isSign(k, '≻≿≽≺≾≼');
+  if (formulas.some((x) => allIn(x.tree, (y) => isSign(y, '∼') && y.said === 'is indifferent to' && y).length) && formulas.filter((x) => allIn(x.tree, (y) => isOfChoice(y) && y).length).length > 2) tellEach(formulas, (tree) => rowsOf(tree).filter(({ of }) => !of).map(({ kids }) => kids.filter((k) => k.type !== 'mspace')).flatMap((kids) => kids.filter((k, i) => isSign(k, '∼') && /^tilde(?: sign)?$/.test(k.said || '') && i && kids[i + 1] && kids[i + 1].type !== 'mn')), { said: 'is indifferent to' });
 }
 
 /**
@@ -2484,6 +2676,14 @@ function tellOneWay(formulas, sentences) {
   const hasLaws = drawn.filter(({ k }) => k.said === 'is distributed as').length > 2;
   say(drawn.filter((p) => p.k.said === 'scales as' && isTuple(p)), hasLaws ? 'is distributed as' : 'tilde sign');
 
+  // 1 ≲ x ≲ 50: one word in a chain, the one for numbers where it ends in one
+  for (const [sign, about] of [['≲', 'is less than or about'], ['≳', 'is greater than or about']]) {
+    for (const { kids } of new Set(placesOf(sign).map(({ x, kids }) => ({ x, kids })))) {
+      const chain = kids.filter((k) => isSign(k, sign));
+      if (chain.length > 1 && new Set(chain.map((k) => k.said || wordOf(k.text))).size > 1 && chain.some((k) => (k.said || wordOf(k.text)) === about)) for (const x of formulas) if (rowsOf(x.tree).some((row) => row.kids.includes(chain[0]))) tellEach([x], () => chain, { said: about });
+    }
+  }
+
   // ∥h∥ ≲ 1 of a paper whose bounds are up to constants is no "about"
   for (const [sign, bound] of [['≲', 'is up to constants at most'], ['≳', 'is up to constants at least']]) {
     const all = placesOf(sign).filter(({ kids, i }) => i > 0 && kids[i + 1]);
@@ -2505,6 +2705,18 @@ function tellOneWay(formulas, sentences) {
   const shape = ({ kids, i }) => `${shapeOf(kids[i - 1])} ${shapeOf(kids[i + 1])}`;
   const limits = new Set(ways.filter(({ k }) => k.said === 'goes to').map(shape));
   say(ways.filter((p) => !p.k.said && limits.has(shape(p))), 'goes to');
+
+  // (A 𝐮) × (B 𝐰) and ∇f × ∇g of a paper that has the cross product elsewhere
+  const crossed = placesOf('×');
+  if (crossed.some(({ k }) => k.said === 'cross')) {
+    const factorAt = (kids, i, step) => {
+      const { to, from } = brackets(kids);
+      const held = signOf(kids[i + step]) === (step < 0 ? ')' : '(') ? (step < 0 ? kids.slice(from[i - 1] + 1, i - 1) : kids.slice(i + 2, to[i + 1])) : sidesOf(kids, i)[step < 0 ? 0 : 1];
+      return held.filter((y) => y.type !== 'mspace');
+    };
+    const isVectorial = (part) => part.length > 0 && part.length < 8 && !part.some((y) => isSign(y, '×,=')) && (stem(part[0])?.text === '∇' || part.some((y) => isBold(stem(y)) && /^\p{Ll}$/u.test(stem(y).text.normalize('NFKC'))));
+    say(crossed.filter(({ k, kids, i, of }) => !k.said && !of && i > 0 && !!kids[i + 1] && [-1, 1].every((step) => isVectorial(factorAt(kids, i, step)))), 'cross');
+  }
 
   // ½ □ + a beside □ = ∂^a ∂_a
   const boxes = placesOf('□');
@@ -2566,6 +2778,8 @@ function tellAcrossCells(formulas) {
     const bar = inner[at];
     return at > 0 && member > 0 && member < at && inner.length > at + 2 && !bar.pair && !bar.fence && (!bar.said || bar.said === 'vertical bar') && inner.slice(at + 1).some((k) => isSign(k, '=<>≤≥⩽⩾≠∈∉')) ? [bar] : [];
   }), { said: 'such that' });
+  // a &∼& b: a relation in a cell of its own is no accent
+  tellEach(having, (tree) => lines(tree).flatMap((cells) => cells.flatMap((kids, n) => (kids.length === 1 && isSign(kids[0], '∼') && /^(?:tilde)?$/.test(kids[0].said || '') && cells[n - 1]?.length && cells[n + 1]?.length ? [kids[0]] : []))), { said: 'tilde sign' });
   const isJoined = formulas.some((x) => allIn(x.tree, (y) => isSign(y, '∘') && y.said === 'composed with' && y).length);
   tellEach(having, (tree) => lines(tree).flatMap((cells) => cells.flatMap((kids, n) => (isSign(kids[0], '∘') && /^(?:circle)?$/.test(kids[0].said || '') && kids.length > 1 && cells[n - 1]?.length && cells[n - 1].at(-1).type !== 'mo' ? [kids[0]] : []))), { said: isJoined ? 'composed with' : 'circle sign' });
 }
@@ -2592,6 +2806,8 @@ function tellRealParts(formulas) {
   });
 }
 
+const OF_MAP_BEFORE = /\b(?:(?:an?|the|this|each|every|no) (?:[\p{L}-]+ ){0,3}?(?:maps?|mapping|\p{L}*morphism|functor|embedding|projection|inclusion|surjection|injection|bijection|correspondence)|(?:an?|the) \p{L}*morphism of (?:\p{L}+[\s-]){1,3})\s*$/iu;
+const OF_MAP_BEHIND = /^\s*,?\s*(?:(?:that|which)\s+)?(?:is|be|becomes|are)\s+(?:an?|the)\s+(?:[\p{L}-]+ ){0,2}?(?:map|\p{L}*morphism|functor|embedding|projection|inclusion|surjection|injection|bijection)\b/iu;
 /** γ_k → Γ is a limit where the words beside it say so or go on with the space it is one in. */
 function tellLimits(doc) {
   const OTHERS = '=<>≤≥⩽⩾∈⊂⊆:∶↦⇒⟹⇔∀∃¬∧∨';
@@ -2620,6 +2836,8 @@ function tellLimits(doc) {
     const near = `${before.slice(-60).split(/[.;]\s/).at(-1)} ${after.slice(0, 40).split(/[.;](?:\s|$)/)[0]}`;
     // "invariant under x → −1": what is put for another tends nowhere
     if (/\b(?:transformations?|transforms|symmetr(?:y|ies|ic)|replac(?:e|es|ing|ement)|substitut(?:e|es|ing|ions?)|invarian(?:t|ce)|exchang(?:e|es|ing)|inversions?|dualit(?:y|ies))(?: (?:under|by|with|the|to|for|map|of))*\s*$/i.test(before)) { if (tends(parts.kids, parts.kids.indexOf(parts.arrow))) tellEach([x], () => [parts.arrow], { said: speech(parts.after[0]).startsWith('the ') ? 'right arrow' : 'to' }); return; }
+    // "there is a map" R(U) → ∫ f, and H(M) → G/K "is an isomorphism": a quotient and an integral are no values there
+    if (isCapital(parts.before[0]) && !isIndexedAt(parts.before[0]) && (OF_MAP_BEFORE.test(before) || OF_MAP_BEHIND.test(after))) { if (tends(parts.kids, parts.kids.indexOf(parts.arrow))) tellEach([x], () => [parts.arrow], { said: speech(parts.after[0]).startsWith('the ') ? 'right arrow' : 'to' }); return; }
     // f(x_n) → f(x) as n → ∞
     if (/^\s*(?:,\s*)?(?:as|when|whenever)\s*$/i.test(after) && /\b(?:goes to|down arrow|up arrow)\b/.test(siblings[at + 2]?.alt || '')) { tellEach([x], () => [parts.arrow], { said: 'goes to' }); return; }
     // F_c → E_t (and H_c → E_u) weakly, ℓ(F_n) → ℓ(E) in the weak operator topology
@@ -2724,7 +2942,7 @@ function tellByField(doc, formulas, own, facts) {
   const speaks = (is) => own.some((x) => is.test(textOf(x)));
   const at = (sign, isIt) => (tree) => rowsOf(tree).flatMap(({ kids }) => kids.filter((k, i) => k.type === 'mo' && !k.said && sign.test(k.text) && isIt(kids, i)));
   const isIn = (sign) => formulas.some((x) => sign.test(x.mathml));
-  if (isIn(/[⇀]/) && speaks(/\bweak(?:ly)?(?:[-*∗⋆ ]|(?![-*∗⋆ ])\W+star|star)*\s*(?:converg|limit|sequential|compact|in\b)|\bconverg\w*\s+(?:\w+\s+)?weakly\b/i)) {
+  if (isIn(/[⇀]/) && speaks(/\bweak(?:ly)?(?:[-*∗⋆ ]|(?![-*∗⋆ ])\W+star|star)*\s*(?:converg|limit|sequential|compact|in\b)|\bconverg\w*\s+(?:\w+\s+)?weakly\b|\bweakly(?:[-*∗⋆ ]|star)*\s*(?:[.,;)]|$)/i)) {
     const isBetween = (kids, i) => i > 0 && !!kids[i + 1] && isOfSequence(sidesOf(kids, i));
     tellEach(formulas, at(/^⇀$/, isBetween), { said: 'converges weakly to' });
     tellEach(formulas, at(/^⇀\u0338$/, isBetween), { said: 'does not converge weakly to' });
@@ -2797,9 +3015,12 @@ function tellNamed(formulas, own, facts) {
   const isClosed = (k) => isSign(stem(k) || k, ')]}');
   /** The bracket that holds the place `i`, or -1. */
   const holding = (kids, i) => { const { from } = brackets(kids); let n = i - 1; while (n >= 0 && !isSign(kids[n], '([{⟨')) n = from[n] >= 0 ? from[n] - 1 : n - 1; return n; };
+  // M # N, and not the second of #S #T
+  const isBetween = (kids, i) => i > 0 && isCapital(kids[i - 1]) && !isSign(kids[i - 2], '#');
   // #S and #(S ∩ T), where no # joins two knots and none is the class of problems #P
-  if (isIn(/#/) && speaks(/\bcardinalit(?:y|ies)\b|\bnumber\s+of\b|\b(?:finite\s+)?order\s+of\b/i) && !speaks(/\bconnected\s+sums?\b|#\s?P\b|\bcounting\s+complexity\b|\bpush-?forwards?\b|\bsharps?\b/i) && !formulas.some((x) => at(/^#$/, (kids, i) => i > 0 && (isLetter(stem(kids[i - 1])) || isClosed(kids[i - 1])) && !!kids[i + 1])(x.tree).length)) {
-    tellEach(formulas, at(/^#$/, (kids, i) => isCapital(kids[i + 1]) || isSign(kids[i + 1], '(') || (isLetter(stem(kids[i + 1])) && isSign(kids[i + 2], '('))), { said: 'the number of' });
+  if (isIn(/#/) && speaks(/\bcardinalit(?:y|ies)\b|\bnumber\s+of\b|\b(?:finite\s+)?order\s+of\b/i) && !speaks(/\bconnected\s+sums?\b|#\s?P(?:-|\s+(?:hard|complete|problem))|\bcounting\s+complexity\b/i) && (speaks(/\bcardinalit(?:y|ies)\b/i) || !formulas.some((x) => at(/^#$/, (kids, i) => isBetween(kids, i) && isCapital(kids[i + 1]))(x.tree).length))) {
+    // 2 #S and λ #S as well, and no M # N
+    tellEach(formulas, at(/^#$/, (kids, i) => !isBetween(kids, i) && !isClosed(kids[i - 1] || {}) && (isCapital(kids[i + 1]) || isSign(kids[i + 1], '(') || (isLetter(stem(kids[i + 1])) && isSign(kids[i + 2], '(')))), { said: 'the number of' });
   }
   // D_{KL}(P ‖ Q); the one of Jensen and Shannon has no side that the other is measured from
   if (isIn(/[‖∥|∣]<\/mo>/)) {
@@ -2822,9 +3043,11 @@ function tellNamed(formulas, own, facts) {
   if (isIn(/[∗*]<\/mo>/) && speaks(/\bconvol(?:ution|ve)/i) && !speaks(/\bconvolutional\b|\bfree\s+products?\b|\bamalgam|\bMoyal\b|\bstar[- ]products?\b/i)) {
     const isBetween = (kids, i) => i > 0 && !!kids[i + 1] && !isSign(kids[i - 1], '([{,;=') && !isSign(kids[i + 1], ')]},;=');
     const isOfNumbers = formulas.some((x) => rowsOf(x.tree).some(({ kids }) => kids.some((k, i) => isSign(k, '∗*') && (kids[i - 1]?.type === 'mn' || kids[i + 1]?.type === 'mn'))));
+    // ln L ∗ (1 − ε): a bracket with a number beside it is a factor
+    const isNumberAt = (kids, i) => { const { from, to } = brackets(kids); return [[i + 1, to[i + 1]], [from[i - 1], i - 1]].some(([a, b]) => a >= 0 && b > a && !isLetter(stem(kids[a - 1])) && kids.slice(a + 1, b).some((k) => k.type === 'mn')); };
     // 𝒥 ∗ α(x) is 𝒥_α(x) mistyped: a parameter is not convolved
     const isFunction = (k) => (isLetter(stem(k)) && !/^[αβγελτω]$/.test(stem(k).text.normalize('NFKC'))) || isSign(stem(k) || k, '()');
-    if (!isOfNumbers) tellEach(formulas, (tree) => rowsOf(tree).flatMap((row) => { const kids = row.kids.filter((k) => k.type !== 'mspace'); return kids.filter((k, i) => isSign(k, '∗*') && (!k.said || /^(?:asterisk|star)/.test(k.said)) && isBetween(kids, i) && isFunction(kids[i - 1]) && isFunction(kids[i + 1])); }), { said: 'convolved with' });
+    if (!isOfNumbers) tellEach(formulas, (tree) => rowsOf(tree).flatMap((row) => { const kids = row.kids.filter((k) => k.type !== 'mspace'); return kids.filter((k, i) => isSign(k, '∗*') && (!k.said || /^(?:asterisk|star)/.test(k.said)) && isBetween(kids, i) && !isNumberAt(kids, i) && isFunction(kids[i - 1]) && isFunction(kids[i + 1])); }), { said: 'convolved with' });
   }
 }
 
@@ -2844,7 +3067,7 @@ function tellChances(formulas, facts) {
 
 /** ⊙, ∘ or ⊗ by itself and "denotes the element-wise product" beside it: then it says so between two things, and by itself what it looks like. */
 function tellEntrywise(doc, formulas, own) {
-  const PRODUCT = String.raw`(?:(?:element|entry|component|coordinate|point)[-‐ ]?wise|hadamard|schur)\s+(?:\p{L}+\s+)?(?:multiplications?|products?)`;
+  const PRODUCT = String.raw`(?:(?:element|entry|component|coordinate|point)[-‐ ]?wise|hadamard|schur)(?:\s*\([^()]{1,30}\))?\s+(?:\p{L}+\s+)?(?:multiplications?|products?)`;
   const NAMES = { '⊙': 'circled dot', '∘': 'circle sign', '⊗': 'circled times' };
   const OTHERS = { '∘': /\b(?:compositions?|compos(?:es?|ing)|composed\s+(?:with|maps?|functions?)|\p{L}*morphisms?|functors?)\b|\b(?:is|be|are)\s+(?:an?|the|two)\s+(?:\p{L}+\s+)?maps?\b(?!\s+of\b)/iu, '⊗': /\btensor(?:s|ed|ing)?\b|\bKronecker\b|\bouter\s+products?\b/i };
   const found = new Map(); // sign -> the letters that stand at it near the place that says so
@@ -3198,13 +3421,15 @@ function tellJoins(formulas, own, doc) {
   const isOfForms = own.some((x) => /\b(?:exterior|wedge|smash)\s+(?:products?|powers?|algebras?|derivatives?)\b|\bdifferential\s+(?:\w+-)?forms?\b|\b(?:\d|[a-zA-Z])-forms?\b|\bsymplectic\s+forms?\b/i.test(textOf(x)));
   const defines = (words, sign) => own.some((x) => new RegExp(`\\b(?:${words})\\b[^.;:=]{0,40}${sign}|${sign}[^.;]{0,30}(?:=|\\b(?:denotes?|is|be|for)\\b)[^.;]{0,25}\\b(?:${words})\\b`, 'i').test(textOf(x)));
   const isOfOrder = !isOfForms && !joining.some((x) => rows.get(x).some((row) => isThing(row) || isOfSum(row))) && (defines('joins?|maximum|max|supremum', '∨') || defines('meets?|minimum|min|infimum', '∧'));
+  // the larger of two numbers, in a paper that knows no lattice
+  const isOfNumbers = isOfOrder && !own.some((x) => /\b(?:joins?|meets?)\b|\b(?:semi-?)?lattices?\b/i.test(textOf(x)));
   const isOfElements = (tree) => new Set(!isOfOrder ? [] : rowsOf(tree).flatMap(({ kids }) => (kids.some((k) => isSign(k, '⇒⟹⇔⟺¬⊢⊨∀∃')) ? [] : kids.filter((k, i) => isJoin(k) && i > 0 && !!kids[i + 1] && !isSign(kids[i - 1], '([{,;') && !isSign(kids[i + 1], ')]},;') && ![-1, 1].every((step) => partBeside(kids, i, step).some(isRelated))))));
   for (const x of joining) {
     const { and } = certain.get(x);
     if (isOfLogic) for (const { kids, isIndex } of rows.get(x)) if (!isIndex) for (const k of kids) if (isJoin(k)) and.add(k);
     const [told, by] = [[...and].filter((k) => k.said), allIn(x.tree, (y) => isJoin(y) && !y.said && !and.has(y) && y)];
     const ofOrder = [...isOfElements(x.tree)].filter((k) => !and.has(k));
-    for (const [sign, said] of [['∧', 'meet'], ['∨', 'join']]) { const these = ofOrder.filter((k) => k.text === sign); if (these.length) tellEach([x], () => these, { said, called: said }); }
+    for (const [sign, said] of isOfNumbers ? [['∧', 'min'], ['∨', 'max']] : [['∧', 'meet'], ['∨', 'join']]) { const these = ofOrder.filter((k) => k.text === sign); if (these.length) tellEach([x], () => these, { said, called: said }); }
     // forms and spaces: what ∧ is there has this name
     if (isOfForms) for (const y of allIn(x.tree, (z) => isSign(z, '∧') && !and.has(z) && z)) y.isNamed = true;
     if (told.length) tellEach([x], () => told, { said: undefined, called: undefined });
@@ -3698,6 +3923,9 @@ function readFormulas(doc, cells, isBoldPiece, answers) {
   tellParticles(doc, formulas);
   tellAngles(formulas, doc.map(textOf).join(' '));
   tellDashes(doc);
+  tellEnds(doc, formulas);
+  // the r-th pond, typed below a brace
+  tellEach(formulas, (tree) => rowsOf(tree).flatMap(({ kids }) => kids.filter((k, i) => isSign(k, '−-') && !k.said && isLetter(kids[i - 1]) && /^m(?:i|text)$/.test(kids[i + 1]?.type) && /^th(?:\s|$)/.test(kids[i + 1].text))), { said: 'hyphen' });
   tellSpansOfText(doc);
   tellEmptyCells(doc);
   tellQuantities(formulas);
@@ -3823,6 +4051,14 @@ function readFormulas(doc, cells, isBoldPiece, answers) {
       for (const k of /^[ijk]$/.test(letter) ? ['i', 'j', 'k', 'l'] : [letter]) calledE.add(k);
     }
   });
+  // "with the exponent $β$" and "to the power $γ$"
+  const exponents = new Set();
+  eachElement(doc, (x, siblings) => {
+    const row = x.role === 'Formula' && x.tree ? flat([x.tree]) : [];
+    if (!isLetter(row[0]) || (row.length > 1 && !isSign(row[1], '=≈∼≃<>≤≥∈'))) return;
+    const before = siblings[siblings.indexOf(x) - 1];
+    if (before && before.role !== 'Formula' && /\b(?:exponents?|power[- ]?law\s+(?:index|slope)|to\s+the\s+power)\s*$/i.test(textOf(before))) exponents.add(row[0].text);
+  });
   const hasThird = own.some((x) => /\bthird\s+(?:component|isospin|axis)\b|\bisospin\b|\bPauli\s+matri|\b[z3][-‐ ]component\b/i.test(textOf(x)));
   const isPlastic = own.some((x) => { const words = textOf(x); return /plastic/i.test(words) && /\b(?:\p{L}+[-‐–]?)?plastic(?:ity)?\b/iu.test(words); });
   // the 𝔪 of a Lie algebra 𝔨 ⊕ 𝔪 has parts and no powers
@@ -3838,7 +4074,7 @@ function readFormulas(doc, cells, isBoldPiece, answers) {
     if (!x.kids?.some((k) => k.role === 'Caption' && /\bsuperscripts?\b|\braised\s+(?:numbers?|values?|figures?)\b/i.test(textOf(k)))) return;
     eachElement(x.kids, (y) => { if (y.role === 'TD') eachElement(y.kids, (f) => { if (f.role === 'Formula' && f.tree) for (const k of allIn(f.tree, (z) => z.type === 'msup' && z)) results.add(k); }); });
   });
-  const known = gathered('findProven', () => findProven(trees, knownFrom(trees, { results, listed, primes, components, calledE, hasThird, hasReplicas, isPlastic, hasIdeals, hasMasses, hasSimplices, isOfPauli, isOfGellMann, constants, volumes, hasMultiIndices: own.some((x) => /\bmulti[-‐ ]?(?:index|indices|indexes)\b/i.test(textOf(x))), hasComponentsAbove: own.some((x) => /\b(?:components?|coordinates?|entr(?:y|ies))\b[^.]{0,80}\b(?:superscripts?|upper\s+ind(?:ex|ices))\b|\b(?:superscripts?|upper\s+ind(?:ex|ices))\b[^.]{0,80}\b(?:components?|coordinates?|entr(?:y|ies))\b/i.test(textOf(x))), capitals: facts.numbers, named, isOnGenera: [/\bgen(?:us|era)\b/i, /\bsymbols?\b/i, /\blattices?\b|\bquadratic\s+(?:forms?|spaces?|modules?)\b/i].every((is) => own.some((x) => is.test(textOf(x)))) })), () => knownFrom([]));
+  const known = gathered('findProven', () => findProven(trees, knownFrom(trees, { results, listed, primes, components, calledE, calledExponents: exponents, hasThird, hasReplicas, isPlastic, hasIdeals, hasMasses, hasSimplices, hasPartitions: own.some((x) => /\bpartitions? of (?:an? |the )?(?:integers?|numbers?|weight|size|\$?[a-z]\b|\d)|\bYoung (?:diagram|tableau)/.test(textOf(x))), isOfPauli, isOfGellMann, constants, volumes, hasMultiIndices: own.some((x) => /\bmulti[-‐ ]?(?:index|indices|indexes)\b/i.test(textOf(x))), hasComponentsAbove: own.some((x) => /\b(?:components?|coordinates?|entr(?:y|ies))\b[^.]{0,80}\b(?:superscripts?|upper\s+ind(?:ex|ices))\b|\b(?:superscripts?|upper\s+ind(?:ex|ices))\b[^.]{0,80}\b(?:components?|coordinates?|entr(?:y|ies))\b/i.test(textOf(x))), capitals: facts.numbers, named, isOnGenera: [/\bgen(?:us|era)\b/i, /\bsymbols?\b/i, /\blattices?\b|\bquadratic\s+(?:forms?|spaces?|modules?)\b/i].every((is) => own.some((x) => is.test(textOf(x)))) })), () => knownFrom([]));
   for (const x of formulas) if (/<m(?:su(?:p|bsup)|multiscripts)/.test(x.mathml)) sayAnew(x, () => { known.isNearSpace = /\b(?:spaces?|norms?|bounds?|bounded|bounding|estimates?|integrab\w+|regularity|convergence)\b/i.test(wordsBeside.get(x) || ''); known.isNearLength = !known.isNearSpace && /\b(?:lattices?|lengths?|sizes?|widths?|sides?|chains?|scal(?:e|es|ing))\b/i.test(wordsBeside.get(x) || ''); return weighPowers(x.tree, known); });
   known.isNearSpace = known.isNearLength = false;
   tellOthers(formulas, known);
@@ -3849,6 +4085,7 @@ function readFormulas(doc, cells, isBoldPiece, answers) {
   tellSubgroupsAlike(formulas, doc);
   tellFamiliesAlike(formulas);
   tellDivisorsAlike(formulas);
+  tellNamesAbove(formulas, own);
   const sentences = new Map();
   eachElement(doc, (x, siblings) => {
     if (x.role !== 'Formula' || !/[|∣∼≃≈⊕⨁⊗∘⋀⋁⇒⟹]|>\/</.test(x.mathml || '')) return;
@@ -3856,9 +4093,22 @@ function readFormulas(doc, cells, isBoldPiece, answers) {
     const said = (from, to) => siblings.slice(Math.max(0, from), to).map((y) => (y.role !== 'Formula' ? textOf(y) : ' ')).join('');
     sentences.set(x, `${said(at - 8, at).slice(-200).split(/[.;]\s/).at(-1)} ${said(at + 1, at + 6).slice(0, 120).split(/[.;](?:\s|$)/)[0]}`);
   });
+  // the product of quaternions, or any other, of a paper without tensors
+  // ⊗_ℂ is one of spaces
+  if (formulas.some((x) => x.mathml?.includes('⊗')) && !formulas.some((x) => allIn(x.tree, (y) => SCRIPTED.test(y.type) && isSign(y.base, '⊗') && y).length) && own.some((x) => /\bquaternions?\b|\bmatrix multiplication\b|\bt-norms?\b/i.test(textOf(x))) && !own.some((x) => /\btensor|\bKronecker|\bentangle|\bouter product/i.test(textOf(x)))) tellEach(formulas, (tree) => allIn(tree, (y) => isSign(y, '⊗') && !y.said && y), { said: 'circled times' });
+  // P < GL_4(𝔽_5)
+  tellEach(formulas.filter((x) => /<mo[^>]*>&lt;<\/mo>/.test(x.mathml || '')), (tree) => rowsOf(tree).flatMap(({ kids: all }) => { const kids = all.filter((k) => k.type !== 'mspace'); return kids.filter((k, i) => isSign(k, '<') && !k.said && isCapital(kids[i - 1]) && (!kids[i - 2] || isSign(kids[i - 2], ',;(→:')) && /^m(?:i|text)$/.test(stem(kids[i + 1])?.type || '') && stem(kids[i + 1]).text.length > 1 && GROUPS.test(stem(kids[i + 1]).text) && isSign(kids[i + 2], '(')); }), { said: 'is a subgroup of' });
+  // D ≅ 5 · 10⁸ and A/B ≅ C u/v of a paper that has no structures to be isomorphic
+  if (formulas.some((x) => x.mathml?.includes('≅') && rowsOf(x.tree).some(({ kids }) => kids.some((k, i) => isSign(k, '≅') && kids.slice(i + 1).find((y) => y.type !== 'mspace')?.type === 'mn'))) && !own.some((x) => /\bisomorph|\bhomeomorph|\bdiffeomorph|\bcongruen|\bgroups?\b|\balgebras?\b|\bmanifolds?\b|\bmodules?\b|\bcategor(?:y|ies)\b|\bbundles?\b|\bgraphs?\b|\bvector spaces?\b/i.test(textOf(x)))) tellEach(formulas, (tree) => rowsOf(tree).flatMap(({ kids }) => kids.filter((k, i) => isSign(k, '≅') && /^(?:is isomorphic to)?$/.test(k.said || '') && sidesOf(kids, i).some((part) => part.some((y) => y.type === 'mfrac')) && !sidesOf(kids, i).some((part) => part.some((y) => /[ℤℚℝℂℕ]/u.test(wordsIn(y)))))), { said: 'is approximately equal to' });
+  // s ∨ t where the text calls it a maximum
+  if (own.some((x) => /\b(?:max(?:imum)?|min(?:imum)?)\s+operators?\b|\bpointwise\s+(?:max|min)imum\b/i.test(textOf(x)))) for (const [sign, word, said] of [['∨', 'join', 'vee'], ['∧', 'meet', 'wedge']]) tellEach(formulas, (tree) => allIn(tree, (y) => isSign(y, sign) && y.said === word && y), { said, called: said });
+  tellSettled(doc, formulas);
   tellUnsure(formulas, (x) => sentences.get(x) || '');
   tellOneWay(formulas, (x) => sentences.get(x) || '');
   tellLogarithms(formulas);
+  tellRaised(doc, formulas);
+  tellSureLabels(formulas, () => doc.map(textOf).join('\n'), sayAnew);
+  gathered('doubtSigns', () => doubtSigns(doc), () => null);
   if (answers.size) findOpen([...formulas.map((x) => x.tree), ...cells.values()], answers);
   if (cells.size) tellDiagrams(doc, cells, facts, says, known, highs, answers);
   tellMarksInTables(doc);

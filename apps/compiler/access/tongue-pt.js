@@ -352,6 +352,7 @@ maps to|é levado em
 maps from|é imagem de
 maps onto|é levado sobrejetivamente em
 embeds into|mergulha em
+does not embed into|não mergulha em
 restricted to|restrito a
 in equilibrium with|em equilíbrio com
 yields|dá
@@ -680,6 +681,7 @@ limit|limite
 limit superior|limite superior
 limit inferior|limite inferior
 a table of|tabela de
+a matrix of|matriz de
 with a line after column|com um traço após a coluna
 with a line after row|com um traço após a linha
 and after row|e após a linha
@@ -695,6 +697,7 @@ row|linha
 columns|colunas
 column|coluna
 end table|fim tabela
+end matrix|fim matriz
 blank|vazio
 a value in|um valor em
 cases|casos
@@ -882,6 +885,9 @@ electronvolts|elétron-volts
 ohms|ohms
 kilohms|quiloohms
 megohms|megaohms
+barns|barns
+hours|horas
+minutes|minutos
 gigaohms|gigaohms
 teraohms|teraohms
 milliohms|miliohms
@@ -968,6 +974,12 @@ wavy line from|linha ondulada de
 equal sign from|sinal de igual de
 corner sign|sinal de canto
 itself|si mesma
+each cell of row|cada célula da linha
+each cell of column|cada célula da coluna
+to the next|para a seguinte
+to the one before|para a anterior
+to the one below|para a de baixo
+to the one above|para a de cima
 one-to-one|um a um
 empty|vazio
 Figure|Figura
@@ -1012,6 +1024,13 @@ number|número
 dotted arrow|seta pontilhada
 dotted arrow from|seta pontilhada de
 dotted line from|linha pontilhada de
+thick arrow from|seta grossa de
+thick line from|linha grossa de
+thick dashed arrow from|seta grossa tracejada de
+thick dashed line from|linha grossa tracejada de
+thick dotted arrow from|seta grossa pontilhada de
+thick dotted line from|linha grossa pontilhada de
+thick two-way arrow from|seta grossa nos dois sentidos de
 colour bar:|escala de cores:
 colour bar|escala de cores
 names|nomes
@@ -1026,6 +1045,7 @@ levels|níveis
 under|abaixo de
 edge|aresta
 a node without words|um nó sem palavras
+the label beginning|um rótulo que começa por
 the first|o primeiro
 the second|o segundo
 the third|o terceiro
@@ -1178,6 +1198,7 @@ line|linha
 lines|linhas
 other line|outra linha
 other lines|outras linhas
+other parts|outras partes
 other lines are not told|há outras linhas que não são descritas
 the lines and arrows are not told|as linhas e setas não são descritas
 other lines and arrows are not told|há outras linhas e setas que não são descritas
@@ -1225,6 +1246,7 @@ how they belong together is not told|não está indicado o que pertence a quê
 in all|ao todo
 between the labels, not told one by one|entre os rótulos, não descritas individualmente
 the values are not told|os valores não são ditos
+the bars stand one on another|as barras estão empilhadas
 other values are not told|há outros valores que não são ditos
 the values and error bars are not told|os valores e as barras de erro não são ditos
 other values and error bars are not told|há outros valores e barras de erro que não são ditos

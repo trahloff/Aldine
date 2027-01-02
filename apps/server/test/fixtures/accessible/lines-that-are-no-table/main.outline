@@ -10,7 +10,7 @@ P: Vectors and matrices are denoted by x and X, scalars by x; wk and Q are two. 
   Formula alt=v equals open bracket phi sub i superscript script l, theta sub i superscript script l, 1 close bracket transpose comma, w equals open bracket x, 1 close bracket comma u equals open bracket tau sub 1, dot dot dot, tau sub capital N close bracket transpose,
   Formula alt=open bracket 1, x close bracket
   Formula alt=open bracket a, b close bracket
-  Formula alt=f open bracket x, 1 close bracket
+  Formula alt=f open bracket a matrix of 1 row: x, 1; end matrix close bracket
   Formula alt=open brace e sub k superscript open paren t plus 1 close paren comma e sub l superscript open paren t plus 1 close paren close brace
   Formula alt=e sub k superscript open paren t close paren
   Formula alt=e to the power open paren t plus 1 close paren end power

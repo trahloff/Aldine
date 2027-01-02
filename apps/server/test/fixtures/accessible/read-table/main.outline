@@ -1,0 +1,27 @@
+H1: A Table of Birds
+P: Ada Example
+P: Before the table. After the table.
+Sect
+  Caption: Table 1: Songs.
+  Table
+    TR
+      TH: 
+      TH [2x1]: Song
+    TR
+      TH: Bird
+      TH: short
+      TH: long
+    TR
+      TH: Robin
+      TD: 1
+      TD: 2 a
+        Reference
+    TR
+      TH: Wren
+      TD: 3
+      TD: 4
+  L
+    LI
+      Lbl: a
+      LBody
+        P: On Sundays.

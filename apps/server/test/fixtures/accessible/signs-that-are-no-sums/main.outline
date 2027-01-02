@@ -1,11 +1,11 @@
 H1: 1 Ovens and their orders
-P: An oven is hot from about ∼ 35◦−50◦ on, and it moves by ∼ 1−2◦ only. The angle 90◦ − 45◦ is reckoned.
-  Formula alt=about 35 degrees to 50 degrees
-  Formula alt=about 1 to 2 degrees
-  Formula alt=90 degrees minus 45 degrees
-P: Loaves are on the shelves 22–25, 27–30, and 4–2 is a result.
-  Formula alt=22 to 25 comma 27 to 30
-  Formula alt=4 dash 2
+P: An oven is hot from about ∼ 61◦−74◦ on, and it moves by ∼ 3−5◦ only. The angle 80◦ − 30◦ is reckoned.
+  Formula alt=about 61 degrees to 74 degrees
+  Formula alt=about 3 to 5 degrees
+  Formula alt=80 degrees minus 30 degrees
+P: Loaves are on the shelves 13–18, 41–46, and 7–3 is a result.
+  Formula alt=13 to 18 comma 41 to 46
+  Formula alt=7 dash 3
 P: The way-below relation of a domain of doughs is written x ≪ y, and a dough is raw when x ̸≪ x. An amount ϵ ≪ 1
   Formula alt=x is way below y
   Formula alt=x is not way below x
@@ -28,8 +28,8 @@ P: The box product is ∏︁□ n<ω Sn, and ∏︁k n=1 Sn is another.
 P: The functors −+ ◦ −♭ take what they are given, and a − b is a difference.
   Formula alt=dash sub plus composed with dash superscript flat
   Formula alt=a minus b
-P: The axiom □(□φ → φ) → □φ is one of modal logic, and xn → 0 tends.
-  Formula alt=box open paren box phi to phi close paren to box phi
+P: The axiom □(□α → β) → □γ is one of modal logic, and xn → 0 tends.
+  Formula alt=box open paren box alpha to beta close paren to box gamma
   Formula alt=x sub n goes to 0
 P: The normal order is : ĝp̂ :=: p̂ĝ := W, and a := b defines, as b =: c does.
   Formula alt=normal order of g hat p hat end normal order equals normal order of p hat g hat end normal order equals capital W

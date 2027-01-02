@@ -9,7 +9,7 @@ P: The trivial module is 11 or 11n, the indicator 1lA or 11A, and x = 11By. Ther
   Formula alt=blackboard 1 sub capital A
   Formula alt=x equals blackboard 1 sub capital B end sub y
 H2: 2 Residues
-P: The map res : O → k is onto. If b̄ = res(ā), then res(b) = 0.
+P: The map res : O → k is onto. If d̄ = res(c̄), then res(d) = 0.
   Formula alt=res colon script capital O to k
-  Formula alt=b bar equals res open paren a bar close paren
-  Formula alt=res open paren b close paren equals 0
+  Formula alt=d bar equals res open paren c bar close paren
+  Formula alt=res open paren d close paren equals 0

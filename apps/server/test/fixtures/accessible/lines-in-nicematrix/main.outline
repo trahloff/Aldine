@@ -3,9 +3,9 @@ P: Mira Lobe
 P: November 14, 2023
 H2: 1 Drawn by the package
 P: A line stands behind the row it is typed behind, and rows of dots are counted: a b c d e f 0 1 g 0 2 h −1 0 0 
-  Formula alt=capital A equals open bracket a table of 7 rows, with a line after row 6; row 1: a, b, dot dot dot, c; row 2: vertical dots, blank, blank, vertical dots; row 3: d, e, dot dot dot, f; row 4: 0, 1, dot dot dot, g; row 5: vertical dots, blank, blank, vertical dots; row 6: 0, 2, dot dot dot, h; row 7: minus 1, 0, dot dot dot, 0; end table close bracket.
-  Formula alt=capital B equals open paren a table of 3 rows, with a line after row 2; row 1: capital P, blank, x; row 2: blank, blank, vertical dots; row 3: 0, dot dot dot, 0; end table close paren comma, capital C equals open paren a table of 3 rows, with a line between all rows; row 1: capital Q, blank, y; row 2: blank, blank, vertical dots; row 3: 0, 0, z; end table close paren.
-  Formula alt=capital D equals open paren a table of 2 rows, with a line after row 1; row 1: capital R, capital S; row 2: 0, capital T; end table close paren.
+  Formula alt=capital A equals open bracket a matrix of 7 rows, with a line after row 6; row 1: a, b, dot dot dot, c; row 2: vertical dots, blank, blank, vertical dots; row 3: d, e, dot dot dot, f; row 4: 0, 1, dot dot dot, g; row 5: vertical dots, blank, blank, vertical dots; row 6: 0, 2, dot dot dot, h; row 7: minus 1, 0, dot dot dot, 0; end matrix close bracket.
+  Formula alt=capital B equals open paren a matrix of 3 rows, with a line after row 2; row 1: capital P, blank, x; row 2: blank, blank, vertical dots; row 3: 0, dot dot dot, 0; end matrix close paren comma, capital C equals open paren a matrix of 3 rows, with a line between all rows; row 1: capital Q, blank, y; row 2: blank, blank, vertical dots; row 3: 0, 0, z; end matrix close paren.
+  Formula alt=capital D equals open paren a matrix of 2 rows, with a line after row 1; row 1: capital R, capital S; row 2: 0, capital T; end matrix close paren.
 H2: 2 Typed by hand
 P: Here nothing is put in, and the line stays where it is: a · · · ... ... 0 1 E = ⎡ ⎢ ⎣ ⎤ ⎥ ⎦ .
-  Formula alt=capital E equals open bracket a table of 3 rows, with a line after row 2; row 1: a, dot dot dot; row 2: vertical dots, diagonal dots; row 3: 0, 1; end table close bracket.
+  Formula alt=capital E equals open bracket a matrix of 3 rows, with a line after row 2; row 1: a, dot dot dot; row 2: vertical dots, diagonal dots; row 3: 0, 1; end matrix close bracket.

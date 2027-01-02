@@ -157,7 +157,7 @@ const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seven
 /** A tree in words: what is under each node that has others. */
 function wordsOfTree(tree) {
   const nodes = nodesOf(tree);
-  if (nodes.length > MOST_NODES) return `a tree of ${nodes.length} nodes in ${depthOf(tree)} levels`;
+  if (nodes.length > MOST_NODES) return `a tree of ${nodes.length} nodes in ${depthOf(tree)} levels; the labels are not told`;
   const same = Map.groupBy(nodes, (x) => x.words);
   const called = (x) => { const all = same.get(x.words); return all.length > 1 ? `the ${ordinal(all.indexOf(x))} ${x.words}` : x.words; };
   // "Flour, fine" is one

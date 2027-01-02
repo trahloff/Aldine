@@ -358,6 +358,8 @@ export interface CompilerInfo {
   typesetsNothing: boolean;
   /** Whether it typesets pages while someone types (apps/compiler/live.js); null when it does not say. */
   live: { available: boolean } | null;
+  /** With which engines it makes accessible PDFs (apps/compiler/access/index.js); null when it does not say: an older image, or no answer. */
+  accessible: Record<'pdf' | 'lualatex' | 'xelatex', boolean> | null;
 }
 
 const UNKNOWN_TEXLIVE = { release: 'unknown', scheme: 'unknown' };
@@ -377,16 +379,23 @@ export function compilerInfo(): Promise<CompilerInfo> {
     let value: CompilerInfo;
     try {
       const res = await fetch(`${config.compilerUrl}/health`, { signal: AbortSignal.timeout(5_000) });
-      const raw = (await res.json()) as { ok?: boolean; texlive?: { release?: unknown; scheme?: unknown }; sandbox?: { mode?: unknown; available?: unknown; error?: unknown }; live?: { available?: unknown } };
+      const raw = (await res.json()) as { ok?: boolean; texlive?: { release?: unknown; scheme?: unknown }; sandbox?: { mode?: unknown; available?: unknown; error?: unknown }; live?: { available?: unknown }; accessible?: Record<string, unknown> };
       const str = (v: unknown) => (typeof v === 'string' && v ? v : 'unknown');
-      value = { ok: !!raw.ok, texlive: { release: str(raw.texlive?.release), scheme: str(raw.texlive?.scheme) }, unconfined: raw.sandbox?.available === false ? str(raw.sandbox.error) : null, typesetsNothing: raw.sandbox?.available === false && raw.sandbox.mode === 'require', live: raw.live ? { available: raw.live.available === true } : null };
+      value = { ok: !!raw.ok, texlive: { release: str(raw.texlive?.release), scheme: str(raw.texlive?.scheme) }, unconfined: raw.sandbox?.available === false ? str(raw.sandbox.error) : null, typesetsNothing: raw.sandbox?.available === false && raw.sandbox.mode === 'require', live: raw.live ? { available: raw.live.available === true } : null,
+        accessible: raw.accessible ? { pdf: raw.accessible.pdf === true, lualatex: raw.accessible.lualatex === true, xelatex: raw.accessible.xelatex === true } : null };
     } catch {
-      value = { ok: false, texlive: UNKNOWN_TEXLIVE, unconfined: null, typesetsNothing: false, live: null };
+      value = { ok: false, texlive: UNKNOWN_TEXLIVE, unconfined: null, typesetsNothing: false, live: null, accessible: null };
     }
     compilerInfoCache = { until: Date.now() + (value.ok ? COMPILER_INFO_TTL_MS : COMPILER_INFO_RETRY_MS), value };
     return value;
   })().finally(() => { compilerInfoInflight = null; });
   return compilerInfoInflight;
+}
+
+/** The same without waiting for the compiler: the last answer, null before the first. An old one is asked for again meanwhile. */
+export function compilerInfoNow(): CompilerInfo | null {
+  void compilerInfo();
+  return compilerInfoCache?.value ?? null;
 }
 
 /**

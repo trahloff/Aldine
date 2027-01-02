@@ -240,41 +240,41 @@ Sect
       TH: Wet part
     TR
       TH: 1
-      TD: every bale
+      TH: every bale
       TD: gi = 1
         Formula alt=g sub i equals 1
       TD: P(bhi, s2 hi)
         Formula alt=capital P open paren b sub hi end sub comma s sub hi end sub squared close paren
     TR
       TH [1x3]: 1a
-      TD: every bale
+      TH: every bale
       TD: gi = 1
         Formula alt=g sub i equals 1
       TD: P(bhi, s2 hi)
         Formula alt=capital P open paren b sub hi end sub comma s sub hi end sub squared close paren
     TR
-      TD: with five times more
+      TH: with five times more
       TD: 
       TD: 
     TR
-      TD: weighed barns
+      TH: weighed barns
       TD: 
       TD: 
     TR
       TH [1x2]: 2
-      TD: the bales of a village
+      TH: the bales of a village
       TD: gi ∼ P(1, 12)
         Formula alt=g sub i tilde sign capital P open paren 1 comma 1 squared close paren
       TD: P(bhi, s2 hi)
         Formula alt=capital P open paren b sub hi end sub comma s sub hi end sub squared close paren
     TR
-      TD: and its barns
+      TH: and its barns
       TD: ki ∼ P(log(1.5), 0.252)
         Formula alt=k sub i tilde sign capital P open paren log open paren 1.5 close paren comma 0.25 squared close paren
       TD: 
     TR
       TH [1x2]: 3
-      TD: the wet bales
+      TH: the wet bales
       TD: gi = 1
         Formula alt=g sub i equals 1
       TD: with mean bhi,

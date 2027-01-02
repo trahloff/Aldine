@@ -5,24 +5,21 @@ Sect
       TH: 
       TH: Bias
       TH: Var
-      TH: 
       TH: Bias
       TH: Var
     TR
       TH: 
-      TH [5x1]: q = 6
+      TH [4x1]: q = 6
         Formula alt=q equals 6
     TR
       TH: 
       TH [2x1]: (K1)
-      TH: 
       TH [2x1]: (K2)
     TR
       TH: a1
         Formula alt=a sub 1
       TD: -0.348
       TD: 0.264
-      TD: 
       TD: 0.017
       TD: 0.239
     TR
@@ -30,7 +27,6 @@ Sect
         Formula alt=a sub 2
       TD: -0.026
       TD: 0.183
-      TD: 
       TD: 0.031
       TD: 0.175
 Sect
@@ -40,20 +36,17 @@ Sect
       TH: 
       TH: Bias
       TH: Var
-      TH: 
       TH: Bias
       TH: Var
     TR
       TH: 
       TH [2x1]: (K1)
-      TH: 
       TH [2x1]: (K2)
     TR
       TH: a1
         Formula alt=a sub 1
       TD: -0.348
       TD: 0.264
-      TD: 
       TD: 0.017
       TD: 0.239
     TR
@@ -61,20 +54,17 @@ Sect
         Formula alt=a sub 2
       TD: -0.026
       TD: 0.183
-      TD: 
       TD: 0.031
       TD: 0.175
     TR
       TH: 
       TH [2x1]: (K3)
-      TH: 
       TH [2x1]: (K4)
     TR
       TH: a1
         Formula alt=a sub 1
       TD: -0.348
       TD: 0.264
-      TD: 
       TD: 0.017
       TD: 0.239
     TR
@@ -82,7 +72,6 @@ Sect
         Formula alt=a sub 2
       TD: -0.026
       TD: 0.183
-      TD: 
       TD: 0.031
       TD: 0.175
 Sect
@@ -96,7 +85,7 @@ Sect
       TH: August
     TR
       TH [1x2]: Old
-      TD: 1.2
+      TH: 1.2
       TD: 2.3
       TD: 3.1
       TD: 4.4
@@ -105,7 +94,7 @@ Sect
       TD [2x1]: closed
     TR
       TH [1x2]: New
-      TD: 1.5
+      TH: 1.5
       TD: 2.9
       TD: 3.3
       TD: 4.1

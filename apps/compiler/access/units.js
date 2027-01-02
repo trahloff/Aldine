@@ -9,6 +9,14 @@ const OHMS = { k: 'kilohms', M: 'megohms', G: 'gigaohms', T: 'teraohms', m: 'mil
 const ALONE = /^[kMmnµμ]$/;
 const STROKES = { '′': 'arcminutes', '″': 'arcseconds', '′′': 'arcseconds' };
 const SIGNS = { arcminutes: '′', arcseconds: '″' };
+/** 16^h 10^m 30^s: a time, and the place of a star. */
+const TIMES = { h: 'hours', m: 'minutes', s: 'seconds' };
+const timeOf = (k) => (k?.type === 'msup' && k.base?.type === 'mn' ? k.script : null);
+/** The s over the point of 14.52, as astronomers set it. */
+const overPoint = (k) => (k?.type === 'mrow' && k.kids.length === 2 && k.kids[0].text === '.' && k.kids[1].type === 'msup' && k.kids[1].base.type === 'mrow' && !k.kids[1].base.kids.length && k.kids[1].script.text === 's' ? k.kids[1].script : null);
+const isOfTime = (k, letter) => timeOf(k)?.type === 'mi' && !timeOf(k).mark && timeOf(k).text === letter;
+/** A unit of several letters, upright: nobody writes a list "8.3, kpc". */
+const LONG = /^(?:[fpnµμmck]m|[kMGTP]?eV|[kMG]?pc|[kMGT]?Hz|[mnµμ]s|k?Pa|kg|yr|[kMG]yr)$/;
 const RESISTS = /^(?:resistances?|resistors?|resistivity|resistive|impedances?|ohms?|ohmic|widerstand|widerstande|impedanz|resistencias?|impedancias?|impedances|resistenza|resistenze|impedenza)$/;
 
 /** What the source says of its units: whether it has Ω and the strokes by the commands of a package, and whether it is about resistance. */
@@ -59,16 +67,34 @@ function nameUnits(tree, named, { isBehindNumber, typed }) {
       all.splice(i, 1);
     }
   };
+  /** 5 \mathrm{\mu b}, a microbarn. */
+  const joinBarns = (all) => all.forEach((k, i) => {
+    const own = k.type === 'mrow' ? k.kids : all;
+    const at = k.type === 'mrow' ? 0 : i;
+    const [mu, b] = [own[at], own[at + 1]];
+    const last = all.slice(0, i).findLast((y) => y.type !== 'mspace');
+    if (!isNumber(last) || mu?.type !== 'mi' || !/^[μµ]$/.test(mu.text) || stemOf(b)?.type !== 'mi' || stemOf(b).text !== 'b' || !stemOf(b).upright) return;
+    stemOf(b).text = 'µb';
+    own.splice(at, 1);
+  });
   const read = (all, isWhole) => {
     join(all, isWhole);
+    joinBarns(all);
     const kids = all.filter((k) => k.type !== 'mspace');
+    kids.forEach((k, i) => {
+      if (isOfTime(k, 'h') && isOfTime(kids[i + 1], 'm') && ((timeOf(k).upright && timeOf(kids[i + 1]).upright) || isOfTime(kids[i + 2], 's'))) {
+        const scripts = [timeOf(k), timeOf(kids[i + 1]), isOfTime(kids[i + 2], 's') ? timeOf(kids[i + 2]) : kids[i + 2]?.type === 'mn' && overPoint(kids[i + 3])].filter(Boolean);
+        for (const script of scripts) Object.assign(script, { upright: true, said: TIMES[script.text], mark: TIMES[script.text], isOfTime: true });
+      }
+      if (kids[i - 1]?.type === 'mn' && stemOf(k)?.upright && LONG.test(stemOf(k).text || '')) { delete k.parted; delete kids[i - 1].blankBehind; }
+    });
     let isInUnit = isWhole && isBehindNumber;
     let isInAngle = false;
     kids.forEach((k, i) => {
       const unit = stemOf(k);
       const [, prefix] = (unit?.type === 'mi' && unit.upright && /^([a-zA-Zµμ]?)Ω$/u.exec(unit.text || '')) || [];
       if (prefix !== undefined && !unit.said) {
-        const isOhm = prefix ? (OHMS[prefix] && (isInUnit || isTyped || ALONE.test(prefix))) : isTyped || (isInUnit && (named.ohms || named.resists) && (!i || k.parted || unit.parted || !isNumber(kids[i - 1])));
+        const isOhm = prefix ? (OHMS[prefix] && (isInUnit || isTyped || ALONE.test(prefix))) : isTyped || (isInUnit && (named.ohms || named.resists) && !(kids[i - 1]?.text === '/' && isNumber(kids[i - 2])) && (!i || k.parted || unit.parted || !isNumber(kids[i - 1])));
         if (isOhm) unit.said = prefix ? OHMS[prefix] : 'ohms';
       }
       const strokes = k.type === 'msup' && !k.script.mark && isNumber(k.base) && (hasStrokes || isInAngle) && STROKES[textOfStrokes(k.script)];

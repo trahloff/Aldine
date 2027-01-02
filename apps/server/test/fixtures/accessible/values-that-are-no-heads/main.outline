@@ -53,24 +53,24 @@ Sect
     TR
       TH [4x1]: In the hills
     TR
-      TD: 2019
+      TH: 2019
       TD: 1
       TD: 2
       TD: 3
     TR
-      TD: 2020
+      TH: 2020
       TD: 4
       TD: 5
       TD: 6
     TR
       TH [4x1]: In the vale
     TR
-      TD: 2019
+      TH: 2019
       TD: 7
       TD: 8
       TD: 9
     TR
-      TD: 2020
+      TH: 2020
       TD: 1
       TD: 2
       TD: 3

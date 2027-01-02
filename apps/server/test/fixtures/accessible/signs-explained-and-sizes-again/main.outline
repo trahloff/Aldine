@@ -1,0 +1,148 @@
+P: Mills.
+Sect
+  Caption: Table 1: Notation
+  Table
+    TR
+      TH: Wn
+        Formula alt=capital W sub n
+      TD: the wind at noon
+    TR
+      TH: D
+        Formula alt=capital D
+      TD: drag of a sail
+    TR
+      TH: Q
+        Formula alt=capital Q
+      TD: the length of a rope
+    TR
+      TH: b
+        Formula alt=b
+      TD: height of the hill
+Sect
+  Caption: Table 2: Setup of the mill
+  Table
+    TR
+      TH: Wheel plan
+      TD: OAKWHEEL47-B
+    TR
+      TH: Width
+      TD: 62 cm
+    TR
+      TH: Rope
+      TD: twelve ells
+    TR
+      TH: Turns
+      TD: 83
+Sect
+  Table
+    TR
+      TH: OMD
+      TD: Old mill of Dunham
+    TR
+      TH: CCO
+      TD: corn cart of Oakham
+    TR
+      TH: DFR
+      TD: dry flour and rye
+    TR
+      TH: WWL
+      TD: water wheel, large
+Sect
+  Caption: Table 3: Values
+  Table
+    TR
+      TH: Bs
+        Formula alt=capital B sub s
+      TD: width of a sail [m]
+      TD: 4.6
+    TR
+      TH: P
+        Formula alt=capital P
+      TD: pull of the rope [N]
+      TD: 73
+    TR
+      TH: U
+        Formula alt=capital U
+      TD: length of a rope [m]
+      TD: 27.4
+    TR
+      TH: V
+        Formula alt=capital V
+      TD: load of a cart [kg]
+      TD: 618
+Sect
+  Caption: Table 4: With a head
+  Table
+    TR
+      TH: Sign
+      TH: Meaning
+    TR
+      TH: K
+        Formula alt=capital K
+      TD: drag of a sail
+    TR
+      TH: L
+        Formula alt=capital L
+      TD: the length of a rope
+    TR
+      TH: h
+        Formula alt=h
+      TD: height of the hill
+Sect
+  Caption: Table 5: With a head
+  Table
+    TR
+      TH: Name
+      TH: Meaning
+    TR
+      TH: CCO
+      TD: corn cart of Oakham
+    TR
+      TH: DFR
+      TD: dry flour and rye
+    TR
+      TH: WWL
+      TD: water wheel, large
+Sect
+  Caption: Table 6: Sizes
+  Table
+    TR
+      TH: What
+      TH: c
+        Formula alt=c
+      TH: Old
+      TH: New
+    TR
+      TH [1x4]: Rounds
+      TH: 2
+      TD: 75.2
+      TD: 11.2
+    TR
+      TH: 3
+      TD: 67.5
+      TD: 30.8
+    TR
+      TH: 4
+      TD: 84.9
+      TD: 68.1
+    TR
+      TH: 5
+      TD: 23.9
+      TD: 93.5
+    TR
+      TH [1x4]: Loss
+      TH: 2
+      TD: 3.9
+      TD: 1.1
+    TR
+      TH: 3
+      TD: 4.2
+      TD: 7.9
+    TR
+      TH: 4
+      TD: 3.8
+      TD: 6.4
+    TR
+      TH: 5
+      TD: 7.8
+      TD: 2.4

@@ -63,20 +63,20 @@ Sect
       TH: South
     TR
       TH [1x2]: Data
-      TD: Grain
+      TH: Grain
       TD: Rye
       TD: Rye, oat
     TR
-      TD: Years
+      TH: Years
       TD: 1900
       TD: Many
     TR
       TH [1x2]: Care
-      TD: Miller
+      TH: Miller
       TD: Human (U)
       TD: Human sense (S)
     TR
-      TD: Stone
+      TH: Stone
       TD: ×
         Formula alt=cross
       TD: √

@@ -8,15 +8,15 @@ Sect
       TH: Score
     TR
       TH: 1
-      TD: Alpha
+      TH: Alpha
       TD: 0.5
     TR
       TH: 2
-      TD: Beta
+      TH: Beta
       TD: 0.7
     TR
       TH: 3
-      TD: Gamma
+      TH: Gamma
       TD: 0.9
 P: A column of parameter values stays data.
 Sect

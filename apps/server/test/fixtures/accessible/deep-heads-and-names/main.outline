@@ -239,24 +239,24 @@ Sect
     TR
       TH [4x1]: In the hills
     TR
-      TD: 2019
+      TH: 2019
       TD: 1.5
       TD: 2.5
       TD: 3
     TR
-      TD: 2020
+      TH: 2020
       TD: 5.1
       TD: 6.1
       TD: 7
     TR
       TH [4x1]: In the vale
     TR
-      TD: 2019
+      TH: 2019
       TD: 2.1
       TD: 3.1
       TD: 4
     TR
-      TD: 2020
+      TH: 2020
       TD: 4.1
       TD: 5.1
       TD: 6

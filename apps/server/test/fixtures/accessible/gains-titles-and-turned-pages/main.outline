@@ -220,11 +220,11 @@ Sect
       TH: June
     TR
       TH: Upper
-      TD: 1
+      TH: 1
       TD: 2
     TR
       TH: Lower
-      TD: 3
+      TH: 3
       TD: 4
     TR
       TH: Oats
@@ -232,9 +232,9 @@ Sect
       TH: August
     TR
       TH: Upper
-      TD: 5
+      TH: 5
       TD: 6
     TR
       TH: Lower
-      TD: 7
+      TH: 7
       TD: 8

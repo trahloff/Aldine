@@ -2,10 +2,10 @@ H1: Loads of mills
 P: A. Writer
 P: November 14, 2023
 H2: 1 One step
-P: We draw Y ∼ ρ and Zt ∼ p(z). The product is made of the distributions of the load. Thus, Xt+1 P ∼ ρPρ P will p
+P: We draw Y ∼ ρ and Zt ∼ p(z). The product is made of the distributions of the load. Thus, Us+1 M ∼ ρKρ M gives 
   Formula alt=capital Y is distributed as rho
   Formula alt=capital Z superscript t is distributed as p open paren z close paren
-  Formula alt=capital X sub script capital P superscript t plus 1 end superscript is distributed as rho capital P sub script capital P superscript rho
-  Formula alt=capital W is distributed as rho capital P
-P: An asymptotic law of the barns is known in the asymptotic limit. The power is VP ∼ 2P.
-  Formula alt=capital V sub script capital P is about 2 capital P
+  Formula alt=capital U sub script capital M superscript s plus 1 end superscript is distributed as rho capital K sub script capital M superscript rho
+  Formula alt=capital W is distributed as rho capital K
+P: An asymptotic law of the barns is known in the asymptotic limit. The power is VM ∼ 2K.
+  Formula alt=capital V sub script capital M is about 2 capital K

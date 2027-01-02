@@ -9,8 +9,8 @@ P: We write n = tR + r, so that n − tR − u + 1 is small, and k − iM + c. A
   Formula alt=x y SL sub 2
   Formula alt=script capital P r e script CY sub d
 H2: 2 The cone of a graph
-P: The cone of the cycle is ∇(C5) = W6, and ∂Cf(x) is the subdifferential of f.
-  Formula alt=nabla open paren capital C sub 5 close paren equals capital W sub 6
+P: The cone of the cycle is ∇(C7) = W8, and ∂Cf(x) is the subdifferential of f.
+  Formula alt=nabla open paren capital C sub 7 close paren equals capital W sub 8
   Formula alt=partial sub capital C end sub f open paren x close paren
   Formula alt=f
 H2: 3 Numbers of a flow

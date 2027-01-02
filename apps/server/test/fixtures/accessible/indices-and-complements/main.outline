@@ -15,5 +15,5 @@ P: The complement is written ·C, and G(b)C ∪ G(b) is all of it.
   Formula alt=capital G open paren b close paren superscript capital C union capital G open paren b close paren
 H1: 4 Products
 P: y −1 1 0 (1) M = (︃ )︃m , g(w)′ = g(w′). The entries (Hab) i.i.d. are small.
-  Formula alt=capital M equals open paren a table of 2 rows; row 1: y, minus 1; row 2: 1, 0; end table close paren superscript m comma, g open paren w close paren prime equals g open paren w prime close paren. equation (1)
+  Formula alt=capital M equals open paren a matrix of 2 rows; row 1: y, minus 1; row 2: 1, 0; end matrix close paren superscript m comma, g open paren w close paren prime equals g open paren w prime close paren. equation (1)
   Formula alt=open paren capital H sub a b end sub close paren i.i.d.

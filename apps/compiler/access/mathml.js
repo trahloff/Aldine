@@ -350,7 +350,7 @@ function withCounts(x, each) {
 }
 
 /** ∑′ over a, max* over v and the upper integral ∫_X^∗, of whose prime and star MathCAT makes what they go up to. */
-const isPrimedSum = (x) => /^m(subsup|underover)$/.test(x.type) && !!x.low && ((isPrimed(x) && (/^[∑∏]$/.test(x.base.text || '') || /^(max|min|sup|inf)$/.test(x.base.text || ''))) || (/^[∑∏∫∬∮]$/.test(x.base?.text || '') && /^[*∗⋆•∙]$/.test(x.high?.text || '')));
+const isPrimedSum = (x) => /^m(subsup|underover)$/.test(x.type) && !!x.low && ((isPrimed(x) && (x.high?.type === 'mrow' || /^[∑∏]$/.test(x.base.text || '') || /^(max|min|sup|inf)$/.test(x.base.text || ''))) || (/^[∑∏∫∬∮]$/.test(x.base?.text || '') && /^[*∗⋆•∙]$/.test(x.high?.text || '')));
 
 /** Something with a script that MathCAT takes for something else, with its words, or null. */
 function scripted(x) {
@@ -721,7 +721,8 @@ function plainElement(x) {
   const isName = type === 'mi' && x.upright && !x.operator && /^(tg|tan|sin|cos|cot|sec|csc|det|sh|ch)$/.test(x.text);
   // readers say "the real part of" themselves
   // and "partial derivative" also for ∂_C f, a subdifferential, and ∂M, a boundary
-  const said = (x.isPartOf && [...x.text].length === 1 ? '' : x.isCalled ? x.said?.replace(/ of$/, '') : x.said) || x.aloud || (isDoubleStruck(x) && speech(x)) || (x.isNoUnit && x.text) || (type === 'mi' && x.upright && IMAGE.test(x.text) && x.text) || ((isName || (type === 'mi' && NO_UNIT.test(x.text))) && x.text) || (type === 'mi' && wordInFace(x.text)) || (x.text === '∂' && 'partial') || ((MISREAD.has(x.text) || isStruckOut(x) || (UNHEARD.has(x.text) && wordOf(x.text) !== x.text)) && ['mi', 'mo'].includes(type) && wordOf(x.text));
+  // µb is micro-bits to MathCAT
+  const said = (x.isPartOf && [...x.text].length === 1 ? '' : x.isCalled ? x.said?.replace(/ of$/, '') : x.said) || x.aloud || (isDoubleStruck(x) && speech(x)) || (x.isNoUnit && x.text) || (type === 'mi' && x.upright && IMAGE.test(x.text) && x.text) || ((isName || (type === 'mi' && NO_UNIT.test(x.text))) && x.text) || (type === 'mi' && wordInFace(x.text)) || (type === 'mi' && x.text === 'µb' && 'microbarns') || (x.text === '∂' && 'partial') || ((MISREAD.has(x.text) || isStruckOut(x) || (UNHEARD.has(x.text) && wordOf(x.text) !== x.text)) && ['mi', 'mo'].includes(type) && wordOf(x.text));
   const number = x.number && literal(`equation ${x.number}`);
   // an upright Ω is read as "ohms"
   const intent = said || (type === 'mi' && x.upright && x.text === 'Ω') || isMisnamed(x) || isVariant(x.text) || isAlwaysBold(x.text || '') || /^[\p{L}∂∇]\p{M}+$/u.test(x.text || '') ? ` intent="${literal(said || wordOf(x.text))}"`

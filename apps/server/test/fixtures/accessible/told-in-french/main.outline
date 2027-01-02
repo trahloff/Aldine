@@ -15,7 +15,7 @@ P: La haie pousse contre le mur, et sa hauteur est x2 + y3 = zn avec un nombre a
 H2: 2 Le puits
 P: L’eau du puits ne monte pas au-dessus du bord, car on a lim n→∞ xn = max x∈Rn log∥x∥ − 1,5, et le puits est da
   Formula alt=la limite quand n tend vers infini de x indice n égale max sur x dans R majuscule ajouré puissance n de log double barre verticale x double barre verticale moins 1 virgule 5,
-  Formula alt=M majuscule égale parenthèse gauche tableau de 2 lignes; ligne 1: a, b; ligne 2: c, d; fin tableau parenthèse droite
+  Formula alt=M majuscule égale parenthèse gauche matrice de 2 lignes; ligne 1: a, b; ligne 2: c, d; fin matrice parenthèse droite
   Formula alt=X majuscule suit la loi N majuscule calligraphique parenthèse gauche mu virgule sigma au carré parenthèse droite
 H2: 3 Le chemin
 P: Le chemin va de la haie au puits. Le diagramme le montre avec les lieux des arbres : A B C D f On a ∀ε > 0 ∃δ 

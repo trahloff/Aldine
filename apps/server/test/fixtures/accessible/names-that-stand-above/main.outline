@@ -1,0 +1,61 @@
+P: We write QT for the tropical numbers and W(QT) for their Witt ring. The logic QL3 has three values and QL has 
+  Formula alt=blackboard capital Q superscript capital T
+  Formula alt=capital W open paren blackboard capital Q superscript capital T close paren
+  Formula alt=QL superscript 3
+  Formula alt=QL
+  Formula alt=SNR equals 3
+  Formula alt=SNR cubed
+P: The norm |v|r En is the relative one, and |v|r En is a power for r > 1. The iterated bracket is {f, g}(m−2), a
+  Formula alt=vertical bar v vertical bar sub En superscript r
+  Formula alt=vertical bar v vertical bar sub En to the r
+  Formula alt=r is greater than 1
+  Formula alt=open brace f comma g close brace superscript open paren m minus 2 close paren
+  Formula alt=open paren f plus g close paren to the power open paren m minus 2 close paren end power
+P: We minimize (y − Aθ)tV(y − Aθ), while (1 + r)t grows. The level 3D2/0 5 lies above. We measure ∆17O and ∆2O.
+  Formula alt=open paren y minus capital A theta close paren superscript t end superscript capital V open paren y minus capital A theta close paren
+  Formula alt=open paren 1 plus r close paren to the t
+  Formula alt=superscript 3 capital D sub 5 superscript 2 over 0 end superscript
+  Formula alt=capital delta superscript 17 end superscript capital O
+  Formula alt=capital delta squared capital O
+P: The heat ηl 1 of bed 1 is read in layer l, and η11 1 and η12 2 in the layers 11 and 12. The codes c ∈ Fn q lie
+  Formula alt=eta sub 1 superscript l
+  Formula alt=l
+  Formula alt=eta sub 1 superscript 11
+  Formula alt=eta sub 2 superscript 12
+  Formula alt=c in blackboard capital F sub q to the n
+  Formula alt=blackboard capital F sub 128 to the 45
+  Formula alt=open bracket 0 comma 1 close bracket to the power n choose 2 end power
+  Formula alt=bold 1 superscript m
+  Formula alt=m
+  Formula alt=BVO superscript minus 1
+  Formula alt=BVO
+  Formula alt=script capital F superscript capital M
+  Formula alt=capital M
+  Formula alt=f in script capital F superscript capital M
+  Formula alt=Sym superscript a minus b end superscript capital E
+  Formula alt=capital E
+  Formula alt=capital V superscript circle 2 end superscript
+  Formula alt=capital V
+  Formula alt=capital A elementwise times capital B
+P: The tray group T42,2m goes with the partition of n into (53, 24, 12), and G2k,2n with the grid of (23, 32) cel
+  Formula alt=capital T sub 4 superscript 2 comma 2 superscript m end sub
+  Formula alt=n
+  Formula alt=open paren 5 superscript 3 comma 2 superscript 4 comma 1 superscript 2 close paren
+  Formula alt=capital G sub 2 to the k comma 2 to the n end sub
+  Formula alt=open paren 2 cubed comma 3 squared close paren
+Table
+  TR
+    TH: Method
+    TD: error
+    TD: value
+  TR
+    TH: First
+    TD: 0.5/10−3
+      Formula alt=0.5 slash 10 to the minus 3
+    TD: 1.2
+  TR
+    TH: Second
+    TD: 0.7/10−4
+      Formula alt=0.7 slash 10 to the minus 4
+    TD: 3/4
+      Formula alt=3 over 4

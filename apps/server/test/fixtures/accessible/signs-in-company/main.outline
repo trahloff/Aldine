@@ -13,7 +13,7 @@ H2: 2 Relations
 P: As n → ∞ we have an asymptotic formula a(n) ∼ b(n) ∼ 1 8 √ n. For Lie algebras 0 0 0 S so(n) ≃ { (︃ )︃ }, and 
   Formula alt=n goes to infinity
   Formula alt=a open paren n close paren is asymptotically equal to b open paren n close paren is asymptotically equal to the fraction 1 over 8 end fraction the square root of n
-  Formula alt=fraktur so open paren n close paren is isomorphic to open brace open paren a table of 2 rows; row 1: 0, 0; row 2: 0, capital S; end table close paren close brace
+  Formula alt=fraktur so open paren n close paren is isomorphic to open brace open paren a matrix of 2 rows; row 1: 0, 0; row 2: 0, capital S; end matrix close paren close brace
   Formula alt=capital V similar-or-equal sign with capital C superscript infinity below, capital T direct sum capital N
   Formula alt=capital K sub capital S open paren x comma dot close paren is absolutely continuous with respect to capital K sub 0 open paren x comma dot close paren
   Formula alt=open angle bracket circle disjoint union capital L close angle bracket

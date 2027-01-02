@@ -16,7 +16,7 @@ import { initProjectEvents } from './events.js';
 import { autosave } from './gitops.js';
 import { sweepKeptDocs } from './keptDocs.js';
 import { sweepMoved } from './movedFiles.js';
-import { sweepAccessibleWork } from './accessible.js';
+import { accessibleOffer, sweepAccessibleWork } from './accessible.js';
 import * as store from './store.js';
 import { captureError } from './observability.js';
 import { db, initDb, closeDb } from './db/index.js';
@@ -64,6 +64,8 @@ finishSaves();
 const app = await buildApp();
 
 await app.listen({ port: config.port, host: '0.0.0.0' });
+// asks the compiler now what it can do, so that the first page is told
+accessibleOffer();
 // After listen: reading the shipped previews and hashing checkouts never delays it.
 startTemplatePreviews();
 void logRunnerReadiness();

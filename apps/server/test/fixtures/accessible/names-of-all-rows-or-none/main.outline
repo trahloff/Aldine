@@ -47,20 +47,20 @@ Table
     TH: June
   TR
     TH [1x2]: 1901
-    TD: Upper-18
+    TH: Upper-18
     TD: 1
     TD: 2
   TR
-    TD: Lower-34
+    TH: Lower-34
     TD: 3
     TD: 4
   TR
     TH [1x2]: 1902
-    TD: Upper-18
+    TH: Upper-18
     TD: 7
     TD: 8
   TR
-    TD: 34-Lower
+    TH: 34-Lower
     TD: 9
     TD: 10
 Table
@@ -70,22 +70,22 @@ Table
     TH: June
   TR
     TH: Upper
-    TD: 1
+    TH: 1
     TD: 2
   TR
     TH [1x2]: 4B
-    TD: 3
+    TH: 3
     TD: 4
   TR
-    TD: 5
+    TH: 5
     TD: 6
   TR
     TH: Lower
-    TD: 7
+    TH: 7
     TD: 8
   TR
     TH: 7B
-    TD: 9
+    TH: 9
     TD: 10
 Table
   TR

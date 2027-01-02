@@ -156,4 +156,4 @@ function typedScript(x) {
   return tex && tex.length <= 80 && notationOf(tex)?.key === keyOfScript(x) ? tex : '';
 }
 
-module.exports = { SCRIPTED, alone, highOf, isLetter, keyOfName, keyOfScript, letterOf, lowOf, notationOf, styleOf, typed, typedScript };
+module.exports = { SCRIPTED, alone, highOf, isLetter, keyOfName, keyOfScript, letterOf, lookOf, lowOf, notationOf, styleOf, typed, typedScript };

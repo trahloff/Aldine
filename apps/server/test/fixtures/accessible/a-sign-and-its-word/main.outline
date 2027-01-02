@@ -7,11 +7,11 @@ P: For the order a ⪰ b we say that boat a comes in behind boat b or with it. T
   Formula alt=a
   Formula alt=b
   Formula alt=capital M curly greater than or equal to 0
-  Formula alt=open paren a table of 2 rows; row 1: 1, x transpose; row 2: x, capital M; end table close paren curly greater than or equal to 0. equation (1)
-  Formula alt=open bracket a table of 2 rows; row 1: p, q; row 2: q, r; end table close bracket curly greater than or equal to capital S comma, capital M curly greater than or equal to 0.
+  Formula alt=open paren a matrix of 2 rows; row 1: 1, x transpose; row 2: x, capital M; end matrix close paren curly greater than or equal to 0. equation (1)
+  Formula alt=open bracket a matrix of 2 rows; row 1: p, q; row 2: q, r; end matrix close bracket curly greater than or equal to capital S comma, capital M curly greater than or equal to 0.
 H2: 2 Near each other
-P: Boats that pull alike are in one equivalence class. The pull of a rope is Jab ≃ Jba, and with one more boat N 
-  Formula alt=capital J sub a b end sub is approximately equal to capital J sub b a end sub
+P: Boats that pull alike are in one equivalence class. The pull of a rope is Quv ≃ Qvu, and with one more boat N 
+  Formula alt=capital Q sub u v end sub is approximately equal to capital Q sub v u end sub
   Formula alt=capital N plus capital N sub i is approximately equal to capital N
   Formula alt=p is approximately equal to 0.9
   Formula alt=q is approximately equal to 3 over 4

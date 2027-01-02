@@ -34,35 +34,28 @@ Sect
   Caption: Table 2: Six
   Table
     TR
-      TH: 
       TH: Tree
       TH: Bed
       TH: Weight
     TR
-      TD: 
       TH [1x3]: Ash
-      TD: a1
+      TH: a1
       TD: 1.2
     TR
-      TD: 
-      TD: a2
+      TH: a2
       TD: 1.3
     TR
-      TD: 
-      TD: a3
+      TH: a3
       TD: 1.4
     TR
-      TD: 
       TH [1x3]: Oak
-      TD: b1
+      TH: b1
       TD: 2.2
     TR
-      TD: 
-      TD: b2
+      TH: b2
       TD: 2.3
     TR
-      TD: 
-      TD: b3
+      TH: b3
       TD: 2.4
 Sect
   Caption: Table 3: Seven

@@ -52,6 +52,8 @@ interface Picture {
   after: number;
   /** Inside the brackets; null without any. */
   options: { from: number; to: number } | null;
+  /** What stands in each pair of brackets. */
+  groups: Array<{ from: number; to: number }>;
   /** Two pairs of brackets: the corners of the picture, as the older graphics package takes them. No key can go in. */
   corners: boolean;
   /** Of \includegraphics. */
@@ -116,13 +118,14 @@ export function picturesIn(text: string): Picture[] {
       if (overlay) at += overlay[0].length;
     }
     const after = at;
-    const boxes: Array<{ from: number; to: number }> = [];
+    const groups: Picture['groups'] = [];
     let to = at;
     at = pastBlank(text, at);
-    while (text[at] === '[' && boxes.length < (tikz ? 1 : 2)) {
+    // what follows the options of a drawing after a space is the drawing
+    while (text[at] === '[' && (!tikz || !groups.length || at === to)) {
       const end = closing(text, at);
       if (end < 0) break;
-      boxes.push({ from: at + 1, to: end - 1 });
+      groups.push({ from: at + 1, to: end - 1 });
       to = end;
       at = pastBlank(text, end);
     }
@@ -132,13 +135,15 @@ export function picturesIn(text: string): Picture[] {
       to = closing(text, at);
       if (to < 0) { i++; continue; }
       argument = text.slice(at + 1, to - 1);
-    } else if (text[at] === '[' && !boxes.length) { i++; continue; }
-    out.push({ kind: tikz ? 'tikz' : 'includegraphics', after, options: boxes[0] ?? null, corners: boxes.length > 1, argument, line: lineAt(i), lastLine: lineAt(to) });
+    } else if (text[at] === '[' && !groups.length) { i++; continue; }
+    out.push({ kind: tikz ? 'tikz' : 'includegraphics', after, options: groups[0] ?? null, groups, corners: !tikz && groups.length > 1, argument, line: lineAt(i), lastLine: lineAt(to) });
     i = to - 1;
   }
   return out;
 }
 
+/** The keys written here. */
+const OWN_KEY = /^(alt|artifact)(\/\.try)?$/;
 interface Key { from: number; to: number; name: string; value: string }
 /** The options' keys, each from its first character to its last. */
 function keysOf(text: string, from: number, to: number): Key[] {
@@ -250,6 +255,22 @@ function wholeKey(options: { from: number; to: number }, keys: Key[], at: number
   return at + 1 < keys.length ? { from: keys[at].from, to: keys[at + 1].from } : { from: keys[at - 1].to, to: keys[at].to };
 }
 
+/**
+ * What to take out so that no picture has a pair of brackets for a description
+ * beside another pair, which LaTeX stops at. Each such pair is put in whole
+ * (describePlan), and the shared text joins two when two people describe a
+ * picture at once, or one of them presses Redo later. Of descriptions alone the
+ * last one stays. Only whole pairs go, so it does no harm that everyone who has
+ * the text open takes out the same ones.
+ */
+export function doubledOptions(text: string): TextChange[] {
+  return picturesIn(text).flatMap(({ groups }) => {
+    if (groups.length < 2) return [];
+    const own = groups.filter(({ from, to }) => { const keys = keysOf(text, from, to); return keys.length === 1 && OWN_KEY.test(keys[0].name); });
+    return (own.length === groups.length ? own.slice(0, -1) : own).map(({ from, to }) => ({ from: from - 1, to: to + 1, insert: '' }));
+  });
+}
+
 /** What to change so that the picture reported at `place` gets `words`, or counts as decoration (null). */
 export function describePlan(text: string, place: PicturePlace, words: string | null, avoid: Avoid = []): DescribePlan {
   const { line, lines, picture: p, described } = find(text, place);
@@ -282,7 +303,7 @@ function descriptionOf(text: string, place: PicturePlace): { from: number; to: n
   const { line, lines, picture: p } = find(text, place, true);
   if (line === null) return null;
   const keys = p?.options ? keysOf(text, p.options.from, p.options.to) : [];
-  const at = keys.findIndex((k) => /^(alt|artifact)(\/\.try)?$/.test(k.name));
+  const at = keys.findIndex((k) => OWN_KEY.test(k.name));
   if (p?.options && at >= 0) return wholeKey(p.options, keys, at);
   for (let i = line - 1; i >= 0 && /^\s*%/.test(lines[i]); i--) {
     const m = COMMENT.exec(lines[i]);

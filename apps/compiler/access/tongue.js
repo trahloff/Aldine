@@ -415,19 +415,20 @@ const OURS = /\b(?:drawing with|drawing: |a diagram of \d)/;
 const BEFORE = /(?:^ with|[;:]| and)(?: \d+)?(?: under)?(?: the(?: (?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth))?)? $/;
 const SCAFFOLD = new Set(['the', 'label', 'labels', 'different', 'title', 'legend', 'axis', 'colour', 'bar', 'tree', 'nodes', 'levels', 'under', 'number', 'numbers', 'name', 'names', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth']);
 const BEHIND_THE = /^ (?:fraction|(?:square|cube) root of|part|(?:sum|product|integral|limit) (?:over|from|as)|absolute value of)\b/;
-const isOurs = (word, before, after) => (word === 'the' && BEHIND_THE.test(after)) || SCAFFOLD.has(word) && (BEFORE.test(before) || (/^(?:name|number)s?$/.test(word) && /, $/.test(before)) || /(?: [xyz]| colour| different) $/.test(before)) || (word === 'to' && /numbers \S+ $/.test(before));
-const LOOKING = '(?:dashed |dotted |two-way )*';
-const NTH = 'the (?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\\d+th) ';
+// E^{an}: no article stands above or below a letter
+const isOurs = (word, before, after) => !(/^an?$/.test(word) && / (?:sub|superscript) $/.test(before)) && ((word === 'the' && BEHIND_THE.test(after)) || SCAFFOLD.has(word) && (BEFORE.test(before) || (/^(?:name|number)s?$/.test(word) && /, $/.test(before)) || /(?: [xyz]| colour| different) $/.test(before)) || (word === 'to' && /numbers \S+ $/.test(before)));
+const LOOKING = '(?:thick |dashed |dotted |two-way )*';
+const NTH = 'the (?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\\d+th|label beginning) ';
 const COUNTED = '(?:\\d+ )?(?:other )?(?:two-way )?(?:lines?|arrows?|plots?|bars(?: in \\d+ series)?|points|mesh|coloured area)';
 /** The statements of drawings.js, links.js and plots.js; what is ours in each stands in the groups. */
 const STATEMENTS = [
   `^(${LOOKING}(?:arrow|line) from (?:${NTH})?)`,
-  '(, labelled )', '( and labelled )', '^.+( joined to )', `^${LOOKING}(?:arrow|line) from .+ to .+( through )`, `^(${LOOKING}line through )`,
+  '(, labelled )', '( and labelled )', '(?:arrow|line|sign|head) from (each cell of (?:row|column) \\d+ to the (?:next|one before|one below|one above))$', '^.+( joined to )', `^${LOOKING}(?:arrow|line) from .+ to .+( through )`, `^(${LOOKING}line through )`,
   '^(arrow (?:to the (?:left|right)|upwards|downwards), with ).*( at its end)$', '^(accepting: )',
   '^((?:vertical|horizontal) line).*( at )[^,;]*$',
   '^(line|plot|bars|points|arrow|two-way arrow)\\b.*?(, values? )(?:(?! at ).)*( at )',
-  '^(line|plot|arrow|two-way arrow)\\b.*?( through \\d+ points)$', '^\\d+ (bars|points)\\b', '^(arrow|two-way arrow)\\b.*?( from )x .*( to )x ',
-  `^(${COUNTED}(?: and ${COUNTED})*(?: between the labels(?:, not told one by one)?)?)$`, '^(in all )', '^(panel) \\d+: ', '^(legend for all panels)', '^(other labels|another label): ', '^\\d+ (panels, not told apart)$', '^(many different labels)', '^many different labels(, among them: )',
+  '^(line|plot|arrow|two-way arrow)\\b.*?( through \\d+ points)(?: \\(\\d+ times\\))?$', '^\\d+ (bars|points)\\b', '^(arrow|two-way arrow)\\b.*?( from )x .*( to )x ',
+  `^(${COUNTED}(?: and ${COUNTED})*(?: between the labels(?:, not told one by one)?)?)$`, '^(in all )', '^(the bars stand one on another)$', '^(panel) \\d+: ', '^(legend for all panels)', '^(other labels|another label): ', '^\\d+ (panels, not told apart)$', '^(many different labels)', '^many different labels(, among them: )',
   '^(not told: .+)$', '^((?:(?:the|other) )?(?:labels|values|values and error bars|error bars|pictures|coloured areas|bars|marked points|a marked point|a circle|what is plotted|how they belong together) (?:is|are) not told)$',
   '^((?:labels )?(?:on the left|on the right|in the middle|above all|below all|above|below|row \\d+|column \\d+|in \\d+ (?:rows|columns))(?::|$))',
   '^(numbers in \\d+ rows:)', '^numbers .*( from (?:left to right|top to bottom|bottom to top))(?: \\(\\d+ times\\))?$',
@@ -493,7 +494,7 @@ function formulaInTongue(x, tag, { speech, mathml }, onMissing) {
   const page = wordsOnPage(x);
   if (!x.tree && !xml) {
     // Alb_X and id_Y of a diagram stand on the page as AlbX and idY
-    for (const word of new Set(alt.match(/\p{L}{2,}/gu))) if (!has(word) && [...page].some((other) => other.length > word.length && other.includes(word))) page.add(word);
+    for (const word of new Set(alt.match(/\p{L}{2,}/gu))) if ((!has(word) || (word === 'an' && / (?:sub|superscript) an\b/.test(alt))) && [...page].some((other) => other.length > word.length && other.includes(word))) page.add(word);
     alt = markedByPage(alt, page);
   }
   if ([...own.text, ...own.names].some((w) => /\p{L}{2}/u.test(w) && has(w))) {

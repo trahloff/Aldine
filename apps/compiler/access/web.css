@@ -9,7 +9,7 @@ h1{font-size:1.9rem;margin-top:.5em}h2{font-size:1.45rem}h3{font-size:1.22rem}h4
 p,ul,ol,pre,figure,.float,.scroll{margin:0 0 1em}
 ul,ol{padding-left:1.4em}li{margin:.3em 0}li>p{margin:.3em 0}
 .labelled{list-style:none;padding-left:0}.labelled .labelled,.labelled ul{padding-left:1.4em}
-.lbl{font-weight:600}
+.lbl{font-weight:600}.marked{padding-left:1.4em}.marked>li>.lbl:first-child{display:inline-block;min-width:1.15em;margin-left:-1.4em;font-weight:inherit}
 a{color:var(--link);text-underline-offset:.15em}
 a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--link);outline-offset:2px;border-radius:2px}
 :target{background:var(--shade);box-shadow:0 0 0 .3rem var(--shade)}

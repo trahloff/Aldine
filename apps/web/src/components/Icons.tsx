@@ -176,6 +176,19 @@ export const IconHistory = (p: IconProps) => (
 );
 
 /** The runner: a play triangle in a box. */
+export const IconPlay = (p: IconProps) => (
+  <svg {...base(p, { filled: true })}>
+    <path d="M4.5 2.9v10.2a.6.6 0 0 0 .9.5l8.3-5.1a.6.6 0 0 0 0-1L5.4 2.4a.6.6 0 0 0-.9.5Z" />
+  </svg>
+);
+
+export const IconPause = (p: IconProps) => (
+  <svg {...base(p, { filled: true })}>
+    <rect x="3.75" y="2.75" width="3" height="10.5" rx="0.75" />
+    <rect x="9.25" y="2.75" width="3" height="10.5" rx="0.75" />
+  </svg>
+);
+
 export const IconRun = (p: IconProps) => (
   <svg {...base(p)}>
     <rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1.5" />

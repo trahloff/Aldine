@@ -485,18 +485,24 @@ test.describe('importing several ZIPs', () => {
 });
 
 test.describe('accessibility', () => {
-  test('the active filter shows its focus ring in the dark theme too', async ({ page }) => {
+  test('the active filter shows its focus ring in the dark theme too', async ({ page, request }) => {
+    // with no project at all there is nothing to filter, and no filter
+    const id = await createProject(request, 'Focus ring');
     await page.addInitScript(() => localStorage.setItem('aldine.theme', 'dark'));
-    await page.goto('/');
-    const all = page.locator('.home-filter .seg__btn--active');
-    await expect(all).toBeVisible();
-    await all.focus();
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Tab');
-    await expect(all).toBeFocused();
-    // the ring of a control inside a track: 2px of accent, drawn just inside the segment
-    const ring = await all.evaluate((el) => { const s = getComputedStyle(el); return [s.outlineStyle, s.outlineWidth, s.outlineOffset]; });
-    expect(ring).toEqual(['solid', '2px', '-2px']);
+    try {
+      await page.goto('/');
+      const all = page.locator('.home-filter .seg__btn--active');
+      await expect(all).toBeVisible();
+      await all.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(all).toBeFocused();
+      // the ring of a control inside a track: 2px of accent, drawn just inside the segment
+      const ring = await all.evaluate((el) => { const s = getComputedStyle(el); return [s.outlineStyle, s.outlineWidth, s.outlineOffset]; });
+      expect(ring).toEqual(['solid', '2px', '-2px']);
+    } finally {
+      await cleanup(request, id);
+    }
   });
 
   for (const theme of ['dark', 'light'] as const) {

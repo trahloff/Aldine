@@ -1,6 +1,7 @@
 import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type * as Y from 'yjs';
+import { ORIGIN } from '../access/joined';
 
 /** One gate per doc: a doc kept across file switches gets a new editor, and
  *  this extension, on every visit. */
@@ -10,7 +11,7 @@ function gateOf(ydoc: Y.Doc): { remote: boolean } {
   let gate = gates.get(ydoc);
   if (!gate) {
     const g = { remote: false };
-    ydoc.on('beforeObserverCalls', (tr: Y.Transaction) => { g.remote = !tr.local; });
+    ydoc.on('beforeObserverCalls', (tr: Y.Transaction) => { g.remote = !tr.local || tr.origin === ORIGIN; });
     ydoc.on('afterTransaction', () => { g.remote = false; });
     gates.set(ydoc, g);
     gate = g;
@@ -23,7 +24,9 @@ function gateOf(ydoc: Y.Doc): { remote: boolean } {
  * paste or command, and no programmatic insert either (a palette snippet,
  * the Visual toolbar). Only the collab binding gets through, applying the
  * server's updates: it dispatches them while Yjs runs the observers of a
- * remote transaction, which is when the gate is open.
+ * remote transaction, which is when the gate is open. It is for a description
+ * taken out of the shared text (access/joined.ts) too: kept from the screen,
+ * that would leave every later change in the wrong place.
  *
  * Listens on `ydoc` for as long as the doc lives.
  */

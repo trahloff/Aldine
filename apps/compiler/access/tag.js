@@ -17,6 +17,7 @@ const { audit, ON_TRIAL } = require('./audit.js');
 const { advice } = require('./advice.js');
 const { linksToNothing } = require('./targets.js');
 const { notesFor } = require('./notes.js');
+const { listTables } = require('./tablelist.js');
 const { Refused } = require('./lua/refused.js');
 const { ByPiece } = require('./letters.js');
 const { outOfOrder, turnedRound } = require('./order.js');
@@ -322,10 +323,12 @@ function tag(given) {
   };
   // before the notes, one of which says that it failed
   const placeOf = (x) => { const p = piecesOf(x).find((q) => q.file && source.nameOf(q.file)); return p ? { file: source.nameOf(p.file), line: p.line || null } : { file: null, line: null }; };
+  const all = gathered('listTables', () => listTables(doc, pageOf, placeOf, (file) => source.nameOf(file)), () => ({ tables: [], more: 0 }));
   const unsure = builder.unsureTables || notes.filter((x) => x.same === 'head' && x.element).map(({ element, event }) => ({ element, event, now: 'none', options: [{ answer: 'first row', told: 'The first row names the columns' }, { answer: 'none', told: 'No row names the columns' }] }));
   const decisions = gathered('decisionsIn', () => decisionsIn(doc, pageOf, placeOf, unsure.filter((x) => written.has(x.element)), source.namesInDoubt?.()), () => []);
   const open = gathered('questionsOf', () => questionsOf(decisions, (words) => inTongue(words, language.tag) ?? words, (at) => source.nameOf(at.file)), () => ({ ask: [], more: 0 }));
   notes.push(...notesOnAnswers(builder.answers || [], (at) => source.nameOf(at.file)));
+  for (const { said, event } of source.unreadHeaders?.values() || []) notes.push({ kind: 'answer', text: `This answer on a table cannot be read: % !header = ${shortened(said)}`, mend: 'Write it as first row, 2 rows, first column, 2 columns, rows 1, 7 or columns 1, 3, or as none', event });
   notes.push(...notesOnAsides(pageOf));
   const report = {
     version: 1,
@@ -346,6 +349,8 @@ function tag(given) {
     notes: notesFor(notes.filter(({ element: x }) => !x || (written.has(x) && !x.head)).map((note) => ({ ...note, ...where(note.event), page: note.element ? pageOf(note.element) : note.page ?? null }))),
     open,
     decisions: listed(decisions),
+    tables: all.tables,
+    tablesMore: all.more,
     doubts: doubts.map(({ check, text, event, page }) => ({ check, text, ...where(event), page })),
     counts: {
       headings: count('H1', 'H2', 'H3', 'H4', 'H5', 'H6'), paragraphs: count('P'), lists: count('L'), tables: count('Table'),

@@ -104,7 +104,14 @@ const FACES = [
 ];
 /** Whether the name of a font tells which letters are in it: a script nobody knows by name would be told as plain letters. */
 const hasKnownFace = (font) => { const own = font.toLowerCase().replace(CONCRETE, 'cm'); return FACES.some(([, is]) => is.test(own)) || [TEX_TEXT, ITALICS, LETTERS, SIGNS, EXTENSION, ASCII].some((is) => is.test(font)) || !!signsOf(font) || /\d[rtcyvm]\w?$|-(ot1|t1|ly1|ts1|oml|oms)|^(ec|tc|sf|la|[tp]xr|[tp]1xr|ntx|zptmcm|zpl|psy|stix|libertinus|mdput|fut|fnc|cc|tx|px|ppl|frc|didot|cmm|cmr)/i.test(font); };
-const faceOf = (font) => FACES.find(([, is]) => is.test(ofLatinModern(font).toLowerCase()))?.[0] || 'rm';
+const faces = new Map(); // by the name of the font: every letter asks
+const faceOf = (font) => {
+  if (!faces.has(font)) {
+    if (faces.size > 999) faces.clear();
+    faces.set(font, FACES.find(([, is]) => is.test(ofLatinModern(font).toLowerCase()))?.[0] || 'rm');
+  }
+  return faces.get(font);
+};
 
 const SMALL_CAPS = /csc|-sc-|sc\d*$|^p[a-z]{2}[a-z]*c[78][try]/;
 /**

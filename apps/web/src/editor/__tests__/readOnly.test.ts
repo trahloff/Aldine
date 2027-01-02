@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import * as Y from 'yjs';
 import { yCollab } from 'y-codemirror.next';
+import { keepOneDescription } from '../../access/joined';
+import { textChanges } from '../docCache';
 import { readOnlyDoc, toShared } from '../readOnly';
 import { undoKeymap } from '../undo';
 
@@ -55,6 +57,17 @@ describe('readOnlyDoc', () => {
     server.getText('content').insert(0, 'Shared');
     Y.applyUpdate(ydoc, Y.encodeStateAsUpdate(server));
     expect(state.doc.toString()).toBe('Shared');
+  });
+  it('shows a description that is taken out of the shared text', () => {
+    const ydoc = new Y.Doc();
+    const ytext = ydoc.getText('content');
+    keepOneDescription(ytext, () => true);
+    let state = EditorState.create({ extensions: readOnlyDoc(ydoc) });
+    ytext.observe((e) => { state = state.update({ changes: textChanges(e.delta, ytext.length) }).state; });
+    const server = new Y.Doc();
+    server.getText('content').insert(0, '\\includegraphics[alt={a}][alt={b}]{x}');
+    Y.applyUpdate(ydoc, Y.encodeStateAsUpdate(server));
+    expect([ytext.toString(), state.doc.toString()]).toEqual(Array(2).fill('\\includegraphics[alt={b}]{x}'));
   });
 });
 

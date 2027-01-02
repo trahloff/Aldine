@@ -14,11 +14,11 @@ P: Let U, V ⊂ G and B ∈ B with h ∈ G. Then (h−1Vh)B = UB and (Vp)h = (Vh
   Formula alt=capital U comma capital V is a subset of capital G
   Formula alt=capital B in script capital B
   Formula alt=h in capital G
-  Formula alt=open paren h to the minus 1 capital V h close paren superscript capital B equals capital U superscript capital B
-  Formula alt=open paren capital V sub p close paren superscript h equals open paren capital V superscript h close paren sub p
+  Formula alt=open paren h to the minus 1 capital V h close paren to the capital B equals capital U superscript capital B
+  Formula alt=open paren capital V sub p close paren to the h equals open paren capital V superscript h close paren sub p
   Formula alt=y
   Formula alt=x
-  Formula alt=x superscript y equals x to the minus 1
+  Formula alt=x to the y equals x to the minus 1
   Formula alt=x to the 5 equals y to the 4
 P: The polynomials Cα ℓ are known for C1/2 ℓ, with w ∈ H1/2(R3) and ∥f∥ℓ2 ≤ ∥w∥H1/2. The class NC2+ is one of ⊢0.
   Formula alt=capital C sub ell superscript alpha

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { ACCESSIBLE_ENTRY } from '../access/report';
 import { outputSibling, type OutputFile } from '../util/outputFiles';
 import type { MenuEntry } from './Menu';
 
@@ -39,8 +40,12 @@ export interface Downloads {
   outputs: OutputFile[];
   /** Opens the "Download for submission" dialog. */
   onSubmission?: () => void;
-  /** Opens the dialog of the accessible PDF. Absent while the experiment is off. */
+  /** Opens the dialog of the accessible PDF. Absent where none can be made, or when it is switched off. */
   onAccessible?: () => void;
+  /** What an accessible PDF is made from, when the preview shows another document than the main one. */
+  accessibleOf?: string;
+  /** Why none can be made of this project now. */
+  accessibleNot?: string;
 }
 
 /**
@@ -58,7 +63,7 @@ export function downloadEntries(d: Downloads): MenuEntry[] {
   const bbl = d.outputs.find((f) => f.name.endsWith('.bbl'));
   return [
     { id: 'pdf', label: 'Download PDF', disabled: !d.pdfUrl, detail: d.pdfUrl ? undefined : 'Typeset first', onSelect: () => { if (d.pdfUrl) startDownload(d.pdfUrl, d.pdfName); }, testId: 'download-pdf' },
-    ...(d.onAccessible ? [{ id: 'accessible', label: 'Download accessible PDF…', detail: 'For screen readers, also as a web page', onSelect: d.onAccessible, testId: 'download-accessible' } as MenuEntry] : []),
+    ...(d.onAccessible ? [{ id: 'accessible', ...ACCESSIBLE_ENTRY, ...(d.accessibleNot ? { detail: d.accessibleNot, disabled: true } : d.accessibleOf ? { detail: `For screen readers. Made from ${d.accessibleOf}, the main document.` } : {}), onSelect: d.onAccessible, testId: 'download-accessible' } as MenuEntry] : []),
     { id: 'zip', label: 'Download source (.zip)', onSelect: () => startDownload(api.archiveUrl(d.projectId, d.branch)), testId: 'download-zip' },
     ...(d.onSubmission ? [{ id: 'submission', label: 'Download for submission…', detail: 'Cleaned .zip', onSelect: d.onSubmission, testId: 'download-submission' } as MenuEntry] : []),
     ...(d.outputs.length ? [{ kind: 'separator' } as MenuEntry] : []),

@@ -15,7 +15,7 @@ P: Die Hecke wächst an der Mauer, und ihre Höhe ist x2 + y3 = zn mit einer Zah
 H2: 2 Der Brunnen
 P: Das Wasser im Brunnen steigt nicht über den Rand, denn es gilt lim n→∞ xn = max x∈Rn log∥x∥ − 1,5, und der Bru
   Formula alt=der Limes für n gegen unendlich von x Index n gleich max über x in groß R mit Doppelstrich hoch n von log doppelter senkrechter Strich x doppelter senkrechter Strich minus 1 Komma 5,
-  Formula alt=groß M gleich Klammer auf Tabelle mit 2 Zeilen; Zeile 1: a, b; Zeile 2: c, d; Ende Tabelle Klammer zu
+  Formula alt=groß M gleich Klammer auf Matrix mit 2 Zeilen; Zeile 1: a, b; Zeile 2: c, d; Ende Matrix Klammer zu
   Formula alt=groß X verteilt wie kalligrafisch groß N Klammer auf Mü Komma Sigma Quadrat Klammer zu
 H2: 3 Der Weg
 P: Der Weg führt von der Hecke zum Brunnen. Das Bild zeigt ihn mit den Orten der Bäume: A B C D f Es gilt ∀ε > 0 

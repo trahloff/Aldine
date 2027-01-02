@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { withBase } from '../basePath';
 import { api, ApiError, ProjectSummary, type ShareCollaborator, type ShareLinkInfo, type ShareRole } from '../api';
 import { useToast } from './Toast';
@@ -7,9 +7,10 @@ import Modal from './Modal';
 import { useDialogs } from './Dialogs';
 import { MenuButton, type MenuEntry } from './Menu';
 import { AvatarFace } from './AvatarFace';
-import { IconCheck, IconChevronDown, IconCopy, IconEllipsis, IconLink, IconPlus } from './Icons';
+import { IconCheck, IconChevronDown, IconChevronRight, IconCopy, IconEllipsis, IconLink, IconPlus } from './Icons';
 import { addedEntries, invitationStatus, inviteSummary, isOrcidEntry, type InviteReport, type OwnerInvitation } from '../util/invites';
 import { initials } from '../util/homeList';
+import { ACCESSIBLE_ENTRY } from '../access/report';
 
 /** Mirrors the server's collaborator filter (the share route) so an address it
  *  would silently discard is reported here instead of vanishing. */
@@ -23,9 +24,13 @@ const COPIED_MS = 1200;
 /** Who may open the project, and with which role: the owner's call, and only
  *  with sign-in. An address or iD added here is invited and joins the list
  *  when its person accepts. Everything applies where it is chosen. */
-export default function ShareModal({ project, canManage = true, onClose, onSaved }: {
+export default function ShareModal({ project, canManage = true, onAccessible, accessibleNot, onClose, onSaved }: {
   project: Pick<ProjectSummary, 'id' | 'name' | 'share' | 'ownerName'>;
   canManage?: boolean;
+  /** Opens the dialog of the accessible PDF, in place of this one. Absent where there is none to offer. */
+  onAccessible?(): void;
+  /** Why none can be made of this project now. */
+  accessibleNot?: string;
   onClose(): void;
   onSaved(updated: ProjectSummary): void;
 }) {
@@ -195,6 +200,7 @@ export default function ShareModal({ project, canManage = true, onClose, onSaved
   };
 
   const hasText = emails.trim().length > 0;
+  const accessible = onAccessible && <AccessibleCopy not={accessibleNot} onOpen={() => { close(); onAccessible(); }} />;
 
   return (
     // a phone keeps its keyboard down until the field is chosen
@@ -245,16 +251,35 @@ export default function ShareModal({ project, canManage = true, onClose, onSaved
                 fallbackFocus={() => inputRef.current}
               />
               <ShareLinks project={project} links={links} onChange={linksChanged} onReload={reload} />
+              {accessible}
             </div>
           </>
         ) : (
-          <NotOwner projectId={project.id} owner={project.ownerName} authEnabled={authEnabled} />
+          <>
+            <NotOwner projectId={project.id} owner={project.ownerName} authEnabled={authEnabled} />
+            {accessible}
+          </>
         )}
         <div className="modal__row">
           <button className="btn btn--primary" aria-disabled={busy || undefined} onClick={() => void done()} data-testid="share-done">Done</button>
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** The way to a copy of the PDF for readers who use a screen reader. */
+function AccessibleCopy({ not, onOpen }: { not?: string; onOpen(): void }) {
+  const id = useId();
+  const { label, badge, detail } = ACCESSIBLE_ENTRY;
+  return (
+    <button type="button" className="share__accessible" onClick={() => { if (!not) onOpen(); }} aria-disabled={not ? true : undefined} aria-labelledby={`${id}-label`} aria-describedby={`${id}-detail`} data-testid="share-accessible">
+      <span className="share__who">
+        <span id={`${id}-label`}>{label} <span className="badge">{badge}</span></span>
+        <span className="share__detail share__detail--wrap" id={`${id}-detail`}>{not ?? detail}</span>
+      </span>
+      <IconChevronRight />
+    </button>
   );
 }
 

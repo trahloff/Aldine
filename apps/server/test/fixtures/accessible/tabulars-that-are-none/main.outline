@@ -1,0 +1,148 @@
+H1: No tables
+P: A. Miller
+P: November 14, 2023
+H2: 1 Start
+P: How many mills are there?
+L
+  LI
+    Lbl: (A)
+    LBody
+      P: Ten mills
+  LI
+    Lbl: (B)
+    LBody
+      P: Six mills
+  LI
+    Lbl: (C)
+    LBody
+      P: No mill at all
+P: And how many wheels?
+L
+  LI
+    Lbl: a)
+    LBody
+      P: Ten wheels
+  LI
+    Lbl: b)
+    LBody
+      P: Six wheels
+Sect
+  Caption: Table 1: Four wheels
+  Table
+    TR
+      TD: 
+        Figure alt=Table 1, part 1 of 4: no description by the author yet
+      TD: 
+        Figure alt=open circle
+    TR
+      TD: 
+        Figure alt=line
+      TD: 
+        Figure alt=open square
+Sect
+  Figure alt=Table 2, part 1 of 4: no description by the author yet
+  Figure alt=Table 2, part 2 of 4: no description by the author yet
+  Figure alt=Table 2, part 3 of 4: no description by the author yet
+  Figure alt=Table 2, part 4 of 4: no description by the author yet
+  Caption: Table 2: Four large wheels
+Sect
+  Caption: Table 3: What was said
+  Table
+    TR
+      TH: Mill
+      TH: Score
+      TH: Words
+    TR
+      TH: Old mill Rye to oats
+        P: Old mill
+        P: Rye to oats
+      TD: 6
+      TD: It was good.
+    TR
+      TH: New mill Oats to rye
+        P: New mill
+        P: Oats to rye
+      TD: 7
+      TD: It was not good.
+    TR
+      TH: Third mill Bran to rye
+        P: Third mill
+        P: Bran to rye
+      TD: 5
+      TD: It was so.
+    TR
+      TH: Fourth mill Rye to bran
+        P: Fourth mill
+        P: Rye to bran
+      TD: 4
+      TD: It was not so.
+Sect
+  Caption: Table 4: Prices
+  Table
+    TR
+      TH: item
+      TH: weight
+      TH: price
+    TR
+      TH: A
+      TD: 5
+      TD: 7
+    TR
+      TH: B
+      TD: 6
+      TD: 8
+    TR
+      TH: C
+      TD: 7
+      TD: 9
+Sect
+  Caption: Table 5: A form
+  Table
+    TR
+      TH: item
+      TH: weight
+      TH: to fill in
+    TR
+      TH: A
+      TD: 5
+      TD: 
+    TR
+      TH: B
+      TD: 6
+      TD: 
+P: The set is set as follows.
+P: B(G) = the sum of all parts of G
+  Formula alt=capital B open paren capital G close paren
+  Formula alt=equals
+  Formula alt=capital G
+P: = the set of all mills in G
+  Formula alt=equals
+  Formula alt=capital G
+P: A1 := (︃ 1 0 0 1 )︃
+  Formula alt=capital A sub 1 is defined as
+  Formula alt=open paren a matrix of 2 rows; row 1: 1, 0; row 2: 0, 1; end matrix close paren
+P: A2 := (︃ 0 1 1 0 )︃
+  Formula alt=capital A sub 2 is defined as
+  Formula alt=open paren a matrix of 2 rows; row 1: 0, 1; row 2: 1, 0; end matrix close paren
+P: Input: all sacks of the day the rule for the last sack
+P: Output: the count
+Table
+  TR
+    TH: x
+      Formula alt=x
+    TD: the first mill
+  TR
+    TH: y
+      Formula alt=y
+    TD: the second mill
+  TR
+    TH: z
+      Formula alt=z
+    TD: the third mill
+Table
+  TR
+    TD: 1
+    TD: 2
+  TR
+    TD: 3
+    TD: 4

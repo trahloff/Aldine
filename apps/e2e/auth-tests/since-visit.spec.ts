@@ -147,6 +147,8 @@ test('coming back: the line, the changes, a jump to the text, and marked as seen
     expect(await contrast(page)).toEqual([]);
     await shot(page, 'dialog-dark');
     await page.evaluate(() => { localStorage.setItem('aldine.theme', 'light'); document.documentElement.dataset.theme = 'light'; });
+    // colours fade to their end first: in between no contrast is right
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished)));
     expect(await contrast(page)).toEqual([]);
     await shot(page, 'dialog-light');
 

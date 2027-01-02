@@ -7,8 +7,8 @@
 An arrow typed from its end, and a loop.
 \[\begin{tikzcd} A & B \arrow["f", tail reversed, no head, from=1-1, to=1-2] \arrow["g", tail reversed, no head, from=1-2, to=1-2, loop, in=10, out=80, distance=8mm] \end{tikzcd}\]
 An arrow typed once more for its name.
-\[\begin{tikzcd} F \arrow{r}{\Phi}\arrow[swap]{d} \arrow{d}[swap]{\pi_{_F}} & E \arrow{d}{\pi_{_E}}\\ N \arrow{r}[swap]{\phi}& M \end{tikzcd}\]
-Long names are said once, and $x_{_{a}}$, $\pi_{_{A \to B}}$.
+\[\begin{tikzcd} K \arrow{r}{\Theta}\arrow[swap]{d} \arrow{d}[swap]{\kappa_{_K}} & L \arrow{d}{\kappa_{_L}}\\ R \arrow{r}[swap]{\theta}& S \end{tikzcd}\]
+Long names are said once, and $x_{_{a}}$, $\kappa_{_{A \to B}}$.
 \[\begin{tikzcd} \Gamma(T^*N)\otimes\Gamma(E)\otimes\Gamma(E) \arrow[r,"f"] \arrow[d,"g"'] & B \arrow[d] \\ C \arrow[r] & \Gamma(T^*M)\otimes\Gamma(F)\otimes\Gamma(F) \end{tikzcd}\]
 A measure on a part: $\mu\resmes A$, $\lambda^{n-1}\resmes\{a<z\}$, $\mu\byrule A$, $\mu\byrules A$, $\mu\bytikz A$, $\mu\llcorner A$, and the corners $\llcorner A \lrcorner$.
 
@@ -58,7 +58,7 @@ A measure on a part: $\mu\resmes A$, $\lambda^{n-1}\resmes\{a<z\}$, $\mu\byrule 
 \end{figure}
 
 \begin{figure}[h]\centering
-\begin{tikzpicture}\begin{axis}[xmode=log,xtick={100,500,1000,20000},xticklabels={100,500,1k,full},ytick={0,500,1000},yticklabels={0,500,{1,000}},ymin=0,ymax=1100,width=7cm,xlabel={Sacks}]\addplot coordinates {(100,200) (500,600) (1000,700) (20000,1000)};\draw[dashed] (axis cs:500,0) -- (axis cs:500,1000);\node at (axis cs:3000,300) {$\approx 500$};\end{axis}\end{tikzpicture}
+\begin{tikzpicture}\begin{axis}[xmode=log,xtick={30,200,1000,9000},xticklabels={30,200,1k,rest},ytick={0,600,1200},yticklabels={0,600,{1,200}},ymin=0,ymax=1300,width=7cm,xlabel={Sacks}]\addplot coordinates {(30,250) (200,520) (1000,810) (9000,990)};\draw[dashed] (axis cs:200,0) -- (axis cs:200,1000);\node at (axis cs:900,300) {$\approx 200$};\end{axis}\end{tikzpicture}
 \caption{Numbers and names along one axis, and a line at a value.}
 \end{figure}
 

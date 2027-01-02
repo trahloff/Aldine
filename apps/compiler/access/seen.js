@@ -66,9 +66,26 @@ function rectangleOf(shape) {
   return points.every(([x, y]) => [box[0], box[2]].some((v) => Math.abs(v - x) < 0.05) && [box[1], box[3]].some((v) => Math.abs(v - y) < 0.05)) ? box : null;
 }
 
+/** The same for one whose corners are a little round. */
+function roundedOf(shape) {
+  const bends = shape.path.filter((o) => o.op === 'c').length;
+  if (!isFilled(shape) || !bends || bends > 4 || shape.path.length > 14) return null;
+  const box = boxAround(shape.path.flatMap((o) => o.points || []).map(([x, y]) => [x, y, x, y]));
+  let from = null;
+  for (const o of shape.path) {
+    const to = o.points?.at(-1);
+    if (from && to) {
+      const [x, y] = [Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])];
+      if (o.op === 'l' ? Math.min(x, y) > 0.05 : Math.max(x, y) > 0.51 * Math.min(box[2] - box[0], box[3] - box[1])) return null;
+    }
+    if (to) from = to;
+  }
+  return box;
+}
+
 /** Whether bars are drawn: three or more of the same width on one line, of three heights at least, and without words in them. */
 function hasBars(shapes, labels) {
-  const boxes = shapes.map(rectangleOf).filter((b) => b && b[2] - b[0] > 1.5 && b[3] - b[1] > 0.3);
+  const boxes = shapes.map((s) => rectangleOf(s) || roundedOf(s)).filter((b) => b && b[2] - b[0] > 0.8 && b[3] - b[1] > 0.3);
   if (boxes.length > MOST) return false;
   return [0, 1].some((i) => {
     const wide = (b) => b[i + 2] - b[i];
@@ -82,6 +99,8 @@ function hasBars(shapes, labels) {
   });
 }
 const MOST = 400;
+/** In points: a rectangle as wide and high as this, filled with a colour, is an area. */
+const SHADED = 20;
 /** In points: a wider circle around a point is no ring that marks it. */
 const WIDEST_RING = 25;
 /** An empty circle wider than this, in points, may be a shape of its own. */
@@ -97,10 +116,17 @@ function pointsIn(shapes, labels) {
     const box = boxAround(s.path.flatMap((o) => o.points || []).map(([x, y]) => [x, y, x, y]));
     const [wide, high] = [box[2] - box[0], box[3] - box[1]];
     if (!square && Math.abs(wide - high) < 0.1 && wide < WIDEST_RING) rounds.push(box);
-    const isSmall = Math.abs(wide - high) < 0.1 && wide > 1.5 && wide < 12;
+    // a point of a drawing that is pressed flat
+    const isFlat = isFilled(s) && !isWhite(s) && !square && Math.max(wide, high) < 8 && Math.min(wide, high) > 0.7 * Math.max(wide, high);
+    const isSmall = (Math.abs(wide - high) < 0.1 || isFlat) && wide > 1.5 && wide < 12;
     // empty ones have an edge
     if (isSmall && !(isFilled(s) && isWhite(s) && !/[bB]/.test(s.op)) && !labels.some((x) => isIn(middleOf(x.box), box) || isIn(middleOf(box), x.box))) discs.push(Object.assign(box, { isSquare: !!square, isWide: wide > WIDE && !(isFilled(s) && !isWhite(s)) }));
   }
+  // circles that stand among others with letters in them are nodes without a name
+  const holds = (b) => labels.some((x) => isIn(middleOf(x.box), b));
+  const isLikeNamed = (b) => b[2] - b[0] >= 12 && !holds(b) && rounds.some((o) => o !== b && Math.abs((o[2] - o[0]) - (b[2] - b[0])) < 0.3 && holds(o)) && !labels.some((x) => isIn(middleOf(b), x.box));
+  const nameless = new Set(rounds.filter(isLikeNamed).map((b) => `${Math.round(b[0] + b[2])} ${Math.round(b[1] + b[3])}`));
+  if (nameless.size) return nameless.size > 1 || discs.length ? 'marked points are' : 'a marked point is';
   // a square before words is the colour of an entry in a legend
   const isSample = (b) => b.isSquare && labels.some((x) => x.kind === 'words' && x.box[0] > b[2] - 0.5 && x.box[0] - b[2] < 1.2 * x.size && (b[1] + b[3]) / 2 > x.box[1] - 0.2 * x.size && (b[1] + b[3]) / 2 < x.box[3] + 0.2 * x.size);
   if (discs.length > 1 && discs.every(isSample)) return null;
@@ -124,7 +150,10 @@ function pointsIn(shapes, labels) {
 function unsaid(pieces, labels, isTold) {
   const shapes = [...ofPaths(pieces)];
   const points = pointsIn(shapes, labels);
-  const areas = shapes.some((s) => isBand(s) || isAround(s) || (isFilled(s) && !isWhite(s) && isAroundMany(s, labels)));
+  // a shaded rectangle without a word in it, or with one that is lost in it, is no box
+  const fitsNone = (b) => { const own = labels.filter((x) => isIn(middleOf(x.box), b)); return own.filter((x) => x.kind !== 'number').length < 2 && !own.some((x) => b[2] - b[0] < x.box[2] - x.box[0] + 12 * x.size && b[3] - b[1] < x.box[3] - x.box[1] + 5 * x.size); };
+  const isShaded = (s) => { const b = isFilled(s) && !isWhite(s) && rectangleOf(s); return !!b && b[2] - b[0] > SHADED && b[3] - b[1] > SHADED && fitsNone(b); };
+  const areas = shapes.some((s) => isBand(s) || (!isTold && isShaded(s)) || isAround(s) || (isFilled(s) && !isWhite(s) && isAroundMany(s, labels)));
   return [areas && 'coloured areas are not told', !isTold && hasBars(shapes, labels) && 'bars are not told', !isTold && points && `${points} not told`].filter(Boolean);
 }
 

@@ -8,9 +8,13 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Added
-- Accessible PDF (experimental, off): **Download accessible PDF…** in the
-  Download menu makes a copy of your PDF for people who use a screen reader.
-  The pages look the same. A dialog says in a sentence whether it is ready
+- Accessible PDF (beta): **Accessible PDF…** in the Download menu and in the
+  **Share** dialog makes a copy of your PDF for people who use a screen reader.
+  The pages look the same. The structure follows PDF/UA; that is no promise that
+  the file meets PDF/UA, WCAG or a law. Many papers still have a place that is
+  read in a misleading way, so hear it with **Read aloud…** and, better still,
+  have it checked by someone who uses a screen reader before you rely on it. The
+  dialog says so, links the guidelines, tells in a sentence whether the PDF is ready
   and lists what is open, first the figures without a description: each with
   its picture, a link to its line and a field. What you write goes into the
   source, as `alt={…}` for a picture, in the options of a TikZ drawing, or in
@@ -19,15 +23,19 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   asked about once. You can undo it, and your paper
   still typesets without Aldine. Where a formula alone does not tell how to
   read it, such as a raised letter that is a power or a label, the dialog asks,
-  and your answer goes into the source as a comment (`% !say q^a = label`). The
-  same run makes the paper as a web page, one file that also suits a phone or
-  large print. A server makes one at a time: the dialog says when you wait in
+  and your answer goes into the source as a comment (`% !say q^a = label`).
+  Under **Tables** you see which cells of each table are read as names and how a
+  cell is heard; tick other rows or columns to put it right. One answer can
+  go to all tables built alike, in every file. The same run makes the paper as
+  a web page, one file that also suits a phone or large print. A server makes one at a time: the dialog says when you wait in
   line for another one. In a German, French,
   Spanish, Portuguese or Italian paper formulas are read in that language.
-  Guests on a share link can download what was made last. Some formulas and
-  tables are still read with a wrong word, so listen before you share it.
-  Switch it on in the command palette with
-  **Enable experimental accessible PDF**
+  **Read aloud…** shows the paper as a screen reader gets it, each formula beside
+  its words, and speaks it with a voice of your browser.
+  Guests on a share link can download what was made last. It is on for everybody:
+  **Disable accessible PDF (beta)** in the command palette takes it away in one
+  browser, `ALDINE_ACCESSIBLE_PDF=0` for a whole server. With an older compiler
+  image it is not offered
   ([docs/ACCESSIBLE_PDF.md](docs/ACCESSIBLE_PDF.md)).
 - **More TeX packages in the default compiler image**, for 8 MB more to download:
   linguistics (`gb4e`, `qtree`, `linguex`, `expex`), critical editions, verse and

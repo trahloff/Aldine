@@ -348,6 +348,7 @@ maps to|viene mandato in
 maps from|è immagine di
 maps onto|viene mandato suriettivamente in
 embeds into|si immerge in
+does not embed into|non si immerge in
 restricted to|ristretto a
 in equilibrium with|in equilibrio con
 yields|dà
@@ -676,6 +677,7 @@ limit|limite
 limit superior|limite superiore
 limit inferior|limite inferiore
 a table of|tabella di
+a matrix of|matrice di
 with a line after column|con una linea dopo la colonna
 with a line after row|con una linea dopo la riga
 and after row|e dopo la riga
@@ -691,6 +693,7 @@ row|riga
 columns|colonne
 column|colonna
 end table|fine tabella
+end matrix|fine matrice
 blank|vuoto
 a value in|un valore in
 cases|casi
@@ -878,6 +881,9 @@ electronvolts|elettronvolt
 ohms|ohm
 kilohms|kiloohm
 megohms|megaohm
+barns|barn
+hours|ore
+minutes|minuti
 gigaohms|gigaohm
 teraohms|teraohm
 milliohms|milliohm
@@ -964,6 +970,12 @@ wavy line from|linea ondulata da
 equal sign from|segno di uguale da
 corner sign|segno d'angolo
 itself|se stessa
+each cell of row|ogni cella della riga
+each cell of column|ogni cella della colonna
+to the next|alla successiva
+to the one before|alla precedente
+to the one below|a quella sotto
+to the one above|a quella sopra
 one-to-one|uno a uno
 empty|vuoto
 Figure|Figura
@@ -1008,6 +1020,13 @@ number|numero
 dotted arrow|freccia a puntini
 dotted arrow from|freccia a puntini da
 dotted line from|linea a puntini da
+thick arrow from|freccia spessa da
+thick line from|linea spessa da
+thick dashed arrow from|freccia spessa tratteggiata da
+thick dashed line from|linea spessa tratteggiata da
+thick dotted arrow from|freccia spessa a puntini da
+thick dotted line from|linea spessa a puntini da
+thick two-way arrow from|freccia spessa nei due sensi da
 colour bar:|scala dei colori:
 colour bar|scala dei colori
 names|nomi
@@ -1022,6 +1041,7 @@ levels|livelli
 under|sotto
 edge|arco
 a node without words|un nodo senza parole
+the label beginning|quella che inizia con
 the first|il primo
 the second|il secondo
 the third|il terzo
@@ -1174,6 +1194,7 @@ line|linea
 lines|linee
 other line|altra linea
 other lines|altre linee
+other parts|altre parti
 other lines are not told|altre linee non sono descritte
 the lines and arrows are not told|le linee e le frecce non sono descritte
 other lines and arrows are not told|altre linee e frecce non sono descritte
@@ -1221,6 +1242,7 @@ how they belong together is not told|non è indicato che cosa corrisponde a che 
 in all|in tutto
 between the labels, not told one by one|tra le etichette, non descritte singolarmente
 the values are not told|i valori non sono riportati
+the bars stand one on another|le barre sono impilate
 other values are not told|altri valori non sono riportati
 the values and error bars are not told|i valori e le barre di errore non sono riportati
 other values and error bars are not told|altri valori e le barre di errore non sono riportati

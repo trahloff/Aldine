@@ -9,7 +9,7 @@ import http from 'node:http';
 
 export const PERSONAS = {
   private: { code: 'private', orcid: '0000-0002-1825-0097', name: 'Josiah Carberry', email: null },
-  public: { code: 'public', orcid: '0000-0001-5109-3700', name: 'Sofia Garcia', email: 'sofia.garcia@example.org' },
+  public: { code: 'public', orcid: '0000-0000-7654-3213', name: 'Sofia Garcia', email: 'sofia.garcia@example.org' },
 };
 
 const personas = () => Object.values(PERSONAS);

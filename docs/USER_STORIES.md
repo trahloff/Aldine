@@ -139,17 +139,28 @@ in `21-zip-import.spec.ts`, PROJ-8 in `107-project-tags.spec.ts` and
   I am editing is drawn again while I type, without a typeset. A half-typed
   command keeps the last good page, and the PDF I download comes from the
   full typeset (`130-live-pages.spec.ts`).
-- **COMP-11** — With accessible PDF switched on in the command palette, I
-  download a copy of my PDF for screen readers. A dialog says whether it is
+- **COMP-11** — From the Download menu or the Share dialog I download a copy of
+  my PDF for screen readers, a beta. It says what I can rely on, links the
+  guidelines, and is not offered where it cannot be made; I can switch it off in
+  the command palette. A dialog says whether it is
   ready and lists the figures without a description, TikZ drawings too. A
   figure with several pictures asks for one description, or on request for
   one each. I write each one there, or mark the picture as decoration, and find it in my
   source; Undo takes it back. Where the paper alone does not tell how to read a
   formula or a table, a few questions ask me; each answer is a comment in my
-  source that I can change or take out. The same paper downloads as a web
+  source that I can change or take out. I can go through every table, tick
+  the rows and columns that hold names, read how a cell is heard then, and use
+  one answer for all tables built alike. The same paper downloads as a web
   page in one file. A guest downloads the one made last and sees
   whether the project has changed since
   (`131-accessible-pdf.spec.ts`).
+- **COMP-12** — I open **Read aloud…** in that dialog and see my paper as a
+  screen reader gets it: each formula as printed beside its words, each table
+  cell with its names, each figure without a description. I play it, pause it and
+  start it from any sentence, and what is spoken is marked. Lists and a search
+  take me to a formula, and from there I go to its line in the source. Nothing is
+  spoken by itself, a second tab stops the first, and without a voice it
+  is a text to read (`137-read-aloud.spec.ts`).
 
 ## Collaboration (COLLAB)
 

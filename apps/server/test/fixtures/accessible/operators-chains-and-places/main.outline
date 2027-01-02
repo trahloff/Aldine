@@ -9,14 +9,14 @@ P: The operator dΛ squares to zero, (dΛ)2 = 0, as d2 = 0 does, and ddΛ + dΛd
   Formula alt=script capital P superscript 2 i end superscript open paren capital X breve comma blackboard capital C close paren
   Formula alt=open paren capital I union open brace 1 close brace close paren superscript c
   Formula alt=capital I superscript c
-  Formula alt=capital omega superscript open paren p comma q close paren superscript capital lambda end superscript open paren capital U close paren
+  Formula alt=capital omega superscript open paren r comma s close paren superscript capital lambda end superscript open paren capital V close paren
   Formula alt=script capital H superscript vertical bar alpha vertical bar end superscript
   Formula alt=script capital H superscript 2
   Formula alt=open paren minus 1 close paren to the power vertical bar alpha vertical bar end power
   Formula alt=x to the power vertical bar alpha vertical bar end power
   Formula alt=bold capital A
   Formula alt=capital V open paren capital G close paren superscript bold capital A equals capital V open paren capital G superscript bold capital A close paren
-  Formula alt=capital W superscript bold capital M to the minus 1 end superscript
+  Formula alt=capital W superscript bold capital N to the minus 1 end superscript
   Formula alt=capital V open paren capital G close paren
   Formula alt=capital W
   Formula alt=capital T sub n superscript i
@@ -26,8 +26,8 @@ P: The operator dΛ squares to zero, (dΛ)2 = 0, as d2 = 0 does, and ddΛ + dΛd
   Formula alt=open paren capital phi to the minus 1 close paren superscript t
   Formula alt=capital phi superscript t
 H1: 2 Fillings
-P: For a filling T ∈ Fill(α) we write xT = xβ1 1xβ2 2 and wt(T) = xTqmaj(T), and x|T| is the monomial of |T|.
-  Formula alt=capital T in Fill open paren alpha close paren
+P: For a filling T ∈ Fill(µ) we write xT = xβ1 1xβ2 2 and wt(T) = xTqmaj(T), and x|T| is the monomial of |T|.
+  Formula alt=capital T in Fill open paren mu close paren
   Formula alt=bold x superscript capital T equals x sub 1 superscript beta sub 1 end superscript x sub 2 superscript beta sub 2 end superscript
   Formula alt=wt open paren capital T close paren equals bold x superscript capital T end superscript q to the power maj open paren capital T close paren end power
   Formula alt=bold x to the power vertical bar capital T vertical bar end power
@@ -41,8 +41,8 @@ P: The paper has a ∧ b, b ∧ c, c ∧ d, a ∧ d in a lattice, and it is absu
   Formula alt=f open paren x close paren is greater than or equal to 0 and f open paren x close paren is not greater than 0
   Formula alt=capital S open paren capital A comma dash close paren
   Formula alt=capital L open paren dash vertical bar dash close paren
-  Formula alt=the real part of lambda is greater than or equal to 0
-  Formula alt=the imaginary part of lambda
+  Formula alt=the real part of mu is greater than or equal to 0
+  Formula alt=the imaginary part of mu
   Formula alt=capital A set minus capital B
   Formula alt=capital Y to the power n minus 1 end power plus 1
   Formula alt=capital Y to the power n minus 1 end power
@@ -51,7 +51,7 @@ P: The paper has a ∧ b, b ∧ c, c ∧ d, a ∧ d in a lattice, and it is absu
   Formula alt=blackboard capital E open bracket capital X to the 4 close bracket
   Formula alt=blackboard capital E open bracket capital X squared close bracket blackboard capital E open bracket capital Y squared close bracket
   Formula alt=capital X superscript 1
-  Formula alt=capital X superscript 2
+  Formula alt=capital X squared
   Formula alt=a arrow with Paris fit slash record above, b
 H1: 4 Chains
 P: ∫︂1 0 f(x) dx + sup x g(x) ≤ C ∫︂1 0 |f(x)| dx. (1) (︁ P A ≥ (c − δ) )︁(1 − e−c)K ≥ 1 − C. (2) i∂tu = ∆u, u(0)

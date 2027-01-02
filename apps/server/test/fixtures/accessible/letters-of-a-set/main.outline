@@ -12,16 +12,16 @@ Sect
       TH: Dry
     TR
       TH: 1
-      TD: {C B B C G}
+      TH: {C B B C G}
       TD: {C B G}
       TD: C B B
     TR
       TH: 2
-      TD: {C B B}
+      TH: {C B B}
       TD: {C B}
       TD: W C B
     TR
       TH: 3
-      TD: {B C C C W}
+      TH: {B C C C W}
       TD: {B C W}
       TD: {W A R D}

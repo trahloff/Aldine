@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures';
+import { test, expect, makesAccessible } from '../fixtures';
 import { createProject, createPaperProject, openProject, expectTypesetOk, cleanup } from './helpers';
 
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -309,11 +309,12 @@ test.describe('PDF preview', () => {
   test('the PDF pane download menu offers the .bbl arXiv asks for, through the output route, and so does the palette', async ({ page, request }) => {
     const id = await createPaperProject(request, 'Pane Bbl');
     try {
+      await makesAccessible(page);
       await openProject(page, id);
       await expectTypesetOk(page);
       await page.getByTestId('pdf-download').click();
       const menu = page.getByTestId('pdf-download-menu');
-      await expect(menu.getByRole('menuitem')).toHaveText(['Download PDF', 'Download source (.zip)', /^Download for submission/, 'main.bbl', 'main.log']);
+      await expect(menu.getByRole('menuitem')).toHaveText(['Download PDF', /^Accessible PDF… Beta/, 'Download source (.zip)', /^Download for submission/, 'main.bbl', 'main.log']);
       await expect(menu.getByTestId('download-arxiv-hint')).toHaveText('arXiv needs main.bbl; the ZIP leaves it out.');
       const [file] = await Promise.all([page.waitForEvent('download'), menu.getByTestId('download-bbl').click()]);
       expect(file.suggestedFilename()).toBe('main.bbl');

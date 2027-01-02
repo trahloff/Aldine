@@ -9,10 +9,14 @@ const SHORT_FORMS = /^(?:ibid|etc|usw|const|resp|viz)$/;
 /** Names with what the text calls them. */
 const CALLED = { BR: /^(?:branching|verzweigung|embranchement)/, CL: /^(?:confidence|konfidenz|confiance|confianza)/, CFL: /^(?:courant|friedrichs)$/, Lim: /^(?:limits?|limites?|grenzwert)$/ };
 /** Functions, which nobody types as letters before a bracket but for themselves. */
-const FUNCTIONS = /^(?:exp|sinh|cosh|tanh|sign|span|Lim|rank|Span|Sign|Rank|Exp)$/;
+const FUNCTIONS = /^(?:exp|sinh|cosh|tanh|sign|span|Lim|rank|Span|Sign|Rank|Exp|diag|Diag|offdiag|supp|trace|Trace|cov|Cov|COV|var|Var|VAR|corr|Corr)$/;
+/** Functions whose argument may stand without a bracket, cos u_x. */
+const CIRCULAR = /^(?:sin|cos|tan|cot|sinh|cosh|tanh)$/;
+/** The four kinds of answers of a test. */
+const ANSWERS = ['tp', 'fp', 'tn', 'fn', 'TP', 'FP', 'TN', 'FN'];
 
 /** Names as [run, why, place]: `place` as in names.js. `formulas` are the bare formulas, `typed` all of them with their commands, `whole` the files with their references. */
-function typedNames({ runs, below, called, scripted, names, typed, texts, words, formulas, whole }) {
+function typedNames({ runs, below, called, scripted, names, typed, texts, words, formulas, whole, parts, commands }) {
   const found = [];
   const has = (run) => runs.has(run) && !names.has(run);
   const speaks = (is) => [...words.keys()].some((w) => is.test(w));
@@ -24,6 +28,50 @@ function typedNames({ runs, below, called, scripted, names, typed, texts, words,
   if (whole.some((text) => /\$\s*et[\s~.]*(?:\$[\s~]*\$)?[\s~]*al[\s~.]*\$/.test(text)) && isLatin('et') && isLatin('al') && !whole.some((text) => /(?<!et[\s.~]{0,3}\$[\s~]{0,3})\$\s*al[\s.~]*\$/.test(text))) for (const run of ['et', 'al']) if (!names.has(run)) found.push([run, 'given', false]);
   for (const [run, is] of Object.entries(CALLED)) if (has(run) && !is.source.startsWith('^(?:limit') && (called.has(run) || scripted.has(run) || new RegExp(`(?:^|[^A-Za-z\\\\])${run}(?![A-Za-z])`).test(typed)) && speaks(is)) found.push([run, 'called', false]);
   for (const run of runs.keys()) if (FUNCTIONS.test(run) && has(run) && new RegExp(`(?<![A-Za-z\\\\])${run}\\s*(?:_\\s*(?:\\w|\\{[^{}]*\\})\\s*)?(?:\\\\left\\s*)?(?:\\(|\\\\\\{|\\[)`).test(typed)) found.push([run, 'called', false]);
+  for (const run of runs.keys()) if (CIRCULAR.test(run) && has(run) && new RegExp(`(?<![A-Za-z\\\\])${run}(?:\\s*\\\\[a-z]|\\s*\\(|\\s+[A-Za-z](?![A-Za-z]))`).test(typed)) found.push([run, 'given', false]);
+  // c\, Im \oint f, (Re w, Im w) and {\mathrm Im} Z, where \mathrm takes one letter: no product begins with those before such a sign
+  for (const run of ['Re', 'Im']) if (has(run) && new RegExp(`(?<![A-Za-z\\\\])${run}\\s*(?:\\\\[,;! ]\\s*)*(?:\\\\(?:oint|int|sum|left|big|langle|math(?:cal|scr|frak|bb)|Delta|Psi|Phi|Omega|Gamma|chi|psi|phi|pi|omega|varepsilon|epsilon|xi|zeta|sigma|Sigma|lambda|Pi|rho|eta|tau)(?![A-Za-z])|\\{|\\[)|\\{\\s*\\\\(?:mathrm|rm)\\s+${run}\\s*\\}`).test(parts) && (!/(?<![A-Za-z\\])[RI]\s*_/.test(typed) || runs.has(run === 'Re' ? 'Im' : 'Re') || names.has(run === 'Re' ? 'Im' : 'Re') || /\\mathrm\s+(?:Re|Im)/.test(parts))) found.push([run, 'given', false]);
+  // \newcommand{\Um}{\mathrm{Um}}: what a command of the same name writes is one thing without it too
+  for (const [name, { body, count }] of commands) if (body && !count && /^[A-Za-z]{2,6}$/.test(name) && has(name) && new RegExp(`\\\\(?:rm|bf|sf|mathrm|mathbf|mathsf|text|textrm|textbf|operatorname\\*?|mbox)(?![A-Za-z])[\\s{]*(?:\\\\(?:rm|bf|sf)\\s*)?${name}(?![A-Za-z])`).test(body)) found.push([name, 'called', isOnlyBelow(name) ? 'index' : /^[a-z]{2}$/.test(name) && 'words']); // c + pt may be p times t
+  // "the folding map $fo: A \to B$"
+  for (const text of texts) for (const [, word, run] of text.matchAll(/(\p{L}{4,})\s+(?:map|mapping|morphism|homomorphism|function|functor|functional)s?\s+\$\s*([A-Za-z]{2,4})\s*:/gu)) if (has(run) && word.toLowerCase().startsWith(run.toLowerCase())) found.push([run, 'called', false]);
+  // $TxtPool$, which is a name below another too
+  for (const run of runs.keys()) if (has(run) && /^(?:[A-Z][a-z]+){2,}$/.test(run) && run.length > 4 && /[a-z]{2}/.test(run)) found.push([run, 'given', false]);
+  for (const run of runs.keys()) if (has(run) && /^[A-Z]{1,3}[A-Z][a-z]{2,}$/.test(run) && new RegExp(`_\\s*\\{\\s*${run}\\s*\\}`).test(typed)) found.push([run, 'given', false]);
+  // yards $I$ and $II$: nobody types the square of I so
+  for (const run of ['II', 'III']) if (has(run) && (new RegExp(`\\$\\s*${run}\\s*\\$`).test(parts) || new RegExp(`[_^]\\s*\\{[^{}]*,\\s*${run}\\s*[,}]`).test(typed))) found.push([run, 'given', false]);
+  // what is false and what is true of an answer that is positive
+  if (['false', 'positive'].every((w) => words.has(w) || words.has(`${w}s`)) || words.has('positives')) for (const run of ANSWERS) if (has(run) && ANSWERS.some((o) => o !== run && (runs.has(o) || names.has(o))) && isOnlyBelow(run)) found.push([run, 'label', 'index']);
+  // n_{ir} of what is irrelevant, or infrared
+  if (has('ir') && isOnlyBelow('ir') && !runs.has('ri') && [...words].some(([w, n]) => n > 2 && /^(?:irrelevant|infrared)$/.test(w))) found.push(['ir', 'label', 'index']);
+  // df = \mathrm{tr}(W), the degrees of freedom
+  if (has('df') && words.has('freedom') && /\\(?:mathrm|mbox|text|textrm|operatorname)\s*\{\s*df\s*\}/.test(parts) && /(?<![A-Za-z\\])df\s*[=_]/.test(typed)) found.push(['df', 'called', false]);
+  // the roots of BC_n, and the $XXZ$ chain of spins
+  if (has('BC') && /(?<![A-Za-z\\])BC\s*\}?\s*_/.test(typed) && (words.has('roots') || (words.has('root') && (words.has('system') || words.has('systems'))))) found.push(['BC', 'called', false]);
+  for (const text of texts) for (const [, run] of text.matchAll(/(?:\$|\\\()\s*([XYZ]{2,3})\s*(?:\$|\\\))[\s~-]+(?:order|spin|Heisenberg|model|chain|magnet|antiferromagnet|ferromagnet|Hamiltonian|universality|anisotropy|symmetry|interaction|exchange|phase)/g)) if (has(run) && !(run.length === 2 && run[0] === run[1]) && ['spin', 'spins', 'heisenberg', 'magnet', 'magnetic', 'vortex'].some((w) => words.has(w))) found.push([run, 'called', false]);
+  // \sqrt{s_{NN}}, the energy of two nucleons that collide
+  if (has('NN') && /\\sqrt\s*\{\s*s\s*_\s*\{\s*NN\s*\}/.test(parts)) found.push(['NN', 'label', 'index']);
+  // D_{dg}(A) in a paper that writes "dg categories" in its text
+  for (const run of below.keys()) if (/^d[a-z]$/.test(run) && has(run) && isOnlyBelow(run) && texts.reduce((n, text) => n + (text.match(new RegExp(`(?<![A-Za-z$\\\\{])${run}[- ]\\p{L}{4}`, 'gu')) || []).length, 0) > 2) found.push([run, 'label', 'index']);
+  // the point $iii)$ of a list
+  for (const run of ['ii', 'iii', 'vii', 'viii']) if (has(run) && texts.some((text) => new RegExp(`\\$\\s*\\(?\\s*${run}\\s*\\)\\s*\\$|\\(\\s*\\$\\s*${run}\\s*\\$\\s*\\)|\\$\\s*${run}\\s*\\$\\s*\\)`).test(text))) found.push([run, 'given', false]);
+  // (TMTSF)_2: five capitals or more, four of them different, that are no row of points
+  for (const run of runs.keys()) if (/^[A-Z]{5,8}$/.test(run) && has(run) && new Set(run).size > 3 && ![...run].every((c, i) => !i || c > run[i - 1]) && ![...runs.keys()].some((o) => o !== run && o.length === run.length && [...o].sort().join('') === [...run].sort().join(''))) found.push([run, 'called', false]);
+  // $df = 3$
+  if (has('df') && words.has('freedom') && /(?<![A-Za-z\\])df\s*=\s*\d/.test(typed) && !found.some(([run]) => run === 'df')) found.push(['df', 'called', false]);
+  // the $n^{th}$ loaf: nothing else in the formula, and a word behind it
+  if (has('th') && texts.some((text) => /(?:\$|\\\()\s*(?:[A-Za-z\d]|\([^()$]{1,9}\)|\\[a-z]+)\s*\^\s*\{\s*th\s*\}\s*(?:\$|\\\))[\s~-]+\p{L}{3}/u.test(text))) found.push(['th', 'ordinal', 'index']);
+  // \beta \otimes Id
+  if (has('Id') && /(?<![A-Za-z\\])Id\s*(?:\^\s*\{[^{}]*\}\s*)?\\(?:otimes|circ|oplus)(?![A-Za-z])|\\(?:otimes|circ|oplus)\s*Id(?![A-Za-z])/.test(typed)) found.push(['Id', 'called', false]);
+  // \mathbf W_{qs}, whose other places of two letters and more are names, typed in italics too
+  const placesAt = new Map();
+  for (const [, base, run] of typed.matchAll(/((?:\\[A-Za-z]+\s*)?(?:\{\s*)?\\?[A-Za-z]+(?:\s*\})?)\s*_\s*\{\s*([A-Za-z]{2,5})\s*\}/g)) { const at = base.replace(/[\s{}]/g, ''); placesAt.set(at, (placesAt.get(at) || new Set()).add(run)); }
+  // F_{\mu\nu} and F_{i\sigma} beside it: a base with places
+  const hasPlaces = new Set([...typed.matchAll(/((?:\\[A-Za-z]+\s*)?(?:\{\s*)?\\?[A-Za-z]+(?:\s*\})?)\s*[_^]\s*\{\s*(?:\\[a-z]+\s*(?:\\[a-z]+|[a-z])|[a-z]\s*\\[a-z]+|[i-n]{2})\s*\}/g)].map(([, base]) => base.replace(/[\s{}]/g, '')));
+  for (const [at, all] of placesAt) {
+    const open = [...all].filter((run) => !names.has(run) && !(run.length > 3 && words.has(run)));
+    if (open.length === 1 && all.size > 2 && !hasPlaces.has(at) && new Set(open[0]).size > 1 && has(open[0]) && isOnlyBelow(open[0]) && !/^(?:[i-n][a-z]|[a-z][i-n]|ab|ba|pq|qp|rs|sr|xy|yx)$/.test(open[0]) && open[0].length < 4) found.push([open[0], 'label', 'index']);
+  }
   if (has('Lim') && (scripted.has('Lim') || called.has('Lim')) && speaks(CALLED.Lim)) found.push(['Lim', 'called', false]);
   // 95\%CL, and the CFL number
   if (has('CL') && /%\s*CL(?![A-Za-z])/.test(formulas.join('\n') + typed)) found.push(['CL', 'called', false]);
@@ -34,7 +82,7 @@ function typedNames({ runs, below, called, scripted, names, typed, texts, words,
   // (id \otimes \kappa), 1 = id
   if (has('id') && speaks(/^identi/) && /[(=,]\s*id\s*(?:\\(?:otimes|ot|circ|times|oplus)(?![A-Za-z])|[),])|\\(?:otimes|ot|circ|oplus)\s+id\s*[),]/.test(typed)) found.push(['id', 'called', 'words']);
   // N^{id} beside N^{Id}, or of a component of the identity
-  for (const run of ['id', 'Id']) if (has(run) && new RegExp(`[_^]\\s*\\{\\s*${run}\\s*\\}`).test(typed) && (run === 'Id' || (!/(?<![A-Za-z\\]|[_^]\s*\{\s*)id(?![A-Za-z])/.test(typed) && (runs.has('Id') || speaks(/^identit/)))) && !/(?<![A-Za-z\\])e\s*\^\s*\{\s*id\s*\}/.test(typed)) found.push([run, 'label', 'index']);
+  for (const run of ['id', 'Id']) if (has(run) && new RegExp(`[_^]\\s*\\{\\s*${run}\\s*\\}`).test(typed) && (run === 'Id' || (!/(?<![A-Za-z\\]|[_^]\s*\{\s*)id(?![A-Za-z])/.test(typed) && (runs.has('Id') || speaks(/^identit/)))) && !/(?<![A-Za-z\\])e\s*\^\s*\{\s*id\s*\}|_\s*\{\s*i\s*,?\s*1\s*\}/.test(typed)) found.push([run, 'label', 'index']); // x_{i1}, …, x_{id}
   // E_{th} of what is thermal, or of a threshold: below alone, for x^{th} is the end of a number
   if (below.has('th') && !names.has('th') && speaks(/^(?:thermal|threshold)/) && /_\s*\{\s*th\s*\}/.test(typed) && !/_\s*\{\s*(?:ht|[a-z]h|t[a-z])\s*\}/.test(typed.replace(/_\s*\{\s*th\s*\}/g, ''))) found.push(['th', 'label', 'index']);
   // \Delta_{el} of the electrons, where nothing else below has an e or an l
@@ -50,6 +98,15 @@ function typedNames({ runs, below, called, scripted, names, typed, texts, words,
     // or behind no letter at all, qc(X)
     if (greek && 5 * fronts.filter((f) => f === greek).length >= 3 * fronts.length && !fronts.some((f) => f !== greek && (isGreek(f) || /^[A-Za-z\d]$/.test(f))) && called.get(run) > 0) found.push([run, 'called', false]);
   }
+  // "with $sng$ the sign function", "where int is the interior": what has an article and a kind is one thing
+  const KIND = 'function|functional|operator|map|mapping|functor|transform|transformation|projection|interior|exterior|closure|boundary|hull|norm|trace|sign|signum|identity';
+  const COMMON = /^(?:that|then|than|this|these|with|have|has|had|was|were|used|uses|such|each|both|also|here|let|see|set|map|one|two|its|our|the|for|and|are|but|not|any|all|can|may|only|some|when|over|into)$/i;
+  for (const [run] of runs) if (/^[A-Za-z]{2,5}$/.test(run) && !COMMON.test(run) && has(run) && (run.length > 2 || called.has(run) || isOnlyBelow(run))) {
+    const told = new RegExp(`\\b(?:with|where|and|here|let)\\s+(?:\\$\\s*)?${run}(?:\\s*\\([^$]{0,12}\\))?\\s*(?:\\$)?\\s+(?:is\\s+|be\\s+|being\\s+|denotes\\s+|denoting\\s+|stands\\s+for\\s+)?(?:the|an?)\\s+(?:\\p{L}+[\\s-]+){0,3}(?:${KIND})(?!\\p{L})`, 'iu');
+    if (texts.some((text) => text.includes(run) && told.test(text))) found.push([run, 'called', isOnlyBelow(run) && 'index']);
+  }
+  // w_{sm} of the small bricks: "small" stands everywhere, and here in the same sentence
+  if (has('sm') && isOnlyBelow('sm') && texts.some((text) => /\bsmall\b[^.$]{0,60}\$[^$]{0,12}_\s*\{\s*sm\s*\}/.test(text))) found.push(['sm', 'called', 'index']);
   // 7 GeV/$fm^{3}$
   if (has('fm') && texts.some((text) => /[kMG]eV\s*(?:\})?\s*\/\s*\$?\s*(?:\\[,;]|~)?\s*fm(?![a-z])/.test(text))) found.push(['fm', 'given', false]);
   return found;
@@ -76,12 +133,16 @@ const ONE_LETTER = /^[BCFHIKNOPSUVWY]$/;
  * have a small letter behind each capital by chance. Two elements of two letters, or one
  * with an O, an H or the like, and a number below one of them.
  */
-function joinElements(out, letter) {
-  const core = (x) => letter(x) || (x?.type === 'msub' && letter(x.base)) || '';
+function joinElements(out, letter, isElement = () => false) {
+  const core = (x) => letter(x) || (isScripted(x) && letter(x.base)) || '';
+  // $Cu$ and V_{Si} in a paper of NaFe$_3$Si$_2$
+  if (out.length === 2 && ELEMENT.test(core(out[0]) + core(out[1])) && letter(out[0]) && isElement(core(out[0]) + core(out[1]))) { const name = core(out[0]) + core(out[1]); if (isScripted(out[1])) { out[1].base = { type: 'mi', text: name, upright: true }; out.shift(); } else out.splice(0, 2, { type: 'mi', text: name, upright: true }); return; }
+  const isBracket = (x) => /^[()]$/.test((isScripted(x) ? x.base : x)?.text || '');
   const end = out.findLastIndex((x) => !isGap(x) && !/^[.,;]$/.test(x.text || '')) + 1;
-  if (end < 2 || end > 24 || !out.slice(0, end).every(core)) return;
+  if (end < 2 || end > 24 || !out.slice(0, end).every((x) => (x.type === 'msub' || !isScripted(x)) && (core(x) || isBracket(x)))) return;
   const found = [];
   for (let i = 0; i < end; i++) {
+    if (isBracket(out[i])) continue;
     const [one, next] = [core(out[i]), out[i + 1]];
     if (!/^[A-Z]$/.test(one)) return;
     if (letter(out[i]) && i + 1 < end && /^[a-z]$/.test(core(next))) {
@@ -93,7 +154,7 @@ function joinElements(out, letter) {
   }
   const long = found.filter((e) => e.n === 2);
   const isAmount = (x) => x?.type === 'mn' || /^[xyδ]$/u.test(x?.text?.normalize('NFKC') || '') || (x?.type === 'mrow' && x.kids.some((k) => k.type === 'mn') && x.kids.every((k) => k.type === 'mn' || /^[xyzδ+−.]$/u.test(k.text?.normalize('NFKC') || '')));
-  const below = found.filter((e) => isScripted(e.owner)).map((e) => e.owner.script);
+  const below = out.slice(0, end).filter(isScripted).map((x) => x.script);
   if (!below.length || !below.every(isAmount) || !below.some((x) => x.type !== 'mi') || !(long.length > 1 || (long.length && found.some((e) => /^[OHNFS]$/.test(e.name))))) return;
   for (const { i, n, name, owner } of found.reverse()) {
     const whole = { type: 'mi', text: name, upright: true };
@@ -205,10 +266,12 @@ function joinMicroUnits(out, letter, isMicro) {
     const owner = isScripted(out[k]) ? out[k] : null;
     const unit = owner ? owner.base : out[k];
     const isCounted = isNumber(out.slice(0, i).findLast((y) => !isGap(y)));
-    if (unit?.type === 'mi' && unit.upright && k === i + 1 && !unit.parted && isMicro(unit.text) && (isCounted || !i)) { unit.text = `µ${unit.text}`; out.splice(i, 1); continue; }
+    if (unit?.type === 'mi' && unit.upright && (k === i + 1 || isCounted) && (!unit.parted || isCounted) && isMicro(unit.text) && (isCounted || !i)) { unit.text = `µ${unit.text}`; out.splice(i, k - i); continue; }
     let run = '';
     while (letter(out[k + run.length])) run += letter(out[k + run.length]);
-    if (isCounted && run.length > 1 && isMicro(run)) out.splice(i, k - i + run.length, { type: 'mi', text: `µ${run}`, upright: true });
+    // tens of $\mu eV$: the unit is all there is
+    const isAll = !i && run.length > 1 && /(?:eV|Hz|Pa|Jy)$/.test(run) && !out.slice(k + run.length).some((x) => !isGap(x));
+    if ((isCounted || isAll) && run.length > 1 && isMicro(run)) out.splice(i, k - i + run.length, { type: 'mi', text: `µ${run}`, upright: true });
   }
 }
 

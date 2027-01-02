@@ -4,7 +4,7 @@ const path = require('path');
 const { placeOf, readAs, unescape, utf8 } = require('./record.js');
 const { typedFormula } = require('./typedmath.js');
 const { isAbroad, hasWordsAbroad } = require('./glosses.js');
-const { namesIn, withoutAccents, withoutMarks } = require('./names.js');
+const { weighRest, namesIn, withoutAccents, withoutMarks } = require('./names.js');
 const { gathers } = require('./guard.js');
 const { formulasIn, withoutFormulas } = require('./formulas.js');
 
@@ -212,7 +212,7 @@ function isLikeAWord(word) {
 const NAMES_OF_THINGS = /^(src|dst|tgt|ref|img|obs|env|est|avg|pos|neg|enc|dec|emb|cls|seg|val|idx|len|num|tok|ctx)$/;
 const SHORT_NAMES = /^(old|new|off|out|cut|src|dst|tgt|ref|img|obs|env|est|avg|pos|neg|gen|enc|dec|emb|rec|reg|cls|seg|det|adv|cur|pre|acc|val)$/;
 /** The usual short names an index spells even when the paper's prose never writes them out: max, opt, eff and their like. in/out count only inside \text or \mathrm. */
-const INDEX_WORDS = /^(max|min|opt|ref|eff|tot|avg|loc|obs|pred|init|train|test|src|tgt|net|app|ext|crit|total|norm|mean|exp|err|const|best|new|old|next|prev|last|start|stop|end|true|low|high|full|pot|rad|rot|vib|mag|grav)$/;
+const INDEX_WORDS = /^(fix|thr|cpl|cutoff|max|min|opt|ref|eff|tot|avg|loc|obs|pred|init|train|test|src|tgt|net|app|ext|crit|total|norm|mean|exp|err|const|best|new|old|next|prev|last|start|stop|end|true|low|high|full|pot|rad|rot|vib|mag|grav)$/;
 
 /** What \def makes of single bytes, \def<8E>{\'e}, in a text from before UTF-8 that names no encoding: Map from the byte's character to its letter. */
 const MARKS = { "'": '\u0301', '`': '\u0300', '^': '\u0302', '"': '\u0308', '~': '\u0303', c: '\u0327', '=': '\u0304', '.': '\u0307', v: '\u030c', u: '\u0306', H: '\u030b', r: '\u030a', k: '\u0328' };
@@ -455,7 +455,7 @@ class Source {
         for (let i = m.index + m[0].length; i < end && depth > 0; i++) {
           if ('([{'.includes(part[i])) depth++;
           else if (')]}'.includes(part[i])) depth--;
-          else if (part[i] === ',' && depth === 1) { if (!/^[a-z][A-Z]+$/.test(m[1])) this.functions.add(m[1]); break; }
+          else if (part[i] === ',' && depth === 1) { if (!/^[a-z][A-Z]+$/.test(m[1]) && !(/^[A-Z][a-z][A-Z]$/.test(m[1]) && !this.words().has(m[1].toLowerCase()))) this.functions.add(m[1]); break; }
         }
       }
     }
@@ -540,7 +540,7 @@ class Source {
 
   /** "AS^2" for each AS$^2$ of the paper. */
   namesWithDigit() {
-    return (this.digitsBehind ??= new Set(this.own().flatMap((file) => [...this.bare(file).matchAll(/(\p{L}+)\$\s*(?:\{\s*\})?\^\s*(?:\{\s*)?([2-9])\s*(?:\}\s*)?\$/gu)].map((m) => `${m[1]}^${m[2]}`))));
+    return (this.digitsBehind ??= new Set(this.own().flatMap((file) => [...this.bare(file).matchAll(/(\p{L}+|\d+)\$\s*(?:\{\s*\})?\^\s*(?:\{\s*)?([02-9])\s*(?:\}\s*)?\$/gu)].map((m) => `${m[1]}^${m[2]}`))));
   }
 
   /** F1, mAP50 and P@5 typed as one: \\mathrm{F1} is a name, \\mathrm{F}1 may be a product, and \\mathrm{km2} or \\mathrm{ln2} is none. */
@@ -565,6 +565,7 @@ class Source {
     const isUpright = () => this.isSetApart(word);
     // an upright IX is a Roman number, whatever the paper has I times X for
     if (this.namesGiven().has(word)) return true;
+    if (word.length > 3 && this.arePlaces(word)) return false; // T_{abcd}
     if (/^[A-Z]{2}$/.test(word)) return !/^[IVX]+$/.test(word) && isUpright();
     if (word.length < 3 || ([...word].every((c, i) => !i || c.charCodeAt() === word.charCodeAt(i - 1) + 1) && !isUpright())) return false;
     // tDu(x, y) is t times Du(x, y)
@@ -587,7 +588,11 @@ class Source {
   plainLines(file) { return this.lines(file).map(withoutComment); }
 
   /** Letters typed as a product that are one name, by what shows it: see names.js. */
-  namesGiven() { return (this.given ??= namesIn(this)).names; }
+  namesGiven() {
+    // the last step asks for the names there are so far
+    if (!this.given) { this.given = namesIn(this); weighRest(this, this.given); }
+    return this.given.names;
+  }
 
   /** Short runs of letters of which the paper does not settle whether they are a name or a product: name -> { points, times, doubt }, doubt 1 for the closest. */
   namesInDoubt() { this.namesGiven(); return this.given?.doubts || new Map(); }
@@ -595,6 +600,15 @@ class Source {
   /** Whether letters in bold are one name, \\mathbf{Tb}. */
   isBoldName(name) { return this.namesGiven().size >= 0 && !!this.given?.bold?.has(name); }
   /** Whether capitals of one group in bold are a product of matrices, \\mathbf{QRSR}. */
+  /** Whether WW in \textbf is a letter twice, which stands in bold by itself too. */
+  isSquareInBold(run) { const typed = [...this.partsInFormulas()].join('\n'); return new RegExp(`\\\\(?:textbf|mathbf|bm|boldsymbol)\\s*\\{\\s*${run[0]}\\s*\\}`).test(typed); }
+  /** Whether the paper has Si in formulas of elements, NaFe$_3$Si$_2$. */
+  isElement(run) {
+    if (this.arePlaces(run)) return false;
+    this.elements ??= new Map();
+    if (!this.elements.has(run)) this.elements.set(run, this.own().some((file) => new RegExp(`(?<![A-Za-z\\\\])(?:[A-Z][a-z]?[$_{}\\d.(]*)+${run}(?=[$_{}\\d)(A-Z.,;\\s-])(?!\\$)|(?<![A-Za-z\\\\$])${run}[$\\s]*_[{\\d][^a-z]{0,8}[A-Z]`).test(this.bare(file))));
+    return this.elements.get(run);
+  }
   isBoldProduct(run) { return this.namesGiven().size >= 0 && !!this.boldProducts?.has(run); }
   /** Whether capitals in script are one name, \\mathcal{BT}_n. */
   isScriptName(name) { return this.namesGiven().size >= 0 && !!this.given?.script?.has(name); }
@@ -602,6 +616,8 @@ class Source {
   /** Whether capitals of the blackboard are one operator of the paper. */
   isFacedName(face, name) { return this.namesGiven().size >= 0 && !!this.given?.faced?.has(`${face} ${name}`); }
   isBoardName(name) { return this.namesGiven().size >= 0 && !!this.given?.board?.has(name); }
+  /** Whether they are a name of the paper that is no operator, \\mathbb{AW}_2. */
+  isBoardPair(name) { return this.namesGiven().size >= 0 && !!this.given?.onBoard?.has(name); }
 
   /** Whether a run is a capital and then a name, KHH_*. */
   isBehindLetter(run) { return this.namesGiven().size > 0 && !!this.given.behindLetter?.has(run); }
@@ -622,6 +638,8 @@ class Source {
     const typed = new RegExp(String.raw`(?<![A-Za-z\\])([i-nrs])\s*=\s*(\d+,\d+)\s*(?:\$|\\\))(?:\s|~|\\[,;])*(?:\\(?:text|mathrm|si)\s*\{\s*)?${UNIT}(?![A-Za-zÀ-ž])`, 'g');
     return (this.amounts = new Set(this.own().flatMap((file) => [...this.bare(file).matchAll(typed)].map(([, letter, number]) => `${letter} ${number}`))));
   }
+  /** Whether the paper has $n^{th}$ for the n-th. */
+  countsWithTh() { return this.namesGiven().get('th') === 'ordinal'; }
   /** Whether the text is in another language than English. */
   isAbroad() { return (this.abroad ??= isAbroad(this.words())); }
   /** The same, and not for want of words. */
@@ -649,10 +667,10 @@ class Source {
   }
 
   /** Whether two small letters are a name the paper sets as a word elsewhere, \mathit{op}; not dx, and not i and j. */
-  isShortName(word) {
+  isShortName(word, isAmount = false) {
     if (!/^[a-z]{2}$/.test(word) || /^d|^[i-n]{2}$/.test(word)) return false;
     this.shortNames ??= new Set([...[...this.partsInFormulas()].join('\n').matchAll(/\\(?:text|textit|textrm|mathrm|mathit|mathsf|mathtt|operatorname)\*?\s*\{\s*([a-z]{2})\s*\}/g)].map((m) => m[1]).filter((w) => !/^(?:if|in|is|as|at|by|or|on|of|to|th|st|nd|rd)$/.test(w)));
-    return this.shortNames.has(word);
+    return this.shortNames.has(word) && (isAmount || !(this.namesGiven() && this.given.products?.has(word))); // \frac{ns}{k} beside 3~ns
   }
 
   /** The words of the author's files with their capitals. */
@@ -1017,25 +1035,29 @@ class Source {
   /**
    * What the author says about the headers of a table, in a comment line in it
    * or above it: % !header = none, first row, 2 rows, first column, 2 columns,
-   * rows 1, 7 and 13 where there are heads further down, or rows and columns.
-   * { rows, more, columns, column, file, line }, or null: `more` are the numbers
-   * of the rows further down. `to` is the event that ends it.
+   * rows 1, 7 and 13 where there are heads further down, columns 1 and 3 where
+   * others stand between them, or rows and columns.
+   * { rows, more, columns, apart, column, file, line }, or null: `more` are the
+   * numbers of the rows further down, `apart` those of columns with others between. `to` is the event that ends it.
    */
   headerOf(event, to) {
     const L = this.lines(event.file);
     const COUNT = '(first|1|2|3|two|three)';
     const LIST = '\\d{1,4}(?:(?: ?, ?(?:and )?| and )\\d{1,4}(?!\\d| column)){0,40}';
-    const WHOLE = new RegExp(`^(?:none|(?:${COUNT} rows?|rows? (${LIST}))?(?: ?, ?| and |, and | )?(?:(?:${COUNT} )?columns?)?)$`);
+    const WHOLE = new RegExp(`^(?:none|(?:${COUNT} rows?|rows? (${LIST}))?(?: ?, ?| and |, and | )?(?:columns? (${LIST})|(?:${COUNT} )?columns?)?)$`);
     const read = (line) => {
       const said = /^\s*%+\s*!header\s*=\s*(.*)$/i.exec((L[line] || '').trimEnd())?.[1].toLowerCase().replace(/\s+/g, ' ').slice(0, 400);
       const parts = said && WHOLE.exec(said);
+      if (said && !parts) (this.unreadHeaders ||= new Map()).set(`${event.file}:${line}`, { said, event: { file: event.file, line } });
       if (!parts) return null;
       const number = (word) => ({ first: 1, two: 2, three: 3 }[word] || Number(word || 0));
       const listed = [...new Set((parts[2] || '').match(/\d+/g)?.map(Number) || [])].filter(Boolean).sort((a, b) => a - b);
       let rows = number(parts[1]);
       while (listed[rows] === rows + 1) rows++;
-      const columns = said.includes('column') ? number(parts[3]) || 1 : 0;
-      return { rows, more: listed.slice(parts[1] ? 0 : rows), columns, column: columns > 0, file: event.file, line };
+      const apart = [...new Set((parts[3] || '').match(/\d+/g)?.map(Number) || [])].filter(Boolean).sort((a, b) => a - b);
+      const isApart = apart.some((n, i) => n !== i + 1);
+      const columns = isApart ? 0 : apart.length || (said.includes('column') ? number(parts[4]) || 1 : 0);
+      return { rows, more: listed.slice(parts[1] ? 0 : rows), columns, apart: isApart ? apart : null, column: columns > 0 || isApart, file: event.file, line };
     };
     const last = to?.file === event.file ? Math.min(to.line, event.line + MOST_ROWS) : event.line;
     for (let line = event.line; line <= last; line++) { const said = read(line); if (said) return said; }

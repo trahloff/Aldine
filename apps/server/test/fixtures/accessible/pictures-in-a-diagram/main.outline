@@ -3,7 +3,7 @@ P: Bea Moor
 P: November 14, 2023
 P: Small pictures stand in the places of a diagram,
 P: X
-  Formula alt=a diagram of 2 rows; row 1: a picture, a picture; row 2: capital X, a picture; arrow from a picture in row 1 column 1 to a picture in row 1 column 2; arrow from a picture in row 1 column 2 to a picture in row 2 column 2; end diagram
+  Formula alt=a diagram of 2 rows; row 1: a picture, a picture; row 2: capital X, a picture; arrow from a picture in column 1 to a picture in row 1 column 2; arrow from a picture in row 1 column 2 to a picture in row 2; end diagram
 P: and in those of another,
 P: Y
   Formula alt=a diagram of 1 row; row 1: a picture, capital Y; arrow from a picture to capital Y; end diagram
