@@ -1124,7 +1124,7 @@ test.describe('accessible PDF', () => {
   test('says that one of yours waits for another paper, and does not ask again by itself', async ({ page, request }) => {
     id = await paper(request, 'Accessible second');
     await answers(page, id, [{ report: report({ passed: true }) }]);
-    const waits = 'You already have an accessible PDF waiting in line, for another project or branch. Try again when that one has begun, or cancel it where you asked for it.';
+    const waits = 'You already have an accessible PDF waiting in line, for another project or branch. Try again when that one has begun, or cancel it where you asked for it. If you closed that tab, wait three minutes.';
     let asked = 0;
     await page.route(`**/api/projects/${id}/accessible`, (route) => (asked++ ? route.fallback() : route.fulfill({ status: 409, json: { error: waits } })));
     await openProject(page, id);

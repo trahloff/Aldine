@@ -275,7 +275,7 @@ const second = await start(S, sam);
 eq([second.waiting, second.step, first.waiting], [true, ANOTHER, undefined], 'who comes second waits, and is told what for');
 eq((await start(S, sam)).job, second.job, 'one place for one person and branch');
 const refused = await call('POST', `/api/projects/${S2}/accessible`, sam, {});
-eq([refused.statusCode, refused.json().error], [409, 'You already have an accessible PDF waiting in line, for another project or branch. Try again when that one has begun, or cancel it where you asked for it.'], 'nor a second one for another project');
+eq([refused.statusCode, refused.json().error], [409, 'You already have an accessible PDF waiting in line, for another project or branch. Try again when that one has begun, or cancel it where you asked for it. If you closed that tab, wait three minutes.'], 'nor a second one for another project');
 eq((await call('POST', `/api/projects/${S}/accessible`, sam, { branch: 'draft' })).statusCode, 409, 'nor for another branch');
 const own = await start(P, owner);
 eq(own.job, first.job, 'who has one running is given that');
@@ -351,6 +351,16 @@ eq([await state(P, ahead.job, owner), await state(S, asleep.job, sam)], ['done',
   await look(b.job, live);
   await go(b.job, dead);
   eq(await look(b.job), 404, 'an answer on its way to one that left does not bring it back');
+
+  const e = await long(() => ask(dead));
+  for (let i = 0; i < 60; i++) await look(e.job, `invented-${i}`);
+  const { currentAccessible } = await import('../src/accessible.ts');
+  const job = currentAccessible(`u:${(await call('GET', '/api/auth/me', kim)).json().user.id}`, K, 'main');
+  eq([...job.askers.keys()], [dead], 'a question about it joins nobody');
+  for (let i = 0; i < 60; i++) await ask(`joined-tab-${i}`);
+  eq([job.askers.size, job.askers.has(dead), job.askers.has('joined-tab-59')], [50, false, true], 'and there is an end to those who join');
+  for (const name of [...job.askers.keys()]) await go(e.job, name);
+  eq(await look(e.job), 404, 'setup: all have left');
 
   // a page from before this has no name to give
   const c = await ask(live);

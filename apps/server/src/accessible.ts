@@ -36,9 +36,9 @@ const JOB_TTL_MS = Number(process.env.ALDINE_ACCESSIBLE_JOB_TTL_MS || 30 * 60_00
 /** ALDINE_ACCESSIBLE_PDF=0: nobody on this server is offered one, and none is made. */
 export const accessibleOff = (): boolean => process.env.ALDINE_ACCESSIBLE_PDF === '0';
 export const ACCESSIBLE_OFF = 'Accessible PDFs are switched off on this server.';
-export const ACCESSIBLE_WAITS = 'You already have an accessible PDF waiting in line, for another project or branch. Try again when that one has begun, or cancel it where you asked for it.';
+export const ACCESSIBLE_WAITS = 'You already have an accessible PDF waiting in line, for another project or branch. Try again when that one has begun, or cancel it where you asked for it. If you closed that tab, wait three minutes.';
 /** Without sign-in a person is an address, and another may be behind the same one. */
-export const ACCESSIBLE_WAITS_HERE = 'An accessible PDF from your network address is already waiting in line, for another project or branch. Try again when that one has begun, or cancel it where it was asked for.';
+export const ACCESSIBLE_WAITS_HERE = 'An accessible PDF from your network address is already waiting in line, for another project or branch. Try again when that one has begun, or cancel it where it was asked for. If that tab was closed, wait three minutes.';
 /**
  * With which engines the app offers one; null: with none, as it is switched off,
  * the compiler's image is too old or it has not answered yet. While the compiler
@@ -612,8 +612,6 @@ export interface AccessibleJob {
   status?: number;
   /** The dialogs that follow it, each with when it last asked how it is going. */
   askers: Map<string, number>;
-  /** Those that left: an answer still on its way to one does not bring it back. */
-  left: Set<string>;
   place: Place;
 }
 
@@ -652,6 +650,7 @@ export function waitsForAccessible(owner: string): boolean {
 
 /** Pages from before askers had names send none. They count one by one, and no name of a page looks like these. */
 const OLD = 'old ';
+const MAX_ASKERS = 50;
 let olds = 0;
 const askerOf = (asker: unknown): string | null => (typeof asker === 'string' && /^[\w-]{8,64}$/.test(asker) ? asker : null);
 /** Whether one of its dialogs is still there. */
@@ -660,16 +659,16 @@ const isFollowed = (job: AccessibleJob): boolean => [...job.askers.values()].som
 /** Whoever asks for the one there is (currentAccessible): it stays in line until each of them has left. `asker`: the name the dialog gave itself. */
 export function joinAccessible(job: AccessibleJob, asker?: unknown): AccessibleJob {
   const name = askerOf(asker) ?? `${OLD}${olds++}`;
-  for (const [own, seen] of job.askers) if (Date.now() - seen > AWAY_MS) job.askers.delete(own);
-  job.left.delete(name);
   job.askers.set(name, Date.now());
+  // the one not heard of for longest makes room
+  if (job.askers.size > MAX_ASKERS) job.askers.delete([...job.askers].reduce((a, b) => (b[1] < a[1] ? b : a))[0]);
   return job;
 }
 
-/** A dialog has asked how it is going. */
+/** A dialog has asked how it is going. One that never joined, or left, does not join by that. */
 export function followAccessible(job: AccessibleJob, asker?: unknown): void {
   const name = askerOf(asker);
-  if (name) { if (!job.left.has(name)) job.askers.set(name, Date.now()); return; }
+  if (name) { if (job.askers.has(name)) job.askers.set(name, Date.now()); return; }
   for (const own of job.askers.keys()) if (own.startsWith(OLD)) job.askers.set(own, Date.now());
 }
 
@@ -682,7 +681,7 @@ export function followAccessible(job: AccessibleJob, asker?: unknown): void {
 export function startAccessible(projectId: string, branch: string, owner: string, author?: gitops.CommitAuthor, begin: () => boolean = () => true, end?: () => void, asker?: unknown): AccessibleJob {
   prune();
   const id = crypto.randomBytes(8).toString('hex');
-  const job: AccessibleJob = { id, owner, projectId, branch, state: 'running', waiting: true, step: 'Starting', startedAt: Date.now(), askers: new Map(), left: new Set(), place: {
+  const job: AccessibleJob = { id, owner, projectId, branch, state: 'running', waiting: true, step: 'Starting', startedAt: Date.now(), askers: new Map(), place: {
     ready: () => {
       if (!isFollowed(job)) { forget(job); return false; }
       return begin();
@@ -718,7 +717,7 @@ function work(job: AccessibleJob, author: gitops.CommitAuthor | undefined): Prom
 /** One of those who asked is gone, and no other. The last one's leaving gives up the place in line; a job that has begun goes on. */
 export function leaveAccessible(job: AccessibleJob, asker?: unknown): void {
   const name = askerOf(asker) ?? [...job.askers.keys()].find((own) => own.startsWith(OLD));
-  if (name) { job.askers.delete(name); job.left.add(name); }
+  if (name) job.askers.delete(name);
   if (job.waiting && !isFollowed(job)) forget(job);
 }
 
