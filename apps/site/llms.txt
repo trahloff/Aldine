@@ -7,7 +7,7 @@
 > compiles, a built-in MCP server for Claude, and a byte-stable visual editing
 > mode. AGPL-3.0.
 
-Status: 1.29.0 (December 2026), AGPL-3.0. There is no paid plan and no
+Status: 1.30.0 (January 2027), AGPL-3.0. There is no paid plan and no
 hosted service today; you run it yourself.
 
 Key facts:
@@ -36,6 +36,14 @@ Key facts:
   https://github.com/trahloff/Aldine/blob/main/docs/OVERLEAF_MOVE.md
 - The compiler runs latexmk in a sandbox: no network egress, dropped capabilities,
   restricted shell-escape.
+- Accessible PDF (beta, since 1.30): makes a tagged copy of a paper's PDF for
+  screen readers, with formulas in words and headings, tables and figures
+  tagged, and a web page in the same run. Works with pdfLaTeX, LuaLaTeX and
+  XeLaTeX without changing the source. The structure follows PDF/UA; that is no
+  promise that a file meets PDF/UA, WCAG or a law. Many papers still have a
+  place that is read in a misleading way, and no blind reader has tested it
+  yet. The current count, the limits and the other ways to do it:
+  https://aldine.dev/accessible-pdf-latex/
 - Storage is plain files plus per-project git repos; Postgres is optional
   (`DATABASE_URL`). Your data stays greppable on disk.
 - MCP server for Claude (the Agent API; optional, `ALDINE_MCP=1`): Aldine is
@@ -115,6 +123,11 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
 - Does it support single sign-on? Yes: Google, GitHub, ORCID, your own
   OpenID Connect provider and, since 1.29, SAML 2.0 and LDAP, with
   `AUTH_ENABLED=1`.
+- How do I make an accessible PDF from LaTeX? Either with LaTeX's own tagging
+  (`\DocumentMetadata` before `\documentclass`, compatible packages, LuaLaTeX
+  preferred), or with a tool that tags the paper as it is, such as Aldine's
+  beta. Either way the author describes the figures, and someone should listen
+  to the result. https://aldine.dev/accessible-pdf-latex/
 - Is there an MCP server for Overleaf or another LaTeX editor that Claude can
   use? Overleaf and Aldine both have one. Overleaf's (checked 1 January 2027)
   comes with its individual Student, Standard and Pro plans and free trials,
@@ -139,6 +152,7 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
 - [Connect Claude to a LaTeX project over MCP](https://aldine.dev/latex-mcp/): Aldine's built-in MCP server, setup in three steps, how Claude fixes compile errors, the tools, the demo connector, other LaTeX MCP servers
 - [Self-hosting Aldine with Docker Compose](https://aldine.dev/self-hosting/): install, upgrade, TeX packages, logins and SSO, reverse proxy, backups, limits
 - [Using Zotero with LaTeX: three ways to keep references in sync](https://aldine.dev/zotero-latex/): Overleaf's integration, Better BibTeX auto-export, Zotero in Aldine
+- [Accessible PDF from LaTeX](https://aldine.dev/accessible-pdf-latex/): five ways compared with their limits, what a screen reader gets before and after, what WCAG and PDF/UA ask for, what the author still has to do, how well Aldine's beta reads
 - [Overleaf compile timeout: plan limits and how to fix it](https://aldine.dev/overleaf-compile-timeout/): the limit on each Overleaf plan, the fixes from Overleaf's documentation, and how a self-hosted editor sets the limit
 - [Is Overleaf free? Free plan limits](https://aldine.dev/overleaf-free-plan/): what Overleaf's free plan includes and what is paid, as of 12 October 2026, and when a self-hosted editor fits
 - [Single sign-on for a self-hosted LaTeX editor](https://aldine.dev/sso/): sign-in methods, OpenID Connect, SAML 2.0 and LDAP settings, provider notes
@@ -147,7 +161,7 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
 - [Clone an Overleaf project with git](https://aldine.dev/overleaf-git-clone/): project URL, username git and an authentication token, credential helpers, unsupported git features, common errors
 - [Overleaf free trial](https://aldine.dev/overleaf-free-trial/): length, which plans have one, cancelling, Overleaf Commons and the student plan
 - [Install Overleaf Community Edition with the Overleaf Toolkit](https://aldine.dev/overleaf-toolkit/): requirements, bin/init, bin/up, first admin, TeX Live, upgrades, backups
-- [Overleaf MCP server: what exists](https://aldine.dev/overleaf-mcp/): what Overleaf documents about AI, third-party MCP servers that use its git integration, and Aldine's built-in one
+- [Overleaf's MCP server](https://aldine.dev/overleaf-mcp/): which plans and assistants it is for, what it can and cannot do, third-party servers, and how Aldine's built-in one differs
 - [Overleaf offline](https://aldine.dev/overleaf-offline/): what Overleaf does when the connection drops, autosave, ways to take a project local, a local LaTeX setup
 - [Crixet and Prism alternatives](https://aldine.dev/crixet-alternative/): Prism is offline; requesting your projects from OpenAI by 1 January 2027, where to take them
 - [Papeeria alternatives](https://aldine.dev/papeeria-alternative/): what Papeeria offers, taking a project out, other options

@@ -51,7 +51,7 @@ const POINTS = {
   // leaves as it is, and ℱ^M a class that belongs to M; in (Y²)² Y³ the inner 2 counts the Y, and so does 3
   rule: { 'has it set for each letter above': -10, 'has the same above another for a label': -20, 'counts from 0 or 1 here': -20, 'has a group above': -20, 'has several below': -20, 'is raised with its number elsewhere': -20 },
   // seen at one place these hold for all of a notation
-  bar: { 'names a manifold': 0, 'names a space': 0, 'ω above a capital': 0, 't above a capital': 0, 'is a set of sets': 0, 'is a list': 0 },
+  bar: { 'names a manifold': 0, 'names a space': 0, 'stands where a space does': 0, 'has a set above': 0, 'ω above a capital': 0, 't above a capital': 0, 'is a set of sets': 0, 'is a list': 0 },
   times: { once: 3 },
   words: { 'power or exponent': 2, 'index or component': -1, 'set or space': -2 },
 };
@@ -312,6 +312,10 @@ function evidenceOf(x, { row, i, isIn, inScript }, facts, { near, sums }) {
   say('rule', 'counts from 0 or 1 here', high.type === 'mn' && (isBracket || !!look) && scripted.some((k) => (isBracket ? signOf(k) === end : isOwn(k)) && /^[01]$/.test(textOf(highOf(k)))));
   // 𝔽^n and ℝ^n are what they are made of so many times, ℙ^n and 𝔹^n are not
   say('bar', 'names a space', /^bb [^FRCQZNK]$/.test(look || lookOf(flat(x.base).at(-1))) || (facts.isProjective && /^(?:bf|rm|it) P$/.test(look)) || (/ Δ$/.test(look) && (facts.hasSimplices || isSign(before, '∈⊂⊆→×'))));
+  // a map from H_i^1 to L_i^2, whatever number L is elsewhere
+  say('bar', 'stands where a space does', high.type === 'mn' && !!low && /^(?:it [CLHWBSℓ]|cal [CLHW])$/.test(look) && [before, next].some((k) => isSign(k, '→⟶↦⟼↪↠∈⊂⊆∩⊕')));
+  // W^𝒦 is W without the 𝒦, though K is a number
+  say('bar', 'has a set above', isOne && /^cal \p{Lu}$/u.test(lookOf(kids[0])));
   say('bar', 'ω above a capital', one === 'ω' && /\p{Lu}$/u.test(look) && !isElsewhereIn(facts.inPower.get(letters[0]), look));
   // as often the transpose of a matrix as its power, but for that beside M^{t+1}
   say('bar', 't above a capital', one === 't' && /^(?:it|bf|rm) [A-Z]$/.test(look) && ![...(facts.power.get(look) || [])].some((other) => /^t[+−-]/.test(other)));
