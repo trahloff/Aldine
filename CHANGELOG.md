@@ -24,6 +24,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   that head says, such as the due date, is read once before the text.
 - A table of shares, such as the grades of a syllabus, no longer has its first
   row taken for the header: 15% was heard under "60 percent".
+- Formulas in accessible PDFs: the places above a tensor that is summed over
+  with itself, as in `g^{ab} g_{bc}`, and the number of one of several, as in
+  `g_t^i` beside `g_t^1`, are no longer read as powers.
 - The compiler image can be built from source again on servers whose kernel
   spreads addresses widely, such as Ubuntu 24.04 (`vm.mmap_rnd_bits=32`). The
   memory check of the recording pdfTeX often died there before it began, and the

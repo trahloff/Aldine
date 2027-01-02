@@ -1,0 +1,31 @@
+H1: The first and the others
+P: Ada Miller
+H2: 1 A letter with a first above it
+P: The slope of the i-th dough at the hour t is hi t, and its square is (hi t)2. We add them up, from the first t
+  Formula alt=i
+  Formula alt=t
+  Formula alt=h sub t superscript i
+  Formula alt=open paren h sub t superscript i close paren squared
+  Formula alt=the square root of the sum from s equals 1 to t of open paren h sub s superscript 1 close paren squared end root comma, the square root of the sum from s equals 1 to t of open paren h sub s superscript i close paren squared end root comma, the square root of the sum from s equals 1 to t of open paren h sub s superscript vertical bar capital D vertical bar end superscript close paren squared end root. equation (1)
+  Formula alt=the fraction h sub t superscript i over the square root of m sub t plus c end root end fraction
+  Formula alt=m sub t equals b m sub t minus 1 end sub plus open paren 1 minus b close paren h sub t superscript 2
+H2: 2 Powers
+P: After i hours there are 2i crumbs, 3i spots and xi + 4x3 seeds, where x3 + x2 − 4x + 1 = 0. The area is 3r2 + 
+  Formula alt=i
+  Formula alt=2 to the i
+  Formula alt=3 to the i
+  Formula alt=x to the power i end power plus 4 x cubed
+  Formula alt=x cubed plus x squared minus 4 x plus 1 equals 0
+  Formula alt=3 r squared plus 2 r
+  Formula alt=a squared plus b squared equals c squared
+  Formula alt=5 y squared plus y cubed
+  Formula alt=u squared plus 2 u v plus v squared equals open paren u plus v close paren squared
+  Formula alt=y to the power vertical bar capital D vertical bar end power
+  Formula alt=2 to the power vertical bar capital D vertical bar end power
+  Formula alt=the sum from k equals 0 to 9 of z to the k is less than 5
+  Formula alt=z squared is less than 1
+  Formula alt=the fraction 1 over z to the 4 end fraction is greater than 1
+  Formula alt=h
+  Formula alt=h squared plus 3 h to the 4
+  Formula alt=p squared plus q squared minus 7
+  Formula alt=s squared plus 3 s to the 4

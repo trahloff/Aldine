@@ -404,6 +404,12 @@ papers nobody had fitted it to, powers that are told "superscript" fell from 108
 places to 78. To change a point, mark places first and fit anew: a point moved
 by hand mends one paper and breaks the next.
 
+Two things a paper shows outweigh all that speaks for a power: a letter with two
+places above it beside the same letter with one of them below, g^{ab} g_{bc}, and
+a letter with an index whose first is there, h_t^i beside h_s^1 and h_s^i. A label
+of several letters, the 2h of a grid in v^{2h} and A^{2h}, shows neither: A^{2k}
+beside x^{2k} looks the same and is a power.
+
 Last comes surelabels.js, for what no letter of a paper can change: 0^m and the
 vector 0^d, ℝ^{+∗}, a word of bits as 110^n1, m^{1S} where the text has 1S, δ³(x)
 in a paper with Dirac's function, and ³He, whose number TeX hangs on the letter
