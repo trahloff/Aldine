@@ -27,7 +27,7 @@ export const pagesText = (pages: number[]): string => {
 };
 /** A long list by its first names. */
 const few = (names: string[]) => join(names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names);
-const figures = (n: number) => `${n} ${n === 1 ? 'figure has' : 'figures have'} no description`;
+const figures = (n: number) => `${n} ${n === 1 ? 'figure still needs' : 'figures still need'} a description`;
 const nowhere: AccessiblePlace = { file: null, line: null, page: null };
 
 /** The figure's name for people: its number and caption, else its file, or the author's command that draws it again and again. */
@@ -111,6 +111,7 @@ export function knownLines(r: AccessibleReport): string[] {
 }
 
 export type Verdict = 'ready' | 'open' | 'none';
+const MADE = 'Your accessible PDF is made';
 
 /** `left`: figures still without a description, `added`: descriptions written since this PDF was made. `asked`: questions nobody answered, an offer that leaves the state as it is; `answered`: answers written since, `tables`: those for tables nobody asked about. */
 export function verdict(r: AccessibleReport, hasPdf: boolean, left: number, added: number, asked = 0, answered = 0, tables = 0): { state: Verdict; text: string } {
@@ -125,10 +126,13 @@ export function verdict(r: AccessibleReport, hasPdf: boolean, left: number, adde
   if (added) {
     const many = added + answers;
     const did = `${join([`${added} ${added === 1 ? 'figure' : 'figures'}`, ...done])} ${many === 1 ? 'is' : 'are'} done in the source.`;
-    return { state: 'open', text: `${did}${left ? ` ${figures(left)} yet.` : ''} Make the PDF again to put ${many === 1 ? 'it' : 'them'} in.${offer}` };
+    return { state: 'open', text: `${did}${left ? ` ${figures(left)}.` : ''} Make the PDF again to put ${many === 1 ? 'it' : 'them'} in.${offer}` };
   }
   const more = `${answers ? ` ${join(done)} ${answers === 1 ? 'is' : 'are'} done in the source. Make the PDF again to use the ${answers === 1 ? 'answer' : 'answers'}.` : ''}${offer}`;
-  if ((r.passed || r.notes.some((n) => !n.open)) && !r.figures.length && !other) return { state: 'ready', text: `The accessible PDF is ready.${more || ' Aldine found nothing left to do.'}` };
+  if ((r.passed || r.notes.some((n) => !n.open)) && !r.figures.length && !other) {
+    const listen = ' Listen to it before you share it.';
+    return { state: 'ready', text: more ? `${MADE}.${more}${answers ? '' : listen}` : `${MADE}, and Aldine’s check found nothing open.${listen}` };
+  }
   const what = [left ? figures(left) : '', other ? `${other} ${left ? 'other ' : ''}${other === 1 ? 'thing needs' : 'things need'} a look` : ''].filter(Boolean);
-  return { state: 'open', text: `You can download the PDF, but it is not ready yet: ${what.length ? join(what) : 'the check did not pass it, and could not say why'}.${more}` };
+  return { state: 'open', text: `${MADE}${what.length ? `. ${join(what)}` : ', but Aldine’s check did not pass it and could not say why'}.${more}` };
 }

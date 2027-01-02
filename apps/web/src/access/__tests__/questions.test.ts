@@ -253,15 +253,15 @@ describe('what the dialog says about questions', () => {
   });
   it('offers questions, and a paper that is ready stays ready', () => {
     const r = report({ open: { ask: [question()], more: 0 } });
-    expect(verdict(r, true, 0, 0, 3)).toEqual({ state: 'ready', text: 'The accessible PDF is ready. 3 questions could make it read better.' });
-    expect(verdict(r, true, 0, 0, 1)).toEqual({ state: 'ready', text: 'The accessible PDF is ready. 1 question could make it read better.' });
-    expect(verdict(r, true, 0, 0, 0, 1)).toEqual({ state: 'ready', text: 'The accessible PDF is ready. 1 question is done in the source. Make the PDF again to use the answer.' });
-    expect(verdict(r, true, 0, 0, 0, 0).text).toBe('The accessible PDF is ready. Aldine found nothing left to do.');
+    expect(verdict(r, true, 0, 0, 3)).toEqual({ state: 'ready', text: 'Your accessible PDF is made. 3 questions could make it read better. Listen to it before you share it.' });
+    expect(verdict(r, true, 0, 0, 1)).toEqual({ state: 'ready', text: 'Your accessible PDF is made. 1 question could make it read better. Listen to it before you share it.' });
+    expect(verdict(r, true, 0, 0, 0, 1)).toEqual({ state: 'ready', text: 'Your accessible PDF is made. 1 question is done in the source. Make the PDF again to use the answer.' });
+    expect(verdict(r, true, 0, 0, 0, 0).text).toBe('Your accessible PDF is made, and Aldine’s check found nothing open. Listen to it before you share it.');
   });
   it('tells questions apart from what is open', () => {
     const f = { file: 'main.tex', line: 8, page: 2, kind: 'includegraphics' as const, graphic: 'a', label: 'Figure 1', caption: null, part: 1, parts: 1, nth: 1, source: null };
     const r = report({ passed: false, figures: [f], open: { ask: [question()], more: 0 } });
-    expect(verdict(r, true, 1, 0, 2)).toEqual({ state: 'open', text: 'You can download the PDF, but it is not ready yet: 1 figure has no description. 2 questions could make it read better.' });
+    expect(verdict(r, true, 1, 0, 2)).toEqual({ state: 'open', text: 'Your accessible PDF is made. 1 figure still needs a description. 2 questions could make it read better.' });
     expect(verdict(r, true, 0, 1, 1, 2).text).toBe('1 figure and 2 questions are done in the source. Make the PDF again to put them in. 1 question could make it read better.');
   });
 });

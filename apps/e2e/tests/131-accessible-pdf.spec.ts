@@ -283,7 +283,7 @@ test.describe('accessible PDF', () => {
     await openProject(page, id);
     await openDialog(page);
     const status = page.getByTestId('accessible-status');
-    await expect(status).toContainText('2 figures have no description and 1 other thing needs a look');
+    await expect(status).toContainText('Your accessible PDF is made. 2 figures still need a description and 1 other thing needs a look');
     const items = page.getByTestId('accessible-figure');
     await expect(items).toHaveCount(2);
     await expect(items.first()).toContainText('Speed over time');
@@ -322,7 +322,7 @@ test.describe('accessible PDF', () => {
     await expect.poll(() => read(request, id, 'part.tex')).toBe(PART.replace('{logo}', '[alt={}]{logo}'));
 
     await page.getByTestId('accessible-again').click();
-    await expect(status).toHaveText('The accessible PDF is ready. Aldine found nothing left to do.');
+    await expect(status).toHaveText('Your accessible PDF is made, and Aldine’s check found nothing open. Listen to it before you share it.');
     expect(made()).toBe(2);
     await expect(page.getByTestId('accessible-figures')).toHaveCount(0);
 
@@ -343,7 +343,7 @@ test.describe('accessible PDF', () => {
     await answers(page, id, [{ report: report({ figures: [picture(1, 1), picture(1, 2), picture(2, 1), picture(2, 2)], groups: [group(1), group(2)] }) }]);
     await openProject(page, id);
     await openDialog(page);
-    await expect(page.getByTestId('accessible-status')).toContainText('2 figures have no description');
+    await expect(page.getByTestId('accessible-status')).toContainText('2 figures still need a description');
     const items = page.getByTestId('accessible-figure');
     await expect(items).toHaveCount(2);
     await expect(items.first().getByRole('heading')).toHaveText('Figure 1, 2 pictures');
@@ -394,7 +394,7 @@ test.describe('accessible PDF', () => {
     await answers(page, id, [{ report: report({ notes, named: [{ text: 'ORCID', times: 2 }] }) }]);
     await openProject(page, id);
     await openDialog(page);
-    await expect(page.getByTestId('accessible-status')).toContainText('not ready yet: 9 things need a look');
+    await expect(page.getByTestId('accessible-status')).toContainText('Your accessible PDF is made. 9 things need a look');
     await expect(page.getByTestId('accessible-others').getByRole('listitem')).toHaveText([
       'The document has 2 errors. The accessible PDF shows what the ordinary PDF shows; something may be missing in both. First error: Undefined control sequence. Correct them, then make the PDF again. main.tex, line 6',
       `${notes[1].text}. `,
@@ -429,7 +429,7 @@ test.describe('accessible PDF', () => {
     await openProject(page, id);
     await openDialog(page);
     const status = page.getByTestId('accessible-status');
-    await expect(status).toHaveText('The accessible PDF is ready. 7 questions could make it read better.');
+    await expect(status).toHaveText('Your accessible PDF is made. 7 questions could make it read better. Listen to it before you share it.');
     await expect(status).toHaveAttribute('data-state', 'ready');
     const items = page.getByTestId('accessible-questions').locator('> ul').getByTestId('accessible-question');
     const old = page.getByTestId('accessible-answered');
@@ -449,7 +449,7 @@ test.describe('accessible PDF', () => {
     await expect(items.first().getByTestId('accessible-left')).toHaveText('Left open. Read now as: q to the a');
     await expect(items.first().getByTestId('accessible-question-problem')).toHaveCount(0);
     await expect(items.nth(1).getByRole('radio', { name: 'Leave it open' })).toBeFocused();
-    await expect(status).toHaveText('Left open. The accessible PDF is ready. 7 questions could make it read better.');
+    await expect(status).toHaveText('Left open. Your accessible PDF is made. 7 questions could make it read better. Listen to it before you share it.');
     expect(await read(request, id, 'paper/main.tex')).toBe(text);
     await page.getByRole('button', { name: 'Change the answer for q^a' }).press('Enter');
     await expect(first.getByRole('radio', { name: 'Leave it open' })).toBeChecked();
@@ -460,7 +460,7 @@ test.describe('accessible PDF', () => {
     await page.keyboard.press('Enter');
     await expect(items.first().getByTestId('accessible-answer')).toHaveText('Answer added to the source: q superscript a');
     await expect(items.nth(1).getByRole('radio', { name: 'Leave it open' })).toBeFocused();
-    await expect(status).toContainText('The accessible PDF is ready. 1 question is done in the source. Make the PDF again to use the answer. 6 questions could make it read better.');
+    await expect(status).toContainText('Your accessible PDF is made. 1 question is done in the source. Make the PDF again to use the answer. 6 questions could make it read better.');
 
     await items.nth(1).getByRole('radio', { name: 'Something else' }).check();
     const own = page.getByRole('textbox', { name: 'How to read \\sim, in your own words' });
@@ -502,7 +502,7 @@ test.describe('accessible PDF', () => {
     expect(await page.getByTestId('accessible-dialog').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
     await page.getByTestId('accessible-again').click();
-    await expect(status).toHaveText('The accessible PDF is ready. Aldine found nothing left to do.');
+    await expect(status).toHaveText('Your accessible PDF is made, and Aldine’s check found nothing open. Listen to it before you share it.');
     expect(made()).toBe(2);
     await expect(items).toHaveCount(0);
     await old.getByText('Answered (1)').click();
@@ -563,7 +563,7 @@ test.describe('accessible PDF', () => {
     await expect(save(rain)).toBeFocused();
     const first = above(WEATHER, 3, '2 rows and first column');
     await expect.poll(() => read(request, id, 'main.tex')).toBe(first);
-    await expect(status).toContainText('The accessible PDF is ready. 1 table is done in the source. Make the PDF again to use the answer.');
+    await expect(status).toContainText('Your accessible PDF is made. 1 table is done in the source. Make the PDF again to use the answer.');
     await save(rain).press('Enter');
     await expect(rain.getByTestId('accessible-table-note')).toHaveText('Nothing needs to change: the table is read like this already.');
     await expect(rain.getByTestId('accessible-table-copy')).toHaveCount(0);
@@ -611,7 +611,7 @@ test.describe('accessible PDF', () => {
     await page.setViewportSize({ width: 390, height: 800 });
     expect(await page.getByTestId('accessible-dialog').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     await page.getByTestId('accessible-again').click();
-    await expect(status).toHaveText('The accessible PDF is ready. Aldine found nothing left to do.');
+    await expect(status).toHaveText('Your accessible PDF is made, and Aldine’s check found nothing open. Listen to it before you share it.');
     // a compiler that lists no tables
     await expect(page.getByTestId('accessible-tables')).toHaveCount(0);
   });
@@ -1056,7 +1056,7 @@ test.describe('accessible PDF', () => {
     await openDialog(page);
     await expect(page.getByTestId('accessible-older')).toContainText('The project has changed since this PDF was made.');
     await page.getByTestId('accessible-again').click();
-    await expect(page.getByTestId('accessible-status')).toContainText('The accessible PDF is ready.');
+    await expect(page.getByTestId('accessible-status')).toContainText('Your accessible PDF is made');
     await expect(page.getByTestId('accessible-older')).toHaveCount(0);
     // this one came without a web page
     await expect(page.getByTestId('accessible-download')).toBeVisible();
@@ -1071,7 +1071,7 @@ test.describe('accessible PDF', () => {
     await openProject(page, id);
     await openDialog(page);
     await expect(page.getByTestId('accessible-status')).toContainText('Waiting for your other typesets.');
-    await expect(page.getByTestId('accessible-status')).toContainText('The accessible PDF is ready.');
+    await expect(page.getByTestId('accessible-status')).toContainText('Your accessible PDF is made');
     await expect(page.getByTestId('accessible-error')).toHaveCount(0);
   });
 
@@ -1111,7 +1111,7 @@ test.describe('accessible PDF', () => {
     await openDialog(page);
     await expect(page.getByTestId('accessible-waiting')).toBeVisible();
     phase = 'done';
-    await expect(status).toContainText('The accessible PDF is ready.');
+    await expect(status).toContainText('Your accessible PDF is made');
     await expect(page.getByTestId('accessible-begun')).toHaveCount(0);
     await page.getByTestId('accessible-close').click();
     // one that had begun is not taken back
@@ -1127,7 +1127,7 @@ test.describe('accessible PDF', () => {
     await openDialog(page);
     await expect(page.getByTestId('accessible-error')).toHaveText(busy);
     await page.getByTestId('accessible-dialog').getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByTestId('accessible-status')).toContainText('The accessible PDF is ready.');
+    await expect(page.getByTestId('accessible-status')).toContainText('Your accessible PDF is made');
     await expect(page.getByTestId('accessible-error')).toHaveCount(0);
   });
 
@@ -1300,7 +1300,7 @@ test.describe('accessible PDF', () => {
     await page.getByTestId('accessible-again').click();
     await expect(page.getByTestId('accessible-download')).toBeVisible({ timeout: 180_000 });
     await expect(item).toHaveCount(0);
-    await expect(page.getByTestId('accessible-status')).toContainText('Aldine found nothing left to do.');
+    await expect(page.getByTestId('accessible-status')).toContainText('Aldine’s check found nothing open.');
     const saved = page.waitForEvent('download');
     await page.getByTestId('accessible-download-web').click();
     const html = await fs.readFile((await (await saved).path())!, 'utf8');

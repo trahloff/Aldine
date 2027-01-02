@@ -51,14 +51,16 @@ describe('what the accessible PDF dialog says', () => {
   });
 
   it('is ready only when nothing is open', () => {
-    expect(verdict(report({ passed: true }), true, 0, 0).state).toBe('ready');
+    expect(verdict(report({ passed: true }), true, 0, 0)).toEqual({ state: 'ready', text: 'Your accessible PDF is made, and Aldine’s check found nothing open. Listen to it before you share it.' });
     expect(verdict(report({ passed: true, notes: [note({ text: 'No header row', page: 1 })] }), true, 0, 0).state).toBe('open');
-    expect(verdict(report(), true, 0, 0).text).toContain('could not say why');
+    expect(verdict(report(), true, 0, 0)).toEqual({ state: 'open', text: 'Your accessible PDF is made, but Aldine’s check did not pass it and could not say why.' });
   });
   it('counts what is open', () => {
+    const told = (figures: number, notes: number) => verdict(report({ figures: Array.from({ length: figures }, () => figure()), notes: Array.from({ length: notes }, () => note({ text: 'No header row' })) }), true, figures, 0).text;
+    expect([told(1, 0), told(2, 0), told(0, 1), told(0, 2), told(1, 2)]).toEqual(['1 figure still needs a description', '2 figures still need a description', '1 thing needs a look', '2 things need a look', '1 figure still needs a description and 2 other things need a look'].map((s) => `Your accessible PDF is made. ${s}.`));
     const r = report({ figures: [figure(), figure()], untagged: [{ page: 9, text: 'words' }] });
-    expect(verdict(r, true, 2, 0).text).toBe('You can download the PDF, but it is not ready yet: 2 figures have no description and 1 other thing needs a look.');
-    expect(verdict(r, true, 1, 1).text).toBe('1 figure is done in the source. 1 figure has no description yet. Make the PDF again to put it in.');
+    expect(verdict(r, true, 2, 0).text).toBe('Your accessible PDF is made. 2 figures still need a description and 1 other thing needs a look.');
+    expect(verdict(r, true, 1, 1).text).toBe('1 figure is done in the source. 1 figure still needs a description. Make the PDF again to put it in.');
   });
   it('asks once about a figure with several pictures, or once for each', () => {
     const group: FigureGroup = { group: 1, file: 'main.tex', line: 4, page: 2, label: 'Figure 2', caption: 'Both', parts: 3, source: '\\begin{figure}', twin: { nth: 2, of: 5 } };

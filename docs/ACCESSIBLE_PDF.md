@@ -48,8 +48,10 @@ something may be missing in both.
 
 The same run makes a web page of the paper, see [below](#the-web-page).
 
-The dialog then says in one sentence whether the PDF is ready, and lists what
-is open. You can download it either way. The check is automatic and does not
+The dialog then says that the PDF is made and how much is open, such as "2 figures
+still need a description", and lists it. Nothing open means that Aldine's check
+found nothing, not that nothing is wrong: listen to it before you share it. You
+can download it either way. The check is automatic and does not
 replace a test by someone who uses a screen reader.
 
 ## How well it reads
@@ -65,12 +67,14 @@ to the last and held against their source:
 | In Spanish, French, Portuguese, German or Italian | 5 of 13 | 4 of 13 |
 
 One such place anywhere, in a formula, a table or a note, counts against the
-whole paper, and so does a doubtful one. No questions were answered for this
-table. Of 96 faults put in on purpose 95 were found.
+whole paper, and so does a doubtful one. A fault was found later in one of the
+34. No questions were answered for this table. Of 96 faults put in on purpose 95
+were found.
 
-With the first five questions answered as the paper means it, 38 of the 48 had
-nothing that misleads, and 40 with the names of every table ticked as well. In
-the other languages it was 6 of 13. No answer made a right place wrong.
+With the author's answers it can be more. These are best cases, as every answer
+was right: 38 of the 48 had nothing that misleads with the first five questions
+answered as the paper means it, and 40 with the names of every table ticked as
+well. In the other languages it was 6 of 13. No answer made a right place wrong.
 
 Do not take the 34 for a promise. The day before, 25 of 48 other papers had
 nothing that misleads, and 20 in the version before that, so these papers were

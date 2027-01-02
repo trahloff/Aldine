@@ -177,8 +177,8 @@ describe('a table and the question about it', () => {
     expect(sameHead(head([1]), head([], [1]))).toBe(false);
   });
   it('counts tables answered without a question', () => {
-    expect(verdict(report({}), true, 0, 0, 0, 0, 2).text).toBe('The accessible PDF is ready. 2 tables are done in the source. Make the PDF again to use the answers.');
-    expect(verdict(report({}), true, 0, 0, 1, 1, 1).text).toBe('The accessible PDF is ready. 1 question and 1 table are done in the source. Make the PDF again to use the answers. 1 question could make it read better.');
+    expect(verdict(report({}), true, 0, 0, 0, 0, 2).text).toBe('Your accessible PDF is made. 2 tables are done in the source. Make the PDF again to use the answers.');
+    expect(verdict(report({}), true, 0, 0, 1, 1, 1).text).toBe('Your accessible PDF is made. 1 question and 1 table are done in the source. Make the PDF again to use the answers. 1 question could make it read better.');
     expect(verdict(report({}), true, 0, 1, 0, 0, 1).text).toBe('1 figure and 1 table are done in the source. Make the PDF again to put them in.');
   });
 });
