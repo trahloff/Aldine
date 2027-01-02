@@ -180,7 +180,13 @@ function namesIn(tex) {
 
 /** What begins the text of a paper, whether as a heading or in its line. */
 const ABSTRACT = /(?<!\p{L})(?:abstract|summary|zusammenfassung|kurzfassung|r[eé]sum[eé]|resumen|resumo|riassunto|sommario|keywords?|introduction)(?!\p{L})/iu;
-const BLIND = /anonym|(?<!\p{L})(?:double[- ])?blind(?:ed)?(?!\p{L})|(?<!\p{L})under review(?!\p{L})/iu;
+const BLIND = /anonym|(?<!\p{L})(?:double[- ])?blind(?:ed)?(?!\p{L})|(?<!\p{L})under review(?!\p{L})|(?<!\p{L})(?:paper|submission|manuscript) ?(?:id|no\.?|nr\.?|number)? ?[:#]* ?\d|(?<!\p{L})(?:paper|submission) id(?!\p{L})/iu;
+/** What IEEEtran sets behind a name. */
+const MEMBERSHIP = /(?<!\p{L})(?:(?:Life|Senior|Graduate|Student|Associate|Member|Fellow)[ ,]{1,3}){1,4}(?:IEEE|OSA|ACM|SPIE)(?!\p{L})/gu;
+/** The number of a source, in brackets, and what takes its place among the words. */
+const CITED = /\[ ?\d[^\]]{0,40}\]/g;
+const SOURCE = '0000';
+const YEAR = /^(?:0000|1[5-9]\d\d|20\d\d)[a-z]?$/;
 /** Three small words in a row are a sentence. */
 const SENTENCE = /(?<![\p{L}.@-])(?:\p{Ll}{2,} ){2}\p{Ll}{2,}/u;
 const MAX_FRONT = 50_000;
@@ -210,11 +216,14 @@ function areShown(names, doc, title) {
   let n = 0;
   for (const text of front) {
     if (SENTENCE.test(text)) continue;
-    const words = wordsIn(text.split(' ').map((w) => (w.includes('@') ? '0' : w)).join(' '));
+    const before = n;
+    const words = wordsIn(text.replace(MEMBERSHIP, ' ').replace(CITED, ` ${SOURCE} `).split(' ').map((w) => (w.includes('@') ? '0' : w)).join(' '));
     for (let at = 0; n < names.length; n++) {
       while (/^(?:\p{N}+|\p{L}|by|and|und|et)$/iu.test(words[at] || '') && !isAt(words, at, names[n])) at++;
       if (!isAt(words, at, names[n])) break;
       at += wordsIn(names[n]).length;
+      // Ada Example (2019), Ada Example [3] and Ada Example et al. are sources
+      if (YEAR.test(words[at] || '') || (words[at] === 'et' && words[at + 1] === 'al')) { n = before; break; }
       // "Ada Example showed that …"
       if (/^\p{Ll}{2,}$/u.test(words[at] || '') && !/^(?:and|und|et)$/.test(words[at])) return false;
     }

@@ -96,6 +96,16 @@ for (const [what, tex] of Object.entries({
   eq(shown('Bo Li', 'Mills', 'In this text we follow Bo Li.'), [], 'nor behind other words');
   eq(shown('Bo Li', 'Mills', 'Anonymous authors', 'Bo Li'), [], 'whoever says that nobody is named');
   eq(shown('Bo Li', 'Mills', 'Draft of 3 May', 'Bo Li 1', 'Abstract'), ['Bo Li'], 'below a line of the class');
+  for (const line of ['Paper ID 1234', 'Paper ID: 12', 'Submission 1234', 'Submission #17', 'ICXX 2026 Submission ID 9']) eq(shown('Bo Li', 'Mills', line, 'Bo Li'), [], line);
+  for (const line of ['Bo Li (2019)', 'Bo Li 2019', 'Bo Li [12]', 'Bo Li [3, 4]', 'Bo Li et al.']) {
+    eq(shown('Bo Li', 'Mills', line), [], `${line}: a source`);
+    eq(shown('Bo Li', 'Mills', line, 'Bo Li 1'), ['Bo Li'], `${line}: and the author below it`);
+  }
+  eq(shown('Bo Li', 'Mills', 'Bo Li 12'), ['Bo Li'], 'the mark of a place is no source');
+  // as IEEEtran's own sample has it
+  const member = 'Ada~Example,~\\IEEEmembership{Member,~IEEE,} Bob~Sample,~\\IEEEmembership{Fellow,~OSA,} and~Cleo~Mill,~\\IEEEmembership{Life~Fellow,~IEEE}%\n\\thanks{Kiel}';
+  eq(shown(member, 'Mills', 'Ada Example, Member, IEEE, Bob Sample, Fellow, OSA, and Cleo Mill, Life Fellow, IEEE'), ['Ada Example', 'Bob Sample', 'Cleo Mill']);
+  eq(shown('Ada Example,~\\IEEEmembership{Student Member,~IEEE,} and Bob Sample,~\\IEEEmembership{Senior~Member,~IEEE}', 'Mills', 'Ada Example, Student Member, IEEE, and Bob Sample, Senior Member, IEEE'), ['Ada Example', 'Bob Sample']);
   eq(authorsOf(source('\\author{Bo Li}'), under('Mills', 'Bo Li').slice(1)), [], 'no title, no place to look at');
   eq(authorsOf(source('\\title{Mills}'), page('Ada Example')), [], 'nobody in the source');
 }
