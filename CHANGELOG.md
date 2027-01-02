@@ -7,6 +7,12 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+### Fixed
+- Typing "accessible" in the command palette and pressing Enter opens
+  **Accessible PDF…** and no longer switches the feature off. "read aloud",
+  "wcag", "pdf/ua" and "ada" find it too.
+- Making an accessible PDF reads large source files and long logs faster.
+
 ## [1.30.0] — 2027-01-02
 
 Papers can now be made for people who listen to them: Aldine makes a copy of

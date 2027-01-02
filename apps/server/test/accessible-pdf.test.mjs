@@ -120,6 +120,15 @@ eq(avoidIn(src({ 'main.tex': '\\usepackage{graphics} % graphicx' })), ['graphicx
 eq(avoidIn(src({ 'main.tex': '\\includegraphics[width=2cm]{a}' })), [], 'options in use are taken');
 eq(avoidIn(src({ 'main.tex': '\\usepackage{tikz}', 'my.sty': '\\tikzset{alt/.code args={<#1>#2#3}{}}' })), ['tikz'], 'an alt key of the paper’s own is not ours');
 eq(avoidIn(src({ 'main.tex': '\\usepackage{tikz}\\usetikzlibrary{overlay-beamer-styles}' })), ['tikz'], 'nor one of a library');
+eq(avoidIn(src({ 'main.tex': '\\usepackage[a={[b]}, c]{xcolor, tikz}' })), [], 'brackets among the options of a package');
+{
+  // this runs in the app's own process, so its time must grow with the file and not with its square
+  const cost = (part, times) => { const files = src({ 'main.tex': part.repeat(times) }); const from = process.cpuUsage(); avoidIn(files); const { user, system } = process.cpuUsage(from); return (user + system) / 1000; };
+  for (const part of ['\\includegraphics[', '\\usepackage{', '\\usepackage[', '\\usepackage[[', '\\usepackage[]{']) {
+    const ms = Math.min(...[0, 1, 2].map(() => cost(part, 60_000)));
+    check(ms < 1500, `many openings of ${part} that never close are read quickly (${Math.round(ms)} ms)`);
+  }
+}
 
 eq([readReport({}).webError, readReport({ web: { error: null } }).webError, readReport({ web: { error: 'limit' } }).webError, readReport({ web: { error: 'odd' } }).webError], [null, null, 'limit', 'failed'], 'why there is no web page');
 

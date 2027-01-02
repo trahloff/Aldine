@@ -32,6 +32,14 @@ check(kinds.has('\u2014'), 'the log names the em dash as missing');
 eq(kinds.get('\u2014').font, 'cmr10', 'the em dash is missing from cmr10');
 eq(kinds.get('\u2014').times, 2, 'the em dash is missing twice');
 
+{
+  const log = `${' '.repeat(9990)}x\n`.repeat(100) + 'Missing character: There is no Q in font cmr10!  \n';
+  const from = process.cpuUsage();
+  eq(lostCharacters(log), [{ char: 'Q', font: 'cmr10', times: 1 }], 'a missing character behind long blank lines');
+  const { user, system } = process.cpuUsage(from);
+  check((user + system) / 1000 < 1500, `a log full of blanks is read quickly (${Math.round((user + system) / 1000)} ms)`);
+}
+
 const result = tag({ pdf: read('main.pdf'), record: read('main.record'), dir, rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null, missing });
 
 // No guess in the told text: the page drew nothing, so the words run together.

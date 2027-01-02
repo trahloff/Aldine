@@ -222,7 +222,8 @@ export function avoidIn(files: Files): AccessibleReport['avoid'] {
   for (const [name, bytes] of Object.entries(files)) {
     if (!/\.(tex|ltx|sty|cls|def|cfg)$/i.test(name)) continue;
     const tex = uncommented(decodeText(Buffer.from(bytes)).text);
-    graphicx ||= /\bgraphicx\b|\\includegraphics\*?\s*\[[^\]]*=|\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\b(?:tikz|pgfplots|circuitikz|epsfig|adjustbox|overpic)\b/.test(tex);
+    // no run passes the next bracket of its kind: openings that never close would make it quadratic, for everyone on the server
+    graphicx ||= /\bgraphicx\b|\\includegraphics\*?\s*\[[^\][]*=|\\(?:usepackage|RequirePackage)\s*(?:\[(?:[^\][]|\[[^\][]*\])*\])?\s*\{[^{}]*\b(?:tikz|pgfplots|circuitikz|epsfig|adjustbox|overpic)\b/.test(tex);
     tikz ||= /overlay-beamer-styles|aobs-tikz|(?:^|[^\w-])alt\s*\/\.(?!try\b)/.test(tex);
   }
   return [...(graphicx ? [] : ['graphicx' as const]), ...(tikz ? ['tikz' as const] : [])];
