@@ -94,6 +94,10 @@ for (const [what, ...kids] of [
   ['potassium', up('g', gap), up('K', gap), to(up('kg', gap), -1)],
   ['fluorine', up('mg', gap), up('F', gap), to(up('L', gap), -1)],
   ['per carbon', up('mg', gap), to(up('C', gap), -1), to(up('s', gap), -1)],
+  ['the ampere beside a mass', up('mg', gap), up('A', gap), to(up('m', gap), -2)],
+  ['the ampere beside an amount', up('mol', gap), up('A', gap), to(up('s', gap), -1)],
+  ['a column of hydrogen', up('H', gap), to(up('cm', gap), -2)],
+  ['hydrogen in a volume', up('H', gap), to(up('m', gap), -3)],
   ['tungsten', up('mg', gap), up('W', gap), to(up('m', gap), -2)],
   ['nucleons', up('A', gap), up('GeV', gap)],
   ['the constant of Hubble above', up('h', gap), up('km', gap), to(up('s', gap), -1), to(up('Mpc', gap), -1)],
@@ -103,6 +107,15 @@ for (const [what, ...kids] of [
 eq(told(mn('5'), up('m', gap), up('s', gap)), formula(mn('5'), up('m', gap), up('s', gap)).alt, 'two letters in a row that make no unit');
 eq(told(mn('8.3'), up('J', gap), to(up('mol', gap), -1), to(up('K', gap), -1)), '8.3 joules per mole per kelvin');
 eq(told(mn('2'), up('kW', gap), up('h', gap)), '2 kilowatt hours');
+eq(told(mn('4'), up('H', gap), to(up('m', gap), -1)), '4 henries per meter');
+eq(told(mn('4'), up('mA', gap), to(up('g', gap), -1)), '4 milliamperes per gram');
+eq(told(mn('2'), up('kg', gap), to(up('s', gap), -2), to(up('A', gap), -1)), '2 kilograms per second squared per ampere');
+// a stroke between letters makes a fraction, which has the gap at its first sign
+for (const [top, bottom, words] of [
+  [up('W', gap), to(up('m'), 2), 'watts per meter squared'], [row(up('W', gap)), to(up('m'), 2), 'watts per meter squared'], [row(up('N', gap), up('m', gap)), up('s'), 'newton meters per second'],
+  [up('F', gap), up('m'), 'farads per meter'], [up('T', gap), up('m'), 'teslas per meter'], [up('K', gap), up('km'), 'kelvins per kilometer'], [up('C', gap), to(up('cm'), 3), 'coulombs per centimeter cubed'], [up('L', gap), up('min'), 'liters per minute'],
+]) eq(told(mn('5'), over(top, bottom)), `5 ${words}`);
+eq(told(mn('5'), over(up('W'), to(up('m'), 2))), formula(mn('5'), over(up('W'), to(up('m'), 2))).alt, 'without a gap');
 eq(paper([text('of Table 3 '), formula(up('km'))])[1].alt, 'km', 'behind the number of a table');
 // what siunitx has set can be a farad
 eq(paper([formula(mn('3'), up('F', gap))], ['siunitx'])[0].alt, '3 farads');

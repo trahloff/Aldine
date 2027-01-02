@@ -46,7 +46,11 @@ function isSomethingElse(factors) {
   // g C m⁻² is carbon, and mg W kg⁻¹ tungsten; J mol⁻¹ K⁻¹ is heat
   const isHeat = above.some((f) => /^(?:.?J|.?W|.?eV|erg)$/u.test(f.sign));
   if (factors.some(isMass) && factors.some((f) => ELEMENT.test(f.sign) && !(f.sign === 'K' && f.power < 0 && isHeat))) return true;
-  if (above.some(isMass) && factors.some((f) => /^[VW]$/.test(f.sign))) return true;
+  // the ampere is below in the tesla, kg s⁻² A⁻¹
+  const isOfField = factors.some((f) => f.sign === 's' && f.power < 0) && factors.some((f) => f.sign === 'kg') && !above.some((f) => f.sign === 'A');
+  if (above.some(isMass) && factors.some((f) => /^[VW]$/.test(f.sign) || (f.sign === 'A' && !isOfField))) return true;
+  // H cm⁻² counts atoms of hydrogen; H m⁻¹ is the permeability
+  if (factors.length > 1 && factors.some((f) => f.sign === 'H') && !(factors.length === 2 && factors[0].sign === 'H' && factors[0].power === 1 && factors[1].sign === 'm' && factors[1].power === -1)) return true;
   // 158 A GeV, where A counts nucleons
   if (factors.some((f) => f.sign === 'A') && factors.some((f) => /eV$/.test(f.sign))) return true;
   // 100 h⁻¹ Mpc and 100 h km s⁻¹ Mpc⁻¹, where h is the constant of Hubble; only W h and A h are hours times something
@@ -273,9 +277,10 @@ function tellUnits(doc, uses) {
 
 /** Whether a blank stands between a number and the run at `i`. */
 function hasGap(kids, i, { last }) {
-  const first = kids[i];
-  const inner = isPlainRow(first) ? first.kids[0] : first;
-  return isBlank(kids[i - 1]) || !!last?.blankBehind || [first, first.base, inner].some((y) => y?.parted) || (first.type === 'mtext' && /^\s/.test(first.text)) || (first.base?.type === 'mtext' && /^\s/.test(first.base.text));
+  if (isBlank(kids[i - 1]) || last?.blankBehind) return true;
+  // the blank is told at the first sign: W in the fraction that W/m² is
+  for (let y = kids[i]; y; y = isPlainRow(y) ? y.kids[0] : y.top || y.base) if (y.parted || isBlank(y) || (y.type === 'mtext' && /^\s/.test(y.text))) return true;
+  return false;
 }
 
 /** Whether an intent is that of units. */
