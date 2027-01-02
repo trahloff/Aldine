@@ -104,6 +104,13 @@ in two ways, as in `W/mK` or `ms⁻¹`, or has no number before it, Aldine reads
 letters. Units in plain text stay as they are: your screen reader says them its
 own way.
 
+## Title and authors
+
+The PDF carries the title of the paper. It names the authors when your `\author`
+holds nothing but their names, notes and addresses, and every name stands on the
+first page. Otherwise it names nobody, so a paper made for a blind review stays
+blind. To name them yourself, load `hyperref` with `pdfauthor`.
+
 ## The web page
 
 **Download web page** in the same dialog saves the paper as one HTML file, with

@@ -27,6 +27,7 @@ const { decisionsIn, listed, notesOnAnswers, questionsOf } = require('./open.js'
 const { clean, whereShown } = require('./hygiene.js');
 const { Typed } = require('./titles.js');
 const { StructureWriter } = require('./structure.js');
+const { authorsOf } = require('./authors.js');
 const { describe } = require('./metadata.js');
 const { nameCitations } = require('./citations.js');
 const { asConnection, mathml } = require('./mathml.js');
@@ -234,7 +235,7 @@ function tag(given) {
   if (language.from === 'default' && builder.language) notes.push({ kind: 'language', text: `The language "${builder.language.slice(0, 40)}" is not known here, so the PDF says English` });
   else if (language.from === 'default' && !isEnglish(prose(doc))) notes.push({ kind: 'language', text: 'The source does not name its language and its words do not tell which it is, so the PDF says American English. Name the language with babel, as in \\usepackage[english]{babel}' });
   if (source.isSlides()) notes.push({ kind: 'slides', text: 'These are slides. This is made for papers: titles are read behind what they stand over, and more may be in a wrong order' });
-  describe(pdf, title.text || 'Untitled', language.tag);
+  describe(pdf, title.text || 'Untitled', language.tag, gathered('authorsOf', () => authorsOf(source, doc, title.element), () => []));
 
   const told = new Set();
   for (const { font, page, piece } of whereShown(pdf, placed.streams, placed.pages, emptyGlyphs)) {
