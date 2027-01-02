@@ -8,6 +8,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 ## [Unreleased]
 
 ### Fixed
+- Typing "accessible" in the command palette and pressing Enter opens
+  **Accessible PDF…** and no longer switches the feature off. "read aloud",
+  "wcag", "pdf/ua" and "ada" find it too.
+- Making an accessible PDF reads large source files and long logs faster.
 - The compiler image can be built from source again on servers whose kernel
   spreads addresses widely, such as Ubuntu 24.04 (`vm.mmap_rnd_bits=32`). The
   memory check of the recording pdfTeX often died there before it began, and the

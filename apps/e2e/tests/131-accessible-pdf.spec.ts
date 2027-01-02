@@ -88,6 +88,12 @@ test.describe('accessible PDF', () => {
     await page.keyboard.press('Escape');
 
     const palette = async (words: string) => { await page.keyboard.press('ControlOrMeta+k'); await page.getByTestId('palette-input').fill(words); };
+    // whoever looks for it finds the dialog first, never the switch that takes it away
+    for (const words of ['accessible', 'accessible pdf', 'ada', 'read aloud', 'wcag', 'pdf/ua']) {
+      await palette(words);
+      await expect(page.getByTestId('command-palette').getByRole('option').first()).toHaveAttribute('data-testid', 'palette-item-download-accessible');
+      await page.keyboard.press('Escape');
+    }
     await palette('Disable accessible PDF (beta)');
     await page.keyboard.press('Enter');
     await expect.poll(() => page.evaluate((f) => localStorage.getItem(f), FLAG).catch(() => null)).toBe('0');
@@ -978,7 +984,7 @@ test.describe('accessible PDF', () => {
     await answers(page, id, [{ report: report({ figures: [speed] }) }]);
     await openProject(page, id);
     await page.keyboard.press('ControlOrMeta+k');
-    await page.keyboard.type('Download accessible PDF');
+    await page.keyboard.type('accessible PDF');
     await page.keyboard.press('Enter');
     const words = page.getByTestId('accessible-words');
     await expect(words).toBeVisible();

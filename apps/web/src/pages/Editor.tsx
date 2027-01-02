@@ -3399,7 +3399,7 @@ export default function Editor({ linkProblem }: { linkProblem?: string } = {}) {
         id: 'download-pdf', group: 'Project', title: 'Download PDF', keywords: 'save export', icon: <IconDownload />,
         run: () => { const url = compile.result?.pdfUrl; if (url) startDownload(url, pdfFileName(otherDoc ? docTitle(otherDoc) : project?.name ?? '')); else toast(NO_PDF, 'info', NO_PDF_TOAST); },
       },
-      ...(withAccessible && !noTex ? [{ id: 'download-accessible', group: 'Project', title: 'Download accessible PDF or web page…', detail: 'Beta', keywords: 'save export html screen reader tagged ua blind alt text description figure accessibility', icon: <IconDownload />, run: () => setAccessibleOpen(true) }] : []),
+      ...(withAccessible && !noTex ? [{ id: 'download-accessible', group: 'Project', title: 'Accessible PDF…', detail: 'Beta', keywords: 'download save export html web page screen reader read aloud listen speak tagged pdf/ua wcag ada blind alt text description figure accessibility', icon: <IconDownload />, run: () => setAccessibleOpen(true) }] : []),
       { id: 'download-zip', group: 'Project', title: 'Download source', detail: `.zip, ${branch}`, keywords: 'save export archive overleaf zip', icon: <IconDownload />, run: () => startDownload(api.archiveUrl(id, branch)) },
       ...outputs.map((f) => ({
         id: `download-${f.name}`, group: 'Project', title: `Download ${f.name}`, icon: <IconDownload />,

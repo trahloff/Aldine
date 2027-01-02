@@ -79,7 +79,7 @@ function lostCharacters(log) {
   let bytes = ''; let lastFont = null;
   const flush = () => { if (bytes) for (const ch of Buffer.from(bytes, 'latin1').toString('utf8')) add(ch, lastFont); bytes = ''; };
   for (const row of (log.length > LOST_LOG_CAP ? log.slice(0, LOST_LOG_CAP) : log).split('\n')) {
-    const m = LOST_LINE.exec(row.replace(/\s+$/, ''));
+    const m = LOST_LINE.exec(row.trimEnd());
     const font = m && m[3].replace(/^\[([^\]]+)\].*$/, '$1');
     if (!m || !font || font === 'nullfont') { flush(); continue; }
     if (m[2]) { flush(); add(String.fromCodePoint(parseInt(m[2], 16)), font); }        // the code stands in the line
