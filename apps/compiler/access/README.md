@@ -621,6 +621,16 @@ line has as many typed as TeX has made of it, and their letters agree, each gets
 the column pdfTeX would tell. `raised.js` reads the raised letters that a font has
 as signs of their own (²ⁿᵈ) as they were typed.
 
+## A file that TeX writes again
+
+beamer writes the text of every fragile frame into the same `.vrb`, so the lines
+the record tells of are gone when the writer reads them. index.js finds such
+files in the log (`\openout` more than once); one with fewer lines than the
+record tells of is one too. `rewritten.js` then looks for each place where the
+author typed it, in the frame, and takes it only when the words that were set
+there stand in those lines. Any other place becomes file 0, "not known": the
+words are told, without what the source would have said about them.
+
 ## A rule that throws
 
 costs the formula, table or drawing it was about, not the paper (`guard.js`).

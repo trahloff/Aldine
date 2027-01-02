@@ -1,0 +1,31 @@
+\documentclass{beamer}
+\begin{document}
+\begin{frame}[fragile]{Grinding the rye}
+The mill runs this loop each morning.
+\begin{verbatim}
+for sack in store:
+    grind(sack)
+    weigh(sack)
+    if sack.is_wet:
+        dry(sack)
+\end{verbatim}
+The sacks are counted first, so that
+none of them is forgotten.
+
+The weights go to the board,
+\begin{figure}
+\includegraphics[width=1cm,alt={A full sack on a scale}]{example-image-a}
+\end{figure}
+and from there to the baker.
+
+The miller signs the list, and the
+baker gets a copy of it.
+\end{frame}
+\begin{frame}[fragile]
+\frametitle{Two sieves}
+One line says it: \verb|sieve(rye, 2)| twice.
+\end{frame}
+\begin{frame}[fragile]{Closing}
+\verb|stop()| ends the day.
+\end{frame}
+\end{document}

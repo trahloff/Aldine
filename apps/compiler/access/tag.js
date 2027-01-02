@@ -9,6 +9,7 @@ const { readRecord, buildTree, inOutput } = require('./record.js');
 const { Source } = require('./source.js');
 const { tellColumns } = require('./lua/columns.js');
 const { readRaised } = require('./lua/raised.js');
+const { settleRewritten } = require('./rewritten.js');
 const { place } = require('./place.js');
 const { Builder } = require('./build.js');
 const { findRunningHeads, readInked } = require('./running.js');
@@ -133,7 +134,7 @@ const TELLS_FILES = false;
 /**
  * `pdf`, `record`: the files' bytes; `dir`: the project; `rootFile`: its main
  * file; `runIn`: the folder in it that TeX ran in, when that is not the main file's; `fonts`: the folder of the free fonts; `glyphs`: TeX Live's
- * glyphtounicode.tex; `tellsFiles`: for tests, in place of TELLS_FILES. Returns { pdf, report, outline, standIns, web }: the report is
+ * glyphtounicode.tex; `rewritten`: the files TeX wrote more than once; `tellsFiles`: for tests, in place of TELLS_FILES. Returns { pdf, report, outline, standIns, web }: the report is
  * README.md's without what the comparison adds, `standIns` where on each page
  * stand-in fonts are ({ box, crop }), for the comparison; `web` is what web.js
  * makes the page from.
@@ -146,6 +147,7 @@ function tag(given) {
   const fonts = new Fonts(pdf, fontsDir, glyphs);
   const tree = buildTree(record.events, record.formulas);
   const source = new Source(dir, rootFile, record.files, runIn);
+  settleRewritten(record, source, given.rewritten || []);
   const placed = place(pdf, fonts, record, tree.at);
   if (record.engine !== 'pdftex') {
     readRaised(record, source, tree, placed.pieces);

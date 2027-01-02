@@ -766,6 +766,9 @@ class Source {
     return this.texts[file];
   }
 
+  /** Takes a file for one that is not there: nothing in the record is of what it holds now. */
+  forget(file) { this.texts[file] = []; }
+
   /** Whether a picture is put in by a class or a package in the author's folder and by nothing the author wrote: the dots beside the headings of a journal. */
   isOfClass(name) {
     this.ofClass ??= new Map();

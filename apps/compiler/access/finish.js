@@ -1715,7 +1715,7 @@ const behind = (line, text) => {
 /** What the author typed behind one character and before another of the same file. */
 function typedFrom(last, p, source) {
   const lines = source.lines(p.file);
-  if (!lines[p.line]) return '';
+  if (!lines[p.line] || lines[last.line] === undefined) return '';
   const [from, to] = [last.place === placeOf(last.line, 0) ? behind(lines[last.line] || '', last.text) : last.place - placeOf(last.line, 0), p.place - placeOf(p.line, 0)];
   return p.line === last.line ? lines[p.line].slice(from, to) : [lines[last.line].slice(from), ...lines.slice(last.line + 1, p.line), lines[p.line].slice(0, to)].map(withoutComment).join('\n');
 }
@@ -2017,6 +2017,7 @@ function endsIn(x, y) {
 function goesOnInSource(a, b, source) {
   if (!a?.line || a.file !== b?.file || b.line < a.line) return false;
   const lines = source.lines(a.file);
+  if (lines[a.line] === undefined || lines[b.line] === undefined) return false;
   // a comment takes the end of its line with it: one with nothing else is not empty
   const text = [lines[a.line].slice(a.place - placeOf(a.line, 0)), ...lines.slice(a.line + 1, b.line), ...(b.line > a.line ? [lines[b.line]] : [])].map((l) => { const s = uncommented(l); return s === l ? `${s}\n` : s; }).join('');
   const rest = text.replace(/\s?\\begin\s*\{([A-Za-z]+\*?)\}[^]*?\\end\s*\{\1\}[ \t]*\n?/g, ' ');
