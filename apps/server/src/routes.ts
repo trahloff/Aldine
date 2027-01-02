@@ -49,7 +49,7 @@ import { unzip, zipEntryCount, ZipError } from './unzip.js';
 import { IMPORT_LIMIT } from './importlimit.js';
 import { archiveFolderName, branchArchive } from './archive.js';
 import { currentSubmission, jobView as submissionView, startSubmission, submissionJob, SUBMISSION_FILE_RE } from './submission.js';
-import { ACCESSIBLE_FILE_RE, ACCESSIBLE_OFF, ACCESSIBLE_WAITS, ACCESSIBLE_WAITS_HERE, accessibleJob, accessibleOff, accessibleOffer, accessibleView, currentAccessible, joinAccessible, latestAccessible, leaveAccessible, olderThanSource, startAccessible, waitsForAccessible } from './accessible.js';
+import { ACCESSIBLE_FILE_RE, ACCESSIBLE_OFF, ACCESSIBLE_WAITS, ACCESSIBLE_WAITS_HERE, accessibleJob, accessibleOff, accessibleOffer, accessibleView, currentAccessible, followAccessible, joinAccessible, latestAccessible, leaveAccessible, olderThanSource, startAccessible, waitsForAccessible } from './accessible.js';
 import { ADDED_STYLES, CHANGES_FILE_RE, changesJob, changesView, currentChanges, DELETED_STYLES, startChanges, type AddedStyle, type DeletedStyle } from './changes.js';
 import { guessRoot, detectRoot, adoptRootIfUnset, detectBranchEngine } from './root.js';
 import { config } from './config.js';
@@ -3355,7 +3355,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // or refuses while another of theirs waits: one place each),
   // GET /:job follows it, POST /:job/leave gives up a place in line. GET without a job is the PDF made last on the branch and its web page, for
   // whoever may read the project's PDF, guests among them.
-  app.post<{ Params: { id: string }; Body: { branch?: string } }>('/api/projects/:id/accessible', async (req, reply) => {
+  app.post<{ Params: { id: string }; Body: { branch?: string; asker?: string } }>('/api/projects/:id/accessible', async (req, reply) => {
     if (accessibleOff()) return reply.code(409).send({ error: ACCESSIBLE_OFF });
     const branch = req.body?.branch || 'main';
     if (!BRANCH_RE.test(branch)) return reply.code(400).send({ error: 'invalid branch name' });
@@ -3365,7 +3365,7 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     /** Answers with the one there is for the same branch, or refuses while another waits; false when there is neither. */
     const answered = (): boolean => {
       const own = currentAccessible(key, req.params.id, branch);
-      if (own) reply.code(202).send(accessibleView(joinAccessible(own), url));
+      if (own) reply.code(202).send(accessibleView(joinAccessible(own, req.body?.asker), url));
       // not 429: the dialog asks again by itself after one
       else if (waitsForAccessible(key)) reply.code(409).send({ error: user ? ACCESSIBLE_WAITS : ACCESSIBLE_WAITS_HERE });
       else return false;
@@ -3380,19 +3380,20 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const job = startAccessible(req.params.id, branch, key, reqAuthor(req), () => compileGate.tryAcquire(key), () => {
       compileGate.release(key);
       if (user) usage.recordCompile(user.id, Date.now() - job.startedAt).catch(() => {});
-    });
+    }, req.body?.asker);
     return reply.code(202).send(accessibleView(job, url));
   });
 
-  app.post<{ Params: { id: string; job: string } }>('/api/projects/:id/accessible/:job/leave', async (req) => {
+  app.post<{ Params: { id: string; job: string }; Body: { asker?: string } | null }>('/api/projects/:id/accessible/:job/leave', async (req) => {
     const job = accessibleJob(req.params.id, req.params.job, clientKey(req, reqUser(req)?.id));
-    if (job) leaveAccessible(job);
+    if (job) leaveAccessible(job, req.body?.asker);
     return { ok: true };
   });
 
-  app.get<{ Params: { id: string; job: string } }>('/api/projects/:id/accessible/:job', async (req, reply) => {
+  app.get<{ Params: { id: string; job: string }; Querystring: { asker?: string } }>('/api/projects/:id/accessible/:job', async (req, reply) => {
     const job = accessibleJob(req.params.id, req.params.job, clientKey(req, reqUser(req)?.id));
     if (!job) return reply.code(404).send({ error: 'This PDF is no longer known — make it again' });
+    followAccessible(job, req.query.asker);
     const view = accessibleView(job, submissionUrl(req.params.id, job.branch));
     if (job.state === 'failed') return reply.code(job.status ?? 500).send(view);
     return job.rel ? { ...view, older: await olderThanSource(job.projectId, job.branch, job.rel).catch(() => false) } : view;

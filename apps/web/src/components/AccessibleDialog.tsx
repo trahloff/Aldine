@@ -76,6 +76,9 @@ function Thumb({ url, pdf, name, large, onToggle }: { url: string; pdf: boolean;
   );
 }
 
+/** crypto.randomUUID is missing where the page came over plain HTTP. */
+const newAsker = () => [...crypto.getRandomValues(new Uint8Array(12))].map((n) => n.toString(16).padStart(2, '0')).join('');
+
 /** "Download accessible PDF": makes one, and a web page of the same paper, says in sentences whether it is ready, and takes the descriptions its figures lack. */
 export default function AccessibleDialog({ projectId, branch, rootFile, files, canEdit, onClose, onJump, onEdit }: Props) {
   const [session, setSession] = useState<AccessibleSession>(() => sessionOf(projectId, branch));
@@ -91,6 +94,8 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
   const leaving = useRef(false);
   /** The job that has a place in line for this dialog. */
   const inLine = useRef<string | null>(null);
+  /** What the server knows this dialog by, among others that follow the same job. */
+  const [asker] = useState(newAsker);
   const latest = useRef(session);
   latest.current = session;
   const heads = useRef(new Map<string, HTMLHeadingElement | null>());
@@ -101,7 +106,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
   /** How it is going. A place in line outlasts a connection that is gone for a while. */
   const status = async (j: AccessiblePdfJob): Promise<AccessiblePdfJob> => {
     for (const since = Date.now(); ;) {
-      try { return await api.accessiblePdfStatus(projectId, j.job); } catch (err) {
+      try { return await api.accessiblePdfStatus(projectId, j.job, asker); } catch (err) {
         if (!j.waiting || !(err instanceof ApiError) || ![0, 502, 504].includes(err.status) || Date.now() - since > TURN_MS || !open.current) throw err;
         await sleep(TURN_POLL_MS);
       }
@@ -109,7 +114,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
   };
 
   const leaveLine = () => {
-    if (inLine.current) api.leaveAccessiblePdf(projectId, inLine.current).catch(() => {});
+    if (inLine.current) api.leaveAccessiblePdf(projectId, inLine.current, asker).catch(() => {});
     inLine.current = null;
   };
 
@@ -118,7 +123,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
     try {
       let job: AccessiblePdfJob | null = null;
       for (const since = Date.now(); !job;) {
-        try { job = await api.startAccessiblePdf(projectId, branch); } catch (err) {
+        try { job = await api.startAccessiblePdf(projectId, branch, asker); } catch (err) {
           if (!(err instanceof ApiError) || err.status !== 429 || Date.now() - since > TURN_MS) throw err;
           setProgress({ job: '', state: 'running', step: 'Waiting for your other typesets', elapsedMs: 0 });
           await sleep(TURN_POLL_MS);

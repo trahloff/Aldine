@@ -1078,14 +1078,15 @@ test.describe('accessible PDF', () => {
   test('waits in line, says when its turn has come, and gives its place up on Cancel', async ({ page, request }) => {
     id = await paper(request, 'Accessible line');
     const left: string[] = [];
+    const askers: unknown[] = [];
     let phase: 'line' | 'cut' | 'begun' | 'done' = 'line';
     const line = { job: 'j1', state: 'running', waiting: true, step: 'Waiting for another accessible PDF on this server', elapsedMs: 5000 };
-    await page.route(`**/api/projects/${id}/accessible`, (route) => route.fulfill({ status: 202, json: line }));
-    await page.route(`**/api/projects/${id}/accessible/*`, (route) => (phase === 'cut' ? route.abort() : route.fulfill({ json: {
+    await page.route(`**/api/projects/${id}/accessible`, (route) => { askers.push(route.request().postDataJSON().asker); return route.fulfill({ status: 202, json: line }); });
+    await page.route(`**/api/projects/${id}/accessible/*`, (route) => (askers.push(new URL(route.request().url()).searchParams.get('asker')), phase === 'cut' ? route.abort() : route.fulfill({ json: {
       line, begun: { ...line, waiting: undefined, step: 'Typesetting a copy and marking its parts' },
       done: { job: 'j1', state: 'done', step: '', elapsedMs: 1, url: `/api/projects/${id}/output?branch=main&path=.aldine-out/x.pdf`, web: null, report: report({ passed: true }), older: false },
     }[phase] })));
-    await page.route(`**/api/projects/${id}/accessible/*/leave`, (route) => { left.push(new URL(route.request().url()).pathname.split('/').at(-2)!); return route.fulfill({ json: { ok: true } }); });
+    await page.route(`**/api/projects/${id}/accessible/*/leave`, (route) => { askers.push(route.request().postDataJSON().asker); left.push(new URL(route.request().url()).pathname.split('/').at(-2)!); return route.fulfill({ json: { ok: true } }); });
     await openProject(page, id);
     await openDialog(page);
     const status = page.getByTestId('accessible-status');
@@ -1095,11 +1096,13 @@ test.describe('accessible PDF', () => {
     expect((await new AxeBuilder({ page }).include('.modal--access').analyze()).violations).toEqual([]);
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect.poll(() => left).toEqual(['j1']);
+    expect(askers[0]).toMatch(/^[\w-]{8,64}$/);
+    expect([...new Set(askers)], 'asking, following and leaving, by the same name').toHaveLength(1);
 
     await openDialog(page);
     await expect(page.getByTestId('accessible-waiting')).toBeVisible();
     phase = 'cut';
-    await page.waitForEvent('requestfailed', (r) => r.url().endsWith('/accessible/j1'));
+    await page.waitForEvent('requestfailed', (r) => new URL(r.url()).pathname.endsWith('/accessible/j1'));
     phase = 'begun';
     await expect(status).toContainText('Typesetting a copy and marking its parts. This can take a few times as long as a typeset.');
     await expect(page.getByTestId('accessible-waiting')).toHaveCount(0);

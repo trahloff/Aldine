@@ -100,7 +100,7 @@ async function openDialog(page: Page, request: APIRequestContext, html: string, 
   if (voices) await fakeVoices(page, voices);
   const at = (kind: string) => `/api/projects/${id}/output?branch=main&path=.aldine-out/x.${kind}`;
   await page.route(`**/api/projects/${id}/accessible`, (r) => r.fulfill({ status: 202, json: { job: 'j', state: 'running', step: '', elapsedMs: 0 } }));
-  await page.route(`**/api/projects/${id}/accessible/j`, (r) => r.fulfill({ json: { job: 'j', state: 'done', step: '', elapsedMs: 1, url: at('pdf'), web: at('html'), report } }));
+  await page.route(`**/api/projects/${id}/accessible/j*`, (r) => r.fulfill({ json: { job: 'j', state: 'done', step: '', elapsedMs: 1, url: at('pdf'), web: at('html'), report } }));
   await page.route(`**/api/projects/${id}/output?**x.html`, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
   await openProject(page, id);
   await page.getByTestId('pdf-download').click();

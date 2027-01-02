@@ -322,6 +322,52 @@ free();
 await until('the one still followed is made', async () => (await state(K, awake.job, kim)) === 'done');
 eq([await state(P, ahead.job, owner), await state(S, asleep.job, sam)], ['done', 'gone'], 'a tab that went away gives up its place');
 
+// each dialog gives up its own place only, and a closed tab is no longer there because another one asks
+{
+  const url = `/api/projects/${K}/accessible`;
+  const [dead, live, late] = ['dead-tab-1', 'live-tab-1', 'late-tab-1'];
+  const ask = async (asker) => (await call('POST', url, kim, { asker })).json();
+  const look = (job, asker) => call('GET', `${url}/${job}${asker ? `?asker=${asker}` : ''}`, kim).then((r) => r.statusCode);
+  const go = (job, asker) => call('POST', `${url}/${job}/leave`, kim, asker ? { asker } : undefined);
+  const K2 = (await call('POST', '/api/projects', kim, { name: 'Kim’s other' })).json().id;
+  const other = async () => (await call('POST', `/api/projects/${K2}/accessible`, kim, {}));
+  const long = async (fn) => { Date.now = () => clock() - 181_000; try { return await fn(); } finally { Date.now = clock; } };
+  free = held();
+  const busy = await start(P, owner);
+
+  const a = await long(() => ask(dead));
+  eq((await ask(live)).job, a.job, 'setup: two dialogs, one job');
+  eq(await look(a.job, live), 200, 'setup: one of them is followed');
+  await go(a.job, live);
+  eq(await look(a.job), 404, 'when the one that is there cancels, a closed tab keeps no place');
+  const free2 = await other();
+  eq(free2.statusCode, 202, 'so a paper of another project can be asked for at once');
+  await call('POST', `/api/projects/${K2}/accessible/${free2.json().job}/leave`, kim);
+
+  const b = await ask(dead);
+  await ask(live);
+  for (const twice of [1, 2]) { await go(b.job, live); eq(await look(b.job, late), 200, `leaving ${twice} times takes away nobody else’s place`); }
+  await go(b.job, late);
+  await look(b.job, live);
+  await go(b.job, dead);
+  eq(await look(b.job), 404, 'an answer on its way to one that left does not bring it back');
+
+  // a page from before this has no name to give
+  const c = await ask(live);
+  eq((await start(K, kim)).job, c.job, 'setup: an older page joins');
+  await go(c.job);
+  await go(c.job);
+  eq(await look(c.job, live), 200, 'an older page that leaves takes away no named one');
+  await go(c.job, live);
+  eq(await look(c.job), 404, 'and the last one gives up the place');
+  const d = await long(() => start(K, kim));
+  eq(await look(d.job), 200, 'an older page that asks');
+  eq((await other()).statusCode, 409, 'keeps its place');
+  await go(d.job);
+  free();
+  await until('the one in front is made', async () => (await state(P, busy.job, owner)) === 'done');
+}
+
 free = held();
 check(compileGate.tryAcquire(samId), 'setup: Sam typesets');
 const heldBack = await start(S, sam);
