@@ -33,7 +33,7 @@ P: 6. In the Cold Vale the warmth Tcv is small, Ts−cv = 170 A and σs−cv, wh
   Formula alt=c
   Formula alt=v
 P: 7. The charge is κbS = 415 µs · A and it is 3 cm long, d = 12 µs.
-  Formula alt=kappa sub b end sub capital S equals 415 microseconds dot A
+  Formula alt=kappa sub b end sub capital S equals 415 microsecond amperes
   Formula alt=d equals 12 microseconds
 P: 8. The ring is PSG, the plane strip group, PSG(X).
   Formula alt=script PSG
@@ -50,15 +50,15 @@ P: 10. So const = 3, ln y + const. = −kx. and Nid w(B) of the identity, (id �
   Formula alt=b capital V exp open paren minus u capital G superscript 2 close paren
   Formula alt=span open brace a comma b close brace
   Formula alt=Lim sub quantity t to 0 plus end quantity g
-  Formula alt=1 rad over s
-  Formula alt=mol over h
-  Formula alt=capital P equals 5 open paren 8 close paren kPa
+  Formula alt=1 radian per second
+  Formula alt=moles per hour
+  Formula alt=capital P equals 5 open paren 8 close paren kilopascals
   Formula alt=3.1 Gy
 P: 11. Also iHi′(s) −iHi(s) (︁ )︁ and 2iHi(s). 12. The density is about 5.0 GeV/fm3, or 7.0 MeV/fm3, and m and f 
   Formula alt=open paren upright i Hi prime open paren s close paren, minus upright i Hi open paren s close paren close paren
   Formula alt=2 upright i Hi open paren s close paren
   Formula alt=fm cubed
-  Formula alt=7.0 MeV over fm cubed
+  Formula alt=7.0 megaelectronvolts per femtometer cubed
   Formula alt=m
   Formula alt=f
 P: 13. The thermal part is small. The thermal yield is thermal. We have dKth du = 3, and so on, with t, h.

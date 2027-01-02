@@ -8,14 +8,14 @@ P: The field is 5 µG and the wall has WH = 4.5 µG kpc, or WH = 4.5 µG pc. It 
   Formula alt=7 microjanskys
 H1: 2 Bricks
 P: The toughness is 2.6 N/mm, the load 3 N, the stress 2 N/m2 and 4 kN/m. The weight has g = 9.8 m·s−2, and 9.8 m
-  Formula alt=2.6 N over mm
-  Formula alt=3 N
-  Formula alt=2 N over m squared
-  Formula alt=4 kN over m
+  Formula alt=2.6 newtons per millimeter
+  Formula alt=3 newtons
+  Formula alt=2 newtons per meter squared
+  Formula alt=4 kilonewtons per meter
   Formula alt=g equals 9.8
   Formula alt=dot
   Formula alt=superscript minus 2
-  Formula alt=9.8 m dot s to the minus 2
+  Formula alt=9.8 meters per second squared
   Formula alt=capital T equals 23 degrees Celsius
   Formula alt=capital T equals 23 degrees Celsius
   Formula alt=mu capital G
@@ -27,7 +27,7 @@ Table
   TR
     TH: Toughness
     TD: 2.6 N/mm
-      Formula alt=2.6 N over mm
+      Formula alt=2.6 newtons per millimeter
   TR
     TH: Field [µG]
       Formula alt=microgauss

@@ -19,6 +19,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   answer. It folds the question and writes nothing; before, it asked you to
   choose something else. The button to make the PDF once more is now named as
   the message beside it says.
+- Accessible PDF: units behind a number are read in words, "12 meters per second"
+  and no longer "12 m s to the minus 1", in English, French, German, Italian,
+  Portuguese and Spanish. Where a unit can be read in two ways it stays letters.
 - Making an accessible PDF reads large source files and long logs faster.
 - The compiler image can be built from source again on servers whose kernel
   spreads addresses widely, such as Ubuntu 24.04 (`vm.mmap_rnd_bits=32`). The

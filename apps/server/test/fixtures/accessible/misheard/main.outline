@@ -1,5 +1,5 @@
 H1: A Survey of 1000 arcmin2 of Sky
-  Formula alt=arcmin squared
+  Formula alt=arcminutes squared
 P: Ada Example
 P: November 14, 2023
 H2: 1 Signs
@@ -61,8 +61,8 @@ P: 1 µ + σ2, √ 2 + 1, n 2 × n, N/2 + 1, log ρ M, Exc cos(α), σ = 0.71+0.
   Formula alt=capital E sub x end sub c cosine open paren alpha close paren
   Formula alt=sigma equals 0.71 with plus 0.20 above and minus 0.28 below
   Formula alt=q tilde left sub 2 capital F sub 1 open paren a close paren
-  Formula alt=10 kpc to 10 Mpc
-  Formula alt=5 m minus x
+  Formula alt=10 kiloparsecs to 10 megaparsecs
+  Formula alt=5 meters minus x
   Formula alt=e to the power quantity capital E open paren minus 2 vertical bar tau vertical bar minus vertical bar sigma vertical bar close paren over 2 end quantity
   Formula alt=1 minus capital K to the power minus 1 end power slash 2
   Formula alt=54.7 degrees
@@ -82,4 +82,4 @@ Sect
   Caption: Figure 1: A dose of ions/cm2 in ∼1000 arcmin2 of images.
     Formula alt=cm squared
     Formula alt=about
-    Formula alt=arcmin squared
+    Formula alt=arcminutes squared

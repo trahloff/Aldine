@@ -141,7 +141,7 @@ eq(write('marks-of-notes-in-rows').outline.match(/Formula alt=.*/g).slice(0, 4),
 {
   const said = (name) => write(name).outline.match(/alt=.*/g).map((l) => l.slice(4));
   const coil = said('ohms-and-strokes-of-units');
-  eq([coil.slice(0, 5), coil.slice(6, 8)], [['ohms', 'kilohms', 'megohms', 'megohms', 'capital R equals 0.2 milliohms'], ['ohms m to the minus 1', 'rho equals 8 the fraction nanoohms over capital K end fraction']], 'Ω of siunitx is a unit');
+  eq([coil.slice(0, 5), coil.slice(6, 8)], [['ohms', 'kilohms', 'megohms', 'megohms', 'capital R equals 0.2 milliohms'], ['ohms per meter', 'rho equals 8 nanoohms per kelvin']], 'Ω of siunitx is a unit');
   eq(coil.slice(8, 15), ['degrees', 'arcminutes', 'arcseconds', 'theta equals 3 degrees 4 arcminutes', 'arcseconds', 'arcminutes over h', 'delta equals 3.10 open paren 2 close paren arcseconds'], 'and so are the strokes of an angle');
   eq(coil.slice(15), ['microohms', 'r equals 9 microohms', 'ohms', 'capital omega', 'f prime open paren x close paren', 'x double prime', 'vertical bar capital omega vertical bar equals 2 capital omega sub 0'], 'but a domain and a derivative stay what they are');
   eq(said('ohms-typed-by-hand'), ['ohms', 'capital R equals 120 ohms', '4.7 kilohms', 'megohms', 'ohms', 'ohms', '6 kilohms', '10 cubed ohms', '8 microohms', 'capital omega', '2 capital omega', 'd capital omega'], 'ohms typed by hand where the text speaks of a resistance');

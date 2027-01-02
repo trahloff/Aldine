@@ -359,6 +359,13 @@ more than the one before:
 - `paper.js`: a sign in the paper, when the document is finished. |F| is no
   absolute value where another formula has x ∈ F.
 
+Behind all of them `unitwords.js` says the units behind a number in words: 12 m s⁻¹
+is "12 meters per second". All signs of the unit have to be known, upright and
+readable in one way only, or all stay letters: W/mK, ms⁻¹, 2 A without a gap, and a
+letter the paper sets upright for something else. A unit with no number before it
+stays letters too, as does what is plain text and no formula: that is read as it
+stands. The names of the units in the other languages are in `units` of each table.
+
 `brackets.js` finds for all of them which brackets and bars belong together, in
 one pass over a row. What none of them can tell for certain is said as the sign
 it is: a wrong name is worse than none.

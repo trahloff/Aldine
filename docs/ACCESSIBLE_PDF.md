@@ -97,6 +97,13 @@ translation, the whole formula is read in English and marked as English, so
 that the screen reader changes its voice. In all other languages formulas are
 read in English.
 
+Units behind a number are read in words, in all six languages: `12 m s⁻¹` is
+"12 meters per second". That holds for `siunitx` and for upright units typed by
+hand with a small space, as in `12\,\mathrm{m\,s^{-1}}`. Where a unit could be read
+in two ways, as in `W/mK` or `ms⁻¹`, or has no number before it, Aldine reads the
+letters. Units in plain text stay as they are: your screen reader says them its
+own way.
+
 ## The web page
 
 **Download web page** in the same dialog saves the paper as one HTML file, with

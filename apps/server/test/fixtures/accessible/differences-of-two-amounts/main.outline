@@ -14,37 +14,37 @@ Table
     TD: L
       Formula alt=capital L
     TD: 50 mm − 3 µm
-      Formula alt=50 mm minus 3 μm
+      Formula alt=50 millimeters minus 3 micrometers
   TR
     TH: Rod
     TD: R
       Formula alt=capital R
     TD: 50 mm − 3 mm
-      Formula alt=50 mm minus 3 mm
+      Formula alt=50 millimeters minus 3 millimeters
   TR
     TH: Rim
     TD: T
       Formula alt=capital T
     TD: 2 kg − 5 s
-      Formula alt=2 kg minus 5 s
+      Formula alt=2 kilograms minus 5 s
   TR
     TH: Belt
     TD: B
       Formula alt=capital B
     TD: 50 mm − 60 mm
-      Formula alt=50 mm to 60 mm
+      Formula alt=50 millimeters to 60 millimeters
   TR
     TH: Cord
     TD: C
       Formula alt=capital C
     TD: 50 µm − 3 mm
-      Formula alt=50 μm to 3 mm
+      Formula alt=50 micrometers to 3 millimeters
   TR
     TH: Rest
     TD: D
       Formula alt=capital D
     TD: 50 min − 2 h
-      Formula alt=50 min to 2 h
+      Formula alt=50 minutes to 2 h
   TR
     TH: Walk
     TD: E
