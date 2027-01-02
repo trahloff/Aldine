@@ -4292,6 +4292,7 @@ select.input.admin-finder__sort { flex: none; width: auto; max-width: 40%; heigh
 :root :is(.reader__piece, .reader__table *)[data-now] .reader__words { background: none; color: var(--text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 :is(.reader__piece, .reader__table *)[data-now] :is(.reader__role, .reader__said) { color: var(--text); }
 :root .reader__piece[data-now] .reader__math[data-now] > .reader__words, .reader__piece[data-now] .reader__said[data-now] { text-decoration: none; background: var(--accent-fill); color: var(--on-accent); }
+.reader__text [tabindex="-1"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .reader__look { color: var(--text); }
 .reader__look img { max-width: 100%; max-height: 220px; background: #fff; vertical-align: middle; }
 .reader__small img { max-height: 24px; margin-right: var(--space-1); background: #fff; vertical-align: middle; }

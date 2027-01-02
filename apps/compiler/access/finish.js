@@ -15,6 +15,7 @@ const { findNotices, headOfFirstPage } = require('./running.js');
 const { indentCode, readKeys, tellIndents } = require('./code.js');
 const { lookAlike, signWord, loneShapeName, signColour } = require('./keys.js');
 const { readPaper } = require('./paper.js');
+const { tellUnits } = require('./unitwords.js');
 const { microOf, speech } = require('./speech.js');
 const { mathml } = require('./mathml.js');
 const { tellNumbersByLook } = require('./advice.js');
@@ -4119,6 +4120,7 @@ function finish(builder, placed, pdf) {
   if (BLANKS_IN_LAST_LETTERS) endLines(doc);
   markQuotations(doc, builder);
   joinMuteLinks(doc, links, placed.pieces);
+  attempted('tellUnits', () => tellUnits(doc, (name) => source.uses(name)));
   attempted('tellAuthorMarks', () => tellAuthorMarks(doc));
   attempted('tellSignsOfNotes', () => tellSignsOfNotes(doc));
   attempted('tellSignsAtTables', () => tellSignsAtTables(doc));

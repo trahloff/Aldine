@@ -109,7 +109,7 @@ unknown. Pages count from 1.
 {
   "version": 1,
   "engine": "pdf",
-  "standard": "PDF/UA-1",
+  "standard": null,
   "passed": false,
   "title": { "text": "A paper", "from": "source" },
   "language": { "tag": "en-US", "from": "default" },
@@ -133,6 +133,8 @@ unknown. Pages count from 1.
 }
 ```
 
+- `standard`: `"PDF/UA-1"` when the file says so in its metadata, else null. It
+  does exactly where `passed` is true. Questions (`open`) and doubts do not count.
 - `passed`: no figure, symbol, word outside a tag, font or note below is open. It is this program's own
   check, no certificate.
 - `language.from`: `document`; `words` when the document names none and its
@@ -358,6 +360,15 @@ more than the one before:
   power, and [A] an amount or an argument.
 - `paper.js`: a sign in the paper, when the document is finished. |F| is no
   absolute value where another formula has x ∈ F.
+
+Behind all of them `unitwords.js` says the units behind a number in words: 12 m s⁻¹
+is "12 meters per second". All signs of the unit have to be known, upright and
+readable in one way only, or all stay letters: W/mK, ms⁻¹, 2 A without a gap, and a
+letter the paper sets upright for something else. So do the letters of g C m⁻², where
+C is carbon, and of h km s⁻¹ Mpc⁻¹, whatever packages are loaded. A capital, g or h
+by itself needs a package for units or a longer unit of the paper that has it. A unit with no number before it
+stays letters too, as does what is plain text and no formula: that is read as it
+stands. The names of the units in the other languages are in `units` of each table.
 
 `brackets.js` finds for all of them which brackets and bars belong together, in
 one pass over a row. What none of them can tell for certain is said as the sign

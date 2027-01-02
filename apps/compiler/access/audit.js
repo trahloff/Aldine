@@ -15,6 +15,7 @@ const { isText, isImage, piecesOf, textOf, wordsOf, each } = require('./elements
 const { within, groupsAt, withoutAsides } = require('./source.js');
 const { append, maxOf, minOf } = require('./lists.js');
 const { ByPiece } = require('./letters.js');
+const { isOfUnits } = require('./unitwords.js');
 
 /** Notes of one kind of doubt: past this nobody reads on. */
 const MOST_NOTES = 20;
@@ -73,12 +74,13 @@ function leavesOf(xml) {
   for (const [, end, tag, attributes, alone, text] of xml.matchAll(/<(\/?)(\w+)((?:[^<>"]|"[^"]*")*?)(\/?)>([^<]*)/g)) {
     if (end) { open.pop(); continue; }
     const up = open.at(-1);
+    const areUnits = !!up?.areUnits || (tag === 'mrow' && isOfUnits(/intent="([^"]*)"/.exec(attributes)?.[1] || ''));
     const own = up ? placeOf(up, up.kids++) : 0;
     const script = !up || up.script === 0 ? own : up.script;
     // a power in an index may stand above the line
     const deep = !!up && (up.deep || (!!up.script && !!own));
-    if (/^m(i|n|o|text)$/.test(tag)) out.push({ tag, script, deep: deep || tag === 'mtext', isUnit: /intent="_(?:teslas|liters|hours|minutes|seconds|(?:kil|meg|giga|tera|milli|nano|pico|micro|)ohms)"/.test(attributes), isMeant: tag === 'mtext' && /intent="_(?:subject-to|such-that|with-respect-to)"/.test(attributes), isTranspose: attributes.includes('intent="_transpose"') || (!!up?.isTransposed && own === 1) || (!!up?.isInverse && /^[T⊤⊺]$/.test(text.normalize('NFKC'))), isDegree: !!up?.isDegree && own === 1, text: text.replace(/&(\w+);/g, (all, name) => entities[name] || all) });
-    if (!alone) open.push({ tag, script, deep, accent: attributes.includes('accent="true"'), isTransposed: /[_-]transpose\)"/.test(attributes), isDegree: /[_-]degrees\)"/.test(attributes), isInverse: tag === 'mrow' && !!up?.isTransposed && own === 1, kids: 0 });
+    if (/^m(i|n|o|text)$/.test(tag)) out.push({ tag, script, deep: deep || tag === 'mtext', isUnit: (areUnits && (!/^mn$/.test(tag) || (script === 1 && text === '1'))) || /intent="_(?:teslas|liters|hours|minutes|seconds|(?:kil|meg|giga|tera|milli|nano|pico|micro|)ohms)"/.test(attributes), isMeant: tag === 'mtext' && /intent="_(?:subject-to|such-that|with-respect-to)"/.test(attributes), isTranspose: attributes.includes('intent="_transpose"') || (!!up?.isTransposed && own === 1) || (!!up?.isInverse && /^[T⊤⊺]$/.test(text.normalize('NFKC'))), isDegree: !!up?.isDegree && own === 1, text: text.replace(/&(\w+);/g, (all, name) => entities[name] || all) });
+    if (!alone) open.push({ tag, script, deep, areUnits, accent: attributes.includes('accent="true"'), isTransposed: /[_-]transpose\)"/.test(attributes), isDegree: /[_-]degrees\)"/.test(attributes), isInverse: tag === 'mrow' && !!up?.isTransposed && own === 1, kids: 0 });
   }
   return out;
 }
@@ -125,7 +127,7 @@ const FRAMEWORK = /\ba diagram of boxes;(?: (?:one row|\d+ rows) of[^;]*;)?|\b(?
 /** The T or other sign of a transposed matrix, which is told by what it means. */
 const TRANSPOSE = 'transpose';
 /** The single letters and the numbers a formula is told with, in order; the ℜ of \Re is told by what it means. */
-const saidIn = (words) => (words.replace(FRAMEWORK, ' ').replace(/\bper minute\b/g, 'min 1').replace(/\bequals in distribution\b/g, 'equals d').replace(/\bthe real part(?: of)?\b/g, 'capital R').replace(/\bthe imaginary part(?: of)?\b/g, 'capital I').replace(/\binverse (?=(?:hyperbolic )?(?:co)?(?:sine|tangent)\b)/g, '1 ').match(/\d+(?:[.,]\d+)*|\.\d+|[\p{L}\p{M}]+/gu) || []).flatMap((w, i, list) => {
+const saidIn = (words) => (words.replace(FRAMEWORK, ' ').replace(/\bper minute\b/g, ' ').replace(/\bequals in distribution\b/g, 'equals d').replace(/\bthe real part(?: of)?\b/g, 'capital R').replace(/\bthe imaginary part(?: of)?\b/g, 'capital I').replace(/\binverse (?=(?:hyperbolic )?(?:co)?(?:sine|tangent)\b)/g, '1 ').match(/\d+(?:[.,]\d+)*|\.\d+|[\p{L}\p{M}]+/gu) || []).flatMap((w, i, list) => {
   if (w === 'transpose') return [TRANSPOSE];
   const letter = NAMES_OF_LETTERS.get(w) || (/^(?:\p{L}\p{M}*|[.,\d]+)$/u.test(w) ? w : null);
   return letter ? [list[i - 1] === 'capital' ? letter.toUpperCase() : letter] : [];

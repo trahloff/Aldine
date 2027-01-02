@@ -28,7 +28,7 @@ P: F : Ω × [0, T] → F(x, t) ∈ R and u : (x, t) ∈ Ω × (0, T) → u(x,
   Formula alt=u colon open paren x comma t close paren in capital omega times open paren 0 comma capital T close paren to u open paren x comma t close paren
   Formula alt=f colon capital X to capital Y
 P: 40 µW/µm2 and 3 µm and 5 W/µm and 2µx.
-  Formula alt=40 microwatts over micrometers squared
+  Formula alt=40 microwatts per micrometer squared
   Formula alt=3 micrometers
-  Formula alt=5 W over micrometers
+  Formula alt=5 watts per micrometer
   Formula alt=2 mu x

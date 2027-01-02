@@ -49,7 +49,9 @@ function changed(tree) {
   const visit = (x, put) => {
     if (!x) return;
     const kids = x.type === 'mrow' ? x.kids : [x];
-    const place = x.type === 'mrow' ? (list) => put({ ...x, kids: list }) : (list) => put(row(list));
+    // units are told from their parts (unitwords.js): with other parts the words do not hold
+    const { said: _, isUnits, ...rest } = x;
+    const place = x.type === 'mrow' ? (list) => put({ ...(isUnits ? rest : x), kids: list }) : (list) => put(row(list));
     kids.forEach((k, i) => {
       for (const [what, change] of Object.entries(CHANGES)) {
         const made = change(k, kids[i - 1], kids.slice(i + 1));

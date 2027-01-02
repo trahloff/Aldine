@@ -42,6 +42,10 @@ module.exports = {
   withoutIs: (said) => said.replace(/^(?:es|está|se) /, ''),
   micro: (unit) => (/^metros?$/.test(unit) ? `micró${unit}` : `micro${unit}`),
   ordinal: (word) => `${word}-ésimo`,
+  /** Units behind a number, one and many. */
+  units: { meter: ['metro', 'metros'], second: ['segundo', 'segundos'], gram: ['gramo', 'gramos'], kelvin: ['kelvin', 'kelvins'], ampere: ['amperio', 'amperios'], volt: ['voltio', 'voltios'], watt: ['vatio', 'vatios'], joule: ['julio', 'julios'], newton: ['newton', 'newtons'], tesla: ['tesla', 'teslas'], coulomb: ['culombio', 'culombios'], farad: ['faradio', 'faradios'], henry: ['henrio', 'henrios'], liter: ['litro', 'litros'], hertz: ['hercio', 'hercios'], pascal: ['pascal', 'pascales'], electronvolt: ['electronvoltio', 'electronvoltios'], mole: ['mol', 'moles'], parsec: ['pársec', 'pársecs'], year: ['año', 'años'], radian: ['radián', 'radianes'], steradian: ['estereorradián', 'estereorradianes'], jansky: ['jansky', 'janskys'], erg: ['ergio', 'ergios'], hour: ['hora', 'horas'], minute: ['minuto', 'minutos'], arcsecond: ['segundo de arco', 'segundos de arco'], arcminute: ['minuto de arco', 'minutos de arco'], ohm: ['ohmio', 'ohmios'], barn: ['barn', 'barns'] },
+  prefixed: (prefix, unit) => { const own = { milli: 'mili' }[prefix] || prefix; return (/^metros?$/.test(unit) ? own.replace(/([aio])$/, (c) => ({ a: 'á', i: 'í', o: 'ó' })[c]) : own) + unit; },
+  per: (unit) => `por ${unit}`,
   words: `
 equals|igual a
 is equal to|igual a

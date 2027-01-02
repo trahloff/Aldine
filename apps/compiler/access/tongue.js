@@ -13,6 +13,7 @@ const { leadsToSum, speech } = require('./speech.js');
 const { forTheEar } = require('./listener.js');
 const { namesOfSigns } = require('./signnames.js');
 const { namesInFonts } = require('./mathsigns.js');
+const { unitOf } = require('./unitwords.js');
 
 const LANGUAGES = { de: require('./tongue-de.js'), es: require('./tongue-es.js'), fr: require('./tongue-fr.js'), it: require('./tongue-it.js'), pt: require('./tongue-pt.js') };
 
@@ -216,6 +217,17 @@ class Teller {
     return { said: language.letter(name, hasTwoScripts ? faces.map((f) => (f === 'script' ? 'handwritten' : f)) : faces), to: at + 1 };
   }
 
+  /** A unit behind a number, or "per" and one: { said, to }. Elsewhere "second" and "gram" are words like others. */
+  unitAt(i) {
+    const { tokens, language } = this;
+    const isPer = tokens[i].text === 'per';
+    const unit = unitOf(tokens[isPer ? i + 1 : i]?.text);
+    const names = unit && language.units[unit.unit];
+    if (!names) return null;
+    const said = language.prefixed(unit.prefix, names[isPer || !unit.isMany ? 0 : 1]);
+    return { said: isPer ? language.per(said) : said, to: i + (isPer ? 2 : 1) };
+  }
+
   /** All in the language, or null. */
   tell() {
     const { tokens, language } = this;
@@ -223,6 +235,8 @@ class Teller {
       const t = tokens[i];
       if (isPause(t)) { this.isBetween = false; this.push(t.text, t.glued); i++; continue; }
       if (isOwn(t)) { this.push(bare(t.text)); i++; continue; }
+      const unit = this.hasUnits && this.unitAt(i);
+      if (unit) { this.push(unit.said); i = unit.to; continue; }
       const sign = !this.isPart && this.signAt(i);
       if (sign) { this.push(sign.said); i = sign.to; continue; }
       if (t.text === 'the') {
@@ -361,14 +375,14 @@ class Teller {
 }
 
 /** What stands in English, in the language `tag`; null where a word is missing. `names`: the words the formula itself has, as the eff of an index. */
-function inTongue(text, tag, { names = new Set(), decimals = null, isPlain = false, isRange = false, leadsToSum = false, onMissing } = {}) {
+function inTongue(text, tag, { names = new Set(), decimals = null, isPlain = false, isRange = false, leadsToSum = false, hasUnits = false, onMissing } = {}) {
   const language = languageOf(tag);
   if (!language) return null;
   text = text.replace(/\bsans serif\b/g, 'sans-serif');
   const tokens = language.swapsChoice ? swapped(tokensOf(text)) : tokensOf(text);
   if (!tokens) return null;
   const teller = new Teller(language, tokens, names, isPlain, decimals);
-  Object.assign(teller, { isRange, leadsToSum });
+  Object.assign(teller, { isRange, leadsToSum, hasUnits });
   const said = teller.tell();
   if (said === null) onMissing?.(teller.missing, text);
   return said;
@@ -407,6 +421,8 @@ function wordsIn(x, found = { text: new Set(), names: new Set(), decimals: Objec
 }
 /** Whether a dash in a formula is told as that of a range. */
 const hasRange = (x) => (x.type === 'mo' && x.said === 'to' && /^[−–-]$/.test(x.text || '')) || partsOf(x).some(hasRange);
+/** Whether units stand in a formula in words. */
+const holdsUnits = (x) => !!x.isUnits || partsOf(x).some(holdsUnits);
 /** Whether an arrow in a formula leads to a sum or a limit, and is told by its name for that. */
 const hasSumBehindArrow = (x) => (!!x.kids && leadsToSum(x.kids)) || partsOf(x).some(hasSumBehindArrow);
 /** What is told of a drawing or a diagram, also as the text within a formula. */
@@ -487,7 +503,8 @@ function marked(x, has, page) {
 function formulaInTongue(x, tag, { speech, mathml }, onMissing) {
   const language = languageOf(tag);
   // an index named "final" or "bold" is no face of the letter behind it
-  const has = (word) => phrasesOf(language).has(word) || FACES.has(word);
+  const hasUnits = !!x.tree && holdsUnits(x.tree);
+  const has = (word) => phrasesOf(language).has(word) || FACES.has(word) || (hasUnits && !!unitOf(word));
   const own = x.tree ? wordsIn(x.tree) : { text: new Set(), names: new Set((x.text || '').split(/[\s,;:.]+/).filter(Boolean)) };
   const names = new Set([...own.names, ...own.text].flatMap((w) => [w, w.replace(/^\(|\)$/g, ''), ...w.split(/[-‐–/]/)]).filter(Boolean));
   let [alt, xml] = [x.alt, x.mathml || ''];
@@ -507,11 +524,11 @@ function formulaInTongue(x, tag, { speech, mathml }, onMissing) {
   }
   // 10⁻² − 10 of a range: "to" is no arrow
   const isRange = !!x.tree && hasRange(x.tree) && !/[→⟶↦]/.test(xml);
-  const said = inTongue(alt, tag, { names, decimals: x.tree ? own.decimals : null, isRange, leadsToSum: !!x.tree && hasSumBehindArrow(x.tree), onMissing });
+  const said = inTongue(alt, tag, { names, hasUnits, decimals: x.tree ? own.decimals : null, isRange, leadsToSum: !!x.tree && hasSumBehindArrow(x.tree), onMissing });
   if (said === null) return false;
   let isWhole = true;
   const told = xml.replace(/ intent="([^"]*)"/g, (_, intent) => {
-    const other = isWhole && intentInTongue(intent, tag, { names, isRange, onMissing });
+    const other = isWhole && intentInTongue(intent, tag, { names, isRange, hasUnits, onMissing });
     if (!other) { isWhole = false; return ''; }
     return ` intent="${other}"`;
   });

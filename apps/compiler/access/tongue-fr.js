@@ -47,6 +47,10 @@ module.exports = {
   withoutIs: (said) => said.replace(/^(?:est|suit) /, ''),
   micro: (unit) => `micro${unit}`,
   ordinal: (word) => `${word}-ième`,
+  /** Units behind a number, one and many. */
+  units: { meter: ['mètre', 'mètres'], second: ['seconde', 'secondes'], gram: ['gramme', 'grammes'], kelvin: ['kelvin', 'kelvins'], ampere: ['ampère', 'ampères'], volt: ['volt', 'volts'], watt: ['watt', 'watts'], joule: ['joule', 'joules'], newton: ['newton', 'newtons'], tesla: ['tesla', 'teslas'], coulomb: ['coulomb', 'coulombs'], farad: ['farad', 'farads'], henry: ['henry', 'henrys'], liter: ['litre', 'litres'], hertz: ['hertz', 'hertz'], pascal: ['pascal', 'pascals'], electronvolt: ['électronvolt', 'électronvolts'], mole: ['mole', 'moles'], parsec: ['parsec', 'parsecs'], year: ['an', 'ans'], radian: ['radian', 'radians'], steradian: ['stéradian', 'stéradians'], jansky: ['jansky', 'janskys'], erg: ['erg', 'ergs'], hour: ['heure', 'heures'], minute: ['minute', 'minutes'], arcsecond: ["seconde d'arc", "secondes d'arc"], arcminute: ["minute d'arc", "minutes d'arc"], ohm: ['ohm', 'ohms'], barn: ['barn', 'barns'] },
+  prefixed: (prefix, unit) => ({ mega: 'méga', tera: 'téra', peta: 'péta', deci: 'déci' }[prefix] || prefix) + unit,
+  per: (unit) => `par ${unit}`,
   words: `
 equals|égale
 is equal to|égale

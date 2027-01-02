@@ -283,7 +283,7 @@ test.describe('accessible PDF', () => {
     await openProject(page, id);
     await openDialog(page);
     const status = page.getByTestId('accessible-status');
-    await expect(status).toContainText('2 figures have no description and 1 other thing needs a look');
+    await expect(status).toContainText('Your accessible PDF is made. 2 figures still need a description and 1 other thing needs a look');
     const items = page.getByTestId('accessible-figure');
     await expect(items).toHaveCount(2);
     await expect(items.first()).toContainText('Speed over time');
@@ -322,7 +322,7 @@ test.describe('accessible PDF', () => {
     await expect.poll(() => read(request, id, 'part.tex')).toBe(PART.replace('{logo}', '[alt={}]{logo}'));
 
     await page.getByTestId('accessible-again').click();
-    await expect(status).toHaveText('The accessible PDF is ready. Aldine found nothing left to do.');
+    await expect(status).toHaveText('Your accessible PDF is made, and Aldine’s check found nothing open. Listen to it before you share it.');
     expect(made()).toBe(2);
     await expect(page.getByTestId('accessible-figures')).toHaveCount(0);
 
@@ -343,7 +343,7 @@ test.describe('accessible PDF', () => {
     await answers(page, id, [{ report: report({ figures: [picture(1, 1), picture(1, 2), picture(2, 1), picture(2, 2)], groups: [group(1), group(2)] }) }]);
     await openProject(page, id);
     await openDialog(page);
-    await expect(page.getByTestId('accessible-status')).toContainText('2 figures have no description');
+    await expect(page.getByTestId('accessible-status')).toContainText('2 figures still need a description');
     const items = page.getByTestId('accessible-figure');
     await expect(items).toHaveCount(2);
     await expect(items.first().getByRole('heading')).toHaveText('Figure 1, 2 pictures');
@@ -394,7 +394,7 @@ test.describe('accessible PDF', () => {
     await answers(page, id, [{ report: report({ notes, named: [{ text: 'ORCID', times: 2 }] }) }]);
     await openProject(page, id);
     await openDialog(page);
-    await expect(page.getByTestId('accessible-status')).toContainText('not ready yet: 9 things need a look');
+    await expect(page.getByTestId('accessible-status')).toContainText('Your accessible PDF is made. 9 things need a look');
     await expect(page.getByTestId('accessible-others').getByRole('listitem')).toHaveText([
       'The document has 2 errors. The accessible PDF shows what the ordinary PDF shows; something may be missing in both. First error: Undefined control sequence. Correct them, then make the PDF again. main.tex, line 6',
       `${notes[1].text}. `,
@@ -429,7 +429,7 @@ test.describe('accessible PDF', () => {
     await openProject(page, id);
     await openDialog(page);
     const status = page.getByTestId('accessible-status');
-    await expect(status).toHaveText('The accessible PDF is ready. 7 questions could make it read better.');
+    await expect(status).toHaveText('Your accessible PDF is made. 7 questions could make it read better. Listen to it before you share it.');
     await expect(status).toHaveAttribute('data-state', 'ready');
     const items = page.getByTestId('accessible-questions').locator('> ul').getByTestId('accessible-question');
     const old = page.getByTestId('accessible-answered');
@@ -446,7 +446,13 @@ test.describe('accessible PDF', () => {
     const first = page.getByRole('group', { name: 'How to read q^a' });
     await expect(first.getByRole('radio', { name: 'Leave it open' })).toBeChecked();
     await page.getByRole('button', { name: 'Save answer for q^a' }).press('Enter');
-    await expect(items.first().getByTestId('accessible-question-problem')).toHaveText('Choose how it should be read first.');
+    await expect(items.first().getByTestId('accessible-left')).toHaveText('Left open. Read now as: q to the a');
+    await expect(items.first().getByTestId('accessible-question-problem')).toHaveCount(0);
+    await expect(items.nth(1).getByRole('radio', { name: 'Leave it open' })).toBeFocused();
+    await expect(status).toHaveText('Left open. Your accessible PDF is made. 7 questions could make it read better. Listen to it before you share it.');
+    expect(await read(request, id, 'paper/main.tex')).toBe(text);
+    await page.getByRole('button', { name: 'Change the answer for q^a' }).press('Enter');
+    await expect(first.getByRole('radio', { name: 'Leave it open' })).toBeChecked();
     await expect(first.getByRole('radio', { name: 'Leave it open' })).toBeFocused();
     await page.keyboard.press('ArrowUp');
     await expect(first.getByRole('radio', { name: 'q superscript a' })).toBeChecked();
@@ -454,7 +460,7 @@ test.describe('accessible PDF', () => {
     await page.keyboard.press('Enter');
     await expect(items.first().getByTestId('accessible-answer')).toHaveText('Answer added to the source: q superscript a');
     await expect(items.nth(1).getByRole('radio', { name: 'Leave it open' })).toBeFocused();
-    await expect(status).toContainText('The accessible PDF is ready. 1 question is done in the source. Make the PDF again to use the answer. 6 questions could make it read better.');
+    await expect(status).toContainText('Your accessible PDF is made. 1 question is done in the source. Make the PDF again to use the answer. 6 questions could make it read better.');
 
     await items.nth(1).getByRole('radio', { name: 'Something else' }).check();
     const own = page.getByRole('textbox', { name: 'How to read \\sim, in your own words' });
@@ -496,7 +502,7 @@ test.describe('accessible PDF', () => {
     expect(await page.getByTestId('accessible-dialog').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
     await page.getByTestId('accessible-again').click();
-    await expect(status).toHaveText('The accessible PDF is ready. Aldine found nothing left to do.');
+    await expect(status).toHaveText('Your accessible PDF is made, and Aldine’s check found nothing open. Listen to it before you share it.');
     expect(made()).toBe(2);
     await expect(items).toHaveCount(0);
     await old.getByText('Answered (1)').click();
@@ -557,7 +563,7 @@ test.describe('accessible PDF', () => {
     await expect(save(rain)).toBeFocused();
     const first = above(WEATHER, 3, '2 rows and first column');
     await expect.poll(() => read(request, id, 'main.tex')).toBe(first);
-    await expect(status).toContainText('The accessible PDF is ready. 1 table is done in the source. Make the PDF again to use the answer.');
+    await expect(status).toContainText('Your accessible PDF is made. 1 table is done in the source. Make the PDF again to use the answer.');
     await save(rain).press('Enter');
     await expect(rain.getByTestId('accessible-table-note')).toHaveText('Nothing needs to change: the table is read like this already.');
     await expect(rain.getByTestId('accessible-table-copy')).toHaveCount(0);
@@ -605,7 +611,7 @@ test.describe('accessible PDF', () => {
     await page.setViewportSize({ width: 390, height: 800 });
     expect(await page.getByTestId('accessible-dialog').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     await page.getByTestId('accessible-again').click();
-    await expect(status).toHaveText('The accessible PDF is ready. Aldine found nothing left to do.');
+    await expect(status).toHaveText('Your accessible PDF is made, and Aldine’s check found nothing open. Listen to it before you share it.');
     // a compiler that lists no tables
     await expect(page.getByTestId('accessible-tables')).toHaveCount(0);
   });
@@ -1050,7 +1056,7 @@ test.describe('accessible PDF', () => {
     await openDialog(page);
     await expect(page.getByTestId('accessible-older')).toContainText('The project has changed since this PDF was made.');
     await page.getByTestId('accessible-again').click();
-    await expect(page.getByTestId('accessible-status')).toContainText('The accessible PDF is ready.');
+    await expect(page.getByTestId('accessible-status')).toContainText('Your accessible PDF is made');
     await expect(page.getByTestId('accessible-older')).toHaveCount(0);
     // this one came without a web page
     await expect(page.getByTestId('accessible-download')).toBeVisible();
@@ -1065,21 +1071,22 @@ test.describe('accessible PDF', () => {
     await openProject(page, id);
     await openDialog(page);
     await expect(page.getByTestId('accessible-status')).toContainText('Waiting for your other typesets.');
-    await expect(page.getByTestId('accessible-status')).toContainText('The accessible PDF is ready.');
+    await expect(page.getByTestId('accessible-status')).toContainText('Your accessible PDF is made');
     await expect(page.getByTestId('accessible-error')).toHaveCount(0);
   });
 
   test('waits in line, says when its turn has come, and gives its place up on Cancel', async ({ page, request }) => {
     id = await paper(request, 'Accessible line');
     const left: string[] = [];
+    const askers: unknown[] = [];
     let phase: 'line' | 'cut' | 'begun' | 'done' = 'line';
     const line = { job: 'j1', state: 'running', waiting: true, step: 'Waiting for another accessible PDF on this server', elapsedMs: 5000 };
-    await page.route(`**/api/projects/${id}/accessible`, (route) => route.fulfill({ status: 202, json: line }));
-    await page.route(`**/api/projects/${id}/accessible/*`, (route) => (phase === 'cut' ? route.abort() : route.fulfill({ json: {
+    await page.route(`**/api/projects/${id}/accessible`, (route) => { askers.push(route.request().postDataJSON().asker); return route.fulfill({ status: 202, json: line }); });
+    await page.route(`**/api/projects/${id}/accessible/*`, (route) => (askers.push(new URL(route.request().url()).searchParams.get('asker')), phase === 'cut' ? route.abort() : route.fulfill({ json: {
       line, begun: { ...line, waiting: undefined, step: 'Typesetting a copy and marking its parts' },
       done: { job: 'j1', state: 'done', step: '', elapsedMs: 1, url: `/api/projects/${id}/output?branch=main&path=.aldine-out/x.pdf`, web: null, report: report({ passed: true }), older: false },
     }[phase] })));
-    await page.route(`**/api/projects/${id}/accessible/*/leave`, (route) => { left.push(new URL(route.request().url()).pathname.split('/').at(-2)!); return route.fulfill({ json: { ok: true } }); });
+    await page.route(`**/api/projects/${id}/accessible/*/leave`, (route) => { askers.push(route.request().postDataJSON().asker); left.push(new URL(route.request().url()).pathname.split('/').at(-2)!); return route.fulfill({ json: { ok: true } }); });
     await openProject(page, id);
     await openDialog(page);
     const status = page.getByTestId('accessible-status');
@@ -1089,11 +1096,13 @@ test.describe('accessible PDF', () => {
     expect((await new AxeBuilder({ page }).include('.modal--access').analyze()).violations).toEqual([]);
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect.poll(() => left).toEqual(['j1']);
+    expect(askers[0]).toMatch(/^[\w-]{8,64}$/);
+    expect([...new Set(askers)], 'asking, following and leaving, by the same name').toHaveLength(1);
 
     await openDialog(page);
     await expect(page.getByTestId('accessible-waiting')).toBeVisible();
     phase = 'cut';
-    await page.waitForEvent('requestfailed', (r) => r.url().endsWith('/accessible/j1'));
+    await page.waitForEvent('requestfailed', (r) => new URL(r.url()).pathname.endsWith('/accessible/j1'));
     phase = 'begun';
     await expect(status).toContainText('Typesetting a copy and marking its parts. This can take a few times as long as a typeset.');
     await expect(page.getByTestId('accessible-waiting')).toHaveCount(0);
@@ -1105,11 +1114,25 @@ test.describe('accessible PDF', () => {
     await openDialog(page);
     await expect(page.getByTestId('accessible-waiting')).toBeVisible();
     phase = 'done';
-    await expect(status).toContainText('The accessible PDF is ready.');
+    await expect(status).toContainText('Your accessible PDF is made');
     await expect(page.getByTestId('accessible-begun')).toHaveCount(0);
     await page.getByTestId('accessible-close').click();
     // one that had begun is not taken back
     expect(left).toEqual(['j1']);
+  });
+
+  test('says that one of yours waits for another paper, and does not ask again by itself', async ({ page, request }) => {
+    id = await paper(request, 'Accessible second');
+    await answers(page, id, [{ report: report({ passed: true }) }]);
+    const waits = 'You already have an accessible PDF waiting in line, for another project or branch. Try again when that one has begun, or cancel it where you asked for it. If you closed that tab, wait three minutes.';
+    let asked = 0;
+    await page.route(`**/api/projects/${id}/accessible`, (route) => (asked++ ? route.fallback() : route.fulfill({ status: 409, json: { error: waits } })));
+    await openProject(page, id);
+    await openDialog(page);
+    await expect(page.getByTestId('accessible-error')).toHaveText(waits);
+    expect(asked).toBe(1);
+    await page.getByTestId('accessible-dialog').getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByTestId('accessible-status')).toContainText('Your accessible PDF is made');
   });
 
   test('says that another one is being made, and tries again', async ({ page, request }) => {
@@ -1121,8 +1144,28 @@ test.describe('accessible PDF', () => {
     await openDialog(page);
     await expect(page.getByTestId('accessible-error')).toHaveText(busy);
     await page.getByTestId('accessible-dialog').getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByTestId('accessible-status')).toContainText('The accessible PDF is ready.');
+    await expect(page.getByTestId('accessible-status')).toContainText('Your accessible PDF is made');
     await expect(page.getByTestId('accessible-error')).toHaveCount(0);
+  });
+
+  test('has one button to make it once more, named as the message beside it says', async ({ page, request }) => {
+    id = await paper(request, 'Accessible once more');
+    const made = await answers(page, id, [{ report: report({ passed: true }) }]);
+    const busy = 'Another accessible PDF is being made on this server. Try again in a minute.';
+    await page.route(`**/api/projects/${id}/accessible/*`, (route) => (made() !== 2 ? route.fallback() : route.fulfill({ status: 503, json: { job: 'j2', state: 'failed', step: '', elapsedMs: 1, error: busy } })));
+    await openProject(page, id);
+    const dialog = await openDialog(page);
+    const again = dialog.getByRole('button', { name: /again/ });
+    await expect(again).toHaveText(['Make it again']);
+    await again.click();
+    await expect(page.getByTestId('accessible-error')).toHaveText(busy);
+    await expect(again).toHaveText(['Try again']);
+    await again.click();
+    await expect(page.getByTestId('accessible-error')).toHaveCount(0);
+    await page.route(`**/api/projects/${id}/output/exists**`, (route) => route.fulfill({ json: { exists: false } }));
+    await page.getByTestId('accessible-download').click();
+    await expect(page.getByTestId('accessible-error')).toHaveText('It is no longer on the server. Make it again.');
+    await expect(again).toHaveText(['Make it again']);
   });
 
   test('offers no PDF whose pages would look different', async ({ page, request }) => {
@@ -1274,7 +1317,7 @@ test.describe('accessible PDF', () => {
     await page.getByTestId('accessible-again').click();
     await expect(page.getByTestId('accessible-download')).toBeVisible({ timeout: 180_000 });
     await expect(item).toHaveCount(0);
-    await expect(page.getByTestId('accessible-status')).toContainText('Aldine found nothing left to do.');
+    await expect(page.getByTestId('accessible-status')).toContainText('Aldine’s check found nothing open.');
     const saved = page.waitForEvent('download');
     await page.getByTestId('accessible-download-web').click();
     const html = await fs.readFile((await (await saved).path())!, 'utf8');

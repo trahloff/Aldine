@@ -40,7 +40,7 @@ Table
     TH: 
     TH: (105km2 s−1)
       Formula alt=10 to the 5
-      Formula alt=km squared
+      Formula alt=kilometers squared
       Formula alt=s to the minus 1
     TH: (kpc)
   TR
@@ -67,7 +67,7 @@ P: The nets have 16.8M, 7B and 32K weights, and M is the depth, so 2M and 2M are
   Formula alt=slash
   Formula alt=dev slash test
   Formula alt=F1 slash EM
-  Formula alt=5 km over h
+  Formula alt=5 kilometers per hour
   Formula alt=km over h
   Formula alt=capital R equals hits over all
   Formula alt=capital L over sub capital G
@@ -82,6 +82,6 @@ P: Scores have names with digits: Acc/F1, F1 = 0.8, R2, P@5, mAP50, L2, xL1, F1i
   Formula alt=F1 sub i
   Formula alt=Acc slash F1 slash EM
   Formula alt=capital T 2
-  Formula alt=3 km 2
+  Formula alt=3 kilometers 2
   Formula alt=ln 2
   Formula alt=AP sub 50

@@ -95,4 +95,7 @@ function notesFor(rows) {
   return out;
 }
 
-module.exports = { notesFor, mendOf };
+/** Whether nothing of a report is open: what `passed` and the label PDF/UA-1 both stand for. Questions and doubts are no part of it. */
+const isWhole = (report) => !['figures', 'symbols', 'untagged'].some((key) => report[key].length) && report.fonts.every((f) => f.standIn) && !report.notes.some((note) => note.open);
+
+module.exports = { notesFor, mendOf, isWhole };

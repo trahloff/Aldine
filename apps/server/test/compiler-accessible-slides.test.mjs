@@ -75,7 +75,7 @@ const make = (name, dir = path.join(papers, name), more = {}) => tag({ pdf: read
   check(at('H2: Kinds of flour') < at('P: Sorted by ash') && at('P: Sorted by ash') < at('P: Flour is named after its ash.'), 'the title first, then the subtitle, then the frame');
   eq(made.report.figures.map((f) => [f.kind, f.graphic || null]), [['includegraphics', 'example-image-a'], ['drawing', null]], 'bullets, balls and boxes of the theme are no pictures, those of the author are');
   check(made.outline.includes('    Lbl: 2\n    LBody\n      P: Add the water.'), 'the number on a ball is the label of its entry');
-  eq(made.report.notes.map((n) => n.kind), ['slides'], 'nothing is read at another place than the page has it');
+  eq(made.report.notes.map((n) => [n.kind, n.open]), [['slides', true]], 'nothing is read at another place than the page has it, and nobody but the author can say that slides are right');
 
   const html = new Page(made.web, new Map()).write(null);
   const text = html.slice(html.indexOf('<div id="text">'));
