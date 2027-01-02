@@ -404,7 +404,8 @@ Each entry says what you can do, and leads to the line when it is known.
   step by step is told once. A step that replaces something, with `\only<2>`
   say, is told whole with its title, so you hear again what stayed. A picture
   behind fewer than half of the frames is listed for a description; one behind
-  more of them counts as the theme's and is silent. Names of sections are told
+  more of them counts as the theme's and is silent, as are the words a theme
+  repeats around every slide, such as the author in its footer. Names of sections are told
   where a slide shows them, as a contents frame does. Listen to the PDF before
   you share it, and more so with another class for slides: there titles may be
   read behind what they stand over. Not right yet:
