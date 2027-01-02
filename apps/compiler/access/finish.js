@@ -2025,7 +2025,7 @@ function findContents(doc, source, level) {
     if (page) { append(x.kids, page.kids); page = null; }
     if (!contents) {
       const above = out.at(-1);
-      if (above?.role === 'P' && !above.isTitle && ((textOf(above).length < 60 && firstText(above)?.size > 1.1 * firstText(x).size) || CONTENTS.test(textOf(above).normalize('NFC')))) {
+      if (above?.role === 'P' && !above.isTitle && ((textOf(above).length < 60 && firstText(above)?.stream === p.stream && firstText(above).size > 1.1 * p.size) || CONTENTS.test(textOf(above).normalize('NFC')))) {
         const ofChapter = CHAPTER_CONTENTS.test(source.files[p.file]) && out.findLast((y) => y.role === 'H');
         Object.assign(above, { role: 'H', heading: { level: ofChapter ? ofChapter.heading.level + 1 : level } });
       }
