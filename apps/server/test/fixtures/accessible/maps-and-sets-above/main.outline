@@ -1,0 +1,32 @@
+H1: 1 A warm tray
+P: For a loaf x and a number n > 2 of folds we have xn + 1, 2n+1, 3n, 5n−1 and (1 + x)n. All of this is small: 32
+  Formula alt=x
+  Formula alt=n is greater than 2
+  Formula alt=x to the power n end power plus 1
+  Formula alt=2 to the power n plus 1 end power
+  Formula alt=3 to the n
+  Formula alt=5 to the power n minus 1 end power
+  Formula alt=open paren 1 plus x close paren to the n
+  Formula alt=3 squared plus 5 squared plus 7 squared plus 11 squared
+  Formula alt=2 cubed plus 3 cubed plus 5 cubed
+  Formula alt=open paren 1 minus x close paren squared
+  Formula alt=open paren 2 plus x close paren cubed
+  Formula alt=open paren 3 minus x close paren cubed
+  Formula alt=open paren 5 plus x close paren squared
+  Formula alt=7 to the n
+  Formula alt=11 to the n
+  Formula alt=13 to the n
+P: The sheet has the matrix L with L−1, Ln and Ln−1, and 2Ln+1 + L is large. The warm part of the oven is a map S
+  Formula alt=capital L
+  Formula alt=capital L to the minus 1
+  Formula alt=capital L to the n
+  Formula alt=capital L to the power n minus 1 end power
+  Formula alt=2 capital L to the power n plus 1 end power plus capital L
+  Formula alt=capital S colon capital H sub rim superscript 1 to capital L sub rim superscript 2
+P: A tray holds K loaves, so u ∈ RK and v ∈ RK. We take the loaves K out of the tray W. The smell is 7 − 4 ∑︂ j g
+  Formula alt=capital K
+  Formula alt=u in blackboard capital R to the capital K
+  Formula alt=v in blackboard capital R to the capital K
+  Formula alt=script capital K
+  Formula alt=capital W
+  Formula alt=7 minus 4 the sum over j of g open paren j vertical bar capital W superscript script capital K close paren minus the sum over j of h open paren j vertical bar capital W superscript script capital K close paren,
