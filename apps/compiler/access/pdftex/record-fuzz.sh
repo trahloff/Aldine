@@ -13,20 +13,36 @@ cp "$here/record.c" "$here/record.h" "$work/pdftexdir/"
   -Wall -I"$work" -o "$work/fuzz" "$here/record-fuzz.c"
 fail=0
 # Where the kernel spreads addresses widely (vm.mmap_rnd_bits=32, as on Ubuntu
-# 24.04), the sanitizer of older compilers often dies before main. The program
-# notes that it got there: without the note it is started again, and a crash
-# after the note always counts.
-run() {
-  tries=0
-  while :; do
-    rm -f "$work/started"
-    if STARTED_FILE=$work/started TAGS_FILE=$work/tags ASAN_OPTIONS=detect_leaks=0 "$work/fuzz" "$@" 2> "$work/err"; then return 0; fi
-    tries=$((tries + 1))
-    [ ! -e "$work/started" ] && [ $tries -lt 100 ] || break
+# 24.04), the sanitizer of older compilers often dies before main, or reports
+# its own crash without end. The program notes that it got to main: without the
+# note it is ended after 2 seconds and started again. What happens after the
+# note always counts.
+once() {
+  rm -f "$work/started" "$work/code"
+  { code=0
+    STARTED_FILE=$work/started TAGS_FILE=$work/tags ASAN_OPTIONS=detect_leaks=0 "$work/fuzz" "$@" 2> "$work/err" &
+    echo $! > "$work/pid"
+    wait $! || code=$?
+    echo $code > "$work/code"
+  } 2> /dev/null &
+  waited=0
+  while [ ! -e "$work/started" ] && [ ! -e "$work/code" ]; do
+    [ $waited -lt 20 ] || { kill -9 "$(cat "$work/pid")" 2> /dev/null || true; break; }
+    sleep 0.1; waited=$((waited + 1))
   done
-  cat "$work/err" >&2
-  [ -e "$work/started" ] || echo "record-fuzz: the sanitizer never started; on the host, try: sysctl vm.mmap_rnd_bits=28" >&2
-  echo "FAIL: record-fuzz $*"; fail=1
+  wait
+  [ "$(cat "$work/code")" = 0 ]
+}
+run() {
+  tries=1
+  until once "$@"; do
+    if [ -e "$work/started" ] || [ $tries -ge 50 ]; then
+      tail -c 20000 "$work/err" >&2
+      [ -e "$work/started" ] || echo "record-fuzz: the sanitizer never started; on the host, try: sysctl vm.mmap_rnd_bits=28" >&2
+      echo "FAIL: record-fuzz $*"; fail=1; return 0
+    fi
+    tries=$((tries + 1))
+  done
 }
 run 0 2000
 run 0 200000
