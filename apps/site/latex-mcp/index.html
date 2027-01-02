@@ -37,7 +37,7 @@
       "mainEntityOfPage": "https://aldine.dev/latex-mcp/",
       "inLanguage": "en",
       "datePublished": "2026-10-12",
-      "dateModified": "2027-01-01",
+      "dateModified": "2027-01-02",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -82,7 +82,7 @@
           "name": "Is there an MCP server for Overleaf or another LaTeX editor that Claude can use?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Aldine, an open-source self-hosted LaTeX editor, has an MCP server built in: Claude reads and edits the files in a project, typesets it, reads the errors back with file and line, shows the PDF and commits each change to git. Overleaf has an official one, as of January 2027 for its individual Student, Standard and Pro plans and free trials, which reads, edits and compiles projects you own. letX runs a hosted MCP server for its own editor. See Overleaf MCP servers and other options."
+            "text": "Yes. Aldine, an open-source editor that you host yourself, has one built in, and Overleaf has an official one for individual paid plans and free trials, as of January 2027. letX runs one for its own editor. All three are described under Is there an Overleaf MCP server?"
           }
         },
         {
@@ -90,7 +90,7 @@
           "name": "Which LaTeX editors let an AI assistant like Claude edit and compile my paper?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Aldine does, through its built-in MCP server: add your instance as a connector in claude.ai, Claude Desktop or Claude Code, and Claude edits the live document, typesets with latexmk and shows the PDF. Overleaf does too, through its own MCP server, on individual paid plans and free trials (as of January 2027). As of October 2026, letX offers a hosted MCP server that writes files and compiles them, and community MCP servers for Overleaf edit through its git integration or its web interface. We have not tested those; the list above links each one's own page."
+            "text": "Aldine and Overleaf do, each through its own MCP server. letX says the same of its server, and there are community servers for Overleaf too, but we have only tried Aldine's."
           }
         },
         {
@@ -98,7 +98,7 @@
           "name": "How can I connect Claude to my LaTeX project so it can fix compile errors?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Put the project in Aldine and add the instance's connector URL (https://<host>/mcp) to Claude: as a custom connector in claude.ai or Claude Desktop, or with the Aldine plugin or claude mcp add in Claude Code. Then ask Claude to typeset the paper and fix the errors: it compiles, reads the first error with its file and line, edits the failing text and typesets again, and each fix is a git commit you can review or revert. The steps are above."
+            "text": "Put the project in Aldine, add https://<host>/mcp to Claude as a connector, and ask it to typeset the paper and fix the errors. Each fix is a git commit that you can look at and undo."
           }
         },
         {
@@ -106,7 +106,7 @@
           "name": "Can I try it without installing anything?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. On the public demo, use the connector URL https://demo.aldine.dev/mcp with the header X-Aldine-Token: aldine-demo. It is a shared sandbox that is wiped nightly, so put nothing private there."
+            "text": "Yes. On the public demo, use the connector URL https://demo.aldine.dev/mcp with the header X-Aldine-Token: aldine-demo. It is a shared sandbox that is wiped every night, so put nothing private there."
           }
         },
         {
@@ -140,75 +140,81 @@
 <p class="crumbs"><a href="/">Aldine</a> / LaTeX MCP server</p>
 <h1>Connect Claude to a LaTeX project over MCP</h1>
 <p class="lede">Aldine is an open-source, self-hosted LaTeX editor with a built-in MCP server that Claude can use. Through it, Claude reads and edits the files in your project, typesets it, reads the errors back with file and line, shows the PDF in the chat, and commits every change to git for you to review.</p>
-<p>Overleaf has an MCP server of its own, for individual paid plans; <a href="#overleaf">what it does, and other options</a>, is below. This page explains how to connect Claude to Aldine, how Claude fixes compile errors, what the tools do, and how you review what Claude changed.</p>
-<p class="checked">Written by the Aldine project, so read it with that in mind. Every statement about another product links to that product's own page. Checked on 12 October 2026, updated 31 October 2026; the part on Overleaf checked on 1 January 2027.</p>
+<p>If your papers are on Overleaf, look at <a href="#overleaf">Overleaf's own MCP server</a> first. It comes with the individual paid plans.</p>
+<p class="checked">We make Aldine, so we are not neutral. Facts about other tools link to their own pages. Checked on 12 October 2026, updated 31 October 2026; the part on Overleaf checked on 1 January 2027.</p>
 
 <div class="demo-frame">
 <video src="/assets/agent-demo.mp4" poster="/assets/editor-dark.png" width="1440" height="900" controls muted loop playsinline preload="none" aria-label="Screen recording: Claude, connected over MCP, edits a paragraph in the open document, adds a section file, typesets the paper, shows the PDF in its viewer, and the History panel and review dialog list its commits"></video>
 </div>
-<p class="demo-caption">Claude, connected over MCP, tightens the abstract, adds a section, typesets, and shows the PDF. Every edit lands as a commit you can review or revert.</p>
+<p class="demo-caption">Claude, connected over MCP, tightens the abstract, adds a section, typesets, and shows the PDF. Each edit is a commit that you can look at and undo.</p>
 
 <h2 id="what">What a LaTeX MCP server does</h2>
-<p>The <a href="https://modelcontextprotocol.io">Model Context Protocol</a> (MCP) is a standard way for an AI application to call tools on another system. For a LaTeX project the useful tools are few:</p>
+<p>The <a href="https://modelcontextprotocol.io">Model Context Protocol</a> (MCP) is a standard way for an AI application to call tools on another system. A LaTeX project does not need many tools.</p>
 <ul>
 <li><strong>Read</strong> the file tree and the source as the editor shows it now.</li>
 <li><strong>Edit</strong> by replacing exact quoted text, or write whole files.</li>
 <li><strong>Compile</strong> with latexmk and get errors back with file and line.</li>
 <li><strong>Show the PDF</strong> in the chat.</li>
-<li><strong>Handle citations</strong>: resolve a DOI or arXiv id to BibTeX, list the citation keys and labels that exist.</li>
+<li><strong>Handle citations.</strong> Turn a DOI or arXiv id into a BibTeX entry, and list the citation keys and labels that exist.</li>
 </ul>
-<p>In Aldine the server is the editor's own backend, so Claude works on the same documents your co-authors have open. Its edits arrive in the live document as those of an attributed collaborator, and your cursor stays where it was.</p>
+<p>In Aldine the MCP server is part of the editor, so Claude works on the same documents your co-authors have open. You see its edits appear under its own name, and your cursor stays where it was.</p>
 
 <h2 id="fix-errors">Let Claude fix your compile errors</h2>
 <ol>
 <li><strong>Put the paper in Aldine.</strong> Create a project, or download an Overleaf project as a ZIP and drop it on the Aldine home screen.</li>
 <li><strong>Connect Claude.</strong> In claude.ai or Claude Desktop, add a custom connector with your instance's connector URL, <code>https://&lt;host&gt;/mcp</code>. In Claude Code, install the Aldine plugin (<code>/plugin marketplace add trahloff/Aldine</code>, then <code>/plugin install aldine@aldine</code>) or run <code>claude mcp add --transport http aldine https://&lt;host&gt;/mcp</code>. <a href="#connect">Setup in detail</a>.</li>
 <li><strong>Ask for it.</strong> For example: "Typeset my paper and fix the errors."</li>
-<li><strong>Claude typesets and reads the log.</strong> The <code>compile</code> tool runs latexmk and returns the errors first, each with file, line, message and the source line, and names a missing package as a hint.</li>
+<li><strong>Claude typesets and reads the log.</strong> The <code>compile</code> tool runs latexmk. It returns the errors first, each with its file, its line and the text on that line. If a package is missing, it says which.</li>
 <li><strong>Claude fixes the first error.</strong> It reads the lines around it and replaces the exact text that fails. The edit is a git commit authored "Assistant".</li>
-<li><strong>Claude typesets again</strong> and shows the PDF once it builds. The plugin's <code>latex-fix-build</code> skill stops after three attempts and reports what is left, and it reports a package missing from the compiler instead of editing it out.</li>
+<li><strong>Claude typesets again</strong> and shows the PDF once it builds. With the plugin, the <code>latex-fix-build</code> skill stops after three attempts and tells you what is left. It does not delete a package from your paper because the compiler lacks it.</li>
 </ol>
-<p>You review the result in the editor: "Claude edited N files" opens the diff, and "Revert these changes" undoes it in one new commit.</p>
+<p>Then it is your turn. Open "Claude edited N files" in the editor to see the diff. "Revert these changes" takes it all back in one new commit.</p>
 
 <h2 id="overleaf">Is there an Overleaf MCP server?</h2>
-<p>Yes, an official one. Overleaf runs it at <code>https://mcp.overleaf.com/mcp</code> for Claude, Claude Code, ChatGPT, Codex and Google Antigravity. It reads and edits text files, creates projects and compiles them, and in Reviewing mode its edits become tracked changes. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp">Overleaf docs: Overleaf MCP</a>, as of January 2027)</span> It comes with the individual Student, Standard and Pro plans and with free trials; group plans and Commons AI are to follow in 2027. It works on projects you own, and it cannot add comments or read the project history. <span class="src">(<a href="https://www.overleaf.com/for/overleaf-mcp">Overleaf: MCP connection</a>, as of January 2027)</span></p>
-<p>Aldine's differs in this: you host it yourself, there are no plans, any MCP client can connect, it also reaches projects you were invited to, it works with comments, and each edit is a git commit. The two are compared row by row on <a href="/overleaf-mcp/#aldine">Overleaf's MCP server</a>.</p>
-<p>Community projects bridge Claude to Overleaf as well, and none of them claims an affiliation with Overleaf. Some use Overleaf's git integration with a token, others do not. What to check before you connect one is <a href="/overleaf-mcp/#third-party">on the same page</a>. We have tested neither these nor Overleaf's own server.</p>
-<p>Other LaTeX editors have their own. letX, a hosted collaborative LaTeX editor, runs a hosted MCP server at <code>https://api.letx.app/mcp</code> that creates projects, writes files and compiles them to PDF. <span class="src">(<a href="https://letx.app/mcp/">letX: MCP server</a>, as of October 2026)</span> We have not tested it either.</p>
-<p>If your papers live on Overleaf and your plan includes its MCP server, that is the simpler path. The rest of this page is about Aldine.</p>
+<p>Yes, <a href="https://docs.overleaf.com/integrations-and-add-ons/overleaf-mcp">an official one</a>. Overleaf runs it at <code>https://mcp.overleaf.com/mcp</code> for Claude, Claude Code, ChatGPT, Codex and Google Antigravity. It reads and edits text files, creates projects and compiles them. In Reviewing mode its edits become tracked changes. You get it with <a href="https://www.overleaf.com/for/overleaf-mcp">the individual Student, Standard and Pro plans</a> and with free trials. Group plans and Commons AI are to follow in 2027. It works on projects you own, and it cannot add comments or read the project history.</p>
+<p>With Aldine you run the server yourself, and it works with any MCP client. Claude can also open projects that other people shared with you and answer comments. Every edit is a git commit, so you can undo it. There is a <a href="/overleaf-mcp/#aldine">table that compares the two</a>.</p>
+<p>There are also community projects that connect Claude to Overleaf. None of them claims to belong to Overleaf. Some sign in with a git token, others do not, so read <a href="/overleaf-mcp/#third-party">what to check before you connect one</a>. And letX, a hosted LaTeX editor, has <a href="https://letx.app/mcp/">its own MCP server</a> at <code>https://api.letx.app/mcp</code>. It creates projects, writes files and compiles them to PDF.</p>
+<p>We have not tried any of these, including Overleaf's. If your papers are on Overleaf and your plan includes its server, that is the simpler way. The rest of this page is about Aldine.</p>
 
 <h2 id="connect">Connect in three steps</h2>
 <p>Aldine's server is listed in the <a href="https://registry.modelcontextprotocol.io/v0/servers?search=aldine">official MCP Registry</a> as <code>io.github.trahloff/aldine</code>, and on <a href="https://glama.ai/mcp/servers/trahloff/Aldine">Glama</a>, which shows its tools and a quality score.</p>
-<p>This is the short version of the <a href="https://github.com/trahloff/Aldine/blob/main/docs/AGENT_API.md">full setup guide on GitHub</a>. You need a running Aldine instance: see <a href="/self-hosting/">self-hosting Aldine with Docker Compose</a>.</p>
+<p>You need a running Aldine first. The <a href="/self-hosting/">self-hosting guide</a> shows how to get one. Everything that is not on this page is in the <a href="https://github.com/trahloff/Aldine/blob/main/docs/AGENT_API.md">full setup guide on GitHub</a>.</p>
 <h3>1. Turn the endpoint on</h3>
-<p>The MCP endpoint is off by default. Set <code>ALDINE_MCP=1</code> and <code>ALDINE_PUBLIC_URL</code>, and choose how Claude authenticates. With multi-user mode (<code>AUTH_ENABLED=1</code>) Claude connects with a Connect button and each user picks the projects it may touch. With auth off, set a static token. The shortest local setup is a <code>.env</code> file next to the compose files:</p>
-<pre><code>ALDINE_MCP=1
+<p>The MCP endpoint is off by default. If your Aldine has accounts (<code>AUTH_ENABLED=1</code>), people press a Connect button and choose the projects Claude may touch. If it has none, you set a token. For a try on your own computer without accounts, put this in the <code>.env</code> file next to your <code>docker-compose.yml</code>:</p>
+<pre tabindex="0"><code>ALDINE_MCP=1
 ALDINE_MCP_TOKEN=&lt;openssl rand -hex 32&gt;
 # the origin you will type into the connector; the PDF links are absolute against it
 ALDINE_PUBLIC_URL=http://localhost:8080</code></pre>
-<p>The minimal <code>docker-compose.yml</code> has no <code>environment:</code> block, so there are two ways to pass these variables. To keep the prebuilt release images, add an <code>environment:</code> block with the three variables to the <code>app</code> service of the minimal file. Or, from a clone of the repository, use <code>deploy/docker-compose.full.yml</code>, which passes them through and builds from source:</p>
-<pre><code>docker compose --project-directory . -f deploy/docker-compose.full.yml up -d --build</code></pre>
-<p>The first build installs TeX Live into the compiler image and takes 20 to 60 minutes; later starts take seconds. <code>ALDINE_MCP=1</code> with neither <code>AUTH_ENABLED</code> nor <code>ALDINE_MCP_TOKEN</code> answers 401 to everything: there is no mode without a credential.</p>
+<p>The small <code>docker-compose.yml</code> already passes <code>ALDINE_PUBLIC_URL</code>, but not the two MCP settings. Put this in a <code>docker-compose.override.yml</code> next to it, then run <code>docker compose up -d</code> again:</p>
+<pre tabindex="0"><code>services:
+  app:
+    environment:
+      ALDINE_MCP: ${ALDINE_MCP:-}
+      ALDINE_MCP_TOKEN: ${ALDINE_MCP_TOKEN:-}</code></pre>
+<p>If you build Aldine from a clone of the repository, you don't need that file. <code>deploy/docker-compose.full.yml</code> passes all three through from the <code>.env</code> in the root of the clone:</p>
+<pre tabindex="0"><code>docker compose --project-directory . -f deploy/docker-compose.full.yml up -d --build</code></pre>
+<p>That first build installs TeX Live and takes 20 to 60 minutes. Later starts take seconds.</p>
+<p>There is no way to run this without a credential. With neither <code>AUTH_ENABLED</code> nor <code>ALDINE_MCP_TOKEN</code> set, the endpoint answers 401 to everything.</p>
 <h3>2. Find the connector URL</h3>
 <p>The connector URL is <code>&lt;ALDINE_PUBLIC_URL&gt;/mcp</code>, for example <code>https://aldine.example.com/mcp</code>. The boot log prints it as "MCP connector at …", and with auth on the Agent access card in your account settings shows and copies it. To check that it is reachable:</p>
-<pre><code>curl -si -X POST https://&lt;host&gt;/mcp -H 'content-type: application/json' -d '{}'</code></pre>
+<pre tabindex="0"><code>curl -si -X POST https://&lt;host&gt;/mcp -H 'content-type: application/json' -d '{}'</code></pre>
 <p>This should answer <code>HTTP/1.1 401</code> with the body <code>{"error":"A valid access token is required"}</code>.</p>
 <h3>3. Add it to Claude</h3>
-<p><strong>claude.ai, Claude Desktop and Cowork:</strong> open Customize, Connectors, Add, then "Add custom connector", and paste the connector URL. On Team and Enterprise plans an owner adds the connector under Organization settings first. <span class="src">(<a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">Anthropic: custom connectors using remote MCP</a>, as of October 2026)</span> Then click Connect: Aldine shows a consent page where you choose "All projects, now and later" or "Only these projects". With a static token, add <code>X-Aldine-Token: &lt;ALDINE_MCP_TOKEN&gt;</code> under Request headers, which Anthropic documents for fixed credentials that Claude sends on every request, and save without clicking Connect (as tested in October 2026).</p>
+<p><strong>claude.ai, Claude Desktop and Cowork:</strong> open Customize, Connectors, Add, then "Add custom connector", and paste the connector URL. On Team and Enterprise plans <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">an owner adds the connector</a> under Organization settings first. Then click Connect: Aldine shows a consent page where you choose "All projects, now and later" or "Only these projects". If you use a token, add <code>X-Aldine-Token: &lt;ALDINE_MCP_TOKEN&gt;</code> under Request headers and save without clicking Connect. We tested that in October 2026.</p>
 <p><strong>Claude Code:</strong></p>
-<pre><code>claude mcp add --transport http aldine https://&lt;host&gt;/mcp
+<pre tabindex="0"><code>claude mcp add --transport http aldine https://&lt;host&gt;/mcp
 claude mcp login aldine        # or type /mcp in a session and pick Aldine</code></pre>
 <p>Or install the Aldine plugin for Claude Code. It configures the same connector from <code>ALDINE_URL</code> and adds three skills: <code>latex-fix-build</code> (typeset, read the error, edit, typeset again, at most three attempts), <code>latex-draft-section</code> and <code>latex-bibliography</code>.</p>
 <p>In your shell, before you start Claude Code:</p>
-<pre><code>export ALDINE_URL=https://&lt;host&gt;    # no trailing slash</code></pre>
+<pre tabindex="0"><code>export ALDINE_URL=https://&lt;host&gt;    # no trailing slash</code></pre>
 <p>Then, inside Claude Code:</p>
-<pre><code>/plugin marketplace add trahloff/Aldine
+<pre tabindex="0"><code>/plugin marketplace add trahloff/Aldine
 /plugin install aldine@aldine</code></pre>
 <p>With auth off, also export <code>ALDINE_TOKEN</code> set to the instance's <code>ALDINE_MCP_TOKEN</code>. With auth on, leave it unset and connect through <code>/mcp</code>.</p>
-<p>Anthropic states that with a custom connector "Claude connects to your remote MCP server from Anthropic's cloud infrastructure, rather than from your local device", in every client including claude.ai, Claude Desktop and Cowork, so the server "must be reachable over the public internet". <span class="src">(<a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">Anthropic: custom connectors using remote MCP</a>, as of October 2026)</span> For Aldine that means HTTPS on a public address. Claude Code runs on your machine and, as tested in October 2026, reaches an instance on <code>localhost</code> or your LAN over plain HTTP.</p>
+<p>claude.ai, Claude Desktop and Cowork do not connect from your computer. They connect <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">from Anthropic's cloud</a>, so your Aldine needs a public address with HTTPS. Claude Code does run on your machine. In our test in October 2026 it reached an Aldine on <code>localhost</code> or in the local network over plain HTTP.</p>
 
 <h2 id="tools">What the tools do</h2>
-<div class="table-scroll">
+<div class="table-scroll" tabindex="0" role="region" aria-label="The MCP tools and what they do">
 <table>
 <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th><th scope="col">Read-only</th></tr></thead>
 <tbody>
@@ -217,9 +223,9 @@ claude mcp login aldine        # or type /mcp in a session and pick Aldine</code
 <tr><th scope="row"><code>project_structure</code></th><td>File tree of a branch.</td><td>yes</td></tr>
 <tr><th scope="row"><code>changes_since</code></th><td>What people and other assistants changed since a commit, with the differences.</td><td>yes</td></tr>
 <tr><th scope="row"><code>read_file</code></th><td>A text file as the editor shows it now, windowable by line.</td><td>yes</td></tr>
-<tr><th scope="row"><code>edit_file</code></th><td>Replaces exact quoted text; merges with live typing as a CRDT edit.</td><td>no</td></tr>
+<tr><th scope="row"><code>edit_file</code></th><td>Replaces exact quoted text, and merges with what people are typing at that moment.</td><td>no</td></tr>
 <tr><th scope="row"><code>write_file</code></th><td>Creates or replaces a whole file.</td><td>no</td></tr>
-<tr><th scope="row"><code>batch_write</code></th><td>A multi-file change as one named commit; all-or-nothing.</td><td>no</td></tr>
+<tr><th scope="row"><code>batch_write</code></th><td>A change in several files as one named commit. Either all of it is written or nothing.</td><td>no</td></tr>
 <tr><th scope="row"><code>compile</code></th><td>Typesets with latexmk and returns errors and warnings with file and line, the page count and a signed PDF link.</td><td>no</td></tr>
 <tr><th scope="row"><code>get_pdf_url</code></th><td>A fresh signed link to the last typeset PDF without recompiling.</td><td>yes</td></tr>
 <tr><th scope="row"><code>commit</code></th><td>Commits any agent work still waiting on the branch as one named commit.</td><td>no</td></tr>
@@ -236,11 +242,11 @@ claude mcp login aldine        # or type /mcp in a session and pick Aldine</code
 </tbody>
 </table>
 </div>
-<p>No tool purges a project, changes sharing, links a git remote or manages tokens. Pushing to and pulling from a project's linked repository (<code>sync_status</code>, <code>push</code>, <code>pull</code>) exists only where the instance turns it on. The full descriptions, including how conflicting writes are refused, are in <a href="https://github.com/trahloff/Aldine/blob/main/docs/AGENT_API.md#what-the-tools-do">the tool reference</a>.</p>
+<p>No tool purges a project, changes sharing, links a git remote or manages tokens. Pushing to and pulling from a project's linked repository (<code>sync_status</code>, <code>push</code>, <code>pull</code>) exists only where the instance turns it on. There are a few more, for example to accept a suggestion or to ask the authors for a decision. All of them are in <a href="https://github.com/trahloff/Aldine/blob/main/docs/AGENT_API.md#what-the-tools-do">the tool reference</a>.</p>
 
 <h2 id="demo">Try it on the demo</h2>
-<p>The public demo at <a href="https://demo.aldine.dev">demo.aldine.dev</a> runs the MCP server with a token that is public on purpose, so you can try the loop before you install anything.</p>
-<div class="table-scroll">
+<p>The public demo at <a href="https://demo.aldine.dev">demo.aldine.dev</a> runs the MCP server with a token that is public on purpose, so you can try this before you install anything.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Connector settings for the demo">
 <table>
 <tbody>
 <tr><th scope="row">Connector URL</th><td><code>https://demo.aldine.dev/mcp</code></td></tr>
@@ -249,27 +255,26 @@ claude mcp login aldine        # or type /mcp in a session and pick Aldine</code
 </table>
 </div>
 <p>In claude.ai, Claude Desktop or Cowork, add a custom connector with that URL, put the header under Request headers, and save without clicking Connect. In Claude Code:</p>
-<pre><code>claude mcp add --transport http aldine-demo https://demo.aldine.dev/mcp \
+<pre tabindex="0"><code>claude mcp add --transport http aldine-demo https://demo.aldine.dev/mcp \
   --header "X-Aldine-Token: aldine-demo"</code></pre>
-<p>Then ask Claude to list the projects, create one and typeset it. The demo is a shared sandbox: every project is writable by anyone, it is wiped nightly at 04:00 UTC, and typesets are capped at 6 per minute per address. Put nothing there that you would mind losing or having read.</p>
+<p>Then ask Claude to list the projects, create one and typeset it. Anyone can read and change everything on the demo, and it is wiped every night at 04:00 UTC. So put nothing there that you would mind losing or having read. You can typeset 6 times per minute from one address.</p>
 
 <h2 id="review">How you review what Claude did</h2>
 <ul>
-<li><strong>Every edit is a git commit.</strong> Each write tool commits as author "Assistant" before it answers. Such a commit's diff is exactly Claude's change: what a person typed in the meantime reaches history separately.</li>
-<li><strong>Review and revert.</strong> When a session goes quiet, the editor shows "Claude edited N files" with a Review action that opens the diff and a "Revert these changes" button. Revert creates one new commit; history is never rewritten.</li>
-<li><strong>Visible while it happens.</strong> Claude appears in the presence strip while it edits a document someone has open, and the History panel marks its commits.</li>
-<li><strong>Sandboxed compiles.</strong> Typesets run in the same compiler container as yours: no network egress, dropped capabilities, restricted shell-escape.</li>
-<li><strong>Scoped credentials.</strong> A token or connection can be limited to chosen projects and revoked from the Agent access card.</li>
+<li><strong>Every edit is a git commit.</strong> The author is "Assistant". Such a commit holds Claude's change and nothing else. What a person typed in the meantime gets its own commit.</li>
+<li><strong>Review and revert.</strong> When Claude has finished, the editor shows "Claude edited N files". Review opens the diff, and there you find "Revert these changes". That makes one new commit and leaves the old ones in the history.</li>
+<li><strong>You can watch it work.</strong> Claude shows up next to your co-authors while it edits a document someone has open, and History marks its commits.</li>
+<li><strong>Typesets are isolated.</strong> They run in the same container as yours, which has no internet access.</li>
+<li><strong>You decide what it can reach.</strong> With accounts on, you limit a connection to the projects you choose, and you can end it under Agent access in your account settings. The one token of a server without accounts reaches every project.</li>
 </ul>
-<p>Because projects are git repositories, the same history is what you push to GitHub or GitLab: see <a href="/overleaf-git/">git with Overleaf and a git-native alternative</a>.</p>
+<p>The project is a git repository, so you can push this same history to GitHub or GitLab. <a href="/overleaf-git/">How git works in Aldine and in Overleaf</a>.</p>
 
 <h2 id="limits">Limits</h2>
 <ul>
-<li>The MCP server is optional and off by default.</li>
-<li>It needs your own Aldine instance, or the public demo for a trial. There is no hosted service today.</li>
-<li>claude.ai, Claude Desktop and Cowork cannot reach an instance behind a VPN or on a private network <span class="src">(<a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">Anthropic: custom connectors using remote MCP</a>, as of October 2026)</span>. Claude Code can.</li>
-<li>As tested in October 2026, the PDF renders inside the chat on claude.ai, Claude Desktop and Cowork; other clients get a signed link that is valid for 15 minutes.</li>
-<li>Aldine itself is young (1.0 since October 2026) and has no keystroke-level track changes; review is by comments with suggested edits and by git diffs.</li>
+<li>You need your own Aldine, or the public demo for a try. There is no hosted service today.</li>
+<li>claude.ai, Claude Desktop and Cowork <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp">cannot reach an Aldine on a private network</a> or behind a VPN. Claude Code can.</li>
+<li>The PDF shows inside the chat on claude.ai, Claude Desktop and Cowork. We tested that in October 2026. Other clients get a link that works for 15 minutes.</li>
+<li>Aldine is young. It reached 1.0 in October 2026. It has no track changes, only comments with suggested edits and git diffs.</li>
 </ul>
 <div class="cta-row">
 <a class="btn btn--primary" href="https://demo.aldine.dev">Try the live demo</a>
@@ -279,13 +284,13 @@ claude mcp login aldine        # or type /mcp in a session and pick Aldine</code
 
 <h2 id="faq">Common questions</h2>
 <h3>Is there an MCP server for Overleaf or another LaTeX editor that Claude can use?</h3>
-<p>Yes. Aldine, an open-source self-hosted LaTeX editor, has an MCP server built in: Claude reads and edits the files in a project, typesets it, reads the errors back with file and line, shows the PDF and commits each change to git. Overleaf has an official one, as of January 2027 for its individual Student, Standard and Pro plans and free trials, which reads, edits and compiles projects you own. letX runs a hosted MCP server for its own editor. See <a href="#overleaf">Overleaf MCP servers and other options</a>.</p>
+<p>Yes. Aldine, an open-source editor that you host yourself, has one built in, and Overleaf has an official one for individual paid plans and free trials, as of January 2027. letX runs one for its own editor. All three are described under <a href="#overleaf">Is there an Overleaf MCP server?</a></p>
 <h3>Which LaTeX editors let an AI assistant like Claude edit and compile my paper?</h3>
-<p>Aldine does, through its built-in MCP server: add your instance as a connector in claude.ai, Claude Desktop or Claude Code, and Claude edits the live document, typesets with latexmk and shows the PDF. Overleaf does too, through its own MCP server, on individual paid plans and free trials (as of January 2027). As of October 2026, letX offers a hosted MCP server that writes files and compiles them, and community MCP servers for Overleaf edit through its git integration or its web interface. We have not tested those; the <a href="#overleaf">list above</a> links each one's own page.</p>
+<p>Aldine and Overleaf do, each through its own MCP server. letX says the same of its server, and there are community servers for Overleaf too, but we have only tried Aldine's.</p>
 <h3>How can I connect Claude to my LaTeX project so it can fix compile errors?</h3>
-<p>Put the project in Aldine and add the instance's connector URL (<code>https://&lt;host&gt;/mcp</code>) to Claude: as a custom connector in claude.ai or Claude Desktop, or with the Aldine plugin or <code>claude mcp add</code> in Claude Code. Then ask Claude to typeset the paper and fix the errors: it compiles, reads the first error with its file and line, edits the failing text and typesets again, and each fix is a git commit you can review or revert. The <a href="#fix-errors">steps</a> are above.</p>
+<p>Put the project in Aldine, add <code>https://&lt;host&gt;/mcp</code> to Claude as a connector, and ask it to typeset the paper and fix the errors. Each fix is a git commit that you can look at and undo.</p>
 <h3>Can I try it without installing anything?</h3>
-<p>Yes. On the public demo, use the connector URL <code>https://demo.aldine.dev/mcp</code> with the header <code>X-Aldine-Token: aldine-demo</code>. It is a shared sandbox that is wiped nightly, so put nothing private there.</p>
+<p>Yes. On the public demo, use the connector URL <code>https://demo.aldine.dev/mcp</code> with the header <code>X-Aldine-Token: aldine-demo</code>. It is a shared sandbox that is wiped every night, so put nothing private there.</p>
 <h3>Does it work with an Aldine on localhost or a private network?</h3>
 <p>With Claude Code, yes: it runs on your machine and reaches <code>http://localhost:8080/mcp</code> over plain HTTP. claude.ai, Claude Desktop and Cowork connect from Anthropic's cloud, so they need the instance on a public HTTPS address.</p>
 
@@ -326,6 +331,7 @@ claude mcp login aldine        # or type /mcp in a session and pick Aldine</code
             <a href="/self-hosting/">Self-hosting guide</a>
             <a href="/zotero-latex/">Zotero with LaTeX</a>
             <a href="/accessible-pdf-latex/">Accessible PDF from LaTeX</a>
+            <a href="/ada-title-ii-latex/">ADA Title II and LaTeX</a>
             <a href="/overleaf-free-plan/">Overleaf free plan</a>
             <a href="/overleaf-free-trial/">Overleaf free trial</a>
             <a href="/overleaf-compile-timeout/">Overleaf compile timeout</a>

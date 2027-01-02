@@ -10,7 +10,7 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-<meta property="og:title" content="Self-hosting Overleaf (Community Edition, Server Pro) compared with Aldine" />
+<meta property="og:title" content="Self-hosted Overleaf: Community Edition, Server Pro, Toolkit" />
 <meta property="og:type" content="article" />
 <meta property="og:site_name" content="Aldine" />
 <meta property="og:description" content="How to self-host Overleaf with the Overleaf Toolkit, what Community Edition includes, what only Server Pro has, and Aldine as a two-container option." />
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="Aldine: write LaTeX together. Fast, versioned, yours." />
 <meta property="og:url" content="https://aldine.dev/self-hosted-overleaf/" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Self-hosting Overleaf (Community Edition, Server Pro) compared with Aldine" />
+<meta name="twitter:title" content="Self-hosted Overleaf: Community Edition, Server Pro, Toolkit" />
 <meta name="twitter:description" content="How to self-host Overleaf with the Overleaf Toolkit, what Community Edition includes, what only Server Pro has, and Aldine as a two-container option." />
 <meta name="twitter:image" content="https://aldine.dev/assets/social.png" />
 <link rel="stylesheet" href="/assets/site.css" />
@@ -37,7 +37,7 @@
       "mainEntityOfPage": "https://aldine.dev/self-hosted-overleaf/",
       "inLanguage": "en",
       "datePublished": "2026-10-12",
-      "dateModified": "2026-12-30",
+      "dateModified": "2027-01-02",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -72,52 +72,6 @@
           "item": "https://aldine.dev/self-hosted-overleaf/"
         }
       ]
-    },
-    {
-      "@type": "FAQPage",
-      "@id": "https://aldine.dev/self-hosted-overleaf/#faq",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Is Overleaf open source?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Overleaf's repository describes it as \"an open-source online real-time collaborative LaTeX editor\", released under the GNU Affero General Public License, version 3. The self-hosted build from that repository is Community Edition; Server Pro is the officially supported version with more features. (Overleaf repository README, as of October 2026)"
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Overleaf Community Edition include git integration and track changes?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "No. Overleaf's comparison table marks git integration, real-time track changes and commenting as Server Pro features that are not in Community Edition. (Server Pro vs. Community Edition, as of October 2026)"
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does Overleaf Community Edition support single sign-on?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "No. \"Single sign-on (SSO) via SAML 2 and LDAP\" is listed for Server Pro only. (Server Pro vs. Community Edition, as of October 2026)"
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What does Overleaf Community Edition need to run?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Bash and Docker for the Overleaf Toolkit, plus MongoDB and Redis, which Docker Compose pulls automatically. Overleaf gives a minimum of 2 cores and 3 GB of memory for around 5 concurrent users. (software requirements, as of October 2026) (hardware requirements, as of October 2026)"
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can I move a project from Overleaf to Aldine?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. The root file is detected and the first typeset runs automatically. Since 1.29, an administrator can also move a whole self-hosted Overleaf with one command, people and history included."
-          }
-        }
-      ]
     }
   ]
 }
@@ -139,103 +93,83 @@
 <main class="wrap doc">
 <p class="crumbs"><a href="/">Aldine</a> / Self-hosting Overleaf compared</p>
 <h1>Self-hosting Overleaf: what Community Edition includes, and an alternative</h1>
-<p class="lede">Overleaf is open source (AGPL-3.0) and you can run it on your own server. The open-source self-hosted build is Community Edition. It gives you the LaTeX editor and full project history; commenting, real-time track changes, git integration, single sign-on and sandboxed compiles are in Server Pro, which Overleaf licenses separately. <span class="src">(<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Server Pro vs. Community Edition</a>, as of October 2026)</span></p>
-<p class="checked">Written by the Aldine project, so read it with that in mind. Statements about other products are taken from the linked pages of that product's own documentation. Checked on 12 October 2026.</p>
-<div class="note"><p><strong>A smaller self-hosted option.</strong> <a href="/">Aldine</a> is a free, open-source LaTeX editor in two Docker containers. Every project is a git repository, it has review comments and single sign-on, and it does not limit collaborators. <a href="#aldine">Where Aldine fits</a>.</p></div>
+<p class="lede" id="faq">Overleaf is <a href="https://github.com/overleaf/overleaf">open source</a> under the AGPL-3.0, and you can run it on your own server. Community Edition gives you the editor and the full project history. It does not have comments, track changes, git, single sign-on or sandboxed compiles. <a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Those are in Server Pro</a>, which you license from Overleaf.</p>
+<p class="checked">We make Aldine, so we are not neutral. Facts about other tools link to their own pages. Checked on 2 January 2027.</p>
+<div class="note"><p><strong>A smaller option.</strong> <a href="/">Aldine</a> is a free, open-source LaTeX editor in two Docker containers. Every project is a git repository. Comments and single sign-on are included, and you can invite as many people as you like. <a href="#aldine">Where Aldine fits</a>.</p></div>
 
 <h2 id="ce-vs-server-pro">Community Edition compared with Server Pro</h2>
-<p>Overleaf publishes the comparison itself. In its table, both editions have the LaTeX editor, full project history, direct access to all user projects, and self-hosting. These rows are marked as Server Pro only: <span class="src">(<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Server Pro vs. Community Edition</a>, as of October 2026)</span></p>
+<p>Overleaf <a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">publishes the comparison itself</a>. Only Server Pro has these:</p>
 <ul>
-<li>Commenting and real-time track changes</li>
+<li>Comments and real-time track changes</li>
 <li>Git integration</li>
-<li>Single sign-on via SAML 2 and LDAP, and automatic user registration</li>
+<li>Single sign-on with SAML 2 and LDAP, and automatic user registration</li>
 <li>Sandboxed compiles</li>
-<li>A private template management system</li>
+<li>Private templates</li>
 <li>The symbol palette</li>
-<li>An optimized version of TeX Live, and early notification of security releases</li>
+<li>Optimized versions of TeX Live, and early notice of security releases</li>
 </ul>
-<p>User management through the admin panel is marked "Limited" for Community Edition. Support for Community Edition comes from the community through GitHub issues; Server Pro includes support from Overleaf. <span class="src">(<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Server Pro vs. Community Edition</a>, as of October 2026)</span></p>
-<div class="note"><p><strong>Who Community Edition is for.</strong> Overleaf states that Community Edition "is intended for use in environments where all users are trusted" and "is not appropriate for scenarios where isolation of users is required". Without sandboxed compiles, a LaTeX compile has read and write access to the container it runs in. <span class="src">(<a href="https://github.com/overleaf/overleaf">Overleaf repository README</a>, as of October 2026)</span></p></div>
+<p>User management in the admin panel is "Limited" in Community Edition. If you have a problem with Community Edition, you ask other users in GitHub issues. Server Pro customers get support from Overleaf.</p>
+<div class="note"><p><strong>Only for people you trust.</strong> Overleaf says that Community Edition "is intended for use in environments where all users are trusted" and "is not appropriate for scenarios where isolation of users is required". Anyone who typesets a paper there <a href="https://github.com/overleaf/overleaf">can read and write everything in the container</a>.</p></div>
 
 <h2 id="running-ce">What running Community Edition takes</h2>
-<p>Overleaf calls the Overleaf Toolkit "the recommended way to deploy and manage" Community Edition and Server Pro. <span class="src">(<a href="https://docs.overleaf.com/on-premises/installation/using-the-toolkit">Overleaf docs: using the Toolkit</a>, as of October 2026)</span> The quick start is one clone and two commands run inside it: <span class="src">(<a href="https://github.com/overleaf/toolkit/blob/master/doc/quick-start-guide.md">Toolkit quick start guide</a>, as of October 2026)</span></p>
-<pre><code>git clone https://github.com/overleaf/toolkit.git ./overleaf-toolkit
+<p>Overleaf recommends <a href="https://docs.overleaf.com/on-premises/installation/using-the-toolkit">the Overleaf Toolkit</a>, for both editions. The <a href="https://github.com/overleaf/toolkit/blob/master/doc/quick-start-guide.md">quick start</a> is one clone and two commands in the new folder:</p>
+<pre tabindex="0"><code>git clone https://github.com/overleaf/toolkit.git ./overleaf-toolkit
+cd ./overleaf-toolkit
 bin/init
 bin/up</code></pre>
-<p><code>bin/init</code> writes three files into <code>config/</code>: <code>overleaf.rc</code>, <code>variables.env</code> and <code>version</code>. You create the first admin account at <code>http://localhost/launchpad</code>. <span class="src">(<a href="https://github.com/overleaf/toolkit/blob/master/doc/quick-start-guide.md">Toolkit quick start guide</a>, as of October 2026)</span></p>
-<ul>
-<li><strong>Software.</strong> The Toolkit depends on bash and Docker. Overleaf recommends a Debian-based system such as Ubuntu and lists the supported Docker, MongoDB (7.0 and 8.0) and Redis versions. MongoDB and Redis are pulled automatically by Docker Compose, so a running install shows three containers: <code>sharelatex</code>, <code>mongo</code> and <code>redis</code>. <span class="src">(<a href="https://docs.overleaf.com/on-premises/getting-started/requirements/software-requirements">Overleaf docs: software requirements</a>, as of October 2026)</span></li>
-<li><strong>Hardware.</strong> "A minimum base requirement of 2 cores and 3GB memory is required for basic operations with around 5 concurrent users", plus about 1 core and 1 GB for every further 5 to 10 concurrent users. <span class="src">(<a href="https://docs.overleaf.com/on-premises/getting-started/requirements/hardware-requirements">Overleaf docs: hardware requirements</a>, as of October 2026)</span></li>
-</ul>
-<p>If your users are trusted colleagues and you need the editor and history, this is a reasonable setup.</p>
+<p><code>bin/init</code> writes three files into <code>config/</code>, called <code>overleaf.rc</code>, <code>variables.env</code> and <code>version</code>. When it is running, you make the first admin account at <code>http://localhost/launchpad</code>.</p>
+<p>The Toolkit <a href="https://docs.overleaf.com/on-premises/getting-started/requirements/software-requirements">needs bash and Docker</a>, and Overleaf recommends Ubuntu or another Debian-based system. Docker Compose also pulls MongoDB and Redis, so you end up with three containers. For about 5 people at the same time, Overleaf asks for <a href="https://docs.overleaf.com/on-premises/getting-started/requirements/hardware-requirements">at least 2 cores and 3 GB of memory</a>. Add 1 core and 1 GB for every 5 to 10 more.</p>
+<p>If your users are colleagues you trust and the editor is all you need, this is a good setup.</p>
 
 <h2 id="table">Community Edition, Server Pro and Aldine side by side</h2>
-<p>Aldine is a separate open-source project: a self-hosted collaborative LaTeX editor in two containers. The Overleaf columns are taken from the linked Overleaf pages, checked on 12 October 2026. The Aldine column is from its <a href="https://github.com/trahloff/Aldine#readme">README</a>.</p>
-<div class="table-scroll">
+<div class="table-scroll" tabindex="0" role="region" aria-label="Aldine, Community Edition and Server Pro compared">
 <table>
-<thead><tr><th scope="col"></th><th scope="col">Aldine</th><th scope="col">Overleaf Community Edition</th><th scope="col">Overleaf Server Pro</th></tr></thead>
+<thead><tr><td></td><th scope="col">Aldine</th><th scope="col">Overleaf Community Edition</th><th scope="col">Overleaf Server Pro</th></tr></thead>
 <tbody>
-<tr><th scope="row">Licence and price</th><td>AGPL-3.0, free. No paid plan and no hosted service today</td><td>AGPL-3.0 (<a href="https://github.com/overleaf/overleaf">source</a>); free to use (<a href="https://github.com/overleaf/toolkit">source</a>)</td><td>Separately licensed; quote from Overleaf sales, with support from Overleaf (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
-<tr><th scope="row">Deployment</th><td>2 containers (app and compiler) with one <code>docker compose up -d</code>; one SQLite file, no database server to run</td><td>Overleaf Toolkit; containers <code>sharelatex</code>, <code>mongo</code>, <code>redis</code> (<a href="https://docs.overleaf.com/on-premises/getting-started/requirements/software-requirements">source</a>)</td><td>Same Toolkit (<a href="https://github.com/overleaf/toolkit">source</a>)</td></tr>
-<tr><th scope="row">Real-time editing</th><td>Yes (Yjs CRDT), unlimited collaborators</td><td>Yes (<a href="https://github.com/overleaf/overleaf">source</a>)</td><td>Yes (<a href="https://github.com/overleaf/overleaf">source</a>)</td></tr>
-<tr><th scope="row">Comments</th><td>Yes: anchored, threaded review comments</td><td>No (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>Yes (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
-<tr><th scope="row">Track changes</th><td>No keystroke-level tracking. Review comments with suggested edits that the author accepts in one click</td><td>No (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>Yes, real-time track changes (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
-<tr><th scope="row">Git</th><td>Every project is a git repository; branches and merge in the UI</td><td>No git integration (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>Git integration since 4.0.1 (<a href="https://docs.overleaf.com/on-premises/configuration/overleaf-toolkit/server-pro-only-configuration/git-integration">source</a>). Overleaf's git documentation states "The Overleaf Git system does not support branching" (<a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration">source</a>)</td></tr>
-<tr><th scope="row">Remote sync</th><td>Push and pull to GitHub, GitLab, Gitea and Forgejo; pull or merge requests from the editor</td><td>Overleaf documents GitHub synchronization as "a premium feature for Overleaf Cloud users" (<a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization">source</a>); it is not in the on-premises comparison</td><td>Same as Community Edition (<a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization">source</a>); with git integration, a clone can be pushed to any remote by hand</td></tr>
-<tr><th scope="row">Single sign-on</th><td>OpenID Connect, SAML 2.0 and LDAP (both since 1.29), Google, GitHub, ORCID; email and password</td><td>No (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>SAML 2 and LDAP (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
-<tr><th scope="row">Compile isolation</th><td>Always on: compiler container without network egress, all capabilities dropped, restricted shell-escape</td><td>No sandboxed compiles (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>Sandboxed compiles (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
-<tr><th scope="row">Zotero</th><td>My Library or a group library, whole or one collection, with <code>.bib</code> refresh</td><td>Overleaf lists Zotero among the third-party integrations of its cloud platform (<a href="https://www.overleaf.com/for/enterprises/when-to-use-overleaf-on-premises-vs-in-the-cloud">source</a>); it is not in the on-premises comparison</td><td>Same as Community Edition (<a href="https://www.overleaf.com/for/enterprises/when-to-use-overleaf-on-premises-vs-in-the-cloud">source</a>)</td></tr>
-<tr><th scope="row">Templates</th><td>4 starter templates, a template per publisher class in the compiler&#39;s TeX Live (15 in the published images), 25 conference and journal kits downloaded from the publisher, plus your own from any git repository</td><td>No private template management (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td><td>Private template management system (<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">source</a>)</td></tr>
-<tr><th scope="row">Maturity</th><td>Young: 1.0 since October 2026, first release July 2026</td><td>Overleaf dates from 2011 (<a href="https://www.overleaf.com/about">source</a>)</td><td>Overleaf dates from 2011 (<a href="https://www.overleaf.com/about">source</a>)</td></tr>
+<tr><th scope="row">Licence and price</th><td>AGPL-3.0, free. No paid plan and no hosted service today</td><td><a href="https://github.com/overleaf/overleaf">AGPL-3.0</a>, <a href="https://github.com/overleaf/toolkit">free to use</a></td><td><a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Separate licence, price on request</a>, with support</td></tr>
+<tr><th scope="row">What you run</th><td>2 containers, for the app and the compiler. One SQLite file, no database server</td><td>Overleaf Toolkit with <a href="https://docs.overleaf.com/on-premises/getting-started/requirements/software-requirements">3 containers</a>: <code>sharelatex</code>, <code>mongo</code> and <code>redis</code></td><td><a href="https://github.com/overleaf/toolkit">The same Toolkit</a></td></tr>
+<tr><th scope="row">Typing together</th><td>Yes, with no limit on collaborators</td><td><a href="https://github.com/overleaf/overleaf">Yes</a></td><td><a href="https://github.com/overleaf/overleaf">Yes</a></td></tr>
+<tr><th scope="row">Comments</th><td>Yes, with replies</td><td><a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">No comments</a></td><td><a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Yes, comments</a></td></tr>
+<tr><th scope="row">Track changes</th><td>No. You suggest an edit in a comment, and the author accepts it with one click</td><td><a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">No track changes</a></td><td><a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Yes, in real time</a></td></tr>
+<tr><th scope="row">Git</th><td>Every project is a git repository. You branch and merge in the editor</td><td><a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">No git integration</a></td><td><a href="https://docs.overleaf.com/on-premises/configuration/overleaf-toolkit/server-pro-only-configuration/git-integration">Yes, since 4.0.1</a>, but <a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration">without branches</a></td></tr>
+<tr><th scope="row">GitHub and others</th><td>Push and pull to GitHub, GitLab, Gitea and Forgejo. You open a pull or merge request from the editor</td><td>Overleaf describes GitHub synchronization as <a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization">"a premium feature for Overleaf Cloud users"</a>*</td><td>The same*. You can push a git clone to any remote by hand</td></tr>
+<tr><th scope="row">Single sign-on</th><td>OpenID Connect, SAML 2.0, LDAP, Google, GitHub and ORCID</td><td><a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">No single sign-on</a></td><td><a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">SAML 2 and LDAP</a></td></tr>
+<tr><th scope="row">Compile isolation</th><td>Always on. The compiler container has no internet access</td><td><a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">No sandboxed compiles</a></td><td><a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Sandboxed compiles</a></td></tr>
+<tr><th scope="row">Zotero</th><td>Your library or a group library, all of it or one collection</td><td>Overleaf lists it for <a href="https://www.overleaf.com/for/enterprises/when-to-use-overleaf-on-premises-vs-in-the-cloud">its cloud platform</a>*</td><td>The same*</td></tr>
+<tr><th scope="row">Templates</th><td>4 starter templates, 15 for publisher classes, 25 conference and journal kits that are downloaded from the publisher, and your own from any git repository</td><td><a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">No private templates</a></td><td><a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Private templates</a></td></tr>
+<tr><th scope="row">Age</th><td>First release July 2026, 1.0 in October 2026</td><td><a href="https://www.overleaf.com/about">Since 2011</a></td><td><a href="https://www.overleaf.com/about">Since 2011</a></td></tr>
 </tbody>
 </table>
 </div>
-<p class="src">"Not in the on-premises comparison" means Overleaf's Server Pro vs. Community Edition page does not mention the feature. We found no Overleaf page that states it for either on-premises edition (as of October 2026).</p>
+<p class="src">* Overleaf's comparison of the two editions does not mention this feature, and we found no Overleaf page that says whether either of them has it. The Aldine column comes from our <a href="https://github.com/trahloff/Aldine#readme">README</a>.</p>
 
 <h2 id="sso">Single sign-on</h2>
-<p>On a self-hosted Overleaf, single sign-on is part of Server Pro, through SAML 2 or LDAP; the Server Pro configuration section has a page for each. <span class="src">(<a href="https://docs.overleaf.com/on-premises/configuration/overleaf-toolkit/server-pro-only-configuration">Overleaf docs: Server Pro only configuration</a>, as of October 2026)</span> On overleaf.com, group SSO is SAML-based and available to administrators of certain group subscriptions. <span class="src">(<a href="https://docs.overleaf.com/groups/overleaf-group-single-sign-on/group-sso-faqs">Overleaf docs: Group SSO FAQs</a>, as of October 2026)</span></p>
-<p>In Aldine, single sign-on is part of the free install. With <code>AUTH_ENABLED=1</code> it offers sign-in with your own OpenID Connect provider (Keycloak, Authentik, Authelia, Pocket ID), with SAML 2.0 or LDAP (both since 1.29), with Google, GitHub and ORCID, or with email and password. <code>ALDINE_SSO_ONLY=1</code> switches passwords off, and <code>OIDC_ALLOWED_GROUPS</code>, <code>SAML_ALLOWED_GROUPS</code> and <code>LDAP_ALLOWED_GROUPS</code> limit sign-in to members of named groups. The settings are in <a href="https://github.com/trahloff/Aldine/blob/main/docs/OIDC.md">docs/OIDC.md</a>, <a href="https://github.com/trahloff/Aldine/blob/main/docs/SAML.md">docs/SAML.md</a> and <a href="https://github.com/trahloff/Aldine/blob/main/docs/LDAP.md">docs/LDAP.md</a>. The last two have a table from the settings of Server Pro to Aldine's.</p>
+<p>If you host Overleaf yourself, you need Server Pro for single sign-on. It has <a href="https://docs.overleaf.com/on-premises/configuration/overleaf-toolkit/server-pro-only-configuration">a setup page each for SAML 2.0 and LDAP</a>. On overleaf.com, <a href="https://docs.overleaf.com/groups/overleaf-group-single-sign-on/group-sso-faqs">the administrator of a Pro group subscription</a> can turn on SAML.</p>
+<p>In Aldine it is part of the free install. People sign in with your OpenID Connect provider, SAML 2.0, LDAP, Google, GitHub or ORCID, and you can limit sign-in to certain groups. The <a href="/sso/">single sign-on guide</a> has the settings. If you come from Server Pro, the pages on <a href="https://github.com/trahloff/Aldine/blob/main/docs/SAML.md">SAML</a> and <a href="https://github.com/trahloff/Aldine/blob/main/docs/LDAP.md">LDAP</a> show what each of its settings is called in Aldine.</p>
 
 <h2 id="when-overleaf">Where Community Edition or Server Pro is the better choice</h2>
-<ul>
-<li><strong>Maturity.</strong> Overleaf dates from 2011. <span class="src">(<a href="https://www.overleaf.com/about">Overleaf: about</a>, as of October 2026)</span> Aldine's first release was in July 2026, and 1.0 followed in October 2026.</li>
-<li><strong>Keystroke-level track changes.</strong> Server Pro has real-time track changes. Aldine has review comments with suggested edits, which is a different and smaller feature.</li>
-<li><strong>Templates.</strong> overleaf.com hosts a public template gallery for journals, theses, CVs and presentations <span class="src">(<a href="https://www.overleaf.com/latex/templates">Overleaf template gallery</a>, as of October 2026)</span>, and Server Pro has a private template system. Aldine ships 4 starter templates, a template for each publisher class its TeX Live carries (15 in the published images) and 25 official conference and journal kits it downloads from the publisher, and loads your own from git repositories.</li>
-<li><strong>Vendor support.</strong> Server Pro comes with support from Overleaf.</li>
-<li><strong>Scale.</strong> Aldine supports one app node, scaled vertically.</li>
-</ul>
+<p>Take Server Pro if you need track changes. A suggested edit in Aldine is a smaller thing. Take it also if you want support from the company that makes it, because nobody sells that for Aldine.</p>
+<p>Overleaf has been around <a href="https://www.overleaf.com/about">since 2011</a>, and Aldine since July 2026. Aldine also runs on one server only. You can give it a bigger machine, but not a second one. And if your people use <a href="https://www.overleaf.com/latex/templates">Overleaf's public template gallery</a> a lot, stay on overleaf.com.</p>
 
 <h2 id="aldine">Where Aldine fits</h2>
-<p>Aldine is for groups that want the features in the Server Pro column that matter to them (review, git, sign-in with their identity provider, isolated compiles) in a free install that is small enough to understand: two containers, one SQLite file, and projects stored as plain git repositories. Postgres is optional. The trade-offs are those of a young project: the first release was in July 2026, review works through comments with suggested edits and not through tracked keystrokes, and the supported setup is a single app node that you run yourself. See <a href="/self-hosting/#other-limits">limits to know before you rely on it</a>.</p>
-<p>The install steps are on <a href="/self-hosting/">self-hosting Aldine with Docker Compose</a>, and <a href="/overleaf-git/">git with Overleaf and a git-native alternative</a> goes deeper on version control.</p>
+<p>If you looked at the Server Pro column and wanted comments, git or single sign-on, Aldine has those and costs nothing. It is also small. You run two containers. It is young, it runs on one server, and suggested edits take the place of tracked changes. The <a href="/self-hosting/#other-limits">full list of limits</a> is short, so read it first.</p>
+<p>After that, the <a href="/self-hosting/">install</a> is two commands. If git is your reason, there is more in <a href="/overleaf-git/">git with Overleaf</a>.</p>
 <div class="cta-row">
 <a class="btn btn--primary" href="https://demo.aldine.dev">Try the live demo</a>
 <a class="btn" href="https://github.com/trahloff/Aldine">View source on GitHub</a>
 </div>
-<p class="src">No account, no install. The demo is a shared sandbox and resets every night.</p>
+<p class="src">No account, no install. Everyone shares the demo, and it is wiped every night.</p>
 
 <h2 id="moving">Moving a project across</h2>
-<p>You do not have to migrate everything to try it. In Overleaf, choose File, then Download, then "Download as source (.zip)". <span class="src">(<a href="https://docs.overleaf.com/managing-projects-and-files/downloading-a-project">Overleaf docs: downloading a project</a>, as of October 2026)</span> Drop the ZIP on the Aldine home screen: the root file is detected and the first typeset runs automatically. Aldine can also export a project as a ZIP, so you can move it back.</p>
+<p>Try it with one paper first. In Overleaf, open the File menu, choose Download and then <a href="https://docs.overleaf.com/managing-projects-and-files/downloading-a-project">"Download as source (.zip)"</a>. Drop the ZIP on the Aldine home screen. Aldine finds the main file and typesets it. If you change your mind, you can export the project as a ZIP again.</p>
 <h3 id="moving-server">Moving the whole server</h3>
-<p>Since 1.29, one command moves a whole self-hosted Overleaf to Aldine. Run it as a dry run first: that changes nothing and says what would move, what cannot and how long it takes. Overleaf is only read: the importer works from a dump of its database and its data folder. The dry run works while Overleaf is running; for the real move you stop it, and you can start it again if you decide against Aldine.</p>
+<p>One command moves a whole self-hosted Overleaf. Start with a dry run, which you can do while Overleaf is running. It changes nothing and tells you what would move, what cannot and how long it takes. For the real move you stop Overleaf. The importer reads a copy of the database and the data folder, and it never writes to your Overleaf. So you can start it again if you decide against Aldine.</p>
 <ul>
-<li><strong>What comes over.</strong> People, their rights, files, history, comments and tracked changes.</li>
-<li><strong>What does not.</strong> Passwords: people sign in with your single sign-on or set a new one. Project chat is not in Aldine afterwards; it is written to a file for each project.</li>
-<li><strong>Where it was tested.</strong> With Community Edition, in five versions from 3.5.13 to 6.4. It has not been tried with a real Server Pro. From versions before 3.5 the history does not come over.</li>
+<li><strong>What comes over.</strong> People and their rights, files, history, comments and tracked changes. Changes that are still open in Overleaf arrive with two buttons, Keep and Undo.</li>
+<li><strong>What does not.</strong> Passwords stay behind, so people use your single sign-on or set a new one. Aldine has no project chat. The old messages are written to a file for each project.</li>
+<li><strong>What we tested.</strong> Five versions of Community Edition, from 3.5.13 to 6.4. We have not tried it with a real Server Pro. The history from versions before 3.5 does not come over.</li>
 </ul>
-<p>The steps, the full list of what stays behind and the way back are in <a href="https://github.com/trahloff/Aldine/blob/main/docs/OVERLEAF_MOVE.md">docs/OVERLEAF_MOVE.md</a>.</p>
-
-<h2 id="faq">Common questions</h2>
-<h3>Is Overleaf open source?</h3>
-<p>Yes. Overleaf's repository describes it as "an open-source online real-time collaborative LaTeX editor", released under the GNU Affero General Public License, version 3. The self-hosted build from that repository is Community Edition; Server Pro is the officially supported version with more features. <span class="src">(<a href="https://github.com/overleaf/overleaf">Overleaf repository README</a>, as of October 2026)</span></p>
-<h3>Does Overleaf Community Edition include git integration and track changes?</h3>
-<p>No. Overleaf's comparison table marks git integration, real-time track changes and commenting as Server Pro features that are not in Community Edition. <span class="src">(<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Server Pro vs. Community Edition</a>, as of October 2026)</span></p>
-<h3>Does Overleaf Community Edition support single sign-on?</h3>
-<p>No. "Single sign-on (SSO) via SAML 2 and LDAP" is listed for Server Pro only. <span class="src">(<a href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition">Server Pro vs. Community Edition</a>, as of October 2026)</span></p>
-<h3>What does Overleaf Community Edition need to run?</h3>
-<p>Bash and Docker for the Overleaf Toolkit, plus MongoDB and Redis, which Docker Compose pulls automatically. Overleaf gives a minimum of 2 cores and 3 GB of memory for around 5 concurrent users. <span class="src">(<a href="https://docs.overleaf.com/on-premises/getting-started/requirements/software-requirements">software requirements</a>, as of October 2026)</span> <span class="src">(<a href="https://docs.overleaf.com/on-premises/getting-started/requirements/hardware-requirements">hardware requirements</a>, as of October 2026)</span></p>
-<h3>Can I move a project from Overleaf to Aldine?</h3>
-<p>Yes. Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. The root file is detected and the first typeset runs automatically. Since 1.29, an administrator can also move a whole self-hosted Overleaf with one command, people and history included.</p>
+<p>The steps and the way back are in <a href="https://github.com/trahloff/Aldine/blob/main/docs/OVERLEAF_MOVE.md">docs/OVERLEAF_MOVE.md</a>.</p>
 
 <h2 id="related">Related pages</h2>
 <ul class="related">
@@ -275,6 +209,7 @@ bin/up</code></pre>
             <a href="/self-hosting/">Self-hosting guide</a>
             <a href="/zotero-latex/">Zotero with LaTeX</a>
             <a href="/accessible-pdf-latex/">Accessible PDF from LaTeX</a>
+            <a href="/ada-title-ii-latex/">ADA Title II and LaTeX</a>
             <a href="/overleaf-free-plan/">Overleaf free plan</a>
             <a href="/overleaf-free-trial/">Overleaf free trial</a>
             <a href="/overleaf-compile-timeout/">Overleaf compile timeout</a>

@@ -37,7 +37,7 @@
       "mainEntityOfPage": "https://aldine.dev/sso/",
       "inLanguage": "en",
       "datePublished": "2026-10-12",
-      "dateModified": "2026-12-30",
+      "dateModified": "2027-01-02",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -138,11 +138,11 @@
 <p class="crumbs"><a href="/">Aldine</a> / <a href="/docs/">Documentation</a> / Single sign-on</p>
 <h1>Single sign-on for a self-hosted LaTeX editor</h1>
 <p class="lede">Aldine is an open-source, self-hosted collaborative LaTeX editor. It signs people in with your own OpenID Connect provider (Keycloak, Authentik, Authelia, Pocket ID, Dex), with SAML 2.0 or an LDAP directory (both since 1.29), with Google, GitHub or ORCID, or with email and password. This page has the OpenID Connect settings, the redirect URI and a recipe per provider, and the settings to begin with for SAML and LDAP. It also covers single sign-on on a self-hosted Overleaf, where it is part of Server Pro.</p>
-<p class="checked">Applies to Aldine 1.29.0. Written by the Aldine project, so read it with that in mind. Statements about Overleaf are taken from the linked pages of Overleaf's own documentation. Checked on 12 October 2026.</p>
+<p class="checked">Applies to Aldine 1.30.0. We make Aldine, so we are not neutral. Facts about Overleaf link to its own pages. Checked on 12 October 2026.</p>
 
 <h2 id="methods">Sign-in methods</h2>
 <p>Sign-in is off by default. Without <code>AUTH_ENABLED</code> an instance is single-tenant: there is no login, and everyone who can reach it has full access. <code>AUTH_ENABLED=1</code> turns on accounts, per-project ownership and sharing (by invitation or by link).</p>
-<div class="table-scroll">
+<div class="table-scroll" tabindex="0" role="region" aria-label="Sign-in methods">
 <table>
 <thead><tr><th scope="col">Method</th><th scope="col">Turned on by</th><th scope="col">Notes</th></tr></thead>
 <tbody>
@@ -161,11 +161,11 @@
 <h2 id="pass-variables">Where the variables go</h2>
 <p>All configuration is environment variables on the <code>app</code> container. How they get there depends on which compose file you run (the <a href="/self-hosting/">self-hosting guide</a> explains both):</p>
 <ul>
-<li><strong>The minimal <code>docker-compose.yml</code></strong> (release images) has no <code>environment:</code> block. Put a <code>docker-compose.override.yml</code> next to it with the variables you need, then run <code>docker compose up -d</code>.</li>
-<li><strong><code>deploy/docker-compose.full.yml</code></strong> (from a clone of the repository) passes the sign-in and mail variables on this page through from a <code>.env</code> file next to it. One is not in it, so add it under <code>environment:</code> of the <code>app</code> service yourself when you need it: <code>NODE_EXTRA_CA_CERTS</code>.</li>
+<li><strong>The small <code>docker-compose.yml</code></strong> (release images) reads <code>AUTH_ENABLED</code> and <code>ALDINE_PUBLIC_URL</code> from <code>.env</code>. Anything else goes into a <code>docker-compose.override.yml</code> next to it. Then run <code>docker compose up -d</code>.</li>
+<li><strong><code>deploy/docker-compose.full.yml</code></strong> (from a clone of the repository) passes the sign-in and mail variables on this page through from the <code>.env</code> file in the root of the clone. <code>NODE_EXTRA_CA_CERTS</code> is the one exception. Add it under <code>environment:</code> of the <code>app</code> service when you need it.</li>
 </ul>
-<p>An override file for the minimal install, with OpenID Connect as the example:</p>
-<pre><code>services:
+<p>An override file for the small install, with OpenID Connect as the example. It can hold the first two settings as well:</p>
+<pre tabindex="0"><code>services:
   app:
     environment:
       AUTH_ENABLED: &quot;1&quot;
@@ -176,7 +176,7 @@
       OIDC_LABEL: University login
       ALDINE_ADMIN_EMAILS: you@example.org</code></pre>
 <p>The same settings in <code>.env</code> for <code>deploy/docker-compose.full.yml</code>:</p>
-<pre><code>AUTH_ENABLED=1
+<pre tabindex="0"><code>AUTH_ENABLED=1
 ALDINE_PUBLIC_URL=https://aldine.example.com
 OIDC_ISSUER=https://auth.example.com/application/o/aldine/
 OIDC_CLIENT_ID=&lt;client id&gt;
@@ -186,13 +186,13 @@ OIDC_LABEL=University login</code></pre>
 
 <h2 id="redirect-uri">The redirect URI</h2>
 <p>Register exactly this redirect (callback) URI at the provider:</p>
-<pre><code>&lt;ALDINE_PUBLIC_URL&gt;/api/auth/oauth/&lt;provider&gt;/callback</code></pre>
+<pre tabindex="0"><code>&lt;ALDINE_PUBLIC_URL&gt;/api/auth/oauth/&lt;provider&gt;/callback</code></pre>
 <p><code>&lt;provider&gt;</code> is <code>oidc</code>, <code>google</code>, <code>github</code> or <code>orcid</code>. For OpenID Connect on <code>aldine.example.com</code>:</p>
-<pre><code>https://aldine.example.com/api/auth/oauth/oidc/callback</code></pre>
+<pre tabindex="0"><code>https://aldine.example.com/api/auth/oauth/oidc/callback</code></pre>
 <p>When Aldine is served under a path prefix, <code>ALDINE_PUBLIC_URL</code> carries the prefix and so does the URI, for example <code>https://server.example.com/internal/aldine/api/auth/oauth/oidc/callback</code>. Without <code>ALDINE_PUBLIC_URL</code>, Aldine derives the URI from the host of the request, which behind a proxy is often not what the provider has on file. Set it.</p>
 
 <h2 id="general-settings">General settings</h2>
-<div class="table-scroll">
+<div class="table-scroll" tabindex="0" role="region" aria-label="General settings">
 <table>
 <thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
 <tbody>
@@ -206,7 +206,7 @@ OIDC_LABEL=University login</code></pre>
 
 <h2 id="oidc">OpenID Connect with your own identity provider</h2>
 <p>OpenID Connect needs <code>AUTH_ENABLED=1</code> and <code>ALDINE_PUBLIC_URL</code>. <code>OIDC_ISSUER</code> and <code>OIDC_CLIENT_ID</code> turn it on. It appears on the sign-in page as one more button, labelled "Continue with" and the value of <code>OIDC_LABEL</code>.</p>
-<div class="table-scroll">
+<div class="table-scroll" tabindex="0" role="region" aria-label="OpenID Connect settings">
 <table>
 <thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
 <tbody>
@@ -225,7 +225,7 @@ OIDC_LABEL=University login</code></pre>
 </table>
 </div>
 <p>At start, the log names the issuer, the client ID and whether the client is public or confidential. The secret is never printed:</p>
-<pre><code>[aldine] OIDC sign-in: issuer=https://auth.example.com/application/o/aldine/ client=aldine (confidential)</code></pre>
+<pre tabindex="0"><code>[aldine] OIDC sign-in: issuer=https://auth.example.com/application/o/aldine/ client=aldine (confidential)</code></pre>
 <p>When some <code>OIDC_*</code> variables are set but <code>OIDC_ISSUER</code> or <code>OIDC_CLIENT_ID</code> is missing (a typo such as <code>OIDC_CLIENTID</code>), the log says which one and the feature stays off. A value of <code>OIDC_EMAIL_VERIFIED</code> other than <code>require</code> or <code>trust</code> is logged and treated as <code>require</code>.</p>
 <p>The discovery document is fetched when Aldine starts and cached for an hour. When the hourly refresh fails, Aldine keeps the last good document and retries every 15 seconds. A provider that is down does not stop Aldine or the other sign-in methods.</p>
 
@@ -235,7 +235,7 @@ OIDC_LABEL=University login</code></pre>
 
 <h3 id="private-ca">A private CA or a self-signed certificate</h3>
 <p>Aldine checks the provider's TLS certificate against Node's built-in CA list. If the provider uses an internal CA, mount the CA certificate into the <code>app</code> container and point <code>NODE_EXTRA_CA_CERTS</code> at it:</p>
-<pre><code>services:
+<pre tabindex="0"><code>services:
   app:
     environment:
       NODE_EXTRA_CA_CERTS: /etc/aldine/ca.pem
@@ -263,7 +263,7 @@ OIDC_LABEL=University login</code></pre>
 <li><strong>Credentials</strong> tab: copy the client secret.</li>
 <li>Optional, for <code>OIDC_ALLOWED_GROUPS</code>: <strong>Clients → aldine → Client scopes tab → aldine-dedicated → Add mapper → By configuration → Group Membership</strong>. Token claim name <code>groups</code>, <em>Full group path</em> off (otherwise the claim holds <code>/aldine-users</code> and nobody matches), <em>Add to ID token</em> on. With <em>Add to ID token</em> off and <em>Add to userinfo</em> on, Aldine reads the groups from userinfo.</li>
 </ol>
-<pre><code>OIDC_ISSUER=https://keycloak.example.com/realms/&lt;realm&gt;
+<pre tabindex="0"><code>OIDC_ISSUER=https://keycloak.example.com/realms/&lt;realm&gt;
 OIDC_CLIENT_ID=aldine
 OIDC_CLIENT_SECRET=&lt;client secret&gt;
 OIDC_LABEL=Keycloak</code></pre>
@@ -278,7 +278,7 @@ OIDC_LABEL=Keycloak</code></pre>
 <li><strong>Applications → Applications → Create</strong>: name <em>Aldine</em>, slug <code>aldine</code>, provider from step 1.</li>
 <li>Copy the client ID and secret from the provider.</li>
 </ol>
-<pre><code>OIDC_ISSUER=https://auth.example.com/application/o/aldine/
+<pre tabindex="0"><code>OIDC_ISSUER=https://auth.example.com/application/o/aldine/
 OIDC_CLIENT_ID=&lt;client id&gt;
 # leave the secret out for a public client
 OIDC_CLIENT_SECRET=&lt;client secret&gt;
@@ -289,7 +289,7 @@ OIDC_LABEL=Authentik</code></pre>
 <h3 id="authelia">Authelia</h3>
 <p>Verified against Authelia 4.39.28 on 23 September 2026 (confidential client; email, name and groups came from userinfo).</p>
 <p>In <code>configuration.yml</code> (Authelia 4.38 or later), with the secret stored as a digest (<code>authelia crypto hash generate pbkdf2 --variant sha512</code>):</p>
-<pre><code>identity_providers:
+<pre tabindex="0"><code>identity_providers:
   oidc:
     clients:
       - client_id: 'aldine'
@@ -305,7 +305,7 @@ OIDC_LABEL=Authentik</code></pre>
         response_types: ['code']
         grant_types: ['authorization_code']
         token_endpoint_auth_method: 'client_secret_basic'</code></pre>
-<pre><code>OIDC_ISSUER=https://auth.example.com
+<pre tabindex="0"><code>OIDC_ISSUER=https://auth.example.com
 OIDC_CLIENT_ID=aldine
 # the secret itself, not the digest
 OIDC_CLIENT_SECRET=&lt;client secret&gt;
@@ -319,7 +319,7 @@ OIDC_LABEL=Authelia</code></pre>
 <li>Copy the client ID and, for a confidential client, the secret (shown once).</li>
 <li>Optional: restrict the client to user groups in Pocket ID itself, or list them in <code>OIDC_ALLOWED_GROUPS</code>.</li>
 </ol>
-<pre><code>OIDC_ISSUER=https://id.example.com
+<pre tabindex="0"><code>OIDC_ISSUER=https://id.example.com
 OIDC_CLIENT_ID=&lt;client id&gt;
 # leave the secret out for a public client
 OIDC_CLIENT_SECRET=&lt;client secret&gt;
@@ -330,14 +330,14 @@ OIDC_LABEL=Pocket ID</code></pre>
 <h3 id="dex">Dex</h3>
 <p>Verified against Dex v2.41.1 on 23 September 2026 (public and confidential client, static password connector).</p>
 <p>In Dex's <code>config.yaml</code>:</p>
-<pre><code>staticClients:
+<pre tabindex="0"><code>staticClients:
   - id: aldine
     name: Aldine
     # leave the secret out and set `public: true` for a public client
     secret: &lt;client secret&gt;
     redirectURIs:
       - 'https://aldine.example.com/api/auth/oauth/oidc/callback'</code></pre>
-<pre><code>OIDC_ISSUER=https://dex.example.com/dex
+<pre tabindex="0"><code>OIDC_ISSUER=https://dex.example.com/dex
 OIDC_CLIENT_ID=aldine
 # leave the secret out for a public client
 OIDC_CLIENT_SECRET=&lt;client secret&gt;
@@ -346,12 +346,12 @@ OIDC_LABEL=Dex</code></pre>
 
 <h2 id="saml">SAML 2.0</h2>
 <p>Since 1.29, Aldine can be a SAML 2.0 service provider, for identity providers such as Shibboleth and Keycloak. People press a button, sign in at the identity provider and come back signed in. Aldine never sees their password. It needs <code>AUTH_ENABLED=1</code>, <code>ALDINE_PUBLIC_URL</code> and these settings:</p>
-<pre><code>SAML_IDP_METADATA=https://idp.example.org/idp/shibboleth
+<pre tabindex="0"><code>SAML_IDP_METADATA=https://idp.example.org/idp/shibboleth
 SAML_ID_FIELD=urn:oasis:names:tc:SAML:attribute:pairwise-id
 SAML_LABEL=Example University</code></pre>
 <ul>
 <li><code>SAML_IDP_METADATA</code> is the address of the identity provider's metadata, or the path of a mounted file. In return, give the identity provider Aldine's metadata: <code>&lt;ALDINE_PUBLIC_URL&gt;/saml/meta</code>.</li>
-<li><code>SAML_ID_FIELD</code> names the attribute that an account is bound to. Decide before people sign in, because a later change makes everybody a stranger.</li>
+<li><code>SAML_ID_FIELD</code> names the attribute that an account is bound to. Choose it before anyone signs in. If you change it later, Aldine no longer recognises the existing accounts.</li>
 <li>An identity provider that encrypts its answers, as Shibboleth does by default, also needs a key pair that you make for Aldine: <code>SAML_DECRYPTION_PVK</code> and <code>SAML_DECRYPTION_CERT</code>.</li>
 <li>Keycloak also speaks <a href="#keycloak">OpenID Connect</a>, which is less work.</li>
 </ul>
@@ -359,7 +359,7 @@ SAML_LABEL=Example University</code></pre>
 
 <h2 id="ldap">LDAP and Active Directory</h2>
 <p>Since 1.29, people can sign in with the username and password of your directory. OpenLDAP and Active Directory work, and so should any other LDAP v3 directory that has a stable ID on its entries. Aldine asks the directory whether the password is right and never stores it. If you have SAML or OpenID Connect too, prefer those: the password then never passes through Aldine. LDAP needs <code>AUTH_ENABLED=1</code> and, with a service account that may search the directory, these settings:</p>
-<pre><code>LDAP_URL=ldaps://ldap.example.org
+<pre tabindex="0"><code>LDAP_URL=ldaps://ldap.example.org
 LDAP_BIND_DN=cn=aldine,ou=services,dc=example,dc=org
 LDAP_BIND_CREDENTIALS=&lt;password&gt;
 LDAP_SEARCH_BASE=ou=people,dc=example,dc=org</code></pre>
@@ -372,7 +372,7 @@ LDAP_SEARCH_BASE=ou=people,dc=example,dc=org</code></pre>
 
 <h2 id="oauth-providers">Google, GitHub and ORCID</h2>
 <p>Each of the three needs both its client ID and its client secret; with only one of them set, the button does not appear. Register the redirect URI from <a href="#redirect-uri">above</a> with the provider's name in it.</p>
-<div class="table-scroll">
+<div class="table-scroll" tabindex="0" role="region" aria-label="Google, GitHub and ORCID settings">
 <table>
 <thead><tr><th scope="col">Provider</th><th scope="col">Variables</th><th scope="col">Redirect URI</th><th scope="col">Where to create the client</th></tr></thead>
 <tbody>
@@ -416,7 +416,7 @@ LDAP_SEARCH_BASE=ou=people,dc=example,dc=org</code></pre>
 <h2 id="admins">Administrators</h2>
 <p><code>ALDINE_ADMIN_EMAILS</code> is a comma-separated list of addresses. A signed-in account whose email is on the list can open <code>/admin</code>: accounts, active users, projects and compile time. It shows metadata only. With SAML and LDAP, a group can make administrators as well (<code>SAML_ADMIN_GROUPS</code>, <code>LDAP_ADMIN_GROUPS</code>). For every other sign-in method, the list in the environment is the whole configuration.</p>
 <ul>
-<li>No compose file in the repository passes this variable through. Add it under <code>environment:</code> of the <code>app</code> service, as in the override file <a href="#pass-variables">above</a>.</li>
+<li><code>deploy/docker-compose.full.yml</code> reads this from <code>.env</code>. With the small file, add it under <code>environment:</code> of the <code>app</code> service, as in the override file <a href="#pass-variables">above</a>.</li>
 <li>An account without an email address cannot be an administrator through this list, because the match is by address.</li>
 <li>A verified address from the provider decides who is an administrator. Create the administrator accounts (sign in once as each address on the list) before you open OpenID Connect sign-in to everyone.</li>
 <li>Making someone an administrator through a group is not supported yet with OpenID Connect.</li>
@@ -424,7 +424,7 @@ LDAP_SEARCH_BASE=ou=people,dc=example,dc=org</code></pre>
 
 <h2 id="troubleshooting">Troubleshooting</h2>
 <p>Every sign-in failure ends on a short Aldine page titled "Sign-in failed" with the reason and a "Back to sign-in" link. The messages below are the start or the middle of that reason.</p>
-<div class="table-scroll">
+<div class="table-scroll" tabindex="0" role="region" aria-label="Sign-in error messages and their causes">
 <table>
 <thead><tr><th scope="col">Message</th><th scope="col">Cause</th></tr></thead>
 <tbody>
@@ -529,6 +529,7 @@ LDAP_SEARCH_BASE=ou=people,dc=example,dc=org</code></pre>
             <a href="/self-hosting/">Self-hosting guide</a>
             <a href="/zotero-latex/">Zotero with LaTeX</a>
             <a href="/accessible-pdf-latex/">Accessible PDF from LaTeX</a>
+            <a href="/ada-title-ii-latex/">ADA Title II and LaTeX</a>
             <a href="/overleaf-free-plan/">Overleaf free plan</a>
             <a href="/overleaf-free-trial/">Overleaf free trial</a>
             <a href="/overleaf-compile-timeout/">Overleaf compile timeout</a>

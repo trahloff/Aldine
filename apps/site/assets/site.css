@@ -14,6 +14,7 @@
     --accent-fill-hover: #2c5ce0;
     --paper: #faf8f2;
     --selection: rgba(91, 140, 255, 0.3);
+    --scroll-shade: rgba(255, 255, 255, 0.24);
     --hover-wash: rgba(255, 255, 255, 0.06);
     --press-wash: rgba(255, 255, 255, 0.11);
     --on-accent: #ffffff;
@@ -279,7 +280,18 @@ pre code {
     color: inherit;
     overflow-wrap: normal;
 }
+/* A shade at an edge means there is more to scroll to: the first two layers
+   move with the table and cover the shades once its end is reached. */
 .table-scroll {
+    background:
+        linear-gradient(to right, var(--bg) 30%, transparent) left / 40px 100%
+            no-repeat local,
+        linear-gradient(to left, var(--bg) 30%, transparent) right / 40px 100%
+            no-repeat local,
+        linear-gradient(to right, var(--scroll-shade), transparent) left / 16px
+            100% no-repeat scroll,
+        linear-gradient(to left, var(--scroll-shade), transparent) right / 16px
+            100% no-repeat scroll;
     overflow-x: auto;
     border: 1px solid var(--hairline);
     border-radius: 10px;
@@ -301,10 +313,12 @@ td {
     color: var(--text-2);
     min-width: 130px;
 }
-tr:last-child td {
+tbody tr:last-child th,
+tbody tr:last-child td {
     border-bottom: 0;
 }
-thead th {
+thead th,
+thead td {
     background: var(--panel);
     color: var(--text);
     font-weight: 600;
@@ -312,6 +326,14 @@ thead th {
 tbody th {
     color: var(--text);
     font-weight: 600;
+}
+/* three columns fit on a phone */
+@media (max-width: 560px) {
+    th,
+    td {
+        min-width: 100px;
+        padding: 9px 10px;
+    }
 }
 .note {
     background: var(--panel);
@@ -348,6 +370,9 @@ tbody th {
     gap: 12px;
     flex-wrap: wrap;
     margin: 22px 0 8px;
+}
+.doc details {
+    margin-bottom: 14px;
 }
 .related {
     list-style: none;
@@ -403,6 +428,7 @@ footer {
         --accent-fill-hover: #2554cf;
         --paper: #fffdf8;
         --selection: rgba(46, 98, 233, 0.22);
+        --scroll-shade: rgba(0, 0, 0, 0.22);
         --hover-wash: rgba(0, 0, 0, 0.045);
         --press-wash: rgba(0, 0, 0, 0.08);
         --header-bg: rgba(245, 245, 247, 0.82);

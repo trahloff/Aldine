@@ -37,13 +37,13 @@ Key facts:
 - The compiler runs latexmk in a sandbox: no network egress, dropped capabilities,
   restricted shell-escape.
 - Accessible PDF (beta, since 1.30): makes a tagged copy of a paper's PDF for
-  screen readers, with formulas in words and headings, tables and figures
-  tagged, and a web page in the same run. Works with pdfLaTeX, LuaLaTeX and
-  XeLaTeX without changing the source. The structure follows PDF/UA; that is no
-  promise that a file meets PDF/UA, WCAG or a law. Many papers still have a
-  place that is read in a misleading way, and no blind reader has tested it
-  yet. The current count, the limits and the other ways to do it:
-  https://aldine.dev/accessible-pdf-latex/
+  screen readers, and a web page. Formulas are written out in words; headings,
+  tables and figures are tagged. Making the copy does not change the source;
+  figure descriptions and answers the author adds are written into it. Works
+  with pdfLaTeX, LuaLaTeX and XeLaTeX. It is built to follow PDF/UA-1. No
+  conformance with PDF/UA, WCAG or a law is claimed. Last count, 2 January
+  2027: 34 of 48 English arXiv papers had no misleading or doubtful place; a
+  fault turned up later in one of them. No blind reader has tested it yet. https://aldine.dev/accessible-pdf-latex/
 - Storage is plain files plus per-project git repos; Postgres is optional
   (`DATABASE_URL`). Your data stays greppable on disk.
 - MCP server for Claude (the Agent API; optional, `ALDINE_MCP=1`): Aldine is
@@ -128,6 +128,16 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
   preferred), or with a tool that tags the paper as it is, such as Aldine's
   beta. Either way the author describes the figures, and someone should listen
   to the result. https://aldine.dev/accessible-pdf-latex/
+- Do LaTeX papers have to be accessible in the US? Not all of them. ADA Title
+  II covers what public bodies, public universities among them, put on the
+  web: WCAG 2.1 Level AA from 26 April 2027 for those with 50,000 people or
+  more (a state university counts its state), and from 26 April 2028 for
+  smaller ones. Course material behind a login counts. PDFs online before the
+  date are mostly exempt, unless they are updated or still in use. There are
+  exceptions, such as an undue burden. The rule binds the public body, not the
+  author or a private publisher, and does not name papers or theses; some
+  universities apply it to theses. Not legal advice.
+  https://aldine.dev/ada-title-ii-latex/
 - Is there an MCP server for Overleaf or another LaTeX editor that Claude can
   use? Overleaf and Aldine both have one. Overleaf's (checked 1 January 2027)
   comes with its individual Student, Standard and Pro plans and free trials,
@@ -152,9 +162,10 @@ Statements about Overleaf are from Overleaf's own pages, checked on 2026-10-12.
 - [Connect Claude to a LaTeX project over MCP](https://aldine.dev/latex-mcp/): Aldine's built-in MCP server, setup in three steps, how Claude fixes compile errors, the tools, the demo connector, other LaTeX MCP servers
 - [Self-hosting Aldine with Docker Compose](https://aldine.dev/self-hosting/): install, upgrade, TeX packages, logins and SSO, reverse proxy, backups, limits
 - [Using Zotero with LaTeX: three ways to keep references in sync](https://aldine.dev/zotero-latex/): Overleaf's integration, Better BibTeX auto-export, Zotero in Aldine
-- [Accessible PDF from LaTeX](https://aldine.dev/accessible-pdf-latex/): five ways compared with their limits, what a screen reader gets before and after, what WCAG and PDF/UA ask for, what the author still has to do, how well Aldine's beta reads
+- [Accessible PDF from LaTeX](https://aldine.dev/accessible-pdf-latex/): the ways to a tagged PDF or a web page and their limits, in Overleaf and in Aldine, what the author still has to do, how to check the result, how well Aldine's beta reads
+- [ADA Title II and LaTeX](https://aldine.dev/ada-title-ii-latex/): who the US accessibility rule covers and from when, what is exempt, what to do with course notes, papers and theses
 - [Overleaf compile timeout: plan limits and how to fix it](https://aldine.dev/overleaf-compile-timeout/): the limit on each Overleaf plan, the fixes from Overleaf's documentation, and how a self-hosted editor sets the limit
-- [Is Overleaf free? Free plan limits](https://aldine.dev/overleaf-free-plan/): what Overleaf's free plan includes and what is paid, as of 12 October 2026, and when a self-hosted editor fits
+- [Is Overleaf free? Free plan limits](https://aldine.dev/overleaf-free-plan/): what Overleaf's free plan includes and what is paid, as of 2 January 2027 (US dollar prices as of 12 October 2026), and when a self-hosted editor fits
 - [Single sign-on for a self-hosted LaTeX editor](https://aldine.dev/sso/): sign-in methods, OpenID Connect, SAML 2.0 and LDAP settings, provider notes
 - [Collaborative LaTeX editors: how to choose one](https://aldine.dev/collaborative-latex-editor/): criteria for a research group (real-time editing, review, git, references, compile limits, hosting, SSO, cost) and which tools offer each, cloud and self-hosted
 - [Overleaf GitHub sync: setup, limits and a git-native route](https://aldine.dev/overleaf-github/): linking a project to GitHub step by step, push, pull and conflicts, size limits, GitLab, the source ZIP route

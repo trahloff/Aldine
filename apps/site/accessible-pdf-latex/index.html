@@ -79,26 +79,10 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "Can LaTeX make accessible PDFs?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, with some work from you. A current LaTeX can tag a PDF itself when the file begins with \\DocumentMetadata, if your class and packages are compatible. Aldine makes a tagged copy of an existing paper without a change to its source. In both cases you describe the figures, and someone should listen to the result."
-          }
-        },
-        {
-          "@type": "Question",
           "name": "Does it work with pdfLaTeX?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. LaTeX's own tagging runs with pdfLaTeX, but the LaTeX Project prefers LuaLaTeX for new documents, and with pdfLaTeX you have to supply the MathML of the formulas in a separate file. Aldine's accessible PDF works with pdfLaTeX, LuaLaTeX and XeLaTeX."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can Overleaf make an accessible PDF?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes, with LaTeX's own tagging: TeX Live 2025 or later, \\DocumentMetadata at the top of the main file, a description for each image and the head rows of each table. Overleaf says that this does not guarantee that every element of the PDF is accessible."
+            "text": "Yes. Aldine's accessible PDF works with pdfLaTeX, LuaLaTeX and XeLaTeX. LaTeX's own tagging runs with pdfLaTeX too, but there you have to supply the MathML of the formulas in a separate file."
           }
         },
         {
@@ -106,7 +90,7 @@
           "name": "How does a screen reader read LaTeX math?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "In an ordinary PDF it gets the characters one after the other, so fractions, roots and raised letters are lost. In a tagged PDF a formula can carry a sentence in words, MathML, or both. The PDF reader and the screen reader decide which of them is spoken. Aldine writes both."
+            "text": "From an ordinary PDF it gets the characters one after the other, so fractions, roots and raised letters are lost. In a tagged PDF a formula can carry a sentence in words, MathML, or both. Aldine writes both. Which one you hear is up to the PDF reader and the screen reader."
           }
         },
         {
@@ -114,23 +98,7 @@
           "name": "Is a web page better than an accessible PDF?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "For reading, often yes: the text fits the screen and large print, and screen readers do more with it. A PDF is still what most journals and universities want. Aldine makes both in the same run, and the web page is one file without scripts that also opens offline."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Is a PDF accessible when it passes veraPDF or another checker?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Not necessarily. A checker sees whether tags, descriptions and a language are there. It does not see whether a description is true or a formula is read right. Use it to find what is missing, then listen."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does ADA Title II apply to my thesis or paper?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "It can, if a public university or another state or local government body in the United States puts it on its website. Who is covered, from when, and what is exempt is in the fact sheet on ADA.gov; your university can tell you what it expects of you. This is not legal advice."
+            "text": "If you can publish only one version, the web page is often the better one for reading. The text fits the screen and large print, and most screen readers do more with it. Under the US rule it does not excuse a PDF beside it that is not accessible. Aldine's web page is one file without scripts, and it also opens offline."
           }
         },
         {
@@ -138,7 +106,7 @@
           "name": "Where does my paper go when Aldine makes the PDF?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "It stays on the server that runs Aldine, which can be your own. The one exception is listening: some browsers offer online voices, and those send the text to the maker of the voice. Aldine says so before you press Play."
+            "text": "It stays on the server that runs Aldine, which can be your own. Listening is the one exception. Some browsers offer online voices, and those send the text to the maker of the voice. Aldine says so before you press Play."
           }
         }
       ]
@@ -163,36 +131,23 @@
 <main class="wrap doc">
 <p class="crumbs"><a href="/">Aldine</a> / Accessible PDF from LaTeX</p>
 <h1>Accessible PDF from LaTeX: what works today, and what is left for you</h1>
-<p class="lede">The PDF that LaTeX usually makes says where each letter goes, and not what it is. A screen reader then reads a fraction as loose characters and a table as a row of numbers. A <em>tagged</em> PDF carries the missing part: headings, tables, figures, formulas in words. There are several ways to get one from LaTeX. One is a beta in Aldine, the open-source LaTeX editor we build.</p>
-<p class="checked">Written by the Aldine project, so read it with that in mind. Statements about other tools, guidelines and laws come from the linked pages. Checked on 1 January 2027.</p>
-
-<h2 id="short">In short: an accessible PDF in three steps</h2>
-<p>Since version 1.30, Aldine makes a tagged copy of your PDF for people who use a screen reader. Your source stays as it is, and it works with pdfLaTeX, LuaLaTeX and XeLaTeX. It tells formulas in words, tags headings, tables and figures, and makes a web page of the paper in the same run. It is free, open source and runs on your own server.</p>
-<ol>
-<li>Open <a href="https://demo.aldine.dev">the demo</a>, which needs no account, or your own Aldine from version 1.30. Bring your paper as a ZIP, or take a sample project.</li>
-<li>Choose <strong>Accessible PDF…</strong> in the Download menu over the PDF, or in the <strong>Share</strong> dialog.</li>
-<li>Describe the figures it lists and answer its few questions about your notation. Then open <strong>How it is read aloud</strong>, listen, and download the PDF or the web page.</li>
-</ol>
-<p>What it does not do:</p>
-<ul>
-<li><strong>It does not certify anything.</strong> The structure follows PDF/UA. That is no promise that your PDF meets PDF/UA, WCAG or a law.</li>
-<li><strong>It does not read every paper right.</strong> Many papers still have a place that misleads a listener; <a href="#how-well">the count is below</a>.</li>
-<li><strong>It does not describe your figures.</strong> It asks you, and never makes a description up.</li>
-</ul>
+<p class="lede">A normal LaTeX PDF records where each letter sits on the page. It does not record that something is a heading, a table or a fraction, so a screen reader gets loose characters. A <em>tagged</em> PDF adds that information. This page shows how to get one from LaTeX, in Overleaf or in Aldine, and what you still have to do yourself.</p>
+<p>From 26 April 2027, most US public universities have to make the PDFs they put on the web accessible, with some exceptions. We explain <a href="/ada-title-ii-latex/">who and what the US rule covers</a> on a separate page.</p>
+<p class="checked">We make Aldine, so we are not neutral. Facts about other tools, guidelines and laws link to their own pages. Checked on 2 January 2027.</p>
 
 <h2 id="before-after">What a screen reader gets, before and after</h2>
-<p>A made-up page, typeset with pdfLaTeX. “Ordinary PDF” is the text in the order it stands in that file. “Tagged copy” is what Aldine's copy says in its place. Screen readers differ a little in wording.</p>
+<p>This is from a small page we made up and typeset with pdfLaTeX.</p>
 <h3 id="formula">One formula</h3>
 <div class="table-scroll" tabindex="0" role="region" aria-label="One formula, three ways">
 <table>
 <tbody>
 <tr><th scope="row">On the page</th><td><math displaystyle="true" alttext="x equals the fraction minus b plus or minus the square root of b squared minus 4 a c end root over 2 a end fraction"><mi>x</mi><mo>=</mo><mfrac><mrow><mo>−</mo><mi>b</mi><mo>±</mo><msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>−</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math></td></tr>
 <tr><th scope="row">Ordinary PDF</th><td>x = −b ± √ b2 − 4ac 2a</td></tr>
-<tr><th scope="row">Tagged copy</th><td>x equals the fraction minus b plus or minus the square root of b squared minus 4 a c end root over 2 a end fraction</td></tr>
+<tr><th scope="row">Words Aldine writes into the copy</th><td>x equals the fraction minus b plus or minus the square root of b squared minus 4 a c end root over 2 a end fraction</td></tr>
 </tbody>
 </table>
 </div>
-<p>In the ordinary PDF the square has become “b2”, and nothing says where the root ends or that there is a fraction.</p>
+<p>In the ordinary PDF the square has become “b2”. Nothing says where the root ends, or that there is a fraction at all.</p>
 <h3 id="small-table">One small table</h3>
 <p>On the page, bees counted per hour:</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Bees counted per hour">
@@ -208,36 +163,45 @@
 <table aria-label="How the table of bees is read">
 <tbody>
 <tr><th scope="row">Ordinary PDF</th><td>Plot May June North 12 31 South 18 40</td></tr>
-<tr><th scope="row">Tagged copy</th><td>North, May: 12. North, June: 31. South, May: 18. South, June: 40.</td></tr>
+<tr><th scope="row">Aldine's Read aloud</th><td>North, May: 12. North, June: 31. South, May: 18. South, June: 40.</td></tr>
 </tbody>
 </table>
 </div>
-<p>With its heads marked, a table can be walked through cell by cell, and each number comes with the names of its row and column.</p>
+<p>Once the header cells are marked, a listener can go from cell to cell and knows what each number belongs to. Your screen reader may word it differently.</p>
+
+<h2 id="short">How to make one in Aldine</h2>
+<p>Aldine makes a tagged copy of a paper you already have, and a web page of it in the same run.</p>
+<ol>
+<li>Open <a href="https://demo.aldine.dev">the demo</a> or your own Aldine from version 1.30. Import your paper as a ZIP, or start from a template.</li>
+<li>Click the download arrow above the PDF and choose <strong>Accessible PDF…</strong>, which is also under <strong>Share</strong>.</li>
+<li>Describe the figures it lists and answer its questions about your notation. Then press <strong>Make it again</strong>, so that your answers go into the PDF.</li>
+<li>Press <strong>Read aloud…</strong> and listen, above all to formulas and tables. Then download the PDF or the web page.</li>
+</ol>
+<div class="cta-row">
+<a class="btn btn--primary" href="https://demo.aldine.dev">Try it on the demo</a>
+</div>
+<p class="src">You need no account. Bring nothing confidential: the demo is public and is wiped every night. There is no hosted version, so for regular use somebody has to <a href="/self-hosting/">run Aldine on a server</a>. <a href="/latex-editor-for-universities/">What your IT department will ask</a> is on its own page.</p>
+<p>Making the copy does not touch your source. Only what you add goes in: a description for each figure, and your answers as comment lines. The paper still typesets without Aldine.</p>
+<p>You get no certificate, and Aldine will not write figure descriptions for you. Every copy carries the label PDF/UA-1, even an unfinished one, so the label proves nothing.</p>
 
 <h2 id="how-well">How well Aldine's copy reads today</h2>
 <div class="note" data-numbers="accessible-count">
-<p>In our last count, on 2 January 2027, <strong>34 of 48</strong> English papers were read from the first word to the last without one misleading place. So three in ten had at least one. In the count before, with other papers, it was 25 of 48. Once the questions were answered and the tables ticked as the paper means it, it was 40 of 48. In Spanish, French, Portuguese, German and Italian it was 5 of 13. None of these papers had been used to build the feature. One misleading place anywhere, in a formula, a table or a note, counts against the whole paper. Most often a name of a row or a column is not told as one, a name is read letter by letter, or a slash or a bar means something else in that paper.</p>
-<p>Software did that reading. No blind reader has tested it yet.</p>
+<p>This is a beta. On 2 January 2027 we took 48 English arXiv papers that had not been used to build it and compared every word of the result with the source. <strong>34 of 48</strong> had no misleading or doubtful place. We have since found a fault in one of the 34. The day before, with 48 other papers, it was 25. Most of that difference comes from the papers: an older version of Aldine did better on the second set too.</p>
+<p>Of the other 14, 11 had at least one place that misleads and 3 had a doubtful one. It can be a row label read as if it were data, or a name spelled out letter by letter. One such place was enough to fail the paper. Papers in other languages do worse, 5 of 13.</p>
+<p>Software did that reading. No blind reader has tested it yet, and that is the test we need most. If you use a screen reader, please <a href="https://github.com/trahloff/Aldine/discussions">tell us what you hear</a>.</p>
 </div>
-<p>Almost all of our test papers pass the automatic PDF/UA check of <a href="https://verapdf.org/">veraPDF</a>. That says little: we broke a good test paper in 30 ways, one at a time, and veraPDF passed 24 of the broken copies. Every count so far, with what went wrong, is in <a href="https://github.com/trahloff/Aldine/blob/main/docs/plans/large-projects/accessible-pdf.md">the project's notes</a>; how to use the feature is in <a href="https://github.com/trahloff/Aldine/blob/main/docs/ACCESSIBLE_PDF.md">docs/ACCESSIBLE_PDF.md</a>.</p>
+<p>Almost all of our test papers pass <a href="https://verapdf.org/">veraPDF</a>, an automatic check for PDF/UA. That says little. We broke a good paper in 30 ways, one at a time, and veraPDF passed 24 of the broken copies. All counts so far are in <a href="https://github.com/trahloff/Aldine/blob/main/docs/plans/large-projects/accessible-pdf.md">the project's notes</a>. How to use the feature is in <a href="https://github.com/trahloff/Aldine/blob/main/docs/ACCESSIBLE_PDF.md">the manual</a>.</p>
 
-<h2 id="ways">Five ways to an accessible PDF or web page from LaTeX</h2>
-<div class="table-scroll" tabindex="0" role="region" aria-label="Ways compared">
-<table>
-<thead><tr><th scope="col">Way</th><th scope="col">What you do</th><th scope="col">Where it is the better choice</th><th scope="col">Its limits</th></tr></thead>
-<tbody>
-<tr><th scope="row">LaTeX's own tagging</th><td>Add <code>\DocumentMetadata</code> before <code>\documentclass</code>, and name the head rows of tables (<a href="https://latex3.github.io/tagging-project/documentation/usage-instructions">source</a>)</td><td>New documents. It comes from the LaTeX Project, aims at the newer PDF/UA-2, and with LuaLaTeX writes formulas as MathML by itself (<a href="https://latex3.github.io/tagging-project/documentation/usage-instructions">source</a>)</td><td>1,160 of 2,273 listed packages and classes are fully compatible. <code>IEEEtran</code>, <code>revtex4-2</code>, <code>llncs</code>, <code>caption</code> and <code>multirow</code> are not yet; <code>beamer</code> has no support (<a href="https://latex3.github.io/tagging-project/tagging-status/">source</a>)</td></tr>
-<tr><th scope="row">A web page instead</th><td>Convert with <a href="https://math.nist.gov/~BMiller/LaTeXML/">LaTeXML</a> or <a href="https://pandoc.org/MANUAL.html">Pandoc</a>; arXiv does it for you</td><td>Reading. arXiv calls HTML “much more compatible with assistive technologies” than PDF, and it fits a phone (<a href="https://info.arxiv.org/about/accessible_HTML.html">source</a>)</td><td>It looks different from the PDF, and “not every paper can be successfully converted” (<a href="https://info.arxiv.org/about/accessible_HTML.html">source</a>)</td></tr>
-<tr><th scope="row">Tagging by hand</th><td>Repair the finished PDF in an editor such as Acrobat Pro (<a href="https://www.w3.org/WAI/WCAG21/Techniques/pdf/PDF20">W3C example</a>)</td><td>A PDF whose source is gone, or a last repair</td><td>A new version has to be done again. Iowa State University found “a lot of dissertations that could not be remediated” this way (<a href="https://www.overleaf.com/blog/bridging-the-accessibility-gap-why-latexs-native-pdf-tagging-matters-now">source</a>)</td></tr>
-<tr><th scope="row">The <code>axessibility</code> package</th><td>Load it in the preamble</td><td>Formulas alone, in a paper you cannot move to a current LaTeX</td><td>It is about formulas. CTAN files it under “Tagged PDF – unsupported” (<a href="https://ctan.org/pkg/axessibility">source</a>)</td></tr>
-<tr><th scope="row">Aldine (beta)</th><td>Choose <strong>Accessible PDF…</strong>; describe figures, answer questions</td><td>A paper that exists already, in the class the journal wants. If a page would look different, you get no PDF and are told which page</td><td>Young. Misleading places remain (<a href="#how-well">count</a>). Someone has to run the server</td></tr>
-</tbody>
-</table>
-</div>
-<p class="src">All external sources as of 1 January 2027.</p>
+<h2 id="ways">Which way to choose</h2>
+<p><strong>You are starting a new document.</strong> Use <a href="https://latex3.github.io/tagging-project/documentation/usage-instructions">LaTeX's own tagging</a>, from the LaTeX Project. It aims at the newer standard PDF/UA-2, and with LuaLaTeX it writes the formulas as MathML by itself.</p>
+<p><strong>The paper is finished, in the class the journal wants.</strong> Many journal classes and common packages do not work fully with LaTeX's own tagging yet. <code>IEEEtran</code>, <code>revtex4-2</code>, <code>llncs</code>, <code>caption</code> and <code>multirow</code> are among them, and <a href="https://latex3.github.io/tagging-project/tagging-status/">the LaTeX Project's list</a> has the rest. We looked up 66 random arXiv papers there, and 53 load something it does not count as compatible. For those, Aldine can tag a copy and leave your pages as they are. If a page would look different, you get no PDF and are told which page. Aldine is built to follow PDF/UA-1. If you need PDF/UA-2, use LaTeX's own tagging.</p>
+<p><strong>You have lecture notes or problem sets.</strong> If your class and packages are on that list as compatible, switch on LaTeX's own tagging. If not, try Aldine. We tested it on papers, not on notes, so listen to the result before you post it.</p>
+<p><strong>You can publish a web page.</strong> <a href="https://math.nist.gov/~BMiller/LaTeXML/">LaTeXML</a> and <a href="https://pandoc.org/MANUAL.html">Pandoc</a> convert LaTeX to HTML, and arXiv does it for the papers it gets. In Overleaf, choose File, Download, <a href="https://docs.overleaf.com/managing-projects-and-files/importing-and-exporting-files">Export as HTML (.html)</a>, which uses Pandoc. Aldine makes a web page together with the PDF. HTML is “much more compatible with assistive technologies” than PDF, <a href="https://info.arxiv.org/about/accessible_HTML.html">arXiv says</a>, though it cannot convert “a small percentage of papers”.</p>
+<p><strong>The source is lost.</strong> Repair the PDF by hand in <a href="https://www.w3.org/WAI/WCAG21/Techniques/pdf/PDF20">Acrobat Pro</a>, and do it again for each new version. Iowa State University tried this with theses. “There were a lot of dissertations that could not be remediated,” <a href="https://www.overleaf.com/blog/bridging-the-accessibility-gap-why-latexs-native-pdf-tagging-matters-now">a program specialist there told Overleaf</a>.</p>
+<p><strong>You have an old LaTeX and only need the formulas.</strong> The <code>axessibility</code> package adds their text. CTAN files it under <a href="https://ctan.org/pkg/axessibility">“Tagged PDF – unsupported”</a>.</p>
 
 <h2 id="overleaf">How to make a tagged PDF in Overleaf, or with any current LaTeX</h2>
-<p>Overleaf supports LaTeX's own tagging and documents it well. Choose TeX Live 2025 or later in the project's settings, better 2026, and LuaLaTeX as the compiler. <span class="src">(<a href="https://docs.overleaf.com/writing-and-editing/creating-accessible-pdfs">Overleaf docs: Creating accessible PDFs</a>, as of January 2027)</span> Then begin the main file like this:</p>
+<p>Overleaf supports LaTeX's own tagging and <a href="https://docs.overleaf.com/writing-and-editing/creating-accessible-pdfs">documents it well</a>. Choose TeX Live 2025 or later in the project's settings, better 2026, and LuaLaTeX as the compiler. Then begin the main file like this:</p>
 <pre tabindex="0"><code>\DocumentMetadata{
   lang          = en,
   pdfstandard   = ua-2,
@@ -246,74 +210,54 @@
 }
 \documentclass{article}
 \usepackage{unicode-math}</code></pre>
-<p>Look up your class and packages in the <a href="https://latex3.github.io/tagging-project/tagging-status/">list of the LaTeX Project</a> first, and fix every LaTeX error: a PDF made in spite of errors may have broken tags. If everything you load is on the list as compatible, this is the way we would take for a new document. Aldine's compiler runs it too.</p>
-
-<h2 id="guidelines">What WCAG and PDF/UA ask of a PDF, in plain words</h2>
-<p><strong>WCAG 2.1</strong> is the W3C's guideline for web content, and the one the US rule below names. <strong>PDF/UA</strong> (ISO 14289) says how a PDF has to be built inside so that a screen reader can use it. <span class="src">(<a href="https://www.loc.gov/preservation/digital/formats/fdd/fdd000350.shtml">Library of Congress: PDF/UA-1</a>; <a href="https://www.pdfa-inc.org/product/pdf-ua-bundle/">free download of the standard</a>)</span> For a paper, these points matter most:</p>
-<ul>
-<li><strong>Every picture that says something has a description</strong> (<a href="https://www.w3.org/TR/WCAG21/#non-text-content">WCAG 1.1.1</a>, <a href="https://www.w3.org/WAI/WCAG21/Techniques/pdf/PDF1">technique PDF1</a>).</li>
-<li><strong>Headings, lists and tables are marked as such</strong>, not only set in bold (<a href="https://www.w3.org/TR/WCAG21/#info-and-relationships">WCAG 1.3.1</a>, <a href="https://www.w3.org/WAI/WCAG21/Techniques/pdf/PDF9">PDF9</a>, <a href="https://www.w3.org/WAI/WCAG21/Techniques/pdf/PDF6">PDF6</a>).</li>
-<li><strong>The order of reading makes sense</strong>, also in two columns (<a href="https://www.w3.org/TR/WCAG21/#meaningful-sequence">WCAG 1.3.2</a>).</li>
-<li><strong>The file names its title and its language</strong> (<a href="https://www.w3.org/TR/WCAG21/#page-titled">WCAG 2.4.2</a>, <a href="https://www.w3.org/WAI/WCAG21/Techniques/pdf/PDF18">PDF18</a>; <a href="https://www.w3.org/TR/WCAG21/#language-of-page">WCAG 3.1.1</a>, <a href="https://www.w3.org/WAI/WCAG21/Techniques/pdf/PDF16">PDF16</a>).</li>
-<li><strong>Text stands out from its background</strong>, in most cases by 4.5 to 1 (<a href="https://www.w3.org/TR/WCAG21/#contrast-minimum">WCAG 1.4.3</a>).</li>
-</ul>
-<p>The W3C lists 23 <a href="https://www.w3.org/WAI/WCAG21/Techniques/#pdf">PDF techniques</a>. They are advice: what counts are the criteria of WCAG itself. <span class="src">(<a href="https://www.w3.org/WAI/WCAG21/Understanding/understanding-techniques">W3C: Understanding techniques</a>)</span></p>
-
-<h2 id="rules">Who has to, and from when</h2>
-<ul>
-<li><strong>United States, ADA Title II.</strong> The web content of state and local governments, public universities among them, usually has to meet WCAG 2.1 Level AA. That holds from 26 April 2027 for those with a population of 50,000 or more, and from 26 April 2028 for smaller ones and special districts. PDFs that were online before the date are mostly exempt, unless they are still used to apply for or take part in something. <span class="src">(<a href="https://www.ada.gov/resources/2024-03-08-web-rule/">ADA.gov fact sheet</a>; <a href="https://www.govinfo.gov/content/pkg/FR-2026-04-20/html/2026-07663.htm">Federal Register, 20 April 2026</a>)</span></li>
-<li><strong>European Union, public sector.</strong> Directive 2016/2102 covers the websites of public sector bodies. It names PDF among the file formats it means, and leaves out most of those published before 23 September 2018. <span class="src">(<a href="https://eur-lex.europa.eu/eli/dir/2016/2102/oj">Directive (EU) 2016/2102</a>)</span></li>
-<li><strong>European Union, products and services.</strong> The European Accessibility Act applies to what it lists, e-books and online shops among it, from 28 June 2025. <span class="src">(<a href="https://eur-lex.europa.eu/eli/dir/2019/882/oj">Directive (EU) 2019/882</a>)</span></li>
-</ul>
-<p>Whether your thesis or paper falls under one of these depends on who publishes it. Ask your university or publisher; this is not legal advice.</p>
+<p>Look up your class and packages in the <a href="https://latex3.github.io/tagging-project/tagging-status/">LaTeX Project's list</a> first, and fix every LaTeX error, because a PDF made in spite of errors may have broken tags. For slides, <code>beamer</code> does not work with tagging. Overleaf itself says that none of this guarantees that every part of the PDF is accessible. The same lines work in Aldine.</p>
 
 <h2 id="your-part">What you still have to do yourself</h2>
-<p>These stay with the author, whichever way you choose.</p>
 <ul>
-<li><strong>Describe each figure.</strong> Say what a reader should learn from it, and not that it is a plot: <code>\includegraphics[alt={Speed rises until minute 20, then stays level.}]{speed}</code>. This needs LaTeX from November 2021 or later. LaTeX's own tagging takes the same words, and arXiv <a href="https://info.arxiv.org/help/submit_latex_best_practices.html">asks for them</a> too.</li>
-<li><strong>Use real headings.</strong> <code>\section{Results}</code>, and not a line in bold.</li>
-<li><strong>Keep tables simple, and say which cells are heads.</strong> With LaTeX's own tagging this is <code>\tagpdfsetup{table/header-rows={1}}</code> above the table. Aldine guesses, shows you its guess, and takes <code>% !header = first row</code>.</li>
-<li><strong>Do not let colour alone carry meaning</strong>, in plots above all (<a href="https://www.w3.org/TR/WCAG21/#use-of-color">WCAG 1.4.1</a>).</li>
-<li><strong>Say what your notation means</strong> where it is unusual. Is the a in <code>q^a</code> a power or a label? Aldine asks a few such questions, the most important first, and writes each answer as a comment into your source.</li>
+<li><strong>Describe each figure.</strong> Say what the plot shows. “A plot of speed” is not enough: <code>\includegraphics[alt={Speed rises until minute 20, then stays level.}]{speed}</code>. This needs LaTeX from November 2021 or later. <a href="https://info.arxiv.org/help/submit_latex_best_practices.html">arXiv recommends it</a> too.</li>
+<li><strong>Use real headings.</strong> Write <code>\section{Results}</code>, not a line of bold text.</li>
+<li><strong>Say which cells are header cells.</strong> With LaTeX's own tagging you put <code>\tagpdfsetup{table/header-rows={1}}</code> above the table. Aldine guesses and shows you its guess. To correct it, tick the right rows, or write <code>% !header = first row</code> above the table.</li>
+<li><strong>Check your colors.</strong> Aldine keeps the look of your pages, so pale link colors stay pale. WCAG asks for <a href="https://www.w3.org/TR/WCAG21/#contrast-minimum">a contrast of 4.5 to 1</a> for normal text. And a plot should not <a href="https://www.w3.org/TR/WCAG21/#use-of-color">depend on color alone</a>.</li>
+<li><strong>Say what unusual notation means.</strong> Is the a in <code>q^a</code> a power or a label? Aldine asks you about a few such places.</li>
 </ul>
 
 <h2 id="check">What to check before you rely on it</h2>
-<ol>
-<li><strong>Listen to it.</strong> In Aldine, <strong>How it is read aloud</strong> shows and speaks the paper sentence by sentence. Go through your formulas and tables first.</li>
-<li><strong>Try a real screen reader.</strong> <a href="https://www.nvaccess.org/about-nvda/">NVDA</a> is free, for Windows. It reads the MathML of tagged PDFs in Adobe Acrobat Reader when it is part of the tags, and in Foxit PDF Reader also when it is attached as files, which is how Aldine writes it. <span class="src">(<a href="https://download.nvaccess.org/documentation/userGuide.html">NVDA user guide</a>, as of January 2027)</span></li>
-<li><strong>Run an automatic check</strong>, such as veraPDF. It finds missing parts. It cannot hear that a label is read as a power.</li>
-<li><strong>Ask someone who uses a screen reader every day.</strong> No check replaces that. If you have to meet a rule, do it before you hand the file in.</li>
-</ol>
-<div class="cta-row">
-<a class="btn btn--primary" href="https://demo.aldine.dev">Try the live demo</a>
-<a class="btn" href="/self-hosting/">Read the self-hosting guide</a>
-</div>
-<p class="src">No account, no install. The demo is a shared sandbox and resets every night, so bring nothing confidential.</p>
-<p>If you use a screen reader and something is read wrong, please <a href="https://github.com/trahloff/Aldine/discussions">tell us</a>. It is the test we lack most.</p>
+<p>Listen to the whole paper once with <strong>Read aloud…</strong>, then try a real screen reader. We have not tried Aldine's own PDFs with one yet, so what follows comes from what the makers and the LaTeX Project publish. On Windows, open the PDF in Firefox 148 or later or in Foxit PDF Reader, with a current <a href="https://www.nvaccess.org/about-nvda/">NVDA</a>, which is free. Both should pass on the kind of formula Aldine writes: see the <a href="https://tagging-project.latex-project.org/documentation/wtpdf/fulldoc">LaTeX Project's recordings</a>, the <a href="https://www.firefox.com/en-US/firefox/148.0/releasenotes/">Firefox release notes</a> and the <a href="https://download.nvaccess.org/documentation/userGuide.html">NVDA user guide</a>. JAWS works with Firefox too, from its 2026 releases. In Acrobat Reader you will probably hear a formula as one sentence and cannot step through it. On a Mac we know of no PDF reader that passes formulas to VoiceOver, and <a href="https://www.washington.edu/accesstech/math/">neither does the University of Washington</a>, so use the web page there.</p>
+<p>Your university may use PAC or Acrobat's checker. Ask which one, and run it before you hand the file in. A checker finds missing parts. It does not notice when a label is read as a power, so if you have to meet a rule, also ask someone who uses a screen reader every day.</p>
+
+<h2 id="guidelines">What WCAG and PDF/UA ask for, in plain words</h2>
+<p>WCAG 2.1 is the W3C's guideline for web content. PDF/UA is an <a href="https://www.loc.gov/preservation/digital/formats/fdd/fdd000350.shtml">ISO standard for the inside of a PDF</a>, and you can <a href="https://www.pdfa-inc.org/product/pdf-ua-bundle/">download it for free</a>. For a paper, these points of WCAG matter most.</p>
+<ul>
+<li>Every picture that carries information <a href="https://www.w3.org/TR/WCAG21/#non-text-content">has a description</a>.</li>
+<li>Headings, lists and tables <a href="https://www.w3.org/TR/WCAG21/#info-and-relationships">are marked as such</a>. Bold type is not enough.</li>
+<li>The text comes <a href="https://www.w3.org/TR/WCAG21/#meaningful-sequence">in an order that makes sense</a>, also in two columns.</li>
+<li>The file names <a href="https://www.w3.org/TR/WCAG21/#page-titled">its title</a> and <a href="https://www.w3.org/TR/WCAG21/#language-of-page">its language</a>.</li>
+<li>Text <a href="https://www.w3.org/TR/WCAG21/#contrast-minimum">stands out from its background</a>.</li>
+</ul>
+
+<h2 id="rules">Who has to comply, and by when</h2>
+<ul>
+<li><strong>United States.</strong> Under ADA Title II, public bodies with a population of 50,000 or more usually have to meet WCAG 2.1 Level AA on the web from 26 April 2027, and smaller ones from 26 April 2028. <a href="/ada-title-ii-latex/">More about notes, papers and theses.</a></li>
+<li><strong>European Union, public sector.</strong> <a href="https://eur-lex.europa.eu/eli/dir/2016/2102/oj">Directive 2016/2102</a> covers the websites of public sector bodies. It names PDF among the file formats it means, and leaves out most of those published before 23 September 2018.</li>
+<li><strong>European Union, products and services.</strong> The <a href="https://eur-lex.europa.eu/eli/dir/2019/882/oj">European Accessibility Act</a> covers a list of products and services for consumers, including e-books and online shops, since 28 June 2025.</li>
+</ul>
+<p>This is not legal advice. Your university or publisher can tell you what it expects.</p>
 
 <h2 id="faq">Common questions</h2>
-<h3>Can LaTeX make accessible PDFs?</h3>
-<p>Yes, with some work from you. A current LaTeX can tag a PDF itself when the file begins with <code>\DocumentMetadata</code>, if your class and packages are compatible. Aldine makes a tagged copy of an existing paper without a change to its source. In both cases you describe the figures, and someone should listen to the result.</p>
 <h3>Does it work with pdfLaTeX?</h3>
-<p>Yes. LaTeX's own tagging runs with pdfLaTeX, but the LaTeX Project prefers LuaLaTeX for new documents, and with pdfLaTeX you have to supply the MathML of the formulas in a separate file. Aldine's accessible PDF works with pdfLaTeX, LuaLaTeX and XeLaTeX. <span class="src">(<a href="https://latex3.github.io/tagging-project/documentation/usage-instructions">LaTeX Project: guidelines</a>, as of January 2027)</span></p>
-<h3>Can Overleaf make an accessible PDF?</h3>
-<p>Yes, with LaTeX's own tagging: TeX Live 2025 or later, <code>\DocumentMetadata</code> at the top of the main file, a description for each image and the head rows of each table. Overleaf says that this does not guarantee that every element of the PDF is accessible. <span class="src">(<a href="https://docs.overleaf.com/writing-and-editing/creating-accessible-pdfs">Overleaf docs: Creating accessible PDFs</a>, as of January 2027)</span></p>
+<p>Yes. Aldine's accessible PDF works with pdfLaTeX, LuaLaTeX and XeLaTeX. LaTeX's own tagging runs with pdfLaTeX too, but there you have to supply the MathML of the formulas in a separate file.</p>
 <h3>How does a screen reader read LaTeX math?</h3>
-<p>In an ordinary PDF it gets the characters one after the other, so fractions, roots and raised letters are lost. In a tagged PDF a formula can carry a sentence in words, MathML, or both. The PDF reader and the screen reader decide which of them is spoken. Aldine writes both.</p>
+<p>From an ordinary PDF it gets the characters one after the other, so fractions, roots and raised letters are lost. In a tagged PDF a formula can carry a sentence in words, MathML, or both. Aldine writes both. Which one you hear is up to the PDF reader and the screen reader.</p>
 <h3>Is a web page better than an accessible PDF?</h3>
-<p>For reading, often yes: the text fits the screen and large print, and screen readers do more with it. A PDF is still what most journals and universities want. Aldine makes both in the same run, and the web page is one file without scripts that also opens offline.</p>
-<h3>Is a PDF accessible when it passes veraPDF or another checker?</h3>
-<p>Not necessarily. A checker sees whether tags, descriptions and a language are there. It does not see whether a description is true or a formula is read right. Use it to find what is missing, then listen.</p>
-<h3>Does ADA Title II apply to my thesis or paper?</h3>
-<p>It can, if a public university or another state or local government body in the United States puts it on its website. Who is covered, from when, and what is exempt is in the fact sheet on ADA.gov; your university can tell you what it expects of you. This is not legal advice. <span class="src">(<a href="https://www.ada.gov/resources/2024-03-08-web-rule/">ADA.gov fact sheet</a>)</span></p>
+<p>If you can publish only one version, the web page is often the better one for reading. The text fits the screen and large print, and most screen readers do more with it. Under the US rule it does not excuse a PDF beside it that is not accessible. Aldine's web page is one file without scripts, and it also opens offline.</p>
 <h3>Where does my paper go when Aldine makes the PDF?</h3>
-<p>It stays on the server that runs Aldine, which can be your own. The one exception is listening: some browsers offer online voices, and those send the text to the maker of the voice. Aldine says so before you press Play.</p>
+<p>It stays on the server that runs Aldine, which can be your own. Listening is the one exception. Some browsers offer online voices, and those send the text to the maker of the voice. Aldine says so before you press Play.</p>
 
 <h2 id="related">Related pages</h2>
 <ul class="related">
+<li><a href="/ada-title-ii-latex/">ADA Title II and LaTeX: what it means for course notes, papers and theses</a></li>
 <li><a href="/latex-editor-for-universities/">LaTeX for research groups and universities: what IT will ask</a></li>
 <li><a href="/self-hosting/">Self-hosting Aldine with Docker Compose</a></li>
-<li><a href="/overleaf-alternatives/">Overleaf alternatives you can host yourself, compared</a></li>
 <li><a href="/docs/">All guides and reference documents</a></li>
 </ul>
 </main>
@@ -346,6 +290,7 @@
             <a href="/self-hosting/">Self-hosting guide</a>
             <a href="/zotero-latex/">Zotero with LaTeX</a>
             <a href="/accessible-pdf-latex/" aria-current="page">Accessible PDF from LaTeX</a>
+            <a href="/ada-title-ii-latex/">ADA Title II and LaTeX</a>
             <a href="/overleaf-free-plan/">Overleaf free plan</a>
             <a href="/overleaf-free-trial/">Overleaf free trial</a>
             <a href="/overleaf-compile-timeout/">Overleaf compile timeout</a>

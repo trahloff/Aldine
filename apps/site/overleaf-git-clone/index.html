@@ -37,7 +37,7 @@
       "mainEntityOfPage": "https://aldine.dev/overleaf-git-clone/",
       "inLanguage": "en",
       "datePublished": "2026-11-24",
-      "dateModified": "2026-11-24",
+      "dateModified": "2027-01-02",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -149,7 +149,7 @@
 Username: git
 Password: &lt;your git authentication token&gt;</code></pre>
 <p>Overleaf's documentation puts it in one line: "When performing Git operations, use the username "git" and use the authentication token as the password." <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration/git-integration-authentication-tokens">Overleaf docs: Git integration authentication tokens</a>, as of November 2026)</span></p>
-<p>On overleaf.com this only works for projects whose owner has git integration. In Overleaf's words, it "is a premium feature, so it will only be available if the project owner has a paid subscription to Overleaf or has been granted access to the feature". <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration">Overleaf docs: Git integration</a>, as of November 2026)</span></p>
+<p>On overleaf.com this is a paid feature. In the words of Overleaf's git page, it "is a premium feature, so it will only be available if the project owner has a paid subscription to Overleaf or has been granted access to the feature". <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration">Overleaf docs: Git integration</a>, as of November 2026)</span> Another Overleaf page says that a user with a premium subscription can use git with every project they have access to, so try it if you pay and the owner does not. <span class="src">(<a href="https://docs.overleaf.com/getting-started/free-and-premium-plans/premium-features">Overleaf docs: premium features</a>, as of January 2027)</span></p>
 
 <h2 id="project-id">Find the git URL and project ID</h2>
 <p>Two ways. Inside the project, select Git from the Integrations menu on the left; a dialog shows the full clone command with the URL in it. Or read it off the address bar. A project at <code>https://www.overleaf.com/project/1234567</code> has the ID <code>1234567</code>, and its git URL is <code>https://git.overleaf.com/1234567</code>. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration">Overleaf docs: Git integration</a>, as of November 2026)</span></p>
@@ -301,6 +301,7 @@ git config --global --unset http.postBuffer</code></pre>
             <a href="/self-hosting/">Self-hosting guide</a>
             <a href="/zotero-latex/">Zotero with LaTeX</a>
             <a href="/accessible-pdf-latex/">Accessible PDF from LaTeX</a>
+            <a href="/ada-title-ii-latex/">ADA Title II and LaTeX</a>
             <a href="/overleaf-free-plan/">Overleaf free plan</a>
             <a href="/overleaf-free-trial/">Overleaf free trial</a>
             <a href="/overleaf-compile-timeout/">Overleaf compile timeout</a>
