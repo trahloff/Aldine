@@ -185,7 +185,7 @@ class Slides {
   section(title, body) {
     const own = body.filter((x) => textOf(x).trim());
     const shown = letters(own.map(textOf).join(' '));
-    const named = shown && own.length < 4 && own.every((x) => x.role === 'P') && body.every((x) => own.includes(x) || !piecesOf(x).some((p) => p.stream?.page && !p.running && isImage(p)))
+    const named = shown && own.length < 4 && own.every((x) => x.role === 'P' || x.role === 'H') && body.every((x) => own.includes(x) || !piecesOf(x).some((p) => p.stream?.page && !p.running && isImage(p)))
       && this.sections.find(({ words }) => words && shown.endsWith(words) && /^(?:part|section|subsection|teil|abschnitt|unterabschnitt|partie|sous-section|parte|sección|subsección)?[\divx]*$/i.test(shown.slice(0, -words.length)));
     if (!named) return [...title, ...body];
     const heading = { level: Math.min(named.level, FRAME_LEVEL - 1) };
@@ -194,7 +194,8 @@ class Slides {
       this.drop(body);
       return [{ ...first, heading }, ...title.slice(1)];
     }
-    if (first) return [...title, ...body];
+    // the record may have made it the heading of its section already
+    if (first || own.some((x) => x.role === 'H')) return [...title, ...body];
     return [block('H', own.flatMap((x) => x.kids), { heading, isOfFrame: true }), ...body.filter((x) => !own.includes(x))];
   }
 

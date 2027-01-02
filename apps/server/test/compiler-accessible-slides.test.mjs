@@ -93,4 +93,6 @@ const make = (name, dir = path.join(papers, name), more = {}) => tag({ pdf: read
   check(words.includes('H2: Section 1 Rising'), 'a frame with the name of a section alone is its heading');
 }
 
+eq(make('slides-named-by-sections').outline.split('\n').filter((l) => /^(?:H|P)/.test(l)).slice(2), ['H2: The upper mill', 'H3: Its wheel', 'P: The wheel has twelve blades.', 'H2: The lower mill', 'H3: Its stones', 'P: The stones are turned each spring.'], 'a frame that has the name of its section as its title and in the middle says it once');
+
 console.log('compiler-accessible-slides: ok');
