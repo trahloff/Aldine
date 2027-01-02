@@ -1,0 +1,20 @@
+H1: Exam 1
+P: Ada Miller
+P: Due: Monday, 2 March, noon
+P: Mills and Ovens
+P: Spring 2026
+P: This exam is about flour. Answer all questions.
+L
+  LI
+    Lbl: 1.
+    LBody
+      P: How much water does one sack need?
+  LI
+    Lbl: 2.
+    LBody
+      P: How long does the dough rest?
+L
+  LI
+    Lbl: 1.
+    LBody
+      P: Which oven bakes evenly?

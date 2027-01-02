@@ -631,6 +631,16 @@ author typed it, in the frame, and takes it only when the words that were set
 there stand in those lines. Any other place becomes file 0, "not known": the
 words are told, without what the source would have said about them.
 
+## A name without `\title`
+
+The title is then the largest text of the first page, a cover's included; else
+the one line in `center` above all other text; else a line of the page's head.
+The head itself (`headOfFirstPage`) is told before the text, each line once, as
+far as no heading and none of the first paragraphs says the same; on the other
+pages it is a running head and silent. A document with `\title` or `\maketitle`
+goes another way: there a head is told only when no other page repeats it
+(`findNotices`). What stands at the foot of every page is told nowhere.
+
 ## Slides
 
 `slides.js` is for beamer only; powerdot, seminar and ltx-talk go the way of

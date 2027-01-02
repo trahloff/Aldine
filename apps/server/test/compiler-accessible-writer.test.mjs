@@ -267,6 +267,11 @@ eq(made.figures.report.fonts, [{ name: 'Helvetica', standIn: null, pages: [1, 2]
 eq(made.pictures.report.figures.map((f) => [f.label, f.part, f.parts, f.caption]), [[null, 1, 1, null], [null, 1, 1, null], ['Figure 1', 1, 1, 'Left wheel.'], ['Figure 2', 1, 1, 'Right wheel.'], ['Figure 3', 1, 1, 'Above.']], 'a float with several captions gives each picture its own');
 eq(made.pictures.report.notes.map((n) => [n.kind, n.line]), [['decoration', 47], ['title', null]], 'the only picture of a captioned figure without words is asked about');
 eq(made.pictures.report.title, { text: '1 Grain (rye) [and wheat] in Table 2', from: 'none' }, 'without a title the first heading names the PDF');
+
+// ---- a name that no \title tells ----
+eq(['exam-named-in-its-head', 'name-in-the-middle', 'name-on-a-cover'].map((name) => made[name].report.title), ['Exam 1', 'Baking Course II Sample Final', 'Syllabus of Baking'].map((text) => ({ text, from: 'page' })), 'an exam is named by its head, its first line or its cover');
+eq(made['exam-named-in-its-head'].outline.split('Due: Monday').length, 2, 'what the head of every page says is told once, before the questions');
+eq(made['exam-named-in-its-head'].report.notes.map((n) => n.text), ['The source has no \\title, so the PDF is named after the head of its first page: "Exam 1"'], 'and the author is told where the name is from');
 eq(made.boxes.report.figures.map((f) => [f.label, f.caption]), [['Figure 1', 'The wheel.']], 'the caption of \\captionof belongs to the picture in its box');
 
 // ---- a character the font does not have ----

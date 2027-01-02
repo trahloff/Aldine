@@ -351,6 +351,10 @@ Each entry says what you can do, and leads to the line when it is known.
 - An answer about your notation that fits nothing in the paper, or cannot be
   read as one. Correct the comment line or take it out.
 - A heading that was not found on the page.
+- The name of the PDF, when the source has no `\title`. Exams and exercise
+  sheets are named by the line that looks like a title, or by the head of their
+  first page, and what that head says, a due date for instance, is read once
+  before the text. The entry says which words were taken.
 - Drawings around or over the letters of a formula or a line, which have no
   words. They are one entry with their number.
 - Drawings kept in a box and shown by `\copy` or `\box`. Use `\usebox`.

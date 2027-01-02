@@ -19,6 +19,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   heading. Bullets, numbered balls and boxes of the theme are no longer listed
   as pictures without a description, a frame shown in steps is told once, and a
   contents frame keeps its entries on the web page.
+- Accessible PDFs of exams and exercise sheets without a `\title` are named by
+  the line that looks like one, or by the head of their first page. What only
+  that head says, such as the due date, is read once before the text.
 - The compiler image can be built from source again on servers whose kernel
   spreads addresses widely, such as Ubuntu 24.04 (`vm.mmap_rnd_bits=32`). The
   memory check of the recording pdfTeX often died there before it began, and the
