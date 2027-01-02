@@ -242,7 +242,8 @@ questions, the most important first. Each question shows how it would be read: "
 "q superscript a". For a sign you can also write your own words, up to 60
 characters: letters, digits and `, . - ' ( )`. They are read as they are, in
 every language. You need not answer: the PDF is no less ready with open
-questions.
+questions. **Leave it open** and **Save answer** fold a question you do not want
+to answer now. Nothing is written, and the next PDF asks it again.
 
 **Save answer** writes a comment line into your main file, directly above
 `\begin{document}`. It holds wherever the notation is used:

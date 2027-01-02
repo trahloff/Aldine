@@ -33,6 +33,7 @@ const POLL_MS = 1500;
 /** How long it waits for its turn while the server says that other typesets of this person still run. */
 const TURN_MS = 120_000;
 const TURN_POLL_MS = 3000;
+const GONE = 'It is no longer on the server. Make it again.';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** One name per entry that the next report gives it too, whichever figures are split: its picture, and which use of it; of a whole figure its number and caption. */
@@ -134,7 +135,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
         if (!job.waiting) inLine.current = null;
       }
       if (!open.current) return;
-      if (job.state === 'done') change((s) => ({ ...s, job, done: {}, changing: {}, answers: {}, asking: {}, copied: {}, takenOut: {}, wrote: {} }));
+      if (job.state === 'done') change((s) => ({ ...s, job, done: {}, changing: {}, answers: {}, asking: {}, left: {}, copied: {}, takenOut: {}, wrote: {} }));
       else setError(job.error ?? 'The accessible PDF could not be made');
     } catch (err) {
       if (open.current) { leaveLine(); setError(err instanceof Error ? err.message : String(err)); }
@@ -191,8 +192,8 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
     const there = await fetch(url.replace('/output?', '/output/exists?')).then((r) => r.json(), () => null).catch(() => null) as { exists?: boolean } | null;
     if (!open.current) return;
     if (there?.exists) { startDownload(url); return; }
-    change((s) => ({ ...s, job: null, done: {}, changing: {}, answers: {}, asking: {}, copied: {}, takenOut: {}, wrote: {} }));
-    setError('It is no longer on the server. Make it again.');
+    change((s) => ({ ...s, job: null, done: {}, changing: {}, answers: {}, asking: {}, left: {}, copied: {}, takenOut: {}, wrote: {} }));
+    setError(GONE);
   };
 
   const jump = (place: AccessiblePlace, figure?: Omit<PicturePlace, 'line'>) => {
@@ -319,7 +320,7 @@ export default function AccessibleDialog({ projectId, branch, rootFile, files, c
     );
   };
 
-  const again = job ? 'Make it again' : 'Try again';
+  const again = error && error !== GONE ? 'Try again' : 'Make it again';
   const stale = added > 0 || answered > 0 || checked > 0 || !!job?.older;
   return (
     <Modal onClose={onClose} label="Download accessible PDF, beta" className="modal--access" initialFocus="panel" testId="accessible-dialog">

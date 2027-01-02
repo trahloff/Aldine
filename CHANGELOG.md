@@ -15,6 +15,10 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   result you choose gets focus and is announced, a step to the next sentence is
   announced while nothing is spoken, and focus no longer gets lost when a button
   becomes unavailable or a list closes.
+- **Accessible PDF…**: **Leave it open** can be saved for a question without an
+  answer. It folds the question and writes nothing; before, it asked you to
+  choose something else. The button to make the PDF once more is now named as
+  the message beside it says.
 - Making an accessible PDF reads large source files and long logs faster.
 - The compiler image can be built from source again on servers whose kernel
   spreads addresses widely, such as Ubuntu 24.04 (`vm.mmap_rnd_bits=32`). The

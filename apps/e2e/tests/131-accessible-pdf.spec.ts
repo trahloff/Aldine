@@ -446,7 +446,13 @@ test.describe('accessible PDF', () => {
     const first = page.getByRole('group', { name: 'How to read q^a' });
     await expect(first.getByRole('radio', { name: 'Leave it open' })).toBeChecked();
     await page.getByRole('button', { name: 'Save answer for q^a' }).press('Enter');
-    await expect(items.first().getByTestId('accessible-question-problem')).toHaveText('Choose how it should be read first.');
+    await expect(items.first().getByTestId('accessible-left')).toHaveText('Left open. Read now as: q to the a');
+    await expect(items.first().getByTestId('accessible-question-problem')).toHaveCount(0);
+    await expect(items.nth(1).getByRole('radio', { name: 'Leave it open' })).toBeFocused();
+    await expect(status).toHaveText('Left open. The accessible PDF is ready. 7 questions could make it read better.');
+    expect(await read(request, id, 'paper/main.tex')).toBe(text);
+    await page.getByRole('button', { name: 'Change the answer for q^a' }).press('Enter');
+    await expect(first.getByRole('radio', { name: 'Leave it open' })).toBeChecked();
     await expect(first.getByRole('radio', { name: 'Leave it open' })).toBeFocused();
     await page.keyboard.press('ArrowUp');
     await expect(first.getByRole('radio', { name: 'q superscript a' })).toBeChecked();
@@ -1123,6 +1129,26 @@ test.describe('accessible PDF', () => {
     await page.getByTestId('accessible-dialog').getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByTestId('accessible-status')).toContainText('The accessible PDF is ready.');
     await expect(page.getByTestId('accessible-error')).toHaveCount(0);
+  });
+
+  test('has one button to make it once more, named as the message beside it says', async ({ page, request }) => {
+    id = await paper(request, 'Accessible once more');
+    const made = await answers(page, id, [{ report: report({ passed: true }) }]);
+    const busy = 'Another accessible PDF is being made on this server. Try again in a minute.';
+    await page.route(`**/api/projects/${id}/accessible/*`, (route) => (made() !== 2 ? route.fallback() : route.fulfill({ status: 503, json: { job: 'j2', state: 'failed', step: '', elapsedMs: 1, error: busy } })));
+    await openProject(page, id);
+    const dialog = await openDialog(page);
+    const again = dialog.getByRole('button', { name: /again/ });
+    await expect(again).toHaveText(['Make it again']);
+    await again.click();
+    await expect(page.getByTestId('accessible-error')).toHaveText(busy);
+    await expect(again).toHaveText(['Try again']);
+    await again.click();
+    await expect(page.getByTestId('accessible-error')).toHaveCount(0);
+    await page.route(`**/api/projects/${id}/output/exists**`, (route) => route.fulfill({ json: { exists: false } }));
+    await page.getByTestId('accessible-download').click();
+    await expect(page.getByTestId('accessible-error')).toHaveText('It is no longer on the server. Make it again.');
+    await expect(again).toHaveText(['Make it again']);
   });
 
   test('offers no PDF whose pages would look different', async ({ page, request }) => {

@@ -21,6 +21,8 @@ export interface AccessibleSession {
   answers?: Record<string, string | null>;
   /** Questions that are shown again although they have an answer. */
   asking?: Record<string, true>;
+  /** Questions of `job` left open on purpose: nothing is written for them. */
+  left?: Record<string, true>;
   /** All questions are shown, not only the first. */
   allAsked?: boolean;
   /** What is ticked in the picture of a table and not saved (tables.ts tableKeys `id`). */
