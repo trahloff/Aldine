@@ -1,0 +1,60 @@
+\documentclass{beamer}
+\usepackage{graphicx}
+\title{Questions at the mill}
+\author{Ada Miller}
+\date{1 March 2026}
+\begin{document}
+\begin{frame}
+\titlepage
+\end{frame}
+\begin{frame}{Which grain}
+% The questions stood one behind the other, and then the answer of one of them
+\only<1>{Is rye a grass?}\only<2>{Is buckwheat a grass?}\only<3>{Is oat a grass?}
+
+\only<1,3>{Yes, it is.}\only<2>{No, it is not.}
+\end{frame}
+\begin{frame}{Two cases}
+\only<1>{First case: the river is high.}\only<2>{Second case: the river is low.}
+
+Then the wheel turns.
+\end{frame}
+\begin{frame}{Two sides}
+\begin{columns}
+\column{.5\textwidth}
+Cause:
+
+\only<1>{Rain}\only<2>{Sun}
+\column{.5\textwidth}
+Effect:
+
+\only<1>{Flood}\only<2>{Rain}
+\end{columns}
+\end{frame}
+\begin{frame}{What grows}
+\begin{columns}
+\column{.5\textwidth}
+\begin{itemize}
+\item<1-> Barley
+\item<2-> Spelt
+\end{itemize}
+\column{.5\textwidth}
+Sown in spring.
+\end{columns}
+\end{frame}
+\begin{frame}{With notes}
+The wheel\footnote{With the river.} turns.\pause It rests at night.\footnote<2->{In frost.}
+\end{frame}
+\begin{frame}{One picture}
+\includegraphics[width=2cm]{example-image-a}
+
+\only<1>{The plan of 1900.}\only<2>{Nothing has changed since.}
+\end{frame}
+\begin{frame}{Covered answer}
+How many blades has the \alt<2>{small}{large} wheel? \uncover<3>{Twelve.}
+\end{frame}
+\begin{frame}[allowframebreaks]{A long rule}
+Each sack is weighed twice before it is opened, and the
+\framebreak
+second weight is the one that counts.
+\end{frame}
+\end{document}

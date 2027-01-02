@@ -23,16 +23,15 @@ function lastLines({ events, streams }) {
 /**
  * Finds the places in such files where the author typed them, or gives them up:
  * a place that is not certain becomes that of no file. `names`: the files TeX
- * opened for writing more than once; a .vrb with fewer lines than the record
- * tells of was written again too.
+ * opened for writing more than once; no .vrb is one of the
+ * author's, however often it was written.
  */
 function settleRewritten(record, source, names) {
   const last = lastLines(record);
   record.files.forEach((name, file) => {
     if (!name || !last.has(file) || !source.nameOf(file)) return;
     const isNamed = names.some((one) => `/${name}`.endsWith(`/${one.replace(/^\.\//, '')}`));
-    // elsewhere a line beyond the end is a package's own count, as luamplib has one behind each drawing
-    if (isNamed || (/\.vrb$/.test(name) && last.get(file) > source.lines(file).length)) settle(record, source, file);
+    if (isNamed || /\.vrb$/.test(name)) settle(record, source, file);
   });
 }
 
@@ -73,12 +72,14 @@ function settle(record, source, file) {
    * How many of the words stand in the lines of a file, each `down` lines
    * further down; 0 when too many do not. One in an argument over several lines,
    * as all of a verbatim is, has the place of its end: then an earlier line from
-   * `first` on has it. A command of the author's own may call for a picture, so that none there says nothing.
+   * `first` on has it, or the end of one and the beginning of the next. A command of the author's own may call for a picture, so that none there says nothing.
    */
   const found = (words, lines, down, first, sure) => {
     const own = words.filter((w) => (w.isCall ? sure === SURE : WORD.test(w.text)));
     const has = own.filter((w) => lines[w.line + down]?.includes(w.text));
-    const rest = own.filter((w) => !w.isCall && !has.includes(w) && !lines.slice(first, Math.max(first, w.line + down)).some((line) => line.includes(w.text)));
+    const before = new Map();
+    const linesBefore = (end) => { if (!before.has(end)) before.set(end, lines.slice(first, Math.max(first, end)).map((line) => line.trim()).join('')); return before.get(end); };
+    const rest = own.filter((w) => !w.isCall && !has.includes(w) && !linesBefore(w.line + down).includes(w.text));
     return has.length >= sure * rest.length ? has.length : 0;
   };
   let isLeft = false;

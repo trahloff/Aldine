@@ -1,0 +1,43 @@
+Table
+  TR
+    TH: Level
+    TH: 95%
+  TR
+    TH: Oslo
+    TD: 12%
+  TR
+    TH: Rome
+    TD: 14%
+  TR
+    TH: Bern
+    TD: 9%
+Table
+  TR
+    TH: Group
+    TH: 100%
+  TR
+    TH: Young
+    TD: 30%
+  TR
+    TH: Old
+    TD: 70%
+Table
+  TR
+    TH: Share at level
+    TH: 95%
+  TR
+    TH: Young
+    TD: 30%
+  TR
+    TH: Old
+    TD: 70%
+Table
+  TR
+    TH: Homework
+    TD: 30%
+  TR
+    TH: Exam
+    TD: 60%
+  TR
+    TH: Quizzes
+    TD: 10%

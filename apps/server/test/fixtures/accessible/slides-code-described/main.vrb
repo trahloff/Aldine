@@ -1,0 +1,8 @@
+rametitle {Building}
+\begin{verbatim}
+cd mill
+mkdir sacks
+cd sacks
+make flour
+\end{verbatim}
+\includegraphics[width=1cm,alt={A blue boat}]{example-image-b}

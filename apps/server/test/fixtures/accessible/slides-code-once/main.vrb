@@ -1,0 +1,6 @@
+rametitle {Counting sacks}
+\begin{verbatim}
+import store
+rate = 5
+\end{verbatim}
+\includegraphics[width=1cm]{example-image-a}

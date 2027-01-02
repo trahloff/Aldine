@@ -631,8 +631,8 @@ as signs of their own (²ⁿᵈ) as they were typed.
 
 beamer writes the text of every fragile frame into the same `.vrb`, so the lines
 the record tells of are gone when the writer reads them. index.js finds such
-files in the log (`\openout` more than once); a `.vrb` with fewer lines than
-the record tells of is one too. `rewritten.js` then looks for each place where the
+files in the log (`\openout` more than once); every `.vrb` is one too, for it is
+no file of the author's. `rewritten.js` then looks for each place where the
 author typed it, in the frame, and takes it only when the words that were set
 there stand in those lines. Any other place becomes file 0, "not known": the
 words are told, without what the source would have said about them.
@@ -640,7 +640,11 @@ words are told, without what the source would have said about them.
 ## A name without `\title`
 
 The title is then the largest text of the first page, a cover's included; else
-the one line in `center` above all other text; else a line of the page's head.
+the one line in `center` above all other text, or the bold line the text begins
+with, where a word in it says what this is (Exercise sheet, Final exam); else
+such a line of the page's head, or one that is more than a name. A dedication,
+a term and a day when something is due are no names (`NO_NAME`). Without any of
+these the first heading names the PDF.
 The head itself (`headOfFirstPage`) is told before the text, each line once, as
 far as no heading and none of the first paragraphs says the same; on the other
 pages it is a running head and silent. A document with `\title` or `\maketitle`
@@ -656,19 +660,25 @@ title, whatever the theme looks like. So the title needs no guess by size or
 place: it is a heading, below those of sections, and goes first. Nothing else of
 a deck becomes a heading except a slide that shows a section's name alone.
 
-What a theme draws is known by how it is called. `\begin{pgfpicture}` of a
-theme shows up twice in the record, `\tikz` of an author once; and where the
-project itself types `pgfpicture`, such drawings stay pictures. What stands
-between `\item` and its first word is a bullet, unless `\includegraphics` or a
-drawing of the author's put it there. Words in such drawings, the number on a
-ball, stay words. A picture in the title of one frame alone is the author's.
+What a theme draws is known by how it is called and where. `\begin{pgfpicture}`
+of beamer shows up twice in the record, `\tikz` of an author or a package once.
+In the body of a frame only such a double one is the theme's, and only as the
+label of an entry, in a block, in the contents or as a button; where the
+project itself types `pgfpicture`, such drawings stay pictures. So a chart or a
+diagram of a package is always listed. What stands between `\item` and its first
+word is a bullet, unless `\includegraphics` or a drawing of the author's put it
+there; behind a ball of the theme a sign is the first word of the entry. Words
+in such drawings, the number on a ball, stay words. A picture behind or around
+fewer than half of the frames is the author's and is told after the title of
+the first.
 
-A frame in steps is several slides from one place. They are compared part by
-part (`join`): what two have is told once, as the fuller one has it, what
-differs is told one behind the other. A drawing counts as the same only when all
-its lines, letters and pictures are in the other one; of two drawings nothing is
-known of, both are told. The contents (`TOC`) of slides are shown on the web
-page too, since most decks name their sections nowhere else.
+A frame in steps is several slides from one place. Covered text stands beside
+the page and is no part of its step (`hideCovered`). A step is left out only
+when the next one shows all of its letters, lines and pictures in the same
+places, or each of its parts (title, text, footnotes) moved as a whole (`join`).
+Otherwise both are told whole: what is mixed from two steps was on no slide. A
+picture that is told again is asked for once. The contents (`TOC`) of slides are
+shown on the web page too, since most decks name their sections nowhere else.
 
 ## A rule that throws
 

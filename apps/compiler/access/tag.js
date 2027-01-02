@@ -12,6 +12,7 @@ const { readRaised } = require('./lua/raised.js');
 const { settleRewritten } = require('./rewritten.js');
 const { place } = require('./place.js');
 const { Builder } = require('./build.js');
+const { hideCovered } = require('./slides.js');
 const { findRunningHeads, readInked } = require('./running.js');
 const { finish, shortened } = require('./finish.js');
 const { audit, ON_TRIAL } = require('./audit.js');
@@ -156,6 +157,7 @@ function tag(given) {
   const notes = [];
   findRunningHeads(placed.streams, tree.at);
   readInked(placed.streams);
+  if (source.isSlides()) hideCovered(placed.streams, (page) => pdf.get(page.dict.get('MediaBox')).map((v) => pdf.get(v)));
   const builder = new Builder({ record, tree, placed, source, notes, wordsOfForm: (form) => wordsOfForm(pdf, fonts, form, 6000) });
   const budget = { bytes: 0 };
   if (given.tellsFiles ?? TELLS_FILES) builder.wordsOfGraphic = (p) => wordsOfGraphic(pdf, fonts, p, (tree) => builder.sayMark(tree), budget);
@@ -235,7 +237,7 @@ function tag(given) {
   structure.document(doc, links);
   if (language.from === 'default' && builder.language) notes.push({ kind: 'language', text: `The language "${builder.language.slice(0, 40)}" is not known here, so the PDF says English` });
   else if (language.from === 'default' && !isEnglish(prose(doc))) notes.push({ kind: 'language', text: 'The source does not name its language and its words do not tell which it is, so the PDF says American English. Name the language with babel, as in \\usepackage[english]{babel}' });
-  if (source.isSlides()) notes.push({ kind: 'slides', text: builder.slides ? 'These are slides. The title of each frame is a heading, and what a frame uncovers step by step is told once. Names of sections are told only where a slide shows them' : 'These are slides of a kind this is not made for: titles may be read behind what they stand over, and more may be in a wrong order' });
+  if (source.isSlides()) notes.push({ kind: 'slides', text: builder.slides ? 'These are slides. The title of each frame is a heading. What a frame uncovers step by step is told once, and a step that replaces something is told whole. Names of sections are told only where a slide shows them' : 'These are slides of a kind this is not made for: titles may be read behind what they stand over, and more may be in a wrong order' });
   describe(pdf, title.text || 'Untitled', language.tag);
 
   const told = new Set();
@@ -303,7 +305,9 @@ function tag(given) {
   if (outside.more.length) notes.push({ kind: 'unsure', text: `Words at ${outside.more.length} more places are outside every tag, the first on page ${outside.more[0].page}`, page: outside.more[0].page });
 
   const pageOf = (x) => { const p = x && piecesOf(x).find((q) => q.stream?.page); return p ? placed.pages.indexOf(p.stream.page) + 1 : null; };
-  const where = (event) => ({ file: (event && source.nameOf(event.file)) || null, line: (event && source.nameOf(event.file) && event.line) || null });
+  /** The author has none of the files that the typesetting writes. */
+  const fileOf = (file) => { const name = source.nameOf(file); return name && !/(?:^|\/)\.aldine-out\/|\.vrb$/.test(name) ? name : null; };
+  const where = (event) => ({ file: (event && fileOf(event.file)) || null, line: (event && fileOf(event.file) && event.line) || null });
   // parts of a long table are joined later, and one of them has the header row
   const written = new Set();
   each(doc, (x) => written.add(x));
@@ -324,7 +328,7 @@ function tag(given) {
     return [...out.values()];
   };
   // before the notes, one of which says that it failed
-  const placeOf = (x) => { const p = piecesOf(x).find((q) => q.file && source.nameOf(q.file)); return p ? { file: source.nameOf(p.file), line: p.line || null } : { file: null, line: null }; };
+  const placeOf = (x) => { const p = piecesOf(x).find((q) => q.file && fileOf(q.file)); return p ? { file: fileOf(p.file), line: p.line || null } : { file: null, line: null }; };
   const all = gathered('listTables', () => listTables(doc, pageOf, placeOf, (file) => source.nameOf(file)), () => ({ tables: [], more: 0 }));
   const unsure = builder.unsureTables || notes.filter((x) => x.same === 'head' && x.element).map(({ element, event }) => ({ element, event, now: 'none', options: [{ answer: 'first row', told: 'The first row names the columns' }, { answer: 'none', told: 'No row names the columns' }] }));
   const decisions = gathered('decisionsIn', () => decisionsIn(doc, pageOf, placeOf, unsure.filter((x) => written.has(x.element)), source.namesInDoubt?.()), () => []);

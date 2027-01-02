@@ -6,10 +6,10 @@
  * from a file, and say nothing. A frame that is uncovered step by step is set
  * once for each step, with what is still covered, which nobody sees.
  */
-const { isImage, isText, block, piecesOf, textPieces, firstText, textOf } = require('./elements.js');
-const { letters, plain, withoutComment } = require('./source.js');
-const { utf8 } = require('./record.js');
-const { append, maxOf } = require('./lists.js');
+const { isImage, isText, block, leaf, piecesOf, textPieces, firstText, textOf } = require('./elements.js');
+const { argumentsFrom, letters, plain, withoutComment } = require('./source.js');
+const { utf8, inOutput } = require('./record.js');
+const { maxOf, minOf } = require('./lists.js');
 
 const SLIDE = 'beamer@frameslide';
 const BODY = 'beamer@framepauses';
@@ -31,14 +31,61 @@ const NO_LIST = /^(quote|quotation|verse|abstract|center|flushleft|flushright|pr
 const BULLET = /^[•∙⋅·∗⋆★▶▸►▷▹⊳‣➤➢◆◇♦⋄■□▪▫●○◦∘–—-]$/u;
 
 const SECTIONS = ['part', 'section', 'subsection'];
-const SECTION = /\\(part|section|subsection)\*?\s*(?:\[[^\]]*\]\s*)?\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g;
+const SECTION = /\\(part|section|subsection)\*?(?=\s*[[{])/g;
+/** No name of a section is longer: one that is never closed is not looked for to the end of the file. */
+const LONGEST_NAME = 1000;
+
+/** The sections a text of TeX names: [{ level, words }]. */
+function sectionsIn(text) {
+  return [...text.matchAll(SECTION)].flatMap((m) => {
+    const from = m.index + m[0].length;
+    const [name] = argumentsFrom(text.slice(from, from + LONGEST_NAME), 0, 1).braces;
+    return name === undefined ? [] : [{ level: SECTIONS.indexOf(m[1]) + 1, words: letters(plain(utf8(name))) }];
+  });
+}
 /** Below parts, sections and subsections, which few slides show. */
 const FRAME_LEVEL = 4;
 
-/** Whether every \pgfpicture and \tikz in the project's own files is ruled out, so that all there is of `name` comes from beamer. */
-function drawsNever(source, name) {
-  const typed = name === 'tikzpicture' ? /\\begin\s*\{tikzpicture\}|\\tikz(?![A-Za-z])|\\tikzpicture/ : /\{pgfpicture\}|\\pgfpicture/;
-  return !source.files.some((_, file) => file && !/\.(?:aux|log|nav|snm|out|vrb)$/.test(source.files[file]) && source.lines(file).some((line) => typed.test(line.replace(/(?<!\\)%.*/, ''))));
+/** \beamergotobutton{…}: a frame that is not fragile is one argument, so no place tells which of its drawings a button is. */
+const A_BUTTON = /\\(?:beamer[a-z]*button|insert[a-z]*button)(?![a-zA-Z])/;
+/** No button is taller than this, in points. */
+const BUTTON_HEIGHT = 20;
+
+/** Whether the project's own files hold such a command. */
+function types(source, command) {
+  return source.files.some((_, file) => file && !/\.(?:aux|log|nav|snm|out|vrb)$/.test(source.files[file]) && source.lines(file).some((line) => command.test(withoutComment(line))));
+}
+
+/** The calls of the output routine between this slide and the next. */
+function outputBehind(seq, i) {
+  const out = [];
+  for (let k = i + 1; k < seq.length && !isEnvironment(seq[k], SLIDE); k++) if (seq[k].kind === 'O') out.push(seq[k]);
+  return out;
+}
+
+/** The elements without the formulas of which this step shows no sign: one is read by its tree, whatever became of its letters. */
+function withoutCovered(elements) {
+  const isCovered = (x) => x.role === 'Formula' && piecesOf(x).some((p) => p.isUnseen) && piecesOf(x).every((p) => p.isUnseen || !isText(p));
+  const visit = (x) => {
+    if (!x.kids) return x;
+    x.kids = x.kids.filter((k) => !isCovered(k)).map(visit);
+    return x;
+  };
+  return elements.filter((x) => !isCovered(x)).map(visit);
+}
+
+/** What is still covered stands beside the page, where beamer moves it. */
+function hideCovered(streams, boxOf) {
+  for (const { page, pieces } of streams) {
+    if (!page) continue;
+    const [left, , right] = boxOf(page);
+    for (const p of pieces) {
+      const isWord = isText(p);
+      if (!(isWord ? p.px > right || p.px2 < left : p.box && (p.box[0] > right || p.box[2] < left))) continue;
+      p.running = p.isUnseen = true;
+      if (!isWord) p.isDecoration = true;
+    }
+  }
 }
 
 class Slides {
@@ -48,11 +95,14 @@ class Slides {
   constructor(builder) {
     this.builder = builder;
     /** The names of the sections, which beamer prints where its themes want them. LuaTeX's notes do not tell of the calls. */
-    this.sections = builder.source.own().flatMap((file) => [...builder.source.lines(file).map(withoutComment).join('\n').matchAll(SECTION)].map(([, command, words]) => ({ level: SECTIONS.indexOf(command) + 1, words: letters(plain(utf8(words))) })));
+    this.sections = builder.source.own().flatMap((file) => sectionsIn(builder.source.lines(file).map(withoutComment).join('\n')));
     builder.headings = builder.headings.filter((h) => this.isInBody(h.moment));
-    this.isOfTheme = new Map(['tikzpicture', 'pgfpicture'].map((name) => [name, drawsNever(builder.source, name)]));
-    /** What is shown around the frames -> on how many of them: a picture on one alone is the author's. */
+    /** Whether the project types \pgfpicture itself: then nothing tells its drawings from those of beamer. */
+    this.typesPictures = types(builder.source, /\{pgfpicture\}|\\pgfpicture/);
+    this.typesButtons = types(builder.source, A_BUTTON);
+    /** A picture around or behind the frames -> the frames that have it. */
     this.onFrames = new Map();
+    this.frames = 0;
     this.prepare(builder.tree.root, false);
   }
 
@@ -81,30 +131,58 @@ class Slides {
       const first = seq[i];
       if (!isEnvironment(first, SLIDE)) continue;
       const slides = [first];
+      first.output = outputBehind(seq, i);
       for (let k = i + 1; k < seq.length && !isEnvironment(seq[k], 'frame'); k++) {
         if (!isEnvironment(seq[k], SLIDE)) continue;
         // all slides of a frame are set when TeX has read its end
         if (seq[k].event.file !== first.event.file || seq[k].event.place !== first.event.place) break;
         slides.push(seq[k]);
+        seq[k].output = outputBehind(seq, k);
         seq.splice(k--, 1);
       }
       seq[i] = { ...first, text: FRAME, slides, seq: slides, to: slides.at(-1).to };
       // those of other nodes still know the slides by their own
       for (const s of slides) s.up = seq[i];
-      const around = slides.flatMap((s) => s.seq.slice(s.seq.findIndex((x) => isEnvironment(x, BODY)) + 1)).flatMap((x) => this.under(x));
-      for (const shown of new Set(around.filter(isImage).map((p) => p.drawn))) if (shown !== undefined) this.onFrames.set(shown, (this.onFrames.get(shown) || 0) + 1);
+      this.frames++;
+      for (const p of slides.flatMap((x) => this.around(x))) this.onFrames.set(p.drawn, (this.onFrames.get(p.drawn) || new Set()).add(seq[i]));
     }
   }
 
+  /** The pictures around what a slide holds, and those behind it, which are put there when the page goes out. */
+  around(slide) {
+    const behind = slide.seq.slice(slide.seq.findIndex((x) => isEnvironment(x, BODY)) + 1).flatMap((x) => this.under(x));
+    return [...behind, ...slide.output.flatMap((x) => this.builder.under(x))].filter((p) => isImage(p) && p.drawn && p.stream?.page);
+  }
+
+  /** Whether the author has put a picture there, and not the theme: it is on one frame, or on fewer than half of them. Those on several are told on the first. */
+  isOfAuthor(p, frame) {
+    const on = isImage(p) && this.onFrames.get(p.drawn);
+    return !!on && (on.size === 1 || on.size < this.frames / 2) && on.values().next().value === frame;
+  }
+
   /**
-   * beamer types \begin{pgfpicture}, in which PGF tells of its picture once
-   * more; \tikz in a line has the inner one alone. Outside the frame all is the
-   * theme's.
+   * Outside the frame all is the theme's. In it beamer draws the corners and
+   * shadows of its boxes, what stands before an entry, and buttons, all with
+   * \begin{pgfpicture}, in which PGF tells of its picture once more. Other
+   * packages draw as the author does: all else is the author's.
    */
   isDrawnByTheme(node, isInBody) {
     if (!isInBody) return true;
-    const isTwice = kidsOf(node).some((x) => isEnvironment(x, 'pgfpicture'));
-    return isTwice && !!this.isOfTheme.get(node.text);
+    if (this.isBareLine(node)) return true;
+    if (node.text !== 'pgfpicture' || this.typesPictures || !kidsOf(node).some((x) => isEnvironment(x, 'pgfpicture'))) return false;
+    const { source } = this.builder;
+    return node.isLabel || isEnvironment(node.up, 'beamerboxesrounded') || /\.toc$/.test(source.files[node.event.file] || '') || this.isButton(node);
+  }
+
+  isButton(node) {
+    const boxes = this.typesButtons ? this.builder.under(node).filter((p) => p.box).map((p) => p.box) : [];
+    return boxes.length > 0 && maxOf(boxes.map((b) => b[3])) - minOf(boxes.map((b) => b[1])) < BUTTON_HEIGHT;
+  }
+
+  /** A line across the slide, as metropolis has one below the title: it has no more to say than a rule. */
+  isBareLine(node) {
+    const pieces = this.builder.under(node).filter((p) => p.box || (isText(p) && p.text?.trim()));
+    return pieces.length > 0 && pieces.every((p) => !isText(p) && !p.drawn && p.box[3] - p.box[1] < 3 && p.box[2] - p.box[0] > 60);
   }
 
   undraw(node) {
@@ -144,19 +222,24 @@ class Slides {
           if (before.length) last.hasPicture = true;
           this.silence(before);
           isLabel = word < 0;
-        } else if (x.kind === 'V' && (LISTS.test(x.text) || (DRAWING.test(x.text) && !this.isDrawnByTheme(x, true)))) isLabel = false;
+        } else if (x.kind === 'V' && DRAWING.test(x.text) && isLabel && (x.isLabel = true) && !this.isDrawnByTheme(x, true)) isLabel = false;
+        else if (x.kind === 'V' && (LISTS.test(x.text) || (DRAWING.test(x.text) && !this.isDrawnByTheme(x, true)))) isLabel = false;
         else if (x.kind === 'V' && DRAWING.test(x.text) && isLabel && builder.under(x).some(isText)) { last.item.hasDrawnNumber = true; isLabel = false; }
         else if (x.kind === 'M' && isLabel) {
-          const sign = builder.under(x).filter(isText).map((p) => p.text || '').join('').trim();
-          if (!sign) continue;
+          // behind a ball a sign is the first word of its entry
+          if (last.hasPicture) { isLabel = false; continue; }
+          const pieces = builder.under(x);
+          const sign = pieces.filter(isText).map((p) => p.text || '').join('').trim();
+          if (!sign) { last.isCovered ||= pieces.some((p) => p.isUnseen); continue; }
           if (BULLET.test(sign)) Object.assign(last, { sign, formula: x, node });
           isLabel = false;
         } else if (x.seq && x.kind !== 'O') visit(x, isInList && !(x.kind === 'V' && NO_LIST.test(x.text)));
       }
     };
     visit(list);
-    if (items.length && items.every((x) => x.sign && x.sign === items[0].sign)) {
-      for (const { item, formula, node } of items) {
+    const shown = items.filter((x) => !x.isCovered);
+    if (shown.length && shown.every((x) => x.sign && x.sign === shown[0].sign)) {
+      for (const { item, formula, node } of shown) {
         for (const p of builder.under(formula)) { p.running = true; if (!isText(p)) p.isDecoration = true; }
         node.seq.splice(node.seq.indexOf(formula), 1);
         item.hasDrawnMark = true;
@@ -166,18 +249,24 @@ class Slides {
 
   /** The elements of a frame: its title, then what it holds, each thing once however many steps it has. */
   frame(node) {
-    return node.slides.map((s) => this.slide(s)).reduce((done, next) => this.join(done, next));
+    return this.join(node.slides.map((s) => this.slide(s, node)));
   }
 
-  slide(node) {
+  slide(node, frame) {
     const { builder } = this;
+    // each step counts the pictures of a line anew
+    builder.onLine.clear();
     const at = node.seq.findIndex((x) => isEnvironment(x, BODY));
     if (at < 0) return builder.blocks(builder.parts(node)).filter((x) => !x.item);
-    const made = (seq) => builder.blocks(builder.parts({ ...node, text: DRAWN_BY_THEME, seq })).filter((x) => !x.item);
+    const made = (seq) => withoutCovered(builder.blocks(builder.parts({ ...node, text: DRAWN_BY_THEME, seq })).filter((x) => !x.item));
     const behind = node.seq.slice(at + 1);
-    this.silence(behind.flatMap((x) => this.under(x)).filter((p) => !(isImage(p) && this.onFrames.get(p.drawn) === 1)));
+    this.silence(behind.flatMap((x) => this.under(x)).filter((p) => !this.isOfAuthor(p, frame)));
+    const pictures = this.around(node).filter((p) => inOutput(builder.tree.at[p.moment]) && this.isOfAuthor(p, frame)).flatMap((p) => builder.picture([p], ...builder.imageCall(p)));
     const [before, body, above] = [made(node.seq.slice(0, at)), made([node.seq[at]]), made(behind)];
-    return [...before, ...this.section(this.title(above), body)];
+    for (const x of [...above, ...pictures]) x.isAround = true;
+    const told = [...before, ...this.section(this.title(above), body)];
+    told.splice(told.findIndex((x) => x.isOfFrame) + 1, 0, ...pictures);
+    return told;
   }
 
   /**
@@ -221,124 +310,108 @@ class Slides {
     return true;
   }
 
-  /** What two slides of one frame hold, what is on both once; what differs stands one behind the other. */
-  join(a, b) {
-    const titles = [a, b].map((list) => list.find((x) => x.isOfFrame));
-    if (titles[0] !== titles[1] && textOf(titles[0] || { kids: [] }) !== textOf(titles[1] || { kids: [] })) return goesOn(a, b) || [...a, ...b];
-    if (a.length * b.length > MOST_PAIRS) return [...a, ...b];
-    const [left, right] = [a, b].map((list) => list.map((x) => ({ x, told: toldIn(x) })));
-    const shared = left.map((x) => right.map((y) => whichHasAll(x, y)));
-    // the longest run of parts that both have, in order
-    const most = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
-    for (let i = a.length - 1; i >= 0; i--) for (let k = b.length - 1; k >= 0; k--) most[i][k] = Math.max(shared[i][k] ? most[i + 1][k + 1] + 1 : 0, most[i + 1][k], most[i][k + 1]);
+  /**
+   * The steps of a frame. What a step shows is left out when the next one still
+   * shows all of it, each letter, line and picture where it was: then the frame
+   * has grown. A step that replaces or moves anything is told whole, with its
+   * title: which of its parts belong together only the page tells.
+   */
+  join(steps) {
     const out = [];
-    let [i, k] = [0, 0];
-    for (;;) {
-      const from = [i, k];
-      while (i < a.length && k < b.length && !(shared[i][k] && most[i][k] === most[i + 1][k + 1] + 1)) if (most[i + 1][k] >= most[i][k + 1]) i++; else k++;
-      const isEnd = i === a.length || k === b.length;
-      if (isEnd) [i, k] = [a.length, b.length];
-      append(out, this.joinDifferent(a.slice(from[0], i), b.slice(from[1], k)));
-      if (isEnd) return out;
-      const isLater = shared[i][k] === LATER;
-      this.drop([isLater ? a[i] : b[k]]);
-      out.push(isLater ? b[k] : a[i]);
-      i++;
-      k++;
+    let last = null;
+    for (const list of steps) {
+      const on = last && !isSameTitle(last.list, list) && goesOn(last.list, list);
+      if (on) { last = { list: on, shapes: null }; out[out.length - 1] = last; continue; }
+      const next = { list, shapes: shapesOf(list) };
+      const shown = last?.shapes || (last && shapesOf(last.list));
+      // as it was, or each part moved by itself
+      const has = (a, b) => isIn(a.flat(), b.flat(), 1) || a.every((shapes, i) => isIn(shapes, b[i]));
+      if (shown && has(next.shapes, shown)) { this.drop(list); continue; }
+      if (shown && has(shown, next.shapes)) { this.drop(last.list); out.pop(); }
+      out.push(last = next);
     }
+    this.markAgain(out.map((x) => x.list));
+    return out.flatMap((x) => x.list);
   }
 
-  /** What only one of two slides has: lists that share an entry become one. */
-  joinDifferent(a, b) {
-    const out = [];
-    let from = 0;
-    for (const x of a) {
-      const k = b.findIndex((y, n) => n >= from && isAkin(x, y));
-      if (k < 0) { out.push(x); continue; }
-      append(out, b.slice(from, k));
-      out.push({ ...b[k], kids: this.join(x.kids, b[k].kids) });
-      from = k + 1;
+  /** A picture that several steps show is asked about once. */
+  markAgain(steps) {
+    const seen = new Map();
+    for (const list of steps.length > 1 ? steps : []) {
+      for (const x of figuresIn(list)) {
+        const shapes = shapesOf([x])[1];
+        const { graphic, event } = x.picture || {};
+        const key = JSON.stringify([graphic, event?.file, event?.line, shapes.map(([what, a, b]) => [what, Math.round(a - shapes[0][1]), Math.round(b - shapes[0][2])])]);
+        if (seen.has(key)) x.again = seen.get(key); else seen.set(key, x);
+      }
     }
-    append(out, b.slice(from));
-    return out;
   }
 }
 
-/** Parts of slides that are compared with each other at most. */
-const MOST_PAIRS = 1e6;
-/** What is taken apart when two slides have it, and not alike. */
+const figuresIn = (list) => list.flatMap((x) => (x.pieces ? [] : x.role === 'Figure' ? [x] : figuresIn(x.kids)));
+
+/** What a list of entries is taken apart for where a page begins. */
 const PARTED = new Set(['L', 'LI', 'LBody', 'TOC', 'TOCI']);
 
-/** All that is told of an element, and of a picture what it shows. */
-function toldIn(x) {
-  if (x.pieces) return textOf(x);
-  const words = [x.role[0]];
-  const visit = (y) => {
-    if (y.pieces) words.push(textOf(y));
-    else if (y.role === 'Figure') {
-      const shapes = shapesOf(y).map(([what, ...at]) => `${what} ${at.map(Math.round)}`).join(' ');
-      // nobody knows whether two are the same of which nothing is known
-      words.push(`[${y.picture?.graphic || ''} ${y.described || ''} ${shapes || `unknown ${count++}`}]`);
-    }
-    else if (y.alt !== undefined) words.push(`(${y.alt})`);
-    else y.kids.forEach(visit);
-  };
-  visit(x);
-  return words.join(' ').replace(/\s+/g, ' ').trim();
-}
+const titleOf = (list) => list.find((x) => x.isOfFrame);
+const isSameTitle = (a, b) => textOf(titleOf(a) || { kids: [] }) === textOf(titleOf(b) || { kids: [] });
 
 /** Tells the files and forms of the page apart. */
 const numbers = new WeakMap();
 let count = 0;
 const numberOf = (drawn) => { if (!numbers.has(drawn)) numbers.set(drawn, count++); return numbers.get(drawn); };
 
-/** The letters, lines and pictures of a figure: [what it is, x, y]. */
-function shapesOf(figure) {
-  const out = [];
-  for (const p of piecesOf(figure)) {
-    for (const { path, op, colour } of p.shapes || []) {
-      const points = path.flatMap((part) => part.points);
-      if (points.length) out.push([`${op} ${colour} ${path.map((part) => part.op)} ${points.map(([x, y]) => `${Math.round(x - points[0][0])} ${Math.round(y - points[0][1])}`)}`, ...points[0]]);
+/** The letters and pictures of a slide, and the lines of its drawings: [what it is, x, y]. The title stays where it is when the rest moves, and footnotes make room upwards: each is a list of its own. */
+function shapesOf(list) {
+  const [title, text, notes] = [[], [], []];
+  const visit = (x, described, out) => {
+    if (!x.pieces) { for (const k of x.kids) visit(k, x.role === 'Figure' ? x.described || '' : described, x.role === 'Note' ? notes : out); return; }
+    for (const p of x.pieces) {
+      if (p.isUnseen) continue;
+      if (described !== undefined) {
+        for (const { path, op, colour } of p.shapes || []) {
+          const points = path.flatMap((part) => part.points);
+          if (points.length) out.push([`${op} ${colour} ${path.map((part) => part.op)} ${points.map(([a, b]) => `${Math.round(a - points[0][0])} ${Math.round(b - points[0][1])}`)}`, ...points[0]]);
+        }
+      }
+      if (p.text && p.px !== undefined) { if (p.text.trim()) out.push([p.text, p.px, p.py]); }
+      else if (p.box && (isImage(p) || (described !== undefined && !p.shapes))) out.push([`${p.kind} ${p.drawn ? numberOf(p.drawn) : ''} ${Math.round(p.box[2] - p.box[0])} ${Math.round(p.box[3] - p.box[1])} ${described || ''}`, p.box[0], p.box[1]]);
     }
-    if (p.text && p.px !== undefined) out.push([p.text, p.px, p.py]);
-    else if (p.box && (isImage(p) || !p.shapes)) out.push([`${p.kind} ${p.drawn ? numberOf(p.drawn) : ''} ${Math.round(p.box[2] - p.box[0])} ${Math.round(p.box[3] - p.box[1])}`, p.box[0], p.box[1]]);
+  };
+  for (const x of list) visit(x, undefined, x.isOfFrame || x.isAround ? title : text);
+  return [title, text, notes];
+}
+
+/** So many places are tried for what has moved. */
+const MOST_SHIFTS = 200;
+/** Whether one slide shows all that another one does, which may have moved as a whole: beamer centres what a frame holds. */
+function isIn(few, many, most = MOST_SHIFTS) {
+  if (!few.length) return true;
+  if (few.length > many.length) return false;
+  const places = new Map();
+  for (const [what, x, y] of many) {
+    const key = `${what} ${Math.round(x)} ${Math.round(y)}`;
+    places.set(key, [...(places.get(key) || []), [x, y]]);
   }
-  return out;
+  const has = ([what, x, y]) => {
+    for (const a of [0, -1, 1]) for (const b of [0, -1, 1]) if (places.get(`${what} ${Math.round(x) + a} ${Math.round(y) + b}`)?.some(([m, n]) => Math.abs(m - x) < 1 && Math.abs(n - y) < 1)) return true;
+    return false;
+  };
+  const counts = Map.groupBy(many, ([what]) => what);
+  // what the other one has least of leaves the fewest places to try
+  const rare = few.reduce((a, b) => ((counts.get(b[0])?.length || 0) < (counts.get(a[0])?.length || 0) ? b : a));
+  const shifts = [[0, 0], ...(counts.get(rare[0]) || []).map(([, x, y]) => [x - rare[1], y - rare[2]])].slice(0, most);
+  return shifts.some(([right, up]) => few.every(([what, x, y]) => has([what, x + right, y + up])));
 }
 
-/** A drawing of more parts, and one that may stand at more places, is told again. */
-const [MOST_SHAPES, MOST_SHIFTS] = [600, 20];
-/** Whether all of one drawing is in another: a drawing that grows may move on its slide. */
-function isIn(few, many) {
-  if (!few.length || few.length > many.length || many.length > MOST_SHAPES) return false;
-  const [[what, x, y]] = few;
-  return many.filter((s) => s[0] === what).slice(0, MOST_SHIFTS)
-    .some(([, toX, toY]) => few.every((a) => many.some((b) => a[0] === b[0] && Math.abs(a[1] - x - b[1] + toX) < 1 && Math.abs(a[2] - y - b[2] + toY) < 1)));
-}
-
-const [EARLIER, LATER] = [1, 2];
-/** Which of two parts of slides says all that the other one says; 0 when neither does. A paragraph or a drawing may have gone on. */
-function whichHasAll({ x, told }, { x: y, told: later }) {
-  if (x.pieces || y.pieces ? !!x.pieces !== !!y.pieces : x.role !== y.role) return 0;
-  if (told === later) return LATER;
-  if (x.role === 'P') return later.startsWith(`${told} `) ? LATER : told.startsWith(`${later} `) ? EARLIER : 0;
-  if (x.role === 'Table') return fills(x, y) ? LATER : fills(y, x) ? EARLIER : 0;
-  if (x.role !== 'Figure' || x.described !== y.described || x.picture?.graphic || y.picture?.graphic) return 0;
-  const [before, after] = [x, y].map(shapesOf);
-  return isIn(before, after) ? LATER : isIn(after, before) ? EARLIER : 0;
-}
-
-/** Whether the second of two tables has the cells of the first and fills empty ones. */
-function fills(x, y) {
-  const rows = (table) => table.kids.flatMap((k) => (k.role === 'TR' ? [k.kids.map(toldIn)] : k.kids ? rows(k) : []));
-  const [before, after] = [rows(x), rows(y)];
-  return before.length === after.length && before.every((row, i) => row.length === after[i].length && row.every((cell, k) => cell === after[i][k] || cell.length < 2));
-}
-
-/** Whether two lists, or two entries, have a part in common: numbers alone are none. */
-function isAkin(x, y) {
-  if (x.role !== y.role || !PARTED.has(x.role)) return false;
-  return x.kids.some((a) => a.role !== 'Lbl' && y.kids.some((b) => b.role !== 'Lbl' && (isAkin(a, b) || whichHasAll({ x: a, told: toldIn(a) }, { x: b, told: toldIn(b) }))));
+/** The kids of a paragraph before and from the first piece that is on a page, or null. */
+function partParagraph({ kids }, isOfPage) {
+  for (let i = 0; i < kids.length; i++) {
+    const k = kids[i].pieces ? kids[i].pieces.findIndex(isOfPage) : piecesOf(kids[i]).some(isOfPage) ? 0 : -1;
+    if (k < 0) continue;
+    return k ? [[...kids.slice(0, i), leaf(kids[i].pieces.slice(0, k))], [leaf(kids[i].pieces.slice(k)), ...kids.slice(i + 1)]] : i ? [kids.slice(0, i), kids.slice(i)] : null;
+  }
+  return null;
 }
 
 /**
@@ -350,11 +423,12 @@ function goesOn(a, b) {
   const page = firstText(b[0] || { kids: [] })?.stream;
   if (!b[0]?.isOfFrame || !page) return null;
   const isOn = (x) => firstText(x)?.stream === page;
+  const isOfPage = (p) => p.stream === page;
   const part = (list) => {
     for (let i = 0; i < list.length; i++) {
       const x = list[i];
       if (isOn(x)) return [list.slice(0, i), list.slice(i)];
-      const parts = PARTED.has(x.role) && part(x.kids);
+      const parts = x.role === 'P' ? partParagraph(x, isOfPage) : PARTED.has(x.role) && part(x.kids);
       if (parts) return [[...list.slice(0, i), { ...x, kids: parts[0] }], [{ ...x, kids: parts[1] }, ...list.slice(i + 1)]];
     }
     return null;
@@ -363,4 +437,4 @@ function goesOn(a, b) {
   return parts && [...parts[0], ...b, ...parts[1]];
 }
 
-module.exports = { Slides, FRAME, NO_LIST, UNCOVERED };
+module.exports = { Slides, sectionsIn, hideCovered, FRAME, NO_LIST, UNCOVERED };

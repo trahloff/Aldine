@@ -1,0 +1,23 @@
+H1: Counting sacks
+P: import store as st
+  Code: import store as st
+P: import scales as sc
+  Code: import scales as sc
+P: rate = 5
+  Code: rate = 5
+P: total = rate + 3
+  Code: total = rate + 3
+P: name = total
+  Code: name = total
+Figure alt=A red mill
+H1: Building
+P: cd mill
+  Code: cd mill
+P: mkdir sacks
+  Code: mkdir sacks
+P: cd sacks
+  Code: cd sacks
+P: make flour
+  Code: make flour
+Figure alt=A blue boat
+Link: 

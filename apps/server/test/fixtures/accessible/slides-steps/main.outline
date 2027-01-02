@@ -24,6 +24,12 @@ L
       P: In summer one hour.
   LI
     LBody
+      P: The bowl is covered.
+H2: Two answers
+P: How long does the dough rest?
+L
+  LI
+    LBody
       P: In winter three hours.
   LI
     LBody
@@ -35,6 +41,18 @@ P: The flour weighs f = 500 grams. w = 0.7f = 350 So take 350 grams of water.
   Formula alt=w equals 0.7 f equals 350
 H2: A loaf grows
 Figure alt=Figure: no description by the author yet
+Figure alt=Figure: no description by the author yet
+Table
+  TR
+    TD: Hour
+    TD: Height
+  TR
+    TD: 1
+    TD: 4 cm
+  TR
+    TD: 2
+    TD: 
+H2: A loaf grows
 Figure alt=Figure: no description by the author yet
 Figure alt=Figure: no description by the author yet
 Table

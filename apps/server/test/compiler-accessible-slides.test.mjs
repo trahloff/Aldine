@@ -18,6 +18,8 @@ const { readRecord } = require(path.join(access, 'record.js'));
 const { Source } = require(path.join(access, 'source.js'));
 const { settleRewritten } = require(path.join(access, 'rewritten.js'));
 const { Page } = require(path.join(access, 'web.js'));
+const { isPageNumber } = require(path.join(access, 'running.js'));
+const { sectionsIn } = require(path.join(access, 'slides.js'));
 const { rewrittenFiles } = require(path.join(access, 'index.js'));
 
 const papers = path.join(here, 'fixtures/accessible');
@@ -85,12 +87,53 @@ const make = (name, dir = path.join(papers, name), more = {}) => tag({ pdf: read
   const made = make('slides-steps');
   const words = made.outline.replace(/\n\s*/g, '\n');
   const times = (text) => words.split(text).length - 1;
-  eq(['H2: The morning', 'P: Light the oven.', 'P: Bake it.', 'P: How long does the dough rest?', 'P: The bowl is covered.', 'TD: 4 cm', 'TD: 7 cm'].map(times), [1, 1, 1, 1, 1, 1, 1], 'what several steps show is told once');
+  eq(['H2: The morning', 'P: Light the oven.', 'P: Bake it.', 'P: How long does the dough rest?', 'P: The bowl is covered.', 'TD: 4 cm', 'TD: 7 cm'].map(times), [1, 1, 1, 2, 2, 2, 1], 'what grows is told once, and a step that replaces something is told whole');
+  eq(['H2: A sum', 'P: The flour weighs f = 500 grams. w = 0.7f = 350 So take 350 grams of water.'].map(times), [1, 1], 'what is still covered stands beside the page, and is no part of its step');
   eq(['In summer one hour.', 'In winter three hours.', 'A cold kitchen needs more.'].map(times), [1, 1, 1], 'what only one step shows is told too');
-  check(words.indexOf('In summer one hour.') < words.indexOf('In winter three hours.') && words.indexOf('In winter three hours.') < words.indexOf('The bowl is covered.'), 'in its place');
-  eq(made.report.figures.map((f) => f.graphic || f.kind), ['example-image-a', 'example-image-b', 'drawing', 'example-image-c'], 'two pictures in one place are two, a drawing that grows is one, and the one in a title stays');
+  check(words.indexOf('In summer one hour.') < words.indexOf('The bowl is covered.') && words.indexOf('The bowl is covered.') < words.indexOf('In winter three hours.'), 'each in its own step');
+  eq(made.report.figures.map((f) => f.graphic || f.kind), ['example-image-a', 'drawing', 'example-image-b', 'drawing', 'example-image-c'], 'two pictures in one place are two, a drawing that is another one by then is two as well, and the one in a title stays');
   check(/H2: Long list I\nL\n[^]*P: Flour\n[^]*H2: Long list II\nL\n[^]*P: Mace\nH2: The sign/.test(words), 'a frame that breaks has each title where its page begins');
   check(words.includes('H2: Section 1 Rising'), 'a frame with the name of a section alone is its heading');
+}
+
+// ---- a part of a frame that another one replaces ----
+{
+  const made = make('slides-replaced');
+  const frames = made.outline.split(/^(?=H2: )/m).slice(1).map((f) => f.split('\n').map((l) => l.trim()).filter((l) => /^(?:H2|P|Lbl|Figure)/.test(l)).map((l) => l.replace(/^(?:H2|P): /, '')));
+  const steps = (title) => frames.filter(([name]) => name === title).map(([, ...told]) => told);
+  eq(steps('Which grain'), [['Is rye a grass?', 'Yes, it is.'], ['Is buckwheat a grass?', 'No, it is not.'], ['Is oat a grass?', 'Yes, it is.']], 'each question is told with its own answer');
+  eq(steps('Two cases'), [['First case: the river is high.', 'Then the wheel turns.'], ['Second case: the river is low.', 'Then the wheel turns.']], 'what stands behind a replaced part is told with each');
+  eq(steps('Two sides'), [['Cause:', 'Rain', 'Effect:', 'Flood'], ['Cause:', 'Sun', 'Effect:', 'Rain']], 'nothing of a column gets into the other one');
+  eq(steps('What grows'), [['Barley', 'Spelt', 'Sown in spring.']], 'a list that grows beside a column is told once');
+  eq(steps('With notes').map((told) => told.filter((l) => l.startsWith('Lbl'))), [['Lbl: 1', 'Lbl: 2']], 'and so is a frame whose footnotes come one after the other');
+  eq(steps('Covered answer'), [['How many blades has the large wheel?'], ['How many blades has the small wheel?'], ['How many blades has the large wheel? Twelve.']], 'an answer is told in the step that shows it');
+  eq(steps('One picture').map((told) => told.length), [2, 2], 'a picture is told in each step');
+  eq(made.report.figures.map((f) => [f.graphic, f.line]), [['example-image-a', 51]], 'and its description is asked for once');
+}
+
+// ---- drawings that are not the theme's ----
+{
+  const made = make('slides-by-packages');
+  eq(made.report.figures.map((f) => [f.graphic || f.kind, f.line]), [['drawing', 17], ['drawing', 21], ['example-image-b', 28]], 'a chart or a diagram of a package is a picture, one behind a single frame too; a button is none');
+  check(/H2: The harbour\nFigure/.test(made.outline), 'the picture behind a frame is told after its title, once for all steps');
+  eq(made.outline.split('Formula alt=circle').length - 1, 2, 'a sign that an entry begins with is told beside the ball of the theme');
+}
+
+// ---- descriptions in fragile frames ----
+{
+  const made = make('slides-code-described');
+  eq([...made.outline.matchAll(/^Figure alt=(.*)/gm)].map((m) => m[1]), ['A red mill', 'A blue boat'], 'a picture below a verbatim is described by the comment or the option the frame has');
+  eq(make('slides-code-once').report.figures.map((f) => [f.file, f.line]), [['main.tex', 12]], 'a picture in the only fragile frame has the place where the author typed it');
+}
+
+// ---- texts on which a pattern would try every way ----
+{
+  const times = [
+    () => isPageNumber(`${'0'.repeat(300000)}x`), () => isPageNumber(`${'1 '.repeat(150000)}x`), () => isPageNumber(`${'i'.repeat(300000)}!`),
+    () => sectionsIn('\\section['.repeat(20000)), () => sectionsIn('\\section{'.repeat(20000)),
+  ].map((run) => { const from = performance.now(); run(); return performance.now() - from; });
+  check(times.every((ms) => ms < 3000), `a page number and the names of sections are looked for in little time: ${times.map(Math.round)} ms`);
+  eq(['7', '2 / 31', 'Page 3 of 9', 'xii', 'Chapter 3', 'May 2026'].map((text) => !!isPageNumber(text)), [true, true, true, true, false, false], 'and found');
 }
 
 const named = make('slides-named-by-sections').outline.split('\n');

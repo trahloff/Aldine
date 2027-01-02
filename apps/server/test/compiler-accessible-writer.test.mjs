@@ -274,6 +274,10 @@ eq(made['exam-named-in-its-head'].outline.split('Due: Monday').length, 2, 'what 
 eq(made['exam-named-in-its-head'].report.notes.map((n) => n.text), ['The source has no \\title, so the PDF is named after the head of its first page: "Exam 1"'], 'and the author is told where the name is from');
 eq(made.boxes.report.figures.map((f) => [f.label, f.caption]), [['Figure 1', 'The wheel.']], 'the caption of \\captionof belongs to the picture in its box');
 
+eq(['name-after-a-dedication', 'name-below-the-head', 'name-not-when-due'].map((name) => made[name].report.title), [{ text: 'Notes on the mill', from: 'none' }, { text: 'Exercise sheet 3: Rivers', from: 'page' }, { text: 'Exercise 1', from: 'none' }], 'a dedication, a term or a day when something is due names no document');
+eq(['For my mother', 'Winter term 2026', 'Solutions due by Friday at noon'].map((words, i) => made[['name-after-a-dedication', 'name-below-the-head', 'name-not-when-due'][i]].outline.split(`P: ${words}`).length), [2, 2, 2], 'and is told all the same');
+eq(made['shares-below-a-head'].outline.split(/^Table$/m).slice(1).map((table) => [...table.matchAll(/TH: (.*)/g)].map((m) => m[1]).slice(0, 2)), [['Level', '95%'], ['Group', '100%'], ['Share at level', '95%'], ['Homework', 'Exam']], 'a first row in letters or on a ground of its own is the head of the shares below it');
+
 // ---- a character the font does not have ----
 {
   // two-byte fonts show glyph 0; this one-letter page is typed by hand

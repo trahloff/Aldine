@@ -366,11 +366,20 @@ Each entry says what you can do, and leads to the line when it is known.
 - The language, when the source does not name one. Load `babel` with yours.
 - Words that are read in another place than the page has them.
 - Slides. In those of beamer the title of each frame is a heading and is read
-  first, bullets and boxes of the theme are silent, and what a frame uncovers
-  step by step is told once. Names of sections are told where a slide shows
-  them, as a contents frame does. Listen to the PDF before you share it, and
-  more so with another class for slides: there titles may be read behind what
-  they stand over.
+  first, and bullets and boxes of the theme are silent. What a frame uncovers
+  step by step is told once. A step that replaces something, with `\only<2>`
+  say, is told whole with its title, so you hear again what stayed. A picture
+  behind fewer than half of the frames is listed for a description; one behind
+  more of them counts as the theme's and is silent. Names of sections are told
+  where a slide shows them, as a contents frame does. Listen to the PDF before
+  you share it, and more so with another class for slides: there titles may be
+  read behind what they stand over. Not right yet:
+  - with `show notes`, each page of notes is read before its slide, and again
+    for each step;
+  - a formula that is uncovered in parts is read whole from its first part on;
+  - code kept with `\defverbatim` may be read before the title of its frame;
+  - with LuaLaTeX the squares before the entries of a contents frame may be
+    read, as "blue square".
 - Places where the PDF and its page do not agree. Those are faults in Aldine;
   read them in the PDF before you share it.
 

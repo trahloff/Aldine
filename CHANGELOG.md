@@ -17,13 +17,17 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   last one, and read places of one frame by the text of another.
 - Accessible PDFs of beamer slides begin each frame with its title, as a
   heading. Bullets, numbered balls and boxes of the theme are no longer listed
-  as pictures without a description, a frame shown in steps is told once, and a
-  contents frame keeps its entries on the web page.
+  as pictures without a description, and a contents frame keeps its entries on
+  the web page. What a frame uncovers in steps is told once; a step that
+  replaces something is told whole, with its title. Charts and diagrams of
+  packages and pictures behind a few frames are listed for a description.
 - Accessible PDFs of exams and exercise sheets without a `\title` are named by
-  the line that looks like one, or by the head of their first page. What only
-  that head says, such as the due date, is read once before the text.
+  a line or a page head that says what they are, such as "Exercise sheet 3".
+  Dedications, terms and due dates are no names. What only the head of the
+  first page says is read once before the text.
 - A table of shares, such as the grades of a syllabus, no longer has its first
-  row taken for the header: 15% was heard under "60 percent".
+  row taken for the header, unless it is bold, italic or coloured: 15% was
+  heard under "60 percent".
 - Formulas in accessible PDFs: the places above a tensor that is summed over
   with itself, as in `g^{ab} g_{bc}`, and the number of one of several, as in
   `g_t^i` beside `g_t^1`, are no longer read as powers.

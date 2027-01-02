@@ -190,8 +190,10 @@ function findNotices({ streams, pages }, at, headings, front, told = new Set()) 
   }, []);
 }
 
-/** Page 2 of 7; Seite 2; 2/7. */
-const A_PAGE_NUMBER = /^\W*(?:(?:pages?|pg|p|sheet|seiten?|blatt|página|pagina)\b)?\W*(?:[\divxlc]+\W*(?:(?:of|von|de|sur|di)\b|\/)?\W*)*$/iu;
+const OF_PAGES = /^(?:pages?|pg|p|sheet|seiten?|blatt|página|pagina|of|von|de|sur|di)$/iu;
+const A_COUNT = /^(?:\d+|x{0,3}(?:ix|iv|v?i{0,3}))$/i;
+/** Page 2 of 7; Seite 2; 2/7; iv. */
+const isPageNumber = (text) => text.split(/[^\p{L}\p{M}\p{N}]+/u).every((word) => OF_PAGES.test(word) || A_COUNT.test(word));
 
 /**
  * The head of the first page: lines above all of its text. In an exam or an
@@ -206,7 +208,7 @@ function headOfFirstPage({ streams, pages }, at, known) {
   const said = known.map(letters).filter((h) => h.length > 3);
   return linesOfOutput({ streams: [first], pages }, at).filter((x) => {
     const words = letters(wordsOf(x.pieces));
-    return x.page === page && x.pieces.every((p) => p.py > top) && /\p{L}{2}/u.test(words) && !A_PAGE_NUMBER.test(wordsOf(x.pieces)) && !said.some((h) => h.includes(words));
+    return x.page === page && x.pieces.every((p) => p.py > top) && /\p{L}{2}/u.test(words) && !isPageNumber(wordsOf(x.pieces)) && !said.some((h) => h.includes(words));
   });
 }
 
@@ -235,4 +237,4 @@ function readInked(streams) {
   }
 }
 
-module.exports = { findRunningHeads, findNotices, headOfFirstPage, readInked };
+module.exports = { findRunningHeads, findNotices, headOfFirstPage, isPageNumber, readInked };

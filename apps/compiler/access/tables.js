@@ -596,11 +596,23 @@ function isListOfPeers(grid) {
   const all = said.flat();
   return said[0].every(isName) && all.filter(isName).length >= 0.9 * all.length && usual(0) === usual(1) && all.filter((w) => count(w) < 3).length > (grid.length < 8 ? all.length - 1 : 0.6 * all.length);
 }
+/** Whether no other row has letters of the fonts of the first: bold, italic or small capitals. */
+function isSetApart([first, ...rows]) {
+  const fontsOf = (r) => new Set(r.cells.flatMap((c) => c.pieces).filter((p) => isText(p) && /[\p{L}\p{N}]/u.test(p.text || '')).map((p) => p.font));
+  const own = fontsOf(first);
+  return own.size > 0 && !rows.some((r) => [...fontsOf(r)].some((font) => own.has(font)));
+}
+
+/** Whether every row is a name and its share: Rye | 60 %. */
+function areShares(grid) {
+  const rows = grid.map((r) => r.cells.filter((c) => c.pieces.some(shows)));
+  return rows.length > 2 && rows.every((r) => r.length === 2 && r[1].column === 1 && /\p{L}{2}/u.test(wordsOf(r[0].pieces)) && /^\d+(?:[.,]\d+)?\s*%$/.test(wordsOf(r[1].pieces).trim()));
+}
+
 function isListOfValues(grid) {
   const rows = grid.map((r) => r.cells.filter((c) => c.pieces.some(shows)));
   // 60 % is a share and no name, where every other row has one too and no line of its own parts the first from them
-  const isShare = ([, c]) => /^\d+(?:[.,]\d+)?\s*%$/.test(wordsOf(c.pieces).trim());
-  if (rows.length > 2 && rows.every((r) => r.length === 2 && r[1].column === 1 && /\p{L}{2}/u.test(wordsOf(r[0].pieces)) && isShare(r)) && new Set(grid.slice(1).map((r) => !!r.ruled)).size === 1) return true;
+  if (areShares(grid) && new Set(grid.slice(1).map((r) => !!r.ruled)).size === 1) return true;
   return rows.length > 2 && rows.every((r) => r.length === 2 && r[1].column === 1) && rows.filter(([, c]) => /^[\[(]?[\u2212+-]?\d/.test(wordsOf(c.pieces).trim())).length > 0.8 * rows.length
     && /^[\u2212+-]?(?!(19|20)\d\d\b)\d+(\.\d+)?\s*\S*[^\W\d_]/u.test(wordsOf(rows[0][1].pieces).trim());
 }
@@ -1752,14 +1764,6 @@ function table(builder, node) {
   if (!said && !guessed) spreadTitles(grid, above);
   // Input | Question: Ada orders two loaves. What does she get back? says something and names no column
   const saysSo = grid.length > 1 && grid[0].cells.length === 2 && isSentence(grid[0].cells[1]) && wordsOf(grid[0].cells[1].pieces).length > SENTENCE;
-  const arePeers = !said && guessed && isListOfPeers(grid) && !isBoldHead(grid, builder.record.fonts);
-  const lined = arePeers || (!said && saysSo) || isListOfValues(grid) || ((guessed || grid.slice(1).every((r) => r.ruled)) && isListOfSigns(grid) && !isBoldHead(grid, builder.record.fonts)) || (guessed && (isListOfSettings(grid) || (isListOfFacts(grid) && !isBoldHead(grid, builder.record.fonts)))) ? 0 : guessed ? spannedHead(grid, above) : deepHead(grid, above);
-  // a table goes on from the page before without its head: values with their errors name no column
-  const isMeasured = (r) => { const own = (r?.cells || []).slice(1).filter((c) => c.pieces.some(shows)); return own.length > 0 && own.every((c) => MEASURED.test(wordsOf(c.pieces).trim())); };
-  const found = said ? Math.min(said.rows, grid.length) : (lined === 1 && isMeasured(grid[0]) && isMeasured(grid[1]) ? 0 : lined) || headUnderTitles(grid);
-  // the name of a group of rows is no part of the head
-  const group = said ? -1 : grid.findIndex((r, i) => i && i < found && r.cells.some((c) => i + c.rows > found));
-  const columns = Math.max(0, maxOf(grid.map((r) => r.cells.reduce((n, c) => n + c.columns, 0))));
   // \rowcolor{blue!30} before the first row, and none of that colour behind it
   const isColoured = () => {
     const next = grid[1]?.cells[0]?.node.event;
@@ -1768,6 +1772,16 @@ function table(builder, node) {
     const [first, ...others] = colours(builder.source.between(node.event, next));
     return !!first && !others.length && !colours(builder.source.between(next, builder.event(node.to) || next)).includes(first);
   };
+  const arePeers = !said && guessed && isListOfPeers(grid) && !isBoldHead(grid, builder.record.fonts);
+  // Level | 95 %, in letters or on a ground that no other row has, names the shares below it
+  const isOverShares = !said && areShares(grid) && (isSetApart(grid) || isColoured());
+  const lined = isOverShares ? 1 : arePeers || (!said && saysSo) || isListOfValues(grid) || ((guessed || grid.slice(1).every((r) => r.ruled)) && isListOfSigns(grid) && !isBoldHead(grid, builder.record.fonts)) || (guessed && (isListOfSettings(grid) || (isListOfFacts(grid) && !isBoldHead(grid, builder.record.fonts)))) ? 0 : guessed ? spannedHead(grid, above) : deepHead(grid, above);
+  // a table goes on from the page before without its head: values with their errors name no column
+  const isMeasured = (r) => { const own = (r?.cells || []).slice(1).filter((c) => c.pieces.some(shows)); return own.length > 0 && own.every((c) => MEASURED.test(wordsOf(c.pieces).trim())); };
+  const found = said ? Math.min(said.rows, grid.length) : (lined === 1 && isMeasured(grid[0]) && isMeasured(grid[1]) ? 0 : lined) || headUnderTitles(grid);
+  // the name of a group of rows is no part of the head
+  const group = said ? -1 : grid.findIndex((r, i) => i && i < found && r.cells.some((c) => i + c.rows > found));
+  const columns = Math.max(0, maxOf(grid.map((r) => r.cells.reduce((n, c) => n + c.columns, 0))));
   // one name for each column, and below them the numbers of the first thing: a line that ends before the last column, as \cline{1-9}, has let these go for names
   const isFirstOfValues = !said && found === 2 && grid.length > 3 && grid[0].cells.length === columns && grid[0].cells.every((c) => c.columns === 1 && c.rows === 1 && c.pieces.some(shows)) && !holdsNumbers(grid[0]) && grid[1].cells.filter((c) => /^[\u2212+-]?\d+\.\d+%?$/.test(wordsOf(c.pieces).trim())).length > 1;
   const told = isFirstOfValues ? 1 : !said && found && (areBlocksAlike(grid, found) || areGroupsOfValues(grid, found) || areRowsParted(grid, builder.record.fonts)) ? 0 : !said && found > 1 && (isFirstOfBlocks(grid, found, columns) || isNamesOverValues(grid, found)) ? 1 : (isAllData(grid, said) ? 0 : group < 0 ? found : group) || (said ? 0 : isBoldHead(grid, builder.record.fonts) ? 1 : guessed && !above && !arePeers ? headByKind(grid, isColoured() || isSlantedHead(grid, builder.record.fonts)) : 0);
