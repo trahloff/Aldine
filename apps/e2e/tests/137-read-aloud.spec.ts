@@ -281,6 +281,20 @@ test.describe('how it is read aloud', () => {
     await expect(focused).toHaveText(/1\. Introduction/);
   });
 
+  test('a step to a sentence with the same words is announced too', async ({ page, request }) => {
+    const html = pageOf('elsarticle').replace('<main>', '<main>\n<p>The same words.</p>\n<p>The same words.</p>');
+    id = await openReader(page, request, html);
+    const words = page.getByTestId('reader-step').locator('p');
+    await page.getByTestId('reader-next').press('Enter');
+    await expect(words).toHaveText('The same words.');
+    // a screen reader announces what is new in the document, not what stays there
+    const first = await words.elementHandle();
+    await page.getByTestId('reader-previous').press('Enter');
+    await expect(page.getByTestId('reader-previous')).toBeDisabled();
+    await expect(words).toHaveText('The same words.');
+    expect(await first!.evaluate((el) => el.isConnected)).toBe(false);
+  });
+
   test('leads to the line in the source', async ({ page, request }) => {
     id = await openReader(page, request, pageOf('elsarticle'));
     await page.getByTestId('reader-search').fill('This takes two lines');

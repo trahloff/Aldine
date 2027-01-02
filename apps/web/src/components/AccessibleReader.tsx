@@ -202,6 +202,8 @@ function Reader({ paper, projectId, branch, report, onJump }: { paper: Paper } &
   const [said, setSaid] = useState('');
   /** The sentence somebody stepped to while nothing is spoken: no voice says it, and focus stays on what was pressed. */
   const [step, setStep] = useState<{ text: string; lang: string; n: number } | null>(null);
+  /** Makes each step new, also to a sentence with the same words. */
+  const steps = useRef(0);
   const playButton = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [isLooking, setIsLooking] = useState(false);
@@ -328,7 +330,7 @@ function Reader({ paper, projectId, branch, report, onJump }: { paper: Paper } &
     if (to < 0 || to >= paper.pieces.length) return;
     go(to);
     const piece = paper.pieces[to];
-    if (!speaker.isPlaying) setStep((s) => ({ text: spokenText(piece), lang: piece.lang, n: (s?.n ?? 0) + 1 }));
+    if (!speaker.isPlaying) setStep({ text: spokenText(piece), lang: piece.lang, n: ++steps.current });
   };
   const toggle = () => { if (!speaker.voice) return; follows.current = true; setStep(null); if (speaker.isPlaying) speaker.pause(); else speaker.play(at === paper.pieces.length - 1 ? 0 : at); };
   const press = (e: MouseEvent) => {
