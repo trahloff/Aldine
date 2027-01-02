@@ -117,10 +117,13 @@ own way.
 
 ## Title and authors
 
-The PDF carries the title of the paper. It names the authors when your `\author`
-holds nothing but their names, notes and addresses, and every name stands on the
-first page. Otherwise it names nobody, so a paper made for a blind review stays
-blind. To name them yourself, load `hyperref` with `pdfauthor`.
+The PDF carries the title of the paper. It names the authors when Aldine can tell
+all of them for sure: each in an `\author` of their own or parted by `\and`, or in
+a list where every name has a mark or the last one follows "and". A list with
+commas alone is not enough, since "Jane Doe, New York" looks the same. Every name
+must also stand on the page between the title and the abstract. Otherwise the PDF
+names nobody, so a paper made for a blind review stays blind. To name them
+yourself, load `hyperref` with `pdfauthor`.
 
 ## The web page
 

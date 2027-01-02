@@ -24,12 +24,36 @@ for (const [tex, names] of [
   ['Ada Example', ['Ada Example']],
   ['Ada Example \\and Bob Sample\\thanks{Mill, Oldtown}', ['Ada Example', 'Bob Sample']],
   ['Ada Example, Bob Sample, and Cleo van der Mill', ['Ada Example', 'Bob Sample', 'Cleo van der Mill']],
-  ['Otto Oar$^{1,2}$, Berta Bow$^{2*}$\\\\ $^1$Mill House', ['Otto Oar', 'Berta Bow']],
+  ['Otto Oar$^{1,2}$, Berta Bow$^{2*}$\\\\ $^1$Mill Institute', ['Otto Oar', 'Berta Bow']],
   ['Ann B. Oar\\inst{1}\\orcidID{0000-0000-0000-0000} \\and J.-P. Reed\\inst{2}', ['Ann B. Oar', 'J.-P. Reed']],
   ['\\IEEEauthorblockN{Ada Example}\\IEEEauthorblockA{House of Birds\\\\Kiel}', ['Ada Example']],
   ["J\\\"org M\\\"uller and \\'Eva \\L{}ukasz", ['Jörg Müller', 'Éva Łukasz']],
   ['Ada Example\\\\ University of Mills', ['Ada Example']],
   ['\\fnm{Ada} \\sur{Example}', ['Ada Example']],
+  ['Ada \\textsc{Example}', ['Ada Example']],
+  ['\\textbf{Ada Example} and \\textbf{Bob Sample}', ['Ada Example', 'Bob Sample']],
+  ['Ada Example,$^1$ Bob Sample$^2$', ['Ada Example', 'Bob Sample']],
+  ['Ada Example\\inst{1} \\quad Bob Sample\\inst{2}', ['Ada Example', 'Bob Sample']],
+  ['Ada Example, PhD', ['Ada Example']],
+  // a comma alone does not tell a person from a place
+  ['Ada Example, Bob Sample', null],
+  ['Ada Example \\quad Bob Sample', null],
+  ['Ada Example, ETH Zurich', null],
+  ['Ada Example$^1$, ETH Zurich$^1$', null],
+  ['Ada Example, New York', null],
+  ['Ada Example, Bob Sample and Google Brain', null],
+  ['Ada Example and Equal Contribution', null],
+  ['New York', null],
+  // two persons without a sign between them
+  ['Ada Example \\textbf{Bob Sample}', null],
+  ['{Ada Example} {Bob Sample}', null],
+  ['Ada Example Bob Sample', null],
+  ['Ada Example \\dag {Bob Sample}', null],
+  // one more author in a line that looks like a place
+  ['Ada Example$^1$\\\\ $^1$University of Mills\\\\ $^2$Bob Sample', null],
+  ['Ada Example\\\\ University of Mills, Bob Sample', null],
+  ['Ada Example\\\\ bob@example.org, Bob Sample', null],
+  ['Ada Example \\thanks{Mill', null],
   // any doubt, and nobody is named
   ['Ada Example$^1$ Bob Sample$^2$', null],
   ['Ada Example \\\\ Bob Sample', null],
@@ -44,6 +68,16 @@ for (const [tex, names] of [
   ['\\begin{tabular}{cc}Ada Example & Bob Sample\\end{tabular}', null],
 ]) eq(namesIn(tex), names, tex);
 
+// what nobody means as names takes no time either, though it is as long as it may be
+for (const [what, tex] of Object.entries({
+  initials: `${'A. '.repeat(6000)}x`, 'short initials': `${'A. '.repeat(120)}x`, stars: `Ada Example${'*'.repeat(19_000)}b`, 'per cent signs': '%'.repeat(19_900), 'an argument without an end': '\\thanks{'.repeat(2400), 'an option without an end': '\\thanks['.repeat(2400),
+  braces: `${'{'.repeat(9000)}a b${'}'.repeat(9000)}`, blanks: `Ada${' '.repeat(19_000)}x`, hyphens: `${'A-'.repeat(9900)}.`, marks: ', $^1$'.repeat(3000), lines: '\\\\'.repeat(9900), 'more than is read': 'Ada Example and '.repeat(1e5),
+})) {
+  const from = performance.now();
+  namesIn(tex);
+  assert.ok(performance.now() - from < 1000, `${what}: ${Math.round(performance.now() - from)} ms`);
+}
+
 // every name has to stand on the page before the text begins
 {
   const source = (...files) => ({ files: files.map((_, i) => `${i}.tex`), own: () => files.map((_, i) => i), bare: (i) => files[i], expand: (tex) => tex });
@@ -52,6 +86,17 @@ for (const [tex, names] of [
   eq(authorsOf(source('\\author{Ada Example}'), page('Anonymous Author(s)')), [], 'a blind review');
   eq(authorsOf(source('\\author{Ada Example}\\author{Bob Sample}'), page('Ada Example')), [], 'one who is not shown');
   eq(authorsOf(source('\\author{Ada Example}\\newauthor Bob Sample'), page('Ada Example Bob Sample')), [], 'another way to add one');
+  const under = (title, ...rest) => [[title, { role: 'H1', isTitle: true }], ...rest.map((t) => [t, { role: 'P' }]), ['Introduction', { role: 'H1' }]].map(([t, x]) => ({ ...x, kids: [{ role: 'Span', kids: [], pieces: [{ kind: 'G', text: t, size: 10 }] }] }));
+  const shown = (name, ...doc) => authorsOf(source(`\\author{${name}}`), under(...doc));
+  eq(shown('Bo Li', 'Symbolic Mills'), [], 'letters within a word of the title');
+  eq(shown('Bo Li', 'The Mills of Bo Li', 'Kiel'), [], 'a name in the title');
+  eq(shown('Bo Li', 'Mills', 'Symbolic mills'), [], 'letters within a word');
+  eq(shown('Bo Li', 'Mills', 'Abstract. Bo Li built a mill.'), [], 'a name in an abstract that begins in its line');
+  eq(shown('Bo Li', 'Mills', 'Bo Li showed that mills turn.'), [], 'a name in the text');
+  eq(shown('Bo Li', 'Mills', 'In this text we follow Bo Li.'), [], 'nor behind other words');
+  eq(shown('Bo Li', 'Mills', 'Anonymous authors', 'Bo Li'), [], 'whoever says that nobody is named');
+  eq(shown('Bo Li', 'Mills', 'Draft of 3 May', 'Bo Li 1', 'Abstract'), ['Bo Li'], 'below a line of the class');
+  eq(authorsOf(source('\\author{Bo Li}'), under('Mills', 'Bo Li').slice(1)), [], 'no title, no place to look at');
   eq(authorsOf(source('\\title{Mills}'), page('Ada Example')), [], 'nobody in the source');
 }
 
