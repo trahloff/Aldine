@@ -93,6 +93,9 @@ const make = (name, dir = path.join(papers, name), more = {}) => tag({ pdf: read
   check(words.includes('H2: Section 1 Rising'), 'a frame with the name of a section alone is its heading');
 }
 
-eq(make('slides-named-by-sections').outline.split('\n').filter((l) => /^(?:H|P)/.test(l)).slice(2), ['H2: The upper mill', 'H3: Its wheel', 'P: The wheel has twelve blades.', 'H2: The lower mill', 'H3: Its stones', 'P: The stones are turned each spring.'], 'a frame that has the name of its section as its title and in the middle says it once');
+const named = make('slides-named-by-sections').outline.split('\n');
+eq(named.filter((l) => /^(?:H|P)/.test(l)).slice(2), ['H2: The upper mill', 'H3: Its wheel', 'P: The wheel has twelve blades.', 'H2: The lower mill', 'H3: Its stones', 'P: The stones are turned each spring.', 'H3: Its rules'], 'a frame that has the name of its section as its title and in the middle says it once');
+
+eq(named.slice(named.indexOf('H3: Its rules') + 1).map((l) => l.trim()).filter((l) => /^(?:P|Lbl|Formula)/.test(l)), ['P: Clean the stones.', 'P: Oil the axle:', 'P: each Monday'], 'a bullet is silent too where an entry holds a centred line');
 
 console.log('compiler-accessible-slides: ok');

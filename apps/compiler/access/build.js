@@ -25,7 +25,7 @@ const { clarify } = require('./clarify.js');
 const { indexIn, indexOf, joinReactions, strokesOf, tellReactions } = require('./reactions.js');
 const { isText, isImage, element, block, leaf, isInline, piecesOf, textPieces, firstText, lastText, wordsOf, textOf, find } = require('./elements.js');
 const tables = require('./tables.js');
-const { Slides, FRAME, UNCOVERED } = require('./slides.js');
+const { Slides, FRAME, NO_LIST, UNCOVERED } = require('./slides.js');
 const { gathered, making } = require('./guard.js');
 const { nameOfKey, dashes, loneShapeName, signColour } = require('./keys.js');
 const algorithms = require('./algorithms.js');
@@ -53,10 +53,8 @@ const BROKEN = /^[↪↩⤷↳➥]\s*→?$/;
 const CODE = /^(verbatim|Verbatim|lstlisting|minted|BVerbatim|LVerbatim|alltt|semiverbatim|verbatimtab|boxedverbatim)\*?$/;
 /** The environment around the whole text; pdfTeX's record closes it at once, LuaTeX's holds the text in it. */
 const isDocument = (node) => node.kind === 'V' && node.text === 'document';
-/** Environments made with \list that are no lists to a reader. */
 /** The environments for what somebody else has said. */
 const QUOTATION = /^(?:quote|quotation|verse|(?:foreign|hyphen)?display(?:c|text|textc)?quote|quoting)\*?$/;
-const NO_LIST = /^(quote|quotation|verse|abstract|center|flushleft|flushright|proof|.*theorem.*)$/i;
 const NUMBERED = /enum|bibl/;
 /** The matrices of nicematrix. */
 /** Environments of amsmath and mathtools for a formula of several lines. */

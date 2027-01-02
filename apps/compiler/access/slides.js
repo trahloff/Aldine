@@ -25,6 +25,8 @@ const isEnvironment = (n, name) => n?.kind === 'V' && n.text === name;
 const kidsOf = (node) => node.seq.filter((x) => typeof x === 'object' && x.seq);
 const DRAWING = /^(?:tikzpicture|pgfpicture)$/;
 const LISTS = /^(?:itemize|enumerate|description|thebibliography)$/;
+/** Environments made with \list that are no lists to a reader: the \item in them begins no entry. */
+const NO_LIST = /^(quote|quotation|verse|abstract|center|flushleft|flushright|proof|.*theorem.*)$/i;
 /** A sign without a meaning that stands before an entry. ✓ and ✗ have one. */
 const BULLET = /^[•∙⋅·∗⋆★▶▸►▷▹⊳‣➤➢◆◇♦⋄■□▪▫●○◦∘–—-]$/u;
 
@@ -125,10 +127,10 @@ class Slides {
     const { builder } = this;
     const items = [];
     let isLabel = false;
-    const visit = (node) => {
+    const visit = (node, isInList = true) => {
       for (const x of node.seq) {
         if (x.kind === 'X') {
-          if (/^I\b/.test(x.event.text)) { items.push({ item: x, sign: '', hasPicture: false }); isLabel = true; }
+          if (isInList && /^I\b/.test(x.event.text)) { items.push({ item: x, sign: '', hasPicture: false }); isLabel = true; }
           // a picture the author puts there
           if (/^G\b/.test(x.event.text)) isLabel = false;
           continue;
@@ -149,7 +151,7 @@ class Slides {
           if (!sign) continue;
           if (BULLET.test(sign)) Object.assign(last, { sign, formula: x, node });
           isLabel = false;
-        } else if (x.seq && x.kind !== 'O') visit(x);
+        } else if (x.seq && x.kind !== 'O') visit(x, isInList && !(x.kind === 'V' && NO_LIST.test(x.text)));
       }
     };
     visit(list);
@@ -361,4 +363,4 @@ function goesOn(a, b) {
   return parts && [...parts[0], ...b, ...parts[1]];
 }
 
-module.exports = { Slides, FRAME, UNCOVERED };
+module.exports = { Slides, FRAME, NO_LIST, UNCOVERED };
