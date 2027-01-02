@@ -37,7 +37,7 @@
       "mainEntityOfPage": "https://aldine.dev/zotero-latex/",
       "inLanguage": "en",
       "datePublished": "2026-10-12",
-      "dateModified": "2026-12-20",
+      "dateModified": "2027-01-02",
       "image": "https://aldine.dev/assets/zotero-dark.png",
       "author": {
         "@type": "Person",
@@ -93,42 +93,32 @@
 <main class="wrap doc">
 <p class="crumbs"><a href="/">Aldine</a> / Zotero with LaTeX</p>
 <h1>Using Zotero with LaTeX: three ways to keep references in sync</h1>
-<p class="lede">LaTeX reads references from a <code>.bib</code> file; Zotero keeps them in a library. The work is keeping the two in step. There are three common ways: Overleaf's Zotero integration, automatic export with Better BibTeX, and an editor that syncs with Zotero directly, such as Aldine.</p>
-<p class="checked">Written by the Aldine project, so read it with that in mind. Statements about other products are taken from the linked pages of that product's own documentation. Checked on 12 October 2026.</p>
-<div class="note"><p><strong>Zotero sync with no premium tier.</strong> <a href="/">Aldine</a> is a free, open-source LaTeX editor that you run on your own server. It syncs a Zotero library or group library into the project. <a href="#aldine">Zotero sync in Aldine</a>.</p></div>
+<p class="lede">LaTeX wants a <code>.bib</code> file. Your references are in Zotero. So something has to copy them over, and do it again when you add a paper. Overleaf can do that on a paid plan, a free Zotero plugin called Better BibTeX can do it, and some editors have Zotero built in. <a href="#aldine">Aldine</a> is one of them.</p>
+<p class="checked">We make Aldine, so we are not neutral. Facts about other tools link to their own pages. Checked on 2 January 2027.</p>
 
 <h2 id="overleaf">1. Overleaf's Zotero integration</h2>
-<p>Overleaf documents two Zotero methods. Its documentation says: "Overleaf's Zotero integration is a premium feature." Premium features are available to owners of individual subscriptions, members of group subscriptions and participants in Overleaf Commons. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero">Overleaf docs: Zotero</a>, as of October 2026)</span> The details, from the same page:</p>
+<p>If you already pay for Overleaf, or your university does, start here. It is the least work. The integration is <a href="https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero">a premium feature</a>, and Overleaf's documentation describes three ways to use it.</p>
 <ul>
-<li><strong>Zotero Sync</strong> keeps your account-level Overleaf Library up to date with the Zotero collections you choose: "Sync is scoped to exactly the collections you select". It is one-way, from Zotero into the Library, and it updates automatically, "on its own sync schedule or when triggered from the Library."</li>
-<li><strong>The Zotero-linked <code>.bib</code> file</strong> imports a whole library or group library into a project: "you cannot select a specific folder within a library." The file is read-only in the project, and changes in Zotero reach it when you select Refresh.</li>
+<li><strong>Zotero Sync.</strong> You pick one or more collections, and Overleaf keeps its own Library up to date with them on its own schedule. That Library belongs to your account, so you can use it in every project. It goes one way, from Zotero to Overleaf.</li>
+<li><strong>A linked <code>.bib</code> file.</strong> This brings your whole library, or a group library, into one project. You cannot pick a folder. The file is read-only, and it changes when you press Refresh.</li>
+<li><strong>Advanced reference search.</strong> You look up one reference at a time while you type <code>\cite{}</code>. It lands in a <code>.bib</code> file that you can edit.</li>
 </ul>
-<p>This is the least effort if you already write on Overleaf with a paid plan or through your institution.</p>
+<p>Without a paid plan you can still export a <code>.bib</code> file from Zotero and upload it. You do that again each time you add something.</p>
 
 <h2 id="better-bibtex">2. The free route: Better BibTeX auto-export</h2>
-<p>Better BibTeX is a Zotero plugin that can keep an exported <code>.bib</code> file up to date. Export a library, a group or a single collection and check "Keep updated": after that, "any changes to the collection or library will trigger an automatic re-export to update the file." <span class="src">(<a href="https://retorque.re/zotero-better-bibtex/exporting/auto/">Better BibTeX docs: automatic export</a>, as of October 2026)</span></p>
-<p>The exported file then has to reach your LaTeX project:</p>
-<ul>
-<li><strong>Local writing.</strong> Export straight into the project folder and build with your local tools.</li>
-<li><strong>Through git.</strong> Better BibTeX can push for you. Run <code>git config zotero.betterbibtex.push true</code> in a clone, point the auto-export at that directory, and "at each update, BBT will now also push your library to the git service." Its documentation notes that this needs some technical expertise to set up, and that other files you have staged are committed along with the library.</li>
-<li><strong>Into a browser editor.</strong> Any editor that can pull from a git repository, or that lets you upload the file, can take it from there.</li>
-</ul>
-<p>What it does well: it is free, it works per collection, and the export runs on your own machine. What to plan for: Better BibTeX is a plugin that runs inside the Zotero desktop app, and its automatic exports run "on change" or when "Zotero goes idle" <span class="src">(<a href="https://retorque.re/zotero-better-bibtex/exporting/auto/">Better BibTeX docs</a>, as of October 2026)</span>, so Zotero has to be open for an export to happen. Each co-author who adds references needs the same setup or has to send entries to the person who has it.</p>
+<p>Better BibTeX is a plugin for Zotero. Export a library, a group or a single collection with it and tick "Keep updated". From then on it <a href="https://retorque.re/zotero-better-bibtex/exporting/auto/">writes the file again</a> whenever something in there changes.</p>
+<p>The file still has to get to your paper. If you write on your own computer, export straight into the project folder and you are done. If the paper is in a git repository, Better BibTeX can push for you. Run <code>git config zotero.betterbibtex.push true</code> in a clone and export into that folder. Use a clone that you don't work in, because other changes you have added there get <a href="https://retorque.re/zotero-better-bibtex/exporting/auto/">committed and pushed along</a>. A browser editor can then pull from the repository, or you upload the file.</p>
+<p>It is free and works per collection. The catch is that Zotero has to be open, because the export runs inside the desktop app. Every co-author who adds references needs the same setup, or sends their entries to someone who has it.</p>
 
 <h2 id="aldine">3. Zotero sync in Aldine</h2>
-<p><a href="/">Aldine</a> is an open-source, self-hosted collaborative LaTeX editor with Zotero built in. There is no premium tier involved.</p>
+<p><a href="/">Aldine</a> is an open-source LaTeX editor that you run on your own server and use with your co-authors in the browser. Zotero is part of it, and nothing in it costs money.</p>
 <div class="demo-frame">
 <img src="/assets/zotero-dark.png" width="1440" height="900" loading="lazy" alt="The Zotero panel in Aldine next to the LaTeX source: a search field over the linked library and a list of references to insert as citations" />
 </div>
-<p class="demo-caption">The Zotero panel in Aldine: search your library and insert citations.</p>
-<ul>
-<li><strong>Whole library or one collection.</strong> Link My Library or one of your group libraries to a project, either whole or as a single collection.</li>
-<li><strong>Version-aware refresh.</strong> Aldine keeps a <code>.bib</code> file in the project in sync and uses Zotero's version numbers to make a refresh cheap.</li>
-<li><strong>Cite from a search panel.</strong> Search the linked library in the sidebar and insert the citation at the cursor.</li>
-<li><strong><code>\cite{</code> autocomplete.</strong> Typing <code>\cite{</code> offers the keys.</li>
-<li><strong>Without Zotero.</strong> Search the literature by title or author through OpenAlex, or paste a DOI or arXiv id: one click appends the BibTeX and inserts the <code>\cite</code>.</li>
-</ul>
-<p>What to plan for: you have to run Aldine yourself (<a href="/self-hosting/">two containers with Docker Compose</a>); there is no hosted service today. Aldine is young (1.0 since October 2026).</p>
+<p class="demo-caption">Search your library in the Zotero panel and put the citation where your cursor is.</p>
+<p>You link your own library or a group library to a project, all of it or one collection. Aldine writes it into a <code>.bib</code> file in the project. It looks for changes when you open the project, at most once an hour, and whenever you press the sync button. If nothing has changed in Zotero, a refresh is over after one quick check.</p>
+<p>To cite, type <code>\cite{</code> and pick a key, or search in the sidebar. If the paper is not in Zotero, you can look for it by title or author, or paste a DOI or an arXiv id. Aldine then adds the BibTeX entry and the <code>\cite</code> for you. That search uses OpenAlex.</p>
+<p>The catch here is the server. You have to run Aldine yourself, as <a href="/self-hosting/">two containers with Docker Compose</a>. It is also young and reached 1.0 in October 2026.</p>
 <div class="cta-row">
 <a class="btn btn--primary" href="https://demo.aldine.dev">Try the live demo</a>
 <a class="btn" href="https://github.com/trahloff/Aldine">View source on GitHub</a>
@@ -136,28 +126,25 @@
 <p class="src">No account, no install. The demo is a shared sandbox and resets every night.</p>
 
 <h2 id="compare">Side by side</h2>
-<div class="table-scroll">
+<div class="table-scroll" tabindex="0" role="region" aria-label="Three ways to use Zotero with LaTeX, compared">
 <table>
-<thead><tr><th scope="col"></th><th scope="col">Overleaf integration</th><th scope="col">Better BibTeX auto-export</th><th scope="col">Aldine</th></tr></thead>
+<thead><tr><td></td><th scope="col">Overleaf integration</th><th scope="col">Better BibTeX auto-export</th><th scope="col">Aldine</th></tr></thead>
 <tbody>
-<tr><th scope="row">Cost</th><td>Premium feature (<a href="https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero">source</a>)</td><td>Free, MIT-licensed plugin (<a href="https://github.com/retorquere/zotero-better-bibtex">source</a>)</td><td>Free, self-hosted</td></tr>
-<tr><th scope="row">Scope</th><td>Zotero Sync: selected collections into your Overleaf Library; linked <code>.bib</code>: whole library or group library (<a href="https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero">source</a>)</td><td>Library, group or collection (<a href="https://retorque.re/zotero-better-bibtex/exporting/auto/">source</a>)</td><td>My Library or a group library, whole or one collection</td></tr>
-<tr><th scope="row">Update</th><td>Zotero Sync: automatic, one-way; linked <code>.bib</code>: manual Refresh (<a href="https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero">source</a>)</td><td>Automatic on change or on idle, while Zotero runs (<a href="https://retorque.re/zotero-better-bibtex/exporting/auto/">source</a>)</td><td>Version-aware refresh of the project's <code>.bib</code></td></tr>
-<tr><th scope="row">Where it runs</th><td>overleaf.com</td><td>Your machine</td><td>Your server</td></tr>
+<tr><th scope="row">Cost</th><td><a href="https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero">Premium feature</a></td><td>Free, <a href="https://github.com/retorquere/zotero-better-bibtex">MIT licence</a></td><td>Free, on your own server</td></tr>
+<tr><th scope="row">What it copies</th><td>Sync: the collections you pick. Linked <code>.bib</code>: a whole library or group library</td><td>A library, a group or one collection</td><td>Your library or a group library, all of it or one collection</td></tr>
+<tr><th scope="row">When it updates</th><td>Sync: by itself. Linked <code>.bib</code>: when you press Refresh</td><td><a href="https://retorque.re/zotero-better-bibtex/exporting/auto/">On every change, or when Zotero is idle</a>, as long as Zotero is open</td><td>When you open the project, at most once an hour, or press sync</td></tr>
+<tr><th scope="row">Where it runs</th><td>overleaf.com</td><td>Your computer</td><td>Your server</td></tr>
 </tbody>
 </table>
 </div>
-<p class="src">External sources as of October 2026.</p>
 
 <h2 id="problems">Common problems</h2>
 <h3>Citation keys change after a refresh</h3>
-<p>Overleaf's documentation warns: "Updates to the Zotero platform sometimes cause citation keys to change." <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero">Overleaf docs: Zotero</a>, as of October 2026)</span> When that happens, compile once and fix the undefined citations the log reports. Whatever route you use, changing an entry's author or year can change a key that is generated from them, so agree with co-authors on who edits entries.</p>
+<p>Overleaf warns that <a href="https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero">updates to Zotero sometimes change citation keys</a>. Your citations then show up as undefined when you compile, and you have to put the new keys in. It can also happen with any of the three routes when somebody corrects an author or a year, because keys are often built from them. Agree on who edits the entries.</p>
 <h3>The library is large</h3>
-<p>A whole library in one <code>.bib</code> is slow to export and hard to scan. Better BibTeX's documentation advises exporting "only targeted selections" for performance. <span class="src">(<a href="https://retorque.re/zotero-better-bibtex/exporting/auto/">Better BibTeX docs</a>, as of October 2026)</span> A per-paper collection in Zotero keeps the file small, and Better BibTeX and Aldine can both work from a single collection. On Overleaf, Zotero Sync is scoped to the collections you select, while the linked <code>.bib</code> file imports a whole library. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero">Overleaf docs: Zotero</a>, as of October 2026)</span></p>
-<h3>Group libraries</h3>
-<p>Overleaf's linked <code>.bib</code> file imports individual group libraries, and Better BibTeX exports them. <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero">Overleaf docs: Zotero</a>, as of October 2026)</span> <span class="src">(<a href="https://retorque.re/zotero-better-bibtex/exporting/auto/">Better BibTeX docs</a>, as of October 2026)</span> In Aldine, the library picker lists My Library and each of your Zotero groups.</p>
-<h3>The import asks for permission again</h3>
-<p>If Overleaf reports a permission error, its documentation says to select "Re-link your account". <span class="src">(<a href="https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero">Overleaf docs: Zotero</a>, as of October 2026)</span></p>
+<p>Make one collection in Zotero for each paper. Better BibTeX's author also advises to <a href="https://retorque.re/zotero-better-bibtex/exporting/auto/">export only what you need</a>, because it is faster. Better BibTeX, Aldine and Overleaf's Zotero Sync can all work from a single collection. Overleaf's linked <code>.bib</code> file cannot.</p>
+<h3>Overleaf reports a permission error</h3>
+<p>This can happen after you add a Zotero group or change its permissions. Select <a href="https://docs.overleaf.com/integrations-and-add-ons/reference-manager-integrations/zotero">"Re-link your account"</a> in the message.</p>
 
 <h2 id="related">Related pages</h2>
 <ul class="related">
@@ -196,6 +183,7 @@
             <a href="/self-hosting/">Self-hosting guide</a>
             <a href="/zotero-latex/" aria-current="page">Zotero with LaTeX</a>
             <a href="/accessible-pdf-latex/">Accessible PDF from LaTeX</a>
+            <a href="/ada-title-ii-latex/">ADA Title II and LaTeX</a>
             <a href="/overleaf-free-plan/">Overleaf free plan</a>
             <a href="/overleaf-free-trial/">Overleaf free trial</a>
             <a href="/overleaf-compile-timeout/">Overleaf compile timeout</a>

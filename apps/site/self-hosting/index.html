@@ -37,7 +37,7 @@
       "mainEntityOfPage": "https://aldine.dev/self-hosting/",
       "inLanguage": "en",
       "datePublished": "2026-10-12",
-      "dateModified": "2026-12-30",
+      "dateModified": "2027-01-02",
       "image": "https://aldine.dev/assets/social.png",
       "author": {
         "@type": "Person",
@@ -93,194 +93,243 @@
 <main class="wrap doc">
 <p class="crumbs"><a href="/">Aldine</a> / Self-hosting guide</p>
 <h1>Self-hosting Aldine with Docker Compose</h1>
-<p class="lede">Aldine is an open-source, self-hosted collaborative LaTeX editor. It runs as two containers: the app and a sandboxed TeX Live compiler. This guide covers the install and what comes after it: upgrades, TeX packages, logins, TLS, backups and limits.</p>
-<p class="checked">Applies to Aldine 1.30.0. Updated on 2 January 2027. The reference is the <a href="https://github.com/trahloff/Aldine#quick-start">README</a> and the <a href="https://github.com/trahloff/Aldine/blob/main/deploy/README.md">single-VPS runbook</a>.</p>
-
-<h2 id="requirements">What it needs to run</h2>
-<ul>
-<li>Docker Engine with the compose plugin.</li>
-<li>Disk for the compiler image: the first pull is about 2.4 GB to download and about 5 GB on disk, because TeX Live lives in that image.</li>
-<li>For a shared production instance, the runbook recommends a VPS with 2 or more dedicated vCPUs, at least 8 GB of RAM and at least 40 GB of disk. LaTeX compiles are CPU and RAM bursts of about 2 GB each, so size for the compiles you expect to run at once.</li>
-<li>No database server and no external services. Projects are git repositories on disk and metadata is stored in one SQLite file by default.</li>
-</ul>
+<p class="lede">Aldine is an open-source LaTeX editor for writing together, and you run it on your own server. It is two containers: one is the editor, the other has TeX Live in it and typesets the papers. Installing takes two commands. Most of this page is about what comes later.</p>
+<p class="checked">Applies to Aldine 1.30.0. Updated on 2 January 2027. More detail is in the <a href="https://github.com/trahloff/Aldine#quick-start">README</a> and the <a href="https://github.com/trahloff/Aldine/blob/main/deploy/README.md">guide for a single server</a>.</p>
 
 <h2 id="install">Install</h2>
-<p>No clone, no build: save this as <code>docker-compose.yml</code> and run <code>docker compose up -d</code>.</p>
-<pre><code>name: aldine
+<p>You need Docker with the compose plugin. In an empty folder, run:</p>
+<pre tabindex="0"><code>curl -O https://raw.githubusercontent.com/trahloff/Aldine/main/deploy/docker-compose.yml
+docker compose up -d</code></pre>
+<p>Then open <code>http://localhost:8080</code>. The first start downloads about 2.4 GB, because TeX Live is in it. Later starts take seconds.</p>
+<p>There is no login yet, so anyone who reaches port 8080 can open every project. <a href="#auth">Turn on accounts</a> before you let other people in. If port 8080 is taken, change the left side of <code>ports:</code> in the file.</p>
+<details>
+<summary>This is the same file, if you prefer to paste it.</summary>
+<pre tabindex="0"><code># Minimal Aldine: prebuilt images, two services, done. This is all you need.
+# Everything else (building from source, auth/SSO/AI/email options, TLS,
+# Postgres/Redis) lives in deploy/docker-compose.full.yml. Both files share the same
+# project name and volumes, so you can switch between them without losing data.
+name: aldine
 
 services:
   app:
     image: ghcr.io/trahloff/aldine-app:${ALDINE_VERSION:-1.30.0}
     ports:
-      - &quot;8080:3000&quot;
+      - "8080:3000"
+    # Read from .env beside this file. AUTH_ENABLED=1 turns on accounts;
+    # without it, anyone who reaches port 8080 can open every project.
+    environment:
+      AUTH_ENABLED: ${AUTH_ENABLED:-}
+      ALDINE_PUBLIC_URL: ${ALDINE_PUBLIC_URL:-}
+      # 0 = no accessible PDFs on this server (docs/ACCESSIBLE_PDF.md)
+      ALDINE_ACCESSIBLE_PDF: ${ALDINE_ACCESSIBLE_PDF:-}
     volumes:
       - aldine-data:/data
       - aldine-secrets:/secrets
-    networks: [frontend, backend]
-    init: true
+    networks:
+      - frontend
+      - backend
+    # The app runs as the unprivileged user aldine; the entrypoint needs these
+    # capabilities only to hand it the volumes, then drops them. KILL lets the
+    # init process pass on `docker stop`, so open documents are saved.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges
+    init: true # reap orphaned git/compile children (node runs as PID 1 otherwise)
     restart: unless-stopped
+    # A stop saves open documents first, and waits for a pull that is under way.
+    stop_grace_period: 120s
 
   compiler:
     image: ghcr.io/trahloff/aldine-compiler:${ALDINE_VERSION:-1.30.0}${ALDINE_TEXLIVE:-}
+    # Keeps each typeset inside its own project where the kernel can; `require`
+    # in .env refuses to typeset where it cannot (docs/SANDBOX.md).
+    environment:
+      COMPILE_SANDBOX: ${COMPILE_SANDBOX:-auto}
+      LIVE_PAGES: ${LIVE_PAGES:-on}
     volumes:
       - aldine-data:/data
-    # The compiler runs untrusted LaTeX. Keep this block.
-    networks: [backend]
+    # Hardening: no external egress (internal network), drop all Linux caps, no
+    # privilege escalation, bounded memory and PIDs. Packages are baked into the
+    # image at build time, so the compiler never needs the network. LaTeX
+    # processes untrusted input; keep these. (deploy/docker-compose.full.yml adds a CPU
+    # cap on top; it is left out here because `cpus:` above the host's core
+    # count makes the container refuse to start.)
+    networks:
+      - backend
     mem_limit: 2g
     pids_limit: 256
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges]
-    init: true
+    cap_drop:
+      - ALL
+    # The entrypoint starts as root to hand the data volume to the user aldine
+    # and drops these before TeX runs; KILL lets the init process pass on
+    # `docker stop`.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - KILL
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges
+    init: true # reap orphaned pdflatex/biber children left by killed latexmk runs
     restart: unless-stopped
 
 networks:
   frontend: {}
   backend:
-    internal: true # no route to the internet
+    internal: true # the compiler has no route to the internet
 
 volumes:
   aldine-data:
   aldine-secrets:</code></pre>
-<p>Open <code>http://localhost:8080</code>. Projects live in the <code>aldine-data</code> volume. Keep the <code>name: aldine</code> line wherever you save the file: it fixes the volume names, which is what lets you switch compose files later and what <code>deploy/backup.sh</code> looks for.</p>
-<p>The file is equivalent to the repository's <code>docker-compose.yml</code> (same services, images and sandbox settings), so a clone works the same way:</p>
-<pre><code>git clone https://github.com/trahloff/Aldine &amp;&amp; cd Aldine &amp;&amp; docker compose up -d</code></pre>
-<p>If port 8080 is taken, change the left side of <code>ports:</code>.</p>
+</details>
+<p>Keep the line <code>name: aldine</code>, wherever you save the file. It fixes the names of the volumes, and the backup script looks for those.</p>
 
 <h2 id="health">Check that it is up</h2>
-<p>After the first pull, starts take seconds. The instance is ready when</p>
-<pre><code>curl localhost:8080/api/health</code></pre>
-<p>returns <code>{"ok":true,"name":"aldine"}</code>.</p>
+<pre tabindex="0"><code>curl localhost:8080/api/health</code></pre>
+<p>When Aldine is ready, this returns <code>{"ok":true,"name":"aldine"}</code>.</p>
+
+<h2 id="requirements">What it needs to run</h2>
+<p id="faq">The compiler image takes about 5 GB on disk. You do not need a database server or any outside service, because projects are git repositories on disk and everything else is in one SQLite file.</p>
+<p>For a server that a group shares, we recommend 2 or more dedicated vCPUs, at least 8 GB of RAM and at least 40 GB of disk. One typeset can use about 2 GB of memory for a short time. Plan for how many people will press Typeset at the same moment.</p>
 
 <h2 id="upgrade">Version pinning, upgrade and rollback</h2>
-<p>The compose file pins a release with <code>${ALDINE_VERSION:-…}</code>, so nothing changes under a running install on its own. To upgrade, read the <a href="https://github.com/trahloff/Aldine/blob/main/CHANGELOG.md">changelog</a>, back up, write the new version into a <code>.env</code> file next to <code>docker-compose.yml</code>, then pull:</p>
-<pre><code># .env
+<p>The compose file names one release, so nothing changes until you change it. To upgrade, read the <a href="https://github.com/trahloff/Aldine/blob/main/CHANGELOG.md">changelog</a> and <a href="#backup">make a backup</a>. Then write the new version into a file called <code>.env</code> next to <code>docker-compose.yml</code>:</p>
+<pre tabindex="0"><code># .env
 ALDINE_VERSION=&lt;new version&gt;</code></pre>
-<pre><code>docker compose pull &amp;&amp; docker compose up -d</code></pre>
-<p>Compose reads <code>.env</code> on every call, so a later <code>up</code> stays on that version. A prefix (<code>ALDINE_VERSION=&hellip; docker compose pull &amp;&amp; docker compose up -d</code>) reaches only the first command, and <code>up</code> starts the old version again. To roll back, put the previous release in <code>.env</code> and run the same two commands. Your projects live in the <code>aldine-data</code> and <code>aldine-secrets</code> volumes, and an image swap does not touch them.</p>
-<p>Versions follow SemVer. From 1.0, an upgrade within 1.x starts on older data with no manual step, and stable settings, MCP tools and the plugin API keep their names until 2.0. <a href="https://github.com/trahloff/Aldine/blob/main/docs/STABILITY.md">docs/STABILITY.md</a> lists what is covered and what is not. Before a release becomes <code>latest</code>, it is started on volumes left by the previous release and by 0.14.4. Back up first all the same. Only the latest release gets security fixes.</p>
+<pre tabindex="0"><code>docker compose pull &amp;&amp; docker compose up -d</code></pre>
+<p>Put the version in <code>.env</code>, not in front of the command. There it applies only to <code>pull</code>, and <code>up</code> starts the old version. Sometimes the compose file has changed too. The changelog says so, and then you need the new file as well.</p>
+<p>To go back to an older release, restore the backup you made before the upgrade and put the old version into <code>.env</code> again. The version number alone is not enough, because a newer release may have changed the data.</p>
+<p>Within 1.x an upgrade needs no manual step, and stable settings, MCP tools and the plugin API keep their names until 2.0. <a href="https://github.com/trahloff/Aldine/blob/main/docs/STABILITY.md">docs/STABILITY.md</a> lists what that covers. Only the latest release gets security fixes.</p>
 
 <h2 id="tex-packages">TeX packages and the full image</h2>
-<p>The default compiler image carries TeX Live's medium scheme plus the pictures, latexextra and bibtexextra collections (pgfplots, tikz-cd, cleveref, todonotes, minted, biblatex and more), the publisher classes, the humanities (gb4e, qtree, reledmac and more), PSTricks, chess and game theory, and the Arabic, Persian, Cyrillic and Greek scripts. The one family it leaves out is CJK. When a package is missing, the error in the editor names it. There are two ways to get it.</p>
+<p>Most papers typeset with what is already there: TeX Live's medium scheme plus the pictures, latexextra and bibtexextra collections, so pgfplots, tikz-cd, cleveref, todonotes, minted and biblatex are in it. It also has the publisher classes, packages for linguistics and critical editions, PSTricks, chess and game theory, and the Arabic, Persian, Cyrillic and Greek scripts. Chinese, Japanese and Korean are missing. When a paper needs a package that is not there, the error in the editor names it.</p>
 <h3>Add one package</h3>
-<p>Put a <code>docker-compose.override.yml</code> next to <code>docker-compose.yml</code> that builds a derived compiler image, then run <code>docker compose up -d --build</code>:</p>
-<pre><code>services:
+<p>Put a <code>docker-compose.override.yml</code> next to <code>docker-compose.yml</code>, and run <code>docker compose up -d --build</code>:</p>
+<pre tabindex="0"><code>services:
   compiler:
     image: aldine-compiler-local
     build:
       dockerfile_inline: |
         FROM ghcr.io/trahloff/aldine-compiler:1.30.0
         RUN tlmgr install pgfplots tikz-cd</code></pre>
-<p>Bump the <code>FROM</code> tag when you bump <code>ALDINE_VERSION</code>.</p>
+<p>When you upgrade, change the version after <code>FROM</code> too.</p>
 <h3>Get all of TeX Live, including CJK</h3>
-<p>Every release from 0.4.0 also ships all of TeX Live as a <code>-full</code> image: about 2.8 GB compressed and 9 GB on disk. CJK is only in this image. Add <code>ALDINE_TEXLIVE=-full</code> next to <code>ALDINE_VERSION</code> and pull again.</p>
+<p>Add <code>ALDINE_TEXLIVE=-full</code> to <code>.env</code> and pull again. This image has everything in TeX Live. It is about 2.8 GB to download and 9 GB on disk.</p>
 
 <h2 id="auth">Logins and single sign-on</h2>
-<p>Out of the box Aldine is single-tenant with no login. Everything beyond the minimum is configured with environment variables, and most of them are passed through from <code>.env</code> by <a href="https://github.com/trahloff/Aldine/blob/main/deploy/docker-compose.full.yml"><code>deploy/docker-compose.full.yml</code></a>, which carries the same compiler sandbox and the same volumes, so you can switch without losing data. Its <code>app</code> and <code>compiler</code> services have no <code>image:</code> lines: it needs a clone of the repository, builds from source (20 to 60 minutes the first time) and runs the commit you have checked out, not the pinned release image. Start it with <code>docker compose --project-directory . -f deploy/docker-compose.full.yml up -d --build</code>. To stay on the release images instead, add an <code>environment:</code> block with the variables you need to the <code>app</code> service of the minimal file. Settings go in a <code>.env</code> file at the root of the checkout:</p>
-<pre><code># multi-user login, ownership and sharing (unset = single-tenant)
+<p>Out of the box there are no accounts. <code>AUTH_ENABLED=1</code> in <code>.env</code> turns them on, and then each project has an owner who invites people or shares a link. Email and password work right away. For everything else you need more settings, and how you set them depends on how you run Aldine.</p>
+<h3>Stay on the release images</h3>
+<p>The small file reads <code>AUTH_ENABLED</code>, <code>ALDINE_PUBLIC_URL</code>, <code>ALDINE_ACCESSIBLE_PDF</code>, <code>COMPILE_SANDBOX</code> and <code>LIVE_PAGES</code> from <code>.env</code>. Everything else goes into a <code>docker-compose.override.yml</code> next to it, for example an OpenID Connect provider:</p>
+<pre tabindex="0"><code>services:
+  app:
+    environment:
+      OIDC_ISSUER: https://login.example.edu
+      OIDC_CLIENT_ID: aldine
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}</code></pre>
+<p>Then run <code>docker compose up -d</code>.</p>
+<h3>Build from a clone</h3>
+<p><a href="https://github.com/trahloff/Aldine/blob/main/deploy/docker-compose.full.yml"><code>deploy/docker-compose.full.yml</code></a> reads nearly every setting from <code>.env</code>, but it builds Aldine from source. That takes 20 to 60 minutes the first time. You run the commit you have checked out, and <code>ALDINE_VERSION</code> has no effect. The volumes are the same, so you can switch without losing data. In a clone of the repository, run:</p>
+<pre tabindex="0"><code>docker compose --project-directory . -f deploy/docker-compose.full.yml up -d --build</code></pre>
+<p>The <code>.env</code> file is at the top of the clone. Give each comment its own line there, because anything after a value becomes part of the value.</p>
+<pre tabindex="0"><code># accounts, owners and sharing
 AUTH_ENABLED=1
-# Google SSO
+# Google
 GOOGLE_OAUTH_CLIENT_ID=
 GOOGLE_OAUTH_CLIENT_SECRET=
-# GitHub SSO
+# GitHub
 GITHUB_LOGIN_CLIENT_ID=
 GITHUB_LOGIN_CLIENT_SECRET=
-# ORCID SSO
+# ORCID
 ORCID_CLIENT_ID=
 ORCID_CLIENT_SECRET=
-# OpenID Connect SSO (Keycloak, Authentik, Authelia, Pocket ID, …): redirect URI
-# &lt;ALDINE_PUBLIC_URL&gt;/api/auth/oauth/oidc/callback; every option in docs/OIDC.md
+# OpenID Connect (Keycloak, Authentik, Authelia, Pocket ID and others)
+# redirect URI: &lt;ALDINE_PUBLIC_URL&gt;/api/auth/oauth/oidc/callback
 OIDC_ISSUER=
 OIDC_CLIENT_ID=
 OIDC_CLIENT_SECRET=
 OIDC_LABEL=
 OIDC_ALLOWED_GROUPS=</code></pre>
-<p>Give each comment its own line: anything after a value becomes part of the value.</p>
-<ul>
-<li><code>AUTH_ENABLED=1</code> turns on login, per-project ownership and sharing (invite-only or by link).</li>
-<li>Each provider is independent. Email and password works without any of them; <code>ALDINE_SSO_ONLY=1</code> disables passwords entirely.</li>
-<li><code>ALDINE_ADMIN_EMAILS=you@example.org</code> opens <code>/admin</code>: accounts, active users, projects and compile time, and per account disable, confirm address, password reset and delete. Never project content. <code>deploy/docker-compose.full.yml</code> takes it from <code>.env</code>. With the small compose file, add <code>ALDINE_ADMIN_EMAILS: ${ALDINE_ADMIN_EMAILS:-}</code> under <code>environment:</code> of the <code>app</code> service.</li>
-<li>SAML 2.0 and LDAP or Active Directory work too, since 1.29. The settings to begin with, the redirect URIs and recipes for Keycloak, Authentik, Authelia, Pocket ID and Dex are in the <a href="/sso/">single sign-on guide</a>.</li>
-</ul>
+<p>You can use one provider or several. SAML 2.0 and LDAP work too. The <a href="/sso/">single sign-on guide</a> has the settings and the redirect URIs, with recipes for Keycloak, Authentik, Authelia, Pocket ID and Dex. <code>ALDINE_SSO_ONLY=1</code> switches passwords off.</p>
+<p><code>ALDINE_ADMIN_EMAILS=you@example.org</code> opens the page <code>/admin</code> for you. There you see accounts, projects and compile time, and you can disable or delete an account or reset its password. You do not see what is in the projects.</p>
 
 <h2 id="proxy">Reverse proxy and TLS</h2>
-<p>Set the public URL and bind the app to loopback in <code>.env</code>:</p>
-<pre><code>ALDINE_APP_BIND=127.0.0.1
+<p>From a clone, set the public URL in <code>.env</code> and let the app listen only on the machine itself:</p>
+<pre tabindex="0"><code>ALDINE_APP_BIND=127.0.0.1
 ALDINE_PUBLIC_URL=https://aldine.example.com</code></pre>
-<p>Then start the stack with the production overlay, which trusts proxy headers, sets secure cookies and rotates logs, and point your proxy at <code>127.0.0.1:8080</code>:</p>
-<pre><code>docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml \
+<p>Then start it with the production file as well, and point your proxy at <code>127.0.0.1:8080</code>. That file trusts the proxy's headers, makes cookies HTTPS-only and rotates the logs.</p>
+<pre tabindex="0"><code>docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml \
   up -d --build</code></pre>
-<p>Both files are in the repository, so this runs from a clone. Building from source installs TeX Live into the compiler image; expect 20 to 60 minutes for the first build.</p>
+<p>The small file does not read <code>ALDINE_APP_BIND</code>. If you use the release images, change its port line to <code>"127.0.0.1:8080:3000"</code>, and set <code>TRUST_PROXY: "1"</code> and <code>COOKIE_SECURE: "1"</code> for the app in your override file.</p>
 <ul>
-<li><strong>nginx:</strong> use the sample vhost in <a href="https://github.com/trahloff/Aldine/blob/main/deploy/nginx.conf"><code>deploy/nginx.conf</code></a>. The lines that matter are <code>client_max_body_size 81m</code> (nginx's 1 MB default breaks ZIP import) and the <code>Upgrade</code> and <code>Connection</code> headers on <code>/collab</code> (without them the editor loads but live cursors never appear).</li>
-<li><strong>Traefik:</strong> route by labels to port 3000 of the app; the runbook has the overlay.</li>
-<li><strong>No proxy yet:</strong> append <code>--profile tls</code> and set <code>ALDINE_DOMAIN</code> in <code>.env</code>. The bundled Caddy provisions and renews the certificate.</li>
+<li><strong>nginx.</strong> Start from <a href="https://github.com/trahloff/Aldine/blob/main/deploy/nginx.conf"><code>deploy/nginx.conf</code></a>. It raises <code>client_max_body_size</code> to 81m, because nginx stops at 1 MB and a ZIP import would fail. It also passes the <code>Upgrade</code> and <code>Connection</code> headers on <code>/collab</code>. Without them the editor loads, but you never see your co-authors' cursors.</li>
+<li><strong>Traefik.</strong> Route to port 3000 of the app. The labels are in the <a href="https://github.com/trahloff/Aldine/blob/main/deploy/README.md">guide for a single server</a>.</li>
+<li><strong>No proxy yet.</strong> Add <code>--profile tls</code> to the command and set <code>ALDINE_DOMAIN</code> in <code>.env</code>. Caddy comes with it and gets the certificate for you.</li>
 </ul>
 
 <h2 id="backup">Backup and restore</h2>
-<p>Two volumes hold everything: <code>aldine-data</code> (projects and their git history) and <code>aldine-secrets</code> (users, sessions, keys, comments, usage). The repository ships scripts for both directions. They live in <code>deploy/</code> of a clone, which the install above does not create, so clone the repository first:</p>
-<pre><code>deploy/backup.sh aldine-backup.tar.gz
+<p>Everything is in two volumes. <code>aldine-data</code> has the projects with their git history, and <code>aldine-secrets</code> has accounts, keys and comments. The scripts that back them up are in the repository, so you need a clone of it even if you installed with the small file:</p>
+<pre tabindex="0"><code>git clone https://github.com/trahloff/Aldine &amp;&amp; cd Aldine
+deploy/backup.sh aldine-backup.tar.gz
 # Restore, after stopping the stack with `docker compose down`:
 deploy/restore.sh aldine-backup.tar.gz</code></pre>
-<p>For daily backups there is a systemd timer:</p>
-<pre><code>sudo cp deploy/aldine-backup.service deploy/aldine-backup.timer /etc/systemd/system/
+<p>For a backup every day there is a systemd timer:</p>
+<pre tabindex="0"><code>sudo cp deploy/aldine-backup.service deploy/aldine-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now aldine-backup.timer</code></pre>
-<p>Snapshots land in <code>/var/backups/aldine</code> and 14 are kept. The service file expects the checkout at <code>/opt/aldine</code>. If your compose project name is not <code>aldine</code>, set <code>ALDINE_PROJECT</code> for both scripts.</p>
+<p>It expects the clone at <code>/opt/aldine</code>, writes to <code>/var/backups/aldine</code> and keeps 14 backups. If you changed <code>name: aldine</code>, set <code>ALDINE_PROJECT</code> for both scripts.</p>
+
+<h2 id="accessible">PDFs for screen readers</h2>
+<p>Since 1.30 Aldine can make a <a href="/accessible-pdf-latex/">tagged copy of a paper's PDF for screen readers</a>. It is a beta, and it is on for everyone on your server. One copy can take up to 1.5 GB of memory in the compiler container. They are made one at a time, and nobody's typeset waits for them. <code>ALDINE_ACCESSIBLE_PDF=0</code> in <code>.env</code> switches it off.</p>
 
 <h2 id="limits">Compile isolation and limits</h2>
-<p>The compiler runs on an internal-only Docker network with no internet egress, drops all Linux capabilities and is bounded on memory and PIDs. LaTeX compiles with restricted shell-escape (whitelist only).</p>
-<div class="table-scroll">
+<p>The compiler runs on an internal-only Docker network with no internet egress, drops all Linux capabilities after start and is bounded on memory and PIDs. LaTeX compiles with restricted shell-escape (whitelist only).</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Settings that limit compiles and storage">
 <table>
 <thead><tr><th scope="col">Variable</th><th scope="col">What it limits</th><th scope="col">Default</th></tr></thead>
 <tbody>
 <tr><th scope="row"><code>COMPILE_TIMEOUT_MS</code></th><td>Time per compile, in the compiler container</td><td>120000 ms</td></tr>
-<tr><th scope="row"><code>MAX_CONCURRENT_COMPILES</code></th><td>Compiles in flight in the compiler container</td><td>2</td></tr>
-<tr><th scope="row"><code>RL_COMPILE_CONCURRENCY</code></th><td>Typesets one client (the signed-in user, else the IP address) may have in flight</td><td>2</td></tr>
-<tr><th scope="row"><code>ALDINE_COMPILE_QUOTA_MIN</code></th><td>Compile minutes per user per month; over-quota compiles return HTTP 402</td><td>uncapped</td></tr>
-<tr><th scope="row"><code>ALDINE_STORAGE_QUOTA_MB</code></th><td>Storage per project owner, trash included; over it, uploads, imports and new projects return HTTP 402 and editing keeps working</td><td>unlimited</td></tr>
+<tr><th scope="row"><code>MAX_CONCURRENT_COMPILES</code></th><td>Compiles at the same time, in the compiler container</td><td>2</td></tr>
+<tr><th scope="row"><code>RL_COMPILE_CONCURRENCY</code></th><td>Typesets at the same time for one signed-in user, or for one IP address without accounts</td><td>2</td></tr>
+<tr><th scope="row"><code>ALDINE_COMPILE_QUOTA_MIN</code></th><td>Compile minutes per user and month. After that, compiles return HTTP 402</td><td>no limit</td></tr>
+<tr><th scope="row"><code>ALDINE_STORAGE_QUOTA_MB</code></th><td>Storage per project owner, trash included. After that, uploads, imports and new projects return HTTP 402, and editing still works</td><td>no limit</td></tr>
 </tbody>
 </table>
 </div>
-<p><code>deploy/docker-compose.full.yml</code> passes <code>COMPILE_TIMEOUT_MS</code> and <code>MAX_CONCURRENT_COMPILES</code> through from <code>.env</code>. <code>ALDINE_COMPILE_QUOTA_MIN</code> and <code>ALDINE_STORAGE_QUOTA_MB</code> are passed through by the <code>deploy/docker-compose.prod.yml</code> overlay. <code>RL_COMPILE_CONCURRENCY</code> is in neither file: add it under <code>environment:</code> of the <code>app</code> service yourself. Every variable Aldine reads is listed in the <a href="https://github.com/trahloff/Aldine/blob/main/deploy/README.md#all-configuration">configuration table</a>.</p>
+<p><code>deploy/docker-compose.full.yml</code> passes all of these through from <code>.env</code>. With the small file, put them in the override file. The first two belong to the <code>compiler</code> service and the others to <code>app</code>. There is a <a href="https://github.com/trahloff/Aldine/blob/main/deploy/README.md#all-configuration">table of every variable</a>.</p>
 
 <h2 id="storage">Storage: one SQLite file, Postgres optional</h2>
-<p>Project files are real git repositories with worktrees on disk; that is what gives you branches and history. Users, sessions, project metadata, review comments and usage go through a datastore with three backends: one SQLite file, <code>aldine.db</code> in the secrets volume (the default since 1.7, which copies the JSON files of an earlier release on its first start), JSON files (<code>ALDINE_DATASTORE=json</code>) or Postgres. The switch is configuration:</p>
-<pre><code># in .env
-DATABASE_URL=postgres://aldine:aldine@db:5432/aldine
-# bring up with the bundled Postgres (or point at a managed one)
-docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml \
+<p>Project files are git repositories on disk. Accounts, project settings, comments and usage are in <code>aldine.db</code>, a SQLite file in the secrets volume. If you would rather use Postgres, you can use the one in the full compose file or your own. Set this in <code>.env</code>:</p>
+<pre tabindex="0"><code>DATABASE_URL=postgres://aldine:aldine@db:5432/aldine</code></pre>
+<pre tabindex="0"><code>docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy/docker-compose.prod.yml \
   --profile postgres up -d</code></pre>
 
-<h2 id="single-node">What is single-node by design</h2>
-<p>The supported production topology is one app node, scaled vertically. Live collaboration state is held in the app process, and routing each project's collaboration socket to a consistent node is not built, so two app nodes behind a load balancer are not supported even with Postgres and Redis configured. When one box is not enough, the first step is to move the compiler container to its own machine against the shared data volume and set <code>COMPILER_URL</code>. <a href="https://github.com/trahloff/Aldine/blob/main/docs/SCALING.md">docs/SCALING.md</a> lists what exists and what does not.</p>
-
 <h2 id="import">Importing an Overleaf project</h2>
-<p>Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. The root file is detected and the first typeset runs automatically. You can also import a repository from GitHub, GitLab, Gitea or Forgejo as a project. Aldine exports a project as a ZIP too, so the way out is the same as the way in. Since 1.29, an administrator can also move a whole self-hosted Overleaf with one command; see <a href="https://github.com/trahloff/Aldine/blob/main/docs/OVERLEAF_MOVE.md">docs/OVERLEAF_MOVE.md</a>.</p>
+<p>Download the project from Overleaf as a ZIP and drop it on the home screen. Aldine finds the main file and typesets it. You can also import a repository from GitHub, GitLab, Gitea or Forgejo, and you can export any project as a ZIP again. If you run your own Overleaf, <a href="https://github.com/trahloff/Aldine/blob/main/docs/OVERLEAF_MOVE.md">one command moves the whole server</a>.</p>
 
 <h2 id="other-limits">Limits to know before you rely on it</h2>
 <ul>
-<li><strong>Young.</strong> Aldine reached 1.0 in October 2026, three months after its first release. What 1.0 promises is about upgrades (<a href="https://github.com/trahloff/Aldine/blob/main/docs/STABILITY.md">docs/STABILITY.md</a>), not a long track record, so back up before upgrading.</li>
-<li><strong>No keystroke-level track changes.</strong> Aldine has review comments with suggested edits.</li>
-<li><strong>Single node.</strong> One app node is the supported topology; you scale it vertically. <a href="https://github.com/trahloff/Aldine/blob/main/docs/SCALING.md">docs/SCALING.md</a> says what is and is not built.</li>
-<li><strong>CJK needs the full image.</strong> The default compiler image leaves out the CJK scripts; they are in the <code>-full</code> image (about 2.8 GB compressed, 9 GB on disk).</li>
-<li><strong>You run it.</strong> There is no paid plan and no hosted service today.</li>
+<li><strong>It is young.</strong> The first release was in July 2026 and 1.0 came in October. Keep backups.</li>
+<li><strong>It does not track changes as you type.</strong> You leave a comment and suggest an edit, and the author accepts it.</li>
+<li id="single-node"><strong>It runs on one server.</strong> Live editing is held in the memory of one app process, so you cannot put two app servers behind a load balancer, not even with Postgres and Redis. If the machine gets too small, take a bigger one, or move the compiler to a machine of its own. <a href="https://github.com/trahloff/Aldine/blob/main/docs/SCALING.md">docs/SCALING.md</a> says how.</li>
+<li><strong>Chinese, Japanese and Korean need the <a href="#tex-packages">full image</a>.</strong></li>
+<li><strong>You run it yourself.</strong> There is no paid plan and no hosted service today.</li>
 </ul>
-<p>If you are deciding between this and Overleaf's own self-hosted editions, <a href="/self-hosted-overleaf/">self-hosting Overleaf (Community Edition, Server Pro) compared with Aldine</a> has the comparison, including where Overleaf is the better choice.</p>
+<p>Still deciding between this and an Overleaf of your own? <a href="/self-hosted-overleaf/">We compared the two</a>, and say where Overleaf is the better choice.</p>
 <div class="cta-row">
 <a class="btn btn--primary" href="https://demo.aldine.dev">Try the live demo</a>
 <a class="btn" href="https://github.com/trahloff/Aldine">View source on GitHub</a>
 </div>
-<p class="src">No account, no install. The demo is a shared sandbox and resets every night.</p>
-
-<h2 id="faq">Common questions</h2>
-<h3>What does Aldine need to run?</h3>
-<p>Docker with the compose plugin and room for the compiler image (about 5 GB on disk). No database server is required.</p>
-<h3>How do I upgrade?</h3>
-<p>Back up, then run <code>docker compose pull</code> and <code>docker compose up -d</code> with <code>ALDINE_VERSION</code> set to the new release. Rolling back is the same command with the previous version.</p>
-<h3>How do I back up?</h3>
-<p>From a clone of the repository, run <code>deploy/backup.sh aldine-backup.tar.gz</code>, or install the systemd timer for daily snapshots of both volumes.</p>
-<h3>Does it support single sign-on?</h3>
-<p>Yes: Google, GitHub, ORCID, any OpenID Connect provider and, since 1.29, SAML 2.0 and LDAP, with <code>AUTH_ENABLED=1</code>.</p>
+<p class="src">No account, no install. Everyone shares the demo, and it is wiped every night.</p>
 
 <h2 id="related">Related pages</h2>
 <ul class="related">
@@ -319,6 +368,7 @@ docker compose --project-directory . -f deploy/docker-compose.full.yml -f deploy
             <a href="/self-hosting/" aria-current="page">Self-hosting guide</a>
             <a href="/zotero-latex/">Zotero with LaTeX</a>
             <a href="/accessible-pdf-latex/">Accessible PDF from LaTeX</a>
+            <a href="/ada-title-ii-latex/">ADA Title II and LaTeX</a>
             <a href="/overleaf-free-plan/">Overleaf free plan</a>
             <a href="/overleaf-free-trial/">Overleaf free trial</a>
             <a href="/overleaf-compile-timeout/">Overleaf compile timeout</a>

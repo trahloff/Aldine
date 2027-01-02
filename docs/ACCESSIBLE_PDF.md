@@ -71,7 +71,7 @@ easier. With 48 papers the true share may be anywhere from 57 to 82 %. Most
 often a name of a row or a column is not told as one, a name is read letter by
 letter, or a slash or a bar means something else in that paper.
 
-The reading was done by software. No person has listened to these papers yet.
+The reading was an automated check. No person has listened to these papers yet.
 
 Drawings typed in the paper are told by their labels and arrows. Of 50 new ones
 11 misled or were wrong, most often plots. Write a description for a drawing that

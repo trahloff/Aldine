@@ -108,26 +108,10 @@
                         "mainEntity": [
                             {
                                 "@type": "Question",
-                                "name": "Is there an open-source alternative to Overleaf I can host myself?",
-                                "acceptedAnswer": {
-                                    "@type": "Answer",
-                                    "text": "Yes. Aldine is an open-source (AGPL-3.0) collaborative LaTeX editor that you run on your own server as two Docker containers. Overleaf also publishes its own Community Edition; self-hosting Overleaf (Community Edition, Server Pro) compared with Aldine has the details."
-                                }
-                            },
-                            {
-                                "@type": "Question",
-                                "name": "Does it work with git and GitHub or GitLab?",
-                                "acceptedAnswer": {
-                                    "@type": "Answer",
-                                    "text": "Every Aldine project is a real git repository with branches you create and merge from the UI. You can push and pull to GitHub, GitLab, Gitea or Forgejo and open a pull or merge request from the editor, and a co-author can clone the repository and keep using VS Code. See git with Overleaf and a git-native alternative."
-                                }
-                            },
-                            {
-                                "@type": "Question",
                                 "name": "Is it free, and how many collaborators can a project have?",
                                 "acceptedAnswer": {
                                     "@type": "Answer",
-                                    "text": "Aldine is free to self-host under AGPL-3.0, and the number of collaborators is not limited. There is no paid plan and no hosted service today. The self-hosting guide lists what it needs to run."
+                                    "text": "Aldine is free, and you can invite as many people as you like. It is open source under AGPL-3.0. There is no paid plan, and we do not host it for you. You need a server of your own."
                                 }
                             },
                             {
@@ -135,7 +119,7 @@
                                 "name": "Can I import my Overleaf projects?",
                                 "acceptedAnswer": {
                                     "@type": "Answer",
-                                    "text": "Yes. Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. The root file is detected and the first typeset runs automatically. Since 1.29, an administrator can also move a whole self-hosted Overleaf with one command, people and history included."
+                                    "text": "Yes. Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. If your group runs its own Overleaf server, an administrator can move all of it with one command, with the people and the history."
                                 }
                             },
                             {
@@ -143,7 +127,7 @@
                                 "name": "Does it have track changes?",
                                 "acceptedAnswer": {
                                     "@type": "Answer",
-                                    "text": "Not at keystroke level. Aldine has review comments with suggested edits: select text, leave a threaded comment and optionally attach a replacement that the author accepts with one click."
+                                    "text": "No, not the kind that records every keystroke. In Aldine you select some text, leave a comment and suggest other words. The author accepts them with one click."
                                 }
                             },
                             {
@@ -151,15 +135,7 @@
                                 "name": "Does it support single sign-on?",
                                 "acceptedAnswer": {
                                     "@type": "Answer",
-                                    "text": "Yes. With AUTH_ENABLED=1, people sign in with Google, GitHub, ORCID or your own OpenID Connect provider (Keycloak, Authentik, Authelia, Pocket ID), with SAML 2.0 or LDAP (both since 1.29), or with email and password. ALDINE_SSO_ONLY=1 disables passwords. Setup is in the OIDC guide, the SAML guide and the LDAP guide."
-                                }
-                            },
-                            {
-                                "@type": "Question",
-                                "name": "Can Claude edit and compile my LaTeX project?",
-                                "acceptedAnswer": {
-                                    "@type": "Answer",
-                                    "text": "Yes, through Aldine's built-in MCP server: Claude reads and edits the files, typesets, reads the errors back, shows the PDF and commits each change to git for you to review or revert. The LaTeX MCP server guide shows how to connect claude.ai, Claude Desktop or Claude Code."
+                                    "text": "Yes, with OpenID Connect, SAML 2.0 or LDAP, and with Google, GitHub or ORCID. You can also switch passwords off. The single sign-on guide has the settings."
                                 }
                             }
                         ]
@@ -324,6 +300,9 @@
                 .paper {
                     padding: 34px 22px 30px;
                 }
+                .paper .authors span:last-child {
+                    white-space: normal;
+                }
             }
 
             .cta-row {
@@ -334,21 +313,25 @@
                 padding: 30px 0 8px;
                 flex-wrap: wrap;
             }
+            .cta-row--start {
+                justify-content: flex-start;
+                padding: 6px 0 0;
+            }
             .cta-note {
                 text-align: center;
                 font-family: var(--sans);
                 font-size: 0.7812rem;
                 color: var(--text-3);
             }
+            .hero-news {
+                max-width: 36em;
+                margin: 22px auto 0;
+                font-size: 0.9375rem;
+                color: var(--text-2);
+            }
 
             section.wrap {
                 padding: 64px 24px 0;
-            }
-            .rule {
-                border: 0;
-                border-top: 1px solid var(--hairline);
-                margin: 64px auto 0;
-                max-width: 880px;
             }
             h2.sec {
                 font-family: var(--sans);
@@ -388,6 +371,52 @@
                 margin-top: 16px;
             }
 
+            /* one formula, three ways */
+            .readings {
+                display: grid;
+                grid-template-columns: 8.5em 1fr;
+                gap: 10px 16px;
+                align-items: baseline;
+                background: var(--panel);
+                border: 1px solid var(--hairline);
+                border-radius: 10px;
+                padding: 16px 18px;
+                margin: 18px 0;
+            }
+            .readings dt {
+                font-family: var(--sans);
+                font-size: 0.8125rem;
+                font-weight: 600;
+            }
+            .readings dd {
+                font-size: 1rem;
+                color: var(--text-2);
+            }
+            @media (max-width: 560px) {
+                .readings {
+                    grid-template-columns: 1fr;
+                    gap: 2px;
+                }
+                .readings dd:not(:last-child) {
+                    margin-bottom: 12px;
+                }
+            }
+
+            .steps {
+                margin-top: 12px;
+                font-size: 0.9375rem;
+                color: var(--text-2);
+            }
+            .steps summary {
+                cursor: pointer;
+            }
+            .steps ol {
+                margin: 10px 0 0 22px;
+            }
+            .steps li {
+                margin-bottom: 4px;
+            }
+
             /* features */
             .grid {
                 display: grid;
@@ -418,6 +447,10 @@
                 color: var(--text-2);
                 line-height: 1.5;
             }
+            /* ten cards in three columns: the last one fills its row */
+            #features .cell:last-child {
+                grid-column: 1 / -1;
+            }
             /* the three things the headline promises lead the grid; the rest support them */
             #features .cell:nth-child(-n + 3) {
                 padding-top: 28px;
@@ -433,7 +466,7 @@
             .cell p a,
             .honest p a,
             .faq p a,
-            .start-note a,
+            .hero-news a,
             .colophon p a {
                 text-decoration: underline;
                 text-underline-offset: 2px;
@@ -467,28 +500,13 @@
 
             /* quick start */
             .term {
-                background: var(--term-bg);
-                border: 1px solid var(--hairline);
-                border-radius: 10px;
-                font-family: var(--mono);
                 font-size: 0.8438rem;
                 line-height: 1.9;
-                padding: 18px 20px;
-                overflow-x: auto;
-                color: var(--term-text);
             }
-            .term .c {
-                color: var(--term-dim);
-            }
-            .term .p {
-                color: var(--term-accent);
-                user-select: none;
-            }
-            .start-note {
+            .honest .checked-on {
                 font-family: var(--sans);
                 font-size: 0.8125rem;
                 color: var(--text-3);
-                margin-top: 10px;
             }
         </style>
     </head>
@@ -533,17 +551,37 @@
                     Write LaTeX together.<br />Fast, versioned, yours.
                 </h1>
                 <p class="sub">
-                    Aldine is an open-source, self-hosted Overleaf
-                    alternative: a collaborative LaTeX editor with live
-                    co-editing, real git branches and Zotero built in. Two
-                    containers, nothing to babysit.
+                    Aldine is an open-source Overleaf alternative for research
+                    groups that want to run their own. You write in the browser
+                    with your co-authors, every project is a git repository,
+                    and Zotero is built in.
+                </p>
+                <div class="cta-row">
+                    <a class="btn btn--primary" href="https://demo.aldine.dev"
+                        >Try the live demo</a
+                    >
+                    <a class="btn" href="https://github.com/trahloff/Aldine"
+                        >View source on GitHub</a
+                    >
+                </div>
+                <p class="cta-note">
+                    The demo needs no account. Everyone shares it, and it is
+                    wiped every night.
+                </p>
+                <p class="hero-news">
+                    New in 1.30, as a beta: PDFs made for screen readers.
+                    From 26 April 2027, most US public universities have to
+                    make what they put on the web accessible.
+                    <a href="/ada-title-ii-latex/"
+                        >What that means for LaTeX</a
+                    >
                 </p>
             </div>
 
             <div class="wrap paper-stage">
                 <article
                     class="paper"
-                    aria-label="The pitch, typeset as a paper"
+                    aria-label="A short made-up paper about Aldine"
                 >
                     <span class="typeset-chip" aria-hidden="true"
                         ><span class="dot"></span>Typeset in ~2s</span
@@ -555,254 +593,168 @@
                     </p>
                     <p class="abstract-head">Abstract</p>
                     <p class="abstract">
-                        Aldine is a slim, open-source platform for collaborative
-                        LaTeX: multi-cursor editing where every keystroke
-                        arrives live, projects that are real git repositories
-                        with branches you can merge from the UI, review comments
-                        with one-click suggested edits, and a Zotero panel that
-                        cites from your own library. Compiles run in a sandboxed
-                        TeX&nbsp;Live container (no network egress, restricted
-                        shell-escape), and warm recompiles land in about two
-                        seconds. Deployment is two containers and one SQLite file;
-                        the license is AGPL, so whoever hosts it after you gets
-                        the same source you did.
+                        Three people write a paper. One of them does not want
+                        to install TeX. We describe an editor that runs in the
+                        browser, on a server of your own, where all three can
+                        type at the same time. Every version is kept in git, so
+                        nobody has to mail final_v7.tex around.
                     </p>
                     <p class="pageno">1</p>
                 </article>
             </div>
 
-            <div class="wrap">
-                <div class="cta-row">
-                    <a class="btn btn--primary" href="https://demo.aldine.dev"
-                        >Try the live demo</a
-                    >
-                    <a class="btn" href="https://github.com/trahloff/Aldine"
-                        >View source on GitHub</a
-                    >
-                </div>
-                <p class="cta-note">
-                    No account, no install. The demo is a shared sandbox and
-                    resets every night.
-                </p>
-            </div>
-
-            <hr class="rule" />
             <section class="wrap" id="demo">
-                <h2 class="sec-title">Aldine in action</h2>
                 <div class="demo-frame">
                     <video
                         src="assets/demo.mp4"
                         poster="assets/editor-dark.png"
                         width="1440"
                         height="900"
-                        autoplay
-                        muted
-                        loop
-                        playsinline
-                        aria-label="Screen recording: a collaborator’s edits stream in live, the PDF recompiles, and double-clicking the PDF jumps the editor to the source line"
-                    ></video>
-                </div>
-                <p class="demo-caption">
-                    Aldine in action: A collaborator types, the PDF recompiles,
-                    and a double-click on the page jumps the editor to the
-                    source line.
-                </p>
-            </section>
-
-            <section class="wrap" id="agent">
-                <h2 class="sec-title">Claude as a collaborator</h2>
-                <div class="demo-frame">
-                    <video
-                        src="assets/agent-demo.mp4"
-                        poster="assets/editor-dark.png"
-                        width="1440"
-                        height="900"
                         preload="none"
                         controls
                         muted
-                        loop
                         playsinline
-                        aria-label="Screen recording: Claude, connected over MCP, edits a paragraph in the open document, adds a section file, typesets the paper, shows the PDF in its viewer, and the History panel and review dialog list its commits"
+                        aria-label="Screen recording without sound: a co-author’s typing appears in the editor, the PDF updates, and a double-click in the PDF jumps to that line in the source"
                     ></video>
                 </div>
                 <p class="demo-caption">
-                    Claude, connected over MCP, tightens the abstract, adds a
-                    section, typesets, and shows the PDF. Every edit lands as
-                    a commit you can review or revert.
+                    A co-author types, the PDF updates, and a double-click in
+                    the PDF jumps to that line in the source.
                 </p>
-                <div class="grid visual-grid">
-                    <div class="cell">
-                        <h3>Writes into the live document</h3>
-                        <p>
-                            Edits arrive in the open editor as an attributed
-                            collaborator, with a violet presence chip, and your
-                            cursor stays where it was.
-                        </p>
-                    </div>
-                    <div class="cell">
-                        <h3>Typesets and shows the PDF</h3>
-                        <p>
-                            Claude runs the compile, reads the errors back
-                            with file and line, and shows the PDF in the chat
-                            on claude.ai, Claude Desktop and Cowork (a signed
-                            link elsewhere). It is the same run your preview
-                            adopts.
-                        </p>
-                    </div>
-                    <div class="cell">
-                        <h3>Every edit a reviewable commit</h3>
-                        <p>
-                            Each change is a git commit authored
-                            &ldquo;Claude&rdquo;, marked in History; when the
-                            session ends, one prompt opens the diff and can
-                            revert it all.
-                        </p>
+            </section>
+
+            <section class="wrap" id="accessible">
+                <h2 class="sec-title">PDFs for screen readers</h2>
+                <div class="honest">
+                    <p>
+                        A normal LaTeX PDF records where each letter sits on
+                        the page. It does not record that something is a
+                        heading, a table or a fraction. Aldine can make a
+                        second copy that does, and a web page of the same
+                        paper. You can listen to it in the editor before you
+                        send it.
+                    </p>
+                    <dl class="readings">
+                        <dt>On the page</dt>
+                        <dd><math alttext="x equals the fraction minus b plus or minus the square root of b squared minus 4 a c end root over 2 a end fraction"><mi>x</mi><mo>=</mo><mfrac displaystyle="true"><mrow><mo>−</mo><mi>b</mi><mo>±</mo><msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>−</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math></dd>
+                        <dt>Ordinary PDF</dt>
+                        <dd>x = −b ± √ b2 − 4ac 2a</dd>
+                        <dt>Tagged copy</dt>
+                        <dd>x equals the fraction minus b plus or minus the square root of b squared minus 4 a c end root over 2 a end fraction</dd>
+                    </dl>
+                    <p>
+                        This is a beta. In our last automated check 34 of 48 English
+                        papers had no misleading or doubtful place. We found a
+                        fault in one of them later, and no blind reader has
+                        tried it yet.
+                    </p>
+                    <div class="cta-row cta-row--start">
+                        <a class="btn" href="/accessible-pdf-latex/"
+                            >How to make an accessible PDF</a
+                        >
+                        <a class="btn" href="/ada-title-ii-latex/"
+                            >The US rule and LaTeX</a
+                        >
                     </div>
                 </div>
-                <p class="start-note">
-                    Optional, off by default (<code>ALDINE_MCP=1</code>). The
-                    endpoint is plain MCP: claude.ai, Claude Desktop, Cowork,
-                    Claude Code and any other MCP client get the tools; the
-                    PDF renders inline where the host supports MCP Apps.
-                    <a href="/latex-mcp/">Setup guide</a>
-                    &middot;
-                    <a
-                        href="https://github.com/trahloff/Aldine/blob/main/docs/AGENT_API.md#try-it-on-the-demo"
-                        >Try it on the demo instance</a
-                    >
-                </p>
             </section>
 
             <section class="wrap" id="features">
                 <h2 class="sec">Features</h2>
                 <div class="grid">
                     <div class="cell">
-                        <h3>Real-time collaboration</h3>
+                        <h3>Write at the same time</h3>
                         <p>
-                            CRDT-based (Yjs): multi-cursor, live presence,
-                            conflict-free by construction. Unlimited
-                            collaborators.
+                            You see your co-authors' cursors and their typing
+                            as it happens. Two people can work in the same
+                            paragraph. There is no limit on how many you
+                            invite.
                         </p>
                     </div>
                     <div class="cell">
-                        <h3>Git-native branches</h3>
+                        <h3>Branches and history</h3>
                         <p>
-                            Every project is a real git repository. Branch,
-                            merge, and inspect history from the UI, or publish
-                            the project and keep using VS Code.
+                            Every project is a git repository. You can make a
+                            branch, merge it and look at the history in the
+                            browser. A co-author who prefers VS Code clones the
+                            project and works there.
                             <a href="/overleaf-git/"
                                 >How this differs from git with Overleaf</a
                             >.
                         </p>
                     </div>
                     <div class="cell">
-                        <h3>Citations, solved</h3>
+                        <h3>Citations from Zotero</h3>
                         <p>
-                            Zotero library sync, paper search by title
-                            (OpenAlex), or paste a DOI: BibTeX appended and
-                            <code>\cite</code> inserted in one click.
+                            Connect your Zotero library and cite from it. If a
+                            paper is not in there, search for the title or
+                            paste the DOI, and Aldine writes the BibTeX entry
+                            and the <code>\cite</code> for you.
                             <a href="/zotero-latex/"
                                 >Zotero with LaTeX, three ways</a
                             >.
                         </p>
                     </div>
                     <div class="cell">
-                        <h3>Review mode</h3>
+                        <h3>Comments and suggestions</h3>
                         <p>
-                            Anchored comment threads on text selections, with
-                            suggested replacements the author accepts in one
-                            click.
+                            Select a sentence and leave a comment, or suggest a
+                            better one. The author accepts it with one click.
                         </p>
                     </div>
                     <div class="cell">
-                        <h3>Sandboxed compiles</h3>
+                        <h3>Typesetting on your server</h3>
                         <p>
-                            TeX Live in a no-egress container: dropped
-                            capabilities, restricted shell-escape, ~2s warm
-                            recompiles. pgfplots, biblatex and the journal
-                            classes out of the box; any package in one
-                            <code>tlmgr install</code> line, all of TeX Live
-                            one flag away.
+                            Papers are typeset in a container that has no
+                            internet access. The classes of many publishers
+                            are already there. If a package is missing, you add it with one
+                            line.
                             <a href="/self-hosting/"
                                 >Self-hosting with Docker Compose</a
                             >.
                         </p>
                     </div>
                     <div class="cell">
-                        <h3>GitHub, GitLab, Gitea and Forgejo sync</h3>
+                        <h3>GitHub, GitLab, Gitea and Forgejo</h3>
                         <p>
                             Import a repository or publish a project to a new
-                            one, push and pull, and open a pull or merge
-                            request from the editor. Works with GitHub,
-                            GitLab (gitlab.com or self-hosted), Gitea and
-                            Forgejo, Codeberg included.
+                            one. You push, pull and open a pull request from
+                            the editor.
                         </p>
                     </div>
                     <div class="cell">
                         <h3>Bring your Overleaf projects</h3>
                         <p>
-                            Download any Overleaf project as a ZIP and drop it
-                            on the home screen: root file detected, first
-                            typeset automatic.
+                            Download the project from Overleaf as a ZIP and
+                            drop it on the home screen. Aldine finds the main
+                            file and typesets it.
                         </p>
                     </div>
                     <div class="cell">
-                        <h3>Made for real papers</h3>
+                        <h3>From the PDF to the source</h3>
                         <p>
-                            SyncTeX both ways, whole-document word count,
-                            plain-English compile errors that jump to the
-                            offending line, one-click PDF download. Optional AI
-                            error diagnosis with your own key, or leave it
-                            100% AI-free.
+                            Double-click the PDF and you land on that line in
+                            the source. When a typeset fails, the error is
+                            explained in plain English and takes you to the
+                            line. There is an AI diagnosis too, but only if you
+                            add your own key.
                         </p>
                     </div>
                     <div class="cell">
-                        <h3>Your files stay yours</h3>
+                        <h3>Plain files on your disk</h3>
                         <p>
-                            Projects are plain .tex files in plain git repos on
-                            your disk, readable without Aldine running, and
-                            yours to take anywhere. AGPL-3.0, self-hosted,
-                            nothing phones home. One SQLite file by default;
-                            Postgres is the optional datastore.
+                            Your projects are .tex files in git repositories on
+                            your own server. You can read them without Aldine
+                            and take them anywhere. Aldine sends nothing home.
                         </p>
                     </div>
                     <div class="cell">
-                        <h3>Sign-in with your identity provider</h3>
+                        <h3>Your university's login</h3>
                         <p>
-                            Off by default for single use. Turn it on for
-                            email and password, Google, GitHub, ORCID,
-                            your own OpenID Connect provider (Keycloak,
-                            Authentik, Authelia, Pocket ID) or, since 1.29,
-                            SAML 2.0 and LDAP.
+                            Turn on accounts when you need them. People can
+                            sign in with Google, GitHub, ORCID, OpenID Connect,
+                            SAML or LDAP, or with a password.
                             <a href="/sso/">Sign-in setup</a>.
-                        </p>
-                    </div>
-                    <div class="cell">
-                        <h3>PDFs for screen readers</h3>
-                        <p>
-                            A tagged copy of your PDF and a web page in one
-                            run: formulas in words, headings, tables and
-                            figures marked. Your source stays as it is. A beta
-                            since 1.30, and some places are still read wrong.
-                            <a href="/accessible-pdf-latex/"
-                                >Accessible PDF from LaTeX</a
-                            >.
-                        </p>
-                    </div>
-                    <div class="cell">
-                        <h3>Claude as a collaborator</h3>
-                        <p>
-                            Connect your instance to Claude over MCP: Claude
-                            writes into the live document, typesets, and shows
-                            the PDF in the chat on claude.ai, Claude Desktop and
-                            Cowork (a signed link in Claude Code and other MCP
-                            clients). Every edit is a commit authored
-                            &ldquo;Claude&rdquo;, with a review-and-revert
-                            prompt. Optional, off by default.
-                            <a href="#agent">See it in action</a> or read
-                            <a href="/latex-mcp/"
-                                >how the LaTeX MCP server works</a
-                            >.
                         </p>
                     </div>
                 </div>
@@ -815,68 +767,52 @@
                 <div class="honest">
                     <p>
                         Overleaf Community Edition is good software, and it is
-                        open source too. Overleaf's own
+                        open source too.
                         <a
                             href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition"
-                            >comparison of Server Pro and Community Edition</a
-                        >
-                        lists
-                        <strong
-                            >commenting, real-time track changes, git
-                            integration and single sign-on</strong
-                        >
-                        as Server Pro features that Community Edition does not
-                        include, and its
+                            >Comments, track changes, git and single sign-on
+                            are only in Server Pro</a
+                        >, which Overleaf licenses separately. Both editions
                         <a
                             href="https://docs.overleaf.com/on-premises/getting-started/requirements/software-requirements"
-                            >software requirements</a
-                        >
-                        show it running next to MongoDB and Redis (both as of
-                        October 2026). In Aldine, review comments with
-                        suggested edits, git and Zotero are included at no cost
-                        (there is no paid tier), and the whole thing is two
-                        containers.
+                            >run next to MongoDB and Redis</a
+                        >. Aldine has comments with suggested edits, git and
+                        single sign-on for free, in two containers.
                     </p>
                     <p>
-                        Where Overleaf is the better choice: it
+                        If you need real track changes, take Server Pro,
+                        because Aldine does not have them. Overleaf has also
                         <a href="https://www.overleaf.com/about"
-                            >dates from 2011</a
+                            >been around since 2011</a
                         >
-                        and hosts a
+                        and has a
                         <a href="https://www.overleaf.com/latex/templates"
-                            >public template gallery</a
-                        >
-                        (both as of October 2026), and Server Pro has
-                        <a
-                            href="https://docs.overleaf.com/on-premises/welcome/server-pro-vs.-community-edition"
-                            >real-time track changes</a
-                        >
-                        (as of October 2026).
-                        Aldine is young (1.0 since October 2026) and has review comments with
-                        suggested edits, not keystroke-level tracking. The
-                        full table, with its sources, is on
+                            >big template gallery</a
+                        >. Aldine reached 1.0 in October 2026.
+                    </p>
+                    <p>
+                        The full table is on
                         <a href="/self-hosted-overleaf/"
-                            >self-hosting Overleaf (Community Edition, Server
-                            Pro) compared with Aldine</a
-                        >. For more options, see
+                            >self-hosting Overleaf compared with Aldine</a
+                        >. There are
                         <a href="/overleaf-alternatives/"
-                            >Overleaf alternatives you can self-host</a
-                        >.
+                            >other Overleaf alternatives you can self-host</a
+                        >, too.
+                    </p>
+                    <p class="checked-on">
+                        Overleaf's pages checked on 2 January 2027.
                     </p>
                 </div>
             </section>
 
             <section class="wrap" id="visual">
-                <h2 class="sec-title">Visual editing, done right</h2>
+                <h2 class="sec-title">Edit without seeing the LaTeX</h2>
                 <div class="honest">
                     <p>
-                        Aldine's visual mode is a rendering layer over the
-                        same LaTeX source. The source stays authoritative and
-                        byte-stable:
-                        <strong
-                            >it never changes a byte you didn't deliberately
-                            edit</strong
-                        >. What it renders and edits in place:
+                        In visual mode you see a formatted paper, but the file
+                        underneath is still your LaTeX. Aldine changes only
+                        what you edit. It does not tidy up the rest, so your
+                        git diff stays small.
                     </p>
                     <div class="demo-frame visual-shot">
                         <img
@@ -889,118 +825,141 @@
                     </div>
                     <div class="grid visual-grid">
                         <div class="cell">
-                            <h3>WYSIWYG math</h3>
+                            <h3>Formulas</h3>
                             <p>
-                                Click a formula to edit it in a real math
-                                editor; your changes write back as precise
-                                LaTeX. One the editor would rewrite (a
-                                <code>\label</code>, alignment, a comment or a
-                                line break inside) opens as source.
+                                Click a formula and edit it in place. Some
+                                formulas, for example with a
+                                <code>\label</code> or an alignment, open as
+                                LaTeX instead, because the math editor would
+                                rewrite them.
                             </p>
                         </div>
                         <div class="cell">
-                            <h3>Editable tables</h3>
+                            <h3>Tables</h3>
                             <p>
-                                Tables render as a grid. Edit cells, add rows
-                                and columns; each change is an exact source
-                                edit.
+                                Click into a table cell and type. You can add
+                                rows and columns too.
                             </p>
                         </div>
                         <div class="cell">
-                            <h3>Suggestions shown inline</h3>
+                            <h3>Suggestions in the text</h3>
                             <p>
-                                Review suggestions show inline as strikethrough
-                                + proposed text, accepted or dismissed in place.
+                                The old words are struck through and the new
+                                ones stand next to them. Accept or dismiss them
+                                right there.
                             </p>
                         </div>
                         <div class="cell">
-                            <h3>Paste to LaTeX</h3>
+                            <h3>Paste from Word</h3>
                             <p>
-                                Paste rich text from Word or Docs and it
-                                converts to clean LaTeX on the way in.
+                                Copy formatted text from Word or Google Docs,
+                                and it arrives as LaTeX.
                             </p>
                         </div>
                         <div class="cell">
-                            <h3>Live &amp; collab-safe</h3>
+                            <h3>LaTeX at your cursor</h3>
                             <p>
-                                The construct under your caret (or a
-                                co-author’s) reveals its source; everything else
-                                stays rendered.
+                                Where your cursor is, you see the LaTeX.
+                                Everywhere else you see the formatted text.
                             </p>
                         </div>
                         <div class="cell">
-                            <h3>One click away</h3>
+                            <h3>Switch any time</h3>
                             <p>
-                                Switch between Source and Visual in the toolbar,
-                                instantly, with no reload. Documents open as
-                                source until you pick Visual; your browser
-                                remembers the last choice.
+                                Source and Visual are two buttons in the
+                                toolbar. You start in Source, and your browser
+                                remembers what you picked last.
                             </p>
                         </div>
                     </div>
                 </div>
+            </section>
+
+            <section class="wrap" id="agent">
+                <h2 class="sec-title">Claude as a co-author</h2>
+                <div class="honest">
+                    <p>
+                        You can connect Claude to your Aldine and let it work
+                        on the paper with you. You see its edits appear in the
+                        open document while your cursor stays where it was. It
+                        typesets, reads the errors and fixes them. Each change
+                        is its own git commit by the author
+                        &ldquo;Assistant&rdquo;, and you can take all of it
+                        back. This is off until you turn it on.
+                    </p>
+                    <p>
+                        <a href="/latex-mcp/"
+                            >How to connect Claude to a LaTeX project</a
+                        ><br />
+                        <a
+                            href="https://github.com/trahloff/Aldine/blob/main/docs/AGENT_API.md#try-it-on-the-demo"
+                            >Try it on the demo</a
+                        >
+                    </p>
+                </div>
+                <div class="demo-frame visual-shot">
+                    <video
+                        src="assets/agent-demo.mp4"
+                        poster="assets/editor-dark.png"
+                        width="1440"
+                        height="900"
+                        preload="none"
+                        controls
+                        muted
+                        playsinline
+                        aria-label="Screen recording without sound: Claude edits a paper in Aldine. The steps are described below the video."
+                    ></video>
+                </div>
+                <details class="steps">
+                    <summary>What happens in the recording</summary>
+                    <ol>
+                        <li>A short paper is open, with the source on the left and the PDF on the right.</li>
+                        <li>Claude joins. Its icon appears at the top, and two lines of the abstract change.</li>
+                        <li>A new file, sections/discussion.tex, appears in the file list.</li>
+                        <li>Claude typesets the paper. The PDF opens in the viewer that Claude shows in the chat, and page 2 has the new Discussion section.</li>
+                        <li>Back in the editor, the history lists both changes with Claude's name. The recording is from an older version; today the name there is Assistant.</li>
+                        <li>A message says &ldquo;Claude edited 2 files&rdquo;. A click on Review opens the changes, with a button to revert them.</li>
+                    </ol>
+                </details>
             </section>
 
             <section class="wrap" id="start">
                 <h2 class="sec">Quick start</h2>
-                <div
-                    class="term"
-                    role="img"
-                    aria-label="Terminal: git clone, docker compose up, open localhost 8080"
-                >
-                    <div>
-                        <span class="p">$</span> git clone
-                        https://github.com/trahloff/Aldine &amp;&amp; cd Aldine
-                    </div>
-                    <div><span class="p">$</span> docker compose up -d</div>
-                    <div>
-                        <span class="p">$</span> open http://localhost:8080
-                    </div>
-                    <div class="c">
-                        # prebuilt images; the compiler is about 2.4 GB to
-                        download (TeX Live). Later starts take seconds.
-                    </div>
+                <pre class="term" tabindex="0"><code>curl -O https://raw.githubusercontent.com/trahloff/Aldine/main/deploy/docker-compose.yml
+docker compose up -d</code></pre>
+                <div class="honest">
+                    <p>
+                        Then open <code>http://localhost:8080</code>. The first
+                        start downloads about 2.4 GB, because TeX Live is in
+                        it. Later starts take seconds.
+                    </p>
+                    <p>
+                        There is no login at first, so anyone who can reach
+                        that port can open every project. Turn on accounts
+                        before you let other people in. The
+                        <a href="/self-hosting/">self-hosting guide</a> shows
+                        how, and covers upgrades and backups.
+                    </p>
                 </div>
-                <p class="start-note">
-                    Auth off by default for single use; one env var turns on
-                    logins, SSO, and sharing. Storage is one SQLite file
-                    by default, with Postgres as the optional datastore.
-                    <a href="/self-hosting/"
-                        >Full guide: self-hosting Aldine with Docker
-                        Compose</a
-                    >
-                </p>
             </section>
 
             <section class="wrap faq" id="faq">
                 <h2 class="sec-title">Common questions</h2>
-                <h3>Is there an open-source alternative to Overleaf I can host myself?</h3>
-                <p>
-                    Yes. Aldine is an open-source (AGPL-3.0) collaborative LaTeX editor that you run on your own server as two Docker containers. Overleaf also publishes its own Community Edition; <a href="/self-hosted-overleaf/">self-hosting Overleaf (Community Edition, Server Pro) compared with Aldine</a> has the details.
-                </p>
-                <h3>Does it work with git and GitHub or GitLab?</h3>
-                <p>
-                    Every Aldine project is a real git repository with branches you create and merge from the UI. You can push and pull to GitHub, GitLab, Gitea or Forgejo and open a pull or merge request from the editor, and a co-author can clone the repository and keep using VS Code. See <a href="/overleaf-git/">git with Overleaf and a git-native alternative</a>.
-                </p>
                 <h3>Is it free, and how many collaborators can a project have?</h3>
                 <p>
-                    Aldine is free to self-host under AGPL-3.0, and the number of collaborators is not limited. There is no paid plan and no hosted service today. The <a href="/self-hosting/">self-hosting guide</a> lists what it needs to run.
+                    Aldine is free, and you can invite as many people as you like. It is open source under AGPL-3.0. There is no paid plan, and we do not host it for you. You need <a href="/self-hosting/">a server of your own</a>.
                 </p>
                 <h3>Can I import my Overleaf projects?</h3>
                 <p>
-                    Yes. Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. The root file is detected and the first typeset runs automatically. Since 1.29, an administrator can also move a whole self-hosted Overleaf with one command, people and history included.
+                    Yes. Download the project from Overleaf as a ZIP and drop it on the Aldine home screen. If your group runs its own Overleaf server, an administrator can move all of it with one command, with the people and the history.
                 </p>
                 <h3>Does it have track changes?</h3>
                 <p>
-                    Not at keystroke level. Aldine has review comments with suggested edits: select text, leave a threaded comment and optionally attach a replacement that the author accepts with one click.
+                    No, not the kind that records every keystroke. In Aldine you select some text, leave a comment and suggest other words. The author accepts them with one click.
                 </p>
                 <h3>Does it support single sign-on?</h3>
                 <p>
-                    Yes. With <code>AUTH_ENABLED=1</code>, people sign in with Google, GitHub, ORCID or your own OpenID Connect provider (Keycloak, Authentik, Authelia, Pocket ID), with SAML 2.0 or LDAP (both since 1.29), or with email and password. <code>ALDINE_SSO_ONLY=1</code> disables passwords. Setup is in the <a href="https://github.com/trahloff/Aldine/blob/main/docs/OIDC.md">OIDC guide</a>, the <a href="https://github.com/trahloff/Aldine/blob/main/docs/SAML.md">SAML guide</a> and the <a href="https://github.com/trahloff/Aldine/blob/main/docs/LDAP.md">LDAP guide</a>.
-                </p>
-                <h3>Can Claude edit and compile my LaTeX project?</h3>
-                <p>
-                    Yes, through Aldine's built-in MCP server: Claude reads and edits the files, typesets, reads the errors back, shows the PDF and commits each change to git for you to review or revert. The <a href="/latex-mcp/">LaTeX MCP server guide</a> shows how to connect claude.ai, Claude Desktop or Claude Code.
+                    Yes, with OpenID Connect, SAML 2.0 or LDAP, and with Google, GitHub or ORCID. You can also switch passwords off. The <a href="/sso/">single sign-on guide</a> has the settings.
                 </p>
             </section>
         </main>
@@ -1032,6 +991,7 @@
                     <a href="/self-hosting/">Self-hosting guide</a>
                     <a href="/zotero-latex/">Zotero with LaTeX</a>
                     <a href="/accessible-pdf-latex/">Accessible PDF from LaTeX</a>
+                    <a href="/ada-title-ii-latex/">ADA Title II and LaTeX</a>
                     <a href="/overleaf-free-plan/">Overleaf free plan</a>
                     <a href="/overleaf-free-trial/">Overleaf free trial</a>
                     <a href="/overleaf-compile-timeout/">Overleaf compile timeout</a>
