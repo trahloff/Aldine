@@ -72,6 +72,13 @@ function mendOf({ kind, text }) {
 const isForInformation = ({ kind, text, same }) => kind === 'decoration' || kind === 'answer' || (kind === 'title' && /named after the largest text/.test(text)) || ['unexplained', 'coloured', 'nowhere'].includes(same);
 
 /**
+ * Whether a note says that the file may fall short of PDF/UA-1. All that are
+ * open do, but for those marked `isBeside`: they tell of something that the
+ * page itself lacks, or that is right in the file and could be said better.
+ */
+const fallsShort = (note) => !isForInformation(note) && !note.isBeside;
+
+/**
  * The notes of the report: [{ kind, text, mend, open, file, line, page, places }].
  * `rows`: those found, with their places; `same` of one: what it has in common
  * with others that are told together with it. `open`: whether something is left
@@ -95,4 +102,4 @@ function notesFor(rows) {
   return out;
 }
 
-module.exports = { notesFor, mendOf };
+module.exports = { notesFor, mendOf, fallsShort };

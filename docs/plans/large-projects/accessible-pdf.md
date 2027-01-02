@@ -17,7 +17,9 @@ state universities among them, take effect.
 A paper counts only if all of this holds:
 
 1. The pages look the same, and no word, link or bookmark is lost.
-2. The file claims PDF/UA and veraPDF finds nothing.
+2. veraPDF finds nothing, but for the missing label in a file that does not
+   claim PDF/UA-1. It claims that only when Aldine's own check found nothing
+   that falls short of it.
 3. The tags are true to the LaTeX source: heading levels, whole paragraphs in
    order, every table cell with its header, one figure per picture, captions
    with their float, every formula with MathML or a spoken text.

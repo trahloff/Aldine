@@ -288,7 +288,7 @@ async function make({ absDir, rootFile, engine, web = false, typeset, run, stopp
 
   const child = await run('prlimit', [
     `--data=${MEM_MB * 1024 * 1024 + codeRange()}`, '--', process.execPath, `--max-old-space-size=${HEAP_MB}`, `--max-semi-space-size=${YOUNG_MB}`, CHILD,
-    JSON.stringify({ dir: absDir, rootFile, runIn, engine, ...files, out, fonts: FONTS, glyphs: inTeX(GLYPHS), missing: lostCharacters(log), until: deadline - LEFT_FOR_ANSWER_MS, web: page && { out: page, font: inTeX(MATH_FONT) } }),
+    JSON.stringify({ dir: absDir, rootFile, runIn, engine, ...files, out, fonts: FONTS, glyphs: inTeX(GLYPHS), missing: lostCharacters(log), hasErrors: errors.some((e) => !OF_THE_SOURCES.test(e.message)), until: deadline - LEFT_FOR_ANSWER_MS, web: page && { out: page, font: inTeX(MATH_FONT) } }),
   ], { cwd: outAbs, env: fs.existsSync(COMPILED) ? { NODE_COMPILE_CACHE: COMPILED } : {}, read: [absDir, __dirname, process.execPath, FONTS, '/proc/self/limits', '/proc/meminfo'], write: [outAbs], timeoutMs: left() });
   if (stopped()) return no('stopped', null);
   const answer = lastAnswer(child.out);

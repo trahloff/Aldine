@@ -11,10 +11,17 @@ until you enable it there again.
 
 ## What you can rely on
 
-The structure of the PDF follows PDF/UA, the standard for accessible PDFs, and
-is made to be read by screen readers. That does not mean that your PDF meets
+The PDF is built to follow PDF/UA-1, the standard for accessible PDFs, and is
+made to be read by screen readers. That does not mean that your PDF meets
 PDF/UA, [WCAG](https://www.w3.org/TR/WCAG21/) or a law: nobody has shown that.
-The file carries the label "PDF/UA-1" that programs look for. That is no proof
+
+The file carries the label "PDF/UA-1" that programs look for only when Aldine's
+own check found nothing that falls short of it. It has no label while a figure
+has no description, a table has no header row that was recognised, the paper has
+no title, a font is not in the file or TeX reports errors, for example. Mend
+what the dialog lists and make the PDF again: then the label is there. Questions
+about your notation do not hold it back. Neither does what your usual PDF lacks
+too, such as a source that is not in the bibliography. The label is no proof
 either. Many papers still have a place that is read in a misleading way, see
 [How well it reads](#how-well-it-reads). If you have to meet a rule, hear the
 PDF with [Read aloud](#hear-it-in-aldine) and have it checked by someone who

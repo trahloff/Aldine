@@ -62,7 +62,7 @@ const written = (own, names) => {
   const info = pdf.get(pdf.trailer.get('Info'));
   info.delete('Author');
   if (own) info.set('Author', new Str(Buffer.from(own)));
-  describe(pdf, 'Mills', 'en-US', names);
+  describe(pdf, 'Mills', 'en-US', { names });
   return metadata(new Pdf(pdf.save('1.7')));
 };
 const seq = (...names) => `<dc:creator><rdf:Seq>${names.map((n) => `<rdf:li>${n}</rdf:li>`).join('')}</rdf:Seq></dc:creator>`;

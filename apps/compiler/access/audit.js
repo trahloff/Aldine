@@ -1152,7 +1152,7 @@ function audit({ doc, title, links = [], placed, record, at, aux, dir, lines = (
     const unprinted = x.role === 'Formula' ? unprintedIn(x) : [];
     for (const sign of unprinted) {
       const first = charsOf(x).find((p) => p.file) || piecesOf(x)[0];
-      notes.push({ kind: 'glyph', check: 'unprinted', same: 'unprinted', sign, command: TYPED_AS.get(sign), text: `The sign ${sign} stands in a formula of the source, but not on the page: LaTeX does not print it there when it is typed directly`, mend: `Write ${TYPED_AS.get(sign)} instead`, event: first, page: pageOf(first) });
+      notes.push({ kind: 'glyph', check: 'unprinted', same: 'unprinted', isBeside: true, sign, command: TYPED_AS.get(sign), text: `The sign ${sign} stands in a formula of the source, but not on the page: LaTeX does not print it there when it is typed directly`, mend: `Write ${TYPED_AS.get(sign)} instead`, event: first, page: pageOf(first) });
     }
     if (unprinted.length) return;
     if (x.role === 'Formula') { checkFormula(x, note, record.fonts, vocabulary); checkOddFormula(x, note, record.fonts); }

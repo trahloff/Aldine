@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const access = path.resolve(here, '../../compiler/access');
 const { tag } = require(path.join(access, 'tag.js'));
-const { notesFor, mendOf } = require(path.join(access, 'notes.js'));
+const { notesFor, mendOf, fallsShort } = require(path.join(access, 'notes.js'));
 const { lostNotes } = require(path.join(access, 'index.js'));
 const { linksToNothing, safeAddress } = require(path.join(access, 'targets.js'));
 const { Pdf, Str, Name } = require(path.join(access, 'pdf.js'));
@@ -31,6 +31,34 @@ eq([write('nothing-to-tell-the-author').report.notes, write('nothing-to-tell-the
 for (const name of ['copies', 'meant-columns', 'items-of-tasks', 'code-over-the-page', 'blocks']) {
   const { notes, doubts } = write(name).report;
   eq([notes.filter((n) => n.kind === 'order'), doubts.some((d) => d.check === 'place')], [[], true], `${name}: what is read where it belongs is for those who mend the writer`);
+}
+
+// ---- the label PDF/UA-1 stands only in a file in which nothing was found that it lacks
+{
+  const from = path.join(here, 'fixtures/accessible/ieee');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'label-'));
+  const typed = fs.readFileSync(path.join(from, 'main.tex'), 'utf8');
+  const made = (tex, more = {}) => {
+    fs.writeFileSync(path.join(dir, 'main.tex'), tex);
+    return tag({ pdf: fs.readFileSync(path.join(from, 'main.pdf')), record: fs.readFileSync(path.join(from, 'main.record')), dir, rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null, ...more });
+  };
+  const labelOf = ({ pdf, report }) => {
+    const file = new Pdf(pdf);
+    return [/<pdfuaid:part>1</.test(file.data(file.get(file.root().get('Metadata'))).toString()), report.standard];
+  };
+  const bare = made(typed);
+  eq([bare.report.figures.length, ...labelOf(bare)], [1, false, null], 'a figure without a description: no label');
+  const described = typed.replace('{example-image-a}', '[alt={A bird in the morning.}]{example-image-a}').replace('][alt', ',alt');
+  const whole = made(described);
+  eq([whole.report.figures.length, ...labelOf(whole)], [0, true, 'PDF/UA-1'], 'made again with one: the label is there');
+  eq(labelOf(made(described, { hasErrors: true })), [false, null], 'not where TeX stopped at an error: what is missing nobody knows');
+  fs.rmSync(dir, { recursive: true });
+  const asked = write('answers');
+  eq([asked.report.open.ask.length > 0, ...labelOf(asked)], [true, true, 'PDF/UA-1'], 'questions about the notation could make it read better, and do not count');
+  const header = write('brackets-in-french');
+  eq([header.report.notes.filter((n) => n.open).map((n) => n.kind), ...labelOf(header)], [['table'], false, null], 'a table without a header row does');
+  const open = { kind: 'glyph', text: 'The page shows an empty box', open: true };
+  eq([open, { ...open, isBeside: true }, { kind: 'decoration', text: 'x' }].map(fallsShort), [true, false, false], 'what the page itself lacks, and what is for information, do not');
 }
 
 // ---- each thing once, with its places and with what to do

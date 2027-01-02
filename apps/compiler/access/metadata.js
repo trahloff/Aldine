@@ -1,4 +1,4 @@
-/** What the PDF says about itself: title, language, the claim to be PDF/UA-1, and what the author has said besides. */
+/** What the PDF says about itself: title, language, the claim to be PDF/UA-1 where it may be made, and what the author has said besides. */
 const { name, dict, textString, textOfString, Str, Stream } = require('./pdf.js');
 const { escape } = require('./mathml.js');
 
@@ -57,8 +57,8 @@ function authorsMetadata(pdf) {
 const xmlText = (s) => escape(s.replace(/[\0-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, ''));
 const DC = 'xmlns:dc="http://purl.org/dc/elements/1.1/"';
 
-/** Writes title, language and the claim to be PDF/UA-1, and keeps what the author's metadata says. `names`: the authors, for a PDF that names none. */
-function describe(pdf, title, language, names = []) {
+/** Writes title and language, and keeps what the author's metadata says. `names`: the authors, for a PDF that names none; `isUA`: whether the file says that it is PDF/UA-1. */
+function describe(pdf, title, language, { names = [], isUA = false } = {}) {
   const root = pdf.root();
   root.set('Lang', textString(language));
   root.set('ViewerPreferences', new Map(pdf.get(root.get('ViewerPreferences')) || []).set('DisplayDocTitle', true));
@@ -76,7 +76,7 @@ function describe(pdf, title, language, names = []) {
   info.set('Title', textString(title));
 
   const said = (key) => { const s = pdf.get(info.get(key)); return s instanceof Str ? textOfString(s).trim() : ''; };
-  const own = (about, more) => `<rdf:Description rdf:about="${about}" ${DC} xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/"><dc:title><rdf:Alt><rdf:li xml:lang="x-default">${xmlText(title)}</rdf:li></rdf:Alt></dc:title><dc:language><rdf:Bag><rdf:li>${xmlText(language)}</rdf:li></rdf:Bag></dc:language>${more}<pdfuaid:part>1</pdfuaid:part></rdf:Description>`;
+  const own = (about, more) => `<rdf:Description rdf:about="${about}" ${DC} xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/"><dc:title><rdf:Alt><rdf:li xml:lang="x-default">${xmlText(title)}</rdf:li></rdf:Alt></dc:title><dc:language><rdf:Bag><rdf:li>${xmlText(language)}</rdf:li></rdf:Bag></dc:language>${more}${isUA ? '<pdfuaid:part>1</pdfuaid:part>' : ''}</rdf:Description>`;
   const creators = (list) => (list.length ? `<dc:creator><rdf:Seq>${list.map((one) => `<rdf:li>${xmlText(one)}</rdf:li>`).join('')}</rdf:Seq></dc:creator>` : '');
   const authors = authorsMetadata(pdf);
   const isNamed = !!said('Author') || /\b(?:creator|Author)\b/.test(authors?.packet || '');

@@ -24,6 +24,9 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   Portuguese and Spanish. Where a unit can be read in two ways it stays letters.
 - Accessible PDF: the file names the authors of the paper when it can tell all
   of them for sure from the source.
+- Accessible PDF: the file carries the label PDF/UA-1 only when Aldine's check found
+  nothing that falls short of it, such as a figure without a description. Before,
+  every copy had it. Add what is missing and make it again, and the label is there.
 - Making an accessible PDF reads large source files and long logs faster.
 - The compiler image can be built from source again on servers whose kernel
   spreads addresses widely, such as Ubuntu 24.04 (`vm.mmap_rnd_bits=32`). The

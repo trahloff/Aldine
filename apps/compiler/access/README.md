@@ -109,7 +109,7 @@ unknown. Pages count from 1.
 {
   "version": 1,
   "engine": "pdf",
-  "standard": "PDF/UA-1",
+  "standard": null,
   "passed": false,
   "title": { "text": "A paper", "from": "source" },
   "language": { "tag": "en-US", "from": "default" },
@@ -133,6 +133,11 @@ unknown. Pages count from 1.
 }
 ```
 
+- `standard`: `"PDF/UA-1"` when the file says so in its metadata, else null. It
+  does when no figure, symbol, word outside a tag or font is open, TeX reported
+  no error, and no open note tells of something the file lacks. Questions
+  (`open`), doubts and the notes marked `isBeside` where they are written do not
+  count: what the page itself lacks, or what is right and could be said better.
 - `passed`: no figure, symbol, word outside a tag, font or note below is open. It is this program's own
   check, no certificate.
 - `language.from`: `document`; `words` when the document names none and its

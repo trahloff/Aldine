@@ -13,7 +13,7 @@ export default function AccessibleBeta() {
   return (
     <div className="access__beta" data-testid="accessible-beta">
       <p>
-        This is a beta. The structure follows PDF/UA and is made for screen readers, but in Aldine’s last check {LAST_CHECK}. Before you rely on the PDF, hear it with <strong>Read aloud…</strong> and, better still, have it checked by someone who uses a screen reader. Read aloud does not replace that check.{' '}
+        This is a beta. The PDF is built to follow PDF/UA-1 and is made for screen readers, but in Aldine’s last check {LAST_CHECK}. Before you rely on the PDF, hear it with <strong>Read aloud…</strong> and, better still, have it checked by someone who uses a screen reader. Read aloud does not replace that check.{' '}
         <a href={DOC} {...out} data-testid="accessible-how-well">How well it reads</a>
       </p>
       <p data-testid="accessible-guidelines">

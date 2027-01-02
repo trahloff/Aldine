@@ -182,7 +182,7 @@
 </div>
 <p class="src">You need no account. Bring nothing confidential: the demo is public and is wiped every night. There is no hosted version, so for regular use somebody has to <a href="/self-hosting/">run Aldine on a server</a>. <a href="/latex-editor-for-universities/">What your IT department will ask</a> is on its own page.</p>
 <p>Making the copy does not touch your source. Only what you add goes in: a description for each figure, and your answers as comment lines. The paper still typesets without Aldine.</p>
-<p>You get no certificate, and Aldine will not write figure descriptions for you. Every copy carries the label PDF/UA-1, even an unfinished one, so the label proves nothing.</p>
+<p>You get no certificate, and Aldine will not write figure descriptions for you. The copy carries the label PDF/UA-1 only when Aldine's own check finds nothing it lacks, such as a figure description. The check is automatic, so the label is no proof.</p>
 
 <h2 id="how-well">How well Aldine's copy reads today</h2>
 <div class="note" data-numbers="accessible-count">
@@ -190,7 +190,7 @@
 <p>Of the other 14, 11 had at least one place that misleads and 3 had a doubtful one. It can be a row label read as if it were data, or a name spelled out letter by letter. One such place was enough to fail the paper. Papers in other languages do worse, 5 of 13.</p>
 <p>This was an automated check. No blind reader has tested it yet, and that is the test we need most. If you use a screen reader, please <a href="https://github.com/trahloff/Aldine/discussions">tell us what you hear</a>.</p>
 </div>
-<p>Almost all of our test papers pass <a href="https://verapdf.org/">veraPDF</a>, an automatic check for PDF/UA. That says little. We broke a good paper in 30 ways, one at a time, and veraPDF passed 24 of the broken copies. All counts so far are in <a href="https://github.com/trahloff/Aldine/blob/main/docs/plans/large-projects/accessible-pdf.md">the project's notes</a>. How to use the feature is in <a href="https://github.com/trahloff/Aldine/blob/main/docs/ACCESSIBLE_PDF.md">the manual</a>.</p>
+<p>Almost all of our test papers passed <a href="https://verapdf.org/">veraPDF</a>, an automatic check for PDF/UA. That says little. We broke a good paper in 30 ways, one at a time, and veraPDF passed 24 of the broken copies. All counts so far are in <a href="https://github.com/trahloff/Aldine/blob/main/docs/plans/large-projects/accessible-pdf.md">the project's notes</a>. How to use the feature is in <a href="https://github.com/trahloff/Aldine/blob/main/docs/ACCESSIBLE_PDF.md">the manual</a>.</p>
 
 <h2 id="ways">Which way to choose</h2>
 <p><strong>You are starting a new document.</strong> Use <a href="https://latex3.github.io/tagging-project/documentation/usage-instructions">LaTeX's own tagging</a>, from the LaTeX Project. It aims at the newer standard PDF/UA-2, and with LuaLaTeX it writes the formulas as MathML by itself.</p>
