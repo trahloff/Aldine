@@ -112,7 +112,9 @@ Units behind a number are read in words, in all six languages: `12 m s⁻¹` is
 "12 meters per second". That holds for `siunitx` and for upright units typed by
 hand with a small space, as in `12\,\mathrm{m\,s^{-1}}`. Where a unit could be read
 in two ways, as in `W/mK` or `ms⁻¹`, or has no number before it, Aldine reads the
-letters. Units in plain text stay as they are: your screen reader says them its
+letters. It does the same where a letter may be an element or a constant, as in
+`g C m⁻²` or `h km s⁻¹ Mpc⁻¹`. A single `K`, `T` or `g` is a unit only with a
+package for units, or where the paper has it in a longer unit. Units in plain text stay as they are: your screen reader says them its
 own way.
 
 ## Title and authors

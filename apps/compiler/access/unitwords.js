@@ -33,8 +33,26 @@ const signOf = (text) => text.trim().replace(/μ/g, 'µ').replace(/\u2126/g, 'Ω
 
 /** Below a stroke these are typed for m s⁻¹ and W/(m K) as often as for one over a millisecond and a millikelvin. */
 const TWO_WAYS = /^m[sKVWJNATCFHL]$/;
-/** The elements, and letters for much else: by themselves they are units only where the paper loads a package for units. */
-const NEEDS_PACKAGE = /^[CFHl]$/;
+/** Products of single letters that are units. */
+const PRODUCTS = new Set(['N m', 'N s', 'W h', 'W s', 'A h', 'A s', 'V s', 'V A', 'J s', 'C m', 'T m']);
+/** Elements too, and the T of tritium. */
+const ELEMENT = /^[CNHFKT]$/;
+const isMass = (f) => /^(?:.?g|.?mol)$/u.test(f.sign);
+/** Whether such letters mean something else in one of the sciences, whatever packages are loaded; a name for only some of them would be wrong as well. */
+function isSomethingElse(factors) {
+  const above = factors.filter((f) => f.power > 0);
+  // ms⁻¹ and W/mK
+  if (factors.some((f) => f.power < 0 && TWO_WAYS.test(f.sign))) return true;
+  // g C m⁻² is carbon, and mg W kg⁻¹ tungsten; J mol⁻¹ K⁻¹ is heat
+  const isHeat = above.some((f) => /^(?:.?J|.?W|.?eV|erg)$/u.test(f.sign));
+  if (factors.some(isMass) && factors.some((f) => ELEMENT.test(f.sign) && !(f.sign === 'K' && f.power < 0 && isHeat))) return true;
+  if (above.some(isMass) && factors.some((f) => /^[VW]$/.test(f.sign))) return true;
+  // 158 A GeV, where A counts nucleons
+  if (factors.some((f) => f.sign === 'A') && factors.some((f) => /eV$/.test(f.sign))) return true;
+  // 100 h⁻¹ Mpc and 100 h km s⁻¹ Mpc⁻¹, where h is the constant of Hubble; only W h and A h are hours times something
+  const hours = factors.find((f) => f.sign === 'h');
+  return !!hours && (factors.some((f) => /pc$/.test(f.sign)) || (hours.power < 0 ? !above.length : above.length > 1 && !(above.length === 2 && above.some((f) => /^.?[WA]$/u.test(f.sign)))));
+}
 const PACKAGES = ['siunitx', 'SIunits', 'siunits', 'units', 'physunits', 'unitsdef'];
 
 const isSign = (x, signs) => x?.type === 'mo' && !!x.text && signs.includes(x.text);
@@ -164,20 +182,20 @@ function rowsOf(tree, see, holder = null) {
   });
 }
 
-/** The number the text has right before a formula, and whether it counts something: "Table 3 m" has none. Null where there is none. */
+/** The number the text has right before a formula, and whether it counts something: "Table 3" does not, and behind another capital, "Mill 3 m", a single letter may be a part of the name. Null where there is none. */
 function numberInText(siblings, at) {
   const [before, x] = [siblings[at - 1], siblings[at]];
   if (before?.role === 'Formula' && before.tree && !before.display) {
     const kids = before.tree.type === 'mrow' ? before.tree.kids : [before.tree];
     const found = numberBefore(kids, kids.length);
-    return found && { isOne: found.isOne, isLabel: false };
+    return found && { isOne: found.isOne, isLabel: false, isHeading: false };
   }
   if (!before?.pieces) return null;
   const [last, first] = [before.pieces.findLast(isText), piecesOf(x).find(isText)];
   // the mark of a note
   if (!last || !first || last.size < 0.9 * first.size) return null;
   const [, word, number] = /(\S*)\s*(?<![\p{L}\d.,])([\d.,\u202f]*\d)\s*$/u.exec(wordsOf(before.pieces)) || [];
-  return number ? { isOne: number === '1' && !/[×±–-]$/.test(word), isLabel: /^\(?\p{Lu}\p{L}*\.?$/u.test(word) || /^(?:no|nos|sec|fig|eq|ref|table|figure|section|equation|step|case|line|page)s?\.?$/i.test(word) } : null;
+  return number ? { isOne: number === '1' && !/[×±–-]$/.test(word), isHeading: /^\(?\p{Lu}\p{L}*\.?$/u.test(word), isLabel: /^\(?(?:no|nos|sec|fig|eq|ref|table|figure|section|equation|step|case|line|page)s?\.?$/i.test(word) } : null;
 }
 
 /** `doc`: the paper; `uses(name)`: whether it loads a package. Names the units behind the numbers of its formulas. */
@@ -208,32 +226,38 @@ function tellUnits(doc, uses) {
         // s⁻¹ over a column and [m]
         if (run && (run.factors.length > 1 || run.factors[0].power < 0 || (isFirst && run.to === kids.length - 1 && /[([]\s*$|\b(?:in|per|units? of)\s*$/.test(before())))) { i = run.to; continue; }
         const own = kids[i]?.type === 'msup' || kids[i]?.type === 'msub' || kids[i]?.type === 'msubsup' ? kids[i].base : kids[i];
+        // T/K heads a column of kelvins
+        if (isSign(kids[i - 1], '/') && kids[i - 2]?.type === 'mi' && !isUpright(kids[i - 2]) && i === kids.length - 1) continue;
         if (isUpright(own) && /^\p{L}$/u.test(own.text.trim())) alone.add(own.text.trim());
       }
       return done;
     });
   }
   const byRow = Map.groupBy(found, (r) => r.kids);
+  /** Signs that are units somewhere in the paper beyond doubt. */
+  const meant = new Set();
   const isSure = (run) => {
-    const { kids, from, to, factors, hasGap: isApart, isLabel } = run;
-    if (!endsHere(kids, to)) return false;
-    // ms⁻¹ and W/mK
-    if (factors.some((f) => f.power < 0 && TWO_WAYS.test(f.sign))) return false;
-    // 100 h⁻¹ Mpc, where h is the constant of Hubble
-    if (factors.some((f) => f.sign === 'h' && f.power < 0) && (factors.some((f) => /pc$/.test(f.sign)) || !factors.some((f) => f.power > 0))) return false;
-    const long = factors.some((f) => [...f.sign].length > 1);
-    const isOfMetersOrSeconds = factors.length > 1 && factors.some((f) => f.power < 0) && factors.some((f) => /^[msg]$/.test(f.sign));
-    if (long || isOfMetersOrSeconds) return true;
-    if (factors.some((f) => alone.has(f.sign))) return false;
-    // 5 N m, and no 2 Hm
-    if (factors.length > 1) return isApart || hasPackage || kids.slice(from, to + 1).some((k) => isPlainRow(k) && k.kids.some((y) => y.parted || isBlank(y)));
+    const { kids, from, to, factors, hasGap: isApart, isLabel, isHeading } = run;
+    if (isLabel || !endsHere(kids, to) || isSomethingElse(factors)) return false;
+    const isPlainLetter = (f) => [...f.sign].length === 1 && !/^[msgΩ]$/.test(f.sign);
+    if (factors.length > 1) {
+      if (factors.some((f) => isPlainLetter(f) && alone.has(f.sign))) return false;
+      // 5 N m, and no 2 Hm
+      const isSpaced = isApart || hasPackage || kids.slice(from, to + 1).some((k) => isPlainRow(k) && k.kids.some((y) => y.parted || isBlank(y)));
+      if (!isSpaced && factors.some(isPlainLetter)) return false;
+      // letters in a row are a unit where one is below a stroke, where one is no single letter, or where the product is a known one
+      return factors.some((f) => f.power < 0 || [...f.sign].length > 1) || (isSpaced && PRODUCTS.has(factors.map((f) => f.sign).join(' ')));
+    }
     const [{ sign }] = factors;
+    if ([...sign].length > 1) return true;
+    if (!isApart || isHeading || alone.has(sign)) return false;
+    if (!/^[ms]$/.test(sign)) return hasPackage || meant.has(sign);
     // 2 h 30 m and 5 m 12 s are times
     const isTime = (o) => o && /^(?:hr?|s|min)$/.test(o.factors[0].sign) && !kids.slice(Math.min(o.to, to) + 1, Math.max(o.from, from)).some((k) => k.type === 'mo');
     const own = sign === 'm' ? byRow.get(kids) : [];
-    const isOfTime = [-1, 1].some((n) => isTime(own[own.indexOf(run) + n]));
-    return isApart && !isLabel && !isOfTime && (hasPackage || !NEEDS_PACKAGE.test(sign));
+    return ![-1, 1].some((n) => isTime(own[own.indexOf(run) + n]));
   };
+  for (const run of found) if (run.factors.length > 1 && isSure(run)) for (const { sign } of run.factors) meant.add(sign);
   for (const [x, runs] of Map.groupBy(found.filter(isSure), (r) => r.x)) {
     const display = !!x.display;
     // told in another way since, which is not undone

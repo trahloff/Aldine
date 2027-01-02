@@ -44,7 +44,7 @@ module.exports = {
   units: { meter: ['metro', 'metri'], second: ['secondo', 'secondi'], gram: ['grammo', 'grammi'], kelvin: ['kelvin', 'kelvin'], ampere: ['ampere', 'ampere'], volt: ['volt', 'volt'], watt: ['watt', 'watt'], joule: ['joule', 'joule'], newton: ['newton', 'newton'], tesla: ['tesla', 'tesla'], coulomb: ['coulomb', 'coulomb'], farad: ['farad', 'farad'], henry: ['henry', 'henry'], liter: ['litro', 'litri'], hertz: ['hertz', 'hertz'], pascal: ['pascal', 'pascal'], electronvolt: ['elettronvolt', 'elettronvolt'], mole: ['mole', 'moli'], parsec: ['parsec', 'parsec'], year: ['anno', 'anni'], radian: ['radiante', 'radianti'], steradian: ['steradiante', 'steradianti'], jansky: ['jansky', 'jansky'], erg: ['erg', 'erg'], hour: ['ora', 'ore'], minute: ['minuto', 'minuti'], arcsecond: ["secondo d'arco", "secondi d'arco"], arcminute: ["minuto d'arco", "minuti d'arco"], ohm: ['ohm', 'ohm'], barn: ['barn', 'barn'] },
   prefixed: (prefix, unit) => ({ kilo: 'chilo', hecto: 'etto' }[prefix] || prefix) + unit,
   /** "per" is said of a product. */
-  per: (unit) => (/^[aeiouh](?!ertz)/i.test(unit) ? `all'${unit}` : /^s[^aeiou]/.test(unit) ? `allo ${unit}` : `al ${unit}`),
+  per: (unit) => (/^[aeiouh](?!ertz)/i.test(unit) ? `all'${unit}` : /^s[^aeiou]/.test(unit) ? `allo ${unit}` : /mole$/.test(unit) ? `alla ${unit}` : `al ${unit}`),
   words: `
 equals|uguale a
 is equal to|uguale a

@@ -73,7 +73,37 @@ for (const [what, ...kids] of [
 }
 // a letter the paper sets upright for something of its own
 eq(paper([formula(up('K'), mo('='), it('k')), formula(mn('3'), up('K', gap))])[1].alt, '3 capital K');
-eq(paper([formula(mn('3'), up('K', gap))])[0].alt, '3 kelvins');
+// by itself a capital, a g or an h is a unit only where the paper says so: by a package, or by a unit it stands in
+for (const [sign, unit] of [['K', 'kelvins'], ['T', 'teslas'], ['g', 'grams'], ['N', 'newtons'], ['h', 'hours']]) {
+  const lone = () => formula(mn('3'), up(sign, gap));
+  eq(paper([lone()])[0].alt, lone().alt, `a lone ${sign}`);
+  eq(paper([lone()], ['siunitx'])[0].alt, `3 ${unit}`);
+}
+eq(paper([formula(mn('3'), up('K', gap)), formula(mn('2'), up('W', gap), to(up('m', gap), -1), to(up('K', gap), -1))]).map((x) => x.alt), ['3 kelvins', '2 watts per meter per kelvin']);
+// T/K heads a column of kelvins, and does not speak against one
+eq(paper([formula(it('T'), mo('/'), up('K')), formula(mn('2'), up('W', gap), to(up('m', gap), -1), to(up('K', gap), -1))])[1].alt, '2 watts per meter per kelvin');
+// one capital that is no unit in the paper is none in a longer row either
+eq(paper([formula(up('N'), mo('='), it('k')), formula(mn('2'), up('N', gap), to(up('m', gap), -2))])[1].alt, formula(mn('2'), up('N', gap), to(up('m', gap), -2)).alt);
+// what another science means by such letters, with a package for units or without one
+for (const [what, ...kids] of [
+  ['carbon', up('g', gap), up('C', gap), to(up('m', gap), -2), to(up('yr', gap), -1)],
+  ['nitrogen', up('mg', gap), up('N', gap), to(up('L', gap), -1)],
+  ['carbon by its amount', up('mol', gap), up('C', gap), to(up('m', gap), -2)],
+  ['nitrogen by its amount', up('mmol', gap), up('N', gap), to(up('m', gap), -3)],
+  ['hydrogen', up('mol', gap), up('H', gap), to(up('s', gap), -1)],
+  ['potassium', up('g', gap), up('K', gap), to(up('kg', gap), -1)],
+  ['fluorine', up('mg', gap), up('F', gap), to(up('L', gap), -1)],
+  ['per carbon', up('mg', gap), to(up('C', gap), -1), to(up('s', gap), -1)],
+  ['tungsten', up('mg', gap), up('W', gap), to(up('m', gap), -2)],
+  ['nucleons', up('A', gap), up('GeV', gap)],
+  ['the constant of Hubble above', up('h', gap), up('km', gap), to(up('s', gap), -1), to(up('Mpc', gap), -1)],
+  ['the constant of Hubble before a length', up('h', gap), up('Mpc', gap)],
+  ['hours among lengths', up('h', gap), up('km', gap), to(up('s', gap), -1)],
+]) for (const packages of [[], ['siunitx']]) eq(paper([formula(mn('12'), ...kids)], packages)[0].alt, formula(mn('12'), ...kids).alt, what);
+eq(told(mn('5'), up('m', gap), up('s', gap)), formula(mn('5'), up('m', gap), up('s', gap)).alt, 'two letters in a row that make no unit');
+eq(told(mn('8.3'), up('J', gap), to(up('mol', gap), -1), to(up('K', gap), -1)), '8.3 joules per mole per kelvin');
+eq(told(mn('2'), up('kW', gap), up('h', gap)), '2 kilowatt hours');
+eq(paper([text('of Table 3 '), formula(up('km'))])[1].alt, 'km', 'behind the number of a table');
 // what siunitx has set can be a farad
 eq(paper([formula(mn('3'), up('F', gap))], ['siunitx'])[0].alt, '3 farads');
 
@@ -95,7 +125,9 @@ eq(Object.fromEntries(Object.keys(LANGUAGES).map((l) => [l, inLanguage(l, ...spe
 });
 assert.match(inLanguage('de', ...speed).mathml, /intent="_Kilometer-pro-Sekunde-pro-Megaparsec"/);
 eq(inLanguage('fr', mn('9.81'), up('m', gap), to(up('s', gap), -2)).alt, '9.81 mètres par seconde au carré');
-eq(inLanguage('de', mn('1'), up('h', gap)).alt, '1 Stunde');
+eq(inLanguage('de', mn('1'), up('hr', gap)).alt, '1 Stunde');
+eq(inLanguage('it', mn('8'), up('J', gap), to(up('mol', gap), -1)).alt, '8 joule alla mole');
+eq(inLanguage('it', mn('8'), up('J', gap), to(up('mmol', gap), -1)).alt, '8 joule alla millimole');
 const units = Object.keys(LANGUAGES.de.units);
 for (const l of Object.keys(LANGUAGES)) {
   eq(Object.keys(LANGUAGES[l].units), units, `${l}: the units of German`);

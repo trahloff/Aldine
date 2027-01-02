@@ -367,7 +367,9 @@ more than the one before:
 Behind all of them `unitwords.js` says the units behind a number in words: 12 m s⁻¹
 is "12 meters per second". All signs of the unit have to be known, upright and
 readable in one way only, or all stay letters: W/mK, ms⁻¹, 2 A without a gap, and a
-letter the paper sets upright for something else. A unit with no number before it
+letter the paper sets upright for something else. So do the letters of g C m⁻², where
+C is carbon, and of h km s⁻¹ Mpc⁻¹, whatever packages are loaded. A capital, g or h
+by itself needs a package for units or a longer unit of the paper that has it. A unit with no number before it
 stays letters too, as does what is plain text and no formula: that is read as it
 stands. The names of the units in the other languages are in `units` of each table.
 
