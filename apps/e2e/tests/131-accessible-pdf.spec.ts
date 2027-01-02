@@ -1118,6 +1118,20 @@ test.describe('accessible PDF', () => {
     expect(left).toEqual(['j1']);
   });
 
+  test('says that one of yours waits for another paper, and does not ask again by itself', async ({ page, request }) => {
+    id = await paper(request, 'Accessible second');
+    await answers(page, id, [{ report: report({ passed: true }) }]);
+    const waits = 'You already have an accessible PDF waiting in line, for another project or branch. Try again when that one has begun, or cancel it where you asked for it.';
+    let asked = 0;
+    await page.route(`**/api/projects/${id}/accessible`, (route) => (asked++ ? route.fallback() : route.fulfill({ status: 409, json: { error: waits } })));
+    await openProject(page, id);
+    await openDialog(page);
+    await expect(page.getByTestId('accessible-error')).toHaveText(waits);
+    expect(asked).toBe(1);
+    await page.getByTestId('accessible-dialog').getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByTestId('accessible-status')).toContainText('Your accessible PDF is made');
+  });
+
   test('says that another one is being made, and tries again', async ({ page, request }) => {
     id = await paper(request, 'Accessible busy');
     const made = await answers(page, id, [{ report: report({ passed: true }) }]);

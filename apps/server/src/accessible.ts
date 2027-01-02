@@ -36,6 +36,9 @@ const JOB_TTL_MS = Number(process.env.ALDINE_ACCESSIBLE_JOB_TTL_MS || 30 * 60_00
 /** ALDINE_ACCESSIBLE_PDF=0: nobody on this server is offered one, and none is made. */
 export const accessibleOff = (): boolean => process.env.ALDINE_ACCESSIBLE_PDF === '0';
 export const ACCESSIBLE_OFF = 'Accessible PDFs are switched off on this server.';
+export const ACCESSIBLE_WAITS = 'You already have an accessible PDF waiting in line, for another project or branch. Try again when that one has begun, or cancel it where you asked for it.';
+/** Without sign-in a person is an address, and another may be behind the same one. */
+export const ACCESSIBLE_WAITS_HERE = 'An accessible PDF from your network address is already waiting in line, for another project or branch. Try again when that one has begun, or cancel it where it was asked for.';
 /**
  * With which engines the app offers one; null: with none, as it is switched off,
  * the compiler's image is too old or it has not answered yet. While the compiler
@@ -632,6 +635,20 @@ export function currentAccessible(owner: string, projectId: string, branch: stri
   return null;
 }
 
+/**
+ * Whether this person has one waiting already, whatever it is of: each has one
+ * place in line. One that runs is none, and a place nobody has asked about for
+ * AWAY_MS is given up here, as it would be at its turn.
+ */
+export function waitsForAccessible(owner: string): boolean {
+  for (const j of jobs.values()) {
+    if (!j.waiting || j.owner !== owner) continue;
+    if (Date.now() - j.seenAt <= AWAY_MS) return true;
+    forget(j);
+  }
+  return false;
+}
+
 /** Whoever asks for the one there is (currentAccessible): it stays in line until each of them has left. */
 export function joinAccessible(job: AccessibleJob): AccessibleJob {
   job.askers++;
@@ -641,7 +658,7 @@ export function joinAccessible(job: AccessibleJob): AccessibleJob {
 
 /**
  * Takes a place in line, or starts at once when nobody is in front. The caller
- * has checked who may ask. `begin`, asked when its turn comes, takes what the
+ * has checked who may ask, and that the owner has no other place (waitsForAccessible). `begin`, asked when its turn comes, takes what the
  * run needs of its owner's share: until it says true the job waits and holds
  * nothing. `end` runs once after a job that began, whichever way it ended.
  */

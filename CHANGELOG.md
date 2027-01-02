@@ -31,6 +31,8 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
   and what still needs you: "2 figures still need a description". When nothing is
   open it says that this is what Aldine's check found, and to listen before you
   share it.
+- Accessible PDF: each person has one place in line, so nobody can fill the line with
+  many papers. Asking for a second one while the first waits says so and what to do.
 - Making an accessible PDF reads large source files and long logs faster.
 - The compiler image can be built from source again on servers whose kernel
   spreads addresses widely, such as Ubuntu 24.04 (`vm.mmap_rnd_bits=32`). The

@@ -49,7 +49,7 @@ import { unzip, zipEntryCount, ZipError } from './unzip.js';
 import { IMPORT_LIMIT } from './importlimit.js';
 import { archiveFolderName, branchArchive } from './archive.js';
 import { currentSubmission, jobView as submissionView, startSubmission, submissionJob, SUBMISSION_FILE_RE } from './submission.js';
-import { ACCESSIBLE_FILE_RE, ACCESSIBLE_OFF, accessibleJob, accessibleOff, accessibleOffer, accessibleView, currentAccessible, joinAccessible, latestAccessible, leaveAccessible, olderThanSource, startAccessible } from './accessible.js';
+import { ACCESSIBLE_FILE_RE, ACCESSIBLE_OFF, ACCESSIBLE_WAITS, ACCESSIBLE_WAITS_HERE, accessibleJob, accessibleOff, accessibleOffer, accessibleView, currentAccessible, joinAccessible, latestAccessible, leaveAccessible, olderThanSource, startAccessible, waitsForAccessible } from './accessible.js';
 import { ADDED_STYLES, CHANGES_FILE_RE, changesJob, changesView, currentChanges, DELETED_STYLES, startChanges, type AddedStyle, type DeletedStyle } from './changes.js';
 import { guessRoot, detectRoot, adoptRootIfUnset, detectBranchEngine } from './root.js';
 import { config } from './config.js';
@@ -3351,7 +3351,8 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
   // Accessible PDF (accessible.ts): up to several typesets' worth of work on a
   // copy, under the same budget and gates as a typeset, held from its turn in
   // line until it ends; whoever may typeset may ask for it. POST starts it or
-  // puts it in line (or answers with the one the same person has on the branch),
+  // puts it in line (or answers with the one the same person has on the branch,
+  // or refuses while another of theirs waits: one place each),
   // GET /:job follows it, POST /:job/leave gives up a place in line. GET without a job is the PDF made last on the branch and its web page, for
   // whoever may read the project's PDF, guests among them.
   app.post<{ Params: { id: string }; Body: { branch?: string } }>('/api/projects/:id/accessible', async (req, reply) => {
@@ -3361,11 +3362,21 @@ button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0
     const user = reqUser(req);
     const key = clientKey(req, user?.id);
     const url = submissionUrl(req.params.id, branch);
-    const running = currentAccessible(key, req.params.id, branch);
-    if (running) return reply.code(202).send(accessibleView(joinAccessible(running), url));
+    /** Answers with the one there is for the same branch, or refuses while another waits; false when there is neither. */
+    const answered = (): boolean => {
+      const own = currentAccessible(key, req.params.id, branch);
+      if (own) reply.code(202).send(accessibleView(joinAccessible(own), url));
+      // not 429: the dialog asks again by itself after one
+      else if (waitsForAccessible(key)) reply.code(409).send({ error: user ? ACCESSIBLE_WAITS : ACCESSIBLE_WAITS_HERE });
+      else return false;
+      return true;
+    };
+    if (answered()) return reply;
     if (user && await usage.overQuota(user.id)) return reply.code(402).send({ error: 'Monthly typeset limit reached — upgrade your plan for more compile time.' });
     if (isBranchClosed(req.params.id, branch)) return reply.code(400).send({ error: 'This branch is being deleted' });
     if (compileLimiter && !(await compileLimiter.take(key))) return reply.code(429).send({ error: 'Typeset budget reached for this minute — try again shortly' });
+    // another request of the same person may have come in between
+    if (answered()) return reply;
     const job = startAccessible(req.params.id, branch, key, reqAuthor(req), () => compileGate.tryAcquire(key), () => {
       compileGate.release(key);
       if (user) usage.recordCompile(user.id, Date.now() - job.startedAt).catch(() => {});

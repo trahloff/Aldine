@@ -411,6 +411,7 @@ The dialog says why, and what helps:
 | The marks and a package do not get along (LuaLaTeX, XeLaTeX) | Leave out the package or command the dialog names, or typeset with pdfLaTeX |
 | Boxes, tables or formulas stand in each other too deeply | Take some levels out |
 | Too large, or it took too long | Make one of each part, see [below](#long-papers-and-books) |
+| You already have one waiting in line | Try again when that one has begun, or cancel it in the tab where you asked for it |
 | Another one is being made | Try again in a minute. You see this only where several servers share one compiler |
 | The server ran out of memory | Try again when nobody else is typesetting. A paper of more than 300 pages may need more than the server has: make one of each part, see [below](#long-papers-and-books) |
 | The server is short of disk space | Tell whoever runs the server |
@@ -428,8 +429,11 @@ with `\includeonly` for example.
 Everyone who can typeset the project, with "Can view" too; only people who can
 edit can add descriptions. It counts as a typeset toward the server's limits.
 A server makes one at a time, and the others wait in line in the order they were
-asked for. While you wait you can go on typesetting, and **Cancel**, or closing the
-tab, gives up your place. The PDF is made from the text as it is when your turn comes.
+asked for. Each person has one place in line: while one of yours waits, you can
+ask for another only when it has begun, or after you cancel it. On a server
+without sign-in everyone behind one network address counts as one person. While
+you wait you can go on typesetting, and **Cancel**, or closing the tab, gives up
+your place. The PDF is made from the text as it is when your turn comes.
 Guests on a share link cannot typeset. Once somebody has made an accessible PDF
 of the branch, they can download it and its web page, and see when it was made
 and whether the project has changed since. Before that they do not see

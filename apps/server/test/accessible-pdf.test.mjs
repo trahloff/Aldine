@@ -73,6 +73,8 @@ async function person(email) {
 }
 const owner = await person('olive@example.com');
 const sam = await person('sam@example.com');
+const kim = await person('kim@example.com');
+const lee = await person('lee@example.com');
 const P = (await call('POST', '/api/projects', owner, { name: 'Tea & cups' })).json().id;
 const base = `/api/projects/${P}/accessible`;
 
@@ -255,12 +257,16 @@ const until = async (what, fn) => { for (let i = 0; i < 300; i++) { if (await fn
 const ANOTHER = 'Waiting for another accessible PDF on this server';
 const S = (await call('POST', '/api/projects', sam, { name: 'Sam’s' })).json().id;
 const S2 = (await call('POST', '/api/projects', sam, { name: 'Sam’s other' })).json().id;
+const K = (await call('POST', '/api/projects', kim, { name: 'Kim’s' })).json().id;
+const L = (await call('POST', '/api/projects', lee, { name: 'Lee’s' })).json().id;
 const start = async (project, who) => { const r = await call('POST', `/api/projects/${project}/accessible`, who, {}); eq(r.statusCode, 202, `nobody is turned away: ${r.body}`); return r.json(); };
 const leave = (project, job, who) => call('POST', `/api/projects/${project}/accessible/${job}/leave`, who);
 const names = async () => (await call('GET', `/api/projects/${S}/accessible`, sam)).json();
 /** Holds the compiler until `let()`. */
 const held = () => { let free; hold = new Promise((r) => { free = r; }); return () => { hold = null; free(); }; };
 
+const { compileGate } = await import('../src/ratelimit.ts');
+const samId = `u:${(await call('GET', '/api/auth/me', sam)).json().user.id}`;
 let free = held();
 const count = asked.length;
 const first = await start(P, owner);
@@ -268,20 +274,33 @@ await until('the first is with the compiler', () => asked.length > count);
 const second = await start(S, sam);
 eq([second.waiting, second.step, first.waiting], [true, ANOTHER, undefined], 'who comes second waits, and is told what for');
 eq((await start(S, sam)).job, second.job, 'one place for one person and branch');
-const third = await start(S2, sam);
-const fourth = await start(P, sam);
+const refused = await call('POST', `/api/projects/${S2}/accessible`, sam, {});
+eq([refused.statusCode, refused.json().error], [409, 'You already have an accessible PDF waiting in line, for another project or branch. Try again when that one has begun, or cancel it where you asked for it.'], 'nor a second one for another project');
+eq((await call('POST', `/api/projects/${S}/accessible`, sam, { branch: 'draft' })).statusCode, 409, 'nor for another branch');
+const own = await start(P, owner);
+eq(own.job, first.job, 'who has one running is given that');
+const O = (await call('POST', '/api/projects', owner, { name: 'Olive’s other' })).json().id;
+const beside = await start(O, owner);
+eq(beside.waiting, true, 'one that runs takes no place in line: its owner may wait with another');
+await leave(O, beside.job, owner);
+const third = await start(K, kim);
+const fourth = await start(L, lee);
 eq((await call('POST', `/api/projects/${S}/submission`, sam, {})).statusCode, 202, 'whoever waits may typeset');
 await call('PUT', `/api/projects/${S}/file`, sam, { branch: 'main', path: 'late.tex', content: 'x' });
 eq(fs.readdirSync(path.join(process.env.DATA_DIR, 'accessible-work')), [first.job], 'and takes no room on the disk');
 eq((await leave(S, second.job, owner)).statusCode, 403, 'nobody else gives up the place');
 await leave(S, second.job, sam);
 eq(await state(S, second.job, sam), ANOTHER, 'of two who asked for it, one still waits');
-await leave(S2, third.job, sam);
-eq(await state(S2, third.job, sam), 'gone', 'Cancel gives up the place');
+await leave(K, third.job, kim);
+eq(await state(K, third.job, kim), 'gone', 'Cancel gives up the place');
+const anew = await start(O, owner);
+eq(anew.waiting, true, 'and who left the line may take a place again');
+await leave(O, anew.job, owner);
 await leave(P, first.job, owner);
 eq(await state(P, first.job, owner), 'running', 'not one that has begun');
+await until('Sam’s own typeset is over, or theirs would be passed', () => compileGate.tryAcquire(samId) && (compileGate.release(samId), true));
 free();
-await until('all are made', async () => (await state(P, fourth.job, sam)) === 'done');
+await until('all are made', async () => (await state(L, fourth.job, lee)) === 'done');
 eq(asked.slice(count).map((a) => a.projectDir.split('/')[1]), [first.job, second.job, fourth.job], 'in the order they were asked for, without the one that left');
 check(asked[count + 1].files.includes('late.tex'), 'from the text as it is when the turn comes');
 check((await names()).url, 'the PDF is there');
@@ -291,16 +310,19 @@ const ahead = await start(P, owner);
 const clock = Date.now;
 Date.now = () => clock() - 181_000;
 const asleep = await start(S, sam);
-const awake = await start(P, sam);
+const awake = await start(K, kim);
+const closed = await start(L, lee);
 Date.now = clock;
-await state(P, awake.job, sam);
+await state(K, awake.job, kim);
+const L2 = (await call('POST', '/api/projects', lee, { name: 'Lee’s other' })).json().id;
+const next = await start(L2, lee);
+eq([next.waiting, await state(L, closed.job, lee)], [true, 'gone'], 'the place of a closed tab does not keep its owner from a new one');
+await leave(L2, next.job, lee);
 free();
-await until('the one still followed is made', async () => (await state(P, awake.job, sam)) === 'done');
+await until('the one still followed is made', async () => (await state(K, awake.job, kim)) === 'done');
 eq([await state(P, ahead.job, owner), await state(S, asleep.job, sam)], ['done', 'gone'], 'a tab that went away gives up its place');
 
 free = held();
-const { compileGate } = await import('../src/ratelimit.ts');
-const samId = `u:${(await call('GET', '/api/auth/me', sam)).json().user.id}`;
 check(compileGate.tryAcquire(samId), 'setup: Sam typesets');
 const heldBack = await start(S, sam);
 eq(heldBack.step, 'Waiting for your other typesets', 'whose own typesets run waits for them');
@@ -313,6 +335,21 @@ compileGate.release(samId);
 await until('then it is made', async () => (await state(S, heldBack.job, sam)) === 'done');
 check(compileGate.tryAcquire(samId), 'and its place among the typesets is free again');
 compileGate.release(samId);
+
+// a failed one leaves nothing behind
+free = held();
+const fails = await start(S, sam);
+const behind = await start(S2, sam);
+answer = { ok: false, reason: 'failed', pdf: null, error: 'x' };
+free();
+await until('both have failed', async () => (await state(S2, behind.job, sam)) === 'failed');
+eq(await state(S, fails.job, sam), 'failed', 'setup: both failed');
+free = held();
+await start(S, sam);
+const freed = await start(S2, sam);
+eq(freed.waiting, true, 'one that failed keeps no place');
+await leave(S2, freed.job, sam);
+free();
 
 // ---- answers without a PDF
 const failing = async (a, code = 200) => { answer = a; status = code; const r = await make(); status = 200; return r; };
