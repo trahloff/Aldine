@@ -204,6 +204,11 @@ jobs:
       # the x86_64 biber writes into its extraction directory on every start,
       # the arm64 one does not. The cache is only read; a pull request never
       # writes the release cache.
+      # Ubuntu 24.04 servers have 32, the runners 28. With 32 the sanitizer that
+      # checks the recording pdfTeX often dies at its start, and the image of
+      # someone who builds it there has to be made all the same.
+      - name: Spread addresses as widely as Ubuntu servers do
+        run: sudo sysctl vm.mmap_rnd_bits=32
       - name: Build the compiler image
         uses: docker/build-push-action@v6
         with:
