@@ -310,7 +310,7 @@ unknown. Pages count from 1.
   passing: the author's own choice (`decoration`), a title taken from the page,
   numbers in bold that no caption explains to those who see them either, and a
   picture whose caption tells its parts apart by colour. `kind`: `title`, `heading`, `table`,
-  `language`, `slides` (made for papers, not for them), `order` (a few words pdfTeX
+  `language`, `slides` (to be listened to first), `order` (a few words pdfTeX
   set from right to left, more of which are refused, reason `direction`), `glyph`
   (fonts do not have characters of the text: one note for all of them; also a ×
   typed as itself in a formula, which LaTeX leaves out), `decoration` (the only
@@ -414,6 +414,12 @@ all that is seen of the notation in the paper, and gets one name throughout.
 papers nobody had fitted it to, powers that are told "superscript" fell from 108
 places to 78. To change a point, mark places first and fit anew: a point moved
 by hand mends one paper and breaks the next.
+
+Two things a paper shows outweigh all that speaks for a power: a letter with two
+places above it beside the same letter with one of them below, g^{ab} g_{bc}, and
+a letter with an index whose first is there, h_t^i beside h_s^1 and h_s^i. A label
+of several letters, the 2h of a grid in v^{2h} and A^{2h}, shows neither: A^{2k}
+beside x^{2k} looks the same and is a power.
 
 Last comes surelabels.js, for what no letter of a paper can change: 0^m and the
 vector 0^d, ℝ^{+∗}, a word of bits as 110^n1, m^{1S} where the text has 1S, δ³(x)
@@ -631,6 +637,59 @@ LuaTeX tells lines and no columns. `columns.js` finds those of formulas: where a
 line has as many typed as TeX has made of it, and their letters agree, each gets
 the column pdfTeX would tell. `raised.js` reads the raised letters that a font has
 as signs of their own (²ⁿᵈ) as they were typed.
+
+## A file that TeX writes again
+
+beamer writes the text of every fragile frame into the same `.vrb`, so the lines
+the record tells of are gone when the writer reads them. index.js finds such
+files in the log (`\openout` more than once); every `.vrb` is one too, for it is
+no file of the author's. `rewritten.js` then looks for each place where the
+author typed it, in the frame, and takes it only when the words that were set
+there stand in those lines. Any other place becomes file 0, "not known": the
+words are told, without what the source would have said about them.
+
+## A name without `\title`
+
+The title is then the largest text of the first page, a cover's included; else
+the one line in `center` above all other text, or the bold line the text begins
+with, where a word in it says what this is (Exercise sheet, Final exam); else
+such a line of the page's head, or one that is more than a name. A dedication,
+a term and a day when something is due are no names (`NO_NAME`). Without any of
+these the first heading names the PDF.
+The head itself (`headOfFirstPage`) is told before the text, each line once, as
+far as no heading and none of the first paragraphs says the same; on the other
+pages it is a running head and silent. A document with `\title` or `\maketitle`
+goes another way: there a head is told only when no other page repeats it
+(`findNotices`). What stands at the foot of every page is told nowhere.
+
+## Slides
+
+`slides.js` is for beamer only; powerdot, seminar and ltx-talk go the way of
+papers and get a note that says so. beamer sets each slide as
+`beamer@frameslide`, in it the frame (`beamer@framepauses`) and behind that the
+title, whatever the theme looks like. So the title needs no guess by size or
+place: it is a heading, below those of sections, and goes first. Nothing else of
+a deck becomes a heading except a slide that shows a section's name alone.
+
+What a theme draws is known by how it is called and where. `\begin{pgfpicture}`
+of beamer shows up twice in the record, `\tikz` of an author or a package once.
+In the body of a frame only such a double one is the theme's, and only as the
+label of an entry, in a block, in the contents or as a button; where the
+project itself types `pgfpicture`, such drawings stay pictures. So a chart or a
+diagram of a package is always listed. What stands between `\item` and its first
+word is a bullet, unless `\includegraphics` or a drawing of the author's put it
+there; behind a ball of the theme a sign is the first word of the entry. Words
+in such drawings, the number on a ball, stay words. A picture behind or around
+fewer than half of the frames is the author's and is told after the title of
+the first.
+
+A frame in steps is several slides from one place. Covered text stands beside
+the page and is no part of its step (`hideCovered`). A step is left out only
+when the next one shows all of its letters, lines and pictures in the same
+places, or each of its parts (title, text, footnotes) moved as a whole (`join`).
+Otherwise both are told whole: what is mixed from two steps was on no slide. A
+picture that is told again is asked for once. The contents (`TOC`) of slides are
+shown on the web page too, since most decks name their sections nowhere else.
 
 ## A rule that throws
 

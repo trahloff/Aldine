@@ -82,6 +82,7 @@ function columns(expected) {
     get file() { return kind[this.i] ? undefined : file[this.i]; }
     set file(v) { (file = fit(file, v))[this.i] = v; }
     get line() { return kind[this.i] ? undefined : line[this.i]; }
+    set line(v) { (line = fit(line, v))[this.i] = v; }
     get place() { return kind[this.i] ? undefined : place[this.i]; }
     set place(v) { place[this.i] = finite(v); }
     get font() { return kind[this.i] ? undefined : font[this.i]; }

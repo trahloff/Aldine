@@ -383,7 +383,7 @@ test.describe('accessible PDF', () => {
     const notes = [
       { ...at, page: null, kind: 'errors', text: 'The document has 2 errors. The accessible PDF shows what the ordinary PDF shows; something may be missing in both. First error: Undefined control sequence (main.tex, line 6)', mend: 'Correct them, then make the PDF again' },
       { ...nowhere, kind: 'sources', text: 'One source that is cited is not in the list, so the page shows a question mark for it. BibTeX could not find refs.bib. Add it to the project' },
-      { ...nowhere, kind: 'slides', text: 'These are slides. This is made for papers: titles are read behind what they stand over, and more may be in a wrong order' },
+      { ...nowhere, kind: 'slides', text: 'These are slides. The title of each frame is a heading. What a frame uncovers step by step is told once, and a step that replaces something is told whole. Names of sections are told only where a slide shows them' },
       { ...nowhere, kind: 'language', text: 'The PDF says it is in American English, because the source does not name a language. If that is wrong, load babel with the language of the paper' },
       { ...at, kind: 'table', text: '2 tables have no header row that was recognised', places: [{ file: 'main.tex', line: 6, page: 1 }, { file: 'main.tex', line: 9, page: 2 }] },
       { ...at, kind: 'drawing', text: '3 drawings in the text or in formulas have no words: a screen reader says at most their letters' },

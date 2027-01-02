@@ -50,7 +50,7 @@ const OURS = 'That is a fault in Aldine, not in your source. Read this place in 
 
 /** What the author can do about a note whose own words do not say it; '' when they do. */
 function mendOf({ kind, text }) {
-  if (kind === 'slides') return 'Listen to the PDF before you share it. Beamer slides also typeset as a paper, with the package beamerarticle, and that works better here';
+  if (kind === 'slides') return 'Listen to the PDF before you share it. For a text to read instead of slides, the package beamerarticle typesets the same source as a paper';
   if (kind === 'language') return /\bbabel\b/.test(text) ? '' : 'Name it for hyperref too, for example with \\hypersetup{pdflang=de-DE}';
   if (kind === 'order') return 'Choose one of them under Compiler in the project settings';
   if (kind === 'table' && /is a picture/.test(text)) return 'Type it as a table, or say all that it holds in its description';

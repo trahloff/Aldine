@@ -385,6 +385,10 @@ Each entry says what you can do, and leads to the line when it is known.
 - An answer about your notation that fits nothing in the paper, or cannot be
   read as one. Correct the comment line or take it out.
 - A heading that was not found on the page.
+- The name of the PDF, when the source has no `\title`. Exams and exercise
+  sheets are named by the line that looks like a title, or by the head of their
+  first page, and what that head says, a due date for instance, is read once
+  before the text. The entry says which words were taken.
 - Drawings around or over the letters of a formula or a line, which have no
   words. They are one entry with their number.
 - Drawings kept in a box and shown by `\copy` or `\box`. Use `\usebox`.
@@ -395,7 +399,22 @@ Each entry says what you can do, and leads to the line when it is known.
   Characters a font does not have, which the page does not show either.
 - The language, when the source does not name one. Load `babel` with yours.
 - Words that are read in another place than the page has them.
-- Slides. This is made for papers, so listen to the PDF before you share it.
+- Slides. In those of beamer the title of each frame is a heading and is read
+  first, and bullets and boxes of the theme are silent. What a frame uncovers
+  step by step is told once. A step that replaces something, with `\only<2>`
+  say, is told whole with its title, so you hear again what stayed. A picture
+  behind fewer than half of the frames is listed for a description; one behind
+  more of them counts as the theme's and is silent, as are the words a theme
+  repeats around every slide, such as the author in its footer. Names of sections are told
+  where a slide shows them, as a contents frame does. Listen to the PDF before
+  you share it, and more so with another class for slides: there titles may be
+  read behind what they stand over. Not right yet:
+  - with `show notes`, each page of notes is read before its slide, and again
+    for each step;
+  - a formula that is uncovered in parts is read whole from its first part on;
+  - code kept with `\defverbatim` may be read before the title of its frame;
+  - with LuaLaTeX the squares before the entries of a contents frame may be
+    read, as "blue square".
 - Places where the PDF and its page do not agree. Those are faults in Aldine;
   read them in the PDF before you share it.
 

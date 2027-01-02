@@ -1,0 +1,8531 @@
+aldine-tags 1 pdftex
+N 1 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftex/glyphtounicode.tex
+N 2 ./main.tex
+N 3 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamer.cls
+N 4 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasemodes.sty
+N 5 /usr/local/texlive/2026/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+N 6 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasedecode.sty
+N 7 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/iftex.sty
+N 8 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbaseoptions.sty
+N 9 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/keyval.sty
+N 10 /usr/local/texlive/2026/texmf-dist/tex/latex/geometry/geometry.sty
+N 11 /usr/local/texlive/2026/texmf-dist/tex/generic/iftex/ifvtex.sty
+N 12 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/math/pgfmath.sty
+N 13 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgfrcs.sty
+N 14 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfutil-common.tex
+N 15 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfutil-latex.def
+N 16 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfrcs.code.tex
+N 17 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/pgf.revision.tex
+N 18 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgfkeys.sty
+N 19 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfkeys.code.tex
+N 20 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgfkeyslibraryfiltered.code.tex
+N 21 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmath.code.tex
+N 22 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathutil.code.tex
+N 23 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathparser.code.tex
+N 24 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.code.tex
+N 25 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.basic.code.tex
+N 26 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.trigonometric.code.tex
+N 27 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.random.code.tex
+N 28 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.comparison.code.tex
+N 29 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.base.code.tex
+N 30 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.round.code.tex
+N 31 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.misc.code.tex
+N 32 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfunctions.integerarithmetics.code.tex
+N 33 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathcalc.code.tex
+N 34 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfmathfloat.code.tex
+N 35 /usr/local/texlive/2026/texmf-dist/tex/latex/base/size11.clo
+N 36 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/basiclayer/pgfcore.sty
+N 37 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphicx.sty
+N 38 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/graphics.sty
+N 39 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/trig.sty
+N 40 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+N 41 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-def/pdftex.def
+N 42 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/systemlayer/pgfsys.sty
+N 43 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsys.code.tex
+N 44 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgf.cfg
+N 45 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsys-pdftex.def
+N 46 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsys-common-pdf.def
+N 47 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsyssoftpath.code.tex
+N 48 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/systemlayer/pgfsysprotocol.code.tex
+N 49 /usr/local/texlive/2026/texmf-dist/tex/latex/xcolor/xcolor.sty
+N 50 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics-cfg/color.cfg
+N 51 /usr/local/texlive/2026/texmf-dist/tex/latex/graphics/mathcolor.ltx
+N 52 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcore.code.tex
+N 53 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/math/pgfint.code.tex
+N 54 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepoints.code.tex
+N 55 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepathconstruct.code.tex
+N 56 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepathusage.code.tex
+N 57 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorescopes.code.tex
+N 58 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoregraphicstate.code.tex
+N 59 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoretransformations.code.tex
+N 60 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorequick.code.tex
+N 61 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreobjects.code.tex
+N 62 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepathprocessing.code.tex
+N 63 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorearrows.code.tex
+N 64 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreshade.code.tex
+N 65 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreimage.code.tex
+N 66 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreexternal.code.tex
+N 67 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorelayers.code.tex
+N 68 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcoretransparency.code.tex
+N 69 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepatterns.code.tex
+N 70 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/basiclayer/pgfcorerdf.code.tex
+N 71 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/xxcolor.sty
+N 72 /usr/local/texlive/2026/texmf-dist/tex/latex/base/atbegshi-ltx.sty
+N 73 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hyperref.sty
+N 74 /usr/local/texlive/2026/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+N 75 /usr/local/texlive/2026/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+N 76 /usr/local/texlive/2026/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+N 77 /usr/local/texlive/2026/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
+N 78 /usr/local/texlive/2026/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+N 79 /usr/local/texlive/2026/texmf-dist/tex/generic/infwarerr/infwarerr.sty
+N 80 /usr/local/texlive/2026/texmf-dist/tex/latex/hycolor/hycolor.sty
+N 81 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/nameref.sty
+N 82 /usr/local/texlive/2026/texmf-dist/tex/latex/refcount/refcount.sty
+N 83 /usr/local/texlive/2026/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+N 84 /usr/local/texlive/2026/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+N 85 /usr/local/texlive/2026/texmf-dist/tex/generic/stringenc/stringenc.sty
+N 86 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/pd1enc.def
+N 87 /usr/local/texlive/2026/texmf-dist/tex/generic/intcalc/intcalc.sty
+N 88 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/puenc.def
+N 89 /usr/local/texlive/2026/texmf-dist/tex/latex/url/url.sty
+N 90 /usr/local/texlive/2026/texmf-dist/tex/generic/bitset/bitset.sty
+N 91 /usr/local/texlive/2026/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty
+N 92 /usr/local/texlive/2026/texmf-dist/tex/latex/hyperref/hpdftex.def
+N 93 /usr/local/texlive/2026/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+N 94 /usr/local/texlive/2026/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
+N 95 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbaserequires.sty
+N 96 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasecompatibility.sty
+N 97 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasefont.sty
+N 98 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/amssymb.sty
+N 99 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/amsfonts.sty
+N 100 /usr/local/texlive/2026/texmf-dist/tex/latex/sansmathaccent/sansmathaccent.sty
+N 101 /usr/local/texlive/2026/texmf-dist/tex/latex/koma-script/scrlfile.sty
+N 102 /usr/local/texlive/2026/texmf-dist/tex/latex/koma-script/scrlfile-hook.sty
+N 103 /usr/local/texlive/2026/texmf-dist/tex/latex/koma-script/scrlogo.sty
+N 104 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasetranslator.sty
+N 105 /usr/local/texlive/2026/texmf-dist/tex/latex/translator/translator.sty
+N 106 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasemisc.sty
+E 1 O 0 106 158 10
+E 2 o 0 106 158 10
+N 107 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasetwoscreens.sty
+N 108 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbaseoverlay.sty
+N 109 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasetitle.sty
+N 110 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasesection.sty
+N 111 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbaseframe.sty
+N 112 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbaseverbatim.sty
+N 113 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbaseframesize.sty
+N 114 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbaseframecomponents.sty
+N 115 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasecolor.sty
+N 116 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasenotes.sty
+N 117 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasetoc.sty
+N 118 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasetemplates.sty
+N 119 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbaseauxtemplates.sty
+N 120 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbaseboxes.sty
+N 121 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbaselocalstructure.sty
+N 122 /usr/local/texlive/2026/texmf-dist/tex/latex/tools/enumerate.sty
+N 123 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasenavigation.sty
+N 124 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasenavigationsymbols.tex
+N 125 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasetheorems.sty
+N 126 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsmath.sty
+N 127 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amstext.sty
+N 128 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsgen.sty
+N 129 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsbsy.sty
+N 130 /usr/local/texlive/2026/texmf-dist/tex/latex/amsmath/amsopn.sty
+N 131 /usr/local/texlive/2026/texmf-dist/tex/latex/amscls/amsthm.sty
+N 132 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerbasethemes.sty
+N 133 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerthemedefault.sty
+N 134 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerfontthemedefault.sty
+N 135 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamercolorthemedefault.sty
+N 136 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerinnerthemedefault.sty
+N 137 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerouterthemedefault.sty
+N 138 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerthemeMadrid.sty
+N 139 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamercolorthemewhale.sty
+N 140 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamercolorthemeorchid.sty
+N 141 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerinnerthemerounded.sty
+N 142 /usr/local/texlive/2026/texmf-dist/tex/latex/beamer/beamerouterthemeinfolines.sty
+N 143 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/frontendlayer/tikz.sty
+N 144 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/basiclayer/pgf.sty
+N 145 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/modules/pgfmoduleshapes.code.tex
+N 146 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/modules/pgfmoduleplot.code.tex
+N 147 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/compatibility/pgfcomp-version-0-65.sty
+N 148 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/compatibility/pgfcomp-version-1-18.sty
+N 149 /usr/local/texlive/2026/texmf-dist/tex/latex/pgf/utilities/pgffor.sty
+N 150 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/utilities/pgffor.code.tex
+N 151 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/frontendlayer/tikz/tikz.code.tex
+N 152 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/libraries/pgflibraryplothandlers.code.tex
+N 153 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/modules/pgfmodulematrix.code.tex
+N 154 /usr/local/texlive/2026/texmf-dist/tex/generic/pgf/frontendlayer/tikz/libraries/tikzlibrarytopaths.code.tex
+E 3 V 0 2 7 16 document
+E 4 v 0 2 7 16
+N 155 /usr/local/texlive/2026/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def
+N 156 ./main.aux
+N 157 /usr/local/texlive/2026/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+N 158 /usr/local/texlive/2026/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+N 159 /usr/local/texlive/2026/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+N 160 ./main.out
+N 161 /usr/local/texlive/2026/texmf-dist/tex/latex/translator/translator-basic-dictionary-English.dict
+N 162 /usr/local/texlive/2026/texmf-dist/tex/latex/translator/translator-bibliography-dictionary-English.dict
+N 163 /usr/local/texlive/2026/texmf-dist/tex/latex/translator/translator-environment-dictionary-English.dict
+N 164 /usr/local/texlive/2026/texmf-dist/tex/latex/translator/translator-months-dictionary-English.dict
+N 165 /usr/local/texlive/2026/texmf-dist/tex/latex/translator/translator-numbers-dictionary-English.dict
+N 166 /usr/local/texlive/2026/texmf-dist/tex/latex/translator/translator-theorem-dictionary-English.dict
+N 167 ./main.nav
+E 5 P 0 2 7 16
+E 6 p 0 2 7 16
+E 7 P 0 2 7 16
+E 8 V 0 2 7 16 beamercolorbox
+E 9 P 0 2 7 16
+E 10 p 0 2 7 16
+E 11 P 0 2 7 16
+E 12 p 0 2 7 16
+E 13 v 0 2 7 16
+E 14 V 0 2 7 16 beamercolorbox
+E 15 P 0 2 7 16
+E 16 p 0 2 7 16
+E 17 P 0 2 7 16
+E 18 p 0 2 7 16
+E 19 v 0 2 7 16
+E 20 V 0 2 7 16 beamercolorbox
+E 21 P 0 2 7 16
+E 22 p 0 2 7 16
+E 23 P 0 2 7 16
+E 24 p 0 2 7 16
+E 25 v 0 2 7 16
+E 26 p 0 2 7 16
+E 27 V 0 2 8 13 frame
+E 28 v 0 2 10 11
+E 29 P 0 2 10 11
+E 30 p 0 2 10 11
+E 31 P 0 2 10 11
+E 32 V 0 2 10 11 beamercolorbox
+E 33 P 0 2 10 11
+E 34 p 0 2 10 11
+E 35 P 0 2 10 11
+E 36 p 0 2 10 11
+E 37 v 0 2 10 11
+E 38 V 0 2 10 11 beamercolorbox
+E 39 P 0 2 10 11
+E 40 p 0 2 10 11
+E 41 P 0 2 10 11
+E 42 p 0 2 10 11
+E 43 v 0 2 10 11
+E 44 V 0 2 10 11 beamercolorbox
+E 45 P 0 2 10 11
+E 46 p 0 2 10 11
+E 47 P 0 2 10 11
+E 48 p 0 2 10 11
+E 49 v 0 2 10 11
+E 50 p 0 2 10 11
+E 51 V 0 2 10 11 beamer@frameslide
+E 52 V 0 2 10 11 beamer@framepauses
+E 53 V 0 2 10 11 beamercolorbox
+E 54 P 0 2 10 11
+E 55 p 0 2 10 11
+E 56 P 0 2 10 11
+E 57 p 0 2 10 11
+E 58 V 0 2 10 11 beamerboxesrounded
+E 59 V 0 2 10 11 minipage
+E 60 v 0 2 10 11
+E 61 V 0 2 10 11 pgfpicture
+E 62 V 0 2 10 11 pgfpicture
+E 63 v 0 2 10 11
+E 64 v 0 2 10 11
+E 65 V 0 2 10 11 minipage
+E 66 v 0 2 10 11
+B 0 19
+W 0 66 7
+B 0 21
+W 0 66 7
+B 0 23
+W 0 66 7
+B 0 25
+W 0 66 7
+E 67 V 0 2 10 11 pgfpicture
+E 68 V 0 2 10 11 pgfpicture
+E 69 V 0 2 10 11 pgfscope
+E 70 v 0 2 10 11
+E 71 v 0 2 10 11
+E 72 v 0 2 10 11
+E 73 V 0 2 10 11 pgfpicture
+E 74 V 0 2 10 11 pgfpicture
+E 75 V 0 2 10 11 pgfscope
+B 0 28
+W 0 75 12
+B 0 27
+W 0 66 7
+W 3 66 40
+W 11 68 7
+W 14 68 7
+W 19 68 7
+W 24 68 7
+W 35 68 7
+W 38 68 7
+W 66 68 7
+W 69 68 12
+W 96 68 7
+W 99 68 7
+W 102 68 7
+S 105 68
+W 105 68 7
+W 154 68 7
+W 157 68 12
+W 184 68 7
+W 187 68 7
+W 212 68 7
+S 215 68
+W 215 68 7
+W 267 68 7
+W 270 68 12
+W 297 68 7
+W 300 68 7
+W 329 68 7
+S 332 68
+W 332 68 7
+W 383 68 7
+W 386 68 12
+W 413 68 7
+W 416 68 7
+W 444 68 7
+S 447 68
+W 447 68 7
+W 490 68 7
+W 493 68 12
+W 520 68 7
+W 523 68 7
+W 542 69 7
+W 545 69 7
+W 550 69 7
+W 555 69 7
+W 585 69 7
+W 588 69 7
+W 591 70 7
+W 594 70 7
+S 597 72
+W 597 72 7
+W 621 72 40
+E 76 v 0 2 10 11
+E 77 v 0 2 10 11
+E 78 v 0 2 10 11
+E 79 v 0 2 10 11
+E 80 v 0 2 10 11
+E 81 V 0 2 10 11 beamercolorbox
+E 82 P 0 2 10 11
+E 83 p 0 2 10 11
+E 84 P 0 2 10 11
+E 85 p 0 2 10 11
+E 86 v 0 2 10 11
+E 87 V 0 2 10 11 beamercolorbox
+E 88 P 0 2 10 11
+E 89 p 0 2 10 11
+E 90 P 0 2 10 11
+E 91 p 0 2 10 11
+E 92 v 0 2 10 11
+E 93 V 0 2 10 11 beamercolorbox
+E 94 P 0 2 10 11
+E 95 p 0 2 10 11
+E 96 P 0 2 10 11
+E 97 p 0 2 10 11
+E 98 v 0 2 10 11
+E 99 v 0 2 10 11
+E 100 v 0 2 10 11
+E 101 O 0 2 10 11
+E 102 P 0 2 10 11
+E 103 p 0 2 10 11
+E 104 P 0 2 10 11
+E 105 p 0 2 10 11
+E 106 P 0 2 10 11
+E 107 p 0 2 10 11
+E 108 P 0 2 10 11
+E 109 p 0 2 10 11
+E 110 V 0 2 10 11 pgfpicture
+E 111 V 0 2 10 11 pgfpicture
+E 112 v 0 2 10 11
+E 113 v 0 2 10 11
+E 114 V 0 2 10 11 pgfpicture
+E 115 V 0 2 10 11 pgfpicture
+E 116 v 0 2 10 11
+E 117 v 0 2 10 11
+E 118 V 0 2 10 11 pgfpicture
+E 119 V 0 2 10 11 pgfpicture
+E 120 v 0 2 10 11
+E 121 v 0 2 10 11
+E 122 V 0 2 10 11 pgfpicture
+E 123 V 0 2 10 11 pgfpicture
+E 124 v 0 2 10 11
+E 125 v 0 2 10 11
+E 126 V 0 2 10 11 pgfpicture
+E 127 V 0 2 10 11 pgfpicture
+E 128 v 0 2 10 11
+E 129 v 0 2 10 11
+E 130 V 0 2 10 11 pgfpicture
+E 131 V 0 2 10 11 pgfpicture
+E 132 v 0 2 10 11
+E 133 v 0 2 10 11
+E 134 P 0 2 10 11
+E 135 p 0 2 10 11
+E 136 P 0 2 10 11
+E 137 p 0 2 10 11
+E 138 P 0 2 10 11
+E 139 p 0 2 10 11
+E 140 P 0 2 10 11
+E 141 V 0 2 10 11 beamercolorbox
+E 142 P 0 2 10 11
+E 143 p 0 2 10 11
+E 144 P 0 2 10 11
+E 145 p 0 2 10 11
+E 146 v 0 2 10 11
+E 147 V 0 2 10 11 beamercolorbox
+E 148 P 0 2 10 11
+E 149 p 0 2 10 11
+E 150 P 0 2 10 11
+E 151 p 0 2 10 11
+E 152 v 0 2 10 11
+E 153 V 0 2 10 11 beamercolorbox
+E 154 P 0 2 10 11
+E 155 p 0 2 10 11
+E 156 P 0 2 10 11
+E 157 p 0 2 10 11
+E 158 v 0 2 10 11
+E 159 p 0 2 10 11
+B 1 53
+W 0 159 19
+W 0 159 19
+W 0 101 40
+W 8 101 40
+W 16 101 40
+W 24 101 40
+R 32 101
+W 61 101 40
+W 69 101 40
+W 77 101 40
+W 85 101 40
+W 93 101 40
+W 101 101 40
+W 109 101 40
+W 117 101 40
+W 125 101 40
+R 155 104
+W 155 105 40
+W 163 105 40
+W 171 105 40
+W 179 105 40
+W 187 105 40
+W 195 105 40
+S 203 105
+S 203 105
+W 203 105 40
+W 211 105 40
+R 241 108
+W 241 109 40
+W 249 109 40
+W 257 109 40
+W 265 109 40
+W 273 109 40
+W 281 109 40
+S 289 109
+W 289 109 40
+W 297 109 40
+W 333 111 7
+W 362 111 7
+W 381 111 7
+W 400 111 7
+W 411 111 7
+W 414 111 7
+W 453 111 7
+W 456 111 40
+W 492 111 7
+W 495 111 7
+W 567 111 7
+W 570 111 40
+W 606 111 7
+W 609 111 7
+W 612 113 16
+L 612 113 31
+W 612 113 17
+W 612 113 16
+L 612 113 32
+W 612 113 17
+W 612 113 16
+L 612 113 33
+W 612 113 17
+S 612 113
+W 612 115 7
+W 635 115 7
+W 654 115 7
+W 673 115 7
+W 684 115 7
+W 687 115 7
+W 830 115 7
+W 833 115 40
+W 869 115 7
+W 872 115 7
+W 942 115 7
+W 945 115 40
+W 981 115 7
+W 984 115 7
+W 987 117 16
+L 987 117 34
+W 987 117 17
+W 987 117 16
+L 987 117 35
+W 987 117 17
+W 987 117 16
+L 987 117 36
+W 987 117 17
+W 987 117 16
+L 987 117 37
+W 987 117 17
+S 987 117
+W 987 119 7
+W 1010 119 7
+W 1029 119 7
+W 1048 119 7
+W 1059 119 7
+W 1062 119 7
+W 1100 119 7
+W 1103 119 40
+W 1139 119 7
+W 1142 119 7
+W 1308 119 7
+W 1311 119 40
+W 1347 119 7
+W 1350 119 7
+W 1353 121 16
+L 1353 121 38
+W 1353 121 17
+W 1353 121 16
+L 1353 121 39
+W 1353 121 17
+W 1353 121 16
+L 1353 121 40
+W 1353 121 17
+W 1353 121 16
+L 1353 121 41
+W 1353 121 17
+S 1353 121
+W 1353 123 7
+W 1376 123 7
+W 1395 123 7
+W 1414 123 7
+W 1425 123 7
+W 1428 123 7
+W 1508 123 7
+W 1511 123 40
+W 1547 123 7
+W 1550 123 7
+W 1674 123 7
+W 1677 123 40
+W 1713 123 7
+W 1716 123 7
+W 1719 125 16
+L 1719 125 42
+W 1719 125 17
+W 1719 125 16
+L 1719 125 43
+W 1719 125 17
+W 1719 125 16
+L 1719 125 44
+W 1719 125 17
+W 1719 125 16
+L 1719 125 45
+W 1719 125 17
+S 1719 125
+W 1719 127 7
+W 1742 127 7
+W 1761 127 7
+W 1780 127 7
+W 1791 127 7
+W 1794 127 7
+W 1916 127 7
+W 1919 127 7
+W 1922 127 7
+W 1925 129 16
+L 1925 129 46
+W 1925 129 17
+W 1925 129 16
+L 1925 129 47
+W 1925 129 17
+S 1925 129
+W 1925 131 7
+W 1948 131 7
+W 1967 131 7
+W 1986 131 7
+W 1997 131 7
+W 2000 131 7
+W 2548 131 7
+W 2551 131 7
+W 2554 131 7
+W 2557 133 16
+L 2557 133 48
+W 2557 133 17
+W 2557 133 16
+L 2557 133 49
+W 2557 133 17
+W 2557 133 16
+L 2557 133 50
+W 2557 133 17
+W 2557 133 40
+W 2565 133 40
+S 2573 133
+W 2573 133 40
+W 2581 133 40
+W 2589 133 40
+W 2597 133 40
+W 2605 133 40
+W 2613 133 40
+W 2621 137 40
+W 2629 0 40
+W 2637 0 1
+W 2637 4 19
+W 2637 4 40
+W 2645 4 40
+W 2653 4 40
+W 2661 4 40
+W 2669 52 40
+W 2677 62 7
+W 2708 62 7
+W 2713 62 7
+W 2718 62 7
+W 2729 62 40
+W 2759 62 7
+W 2772 62 7
+W 2801 62 7
+W 2817 62 7
+W 2861 62 7
+W 2882 62 7
+W 2899 62 7
+W 2902 62 40
+W 2910 62 7
+W 2913 62 7
+W 2916 74 7
+W 2940 74 7
+W 2945 74 7
+W 2950 74 7
+W 2961 75 7
+W 2964 75 7
+W 2969 75 7
+W 3004 75 7
+W 3019 75 7
+W 3052 75 7
+W 3083 75 7
+W 3086 75 7
+W 3089 64 7
+W 3105 64 7
+W 3121 76 7
+W 3133 76 7
+W 3165 76 7
+W 3182 76 7
+W 3227 76 7
+W 3248 76 7
+W 3265 76 7
+W 3268 76 7
+W 3271 76 7
+W 3274 65 40
+W 3282 53 40
+S 3290 57
+G 3290 56 2 10 11 44 66 0
+G 3358 56 2 10 11 44 114 0
+G 3359 56 2 10 11 44 101 0
+G 3360 56 2 10 11 44 97 0
+G 3361 56 2 10 11 44 100 0
+S 3362 56
+G 3362 56 2 10 11 44 105 0
+G 3369 56 2 10 11 44 110 0
+S 3370 56
+G 3370 56 2 10 11 44 115 0
+G 3377 56 2 10 11 44 116 0
+G 3378 56 2 10 11 44 101 0
+G 3379 56 2 10 11 44 112 0
+G 3380 56 2 10 11 44 115 0
+S 3381 57
+W 3381 57 40
+W 3394 65 40
+W 3402 81 40
+S 3410 85
+G 3410 84 2 10 11 42 65 0
+G 3447 84 2 10 11 42 100 0
+G 3448 84 2 10 11 42 97 0
+S 3449 84
+G 3449 84 2 10 11 42 77 0
+G 3456 84 2 10 11 42 105 0
+G 3457 84 2 10 11 42 108 0
+G 3458 84 2 10 11 42 108 0
+G 3459 84 2 10 11 42 101 0
+G 3460 84 2 10 11 42 114 0
+S 3461 85
+W 3461 85 40
+W 3474 87 40
+S 3482 91
+S 3482 91
+W 3482 91 40
+W 3490 93 40
+S 3498 97
+G 3498 96 2 10 11 42 50 0
+S 3520 96
+G 3520 96 2 10 11 42 77 0
+G 3527 96 2 10 11 42 97 0
+G 3528 96 2 10 11 42 114 0
+G 3533 96 2 10 11 42 99 0
+G 3537 96 2 10 11 42 104 0
+S 3542 96
+G 3542 96 2 10 11 42 50 0
+G 3549 96 2 10 11 42 48 0
+G 3550 96 2 10 11 42 50 0
+G 3551 96 2 10 11 42 54 0
+S 3552 97
+W 3552 97 40
+W 3565 98 40
+W 3573 98 40
+W 3581 98 40
+W 3589 100 1
+W 3589 100 1
+W 3589 137 40
+W 3597 137 40
+W 3605 137 40
+W 3613 145 40
+W 3667 145 40
+R 3721 145
+W 3751 145 40
+W 3805 145 40
+W 3813 141 40
+G 3821 144 2 10 11 43 65 0
+G 3858 144 2 10 11 43 100 0
+G 3859 144 2 10 11 43 97 0
+S 3860 144
+G 3860 144 2 10 11 43 77 0
+G 3867 144 2 10 11 43 105 0
+G 3868 144 2 10 11 43 108 0
+G 3869 144 2 10 11 43 108 0
+G 3870 144 2 10 11 43 101 0
+G 3871 144 2 10 11 43 114 0
+W 3872 145 40
+W 3885 145 40
+W 3939 145 40
+W 3947 151 40
+W 3985 151 40
+R 4023 151
+W 4074 151 40
+W 4112 151 40
+W 4120 147 40
+W 4128 150 16
+L 4128 150 51
+G 4128 150 2 10 11 43 66 0
+G 4166 150 2 10 11 43 114 0
+G 4167 150 2 10 11 43 101 0
+G 4168 150 2 10 11 43 97 0
+G 4169 150 2 10 11 43 100 0
+S 4170 150
+G 4170 150 2 10 11 43 105 0
+G 4177 150 2 10 11 43 110 0
+S 4178 150
+G 4178 150 2 10 11 43 115 0
+G 4185 150 2 10 11 43 116 0
+G 4186 150 2 10 11 43 101 0
+G 4187 150 2 10 11 43 112 0
+G 4188 150 2 10 11 43 115 0
+W 4189 150 17
+W 4189 151 40
+W 4202 151 40
+W 4240 151 40
+W 4248 157 40
+W 4278 157 40
+R 4308 157
+W 4359 157 40
+W 4389 157 40
+W 4397 153 40
+S 4405 157
+G 4405 156 2 10 11 43 50 0
+S 4443 156
+G 4443 156 2 10 11 43 77 0
+G 4450 156 2 10 11 43 97 0
+G 4451 156 2 10 11 43 114 0
+G 4456 156 2 10 11 43 99 0
+G 4457 156 2 10 11 43 104 0
+S 4458 156
+G 4458 156 2 10 11 43 50 0
+G 4465 156 2 10 11 43 48 0
+G 4466 156 2 10 11 43 50 0
+G 4467 156 2 10 11 43 54 0
+W 4468 156 40
+G 4481 156 2 10 11 43 49 0
+G 4490 156 2 10 11 43 47 0
+G 4497 156 2 10 11 43 57 0
+S 4504 157
+W 4504 157 40
+W 4517 157 40
+W 4525 157 40
+W 4555 157 40
+W 4563 159 40
+W 4571 159 40
+W 4579 159 40
+E 160 o 0 2 10 11
+E 161 O 0 2 10 11
+E 162 o 0 2 10 11
+E 163 X 0 2 11 8 H2
+E 164 V 0 2 12 13 frame
+E 165 v 0 2 21 11
+E 166 P 0 2 21 11
+E 167 p 0 2 21 11
+E 168 P 0 2 21 11
+E 169 V 0 2 21 11 beamercolorbox
+E 170 P 0 2 21 11
+E 171 p 0 2 21 11
+E 172 P 0 2 21 11
+E 173 p 0 2 21 11
+E 174 v 0 2 21 11
+E 175 V 0 2 21 11 beamercolorbox
+E 176 P 0 2 21 11
+E 177 p 0 2 21 11
+E 178 P 0 2 21 11
+E 179 p 0 2 21 11
+E 180 v 0 2 21 11
+E 181 V 0 2 21 11 beamercolorbox
+E 182 P 0 2 21 11
+E 183 p 0 2 21 11
+E 184 P 0 2 21 11
+E 185 p 0 2 21 11
+E 186 v 0 2 21 11
+E 187 p 0 2 21 11
+E 188 V 0 2 21 11 beamer@frameslide
+E 189 V 0 2 21 11 beamer@framepauses
+E 190 V 0 2 21 11 itemize
+E 191 X 0 2 21 11 L
+E 192 X 0 2 21 11 I
+E 193 V 0 2 21 11 actionenv
+E 194 V 0 2 21 11 uncoverenv
+E 195 V 0 2 21 11 altenv
+B 0 64
+W 0 195 7
+E 196 P 0 2 21 11
+E 197 p 0 2 21 11
+E 198 P 0 2 21 11
+E 199 X 0 2 21 11 I
+E 200 p 0 2 21 11
+E 201 v 0 2 21 11
+E 202 v 0 2 21 11
+E 203 v 0 2 21 11
+E 204 V 0 2 21 11 actionenv
+E 205 V 0 2 21 11 uncoverenv
+E 206 V 0 2 21 11 altenv
+E 207 P 0 2 21 11
+E 208 p 0 2 21 11
+E 209 P 0 2 21 11
+E 210 V 0 2 21 11 itemize
+E 211 X 0 2 21 11 L
+E 212 p 0 2 21 11
+E 213 X 0 2 21 11 I
+E 214 V 0 2 21 11 actionenv
+E 215 V 0 2 21 11 uncoverenv
+E 216 V 0 2 21 11 altenv
+B 0 66
+W 0 216 7
+E 217 P 0 2 21 11
+E 218 p 0 2 21 11
+E 219 P 0 2 21 11
+E 220 v 0 2 21 11
+E 221 v 0 2 21 11
+E 222 v 0 2 21 11
+E 223 p 0 2 21 11
+E 224 v 0 2 21 11
+E 225 X 0 2 21 11 I
+E 226 v 0 2 21 11
+E 227 v 0 2 21 11
+E 228 v 0 2 21 11
+E 229 V 0 2 21 11 actionenv
+E 230 V 0 2 21 11 uncoverenv
+E 231 V 0 2 21 11 altenv
+E 232 P 0 2 21 11
+E 233 p 0 2 21 11
+E 234 P 0 2 21 11
+E 235 v 0 2 21 11
+E 236 v 0 2 21 11
+E 237 v 0 2 21 11
+E 238 p 0 2 21 11
+E 239 v 0 2 21 11
+E 240 v 0 2 21 11
+E 241 V 0 2 21 11 beamercolorbox
+E 242 P 0 2 21 11
+E 243 p 0 2 21 11
+E 244 P 0 2 21 11
+E 245 p 0 2 21 11
+E 246 P 0 2 21 11
+E 247 p 0 2 21 11
+E 248 P 0 2 21 11
+E 249 p 0 2 21 11
+E 250 v 0 2 21 11
+E 251 v 0 2 21 11
+E 252 V 0 2 21 11 beamer@frameslide
+E 253 O 0 2 21 11
+E 254 P 0 2 21 11
+E 255 p 0 2 21 11
+E 256 P 0 2 21 11
+E 257 p 0 2 21 11
+E 258 P 0 2 21 11
+E 259 p 0 2 21 11
+E 260 P 0 2 21 11
+E 261 p 0 2 21 11
+E 262 V 0 2 21 11 pgfpicture
+E 263 V 0 2 21 11 pgfpicture
+E 264 v 0 2 21 11
+E 265 v 0 2 21 11
+E 266 V 0 2 21 11 pgfpicture
+E 267 V 0 2 21 11 pgfpicture
+E 268 v 0 2 21 11
+E 269 v 0 2 21 11
+E 270 V 0 2 21 11 pgfpicture
+E 271 V 0 2 21 11 pgfpicture
+E 272 v 0 2 21 11
+E 273 v 0 2 21 11
+E 274 V 0 2 21 11 pgfpicture
+E 275 V 0 2 21 11 pgfpicture
+E 276 v 0 2 21 11
+E 277 v 0 2 21 11
+E 278 V 0 2 21 11 pgfpicture
+E 279 V 0 2 21 11 pgfpicture
+E 280 v 0 2 21 11
+E 281 v 0 2 21 11
+E 282 V 0 2 21 11 pgfpicture
+E 283 V 0 2 21 11 pgfpicture
+E 284 v 0 2 21 11
+E 285 v 0 2 21 11
+E 286 P 0 2 21 11
+E 287 p 0 2 21 11
+E 288 P 0 2 21 11
+E 289 p 0 2 21 11
+E 290 P 0 2 21 11
+E 291 p 0 2 21 11
+E 292 P 0 2 21 11
+E 293 V 0 2 21 11 beamercolorbox
+E 294 P 0 2 21 11
+E 295 p 0 2 21 11
+E 296 P 0 2 21 11
+E 297 p 0 2 21 11
+E 298 v 0 2 21 11
+E 299 V 0 2 21 11 beamercolorbox
+E 300 P 0 2 21 11
+E 301 p 0 2 21 11
+E 302 P 0 2 21 11
+E 303 p 0 2 21 11
+E 304 v 0 2 21 11
+E 305 V 0 2 21 11 beamercolorbox
+E 306 P 0 2 21 11
+E 307 p 0 2 21 11
+E 308 P 0 2 21 11
+E 309 p 0 2 21 11
+E 310 v 0 2 21 11
+E 311 p 0 2 21 11
+B 1 91
+W 0 311 19
+W 0 311 19
+W 0 253 40
+W 8 253 40
+W 16 253 40
+W 24 253 40
+R 32 253
+W 61 253 40
+W 69 253 40
+W 77 253 40
+W 85 253 40
+W 93 253 40
+W 101 253 40
+W 109 253 40
+W 117 253 40
+W 125 253 40
+R 155 256
+W 155 257 40
+W 163 257 40
+W 171 257 40
+W 179 257 40
+W 187 257 40
+W 195 257 40
+S 203 257
+S 203 257
+W 203 257 40
+W 211 257 40
+R 241 260
+W 241 261 40
+W 249 261 40
+W 257 261 40
+W 265 261 40
+W 273 261 40
+W 281 261 40
+S 289 261
+W 289 261 40
+W 297 261 40
+W 333 263 7
+W 362 263 7
+W 381 263 7
+W 400 263 7
+W 411 263 7
+W 414 263 7
+W 453 263 7
+W 456 263 40
+W 492 263 7
+W 495 263 7
+W 567 263 7
+W 570 263 40
+W 606 263 7
+W 609 263 7
+W 612 265 16
+L 612 265 68
+W 612 265 17
+W 612 265 16
+L 612 265 69
+W 612 265 17
+W 612 265 16
+L 612 265 70
+W 612 265 17
+S 612 265
+W 612 267 7
+W 635 267 7
+W 654 267 7
+W 673 267 7
+W 684 267 7
+W 687 267 7
+W 830 267 7
+W 833 267 40
+W 869 267 7
+W 872 267 7
+W 942 267 7
+W 945 267 40
+W 981 267 7
+W 984 267 7
+W 987 269 16
+L 987 269 71
+W 987 269 17
+W 987 269 16
+L 987 269 72
+W 987 269 17
+W 987 269 16
+L 987 269 73
+W 987 269 17
+W 987 269 16
+L 987 269 74
+W 987 269 17
+S 987 269
+W 987 271 7
+W 1010 271 7
+W 1029 271 7
+W 1048 271 7
+W 1059 271 7
+W 1062 271 7
+W 1100 271 7
+W 1103 271 40
+W 1139 271 7
+W 1142 271 7
+W 1308 271 7
+W 1311 271 40
+W 1347 271 7
+W 1350 271 7
+W 1353 273 16
+L 1353 273 75
+W 1353 273 17
+W 1353 273 16
+L 1353 273 76
+W 1353 273 17
+W 1353 273 16
+L 1353 273 77
+W 1353 273 17
+W 1353 273 16
+L 1353 273 78
+W 1353 273 17
+S 1353 273
+W 1353 275 7
+W 1376 275 7
+W 1395 275 7
+W 1414 275 7
+W 1425 275 7
+W 1428 275 7
+W 1508 275 7
+W 1511 275 40
+W 1547 275 7
+W 1550 275 7
+W 1674 275 7
+W 1677 275 40
+W 1713 275 7
+W 1716 275 7
+W 1719 277 16
+L 1719 277 79
+W 1719 277 17
+W 1719 277 16
+L 1719 277 80
+W 1719 277 17
+W 1719 277 16
+L 1719 277 81
+W 1719 277 17
+W 1719 277 16
+L 1719 277 82
+W 1719 277 17
+S 1719 277
+W 1719 279 7
+W 1742 279 7
+W 1761 279 7
+W 1780 279 7
+W 1791 279 7
+W 1794 279 7
+W 1916 279 7
+W 1919 279 7
+W 1922 279 7
+W 1925 281 16
+L 1925 281 83
+W 1925 281 17
+W 1925 281 16
+L 1925 281 84
+W 1925 281 17
+S 1925 281
+W 1925 283 7
+W 1948 283 7
+W 1967 283 7
+W 1986 283 7
+W 1997 283 7
+W 2000 283 7
+W 2548 283 7
+W 2551 283 7
+W 2554 283 7
+W 2557 285 16
+L 2557 285 85
+W 2557 285 17
+W 2557 285 16
+L 2557 285 86
+W 2557 285 17
+W 2557 285 16
+L 2557 285 87
+W 2557 285 17
+W 2557 285 40
+W 2565 285 40
+S 2573 285
+W 2573 285 40
+W 2581 285 40
+W 2589 285 40
+W 2597 285 40
+W 2605 285 40
+W 2613 285 40
+W 2621 289 40
+W 2629 160 1
+W 2629 163 1
+W 2629 163 1
+W 2629 163 1
+W 2629 163 1
+W 2629 163 1
+W 2629 163 19
+W 2629 240 40
+W 2637 240 40
+W 2645 249 40
+W 2675 249 40
+R 2705 249
+W 2761 249 40
+W 2791 249 40
+W 2799 241 40
+S 2807 245
+S 2807 245
+S 2807 249
+R 2807 244
+G 2807 248 2 21 11 44 84 0
+G 2874 248 2 21 11 44 104 0
+G 2875 248 2 21 11 44 101 0
+S 2876 248
+G 2876 248 2 21 11 44 109 0
+G 2883 248 2 21 11 44 111 0
+G 2884 248 2 21 11 44 114 0
+G 2889 248 2 21 11 44 110 0
+G 2890 248 2 21 11 44 105 0
+G 2891 248 2 21 11 44 110 0
+G 2892 248 2 21 11 44 103 0
+R 2893 244
+S 2893 249
+W 2893 249 40
+W 2906 249 40
+W 2936 249 40
+W 2944 250 40
+W 2952 250 40
+W 2960 190 40
+W 2968 195 7
+W 3023 195 7
+W 3051 195 40
+W 3059 195 40
+W 3089 195 12
+W 3127 195 40
+W 3135 195 40
+S 3143 195
+G 3143 198 2 21 11 42 76 0
+G 3211 198 2 21 11 42 105 0
+G 3212 198 2 21 11 42 103 0
+G 3213 198 2 21 11 42 104 0
+G 3214 198 2 21 11 42 116 0
+S 3215 198
+G 3215 198 2 21 11 42 116 0
+G 3222 198 2 21 11 42 104 0
+G 3223 198 2 21 11 42 101 0
+S 3224 198
+G 3224 198 2 21 11 42 111 0
+G 3231 198 2 21 11 42 118 0
+G 3232 198 2 21 11 42 101 0
+G 3233 198 2 21 11 42 110 0
+G 3234 198 2 21 11 42 46 0
+W 3235 200 7
+W 3295 200 7
+W 3323 201 7
+W 3349 201 7
+W 3377 201 7
+W 3403 201 7
+W 3431 206 7
+W 3457 206 40
+W 3465 206 40
+W 3495 206 12
+W 3533 206 40
+W 3541 206 40
+S 3549 206
+G 3549 209 2 21 11 42 70 0
+G 3617 209 2 21 11 42 111 0
+G 3622 209 2 21 11 42 108 0
+G 3623 209 2 21 11 42 100 0
+S 3624 209
+G 3624 209 2 21 11 42 116 0
+G 3631 209 2 21 11 42 104 0
+G 3632 209 2 21 11 42 101 0
+S 3633 209
+G 3633 209 2 21 11 42 100 0
+G 3640 209 2 21 11 42 111 0
+G 3641 209 2 21 11 42 117 0
+G 3642 209 2 21 11 42 103 0
+G 3643 209 2 21 11 42 104 0
+S 3644 209
+G 3644 209 2 21 11 42 116 0
+G 3651 209 2 21 11 42 119 0
+G 3656 209 2 21 11 42 105 0
+G 3657 209 2 21 11 42 99 0
+G 3658 209 2 21 11 42 101 0
+G 3659 209 2 21 11 42 46 0
+S 3664 209
+W 3664 210 40
+W 3677 216 7
+W 3732 216 40
+W 3740 216 40
+W 3770 216 12
+W 3808 216 40
+W 3816 216 40
+S 3824 216
+G 3824 219 2 21 11 47 87 0
+G 3891 219 2 21 11 47 97 0
+G 3896 219 2 21 11 47 105 0
+G 3897 219 2 21 11 47 116 0
+S 3898 219
+G 3898 219 2 21 11 47 98 0
+G 3905 219 2 21 11 47 101 0
+G 3911 219 2 21 11 47 116 0
+G 3912 219 2 21 11 47 119 0
+G 3917 219 2 21 11 47 101 0
+G 3922 219 2 21 11 47 101 0
+G 3923 219 2 21 11 47 110 0
+S 3924 219
+G 3924 219 2 21 11 47 116 0
+G 3931 219 2 21 11 47 104 0
+G 3932 219 2 21 11 47 101 0
+S 3933 219
+G 3933 219 2 21 11 47 102 0
+G 3940 219 2 21 11 47 111 0
+G 3941 219 2 21 11 47 108 0
+G 3942 219 2 21 11 47 100 0
+G 3943 219 2 21 11 47 115 0
+G 3944 219 2 21 11 47 46 0
+W 3945 219 7
+W 4008 220 7
+W 4034 220 7
+W 4062 220 7
+W 4088 220 7
+W 4116 224 40
+W 4124 225 7
+W 4174 226 7
+W 4200 226 7
+W 4228 226 7
+W 4254 226 7
+W 4282 231 7
+W 4308 231 40
+W 4316 231 40
+W 4346 231 12
+W 4384 231 40
+W 4392 231 40
+S 4400 231
+G 4400 234 2 21 11 42 66 0
+G 4468 234 2 21 11 42 97 0
+G 4469 234 2 21 11 42 107 0
+G 4470 234 2 21 11 42 101 0
+S 4475 234
+G 4475 234 2 21 11 42 105 0
+G 4482 234 2 21 11 42 116 0
+G 4483 234 2 21 11 42 46 0
+W 4484 234 7
+W 4546 235 7
+W 4572 235 7
+W 4600 235 7
+W 4626 235 7
+W 4654 239 40
+W 4662 289 40
+W 4670 289 40
+W 4678 289 40
+W 4686 297 40
+W 4740 297 40
+R 4794 297
+W 4849 297 40
+W 4903 297 40
+W 4911 293 40
+G 4919 296 2 21 11 43 65 0
+G 4984 296 2 21 11 43 100 0
+G 4985 296 2 21 11 43 97 0
+S 4986 296
+G 4986 296 2 21 11 43 77 0
+G 4993 296 2 21 11 43 105 0
+G 4994 296 2 21 11 43 108 0
+G 4995 296 2 21 11 43 108 0
+G 4996 296 2 21 11 43 101 0
+G 4997 296 2 21 11 43 114 0
+W 4998 297 40
+W 5011 297 40
+W 5065 297 40
+W 5073 303 40
+W 5111 303 40
+R 5149 303
+W 5200 303 40
+W 5238 303 40
+W 5246 299 40
+W 5254 302 16
+L 5254 302 88
+G 5254 302 2 21 11 43 66 0
+G 5292 302 2 21 11 43 114 0
+G 5293 302 2 21 11 43 101 0
+G 5294 302 2 21 11 43 97 0
+G 5295 302 2 21 11 43 100 0
+S 5296 302
+G 5296 302 2 21 11 43 105 0
+G 5303 302 2 21 11 43 110 0
+S 5304 302
+G 5304 302 2 21 11 43 115 0
+G 5311 302 2 21 11 43 116 0
+G 5312 302 2 21 11 43 101 0
+G 5313 302 2 21 11 43 112 0
+G 5314 302 2 21 11 43 115 0
+W 5315 302 17
+W 5315 303 40
+W 5328 303 40
+W 5366 303 40
+W 5374 309 40
+W 5404 309 40
+R 5434 309
+W 5485 309 40
+W 5515 309 40
+W 5523 305 40
+S 5531 309
+G 5531 308 2 21 11 43 50 0
+S 5569 308
+G 5569 308 2 21 11 43 77 0
+G 5576 308 2 21 11 43 97 0
+G 5577 308 2 21 11 43 114 0
+G 5582 308 2 21 11 43 99 0
+G 5583 308 2 21 11 43 104 0
+S 5584 308
+G 5584 308 2 21 11 43 50 0
+G 5591 308 2 21 11 43 48 0
+G 5592 308 2 21 11 43 50 0
+G 5593 308 2 21 11 43 54 0
+W 5594 308 40
+G 5607 308 2 21 11 43 50 0
+G 5616 308 2 21 11 43 47 0
+G 5623 308 2 21 11 43 57 0
+S 5630 309
+W 5630 309 40
+W 5643 309 40
+W 5651 309 40
+W 5681 309 40
+W 5689 311 40
+W 5697 311 40
+W 5705 311 40
+E 312 o 0 2 21 11
+E 313 O 0 2 21 11
+E 314 o 0 2 21 11
+E 315 V 0 2 21 11 beamer@framepauses
+E 316 V 0 2 21 11 itemize
+E 317 X 0 2 21 11 L
+E 318 X 0 2 21 11 I
+E 319 V 0 2 21 11 actionenv
+E 320 V 0 2 21 11 uncoverenv
+E 321 V 0 2 21 11 altenv
+E 322 P 0 2 21 11
+E 323 p 0 2 21 11
+E 324 P 0 2 21 11
+E 325 X 0 2 21 11 I
+E 326 p 0 2 21 11
+E 327 v 0 2 21 11
+E 328 v 0 2 21 11
+E 329 v 0 2 21 11
+E 330 V 0 2 21 11 actionenv
+E 331 V 0 2 21 11 uncoverenv
+E 332 V 0 2 21 11 altenv
+E 333 P 0 2 21 11
+E 334 p 0 2 21 11
+E 335 P 0 2 21 11
+E 336 V 0 2 21 11 itemize
+E 337 X 0 2 21 11 L
+E 338 p 0 2 21 11
+E 339 X 0 2 21 11 I
+E 340 V 0 2 21 11 actionenv
+E 341 V 0 2 21 11 uncoverenv
+E 342 V 0 2 21 11 altenv
+E 343 P 0 2 21 11
+E 344 p 0 2 21 11
+E 345 P 0 2 21 11
+E 346 v 0 2 21 11
+E 347 v 0 2 21 11
+E 348 v 0 2 21 11
+E 349 p 0 2 21 11
+E 350 v 0 2 21 11
+E 351 X 0 2 21 11 I
+E 352 v 0 2 21 11
+E 353 v 0 2 21 11
+E 354 v 0 2 21 11
+E 355 V 0 2 21 11 actionenv
+E 356 V 0 2 21 11 uncoverenv
+E 357 V 0 2 21 11 altenv
+E 358 P 0 2 21 11
+E 359 p 0 2 21 11
+E 360 P 0 2 21 11
+E 361 v 0 2 21 11
+E 362 v 0 2 21 11
+E 363 v 0 2 21 11
+E 364 p 0 2 21 11
+E 365 v 0 2 21 11
+E 366 v 0 2 21 11
+E 367 V 0 2 21 11 beamercolorbox
+E 368 P 0 2 21 11
+E 369 p 0 2 21 11
+E 370 P 0 2 21 11
+E 371 p 0 2 21 11
+E 372 P 0 2 21 11
+E 373 p 0 2 21 11
+E 374 P 0 2 21 11
+E 375 p 0 2 21 11
+E 376 v 0 2 21 11
+E 377 v 0 2 21 11
+E 378 V 0 2 21 11 beamer@frameslide
+E 379 O 0 2 21 11
+E 380 P 0 2 21 11
+E 381 p 0 2 21 11
+E 382 P 0 2 21 11
+E 383 p 0 2 21 11
+E 384 P 0 2 21 11
+E 385 p 0 2 21 11
+E 386 P 0 2 21 11
+E 387 p 0 2 21 11
+E 388 V 0 2 21 11 pgfpicture
+E 389 V 0 2 21 11 pgfpicture
+E 390 v 0 2 21 11
+E 391 v 0 2 21 11
+E 392 V 0 2 21 11 pgfpicture
+E 393 V 0 2 21 11 pgfpicture
+E 394 v 0 2 21 11
+E 395 v 0 2 21 11
+E 396 V 0 2 21 11 pgfpicture
+E 397 V 0 2 21 11 pgfpicture
+E 398 v 0 2 21 11
+E 399 v 0 2 21 11
+E 400 V 0 2 21 11 pgfpicture
+E 401 V 0 2 21 11 pgfpicture
+E 402 v 0 2 21 11
+E 403 v 0 2 21 11
+E 404 V 0 2 21 11 pgfpicture
+E 405 V 0 2 21 11 pgfpicture
+E 406 v 0 2 21 11
+E 407 v 0 2 21 11
+E 408 V 0 2 21 11 pgfpicture
+E 409 V 0 2 21 11 pgfpicture
+E 410 v 0 2 21 11
+E 411 v 0 2 21 11
+E 412 P 0 2 21 11
+E 413 p 0 2 21 11
+E 414 P 0 2 21 11
+E 415 p 0 2 21 11
+E 416 P 0 2 21 11
+E 417 p 0 2 21 11
+E 418 P 0 2 21 11
+E 419 V 0 2 21 11 beamercolorbox
+E 420 P 0 2 21 11
+E 421 p 0 2 21 11
+E 422 P 0 2 21 11
+E 423 p 0 2 21 11
+E 424 v 0 2 21 11
+E 425 V 0 2 21 11 beamercolorbox
+E 426 P 0 2 21 11
+E 427 p 0 2 21 11
+E 428 P 0 2 21 11
+E 429 p 0 2 21 11
+E 430 v 0 2 21 11
+E 431 V 0 2 21 11 beamercolorbox
+E 432 P 0 2 21 11
+E 433 p 0 2 21 11
+E 434 P 0 2 21 11
+E 435 p 0 2 21 11
+E 436 v 0 2 21 11
+E 437 p 0 2 21 11
+B 1 119
+W 0 437 19
+W 0 437 19
+W 0 379 40
+W 8 379 40
+W 16 379 40
+W 24 379 40
+R 32 379
+W 61 379 40
+W 69 379 40
+W 77 379 40
+W 85 379 40
+W 93 379 40
+W 101 379 40
+W 109 379 40
+W 117 379 40
+W 125 379 40
+R 155 382
+W 155 383 40
+W 163 383 40
+W 171 383 40
+W 179 383 40
+W 187 383 40
+W 195 383 40
+S 203 383
+S 203 383
+W 203 383 40
+W 211 383 40
+R 241 386
+W 241 387 40
+W 249 387 40
+W 257 387 40
+W 265 387 40
+W 273 387 40
+W 281 387 40
+S 289 387
+W 289 387 40
+W 297 387 40
+W 333 389 7
+W 362 389 7
+W 381 389 7
+W 400 389 7
+W 411 389 7
+W 414 389 7
+W 453 389 7
+W 456 389 40
+W 492 389 7
+W 495 389 7
+W 567 389 7
+W 570 389 40
+W 606 389 7
+W 609 389 7
+W 612 391 16
+L 612 391 96
+W 612 391 17
+W 612 391 16
+L 612 391 97
+W 612 391 17
+W 612 391 16
+L 612 391 98
+W 612 391 17
+S 612 391
+W 612 393 7
+W 635 393 7
+W 654 393 7
+W 673 393 7
+W 684 393 7
+W 687 393 7
+W 830 393 7
+W 833 393 40
+W 869 393 7
+W 872 393 7
+W 942 393 7
+W 945 393 40
+W 981 393 7
+W 984 393 7
+W 987 395 16
+L 987 395 99
+W 987 395 17
+W 987 395 16
+L 987 395 100
+W 987 395 17
+W 987 395 16
+L 987 395 101
+W 987 395 17
+W 987 395 16
+L 987 395 102
+W 987 395 17
+S 987 395
+W 987 397 7
+W 1010 397 7
+W 1029 397 7
+W 1048 397 7
+W 1059 397 7
+W 1062 397 7
+W 1100 397 7
+W 1103 397 40
+W 1139 397 7
+W 1142 397 7
+W 1308 397 7
+W 1311 397 40
+W 1347 397 7
+W 1350 397 7
+W 1353 399 16
+L 1353 399 103
+W 1353 399 17
+W 1353 399 16
+L 1353 399 104
+W 1353 399 17
+W 1353 399 16
+L 1353 399 105
+W 1353 399 17
+W 1353 399 16
+L 1353 399 106
+W 1353 399 17
+S 1353 399
+W 1353 401 7
+W 1376 401 7
+W 1395 401 7
+W 1414 401 7
+W 1425 401 7
+W 1428 401 7
+W 1508 401 7
+W 1511 401 40
+W 1547 401 7
+W 1550 401 7
+W 1674 401 7
+W 1677 401 40
+W 1713 401 7
+W 1716 401 7
+W 1719 403 16
+L 1719 403 107
+W 1719 403 17
+W 1719 403 16
+L 1719 403 108
+W 1719 403 17
+W 1719 403 16
+L 1719 403 109
+W 1719 403 17
+W 1719 403 16
+L 1719 403 110
+W 1719 403 17
+S 1719 403
+W 1719 405 7
+W 1742 405 7
+W 1761 405 7
+W 1780 405 7
+W 1791 405 7
+W 1794 405 7
+W 1916 405 7
+W 1919 405 7
+W 1922 405 7
+W 1925 407 16
+L 1925 407 111
+W 1925 407 17
+W 1925 407 16
+L 1925 407 112
+W 1925 407 17
+S 1925 407
+W 1925 409 7
+W 1948 409 7
+W 1967 409 7
+W 1986 409 7
+W 1997 409 7
+W 2000 409 7
+W 2548 409 7
+W 2551 409 7
+W 2554 409 7
+W 2557 411 16
+L 2557 411 113
+W 2557 411 17
+W 2557 411 16
+L 2557 411 114
+W 2557 411 17
+W 2557 411 16
+L 2557 411 115
+W 2557 411 17
+W 2557 411 40
+W 2565 411 40
+S 2573 411
+W 2573 411 40
+W 2581 411 40
+W 2589 411 40
+W 2597 411 40
+W 2605 411 40
+W 2613 411 40
+W 2621 415 40
+W 2629 312 1
+W 2629 366 40
+W 2637 366 40
+W 2645 375 40
+W 2675 375 40
+R 2705 375
+W 2761 375 40
+W 2791 375 40
+W 2799 367 40
+S 2807 371
+S 2807 371
+S 2807 375
+R 2807 370
+G 2807 374 2 21 11 44 84 0
+G 2874 374 2 21 11 44 104 0
+G 2875 374 2 21 11 44 101 0
+S 2876 374
+G 2876 374 2 21 11 44 109 0
+G 2883 374 2 21 11 44 111 0
+G 2884 374 2 21 11 44 114 0
+G 2889 374 2 21 11 44 110 0
+G 2890 374 2 21 11 44 105 0
+G 2891 374 2 21 11 44 110 0
+G 2892 374 2 21 11 44 103 0
+R 2893 370
+S 2893 375
+W 2893 375 40
+W 2906 375 40
+W 2936 375 40
+W 2944 376 40
+W 2952 376 40
+W 2960 316 40
+W 2968 321 7
+W 3023 321 7
+W 3051 321 40
+W 3059 321 40
+W 3089 321 12
+W 3127 321 40
+W 3135 321 40
+S 3143 321
+G 3143 324 2 21 11 42 76 0
+G 3211 324 2 21 11 42 105 0
+G 3212 324 2 21 11 42 103 0
+G 3213 324 2 21 11 42 104 0
+G 3214 324 2 21 11 42 116 0
+S 3215 324
+G 3215 324 2 21 11 42 116 0
+G 3222 324 2 21 11 42 104 0
+G 3223 324 2 21 11 42 101 0
+S 3224 324
+G 3224 324 2 21 11 42 111 0
+G 3231 324 2 21 11 42 118 0
+G 3232 324 2 21 11 42 101 0
+G 3233 324 2 21 11 42 110 0
+G 3234 324 2 21 11 42 46 0
+W 3235 326 7
+W 3295 326 7
+W 3323 327 7
+W 3349 327 7
+W 3377 327 7
+W 3403 327 7
+W 3431 332 7
+W 3457 332 7
+W 3485 332 40
+W 3493 332 40
+W 3523 332 12
+W 3561 332 40
+W 3569 332 40
+S 3577 332
+G 3577 335 2 21 11 42 70 0
+G 3645 335 2 21 11 42 111 0
+G 3650 335 2 21 11 42 108 0
+G 3651 335 2 21 11 42 100 0
+S 3652 335
+G 3652 335 2 21 11 42 116 0
+G 3659 335 2 21 11 42 104 0
+G 3660 335 2 21 11 42 101 0
+S 3661 335
+G 3661 335 2 21 11 42 100 0
+G 3668 335 2 21 11 42 111 0
+G 3669 335 2 21 11 42 117 0
+G 3670 335 2 21 11 42 103 0
+G 3671 335 2 21 11 42 104 0
+S 3672 335
+G 3672 335 2 21 11 42 116 0
+G 3679 335 2 21 11 42 119 0
+G 3684 335 2 21 11 42 105 0
+G 3685 335 2 21 11 42 99 0
+G 3686 335 2 21 11 42 101 0
+G 3687 335 2 21 11 42 46 0
+S 3692 335
+W 3692 336 40
+W 3705 342 7
+W 3760 342 40
+W 3768 342 40
+W 3798 342 12
+W 3836 342 40
+W 3844 342 40
+S 3852 342
+G 3852 345 2 21 11 47 87 0
+G 3919 345 2 21 11 47 97 0
+G 3924 345 2 21 11 47 105 0
+G 3925 345 2 21 11 47 116 0
+S 3926 345
+G 3926 345 2 21 11 47 98 0
+G 3933 345 2 21 11 47 101 0
+G 3939 345 2 21 11 47 116 0
+G 3940 345 2 21 11 47 119 0
+G 3945 345 2 21 11 47 101 0
+G 3950 345 2 21 11 47 101 0
+G 3951 345 2 21 11 47 110 0
+S 3952 345
+G 3952 345 2 21 11 47 116 0
+G 3959 345 2 21 11 47 104 0
+G 3960 345 2 21 11 47 101 0
+S 3961 345
+G 3961 345 2 21 11 47 102 0
+G 3968 345 2 21 11 47 111 0
+G 3969 345 2 21 11 47 108 0
+G 3970 345 2 21 11 47 100 0
+G 3971 345 2 21 11 47 115 0
+G 3972 345 2 21 11 47 46 0
+W 3973 345 7
+W 4036 346 7
+W 4062 346 7
+W 4090 346 7
+W 4116 346 7
+W 4144 350 40
+W 4152 351 7
+W 4200 351 7
+W 4228 352 7
+W 4254 352 7
+W 4282 352 7
+W 4308 352 7
+W 4336 357 7
+W 4362 357 40
+W 4370 357 40
+W 4400 357 12
+W 4438 357 40
+W 4446 357 40
+S 4454 357
+G 4454 360 2 21 11 42 66 0
+G 4522 360 2 21 11 42 97 0
+G 4523 360 2 21 11 42 107 0
+G 4524 360 2 21 11 42 101 0
+S 4529 360
+G 4529 360 2 21 11 42 105 0
+G 4536 360 2 21 11 42 116 0
+G 4537 360 2 21 11 42 46 0
+W 4538 360 7
+W 4600 361 7
+W 4626 361 7
+W 4654 361 7
+W 4680 361 7
+W 4708 365 40
+W 4716 415 40
+W 4724 415 40
+W 4732 415 40
+W 4740 423 40
+W 4794 423 40
+R 4848 423
+W 4903 423 40
+W 4957 423 40
+W 4965 419 40
+G 4973 422 2 21 11 43 65 0
+G 5038 422 2 21 11 43 100 0
+G 5039 422 2 21 11 43 97 0
+S 5040 422
+G 5040 422 2 21 11 43 77 0
+G 5047 422 2 21 11 43 105 0
+G 5048 422 2 21 11 43 108 0
+G 5049 422 2 21 11 43 108 0
+G 5050 422 2 21 11 43 101 0
+G 5051 422 2 21 11 43 114 0
+W 5052 423 40
+W 5065 423 40
+W 5119 423 40
+W 5127 429 40
+W 5165 429 40
+R 5203 429
+W 5254 429 40
+W 5292 429 40
+W 5300 425 40
+W 5308 428 16
+L 5308 428 116
+G 5308 428 2 21 11 43 66 0
+G 5346 428 2 21 11 43 114 0
+G 5347 428 2 21 11 43 101 0
+G 5348 428 2 21 11 43 97 0
+G 5349 428 2 21 11 43 100 0
+S 5350 428
+G 5350 428 2 21 11 43 105 0
+G 5357 428 2 21 11 43 110 0
+S 5358 428
+G 5358 428 2 21 11 43 115 0
+G 5365 428 2 21 11 43 116 0
+G 5366 428 2 21 11 43 101 0
+G 5367 428 2 21 11 43 112 0
+G 5368 428 2 21 11 43 115 0
+W 5369 428 17
+W 5369 429 40
+W 5382 429 40
+W 5420 429 40
+W 5428 435 40
+W 5458 435 40
+R 5488 435
+W 5539 435 40
+W 5569 435 40
+W 5577 431 40
+S 5585 435
+G 5585 434 2 21 11 43 50 0
+S 5623 434
+G 5623 434 2 21 11 43 77 0
+G 5630 434 2 21 11 43 97 0
+G 5631 434 2 21 11 43 114 0
+G 5636 434 2 21 11 43 99 0
+G 5637 434 2 21 11 43 104 0
+S 5638 434
+G 5638 434 2 21 11 43 50 0
+G 5645 434 2 21 11 43 48 0
+G 5646 434 2 21 11 43 50 0
+G 5647 434 2 21 11 43 54 0
+W 5648 434 40
+G 5661 434 2 21 11 43 50 0
+G 5670 434 2 21 11 43 47 0
+G 5677 434 2 21 11 43 57 0
+S 5684 435
+W 5684 435 40
+W 5697 435 40
+W 5705 435 40
+W 5735 435 40
+W 5743 437 40
+W 5751 437 40
+W 5759 437 40
+E 438 o 0 2 21 11
+E 439 O 0 2 21 11
+E 440 o 0 2 21 11
+E 441 V 0 2 21 11 beamer@framepauses
+E 442 V 0 2 21 11 itemize
+E 443 X 0 2 21 11 L
+E 444 X 0 2 21 11 I
+E 445 V 0 2 21 11 actionenv
+E 446 V 0 2 21 11 uncoverenv
+E 447 V 0 2 21 11 altenv
+E 448 P 0 2 21 11
+E 449 p 0 2 21 11
+E 450 P 0 2 21 11
+E 451 X 0 2 21 11 I
+E 452 p 0 2 21 11
+E 453 v 0 2 21 11
+E 454 v 0 2 21 11
+E 455 v 0 2 21 11
+E 456 V 0 2 21 11 actionenv
+E 457 V 0 2 21 11 uncoverenv
+E 458 V 0 2 21 11 altenv
+E 459 P 0 2 21 11
+E 460 p 0 2 21 11
+E 461 P 0 2 21 11
+E 462 V 0 2 21 11 itemize
+E 463 X 0 2 21 11 L
+E 464 p 0 2 21 11
+E 465 X 0 2 21 11 I
+E 466 V 0 2 21 11 actionenv
+E 467 V 0 2 21 11 uncoverenv
+E 468 V 0 2 21 11 altenv
+E 469 P 0 2 21 11
+E 470 p 0 2 21 11
+E 471 P 0 2 21 11
+E 472 v 0 2 21 11
+E 473 v 0 2 21 11
+E 474 v 0 2 21 11
+E 475 p 0 2 21 11
+E 476 v 0 2 21 11
+E 477 X 0 2 21 11 I
+E 478 v 0 2 21 11
+E 479 v 0 2 21 11
+E 480 v 0 2 21 11
+E 481 V 0 2 21 11 actionenv
+E 482 V 0 2 21 11 uncoverenv
+E 483 V 0 2 21 11 altenv
+E 484 P 0 2 21 11
+E 485 p 0 2 21 11
+E 486 P 0 2 21 11
+E 487 v 0 2 21 11
+E 488 v 0 2 21 11
+E 489 v 0 2 21 11
+E 490 p 0 2 21 11
+E 491 v 0 2 21 11
+E 492 v 0 2 21 11
+E 493 V 0 2 21 11 beamercolorbox
+E 494 P 0 2 21 11
+E 495 p 0 2 21 11
+E 496 P 0 2 21 11
+E 497 p 0 2 21 11
+E 498 P 0 2 21 11
+E 499 p 0 2 21 11
+E 500 P 0 2 21 11
+E 501 p 0 2 21 11
+E 502 v 0 2 21 11
+E 503 v 0 2 21 11
+E 504 V 0 2 21 11 beamer@frameslide
+E 505 O 0 2 21 11
+E 506 P 0 2 21 11
+E 507 p 0 2 21 11
+E 508 P 0 2 21 11
+E 509 p 0 2 21 11
+E 510 P 0 2 21 11
+E 511 p 0 2 21 11
+E 512 P 0 2 21 11
+E 513 p 0 2 21 11
+E 514 V 0 2 21 11 pgfpicture
+E 515 V 0 2 21 11 pgfpicture
+E 516 v 0 2 21 11
+E 517 v 0 2 21 11
+E 518 V 0 2 21 11 pgfpicture
+E 519 V 0 2 21 11 pgfpicture
+E 520 v 0 2 21 11
+E 521 v 0 2 21 11
+E 522 V 0 2 21 11 pgfpicture
+E 523 V 0 2 21 11 pgfpicture
+E 524 v 0 2 21 11
+E 525 v 0 2 21 11
+E 526 V 0 2 21 11 pgfpicture
+E 527 V 0 2 21 11 pgfpicture
+E 528 v 0 2 21 11
+E 529 v 0 2 21 11
+E 530 V 0 2 21 11 pgfpicture
+E 531 V 0 2 21 11 pgfpicture
+E 532 v 0 2 21 11
+E 533 v 0 2 21 11
+E 534 V 0 2 21 11 pgfpicture
+E 535 V 0 2 21 11 pgfpicture
+E 536 v 0 2 21 11
+E 537 v 0 2 21 11
+E 538 P 0 2 21 11
+E 539 p 0 2 21 11
+E 540 P 0 2 21 11
+E 541 p 0 2 21 11
+E 542 P 0 2 21 11
+E 543 p 0 2 21 11
+E 544 P 0 2 21 11
+E 545 V 0 2 21 11 beamercolorbox
+E 546 P 0 2 21 11
+E 547 p 0 2 21 11
+E 548 P 0 2 21 11
+E 549 p 0 2 21 11
+E 550 v 0 2 21 11
+E 551 V 0 2 21 11 beamercolorbox
+E 552 P 0 2 21 11
+E 553 p 0 2 21 11
+E 554 P 0 2 21 11
+E 555 p 0 2 21 11
+E 556 v 0 2 21 11
+E 557 V 0 2 21 11 beamercolorbox
+E 558 P 0 2 21 11
+E 559 p 0 2 21 11
+E 560 P 0 2 21 11
+E 561 p 0 2 21 11
+E 562 v 0 2 21 11
+E 563 p 0 2 21 11
+B 1 145
+W 0 563 19
+W 0 563 19
+W 0 505 40
+W 8 505 40
+W 16 505 40
+W 24 505 40
+R 32 505
+W 61 505 40
+W 69 505 40
+W 77 505 40
+W 85 505 40
+W 93 505 40
+W 101 505 40
+W 109 505 40
+W 117 505 40
+W 125 505 40
+R 155 508
+W 155 509 40
+W 163 509 40
+W 171 509 40
+W 179 509 40
+W 187 509 40
+W 195 509 40
+S 203 509
+S 203 509
+W 203 509 40
+W 211 509 40
+R 241 512
+W 241 513 40
+W 249 513 40
+W 257 513 40
+W 265 513 40
+W 273 513 40
+W 281 513 40
+S 289 513
+W 289 513 40
+W 297 513 40
+W 333 515 7
+W 362 515 7
+W 381 515 7
+W 400 515 7
+W 411 515 7
+W 414 515 7
+W 453 515 7
+W 456 515 40
+W 492 515 7
+W 495 515 7
+W 567 515 7
+W 570 515 40
+W 606 515 7
+W 609 515 7
+W 612 517 16
+L 612 517 122
+W 612 517 17
+W 612 517 16
+L 612 517 123
+W 612 517 17
+W 612 517 16
+L 612 517 124
+W 612 517 17
+S 612 517
+W 612 519 7
+W 635 519 7
+W 654 519 7
+W 673 519 7
+W 684 519 7
+W 687 519 7
+W 830 519 7
+W 833 519 40
+W 869 519 7
+W 872 519 7
+W 942 519 7
+W 945 519 40
+W 981 519 7
+W 984 519 7
+W 987 521 16
+L 987 521 125
+W 987 521 17
+W 987 521 16
+L 987 521 126
+W 987 521 17
+W 987 521 16
+L 987 521 127
+W 987 521 17
+W 987 521 16
+L 987 521 128
+W 987 521 17
+S 987 521
+W 987 523 7
+W 1010 523 7
+W 1029 523 7
+W 1048 523 7
+W 1059 523 7
+W 1062 523 7
+W 1100 523 7
+W 1103 523 40
+W 1139 523 7
+W 1142 523 7
+W 1308 523 7
+W 1311 523 40
+W 1347 523 7
+W 1350 523 7
+W 1353 525 16
+L 1353 525 129
+W 1353 525 17
+W 1353 525 16
+L 1353 525 130
+W 1353 525 17
+W 1353 525 16
+L 1353 525 131
+W 1353 525 17
+W 1353 525 16
+L 1353 525 132
+W 1353 525 17
+S 1353 525
+W 1353 527 7
+W 1376 527 7
+W 1395 527 7
+W 1414 527 7
+W 1425 527 7
+W 1428 527 7
+W 1508 527 7
+W 1511 527 40
+W 1547 527 7
+W 1550 527 7
+W 1674 527 7
+W 1677 527 40
+W 1713 527 7
+W 1716 527 7
+W 1719 529 16
+L 1719 529 133
+W 1719 529 17
+W 1719 529 16
+L 1719 529 134
+W 1719 529 17
+W 1719 529 16
+L 1719 529 135
+W 1719 529 17
+W 1719 529 16
+L 1719 529 136
+W 1719 529 17
+S 1719 529
+W 1719 531 7
+W 1742 531 7
+W 1761 531 7
+W 1780 531 7
+W 1791 531 7
+W 1794 531 7
+W 1916 531 7
+W 1919 531 7
+W 1922 531 7
+W 1925 533 16
+L 1925 533 137
+W 1925 533 17
+W 1925 533 16
+L 1925 533 138
+W 1925 533 17
+S 1925 533
+W 1925 535 7
+W 1948 535 7
+W 1967 535 7
+W 1986 535 7
+W 1997 535 7
+W 2000 535 7
+W 2548 535 7
+W 2551 535 7
+W 2554 535 7
+W 2557 537 16
+L 2557 537 139
+W 2557 537 17
+W 2557 537 16
+L 2557 537 140
+W 2557 537 17
+W 2557 537 16
+L 2557 537 141
+W 2557 537 17
+W 2557 537 40
+W 2565 537 40
+S 2573 537
+W 2573 537 40
+W 2581 537 40
+W 2589 537 40
+W 2597 537 40
+W 2605 537 40
+W 2613 537 40
+W 2621 541 40
+W 2629 438 1
+W 2629 492 40
+W 2637 492 40
+W 2645 501 40
+W 2675 501 40
+R 2705 501
+W 2761 501 40
+W 2791 501 40
+W 2799 493 40
+S 2807 497
+S 2807 497
+S 2807 501
+R 2807 496
+G 2807 500 2 21 11 44 84 0
+G 2874 500 2 21 11 44 104 0
+G 2875 500 2 21 11 44 101 0
+S 2876 500
+G 2876 500 2 21 11 44 109 0
+G 2883 500 2 21 11 44 111 0
+G 2884 500 2 21 11 44 114 0
+G 2889 500 2 21 11 44 110 0
+G 2890 500 2 21 11 44 105 0
+G 2891 500 2 21 11 44 110 0
+G 2892 500 2 21 11 44 103 0
+R 2893 496
+S 2893 501
+W 2893 501 40
+W 2906 501 40
+W 2936 501 40
+W 2944 502 40
+W 2952 502 40
+W 2960 442 40
+W 2968 447 7
+W 3023 447 7
+W 3051 447 40
+W 3059 447 40
+W 3089 447 12
+W 3127 447 40
+W 3135 447 40
+S 3143 447
+G 3143 450 2 21 11 42 76 0
+G 3211 450 2 21 11 42 105 0
+G 3212 450 2 21 11 42 103 0
+G 3213 450 2 21 11 42 104 0
+G 3214 450 2 21 11 42 116 0
+S 3215 450
+G 3215 450 2 21 11 42 116 0
+G 3222 450 2 21 11 42 104 0
+G 3223 450 2 21 11 42 101 0
+S 3224 450
+G 3224 450 2 21 11 42 111 0
+G 3231 450 2 21 11 42 118 0
+G 3232 450 2 21 11 42 101 0
+G 3233 450 2 21 11 42 110 0
+G 3234 450 2 21 11 42 46 0
+W 3235 452 7
+W 3295 452 7
+W 3323 453 7
+W 3349 453 7
+W 3377 453 7
+W 3403 453 7
+W 3431 458 7
+W 3457 458 7
+W 3485 458 40
+W 3493 458 40
+W 3523 458 12
+W 3561 458 40
+W 3569 458 40
+S 3577 458
+G 3577 461 2 21 11 42 70 0
+G 3645 461 2 21 11 42 111 0
+G 3650 461 2 21 11 42 108 0
+G 3651 461 2 21 11 42 100 0
+S 3652 461
+G 3652 461 2 21 11 42 116 0
+G 3659 461 2 21 11 42 104 0
+G 3660 461 2 21 11 42 101 0
+S 3661 461
+G 3661 461 2 21 11 42 100 0
+G 3668 461 2 21 11 42 111 0
+G 3669 461 2 21 11 42 117 0
+G 3670 461 2 21 11 42 103 0
+G 3671 461 2 21 11 42 104 0
+S 3672 461
+G 3672 461 2 21 11 42 116 0
+G 3679 461 2 21 11 42 119 0
+G 3684 461 2 21 11 42 105 0
+G 3685 461 2 21 11 42 99 0
+G 3686 461 2 21 11 42 101 0
+G 3687 461 2 21 11 42 46 0
+S 3692 461
+W 3692 462 40
+W 3705 468 7
+W 3760 468 7
+W 3788 468 40
+W 3796 468 40
+W 3826 468 12
+W 3864 468 40
+W 3872 468 40
+S 3880 468
+G 3880 471 2 21 11 47 87 0
+G 3947 471 2 21 11 47 97 0
+G 3952 471 2 21 11 47 105 0
+G 3953 471 2 21 11 47 116 0
+S 3954 471
+G 3954 471 2 21 11 47 98 0
+G 3961 471 2 21 11 47 101 0
+G 3967 471 2 21 11 47 116 0
+G 3968 471 2 21 11 47 119 0
+G 3973 471 2 21 11 47 101 0
+G 3978 471 2 21 11 47 101 0
+G 3979 471 2 21 11 47 110 0
+S 3980 471
+G 3980 471 2 21 11 47 116 0
+G 3987 471 2 21 11 47 104 0
+G 3988 471 2 21 11 47 101 0
+S 3989 471
+G 3989 471 2 21 11 47 102 0
+G 3996 471 2 21 11 47 111 0
+G 3997 471 2 21 11 47 108 0
+G 3998 471 2 21 11 47 100 0
+G 3999 471 2 21 11 47 115 0
+G 4000 471 2 21 11 47 46 0
+W 4001 471 7
+W 4062 471 7
+W 4090 472 7
+W 4116 472 7
+W 4144 472 7
+W 4170 472 7
+W 4198 476 40
+W 4206 477 7
+W 4254 477 7
+W 4282 478 7
+W 4308 478 7
+W 4336 478 7
+W 4362 478 7
+W 4390 483 7
+W 4416 483 40
+W 4424 483 40
+W 4454 483 12
+W 4492 483 40
+W 4500 483 40
+S 4508 483
+G 4508 486 2 21 11 42 66 0
+G 4576 486 2 21 11 42 97 0
+G 4577 486 2 21 11 42 107 0
+G 4578 486 2 21 11 42 101 0
+S 4583 486
+G 4583 486 2 21 11 42 105 0
+G 4590 486 2 21 11 42 116 0
+G 4591 486 2 21 11 42 46 0
+W 4592 486 7
+W 4654 487 7
+W 4680 487 7
+W 4708 487 7
+W 4734 487 7
+W 4762 491 40
+W 4770 541 40
+W 4778 541 40
+W 4786 541 40
+W 4794 549 40
+W 4848 549 40
+R 4902 549
+W 4957 549 40
+W 5011 549 40
+W 5019 545 40
+G 5027 548 2 21 11 43 65 0
+G 5092 548 2 21 11 43 100 0
+G 5093 548 2 21 11 43 97 0
+S 5094 548
+G 5094 548 2 21 11 43 77 0
+G 5101 548 2 21 11 43 105 0
+G 5102 548 2 21 11 43 108 0
+G 5103 548 2 21 11 43 108 0
+G 5104 548 2 21 11 43 101 0
+G 5105 548 2 21 11 43 114 0
+W 5106 549 40
+W 5119 549 40
+W 5173 549 40
+W 5181 555 40
+W 5219 555 40
+R 5257 555
+W 5308 555 40
+W 5346 555 40
+W 5354 551 40
+W 5362 554 16
+L 5362 554 142
+G 5362 554 2 21 11 43 66 0
+G 5400 554 2 21 11 43 114 0
+G 5401 554 2 21 11 43 101 0
+G 5402 554 2 21 11 43 97 0
+G 5403 554 2 21 11 43 100 0
+S 5404 554
+G 5404 554 2 21 11 43 105 0
+G 5411 554 2 21 11 43 110 0
+S 5412 554
+G 5412 554 2 21 11 43 115 0
+G 5419 554 2 21 11 43 116 0
+G 5420 554 2 21 11 43 101 0
+G 5421 554 2 21 11 43 112 0
+G 5422 554 2 21 11 43 115 0
+W 5423 554 17
+W 5423 555 40
+W 5436 555 40
+W 5474 555 40
+W 5482 561 40
+W 5512 561 40
+R 5542 561
+W 5593 561 40
+W 5623 561 40
+W 5631 557 40
+S 5639 561
+G 5639 560 2 21 11 43 50 0
+S 5677 560
+G 5677 560 2 21 11 43 77 0
+G 5684 560 2 21 11 43 97 0
+G 5685 560 2 21 11 43 114 0
+G 5690 560 2 21 11 43 99 0
+G 5691 560 2 21 11 43 104 0
+S 5692 560
+G 5692 560 2 21 11 43 50 0
+G 5699 560 2 21 11 43 48 0
+G 5700 560 2 21 11 43 50 0
+G 5701 560 2 21 11 43 54 0
+W 5702 560 40
+G 5715 560 2 21 11 43 50 0
+G 5724 560 2 21 11 43 47 0
+G 5731 560 2 21 11 43 57 0
+S 5738 561
+W 5738 561 40
+W 5751 561 40
+W 5759 561 40
+W 5789 561 40
+W 5797 563 40
+W 5805 563 40
+W 5813 563 40
+E 564 o 0 2 21 11
+E 565 O 0 2 21 11
+E 566 o 0 2 21 11
+E 567 V 0 2 21 11 beamer@framepauses
+E 568 V 0 2 21 11 itemize
+E 569 X 0 2 21 11 L
+E 570 X 0 2 21 11 I
+E 571 V 0 2 21 11 actionenv
+E 572 V 0 2 21 11 uncoverenv
+E 573 V 0 2 21 11 altenv
+E 574 P 0 2 21 11
+E 575 p 0 2 21 11
+E 576 P 0 2 21 11
+E 577 X 0 2 21 11 I
+E 578 p 0 2 21 11
+E 579 v 0 2 21 11
+E 580 v 0 2 21 11
+E 581 v 0 2 21 11
+E 582 V 0 2 21 11 actionenv
+E 583 V 0 2 21 11 uncoverenv
+E 584 V 0 2 21 11 altenv
+E 585 P 0 2 21 11
+E 586 p 0 2 21 11
+E 587 P 0 2 21 11
+E 588 V 0 2 21 11 itemize
+E 589 X 0 2 21 11 L
+E 590 p 0 2 21 11
+E 591 X 0 2 21 11 I
+E 592 V 0 2 21 11 actionenv
+E 593 V 0 2 21 11 uncoverenv
+E 594 V 0 2 21 11 altenv
+E 595 P 0 2 21 11
+E 596 p 0 2 21 11
+E 597 P 0 2 21 11
+E 598 v 0 2 21 11
+E 599 v 0 2 21 11
+E 600 v 0 2 21 11
+E 601 p 0 2 21 11
+E 602 v 0 2 21 11
+E 603 X 0 2 21 11 I
+E 604 v 0 2 21 11
+E 605 v 0 2 21 11
+E 606 v 0 2 21 11
+E 607 V 0 2 21 11 actionenv
+E 608 V 0 2 21 11 uncoverenv
+E 609 V 0 2 21 11 altenv
+E 610 P 0 2 21 11
+E 611 p 0 2 21 11
+E 612 P 0 2 21 11
+E 613 v 0 2 21 11
+E 614 v 0 2 21 11
+E 615 v 0 2 21 11
+E 616 p 0 2 21 11
+E 617 v 0 2 21 11
+E 618 v 0 2 21 11
+E 619 V 0 2 21 11 beamercolorbox
+E 620 P 0 2 21 11
+E 621 p 0 2 21 11
+E 622 P 0 2 21 11
+E 623 p 0 2 21 11
+E 624 P 0 2 21 11
+E 625 p 0 2 21 11
+E 626 P 0 2 21 11
+E 627 p 0 2 21 11
+E 628 v 0 2 21 11
+E 629 v 0 2 21 11
+E 630 O 0 2 21 11
+E 631 P 0 2 21 11
+E 632 p 0 2 21 11
+E 633 P 0 2 21 11
+E 634 p 0 2 21 11
+E 635 P 0 2 21 11
+E 636 p 0 2 21 11
+E 637 P 0 2 21 11
+E 638 p 0 2 21 11
+E 639 V 0 2 21 11 pgfpicture
+E 640 V 0 2 21 11 pgfpicture
+E 641 v 0 2 21 11
+E 642 v 0 2 21 11
+E 643 V 0 2 21 11 pgfpicture
+E 644 V 0 2 21 11 pgfpicture
+E 645 v 0 2 21 11
+E 646 v 0 2 21 11
+E 647 V 0 2 21 11 pgfpicture
+E 648 V 0 2 21 11 pgfpicture
+E 649 v 0 2 21 11
+E 650 v 0 2 21 11
+E 651 V 0 2 21 11 pgfpicture
+E 652 V 0 2 21 11 pgfpicture
+E 653 v 0 2 21 11
+E 654 v 0 2 21 11
+E 655 V 0 2 21 11 pgfpicture
+E 656 V 0 2 21 11 pgfpicture
+E 657 v 0 2 21 11
+E 658 v 0 2 21 11
+E 659 V 0 2 21 11 pgfpicture
+E 660 V 0 2 21 11 pgfpicture
+E 661 v 0 2 21 11
+E 662 v 0 2 21 11
+E 663 P 0 2 21 11
+E 664 p 0 2 21 11
+E 665 P 0 2 21 11
+E 666 p 0 2 21 11
+E 667 P 0 2 21 11
+E 668 p 0 2 21 11
+E 669 P 0 2 21 11
+E 670 V 0 2 21 11 beamercolorbox
+E 671 P 0 2 21 11
+E 672 p 0 2 21 11
+E 673 P 0 2 21 11
+E 674 p 0 2 21 11
+E 675 v 0 2 21 11
+E 676 V 0 2 21 11 beamercolorbox
+E 677 P 0 2 21 11
+E 678 p 0 2 21 11
+E 679 P 0 2 21 11
+E 680 p 0 2 21 11
+E 681 v 0 2 21 11
+E 682 V 0 2 21 11 beamercolorbox
+E 683 P 0 2 21 11
+E 684 p 0 2 21 11
+E 685 P 0 2 21 11
+E 686 p 0 2 21 11
+E 687 v 0 2 21 11
+E 688 p 0 2 21 11
+B 1 171
+W 0 688 19
+W 0 688 19
+W 0 630 40
+W 8 630 40
+W 16 630 40
+W 24 630 40
+R 32 630
+W 61 630 40
+W 69 630 40
+W 77 630 40
+W 85 630 40
+W 93 630 40
+W 101 630 40
+W 109 630 40
+W 117 630 40
+W 125 630 40
+R 155 633
+W 155 634 40
+W 163 634 40
+W 171 634 40
+W 179 634 40
+W 187 634 40
+W 195 634 40
+S 203 634
+S 203 634
+W 203 634 40
+W 211 634 40
+R 241 637
+W 241 638 40
+W 249 638 40
+W 257 638 40
+W 265 638 40
+W 273 638 40
+W 281 638 40
+S 289 638
+W 289 638 40
+W 297 638 40
+W 333 640 7
+W 362 640 7
+W 381 640 7
+W 400 640 7
+W 411 640 7
+W 414 640 7
+W 453 640 7
+W 456 640 40
+W 492 640 7
+W 495 640 7
+W 567 640 7
+W 570 640 40
+W 606 640 7
+W 609 640 7
+W 612 642 16
+L 612 642 148
+W 612 642 17
+W 612 642 16
+L 612 642 149
+W 612 642 17
+W 612 642 16
+L 612 642 150
+W 612 642 17
+S 612 642
+W 612 644 7
+W 635 644 7
+W 654 644 7
+W 673 644 7
+W 684 644 7
+W 687 644 7
+W 830 644 7
+W 833 644 40
+W 869 644 7
+W 872 644 7
+W 942 644 7
+W 945 644 40
+W 981 644 7
+W 984 644 7
+W 987 646 16
+L 987 646 151
+W 987 646 17
+W 987 646 16
+L 987 646 152
+W 987 646 17
+W 987 646 16
+L 987 646 153
+W 987 646 17
+W 987 646 16
+L 987 646 154
+W 987 646 17
+S 987 646
+W 987 648 7
+W 1010 648 7
+W 1029 648 7
+W 1048 648 7
+W 1059 648 7
+W 1062 648 7
+W 1100 648 7
+W 1103 648 40
+W 1139 648 7
+W 1142 648 7
+W 1308 648 7
+W 1311 648 40
+W 1347 648 7
+W 1350 648 7
+W 1353 650 16
+L 1353 650 155
+W 1353 650 17
+W 1353 650 16
+L 1353 650 156
+W 1353 650 17
+W 1353 650 16
+L 1353 650 157
+W 1353 650 17
+W 1353 650 16
+L 1353 650 158
+W 1353 650 17
+S 1353 650
+W 1353 652 7
+W 1376 652 7
+W 1395 652 7
+W 1414 652 7
+W 1425 652 7
+W 1428 652 7
+W 1508 652 7
+W 1511 652 40
+W 1547 652 7
+W 1550 652 7
+W 1674 652 7
+W 1677 652 40
+W 1713 652 7
+W 1716 652 7
+W 1719 654 16
+L 1719 654 159
+W 1719 654 17
+W 1719 654 16
+L 1719 654 160
+W 1719 654 17
+W 1719 654 16
+L 1719 654 161
+W 1719 654 17
+W 1719 654 16
+L 1719 654 162
+W 1719 654 17
+S 1719 654
+W 1719 656 7
+W 1742 656 7
+W 1761 656 7
+W 1780 656 7
+W 1791 656 7
+W 1794 656 7
+W 1916 656 7
+W 1919 656 7
+W 1922 656 7
+W 1925 658 16
+L 1925 658 163
+W 1925 658 17
+W 1925 658 16
+L 1925 658 164
+W 1925 658 17
+S 1925 658
+W 1925 660 7
+W 1948 660 7
+W 1967 660 7
+W 1986 660 7
+W 1997 660 7
+W 2000 660 7
+W 2548 660 7
+W 2551 660 7
+W 2554 660 7
+W 2557 662 16
+L 2557 662 165
+W 2557 662 17
+W 2557 662 16
+L 2557 662 166
+W 2557 662 17
+W 2557 662 16
+L 2557 662 167
+W 2557 662 17
+W 2557 662 40
+W 2565 662 40
+S 2573 662
+W 2573 662 40
+W 2581 662 40
+W 2589 662 40
+W 2597 662 40
+W 2605 662 40
+W 2613 662 40
+W 2621 666 40
+W 2629 564 1
+W 2629 618 40
+W 2637 618 40
+W 2645 627 40
+W 2675 627 40
+R 2705 627
+W 2761 627 40
+W 2791 627 40
+W 2799 619 40
+S 2807 623
+S 2807 623
+S 2807 627
+R 2807 622
+G 2807 626 2 21 11 44 84 0
+G 2874 626 2 21 11 44 104 0
+G 2875 626 2 21 11 44 101 0
+S 2876 626
+G 2876 626 2 21 11 44 109 0
+G 2883 626 2 21 11 44 111 0
+G 2884 626 2 21 11 44 114 0
+G 2889 626 2 21 11 44 110 0
+G 2890 626 2 21 11 44 105 0
+G 2891 626 2 21 11 44 110 0
+G 2892 626 2 21 11 44 103 0
+R 2893 622
+S 2893 627
+W 2893 627 40
+W 2906 627 40
+W 2936 627 40
+W 2944 628 40
+W 2952 628 40
+W 2960 568 40
+W 2968 573 7
+W 3023 573 7
+W 3051 573 40
+W 3059 573 40
+W 3089 573 12
+W 3127 573 40
+W 3135 573 40
+S 3143 573
+G 3143 576 2 21 11 42 76 0
+G 3211 576 2 21 11 42 105 0
+G 3212 576 2 21 11 42 103 0
+G 3213 576 2 21 11 42 104 0
+G 3214 576 2 21 11 42 116 0
+S 3215 576
+G 3215 576 2 21 11 42 116 0
+G 3222 576 2 21 11 42 104 0
+G 3223 576 2 21 11 42 101 0
+S 3224 576
+G 3224 576 2 21 11 42 111 0
+G 3231 576 2 21 11 42 118 0
+G 3232 576 2 21 11 42 101 0
+G 3233 576 2 21 11 42 110 0
+G 3234 576 2 21 11 42 46 0
+W 3235 578 7
+W 3295 578 7
+W 3323 579 7
+W 3349 579 7
+W 3377 579 7
+W 3403 579 7
+W 3431 584 7
+W 3457 584 7
+W 3485 584 40
+W 3493 584 40
+W 3523 584 12
+W 3561 584 40
+W 3569 584 40
+S 3577 584
+G 3577 587 2 21 11 42 70 0
+G 3645 587 2 21 11 42 111 0
+G 3650 587 2 21 11 42 108 0
+G 3651 587 2 21 11 42 100 0
+S 3652 587
+G 3652 587 2 21 11 42 116 0
+G 3659 587 2 21 11 42 104 0
+G 3660 587 2 21 11 42 101 0
+S 3661 587
+G 3661 587 2 21 11 42 100 0
+G 3668 587 2 21 11 42 111 0
+G 3669 587 2 21 11 42 117 0
+G 3670 587 2 21 11 42 103 0
+G 3671 587 2 21 11 42 104 0
+S 3672 587
+G 3672 587 2 21 11 42 116 0
+G 3679 587 2 21 11 42 119 0
+G 3684 587 2 21 11 42 105 0
+G 3685 587 2 21 11 42 99 0
+G 3686 587 2 21 11 42 101 0
+G 3687 587 2 21 11 42 46 0
+S 3692 587
+W 3692 588 40
+W 3705 594 7
+W 3760 594 7
+W 3788 594 40
+W 3796 594 40
+W 3826 594 12
+W 3864 594 40
+W 3872 594 40
+S 3880 594
+G 3880 597 2 21 11 47 87 0
+G 3947 597 2 21 11 47 97 0
+G 3952 597 2 21 11 47 105 0
+G 3953 597 2 21 11 47 116 0
+S 3954 597
+G 3954 597 2 21 11 47 98 0
+G 3961 597 2 21 11 47 101 0
+G 3967 597 2 21 11 47 116 0
+G 3968 597 2 21 11 47 119 0
+G 3973 597 2 21 11 47 101 0
+G 3978 597 2 21 11 47 101 0
+G 3979 597 2 21 11 47 110 0
+S 3980 597
+G 3980 597 2 21 11 47 116 0
+G 3987 597 2 21 11 47 104 0
+G 3988 597 2 21 11 47 101 0
+S 3989 597
+G 3989 597 2 21 11 47 102 0
+G 3996 597 2 21 11 47 111 0
+G 3997 597 2 21 11 47 108 0
+G 3998 597 2 21 11 47 100 0
+G 3999 597 2 21 11 47 115 0
+G 4000 597 2 21 11 47 46 0
+W 4001 597 7
+W 4062 597 7
+W 4090 598 7
+W 4116 598 7
+W 4144 598 7
+W 4170 598 7
+W 4198 602 40
+W 4206 603 7
+W 4254 603 7
+W 4282 604 7
+W 4308 604 7
+W 4336 604 7
+W 4362 604 7
+W 4390 609 7
+W 4416 609 7
+W 4444 609 40
+W 4452 609 40
+W 4482 609 12
+W 4520 609 40
+W 4528 609 40
+S 4536 609
+G 4536 612 2 21 11 42 66 0
+G 4604 612 2 21 11 42 97 0
+G 4605 612 2 21 11 42 107 0
+G 4606 612 2 21 11 42 101 0
+S 4611 612
+G 4611 612 2 21 11 42 105 0
+G 4618 612 2 21 11 42 116 0
+G 4619 612 2 21 11 42 46 0
+W 4620 612 7
+W 4680 612 7
+W 4708 613 7
+W 4734 613 7
+W 4762 613 7
+W 4788 613 7
+W 4816 617 40
+W 4824 629 1
+W 4824 629 1
+W 4824 666 40
+W 4832 666 40
+W 4840 666 40
+W 4848 674 40
+W 4902 674 40
+R 4956 674
+W 5011 674 40
+W 5065 674 40
+W 5073 670 40
+G 5081 673 2 21 11 43 65 0
+G 5146 673 2 21 11 43 100 0
+G 5147 673 2 21 11 43 97 0
+S 5148 673
+G 5148 673 2 21 11 43 77 0
+G 5155 673 2 21 11 43 105 0
+G 5156 673 2 21 11 43 108 0
+G 5157 673 2 21 11 43 108 0
+G 5158 673 2 21 11 43 101 0
+G 5159 673 2 21 11 43 114 0
+W 5160 674 40
+W 5173 674 40
+W 5227 674 40
+W 5235 680 40
+W 5273 680 40
+R 5311 680
+W 5362 680 40
+W 5400 680 40
+W 5408 676 40
+W 5416 679 16
+L 5416 679 168
+G 5416 679 2 21 11 43 66 0
+G 5454 679 2 21 11 43 114 0
+G 5455 679 2 21 11 43 101 0
+G 5456 679 2 21 11 43 97 0
+G 5457 679 2 21 11 43 100 0
+S 5458 679
+G 5458 679 2 21 11 43 105 0
+G 5465 679 2 21 11 43 110 0
+S 5466 679
+G 5466 679 2 21 11 43 115 0
+G 5473 679 2 21 11 43 116 0
+G 5474 679 2 21 11 43 101 0
+G 5475 679 2 21 11 43 112 0
+G 5476 679 2 21 11 43 115 0
+W 5477 679 17
+W 5477 680 40
+W 5490 680 40
+W 5528 680 40
+W 5536 686 40
+W 5566 686 40
+R 5596 686
+W 5647 686 40
+W 5677 686 40
+W 5685 682 40
+S 5693 686
+G 5693 685 2 21 11 43 50 0
+S 5731 685
+G 5731 685 2 21 11 43 77 0
+G 5738 685 2 21 11 43 97 0
+G 5739 685 2 21 11 43 114 0
+G 5744 685 2 21 11 43 99 0
+G 5745 685 2 21 11 43 104 0
+S 5746 685
+G 5746 685 2 21 11 43 50 0
+G 5753 685 2 21 11 43 48 0
+G 5754 685 2 21 11 43 50 0
+G 5755 685 2 21 11 43 54 0
+W 5756 685 40
+G 5769 685 2 21 11 43 50 0
+G 5778 685 2 21 11 43 47 0
+G 5785 685 2 21 11 43 57 0
+S 5792 686
+W 5792 686 40
+W 5805 686 40
+W 5813 686 40
+W 5843 686 40
+W 5851 688 40
+W 5859 688 40
+W 5867 688 40
+E 689 o 0 2 21 11
+E 690 O 0 2 21 11
+E 691 o 0 2 21 11
+E 692 V 0 2 22 13 frame
+E 693 v 0 2 29 11
+E 694 P 0 2 29 11
+E 695 p 0 2 29 11
+E 696 P 0 2 29 11
+E 697 V 0 2 29 11 beamercolorbox
+E 698 P 0 2 29 11
+E 699 p 0 2 29 11
+E 700 P 0 2 29 11
+E 701 p 0 2 29 11
+E 702 v 0 2 29 11
+E 703 V 0 2 29 11 beamercolorbox
+E 704 P 0 2 29 11
+E 705 p 0 2 29 11
+E 706 P 0 2 29 11
+E 707 p 0 2 29 11
+E 708 v 0 2 29 11
+E 709 V 0 2 29 11 beamercolorbox
+E 710 P 0 2 29 11
+E 711 p 0 2 29 11
+E 712 P 0 2 29 11
+E 713 p 0 2 29 11
+E 714 v 0 2 29 11
+E 715 p 0 2 29 11
+E 716 V 0 2 29 11 beamer@frameslide
+E 717 V 0 2 29 11 beamer@framepauses
+E 718 P 0 2 29 11
+E 719 p 0 2 29 11
+E 720 P 0 2 29 11
+E 721 V 0 2 29 11 itemize
+E 722 X 0 2 29 11 L
+E 723 p 0 2 29 11
+E 724 X 0 2 29 11 I
+E 725 P 0 2 29 11
+E 726 p 0 2 29 11
+E 727 P 0 2 29 11
+E 728 X 0 2 29 11 I
+E 729 p 0 2 29 11
+E 730 P 0 2 29 11
+E 731 p 0 2 29 11
+E 732 P 0 2 29 11
+E 733 p 0 2 29 11
+E 734 v 0 2 29 11
+E 735 v 0 2 29 11
+E 736 V 0 2 29 11 beamercolorbox
+E 737 P 0 2 29 11
+E 738 p 0 2 29 11
+E 739 P 0 2 29 11
+E 740 p 0 2 29 11
+E 741 P 0 2 29 11
+E 742 p 0 2 29 11
+E 743 P 0 2 29 11
+E 744 p 0 2 29 11
+E 745 v 0 2 29 11
+E 746 v 0 2 29 11
+E 747 V 0 2 29 11 beamer@frameslide
+E 748 O 0 2 29 11
+E 749 P 0 2 29 11
+E 750 p 0 2 29 11
+E 751 P 0 2 29 11
+E 752 p 0 2 29 11
+E 753 P 0 2 29 11
+E 754 p 0 2 29 11
+E 755 P 0 2 29 11
+E 756 p 0 2 29 11
+E 757 V 0 2 29 11 pgfpicture
+E 758 V 0 2 29 11 pgfpicture
+E 759 v 0 2 29 11
+E 760 v 0 2 29 11
+E 761 V 0 2 29 11 pgfpicture
+E 762 V 0 2 29 11 pgfpicture
+E 763 v 0 2 29 11
+E 764 v 0 2 29 11
+E 765 V 0 2 29 11 pgfpicture
+E 766 V 0 2 29 11 pgfpicture
+E 767 v 0 2 29 11
+E 768 v 0 2 29 11
+E 769 V 0 2 29 11 pgfpicture
+E 770 V 0 2 29 11 pgfpicture
+E 771 v 0 2 29 11
+E 772 v 0 2 29 11
+E 773 V 0 2 29 11 pgfpicture
+E 774 V 0 2 29 11 pgfpicture
+E 775 v 0 2 29 11
+E 776 v 0 2 29 11
+E 777 V 0 2 29 11 pgfpicture
+E 778 V 0 2 29 11 pgfpicture
+E 779 v 0 2 29 11
+E 780 v 0 2 29 11
+E 781 P 0 2 29 11
+E 782 p 0 2 29 11
+E 783 P 0 2 29 11
+E 784 p 0 2 29 11
+E 785 P 0 2 29 11
+E 786 p 0 2 29 11
+E 787 P 0 2 29 11
+E 788 V 0 2 29 11 beamercolorbox
+E 789 P 0 2 29 11
+E 790 p 0 2 29 11
+E 791 P 0 2 29 11
+E 792 p 0 2 29 11
+E 793 v 0 2 29 11
+E 794 V 0 2 29 11 beamercolorbox
+E 795 P 0 2 29 11
+E 796 p 0 2 29 11
+E 797 P 0 2 29 11
+E 798 p 0 2 29 11
+E 799 v 0 2 29 11
+E 800 V 0 2 29 11 beamercolorbox
+E 801 P 0 2 29 11
+E 802 p 0 2 29 11
+E 803 P 0 2 29 11
+E 804 p 0 2 29 11
+E 805 v 0 2 29 11
+E 806 p 0 2 29 11
+B 1 197
+W 0 806 19
+W 0 806 19
+W 0 748 40
+W 8 748 40
+W 16 748 40
+W 24 748 40
+R 32 748
+W 61 748 40
+W 69 748 40
+W 77 748 40
+W 85 748 40
+W 93 748 40
+W 101 748 40
+W 109 748 40
+W 117 748 40
+W 125 748 40
+R 155 751
+W 155 752 40
+W 163 752 40
+W 171 752 40
+W 179 752 40
+W 187 752 40
+W 195 752 40
+S 203 752
+S 203 752
+W 203 752 40
+W 211 752 40
+R 241 755
+W 241 756 40
+W 249 756 40
+W 257 756 40
+W 265 756 40
+W 273 756 40
+W 281 756 40
+S 289 756
+W 289 756 40
+W 297 756 40
+W 333 758 7
+W 362 758 7
+W 381 758 7
+W 400 758 7
+W 411 758 7
+W 414 758 7
+W 453 758 7
+W 456 758 40
+W 492 758 7
+W 495 758 7
+W 567 758 7
+W 570 758 40
+W 606 758 7
+W 609 758 7
+W 612 760 16
+L 612 760 174
+W 612 760 17
+W 612 760 16
+L 612 760 175
+W 612 760 17
+W 612 760 16
+L 612 760 176
+W 612 760 17
+S 612 760
+W 612 762 7
+W 635 762 7
+W 654 762 7
+W 673 762 7
+W 684 762 7
+W 687 762 7
+W 830 762 7
+W 833 762 40
+W 869 762 7
+W 872 762 7
+W 942 762 7
+W 945 762 40
+W 981 762 7
+W 984 762 7
+W 987 764 16
+L 987 764 177
+W 987 764 17
+W 987 764 16
+L 987 764 178
+W 987 764 17
+W 987 764 16
+L 987 764 179
+W 987 764 17
+W 987 764 16
+L 987 764 180
+W 987 764 17
+S 987 764
+W 987 766 7
+W 1010 766 7
+W 1029 766 7
+W 1048 766 7
+W 1059 766 7
+W 1062 766 7
+W 1100 766 7
+W 1103 766 40
+W 1139 766 7
+W 1142 766 7
+W 1308 766 7
+W 1311 766 40
+W 1347 766 7
+W 1350 766 7
+W 1353 768 16
+L 1353 768 181
+W 1353 768 17
+W 1353 768 16
+L 1353 768 182
+W 1353 768 17
+W 1353 768 16
+L 1353 768 183
+W 1353 768 17
+W 1353 768 16
+L 1353 768 184
+W 1353 768 17
+S 1353 768
+W 1353 770 7
+W 1376 770 7
+W 1395 770 7
+W 1414 770 7
+W 1425 770 7
+W 1428 770 7
+W 1508 770 7
+W 1511 770 40
+W 1547 770 7
+W 1550 770 7
+W 1674 770 7
+W 1677 770 40
+W 1713 770 7
+W 1716 770 7
+W 1719 772 16
+L 1719 772 185
+W 1719 772 17
+W 1719 772 16
+L 1719 772 186
+W 1719 772 17
+W 1719 772 16
+L 1719 772 187
+W 1719 772 17
+W 1719 772 16
+L 1719 772 188
+W 1719 772 17
+S 1719 772
+W 1719 774 7
+W 1742 774 7
+W 1761 774 7
+W 1780 774 7
+W 1791 774 7
+W 1794 774 7
+W 1916 774 7
+W 1919 774 7
+W 1922 774 7
+W 1925 776 16
+L 1925 776 189
+W 1925 776 17
+W 1925 776 16
+L 1925 776 190
+W 1925 776 17
+S 1925 776
+W 1925 778 7
+W 1948 778 7
+W 1967 778 7
+W 1986 778 7
+W 1997 778 7
+W 2000 778 7
+W 2548 778 7
+W 2551 778 7
+W 2554 778 7
+W 2557 780 16
+L 2557 780 191
+W 2557 780 17
+W 2557 780 16
+L 2557 780 192
+W 2557 780 17
+W 2557 780 16
+L 2557 780 193
+W 2557 780 17
+W 2557 780 40
+W 2565 780 40
+S 2573 780
+W 2573 780 40
+W 2581 780 40
+W 2589 780 40
+W 2597 780 40
+W 2605 780 40
+W 2613 780 40
+W 2621 784 40
+W 2629 689 1
+W 2629 735 40
+W 2637 735 40
+W 2645 744 40
+W 2675 744 40
+R 2705 744
+W 2761 744 40
+W 2791 744 40
+W 2799 736 40
+S 2807 740
+S 2807 740
+S 2807 744
+R 2807 739
+G 2807 743 2 29 11 44 84 0
+G 2874 743 2 29 11 44 119 0
+G 2875 743 2 29 11 44 111 0
+S 2880 743
+G 2880 743 2 29 11 44 97 0
+G 2887 743 2 29 11 44 110 0
+G 2888 743 2 29 11 44 115 0
+G 2889 743 2 29 11 44 119 0
+G 2890 743 2 29 11 44 101 0
+G 2895 743 2 29 11 44 114 0
+G 2896 743 2 29 11 44 115 0
+R 2897 739
+S 2897 744
+W 2897 744 40
+W 2910 744 40
+W 2940 744 40
+W 2948 745 40
+W 2956 745 40
+G 2964 720 2 29 11 42 72 0
+G 3000 720 2 29 11 42 111 0
+G 3001 720 2 29 11 42 119 0
+S 3006 720
+G 3006 720 2 29 11 42 108 0
+G 3013 720 2 29 11 42 111 0
+G 3014 720 2 29 11 42 110 0
+G 3015 720 2 29 11 42 103 0
+S 3016 720
+G 3016 720 2 29 11 42 100 0
+G 3023 720 2 29 11 42 111 0
+G 3024 720 2 29 11 42 101 0
+G 3030 720 2 29 11 42 115 0
+S 3031 720
+G 3031 720 2 29 11 42 116 0
+G 3038 720 2 29 11 42 104 0
+G 3039 720 2 29 11 42 101 0
+S 3040 720
+G 3040 720 2 29 11 42 100 0
+G 3047 720 2 29 11 42 111 0
+G 3048 720 2 29 11 42 117 0
+G 3049 720 2 29 11 42 103 0
+G 3050 720 2 29 11 42 104 0
+S 3051 720
+G 3051 720 2 29 11 42 114 0
+G 3058 720 2 29 11 42 101 0
+G 3059 720 2 29 11 42 115 0
+G 3060 720 2 29 11 42 116 0
+G 3061 720 2 29 11 42 63 0
+S 3062 720
+W 3062 721 40
+W 3075 724 40
+W 3083 724 40
+W 3113 724 12
+W 3154 724 40
+W 3162 724 40
+S 3170 724
+G 3170 727 2 29 11 42 73 0
+G 3210 727 2 29 11 42 110 0
+S 3211 727
+G 3211 727 2 29 11 42 115 0
+G 3218 727 2 29 11 42 117 0
+G 3219 727 2 29 11 42 109 0
+G 3220 727 2 29 11 42 109 0
+G 3221 727 2 29 11 42 101 0
+G 3222 727 2 29 11 42 114 0
+S 3223 727
+G 3223 727 2 29 11 42 111 0
+G 3230 727 2 29 11 42 110 0
+G 3231 727 2 29 11 42 101 0
+S 3232 727
+G 3232 727 2 29 11 42 104 0
+G 3239 727 2 29 11 42 111 0
+G 3240 727 2 29 11 42 117 0
+G 3241 727 2 29 11 42 114 0
+G 3242 727 2 29 11 42 46 0
+W 3243 729 40
+W 3256 729 40
+W 3286 729 12
+W 3327 729 40
+W 3335 729 40
+S 3343 729
+G 3343 732 2 29 11 42 84 0
+G 3383 732 2 29 11 42 104 0
+G 3384 732 2 29 11 42 101 0
+S 3385 732
+G 3385 732 2 29 11 42 98 0
+G 3392 732 2 29 11 42 111 0
+G 3398 732 2 29 11 42 119 0
+G 3403 732 2 29 11 42 108 0
+S 3404 732
+G 3404 732 2 29 11 42 105 0
+G 3411 732 2 29 11 42 115 0
+S 3412 732
+G 3412 732 2 29 11 42 99 0
+G 3419 732 2 29 11 42 111 0
+G 3420 732 2 29 11 42 118 0
+G 3421 732 2 29 11 42 101 0
+G 3422 732 2 29 11 42 114 0
+G 3423 732 2 29 11 42 101 0
+G 3424 732 2 29 11 42 100 0
+G 3425 732 2 29 11 42 46 0
+W 3426 734 40
+W 3439 784 40
+W 3447 784 40
+W 3455 784 40
+W 3463 792 40
+W 3517 792 40
+R 3571 792
+W 3601 792 40
+W 3655 792 40
+W 3663 788 40
+G 3671 791 2 29 11 43 65 0
+G 3708 791 2 29 11 43 100 0
+G 3709 791 2 29 11 43 97 0
+S 3710 791
+G 3710 791 2 29 11 43 77 0
+G 3717 791 2 29 11 43 105 0
+G 3718 791 2 29 11 43 108 0
+G 3719 791 2 29 11 43 108 0
+G 3720 791 2 29 11 43 101 0
+G 3721 791 2 29 11 43 114 0
+W 3722 792 40
+W 3735 792 40
+W 3789 792 40
+W 3797 798 40
+W 3835 798 40
+R 3873 798
+W 3924 798 40
+W 3962 798 40
+W 3970 794 40
+W 3978 797 16
+L 3978 797 194
+G 3978 797 2 29 11 43 66 0
+G 4015 797 2 29 11 43 114 0
+G 4016 797 2 29 11 43 101 0
+G 4017 797 2 29 11 43 97 0
+G 4018 797 2 29 11 43 100 0
+S 4019 797
+G 4019 797 2 29 11 43 105 0
+G 4026 797 2 29 11 43 110 0
+S 4027 797
+G 4027 797 2 29 11 43 115 0
+G 4034 797 2 29 11 43 116 0
+G 4035 797 2 29 11 43 101 0
+G 4036 797 2 29 11 43 112 0
+G 4037 797 2 29 11 43 115 0
+W 4038 797 17
+W 4038 798 40
+W 4051 798 40
+W 4089 798 40
+W 4097 804 40
+W 4127 804 40
+R 4157 804
+W 4208 804 40
+W 4238 804 40
+W 4246 800 40
+S 4254 804
+G 4254 803 2 29 11 43 50 0
+S 4292 803
+G 4292 803 2 29 11 43 77 0
+G 4299 803 2 29 11 43 97 0
+G 4300 803 2 29 11 43 114 0
+G 4305 803 2 29 11 43 99 0
+G 4306 803 2 29 11 43 104 0
+S 4307 803
+G 4307 803 2 29 11 43 50 0
+G 4314 803 2 29 11 43 48 0
+G 4315 803 2 29 11 43 50 0
+G 4316 803 2 29 11 43 54 0
+W 4317 803 40
+G 4330 803 2 29 11 43 51 0
+G 4339 803 2 29 11 43 47 0
+G 4346 803 2 29 11 43 57 0
+S 4353 804
+W 4353 804 40
+W 4366 804 40
+W 4374 804 40
+W 4404 804 40
+W 4412 806 40
+W 4420 806 40
+W 4428 806 40
+E 807 o 0 2 29 11
+E 808 O 0 2 29 11
+E 809 o 0 2 29 11
+E 810 V 0 2 29 11 beamer@framepauses
+E 811 P 0 2 29 11
+E 812 p 0 2 29 11
+E 813 P 0 2 29 11
+E 814 V 0 2 29 11 itemize
+E 815 X 0 2 29 11 L
+E 816 p 0 2 29 11
+E 817 X 0 2 29 11 I
+E 818 P 0 2 29 11
+E 819 p 0 2 29 11
+E 820 P 0 2 29 11
+E 821 X 0 2 29 11 I
+E 822 p 0 2 29 11
+E 823 P 0 2 29 11
+E 824 p 0 2 29 11
+E 825 P 0 2 29 11
+E 826 p 0 2 29 11
+E 827 v 0 2 29 11
+E 828 V 0 2 29 11 alertenv
+E 829 V 0 2 29 11 altenv
+E 830 P 0 2 29 11
+E 831 p 0 2 29 11
+E 832 P 0 2 29 11
+E 833 v 0 2 29 11
+E 834 v 0 2 29 11
+E 835 p 0 2 29 11
+E 836 v 0 2 29 11
+E 837 V 0 2 29 11 beamercolorbox
+E 838 P 0 2 29 11
+E 839 p 0 2 29 11
+E 840 P 0 2 29 11
+E 841 p 0 2 29 11
+E 842 P 0 2 29 11
+E 843 p 0 2 29 11
+E 844 P 0 2 29 11
+E 845 p 0 2 29 11
+E 846 v 0 2 29 11
+E 847 v 0 2 29 11
+E 848 O 0 2 29 11
+E 849 P 0 2 29 11
+E 850 p 0 2 29 11
+E 851 P 0 2 29 11
+E 852 p 0 2 29 11
+E 853 P 0 2 29 11
+E 854 p 0 2 29 11
+E 855 P 0 2 29 11
+E 856 p 0 2 29 11
+E 857 V 0 2 29 11 pgfpicture
+E 858 V 0 2 29 11 pgfpicture
+E 859 v 0 2 29 11
+E 860 v 0 2 29 11
+E 861 V 0 2 29 11 pgfpicture
+E 862 V 0 2 29 11 pgfpicture
+E 863 v 0 2 29 11
+E 864 v 0 2 29 11
+E 865 V 0 2 29 11 pgfpicture
+E 866 V 0 2 29 11 pgfpicture
+E 867 v 0 2 29 11
+E 868 v 0 2 29 11
+E 869 V 0 2 29 11 pgfpicture
+E 870 V 0 2 29 11 pgfpicture
+E 871 v 0 2 29 11
+E 872 v 0 2 29 11
+E 873 V 0 2 29 11 pgfpicture
+E 874 V 0 2 29 11 pgfpicture
+E 875 v 0 2 29 11
+E 876 v 0 2 29 11
+E 877 V 0 2 29 11 pgfpicture
+E 878 V 0 2 29 11 pgfpicture
+E 879 v 0 2 29 11
+E 880 v 0 2 29 11
+E 881 P 0 2 29 11
+E 882 p 0 2 29 11
+E 883 P 0 2 29 11
+E 884 p 0 2 29 11
+E 885 P 0 2 29 11
+E 886 p 0 2 29 11
+E 887 P 0 2 29 11
+E 888 V 0 2 29 11 beamercolorbox
+E 889 P 0 2 29 11
+E 890 p 0 2 29 11
+E 891 P 0 2 29 11
+E 892 p 0 2 29 11
+E 893 v 0 2 29 11
+E 894 V 0 2 29 11 beamercolorbox
+E 895 P 0 2 29 11
+E 896 p 0 2 29 11
+E 897 P 0 2 29 11
+E 898 p 0 2 29 11
+E 899 v 0 2 29 11
+E 900 V 0 2 29 11 beamercolorbox
+E 901 P 0 2 29 11
+E 902 p 0 2 29 11
+E 903 P 0 2 29 11
+E 904 p 0 2 29 11
+E 905 v 0 2 29 11
+E 906 p 0 2 29 11
+B 1 224
+W 0 906 19
+W 0 906 19
+W 0 848 40
+W 8 848 40
+W 16 848 40
+W 24 848 40
+R 32 848
+W 61 848 40
+W 69 848 40
+W 77 848 40
+W 85 848 40
+W 93 848 40
+W 101 848 40
+W 109 848 40
+W 117 848 40
+W 125 848 40
+R 155 851
+W 155 852 40
+W 163 852 40
+W 171 852 40
+W 179 852 40
+W 187 852 40
+W 195 852 40
+S 203 852
+S 203 852
+W 203 852 40
+W 211 852 40
+R 241 855
+W 241 856 40
+W 249 856 40
+W 257 856 40
+W 265 856 40
+W 273 856 40
+W 281 856 40
+S 289 856
+W 289 856 40
+W 297 856 40
+W 333 858 7
+W 362 858 7
+W 381 858 7
+W 400 858 7
+W 411 858 7
+W 414 858 7
+W 453 858 7
+W 456 858 40
+W 492 858 7
+W 495 858 7
+W 567 858 7
+W 570 858 40
+W 606 858 7
+W 609 858 7
+W 612 860 16
+L 612 860 201
+W 612 860 17
+W 612 860 16
+L 612 860 202
+W 612 860 17
+W 612 860 16
+L 612 860 203
+W 612 860 17
+S 612 860
+W 612 862 7
+W 635 862 7
+W 654 862 7
+W 673 862 7
+W 684 862 7
+W 687 862 7
+W 830 862 7
+W 833 862 40
+W 869 862 7
+W 872 862 7
+W 942 862 7
+W 945 862 40
+W 981 862 7
+W 984 862 7
+W 987 864 16
+L 987 864 204
+W 987 864 17
+W 987 864 16
+L 987 864 205
+W 987 864 17
+W 987 864 16
+L 987 864 206
+W 987 864 17
+W 987 864 16
+L 987 864 207
+W 987 864 17
+S 987 864
+W 987 866 7
+W 1010 866 7
+W 1029 866 7
+W 1048 866 7
+W 1059 866 7
+W 1062 866 7
+W 1100 866 7
+W 1103 866 40
+W 1139 866 7
+W 1142 866 7
+W 1308 866 7
+W 1311 866 40
+W 1347 866 7
+W 1350 866 7
+W 1353 868 16
+L 1353 868 208
+W 1353 868 17
+W 1353 868 16
+L 1353 868 209
+W 1353 868 17
+W 1353 868 16
+L 1353 868 210
+W 1353 868 17
+W 1353 868 16
+L 1353 868 211
+W 1353 868 17
+S 1353 868
+W 1353 870 7
+W 1376 870 7
+W 1395 870 7
+W 1414 870 7
+W 1425 870 7
+W 1428 870 7
+W 1508 870 7
+W 1511 870 40
+W 1547 870 7
+W 1550 870 7
+W 1674 870 7
+W 1677 870 40
+W 1713 870 7
+W 1716 870 7
+W 1719 872 16
+L 1719 872 212
+W 1719 872 17
+W 1719 872 16
+L 1719 872 213
+W 1719 872 17
+W 1719 872 16
+L 1719 872 214
+W 1719 872 17
+W 1719 872 16
+L 1719 872 215
+W 1719 872 17
+S 1719 872
+W 1719 874 7
+W 1742 874 7
+W 1761 874 7
+W 1780 874 7
+W 1791 874 7
+W 1794 874 7
+W 1916 874 7
+W 1919 874 7
+W 1922 874 7
+W 1925 876 16
+L 1925 876 216
+W 1925 876 17
+W 1925 876 16
+L 1925 876 217
+W 1925 876 17
+S 1925 876
+W 1925 878 7
+W 1948 878 7
+W 1967 878 7
+W 1986 878 7
+W 1997 878 7
+W 2000 878 7
+W 2548 878 7
+W 2551 878 7
+W 2554 878 7
+W 2557 880 16
+L 2557 880 218
+W 2557 880 17
+W 2557 880 16
+L 2557 880 219
+W 2557 880 17
+W 2557 880 16
+L 2557 880 220
+W 2557 880 17
+W 2557 880 40
+W 2565 880 40
+S 2573 880
+W 2573 880 40
+W 2581 880 40
+W 2589 880 40
+W 2597 880 40
+W 2605 880 40
+W 2613 880 40
+W 2621 884 40
+W 2629 807 1
+W 2629 836 40
+W 2637 836 40
+W 2645 845 40
+W 2675 845 40
+R 2705 845
+W 2761 845 40
+W 2791 845 40
+W 2799 837 40
+S 2807 841
+S 2807 841
+S 2807 845
+R 2807 840
+G 2807 844 2 29 11 44 84 0
+G 2874 844 2 29 11 44 119 0
+G 2875 844 2 29 11 44 111 0
+S 2880 844
+G 2880 844 2 29 11 44 97 0
+G 2887 844 2 29 11 44 110 0
+G 2888 844 2 29 11 44 115 0
+G 2889 844 2 29 11 44 119 0
+G 2890 844 2 29 11 44 101 0
+G 2895 844 2 29 11 44 114 0
+G 2896 844 2 29 11 44 115 0
+R 2897 840
+S 2897 845
+W 2897 845 40
+W 2910 845 40
+W 2940 845 40
+W 2948 846 40
+W 2956 846 40
+G 2964 813 2 29 11 42 72 0
+G 3000 813 2 29 11 42 111 0
+G 3001 813 2 29 11 42 119 0
+S 3006 813
+G 3006 813 2 29 11 42 108 0
+G 3013 813 2 29 11 42 111 0
+G 3014 813 2 29 11 42 110 0
+G 3015 813 2 29 11 42 103 0
+S 3016 813
+G 3016 813 2 29 11 42 100 0
+G 3023 813 2 29 11 42 111 0
+G 3024 813 2 29 11 42 101 0
+G 3030 813 2 29 11 42 115 0
+S 3031 813
+G 3031 813 2 29 11 42 116 0
+G 3038 813 2 29 11 42 104 0
+G 3039 813 2 29 11 42 101 0
+S 3040 813
+G 3040 813 2 29 11 42 100 0
+G 3047 813 2 29 11 42 111 0
+G 3048 813 2 29 11 42 117 0
+G 3049 813 2 29 11 42 103 0
+G 3050 813 2 29 11 42 104 0
+S 3051 813
+G 3051 813 2 29 11 42 114 0
+G 3058 813 2 29 11 42 101 0
+G 3059 813 2 29 11 42 115 0
+G 3060 813 2 29 11 42 116 0
+G 3061 813 2 29 11 42 63 0
+S 3062 813
+W 3062 814 40
+W 3075 817 40
+W 3083 817 40
+W 3113 817 12
+W 3154 817 40
+W 3162 817 40
+S 3170 817
+G 3170 820 2 29 11 42 73 0
+G 3210 820 2 29 11 42 110 0
+S 3211 820
+G 3211 820 2 29 11 42 119 0
+G 3218 820 2 29 11 42 105 0
+G 3219 820 2 29 11 42 110 0
+G 3220 820 2 29 11 42 116 0
+G 3221 820 2 29 11 42 101 0
+G 3222 820 2 29 11 42 114 0
+S 3223 820
+G 3223 820 2 29 11 42 116 0
+G 3230 820 2 29 11 42 104 0
+G 3231 820 2 29 11 42 114 0
+G 3232 820 2 29 11 42 101 0
+G 3233 820 2 29 11 42 101 0
+S 3234 820
+G 3234 820 2 29 11 42 104 0
+G 3241 820 2 29 11 42 111 0
+G 3242 820 2 29 11 42 117 0
+G 3243 820 2 29 11 42 114 0
+G 3244 820 2 29 11 42 115 0
+G 3245 820 2 29 11 42 46 0
+W 3246 822 40
+W 3259 822 40
+W 3289 822 12
+W 3330 822 40
+W 3338 822 40
+S 3346 822
+G 3346 825 2 29 11 42 84 0
+G 3386 825 2 29 11 42 104 0
+G 3387 825 2 29 11 42 101 0
+S 3388 825
+G 3388 825 2 29 11 42 98 0
+G 3395 825 2 29 11 42 111 0
+G 3401 825 2 29 11 42 119 0
+G 3406 825 2 29 11 42 108 0
+S 3407 825
+G 3407 825 2 29 11 42 105 0
+G 3414 825 2 29 11 42 115 0
+S 3415 825
+G 3415 825 2 29 11 42 99 0
+G 3422 825 2 29 11 42 111 0
+G 3423 825 2 29 11 42 118 0
+G 3424 825 2 29 11 42 101 0
+G 3425 825 2 29 11 42 114 0
+G 3426 825 2 29 11 42 101 0
+G 3427 825 2 29 11 42 100 0
+G 3428 825 2 29 11 42 46 0
+W 3429 827 40
+W 3442 829 40
+G 3460 832 2 29 11 42 65 0
+S 3483 832
+G 3483 832 2 29 11 42 99 0
+G 3490 832 2 29 11 42 111 0
+G 3491 832 2 29 11 42 108 0
+G 3492 832 2 29 11 42 100 0
+S 3493 832
+G 3493 832 2 29 11 42 107 0
+G 3500 832 2 29 11 42 105 0
+G 3501 832 2 29 11 42 116 0
+G 3502 832 2 29 11 42 99 0
+G 3503 832 2 29 11 42 104 0
+G 3504 832 2 29 11 42 101 0
+G 3505 832 2 29 11 42 110 0
+S 3506 832
+G 3506 832 2 29 11 42 110 0
+G 3513 832 2 29 11 42 101 0
+G 3514 832 2 29 11 42 101 0
+G 3515 832 2 29 11 42 100 0
+G 3516 832 2 29 11 42 115 0
+S 3517 832
+G 3517 832 2 29 11 42 109 0
+G 3524 832 2 29 11 42 111 0
+G 3525 832 2 29 11 42 114 0
+G 3530 832 2 29 11 42 101 0
+G 3531 832 2 29 11 42 46 0
+W 3532 833 40
+W 3545 847 1
+W 3545 847 1
+W 3545 884 40
+W 3553 884 40
+W 3561 884 40
+W 3569 892 40
+W 3623 892 40
+R 3677 892
+W 3707 892 40
+W 3761 892 40
+W 3769 888 40
+G 3777 891 2 29 11 43 65 0
+G 3814 891 2 29 11 43 100 0
+G 3815 891 2 29 11 43 97 0
+S 3816 891
+G 3816 891 2 29 11 43 77 0
+G 3823 891 2 29 11 43 105 0
+G 3824 891 2 29 11 43 108 0
+G 3825 891 2 29 11 43 108 0
+G 3826 891 2 29 11 43 101 0
+G 3827 891 2 29 11 43 114 0
+W 3828 892 40
+W 3841 892 40
+W 3895 892 40
+W 3903 898 40
+W 3941 898 40
+R 3979 898
+W 4030 898 40
+W 4068 898 40
+W 4076 894 40
+W 4084 897 16
+L 4084 897 221
+G 4084 897 2 29 11 43 66 0
+G 4121 897 2 29 11 43 114 0
+G 4122 897 2 29 11 43 101 0
+G 4123 897 2 29 11 43 97 0
+G 4124 897 2 29 11 43 100 0
+S 4125 897
+G 4125 897 2 29 11 43 105 0
+G 4132 897 2 29 11 43 110 0
+S 4133 897
+G 4133 897 2 29 11 43 115 0
+G 4140 897 2 29 11 43 116 0
+G 4141 897 2 29 11 43 101 0
+G 4142 897 2 29 11 43 112 0
+G 4143 897 2 29 11 43 115 0
+W 4144 897 17
+W 4144 898 40
+W 4157 898 40
+W 4195 898 40
+W 4203 904 40
+W 4233 904 40
+R 4263 904
+W 4314 904 40
+W 4344 904 40
+W 4352 900 40
+S 4360 904
+G 4360 903 2 29 11 43 50 0
+S 4398 903
+G 4398 903 2 29 11 43 77 0
+G 4405 903 2 29 11 43 97 0
+G 4406 903 2 29 11 43 114 0
+G 4411 903 2 29 11 43 99 0
+G 4412 903 2 29 11 43 104 0
+S 4413 903
+G 4413 903 2 29 11 43 50 0
+G 4420 903 2 29 11 43 48 0
+G 4421 903 2 29 11 43 50 0
+G 4422 903 2 29 11 43 54 0
+W 4423 903 40
+G 4436 903 2 29 11 43 51 0
+G 4445 903 2 29 11 43 47 0
+G 4452 903 2 29 11 43 57 0
+S 4459 904
+W 4459 904 40
+W 4472 904 40
+W 4480 904 40
+W 4510 904 40
+W 4518 906 40
+W 4526 906 40
+W 4534 906 40
+E 907 o 0 2 29 11
+E 908 O 0 2 29 11
+E 909 o 0 2 29 11
+E 910 V 0 2 30 13 frame
+E 911 v 0 2 36 11
+E 912 P 0 2 36 11
+E 913 p 0 2 36 11
+E 914 P 0 2 36 11
+E 915 V 0 2 36 11 beamercolorbox
+E 916 P 0 2 36 11
+E 917 p 0 2 36 11
+E 918 P 0 2 36 11
+E 919 p 0 2 36 11
+E 920 v 0 2 36 11
+E 921 V 0 2 36 11 beamercolorbox
+E 922 P 0 2 36 11
+E 923 p 0 2 36 11
+E 924 P 0 2 36 11
+E 925 p 0 2 36 11
+E 926 v 0 2 36 11
+E 927 V 0 2 36 11 beamercolorbox
+E 928 P 0 2 36 11
+E 929 p 0 2 36 11
+E 930 P 0 2 36 11
+E 931 p 0 2 36 11
+E 932 v 0 2 36 11
+E 933 p 0 2 36 11
+E 934 V 0 2 36 11 beamer@frameslide
+E 935 V 0 2 36 11 beamer@framepauses
+E 936 P 0 2 36 11
+E 937 p 0 2 36 11
+E 938 P 0 2 36 11
+E 939 M 0 2 36 11
+N 168 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/umsa.fd
+N 169 /usr/local/texlive/2026/texmf-dist/tex/latex/amsfonts/umsb.fd
+N 170 /usr/local/texlive/2026/texmf-dist/tex/latex/sansmathaccent/ot1mathkerncmss.fd
+T 939 [{"t":"ord","s":0,"n":{"c":102,"f":63,"k":7},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":42,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":53,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null}]
+E 940 m 0 2 36 11
+E 941 V 0 2 36 11 equation*
+E 942 D 0 2 36 11
+E 943 V 0 2 36 11 equation*
+T 943 [{"t":"ord","s":0,"n":{"c":119,"f":63,"k":7},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":42,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":58,"f":48,"k":1},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":55,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":102,"f":63,"k":7},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":42,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":51,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":53,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null}]
+E 944 v 0 2 36 11
+E 945 d 0 2 36 11
+E 946 v 0 2 36 11
+E 947 M 0 2 36 11
+T 947 [{"t":"ord","s":0,"n":{"c":51,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":53,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null}]
+E 948 m 0 2 36 11
+E 949 p 0 2 36 11
+E 950 v 0 2 36 11
+E 951 V 0 2 36 11 beamercolorbox
+E 952 P 0 2 36 11
+E 953 p 0 2 36 11
+E 954 P 0 2 36 11
+E 955 p 0 2 36 11
+E 956 P 0 2 36 11
+E 957 p 0 2 36 11
+E 958 P 0 2 36 11
+E 959 p 0 2 36 11
+E 960 v 0 2 36 11
+E 961 v 0 2 36 11
+E 962 V 0 2 36 11 beamer@frameslide
+E 963 O 0 2 36 11
+E 964 P 0 2 36 11
+E 965 p 0 2 36 11
+E 966 P 0 2 36 11
+E 967 p 0 2 36 11
+E 968 P 0 2 36 11
+E 969 p 0 2 36 11
+E 970 P 0 2 36 11
+E 971 p 0 2 36 11
+E 972 V 0 2 36 11 pgfpicture
+E 973 V 0 2 36 11 pgfpicture
+E 974 v 0 2 36 11
+E 975 v 0 2 36 11
+E 976 V 0 2 36 11 pgfpicture
+E 977 V 0 2 36 11 pgfpicture
+E 978 v 0 2 36 11
+E 979 v 0 2 36 11
+E 980 V 0 2 36 11 pgfpicture
+E 981 V 0 2 36 11 pgfpicture
+E 982 v 0 2 36 11
+E 983 v 0 2 36 11
+E 984 V 0 2 36 11 pgfpicture
+E 985 V 0 2 36 11 pgfpicture
+E 986 v 0 2 36 11
+E 987 v 0 2 36 11
+E 988 V 0 2 36 11 pgfpicture
+E 989 V 0 2 36 11 pgfpicture
+E 990 v 0 2 36 11
+E 991 v 0 2 36 11
+E 992 V 0 2 36 11 pgfpicture
+E 993 V 0 2 36 11 pgfpicture
+E 994 v 0 2 36 11
+E 995 v 0 2 36 11
+E 996 P 0 2 36 11
+E 997 p 0 2 36 11
+E 998 P 0 2 36 11
+E 999 p 0 2 36 11
+E 1000 P 0 2 36 11
+E 1001 p 0 2 36 11
+E 1002 P 0 2 36 11
+E 1003 V 0 2 36 11 beamercolorbox
+E 1004 P 0 2 36 11
+E 1005 p 0 2 36 11
+E 1006 P 0 2 36 11
+E 1007 p 0 2 36 11
+E 1008 v 0 2 36 11
+E 1009 V 0 2 36 11 beamercolorbox
+E 1010 P 0 2 36 11
+E 1011 p 0 2 36 11
+E 1012 P 0 2 36 11
+E 1013 p 0 2 36 11
+E 1014 v 0 2 36 11
+E 1015 V 0 2 36 11 beamercolorbox
+E 1016 P 0 2 36 11
+E 1017 p 0 2 36 11
+E 1018 P 0 2 36 11
+E 1019 p 0 2 36 11
+E 1020 v 0 2 36 11
+E 1021 p 0 2 36 11
+B 1 251
+W 0 1021 19
+W 0 1021 19
+W 0 963 40
+W 8 963 40
+W 16 963 40
+W 24 963 40
+R 32 963
+W 61 963 40
+W 69 963 40
+W 77 963 40
+W 85 963 40
+W 93 963 40
+W 101 963 40
+W 109 963 40
+W 117 963 40
+W 125 963 40
+R 155 966
+W 155 967 40
+W 163 967 40
+W 171 967 40
+W 179 967 40
+W 187 967 40
+W 195 967 40
+S 203 967
+S 203 967
+W 203 967 40
+W 211 967 40
+R 241 970
+W 241 971 40
+W 249 971 40
+W 257 971 40
+W 265 971 40
+W 273 971 40
+W 281 971 40
+S 289 971
+W 289 971 40
+W 297 971 40
+W 333 973 7
+W 362 973 7
+W 381 973 7
+W 400 973 7
+W 411 973 7
+W 414 973 7
+W 453 973 7
+W 456 973 40
+W 492 973 7
+W 495 973 7
+W 567 973 7
+W 570 973 40
+W 606 973 7
+W 609 973 7
+W 612 975 16
+L 612 975 228
+W 612 975 17
+W 612 975 16
+L 612 975 229
+W 612 975 17
+W 612 975 16
+L 612 975 230
+W 612 975 17
+S 612 975
+W 612 977 7
+W 635 977 7
+W 654 977 7
+W 673 977 7
+W 684 977 7
+W 687 977 7
+W 830 977 7
+W 833 977 40
+W 869 977 7
+W 872 977 7
+W 942 977 7
+W 945 977 40
+W 981 977 7
+W 984 977 7
+W 987 979 16
+L 987 979 231
+W 987 979 17
+W 987 979 16
+L 987 979 232
+W 987 979 17
+W 987 979 16
+L 987 979 233
+W 987 979 17
+W 987 979 16
+L 987 979 234
+W 987 979 17
+S 987 979
+W 987 981 7
+W 1010 981 7
+W 1029 981 7
+W 1048 981 7
+W 1059 981 7
+W 1062 981 7
+W 1100 981 7
+W 1103 981 40
+W 1139 981 7
+W 1142 981 7
+W 1308 981 7
+W 1311 981 40
+W 1347 981 7
+W 1350 981 7
+W 1353 983 16
+L 1353 983 235
+W 1353 983 17
+W 1353 983 16
+L 1353 983 236
+W 1353 983 17
+W 1353 983 16
+L 1353 983 237
+W 1353 983 17
+W 1353 983 16
+L 1353 983 238
+W 1353 983 17
+S 1353 983
+W 1353 985 7
+W 1376 985 7
+W 1395 985 7
+W 1414 985 7
+W 1425 985 7
+W 1428 985 7
+W 1508 985 7
+W 1511 985 40
+W 1547 985 7
+W 1550 985 7
+W 1674 985 7
+W 1677 985 40
+W 1713 985 7
+W 1716 985 7
+W 1719 987 16
+L 1719 987 239
+W 1719 987 17
+W 1719 987 16
+L 1719 987 240
+W 1719 987 17
+W 1719 987 16
+L 1719 987 241
+W 1719 987 17
+W 1719 987 16
+L 1719 987 242
+W 1719 987 17
+S 1719 987
+W 1719 989 7
+W 1742 989 7
+W 1761 989 7
+W 1780 989 7
+W 1791 989 7
+W 1794 989 7
+W 1916 989 7
+W 1919 989 7
+W 1922 989 7
+W 1925 991 16
+L 1925 991 243
+W 1925 991 17
+W 1925 991 16
+L 1925 991 244
+W 1925 991 17
+S 1925 991
+W 1925 993 7
+W 1948 993 7
+W 1967 993 7
+W 1986 993 7
+W 1997 993 7
+W 2000 993 7
+W 2548 993 7
+W 2551 993 7
+W 2554 993 7
+W 2557 995 16
+L 2557 995 245
+W 2557 995 17
+W 2557 995 16
+L 2557 995 246
+W 2557 995 17
+W 2557 995 16
+L 2557 995 247
+W 2557 995 17
+W 2557 995 40
+W 2565 995 40
+S 2573 995
+W 2573 995 40
+W 2581 995 40
+W 2589 995 40
+W 2597 995 40
+W 2605 995 40
+W 2613 995 40
+W 2621 999 40
+W 2629 907 1
+W 2629 950 40
+W 2637 950 40
+W 2645 959 40
+W 2675 959 40
+R 2705 959
+W 2761 959 40
+W 2791 959 40
+W 2799 951 40
+S 2807 955
+S 2807 955
+S 2807 959
+R 2807 954
+G 2807 958 2 36 11 44 65 0
+S 2874 958
+G 2874 958 2 36 11 44 115 0
+G 2881 958 2 36 11 44 117 0
+G 2882 958 2 36 11 44 109 0
+R 2883 954
+S 2883 959
+W 2883 959 40
+W 2896 959 40
+W 2926 959 40
+W 2934 960 40
+W 2942 960 40
+G 2950 938 2 36 11 42 84 0
+G 2986 938 2 36 11 42 104 0
+G 2987 938 2 36 11 42 101 0
+S 2988 938
+G 2988 938 2 36 11 42 13 0
+G 2998 938 2 36 11 42 111 0
+G 2999 938 2 36 11 42 117 0
+G 3000 938 2 36 11 42 114 0
+S 3001 938
+G 3001 938 2 36 11 42 119 0
+G 3008 938 2 36 11 42 101 0
+G 3013 938 2 36 11 42 105 0
+G 3014 938 2 36 11 42 103 0
+G 3015 938 2 36 11 42 104 0
+G 3016 938 2 36 11 42 115 0
+S 3017 938
+G 3017 939 2 36 11 63 102 0
+S 3044 939
+G 3044 939 2 36 11 42 61 0
+S 3071 939
+G 3071 939 2 36 11 42 53 0
+G 3078 939 2 36 11 42 48 0
+G 3079 939 2 36 11 42 48 0
+S 3080 940
+G 3080 940 2 36 11 42 103 0
+G 3087 940 2 36 11 42 114 0
+G 3088 940 2 36 11 42 97 0
+G 3089 940 2 36 11 42 109 0
+G 3090 940 2 36 11 42 115 0
+G 3091 940 2 36 11 42 46 0
+W 3092 940 7
+G 3153 943 2 36 11 63 119 0
+S 3223 943
+G 3223 943 2 36 11 42 61 0
+S 3250 943
+G 3250 943 2 36 11 42 48 0
+G 3257 943 2 36 11 48 58 0
+G 3280 943 2 36 11 42 55 0
+G 3303 943 2 36 11 63 102 0
+S 3326 943
+G 3326 943 2 36 11 42 61 0
+S 3353 943
+G 3353 943 2 36 11 42 51 0
+G 3360 943 2 36 11 42 53 0
+G 3361 943 2 36 11 42 48 0
+W 3362 946 7
+W 3424 946 7
+G 3450 946 2 36 11 42 83 0
+G 3518 946 2 36 11 42 111 0
+S 3519 946
+G 3519 946 2 36 11 42 116 0
+G 3526 946 2 36 11 42 97 0
+G 3527 946 2 36 11 42 107 0
+G 3528 946 2 36 11 42 101 0
+S 3533 946
+G 3533 947 2 36 11 42 51 0
+G 3540 947 2 36 11 42 53 0
+G 3541 947 2 36 11 42 48 0
+S 3542 948
+G 3542 948 2 36 11 42 103 0
+G 3549 948 2 36 11 42 114 0
+G 3550 948 2 36 11 42 97 0
+G 3551 948 2 36 11 42 109 0
+G 3552 948 2 36 11 42 115 0
+S 3553 948
+G 3553 948 2 36 11 42 111 0
+G 3560 948 2 36 11 42 102 0
+S 3561 948
+G 3561 948 2 36 11 42 119 0
+G 3568 948 2 36 11 42 97 0
+G 3573 948 2 36 11 42 116 0
+G 3574 948 2 36 11 42 101 0
+G 3575 948 2 36 11 42 114 0
+G 3576 948 2 36 11 42 46 0
+W 3577 949 7
+W 3639 950 7
+W 3665 950 7
+W 3693 950 7
+W 3719 950 7
+W 3747 950 7
+W 3773 950 7
+W 3801 950 7
+W 3827 950 7
+W 3855 999 40
+W 3863 999 40
+W 3871 999 40
+W 3879 1007 40
+W 3933 1007 40
+R 3987 1007
+W 4042 1007 40
+W 4096 1007 40
+W 4104 1003 40
+G 4112 1006 2 36 11 43 65 0
+G 4177 1006 2 36 11 43 100 0
+G 4178 1006 2 36 11 43 97 0
+S 4179 1006
+G 4179 1006 2 36 11 43 77 0
+G 4186 1006 2 36 11 43 105 0
+G 4187 1006 2 36 11 43 108 0
+G 4188 1006 2 36 11 43 108 0
+G 4189 1006 2 36 11 43 101 0
+G 4190 1006 2 36 11 43 114 0
+W 4191 1007 40
+W 4204 1007 40
+W 4258 1007 40
+W 4266 1013 40
+W 4304 1013 40
+R 4342 1013
+W 4393 1013 40
+W 4431 1013 40
+W 4439 1009 40
+W 4447 1012 16
+L 4447 1012 248
+G 4447 1012 2 36 11 43 66 0
+G 4485 1012 2 36 11 43 114 0
+G 4486 1012 2 36 11 43 101 0
+G 4487 1012 2 36 11 43 97 0
+G 4488 1012 2 36 11 43 100 0
+S 4489 1012
+G 4489 1012 2 36 11 43 105 0
+G 4496 1012 2 36 11 43 110 0
+S 4497 1012
+G 4497 1012 2 36 11 43 115 0
+G 4504 1012 2 36 11 43 116 0
+G 4505 1012 2 36 11 43 101 0
+G 4506 1012 2 36 11 43 112 0
+G 4507 1012 2 36 11 43 115 0
+W 4508 1012 17
+W 4508 1013 40
+W 4521 1013 40
+W 4559 1013 40
+W 4567 1019 40
+W 4597 1019 40
+R 4627 1019
+W 4678 1019 40
+W 4708 1019 40
+W 4716 1015 40
+S 4724 1019
+G 4724 1018 2 36 11 43 50 0
+S 4762 1018
+G 4762 1018 2 36 11 43 77 0
+G 4769 1018 2 36 11 43 97 0
+G 4770 1018 2 36 11 43 114 0
+G 4775 1018 2 36 11 43 99 0
+G 4776 1018 2 36 11 43 104 0
+S 4777 1018
+G 4777 1018 2 36 11 43 50 0
+G 4784 1018 2 36 11 43 48 0
+G 4785 1018 2 36 11 43 50 0
+G 4786 1018 2 36 11 43 54 0
+W 4787 1018 40
+G 4800 1018 2 36 11 43 52 0
+G 4809 1018 2 36 11 43 47 0
+G 4816 1018 2 36 11 43 57 0
+S 4823 1019
+W 4823 1019 40
+W 4836 1019 40
+W 4844 1019 40
+W 4874 1019 40
+W 4882 1021 40
+W 4890 1021 40
+W 4898 1021 40
+E 1022 o 0 2 36 11
+E 1023 O 0 2 36 11
+E 1024 o 0 2 36 11
+E 1025 V 0 2 36 11 beamer@framepauses
+E 1026 P 0 2 36 11
+E 1027 p 0 2 36 11
+E 1028 P 0 2 36 11
+E 1029 M 0 2 36 11
+T 1029 [{"t":"ord","s":0,"n":{"c":102,"f":63,"k":7},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":42,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":53,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null}]
+E 1030 m 0 2 36 11
+E 1031 V 0 2 36 11 equation*
+E 1032 D 0 2 36 11
+E 1033 V 0 2 36 11 equation*
+T 1033 [{"t":"ord","s":0,"n":{"c":119,"f":63,"k":7},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":42,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":58,"f":48,"k":1},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":55,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":102,"f":63,"k":7},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":42,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":51,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":53,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null}]
+E 1034 v 0 2 36 11
+E 1035 d 0 2 36 11
+E 1036 v 0 2 36 11
+E 1037 M 0 2 36 11
+T 1037 [{"t":"ord","s":0,"n":{"c":51,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":53,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null}]
+E 1038 m 0 2 36 11
+E 1039 p 0 2 36 11
+E 1040 v 0 2 36 11
+E 1041 V 0 2 36 11 beamercolorbox
+E 1042 P 0 2 36 11
+E 1043 p 0 2 36 11
+E 1044 P 0 2 36 11
+E 1045 p 0 2 36 11
+E 1046 P 0 2 36 11
+E 1047 p 0 2 36 11
+E 1048 P 0 2 36 11
+E 1049 p 0 2 36 11
+E 1050 v 0 2 36 11
+E 1051 v 0 2 36 11
+E 1052 V 0 2 36 11 beamer@frameslide
+E 1053 O 0 2 36 11
+E 1054 P 0 2 36 11
+E 1055 p 0 2 36 11
+E 1056 P 0 2 36 11
+E 1057 p 0 2 36 11
+E 1058 P 0 2 36 11
+E 1059 p 0 2 36 11
+E 1060 P 0 2 36 11
+E 1061 p 0 2 36 11
+E 1062 V 0 2 36 11 pgfpicture
+E 1063 V 0 2 36 11 pgfpicture
+E 1064 v 0 2 36 11
+E 1065 v 0 2 36 11
+E 1066 V 0 2 36 11 pgfpicture
+E 1067 V 0 2 36 11 pgfpicture
+E 1068 v 0 2 36 11
+E 1069 v 0 2 36 11
+E 1070 V 0 2 36 11 pgfpicture
+E 1071 V 0 2 36 11 pgfpicture
+E 1072 v 0 2 36 11
+E 1073 v 0 2 36 11
+E 1074 V 0 2 36 11 pgfpicture
+E 1075 V 0 2 36 11 pgfpicture
+E 1076 v 0 2 36 11
+E 1077 v 0 2 36 11
+E 1078 V 0 2 36 11 pgfpicture
+E 1079 V 0 2 36 11 pgfpicture
+E 1080 v 0 2 36 11
+E 1081 v 0 2 36 11
+E 1082 V 0 2 36 11 pgfpicture
+E 1083 V 0 2 36 11 pgfpicture
+E 1084 v 0 2 36 11
+E 1085 v 0 2 36 11
+E 1086 P 0 2 36 11
+E 1087 p 0 2 36 11
+E 1088 P 0 2 36 11
+E 1089 p 0 2 36 11
+E 1090 P 0 2 36 11
+E 1091 p 0 2 36 11
+E 1092 P 0 2 36 11
+E 1093 V 0 2 36 11 beamercolorbox
+E 1094 P 0 2 36 11
+E 1095 p 0 2 36 11
+E 1096 P 0 2 36 11
+E 1097 p 0 2 36 11
+E 1098 v 0 2 36 11
+E 1099 V 0 2 36 11 beamercolorbox
+E 1100 P 0 2 36 11
+E 1101 p 0 2 36 11
+E 1102 P 0 2 36 11
+E 1103 p 0 2 36 11
+E 1104 v 0 2 36 11
+E 1105 V 0 2 36 11 beamercolorbox
+E 1106 P 0 2 36 11
+E 1107 p 0 2 36 11
+E 1108 P 0 2 36 11
+E 1109 p 0 2 36 11
+E 1110 v 0 2 36 11
+E 1111 p 0 2 36 11
+B 1 282
+W 0 1111 19
+W 0 1111 19
+W 0 1053 40
+W 8 1053 40
+W 16 1053 40
+W 24 1053 40
+R 32 1053
+W 61 1053 40
+W 69 1053 40
+W 77 1053 40
+W 85 1053 40
+W 93 1053 40
+W 101 1053 40
+W 109 1053 40
+W 117 1053 40
+W 125 1053 40
+R 155 1056
+W 155 1057 40
+W 163 1057 40
+W 171 1057 40
+W 179 1057 40
+W 187 1057 40
+W 195 1057 40
+S 203 1057
+S 203 1057
+W 203 1057 40
+W 211 1057 40
+R 241 1060
+W 241 1061 40
+W 249 1061 40
+W 257 1061 40
+W 265 1061 40
+W 273 1061 40
+W 281 1061 40
+S 289 1061
+W 289 1061 40
+W 297 1061 40
+W 333 1063 7
+W 362 1063 7
+W 381 1063 7
+W 400 1063 7
+W 411 1063 7
+W 414 1063 7
+W 453 1063 7
+W 456 1063 40
+W 492 1063 7
+W 495 1063 7
+W 567 1063 7
+W 570 1063 40
+W 606 1063 7
+W 609 1063 7
+W 612 1065 16
+L 612 1065 259
+W 612 1065 17
+W 612 1065 16
+L 612 1065 260
+W 612 1065 17
+W 612 1065 16
+L 612 1065 261
+W 612 1065 17
+S 612 1065
+W 612 1067 7
+W 635 1067 7
+W 654 1067 7
+W 673 1067 7
+W 684 1067 7
+W 687 1067 7
+W 830 1067 7
+W 833 1067 40
+W 869 1067 7
+W 872 1067 7
+W 942 1067 7
+W 945 1067 40
+W 981 1067 7
+W 984 1067 7
+W 987 1069 16
+L 987 1069 262
+W 987 1069 17
+W 987 1069 16
+L 987 1069 263
+W 987 1069 17
+W 987 1069 16
+L 987 1069 264
+W 987 1069 17
+W 987 1069 16
+L 987 1069 265
+W 987 1069 17
+S 987 1069
+W 987 1071 7
+W 1010 1071 7
+W 1029 1071 7
+W 1048 1071 7
+W 1059 1071 7
+W 1062 1071 7
+W 1100 1071 7
+W 1103 1071 40
+W 1139 1071 7
+W 1142 1071 7
+W 1308 1071 7
+W 1311 1071 40
+W 1347 1071 7
+W 1350 1071 7
+W 1353 1073 16
+L 1353 1073 266
+W 1353 1073 17
+W 1353 1073 16
+L 1353 1073 267
+W 1353 1073 17
+W 1353 1073 16
+L 1353 1073 268
+W 1353 1073 17
+W 1353 1073 16
+L 1353 1073 269
+W 1353 1073 17
+S 1353 1073
+W 1353 1075 7
+W 1376 1075 7
+W 1395 1075 7
+W 1414 1075 7
+W 1425 1075 7
+W 1428 1075 7
+W 1508 1075 7
+W 1511 1075 40
+W 1547 1075 7
+W 1550 1075 7
+W 1674 1075 7
+W 1677 1075 40
+W 1713 1075 7
+W 1716 1075 7
+W 1719 1077 16
+L 1719 1077 270
+W 1719 1077 17
+W 1719 1077 16
+L 1719 1077 271
+W 1719 1077 17
+W 1719 1077 16
+L 1719 1077 272
+W 1719 1077 17
+W 1719 1077 16
+L 1719 1077 273
+W 1719 1077 17
+S 1719 1077
+W 1719 1079 7
+W 1742 1079 7
+W 1761 1079 7
+W 1780 1079 7
+W 1791 1079 7
+W 1794 1079 7
+W 1916 1079 7
+W 1919 1079 7
+W 1922 1079 7
+W 1925 1081 16
+L 1925 1081 274
+W 1925 1081 17
+W 1925 1081 16
+L 1925 1081 275
+W 1925 1081 17
+S 1925 1081
+W 1925 1083 7
+W 1948 1083 7
+W 1967 1083 7
+W 1986 1083 7
+W 1997 1083 7
+W 2000 1083 7
+W 2548 1083 7
+W 2551 1083 7
+W 2554 1083 7
+W 2557 1085 16
+L 2557 1085 276
+W 2557 1085 17
+W 2557 1085 16
+L 2557 1085 277
+W 2557 1085 17
+W 2557 1085 16
+L 2557 1085 278
+W 2557 1085 17
+W 2557 1085 40
+W 2565 1085 40
+S 2573 1085
+W 2573 1085 40
+W 2581 1085 40
+W 2589 1085 40
+W 2597 1085 40
+W 2605 1085 40
+W 2613 1085 40
+W 2621 1089 40
+W 2629 1022 1
+W 2629 1040 40
+W 2637 1040 40
+W 2645 1049 40
+W 2675 1049 40
+R 2705 1049
+W 2761 1049 40
+W 2791 1049 40
+W 2799 1041 40
+S 2807 1045
+S 2807 1045
+S 2807 1049
+R 2807 1044
+G 2807 1048 2 36 11 44 65 0
+S 2874 1048
+G 2874 1048 2 36 11 44 115 0
+G 2881 1048 2 36 11 44 117 0
+G 2882 1048 2 36 11 44 109 0
+R 2883 1044
+S 2883 1049
+W 2883 1049 40
+W 2896 1049 40
+W 2926 1049 40
+W 2934 1050 40
+W 2942 1050 40
+G 2950 1028 2 36 11 42 84 0
+G 2986 1028 2 36 11 42 104 0
+G 2987 1028 2 36 11 42 101 0
+S 2988 1028
+G 2988 1028 2 36 11 42 13 0
+G 2998 1028 2 36 11 42 111 0
+G 2999 1028 2 36 11 42 117 0
+G 3000 1028 2 36 11 42 114 0
+S 3001 1028
+G 3001 1028 2 36 11 42 119 0
+G 3008 1028 2 36 11 42 101 0
+G 3013 1028 2 36 11 42 105 0
+G 3014 1028 2 36 11 42 103 0
+G 3015 1028 2 36 11 42 104 0
+G 3016 1028 2 36 11 42 115 0
+S 3017 1028
+G 3017 1029 2 36 11 63 102 0
+S 3044 1029
+G 3044 1029 2 36 11 42 61 0
+S 3071 1029
+G 3071 1029 2 36 11 42 53 0
+G 3078 1029 2 36 11 42 48 0
+G 3079 1029 2 36 11 42 48 0
+S 3080 1030
+G 3080 1030 2 36 11 42 103 0
+G 3087 1030 2 36 11 42 114 0
+G 3088 1030 2 36 11 42 97 0
+G 3089 1030 2 36 11 42 109 0
+G 3090 1030 2 36 11 42 115 0
+G 3091 1030 2 36 11 42 46 0
+W 3092 1030 7
+W 3153 1030 7
+G 3181 1033 2 36 11 63 119 0
+S 3251 1033
+G 3251 1033 2 36 11 42 61 0
+S 3278 1033
+G 3278 1033 2 36 11 42 48 0
+G 3285 1033 2 36 11 48 58 0
+G 3308 1033 2 36 11 42 55 0
+G 3331 1033 2 36 11 63 102 0
+S 3354 1033
+G 3354 1033 2 36 11 42 61 0
+S 3381 1033
+G 3381 1033 2 36 11 42 51 0
+G 3388 1033 2 36 11 42 53 0
+G 3389 1033 2 36 11 42 48 0
+W 3390 1036 7
+W 3450 1036 7
+W 3478 1036 7
+G 3504 1036 2 36 11 42 83 0
+G 3572 1036 2 36 11 42 111 0
+S 3573 1036
+G 3573 1036 2 36 11 42 116 0
+G 3580 1036 2 36 11 42 97 0
+G 3581 1036 2 36 11 42 107 0
+G 3582 1036 2 36 11 42 101 0
+S 3587 1036
+G 3587 1037 2 36 11 42 51 0
+G 3594 1037 2 36 11 42 53 0
+G 3595 1037 2 36 11 42 48 0
+S 3596 1038
+G 3596 1038 2 36 11 42 103 0
+G 3603 1038 2 36 11 42 114 0
+G 3604 1038 2 36 11 42 97 0
+G 3605 1038 2 36 11 42 109 0
+G 3606 1038 2 36 11 42 115 0
+S 3607 1038
+G 3607 1038 2 36 11 42 111 0
+G 3614 1038 2 36 11 42 102 0
+S 3615 1038
+G 3615 1038 2 36 11 42 119 0
+G 3622 1038 2 36 11 42 97 0
+G 3627 1038 2 36 11 42 116 0
+G 3628 1038 2 36 11 42 101 0
+G 3629 1038 2 36 11 42 114 0
+G 3630 1038 2 36 11 42 46 0
+W 3631 1039 7
+W 3693 1040 7
+W 3719 1040 7
+W 3747 1040 7
+W 3773 1040 7
+W 3801 1040 7
+W 3827 1040 7
+W 3855 1040 7
+W 3881 1040 7
+W 3909 1089 40
+W 3917 1089 40
+W 3925 1089 40
+W 3933 1097 40
+W 3987 1097 40
+R 4041 1097
+W 4096 1097 40
+W 4150 1097 40
+W 4158 1093 40
+G 4166 1096 2 36 11 43 65 0
+G 4231 1096 2 36 11 43 100 0
+G 4232 1096 2 36 11 43 97 0
+S 4233 1096
+G 4233 1096 2 36 11 43 77 0
+G 4240 1096 2 36 11 43 105 0
+G 4241 1096 2 36 11 43 108 0
+G 4242 1096 2 36 11 43 108 0
+G 4243 1096 2 36 11 43 101 0
+G 4244 1096 2 36 11 43 114 0
+W 4245 1097 40
+W 4258 1097 40
+W 4312 1097 40
+W 4320 1103 40
+W 4358 1103 40
+R 4396 1103
+W 4447 1103 40
+W 4485 1103 40
+W 4493 1099 40
+W 4501 1102 16
+L 4501 1102 279
+G 4501 1102 2 36 11 43 66 0
+G 4539 1102 2 36 11 43 114 0
+G 4540 1102 2 36 11 43 101 0
+G 4541 1102 2 36 11 43 97 0
+G 4542 1102 2 36 11 43 100 0
+S 4543 1102
+G 4543 1102 2 36 11 43 105 0
+G 4550 1102 2 36 11 43 110 0
+S 4551 1102
+G 4551 1102 2 36 11 43 115 0
+G 4558 1102 2 36 11 43 116 0
+G 4559 1102 2 36 11 43 101 0
+G 4560 1102 2 36 11 43 112 0
+G 4561 1102 2 36 11 43 115 0
+W 4562 1102 17
+W 4562 1103 40
+W 4575 1103 40
+W 4613 1103 40
+W 4621 1109 40
+W 4651 1109 40
+R 4681 1109
+W 4732 1109 40
+W 4762 1109 40
+W 4770 1105 40
+S 4778 1109
+G 4778 1108 2 36 11 43 50 0
+S 4816 1108
+G 4816 1108 2 36 11 43 77 0
+G 4823 1108 2 36 11 43 97 0
+G 4824 1108 2 36 11 43 114 0
+G 4829 1108 2 36 11 43 99 0
+G 4830 1108 2 36 11 43 104 0
+S 4831 1108
+G 4831 1108 2 36 11 43 50 0
+G 4838 1108 2 36 11 43 48 0
+G 4839 1108 2 36 11 43 50 0
+G 4840 1108 2 36 11 43 54 0
+W 4841 1108 40
+G 4854 1108 2 36 11 43 52 0
+G 4863 1108 2 36 11 43 47 0
+G 4870 1108 2 36 11 43 57 0
+S 4877 1109
+W 4877 1109 40
+W 4890 1109 40
+W 4898 1109 40
+W 4928 1109 40
+W 4936 1111 40
+W 4944 1111 40
+W 4952 1111 40
+E 1112 o 0 2 36 11
+E 1113 O 0 2 36 11
+E 1114 o 0 2 36 11
+E 1115 V 0 2 36 11 beamer@framepauses
+E 1116 P 0 2 36 11
+E 1117 p 0 2 36 11
+E 1118 P 0 2 36 11
+E 1119 M 0 2 36 11
+T 1119 [{"t":"ord","s":0,"n":{"c":102,"f":63,"k":7},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":42,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":53,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null}]
+E 1120 m 0 2 36 11
+E 1121 V 0 2 36 11 equation*
+E 1122 D 0 2 36 11
+E 1123 V 0 2 36 11 equation*
+T 1123 [{"t":"ord","s":0,"n":{"c":119,"f":63,"k":7},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":42,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":58,"f":48,"k":1},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":55,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":102,"f":63,"k":7},"u":null,"b":null},{"t":"rel","s":0,"n":{"c":61,"f":42,"k":0},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":51,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":53,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null}]
+E 1124 v 0 2 36 11
+E 1125 d 0 2 36 11
+E 1126 v 0 2 36 11
+E 1127 M 0 2 36 11
+T 1127 [{"t":"ord","s":0,"n":{"c":51,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":53,"f":42,"k":6},"u":null,"b":null},{"t":"ord","s":0,"n":{"c":48,"f":42,"k":6},"u":null,"b":null}]
+E 1128 m 0 2 36 11
+E 1129 p 0 2 36 11
+E 1130 v 0 2 36 11
+E 1131 V 0 2 36 11 beamercolorbox
+E 1132 P 0 2 36 11
+E 1133 p 0 2 36 11
+E 1134 P 0 2 36 11
+E 1135 p 0 2 36 11
+E 1136 P 0 2 36 11
+E 1137 p 0 2 36 11
+E 1138 P 0 2 36 11
+E 1139 p 0 2 36 11
+E 1140 v 0 2 36 11
+E 1141 v 0 2 36 11
+E 1142 O 0 2 36 11
+E 1143 P 0 2 36 11
+E 1144 p 0 2 36 11
+E 1145 P 0 2 36 11
+E 1146 p 0 2 36 11
+E 1147 P 0 2 36 11
+E 1148 p 0 2 36 11
+E 1149 P 0 2 36 11
+E 1150 p 0 2 36 11
+E 1151 V 0 2 36 11 pgfpicture
+E 1152 V 0 2 36 11 pgfpicture
+E 1153 v 0 2 36 11
+E 1154 v 0 2 36 11
+E 1155 V 0 2 36 11 pgfpicture
+E 1156 V 0 2 36 11 pgfpicture
+E 1157 v 0 2 36 11
+E 1158 v 0 2 36 11
+E 1159 V 0 2 36 11 pgfpicture
+E 1160 V 0 2 36 11 pgfpicture
+E 1161 v 0 2 36 11
+E 1162 v 0 2 36 11
+E 1163 V 0 2 36 11 pgfpicture
+E 1164 V 0 2 36 11 pgfpicture
+E 1165 v 0 2 36 11
+E 1166 v 0 2 36 11
+E 1167 V 0 2 36 11 pgfpicture
+E 1168 V 0 2 36 11 pgfpicture
+E 1169 v 0 2 36 11
+E 1170 v 0 2 36 11
+E 1171 V 0 2 36 11 pgfpicture
+E 1172 V 0 2 36 11 pgfpicture
+E 1173 v 0 2 36 11
+E 1174 v 0 2 36 11
+E 1175 P 0 2 36 11
+E 1176 p 0 2 36 11
+E 1177 P 0 2 36 11
+E 1178 p 0 2 36 11
+E 1179 P 0 2 36 11
+E 1180 p 0 2 36 11
+E 1181 P 0 2 36 11
+E 1182 V 0 2 36 11 beamercolorbox
+E 1183 P 0 2 36 11
+E 1184 p 0 2 36 11
+E 1185 P 0 2 36 11
+E 1186 p 0 2 36 11
+E 1187 v 0 2 36 11
+E 1188 V 0 2 36 11 beamercolorbox
+E 1189 P 0 2 36 11
+E 1190 p 0 2 36 11
+E 1191 P 0 2 36 11
+E 1192 p 0 2 36 11
+E 1193 v 0 2 36 11
+E 1194 V 0 2 36 11 beamercolorbox
+E 1195 P 0 2 36 11
+E 1196 p 0 2 36 11
+E 1197 P 0 2 36 11
+E 1198 p 0 2 36 11
+E 1199 v 0 2 36 11
+E 1200 p 0 2 36 11
+B 1 307
+W 0 1200 19
+W 0 1200 19
+W 0 1142 40
+W 8 1142 40
+W 16 1142 40
+W 24 1142 40
+R 32 1142
+W 61 1142 40
+W 69 1142 40
+W 77 1142 40
+W 85 1142 40
+W 93 1142 40
+W 101 1142 40
+W 109 1142 40
+W 117 1142 40
+W 125 1142 40
+R 155 1145
+W 155 1146 40
+W 163 1146 40
+W 171 1146 40
+W 179 1146 40
+W 187 1146 40
+W 195 1146 40
+S 203 1146
+S 203 1146
+W 203 1146 40
+W 211 1146 40
+R 241 1149
+W 241 1150 40
+W 249 1150 40
+W 257 1150 40
+W 265 1150 40
+W 273 1150 40
+W 281 1150 40
+S 289 1150
+W 289 1150 40
+W 297 1150 40
+W 333 1152 7
+W 362 1152 7
+W 381 1152 7
+W 400 1152 7
+W 411 1152 7
+W 414 1152 7
+W 453 1152 7
+W 456 1152 40
+W 492 1152 7
+W 495 1152 7
+W 567 1152 7
+W 570 1152 40
+W 606 1152 7
+W 609 1152 7
+W 612 1154 16
+L 612 1154 284
+W 612 1154 17
+W 612 1154 16
+L 612 1154 285
+W 612 1154 17
+W 612 1154 16
+L 612 1154 286
+W 612 1154 17
+S 612 1154
+W 612 1156 7
+W 635 1156 7
+W 654 1156 7
+W 673 1156 7
+W 684 1156 7
+W 687 1156 7
+W 830 1156 7
+W 833 1156 40
+W 869 1156 7
+W 872 1156 7
+W 942 1156 7
+W 945 1156 40
+W 981 1156 7
+W 984 1156 7
+W 987 1158 16
+L 987 1158 287
+W 987 1158 17
+W 987 1158 16
+L 987 1158 288
+W 987 1158 17
+W 987 1158 16
+L 987 1158 289
+W 987 1158 17
+W 987 1158 16
+L 987 1158 290
+W 987 1158 17
+S 987 1158
+W 987 1160 7
+W 1010 1160 7
+W 1029 1160 7
+W 1048 1160 7
+W 1059 1160 7
+W 1062 1160 7
+W 1100 1160 7
+W 1103 1160 40
+W 1139 1160 7
+W 1142 1160 7
+W 1308 1160 7
+W 1311 1160 40
+W 1347 1160 7
+W 1350 1160 7
+W 1353 1162 16
+L 1353 1162 291
+W 1353 1162 17
+W 1353 1162 16
+L 1353 1162 292
+W 1353 1162 17
+W 1353 1162 16
+L 1353 1162 293
+W 1353 1162 17
+W 1353 1162 16
+L 1353 1162 294
+W 1353 1162 17
+S 1353 1162
+W 1353 1164 7
+W 1376 1164 7
+W 1395 1164 7
+W 1414 1164 7
+W 1425 1164 7
+W 1428 1164 7
+W 1508 1164 7
+W 1511 1164 40
+W 1547 1164 7
+W 1550 1164 7
+W 1674 1164 7
+W 1677 1164 40
+W 1713 1164 7
+W 1716 1164 7
+W 1719 1166 16
+L 1719 1166 295
+W 1719 1166 17
+W 1719 1166 16
+L 1719 1166 296
+W 1719 1166 17
+W 1719 1166 16
+L 1719 1166 297
+W 1719 1166 17
+W 1719 1166 16
+L 1719 1166 298
+W 1719 1166 17
+S 1719 1166
+W 1719 1168 7
+W 1742 1168 7
+W 1761 1168 7
+W 1780 1168 7
+W 1791 1168 7
+W 1794 1168 7
+W 1916 1168 7
+W 1919 1168 7
+W 1922 1168 7
+W 1925 1170 16
+L 1925 1170 299
+W 1925 1170 17
+W 1925 1170 16
+L 1925 1170 300
+W 1925 1170 17
+S 1925 1170
+W 1925 1172 7
+W 1948 1172 7
+W 1967 1172 7
+W 1986 1172 7
+W 1997 1172 7
+W 2000 1172 7
+W 2548 1172 7
+W 2551 1172 7
+W 2554 1172 7
+W 2557 1174 16
+L 2557 1174 301
+W 2557 1174 17
+W 2557 1174 16
+L 2557 1174 302
+W 2557 1174 17
+W 2557 1174 16
+L 2557 1174 303
+W 2557 1174 17
+W 2557 1174 40
+W 2565 1174 40
+S 2573 1174
+W 2573 1174 40
+W 2581 1174 40
+W 2589 1174 40
+W 2597 1174 40
+W 2605 1174 40
+W 2613 1174 40
+W 2621 1178 40
+W 2629 1112 1
+W 2629 1130 40
+W 2637 1130 40
+W 2645 1139 40
+W 2675 1139 40
+R 2705 1139
+W 2761 1139 40
+W 2791 1139 40
+W 2799 1131 40
+S 2807 1135
+S 2807 1135
+S 2807 1139
+R 2807 1134
+G 2807 1138 2 36 11 44 65 0
+S 2874 1138
+G 2874 1138 2 36 11 44 115 0
+G 2881 1138 2 36 11 44 117 0
+G 2882 1138 2 36 11 44 109 0
+R 2883 1134
+S 2883 1139
+W 2883 1139 40
+W 2896 1139 40
+W 2926 1139 40
+W 2934 1140 40
+W 2942 1140 40
+G 2950 1118 2 36 11 42 84 0
+G 2986 1118 2 36 11 42 104 0
+G 2987 1118 2 36 11 42 101 0
+S 2988 1118
+G 2988 1118 2 36 11 42 13 0
+G 2998 1118 2 36 11 42 111 0
+G 2999 1118 2 36 11 42 117 0
+G 3000 1118 2 36 11 42 114 0
+S 3001 1118
+G 3001 1118 2 36 11 42 119 0
+G 3008 1118 2 36 11 42 101 0
+G 3013 1118 2 36 11 42 105 0
+G 3014 1118 2 36 11 42 103 0
+G 3015 1118 2 36 11 42 104 0
+G 3016 1118 2 36 11 42 115 0
+S 3017 1118
+G 3017 1119 2 36 11 63 102 0
+S 3044 1119
+G 3044 1119 2 36 11 42 61 0
+S 3071 1119
+G 3071 1119 2 36 11 42 53 0
+G 3078 1119 2 36 11 42 48 0
+G 3079 1119 2 36 11 42 48 0
+S 3080 1120
+G 3080 1120 2 36 11 42 103 0
+G 3087 1120 2 36 11 42 114 0
+G 3088 1120 2 36 11 42 97 0
+G 3089 1120 2 36 11 42 109 0
+G 3090 1120 2 36 11 42 115 0
+G 3091 1120 2 36 11 42 46 0
+W 3092 1120 7
+W 3153 1120 7
+G 3181 1123 2 36 11 63 119 0
+S 3251 1123
+G 3251 1123 2 36 11 42 61 0
+S 3278 1123
+G 3278 1123 2 36 11 42 48 0
+G 3285 1123 2 36 11 48 58 0
+G 3308 1123 2 36 11 42 55 0
+G 3331 1123 2 36 11 63 102 0
+S 3354 1123
+G 3354 1123 2 36 11 42 61 0
+S 3381 1123
+G 3381 1123 2 36 11 42 51 0
+G 3388 1123 2 36 11 42 53 0
+G 3389 1123 2 36 11 42 48 0
+W 3390 1126 7
+W 3450 1126 7
+W 3478 1126 7
+W 3504 1126 7
+G 3532 1126 2 36 11 42 83 0
+G 3600 1126 2 36 11 42 111 0
+S 3601 1126
+G 3601 1126 2 36 11 42 116 0
+G 3608 1126 2 36 11 42 97 0
+G 3609 1126 2 36 11 42 107 0
+G 3610 1126 2 36 11 42 101 0
+S 3615 1126
+G 3615 1127 2 36 11 42 51 0
+G 3622 1127 2 36 11 42 53 0
+G 3623 1127 2 36 11 42 48 0
+S 3624 1128
+G 3624 1128 2 36 11 42 103 0
+G 3631 1128 2 36 11 42 114 0
+G 3632 1128 2 36 11 42 97 0
+G 3633 1128 2 36 11 42 109 0
+G 3634 1128 2 36 11 42 115 0
+S 3635 1128
+G 3635 1128 2 36 11 42 111 0
+G 3642 1128 2 36 11 42 102 0
+S 3643 1128
+G 3643 1128 2 36 11 42 119 0
+G 3650 1128 2 36 11 42 97 0
+G 3655 1128 2 36 11 42 116 0
+G 3656 1128 2 36 11 42 101 0
+G 3657 1128 2 36 11 42 114 0
+G 3658 1128 2 36 11 42 46 0
+W 3659 1129 7
+W 3719 1129 7
+W 3747 1130 7
+W 3773 1130 7
+W 3801 1130 7
+W 3827 1130 7
+W 3855 1130 7
+W 3881 1130 7
+W 3909 1130 7
+W 3935 1130 7
+W 3963 1141 1
+W 3963 1141 1
+W 3963 1178 40
+W 3971 1178 40
+W 3979 1178 40
+W 3987 1186 40
+W 4041 1186 40
+R 4095 1186
+W 4150 1186 40
+W 4204 1186 40
+W 4212 1182 40
+G 4220 1185 2 36 11 43 65 0
+G 4285 1185 2 36 11 43 100 0
+G 4286 1185 2 36 11 43 97 0
+S 4287 1185
+G 4287 1185 2 36 11 43 77 0
+G 4294 1185 2 36 11 43 105 0
+G 4295 1185 2 36 11 43 108 0
+G 4296 1185 2 36 11 43 108 0
+G 4297 1185 2 36 11 43 101 0
+G 4298 1185 2 36 11 43 114 0
+W 4299 1186 40
+W 4312 1186 40
+W 4366 1186 40
+W 4374 1192 40
+W 4412 1192 40
+R 4450 1192
+W 4501 1192 40
+W 4539 1192 40
+W 4547 1188 40
+W 4555 1191 16
+L 4555 1191 304
+G 4555 1191 2 36 11 43 66 0
+G 4593 1191 2 36 11 43 114 0
+G 4594 1191 2 36 11 43 101 0
+G 4595 1191 2 36 11 43 97 0
+G 4596 1191 2 36 11 43 100 0
+S 4597 1191
+G 4597 1191 2 36 11 43 105 0
+G 4604 1191 2 36 11 43 110 0
+S 4605 1191
+G 4605 1191 2 36 11 43 115 0
+G 4612 1191 2 36 11 43 116 0
+G 4613 1191 2 36 11 43 101 0
+G 4614 1191 2 36 11 43 112 0
+G 4615 1191 2 36 11 43 115 0
+W 4616 1191 17
+W 4616 1192 40
+W 4629 1192 40
+W 4667 1192 40
+W 4675 1198 40
+W 4705 1198 40
+R 4735 1198
+W 4786 1198 40
+W 4816 1198 40
+W 4824 1194 40
+S 4832 1198
+G 4832 1197 2 36 11 43 50 0
+S 4870 1197
+G 4870 1197 2 36 11 43 77 0
+G 4877 1197 2 36 11 43 97 0
+G 4878 1197 2 36 11 43 114 0
+G 4883 1197 2 36 11 43 99 0
+G 4884 1197 2 36 11 43 104 0
+S 4885 1197
+G 4885 1197 2 36 11 43 50 0
+G 4892 1197 2 36 11 43 48 0
+G 4893 1197 2 36 11 43 50 0
+G 4894 1197 2 36 11 43 54 0
+W 4895 1197 40
+G 4908 1197 2 36 11 43 52 0
+G 4917 1197 2 36 11 43 47 0
+G 4924 1197 2 36 11 43 57 0
+S 4931 1198
+W 4931 1198 40
+W 4944 1198 40
+W 4952 1198 40
+W 4982 1198 40
+W 4990 1200 40
+W 4998 1200 40
+W 5006 1200 40
+E 1201 o 0 2 36 11
+E 1202 O 0 2 36 11
+E 1203 o 0 2 36 11
+E 1204 V 0 2 37 13 frame
+E 1205 v 0 2 50 11
+E 1206 P 0 2 50 11
+E 1207 p 0 2 50 11
+E 1208 P 0 2 50 11
+E 1209 V 0 2 50 11 beamercolorbox
+E 1210 P 0 2 50 11
+E 1211 p 0 2 50 11
+E 1212 P 0 2 50 11
+E 1213 p 0 2 50 11
+E 1214 v 0 2 50 11
+E 1215 V 0 2 50 11 beamercolorbox
+E 1216 P 0 2 50 11
+E 1217 p 0 2 50 11
+E 1218 P 0 2 50 11
+E 1219 p 0 2 50 11
+E 1220 v 0 2 50 11
+E 1221 V 0 2 50 11 beamercolorbox
+E 1222 P 0 2 50 11
+E 1223 p 0 2 50 11
+E 1224 P 0 2 50 11
+E 1225 p 0 2 50 11
+E 1226 v 0 2 50 11
+E 1227 p 0 2 50 11
+E 1228 V 0 2 50 11 beamer@frameslide
+E 1229 V 0 2 50 11 beamer@framepauses
+E 1230 X 0 2 50 11 G [width=2cm]{example-image-a}
+E 1231 P 0 2 50 11
+E 1232 p 0 2 50 11
+E 1233 P 0 2 50 11
+E 1234 V 0 2 50 11 tikzpicture
+E 1235 V 0 2 50 11 pgfpicture
+E 1236 v 0 2 50 11
+E 1237 v 0 2 50 11
+E 1238 p 0 2 50 11
+E 1239 V 0 2 50 11 tabular
+E 1240 P 0 2 50 11
+E 1241 p 0 2 50 11
+E 1242 P 0 2 50 11
+E 1243 A 0 2 50 11
+E 1244 R 0 2 50 11
+E 1245 C 0 2 50 11
+E 1246 c 0 2 50 11
+E 1247 C 0 2 50 11
+E 1248 c 0 2 50 11
+E 1249 r 0 2 50 11
+E 1250 R 0 2 50 11
+E 1251 C 0 2 50 11
+E 1252 c 0 2 50 11
+E 1253 C 0 2 50 11
+E 1254 c 0 2 50 11
+E 1255 r 0 2 50 11
+E 1256 R 0 2 50 11
+E 1257 C 0 2 50 11
+E 1258 c 0 2 50 11
+E 1259 C 0 2 50 11
+E 1260 c 0 2 50 11
+E 1261 r 0 2 50 11
+E 1262 a 0 2 50 11
+E 1263 v 0 2 50 11
+E 1264 p 0 2 50 11
+E 1265 v 0 2 50 11
+E 1266 V 0 2 50 11 beamercolorbox
+E 1267 P 0 2 50 11
+E 1268 p 0 2 50 11
+E 1269 P 0 2 50 11
+E 1270 p 0 2 50 11
+E 1271 P 0 2 50 11
+E 1272 p 0 2 50 11
+E 1273 P 0 2 50 11
+E 1274 p 0 2 50 11
+E 1275 v 0 2 50 11
+E 1276 v 0 2 50 11
+E 1277 V 0 2 50 11 beamer@frameslide
+E 1278 O 0 2 50 11
+E 1279 P 0 2 50 11
+E 1280 p 0 2 50 11
+E 1281 P 0 2 50 11
+E 1282 p 0 2 50 11
+E 1283 P 0 2 50 11
+E 1284 p 0 2 50 11
+E 1285 P 0 2 50 11
+E 1286 p 0 2 50 11
+E 1287 V 0 2 50 11 pgfpicture
+E 1288 V 0 2 50 11 pgfpicture
+E 1289 v 0 2 50 11
+E 1290 v 0 2 50 11
+E 1291 V 0 2 50 11 pgfpicture
+E 1292 V 0 2 50 11 pgfpicture
+E 1293 v 0 2 50 11
+E 1294 v 0 2 50 11
+E 1295 V 0 2 50 11 pgfpicture
+E 1296 V 0 2 50 11 pgfpicture
+E 1297 v 0 2 50 11
+E 1298 v 0 2 50 11
+E 1299 V 0 2 50 11 pgfpicture
+E 1300 V 0 2 50 11 pgfpicture
+E 1301 v 0 2 50 11
+E 1302 v 0 2 50 11
+E 1303 V 0 2 50 11 pgfpicture
+E 1304 V 0 2 50 11 pgfpicture
+E 1305 v 0 2 50 11
+E 1306 v 0 2 50 11
+E 1307 V 0 2 50 11 pgfpicture
+E 1308 V 0 2 50 11 pgfpicture
+E 1309 v 0 2 50 11
+E 1310 v 0 2 50 11
+E 1311 P 0 2 50 11
+E 1312 p 0 2 50 11
+E 1313 P 0 2 50 11
+E 1314 p 0 2 50 11
+E 1315 P 0 2 50 11
+E 1316 p 0 2 50 11
+E 1317 P 0 2 50 11
+E 1318 V 0 2 50 11 beamercolorbox
+E 1319 P 0 2 50 11
+E 1320 p 0 2 50 11
+E 1321 P 0 2 50 11
+E 1322 p 0 2 50 11
+E 1323 v 0 2 50 11
+E 1324 V 0 2 50 11 beamercolorbox
+E 1325 P 0 2 50 11
+E 1326 p 0 2 50 11
+E 1327 P 0 2 50 11
+E 1328 p 0 2 50 11
+E 1329 v 0 2 50 11
+E 1330 V 0 2 50 11 beamercolorbox
+E 1331 P 0 2 50 11
+E 1332 p 0 2 50 11
+E 1333 P 0 2 50 11
+E 1334 p 0 2 50 11
+E 1335 v 0 2 50 11
+E 1336 p 0 2 50 11
+B 1 334
+W 0 1336 19
+W 0 1336 19
+W 0 1278 40
+W 8 1278 40
+W 16 1278 40
+W 24 1278 40
+R 32 1278
+W 61 1278 40
+W 69 1278 40
+W 77 1278 40
+W 85 1278 40
+W 93 1278 40
+W 101 1278 40
+W 109 1278 40
+W 117 1278 40
+W 125 1278 40
+R 155 1281
+W 155 1282 40
+W 163 1282 40
+W 171 1282 40
+W 179 1282 40
+W 187 1282 40
+W 195 1282 40
+S 203 1282
+S 203 1282
+W 203 1282 40
+W 211 1282 40
+R 241 1285
+W 241 1286 40
+W 249 1286 40
+W 257 1286 40
+W 265 1286 40
+W 273 1286 40
+W 281 1286 40
+S 289 1286
+W 289 1286 40
+W 297 1286 40
+W 333 1288 7
+W 362 1288 7
+W 381 1288 7
+W 400 1288 7
+W 411 1288 7
+W 414 1288 7
+W 453 1288 7
+W 456 1288 40
+W 492 1288 7
+W 495 1288 7
+W 567 1288 7
+W 570 1288 40
+W 606 1288 7
+W 609 1288 7
+W 612 1290 16
+L 612 1290 311
+W 612 1290 17
+W 612 1290 16
+L 612 1290 312
+W 612 1290 17
+W 612 1290 16
+L 612 1290 313
+W 612 1290 17
+S 612 1290
+W 612 1292 7
+W 635 1292 7
+W 654 1292 7
+W 673 1292 7
+W 684 1292 7
+W 687 1292 7
+W 830 1292 7
+W 833 1292 40
+W 869 1292 7
+W 872 1292 7
+W 942 1292 7
+W 945 1292 40
+W 981 1292 7
+W 984 1292 7
+W 987 1294 16
+L 987 1294 314
+W 987 1294 17
+W 987 1294 16
+L 987 1294 315
+W 987 1294 17
+W 987 1294 16
+L 987 1294 316
+W 987 1294 17
+W 987 1294 16
+L 987 1294 317
+W 987 1294 17
+S 987 1294
+W 987 1296 7
+W 1010 1296 7
+W 1029 1296 7
+W 1048 1296 7
+W 1059 1296 7
+W 1062 1296 7
+W 1100 1296 7
+W 1103 1296 40
+W 1139 1296 7
+W 1142 1296 7
+W 1308 1296 7
+W 1311 1296 40
+W 1347 1296 7
+W 1350 1296 7
+W 1353 1298 16
+L 1353 1298 318
+W 1353 1298 17
+W 1353 1298 16
+L 1353 1298 319
+W 1353 1298 17
+W 1353 1298 16
+L 1353 1298 320
+W 1353 1298 17
+W 1353 1298 16
+L 1353 1298 321
+W 1353 1298 17
+S 1353 1298
+W 1353 1300 7
+W 1376 1300 7
+W 1395 1300 7
+W 1414 1300 7
+W 1425 1300 7
+W 1428 1300 7
+W 1508 1300 7
+W 1511 1300 40
+W 1547 1300 7
+W 1550 1300 7
+W 1674 1300 7
+W 1677 1300 40
+W 1713 1300 7
+W 1716 1300 7
+W 1719 1302 16
+L 1719 1302 322
+W 1719 1302 17
+W 1719 1302 16
+L 1719 1302 323
+W 1719 1302 17
+W 1719 1302 16
+L 1719 1302 324
+W 1719 1302 17
+W 1719 1302 16
+L 1719 1302 325
+W 1719 1302 17
+S 1719 1302
+W 1719 1304 7
+W 1742 1304 7
+W 1761 1304 7
+W 1780 1304 7
+W 1791 1304 7
+W 1794 1304 7
+W 1916 1304 7
+W 1919 1304 7
+W 1922 1304 7
+W 1925 1306 16
+L 1925 1306 326
+W 1925 1306 17
+W 1925 1306 16
+L 1925 1306 327
+W 1925 1306 17
+S 1925 1306
+W 1925 1308 7
+W 1948 1308 7
+W 1967 1308 7
+W 1986 1308 7
+W 1997 1308 7
+W 2000 1308 7
+W 2548 1308 7
+W 2551 1308 7
+W 2554 1308 7
+W 2557 1310 16
+L 2557 1310 328
+W 2557 1310 17
+W 2557 1310 16
+L 2557 1310 329
+W 2557 1310 17
+W 2557 1310 16
+L 2557 1310 330
+W 2557 1310 17
+W 2557 1310 40
+W 2565 1310 40
+S 2573 1310
+W 2573 1310 40
+W 2581 1310 40
+W 2589 1310 40
+W 2597 1310 40
+W 2605 1310 40
+W 2613 1310 40
+W 2621 1314 40
+W 2629 1201 1
+W 2629 1265 40
+W 2637 1265 40
+W 2645 1274 40
+W 2675 1274 40
+R 2705 1274
+W 2761 1274 40
+W 2791 1274 40
+W 2799 1266 40
+S 2807 1270
+S 2807 1270
+S 2807 1274
+R 2807 1269
+G 2807 1273 2 50 11 44 65 0
+S 2874 1273
+G 2874 1273 2 50 11 44 108 0
+G 2881 1273 2 50 11 44 111 0
+G 2882 1273 2 50 11 44 97 0
+G 2883 1273 2 50 11 44 102 0
+S 2884 1273
+G 2884 1273 2 50 11 44 103 0
+G 2891 1273 2 50 11 44 114 0
+G 2892 1273 2 50 11 44 111 0
+G 2893 1273 2 50 11 44 119 0
+G 2898 1273 2 50 11 44 115 0
+R 2899 1269
+S 2899 1274
+W 2899 1274 40
+W 2912 1274 40
+W 2942 1274 40
+W 2950 1275 40
+W 2958 1275 40
+W 2966 1233 42
+W 2997 1233 41
+W 3022 1233 14
+W 3049 1233 43
+S 3051 1233
+S 3051 1235
+W 3051 1235 7
+W 3078 1235 7
+W 3083 1235 7
+W 3088 1235 7
+W 3099 1235 7
+W 3102 1235 7
+W 3113 1235 7
+W 3124 1235 7
+W 3140 1235 7
+W 3160 1235 7
+W 3175 1235 7
+W 3178 1235 7
+W 3198 1235 7
+W 3201 1235 7
+W 3204 1235 7
+W 3207 1235 7
+R 3210 1242
+S 3210 1245
+S 3210 1245
+G 3210 1245 2 50 11 42 72 0
+G 3278 1245 2 50 11 42 111 0
+G 3279 1245 2 50 11 42 117 0
+G 3280 1245 2 50 11 42 114 0
+S 3281 1245
+S 3281 1247
+S 3281 1247
+G 3281 1247 2 50 11 42 72 0
+G 3289 1247 2 50 11 42 101 0
+G 3290 1247 2 50 11 42 105 0
+G 3291 1247 2 50 11 42 103 0
+G 3292 1247 2 50 11 42 104 0
+G 3293 1247 2 50 11 42 116 0
+S 3294 1247
+R 3294 1242
+S 3294 1251
+S 3294 1251
+G 3294 1251 2 50 11 42 49 0
+S 3315 1251
+S 3315 1253
+S 3315 1253
+G 3315 1253 2 50 11 42 52 0
+S 3323 1253
+G 3323 1253 2 50 11 42 99 0
+G 3330 1253 2 50 11 42 109 0
+S 3331 1253
+R 3331 1242
+S 3331 1257
+S 3331 1257
+G 3331 1257 2 50 11 42 50 0
+S 3352 1257
+S 3352 1259
+S 3352 1259
+W 3352 1314 40
+W 3365 1314 40
+W 3373 1314 40
+W 3381 1322 40
+W 3435 1322 40
+R 3489 1322
+W 3519 1322 40
+W 3573 1322 40
+W 3581 1318 40
+G 3589 1321 2 50 11 43 65 0
+G 3626 1321 2 50 11 43 100 0
+G 3627 1321 2 50 11 43 97 0
+S 3628 1321
+G 3628 1321 2 50 11 43 77 0
+G 3635 1321 2 50 11 43 105 0
+G 3636 1321 2 50 11 43 108 0
+G 3637 1321 2 50 11 43 108 0
+G 3638 1321 2 50 11 43 101 0
+G 3639 1321 2 50 11 43 114 0
+W 3640 1322 40
+W 3653 1322 40
+W 3707 1322 40
+W 3715 1328 40
+W 3753 1328 40
+R 3791 1328
+W 3842 1328 40
+W 3880 1328 40
+W 3888 1324 40
+W 3896 1327 16
+L 3896 1327 331
+G 3896 1327 2 50 11 43 66 0
+G 3934 1327 2 50 11 43 114 0
+G 3935 1327 2 50 11 43 101 0
+G 3936 1327 2 50 11 43 97 0
+G 3937 1327 2 50 11 43 100 0
+S 3938 1327
+G 3938 1327 2 50 11 43 105 0
+G 3945 1327 2 50 11 43 110 0
+S 3946 1327
+G 3946 1327 2 50 11 43 115 0
+G 3953 1327 2 50 11 43 116 0
+G 3954 1327 2 50 11 43 101 0
+G 3955 1327 2 50 11 43 112 0
+G 3956 1327 2 50 11 43 115 0
+W 3957 1327 17
+W 3957 1328 40
+W 3970 1328 40
+W 4008 1328 40
+W 4016 1334 40
+W 4046 1334 40
+R 4076 1334
+W 4127 1334 40
+W 4157 1334 40
+W 4165 1330 40
+S 4173 1334
+G 4173 1333 2 50 11 43 50 0
+S 4211 1333
+G 4211 1333 2 50 11 43 77 0
+G 4218 1333 2 50 11 43 97 0
+G 4219 1333 2 50 11 43 114 0
+G 4224 1333 2 50 11 43 99 0
+G 4225 1333 2 50 11 43 104 0
+S 4226 1333
+G 4226 1333 2 50 11 43 50 0
+G 4233 1333 2 50 11 43 48 0
+G 4234 1333 2 50 11 43 50 0
+G 4235 1333 2 50 11 43 54 0
+W 4236 1333 40
+G 4249 1333 2 50 11 43 53 0
+G 4258 1333 2 50 11 43 47 0
+G 4265 1333 2 50 11 43 57 0
+S 4272 1334
+W 4272 1334 40
+W 4285 1334 40
+W 4293 1334 40
+W 4323 1334 40
+W 4331 1336 40
+W 4339 1336 40
+W 4347 1336 40
+E 1337 o 0 2 50 11
+E 1338 O 0 2 50 11
+E 1339 o 0 2 50 11
+E 1340 V 0 2 50 11 beamer@framepauses
+E 1341 X 0 2 50 11 G [width=2cm]{example-image-b}
+E 1342 P 0 2 50 11
+E 1343 p 0 2 50 11
+E 1344 P 0 2 50 11
+E 1345 V 0 2 50 11 tikzpicture
+E 1346 V 0 2 50 11 pgfpicture
+E 1347 v 0 2 50 11
+E 1348 v 0 2 50 11
+E 1349 p 0 2 50 11
+E 1350 V 0 2 50 11 tabular
+E 1351 P 0 2 50 11
+E 1352 p 0 2 50 11
+E 1353 P 0 2 50 11
+E 1354 A 0 2 50 11
+E 1355 R 0 2 50 11
+E 1356 C 0 2 50 11
+E 1357 c 0 2 50 11
+E 1358 C 0 2 50 11
+E 1359 c 0 2 50 11
+E 1360 r 0 2 50 11
+E 1361 R 0 2 50 11
+E 1362 C 0 2 50 11
+E 1363 c 0 2 50 11
+E 1364 C 0 2 50 11
+E 1365 c 0 2 50 11
+E 1366 r 0 2 50 11
+E 1367 R 0 2 50 11
+E 1368 C 0 2 50 11
+E 1369 c 0 2 50 11
+E 1370 C 0 2 50 11
+E 1371 c 0 2 50 11
+E 1372 r 0 2 50 11
+E 1373 a 0 2 50 11
+E 1374 v 0 2 50 11
+E 1375 p 0 2 50 11
+E 1376 v 0 2 50 11
+E 1377 V 0 2 50 11 beamercolorbox
+E 1378 P 0 2 50 11
+E 1379 p 0 2 50 11
+E 1380 P 0 2 50 11
+E 1381 p 0 2 50 11
+E 1382 P 0 2 50 11
+E 1383 p 0 2 50 11
+E 1384 P 0 2 50 11
+E 1385 p 0 2 50 11
+E 1386 v 0 2 50 11
+E 1387 v 0 2 50 11
+E 1388 O 0 2 50 11
+E 1389 P 0 2 50 11
+E 1390 p 0 2 50 11
+E 1391 P 0 2 50 11
+E 1392 p 0 2 50 11
+E 1393 P 0 2 50 11
+E 1394 p 0 2 50 11
+E 1395 P 0 2 50 11
+E 1396 p 0 2 50 11
+E 1397 V 0 2 50 11 pgfpicture
+E 1398 V 0 2 50 11 pgfpicture
+E 1399 v 0 2 50 11
+E 1400 v 0 2 50 11
+E 1401 V 0 2 50 11 pgfpicture
+E 1402 V 0 2 50 11 pgfpicture
+E 1403 v 0 2 50 11
+E 1404 v 0 2 50 11
+E 1405 V 0 2 50 11 pgfpicture
+E 1406 V 0 2 50 11 pgfpicture
+E 1407 v 0 2 50 11
+E 1408 v 0 2 50 11
+E 1409 V 0 2 50 11 pgfpicture
+E 1410 V 0 2 50 11 pgfpicture
+E 1411 v 0 2 50 11
+E 1412 v 0 2 50 11
+E 1413 V 0 2 50 11 pgfpicture
+E 1414 V 0 2 50 11 pgfpicture
+E 1415 v 0 2 50 11
+E 1416 v 0 2 50 11
+E 1417 V 0 2 50 11 pgfpicture
+E 1418 V 0 2 50 11 pgfpicture
+E 1419 v 0 2 50 11
+E 1420 v 0 2 50 11
+E 1421 P 0 2 50 11
+E 1422 p 0 2 50 11
+E 1423 P 0 2 50 11
+E 1424 p 0 2 50 11
+E 1425 P 0 2 50 11
+E 1426 p 0 2 50 11
+E 1427 P 0 2 50 11
+E 1428 V 0 2 50 11 beamercolorbox
+E 1429 P 0 2 50 11
+E 1430 p 0 2 50 11
+E 1431 P 0 2 50 11
+E 1432 p 0 2 50 11
+E 1433 v 0 2 50 11
+E 1434 V 0 2 50 11 beamercolorbox
+E 1435 P 0 2 50 11
+E 1436 p 0 2 50 11
+E 1437 P 0 2 50 11
+E 1438 p 0 2 50 11
+E 1439 v 0 2 50 11
+E 1440 V 0 2 50 11 beamercolorbox
+E 1441 P 0 2 50 11
+E 1442 p 0 2 50 11
+E 1443 P 0 2 50 11
+E 1444 p 0 2 50 11
+E 1445 v 0 2 50 11
+E 1446 p 0 2 50 11
+B 1 368
+W 0 1446 19
+W 0 1446 19
+W 0 1388 40
+W 8 1388 40
+W 16 1388 40
+W 24 1388 40
+R 32 1388
+W 61 1388 40
+W 69 1388 40
+W 77 1388 40
+W 85 1388 40
+W 93 1388 40
+W 101 1388 40
+W 109 1388 40
+W 117 1388 40
+W 125 1388 40
+R 155 1391
+W 155 1392 40
+W 163 1392 40
+W 171 1392 40
+W 179 1392 40
+W 187 1392 40
+W 195 1392 40
+S 203 1392
+S 203 1392
+W 203 1392 40
+W 211 1392 40
+R 241 1395
+W 241 1396 40
+W 249 1396 40
+W 257 1396 40
+W 265 1396 40
+W 273 1396 40
+W 281 1396 40
+S 289 1396
+W 289 1396 40
+W 297 1396 40
+W 333 1398 7
+W 362 1398 7
+W 381 1398 7
+W 400 1398 7
+W 411 1398 7
+W 414 1398 7
+W 453 1398 7
+W 456 1398 40
+W 492 1398 7
+W 495 1398 7
+W 567 1398 7
+W 570 1398 40
+W 606 1398 7
+W 609 1398 7
+W 612 1400 16
+L 612 1400 345
+W 612 1400 17
+W 612 1400 16
+L 612 1400 346
+W 612 1400 17
+W 612 1400 16
+L 612 1400 347
+W 612 1400 17
+S 612 1400
+W 612 1402 7
+W 635 1402 7
+W 654 1402 7
+W 673 1402 7
+W 684 1402 7
+W 687 1402 7
+W 830 1402 7
+W 833 1402 40
+W 869 1402 7
+W 872 1402 7
+W 942 1402 7
+W 945 1402 40
+W 981 1402 7
+W 984 1402 7
+W 987 1404 16
+L 987 1404 348
+W 987 1404 17
+W 987 1404 16
+L 987 1404 349
+W 987 1404 17
+W 987 1404 16
+L 987 1404 350
+W 987 1404 17
+W 987 1404 16
+L 987 1404 351
+W 987 1404 17
+S 987 1404
+W 987 1406 7
+W 1010 1406 7
+W 1029 1406 7
+W 1048 1406 7
+W 1059 1406 7
+W 1062 1406 7
+W 1100 1406 7
+W 1103 1406 40
+W 1139 1406 7
+W 1142 1406 7
+W 1308 1406 7
+W 1311 1406 40
+W 1347 1406 7
+W 1350 1406 7
+W 1353 1408 16
+L 1353 1408 352
+W 1353 1408 17
+W 1353 1408 16
+L 1353 1408 353
+W 1353 1408 17
+W 1353 1408 16
+L 1353 1408 354
+W 1353 1408 17
+W 1353 1408 16
+L 1353 1408 355
+W 1353 1408 17
+S 1353 1408
+W 1353 1410 7
+W 1376 1410 7
+W 1395 1410 7
+W 1414 1410 7
+W 1425 1410 7
+W 1428 1410 7
+W 1508 1410 7
+W 1511 1410 40
+W 1547 1410 7
+W 1550 1410 7
+W 1674 1410 7
+W 1677 1410 40
+W 1713 1410 7
+W 1716 1410 7
+W 1719 1412 16
+L 1719 1412 356
+W 1719 1412 17
+W 1719 1412 16
+L 1719 1412 357
+W 1719 1412 17
+W 1719 1412 16
+L 1719 1412 358
+W 1719 1412 17
+W 1719 1412 16
+L 1719 1412 359
+W 1719 1412 17
+S 1719 1412
+W 1719 1414 7
+W 1742 1414 7
+W 1761 1414 7
+W 1780 1414 7
+W 1791 1414 7
+W 1794 1414 7
+W 1916 1414 7
+W 1919 1414 7
+W 1922 1414 7
+W 1925 1416 16
+L 1925 1416 360
+W 1925 1416 17
+W 1925 1416 16
+L 1925 1416 361
+W 1925 1416 17
+S 1925 1416
+W 1925 1418 7
+W 1948 1418 7
+W 1967 1418 7
+W 1986 1418 7
+W 1997 1418 7
+W 2000 1418 7
+W 2548 1418 7
+W 2551 1418 7
+W 2554 1418 7
+W 2557 1420 16
+L 2557 1420 362
+W 2557 1420 17
+W 2557 1420 16
+L 2557 1420 363
+W 2557 1420 17
+W 2557 1420 16
+L 2557 1420 364
+W 2557 1420 17
+W 2557 1420 40
+W 2565 1420 40
+S 2573 1420
+W 2573 1420 40
+W 2581 1420 40
+W 2589 1420 40
+W 2597 1420 40
+W 2605 1420 40
+W 2613 1420 40
+W 2621 1424 40
+W 2629 1337 1
+W 2629 1376 40
+W 2637 1376 40
+W 2645 1385 40
+W 2675 1385 40
+R 2705 1385
+W 2761 1385 40
+W 2791 1385 40
+W 2799 1377 40
+S 2807 1381
+S 2807 1381
+S 2807 1385
+R 2807 1380
+G 2807 1384 2 50 11 44 65 0
+S 2874 1384
+G 2874 1384 2 50 11 44 108 0
+G 2881 1384 2 50 11 44 111 0
+G 2882 1384 2 50 11 44 97 0
+G 2883 1384 2 50 11 44 102 0
+S 2884 1384
+G 2884 1384 2 50 11 44 103 0
+G 2891 1384 2 50 11 44 114 0
+G 2892 1384 2 50 11 44 111 0
+G 2893 1384 2 50 11 44 119 0
+G 2898 1384 2 50 11 44 115 0
+R 2899 1380
+S 2899 1385
+W 2899 1385 40
+W 2912 1385 40
+W 2942 1385 40
+W 2950 1386 40
+W 2958 1386 40
+W 2966 1344 42
+W 2997 1344 41
+W 3022 1344 14
+W 3049 1344 43
+S 3051 1344
+S 3051 1346
+W 3051 1346 7
+W 3078 1346 7
+W 3083 1346 7
+W 3088 1346 7
+W 3099 1346 7
+W 3102 1346 7
+W 3113 1346 7
+W 3124 1346 7
+W 3140 1346 7
+W 3160 1346 7
+W 3175 1346 7
+W 3178 1346 7
+W 3198 1346 7
+W 3201 1346 7
+W 3212 1346 7
+W 3223 1346 7
+W 3238 1346 7
+W 3258 1346 7
+W 3274 1346 7
+W 3277 1346 7
+W 3297 1346 7
+W 3300 1346 7
+W 3303 1346 7
+W 3306 1346 7
+R 3309 1353
+S 3309 1356
+S 3309 1356
+G 3309 1356 2 50 11 42 72 0
+G 3375 1356 2 50 11 42 111 0
+G 3376 1356 2 50 11 42 117 0
+G 3377 1356 2 50 11 42 114 0
+S 3378 1356
+S 3378 1358
+S 3378 1358
+G 3378 1358 2 50 11 42 72 0
+G 3386 1358 2 50 11 42 101 0
+G 3387 1358 2 50 11 42 105 0
+G 3388 1358 2 50 11 42 103 0
+G 3389 1358 2 50 11 42 104 0
+G 3390 1358 2 50 11 42 116 0
+S 3391 1358
+R 3391 1353
+S 3391 1362
+S 3391 1362
+G 3391 1362 2 50 11 42 49 0
+S 3412 1362
+S 3412 1364
+S 3412 1364
+G 3412 1364 2 50 11 42 52 0
+S 3420 1364
+G 3420 1364 2 50 11 42 99 0
+G 3427 1364 2 50 11 42 109 0
+S 3428 1364
+R 3428 1353
+S 3428 1368
+S 3428 1368
+G 3428 1368 2 50 11 42 50 0
+S 3449 1368
+S 3449 1370
+S 3449 1370
+G 3449 1370 2 50 11 42 55 0
+S 3457 1370
+G 3457 1370 2 50 11 42 99 0
+G 3464 1370 2 50 11 42 109 0
+S 3465 1370
+W 3465 1387 1
+W 3465 1387 1
+W 3465 1424 40
+W 3478 1424 40
+W 3486 1424 40
+W 3494 1432 40
+W 3548 1432 40
+R 3602 1432
+W 3632 1432 40
+W 3686 1432 40
+W 3694 1428 40
+G 3702 1431 2 50 11 43 65 0
+G 3739 1431 2 50 11 43 100 0
+G 3740 1431 2 50 11 43 97 0
+S 3741 1431
+G 3741 1431 2 50 11 43 77 0
+G 3748 1431 2 50 11 43 105 0
+G 3749 1431 2 50 11 43 108 0
+G 3750 1431 2 50 11 43 108 0
+G 3751 1431 2 50 11 43 101 0
+G 3752 1431 2 50 11 43 114 0
+W 3753 1432 40
+W 3766 1432 40
+W 3820 1432 40
+W 3828 1438 40
+W 3866 1438 40
+R 3904 1438
+W 3955 1438 40
+W 3993 1438 40
+W 4001 1434 40
+W 4009 1437 16
+L 4009 1437 365
+G 4009 1437 2 50 11 43 66 0
+G 4047 1437 2 50 11 43 114 0
+G 4048 1437 2 50 11 43 101 0
+G 4049 1437 2 50 11 43 97 0
+G 4050 1437 2 50 11 43 100 0
+S 4051 1437
+G 4051 1437 2 50 11 43 105 0
+G 4058 1437 2 50 11 43 110 0
+S 4059 1437
+G 4059 1437 2 50 11 43 115 0
+G 4066 1437 2 50 11 43 116 0
+G 4067 1437 2 50 11 43 101 0
+G 4068 1437 2 50 11 43 112 0
+G 4069 1437 2 50 11 43 115 0
+W 4070 1437 17
+W 4070 1438 40
+W 4083 1438 40
+W 4121 1438 40
+W 4129 1444 40
+W 4159 1444 40
+R 4189 1444
+W 4240 1444 40
+W 4270 1444 40
+W 4278 1440 40
+S 4286 1444
+G 4286 1443 2 50 11 43 50 0
+S 4324 1443
+G 4324 1443 2 50 11 43 77 0
+G 4331 1443 2 50 11 43 97 0
+G 4332 1443 2 50 11 43 114 0
+G 4337 1443 2 50 11 43 99 0
+G 4338 1443 2 50 11 43 104 0
+S 4339 1443
+G 4339 1443 2 50 11 43 50 0
+G 4346 1443 2 50 11 43 48 0
+G 4347 1443 2 50 11 43 50 0
+G 4348 1443 2 50 11 43 54 0
+W 4349 1443 40
+G 4362 1443 2 50 11 43 53 0
+G 4371 1443 2 50 11 43 47 0
+G 4378 1443 2 50 11 43 57 0
+S 4385 1444
+W 4385 1444 40
+W 4398 1444 40
+W 4406 1444 40
+W 4436 1444 40
+W 4444 1446 40
+W 4452 1446 40
+W 4460 1446 40
+E 1447 o 0 2 50 11
+E 1448 O 0 2 50 11
+E 1449 o 0 2 50 11
+E 1450 V 0 2 51 13 frame
+E 1451 v 0 2 55 11
+E 1452 P 0 2 55 11
+E 1453 p 0 2 55 11
+E 1454 P 0 2 55 11
+E 1455 V 0 2 55 11 beamercolorbox
+E 1456 P 0 2 55 11
+E 1457 p 0 2 55 11
+E 1458 P 0 2 55 11
+E 1459 p 0 2 55 11
+E 1460 v 0 2 55 11
+E 1461 V 0 2 55 11 beamercolorbox
+E 1462 P 0 2 55 11
+E 1463 p 0 2 55 11
+E 1464 P 0 2 55 11
+E 1465 p 0 2 55 11
+E 1466 v 0 2 55 11
+E 1467 V 0 2 55 11 beamercolorbox
+E 1468 P 0 2 55 11
+E 1469 p 0 2 55 11
+E 1470 P 0 2 55 11
+E 1471 p 0 2 55 11
+E 1472 v 0 2 55 11
+E 1473 p 0 2 55 11
+E 1474 V 0 2 55 11 beamer@frameslide
+E 1475 V 0 2 55 11 beamer@framepauses
+E 1476 V 0 2 55 11 itemize
+E 1477 X 0 2 55 11 L
+E 1478 X 0 2 55 11 I
+E 1479 P 0 2 55 11
+E 1480 p 0 2 55 11
+E 1481 P 0 2 55 11
+E 1482 X 0 2 55 11 I
+E 1483 p 0 2 55 11
+E 1484 P 0 2 55 11
+E 1485 p 0 2 55 11
+E 1486 P 0 2 55 11
+E 1487 X 0 2 55 11 I
+E 1488 p 0 2 55 11
+E 1489 P 0 2 55 11
+E 1490 p 0 2 55 11
+E 1491 P 0 2 55 11
+E 1492 X 0 2 55 11 I
+E 1493 p 0 2 55 11
+E 1494 P 0 2 55 11
+E 1495 p 0 2 55 11
+E 1496 P 0 2 55 11
+E 1497 X 0 2 55 11 I
+E 1498 p 0 2 55 11
+E 1499 P 0 2 55 11
+E 1500 p 0 2 55 11
+E 1501 P 0 2 55 11
+E 1502 X 0 2 55 11 I
+E 1503 p 0 2 55 11
+E 1504 P 0 2 55 11
+E 1505 p 0 2 55 11
+E 1506 P 0 2 55 11
+E 1507 X 0 2 55 11 I
+E 1508 p 0 2 55 11
+E 1509 P 0 2 55 11
+E 1510 p 0 2 55 11
+E 1511 P 0 2 55 11
+E 1512 X 0 2 55 11 I
+E 1513 p 0 2 55 11
+E 1514 P 0 2 55 11
+E 1515 p 0 2 55 11
+E 1516 P 0 2 55 11
+E 1517 X 0 2 55 11 I
+E 1518 p 0 2 55 11
+E 1519 P 0 2 55 11
+E 1520 p 0 2 55 11
+E 1521 P 0 2 55 11
+E 1522 X 0 2 55 11 I
+E 1523 p 0 2 55 11
+E 1524 P 0 2 55 11
+E 1525 p 0 2 55 11
+E 1526 P 0 2 55 11
+E 1527 X 0 2 55 11 I
+E 1528 p 0 2 55 11
+E 1529 P 0 2 55 11
+E 1530 p 0 2 55 11
+E 1531 P 0 2 55 11
+E 1532 X 0 2 55 11 I
+E 1533 p 0 2 55 11
+E 1534 P 0 2 55 11
+E 1535 p 0 2 55 11
+E 1536 P 0 2 55 11
+E 1537 X 0 2 55 11 I
+E 1538 p 0 2 55 11
+E 1539 P 0 2 55 11
+E 1540 p 0 2 55 11
+E 1541 P 0 2 55 11
+E 1542 X 0 2 55 11 I
+E 1543 p 0 2 55 11
+E 1544 P 0 2 55 11
+E 1545 p 0 2 55 11
+E 1546 P 0 2 55 11
+E 1547 X 0 2 55 11 I
+E 1548 p 0 2 55 11
+E 1549 P 0 2 55 11
+E 1550 p 0 2 55 11
+E 1551 P 0 2 55 11
+E 1552 X 0 2 55 11 I
+E 1553 p 0 2 55 11
+E 1554 P 0 2 55 11
+E 1555 p 0 2 55 11
+E 1556 P 0 2 55 11
+E 1557 X 0 2 55 11 I
+E 1558 p 0 2 55 11
+E 1559 P 0 2 55 11
+E 1560 p 0 2 55 11
+E 1561 P 0 2 55 11
+E 1562 X 0 2 55 11 I
+E 1563 p 0 2 55 11
+E 1564 P 0 2 55 11
+E 1565 p 0 2 55 11
+E 1566 P 0 2 55 11
+E 1567 X 0 2 55 11 I
+E 1568 p 0 2 55 11
+E 1569 P 0 2 55 11
+E 1570 p 0 2 55 11
+E 1571 P 0 2 55 11
+E 1572 X 0 2 55 11 I
+E 1573 p 0 2 55 11
+E 1574 P 0 2 55 11
+E 1575 p 0 2 55 11
+E 1576 P 0 2 55 11
+E 1577 p 0 2 55 11
+E 1578 v 0 2 55 11
+E 1579 v 0 2 55 11
+E 1580 V 0 2 55 11 beamercolorbox
+E 1581 P 0 2 55 11
+E 1582 p 0 2 55 11
+E 1583 P 0 2 55 11
+E 1584 p 0 2 55 11
+E 1585 P 0 2 55 11
+E 1586 p 0 2 55 11
+E 1587 P 0 2 55 11
+E 1588 p 0 2 55 11
+E 1589 v 0 2 55 11
+E 1590 v 0 2 55 11
+E 1591 O 0 2 55 11
+E 1592 P 0 2 55 11
+E 1593 p 0 2 55 11
+E 1594 P 0 2 55 11
+E 1595 p 0 2 55 11
+E 1596 P 0 2 55 11
+E 1597 p 0 2 55 11
+E 1598 P 0 2 55 11
+E 1599 p 0 2 55 11
+E 1600 V 0 2 55 11 pgfpicture
+E 1601 V 0 2 55 11 pgfpicture
+E 1602 v 0 2 55 11
+E 1603 v 0 2 55 11
+E 1604 V 0 2 55 11 pgfpicture
+E 1605 V 0 2 55 11 pgfpicture
+E 1606 v 0 2 55 11
+E 1607 v 0 2 55 11
+E 1608 V 0 2 55 11 pgfpicture
+E 1609 V 0 2 55 11 pgfpicture
+E 1610 v 0 2 55 11
+E 1611 v 0 2 55 11
+E 1612 V 0 2 55 11 pgfpicture
+E 1613 V 0 2 55 11 pgfpicture
+E 1614 v 0 2 55 11
+E 1615 v 0 2 55 11
+E 1616 V 0 2 55 11 pgfpicture
+E 1617 V 0 2 55 11 pgfpicture
+E 1618 v 0 2 55 11
+E 1619 v 0 2 55 11
+E 1620 V 0 2 55 11 pgfpicture
+E 1621 V 0 2 55 11 pgfpicture
+E 1622 v 0 2 55 11
+E 1623 v 0 2 55 11
+E 1624 P 0 2 55 11
+E 1625 p 0 2 55 11
+E 1626 P 0 2 55 11
+E 1627 p 0 2 55 11
+E 1628 P 0 2 55 11
+E 1629 p 0 2 55 11
+E 1630 P 0 2 55 11
+E 1631 V 0 2 55 11 beamercolorbox
+E 1632 P 0 2 55 11
+E 1633 p 0 2 55 11
+E 1634 P 0 2 55 11
+E 1635 p 0 2 55 11
+E 1636 v 0 2 55 11
+E 1637 V 0 2 55 11 beamercolorbox
+E 1638 P 0 2 55 11
+E 1639 p 0 2 55 11
+E 1640 P 0 2 55 11
+E 1641 p 0 2 55 11
+E 1642 v 0 2 55 11
+E 1643 V 0 2 55 11 beamercolorbox
+E 1644 P 0 2 55 11
+E 1645 p 0 2 55 11
+E 1646 P 0 2 55 11
+E 1647 p 0 2 55 11
+E 1648 v 0 2 55 11
+E 1649 p 0 2 55 11
+B 1 399
+W 0 1649 19
+W 0 1649 19
+W 0 1591 40
+W 8 1591 40
+W 16 1591 40
+W 24 1591 40
+R 32 1591
+W 61 1591 40
+W 69 1591 40
+W 77 1591 40
+W 85 1591 40
+W 93 1591 40
+W 101 1591 40
+W 109 1591 40
+W 117 1591 40
+W 125 1591 40
+R 155 1594
+W 155 1595 40
+W 163 1595 40
+W 171 1595 40
+W 179 1595 40
+W 187 1595 40
+W 195 1595 40
+S 203 1595
+S 203 1595
+W 203 1595 40
+W 211 1595 40
+R 241 1598
+W 241 1599 40
+W 249 1599 40
+W 257 1599 40
+W 265 1599 40
+W 273 1599 40
+W 281 1599 40
+S 289 1599
+W 289 1599 40
+W 297 1599 40
+W 333 1601 7
+W 362 1601 7
+W 381 1601 7
+W 400 1601 7
+W 411 1601 7
+W 414 1601 7
+W 453 1601 7
+W 456 1601 40
+W 492 1601 7
+W 495 1601 7
+W 567 1601 7
+W 570 1601 40
+W 606 1601 7
+W 609 1601 7
+W 612 1603 16
+L 612 1603 376
+W 612 1603 17
+W 612 1603 16
+L 612 1603 377
+W 612 1603 17
+W 612 1603 16
+L 612 1603 378
+W 612 1603 17
+S 612 1603
+W 612 1605 7
+W 635 1605 7
+W 654 1605 7
+W 673 1605 7
+W 684 1605 7
+W 687 1605 7
+W 830 1605 7
+W 833 1605 40
+W 869 1605 7
+W 872 1605 7
+W 942 1605 7
+W 945 1605 40
+W 981 1605 7
+W 984 1605 7
+W 987 1607 16
+L 987 1607 379
+W 987 1607 17
+W 987 1607 16
+L 987 1607 380
+W 987 1607 17
+W 987 1607 16
+L 987 1607 381
+W 987 1607 17
+W 987 1607 16
+L 987 1607 382
+W 987 1607 17
+S 987 1607
+W 987 1609 7
+W 1010 1609 7
+W 1029 1609 7
+W 1048 1609 7
+W 1059 1609 7
+W 1062 1609 7
+W 1100 1609 7
+W 1103 1609 40
+W 1139 1609 7
+W 1142 1609 7
+W 1308 1609 7
+W 1311 1609 40
+W 1347 1609 7
+W 1350 1609 7
+W 1353 1611 16
+L 1353 1611 383
+W 1353 1611 17
+W 1353 1611 16
+L 1353 1611 384
+W 1353 1611 17
+W 1353 1611 16
+L 1353 1611 385
+W 1353 1611 17
+W 1353 1611 16
+L 1353 1611 386
+W 1353 1611 17
+S 1353 1611
+W 1353 1613 7
+W 1376 1613 7
+W 1395 1613 7
+W 1414 1613 7
+W 1425 1613 7
+W 1428 1613 7
+W 1508 1613 7
+W 1511 1613 40
+W 1547 1613 7
+W 1550 1613 7
+W 1674 1613 7
+W 1677 1613 40
+W 1713 1613 7
+W 1716 1613 7
+W 1719 1615 16
+L 1719 1615 387
+W 1719 1615 17
+W 1719 1615 16
+L 1719 1615 388
+W 1719 1615 17
+W 1719 1615 16
+L 1719 1615 389
+W 1719 1615 17
+W 1719 1615 16
+L 1719 1615 390
+W 1719 1615 17
+S 1719 1615
+W 1719 1617 7
+W 1742 1617 7
+W 1761 1617 7
+W 1780 1617 7
+W 1791 1617 7
+W 1794 1617 7
+W 1916 1617 7
+W 1919 1617 7
+W 1922 1617 7
+W 1925 1619 16
+L 1925 1619 391
+W 1925 1619 17
+W 1925 1619 16
+L 1925 1619 392
+W 1925 1619 17
+S 1925 1619
+W 1925 1621 7
+W 1948 1621 7
+W 1967 1621 7
+W 1986 1621 7
+W 1997 1621 7
+W 2000 1621 7
+W 2548 1621 7
+W 2551 1621 7
+W 2554 1621 7
+W 2557 1623 16
+L 2557 1623 393
+W 2557 1623 17
+W 2557 1623 16
+L 2557 1623 394
+W 2557 1623 17
+W 2557 1623 16
+L 2557 1623 395
+W 2557 1623 17
+W 2557 1623 40
+W 2565 1623 40
+S 2573 1623
+W 2573 1623 40
+W 2581 1623 40
+W 2589 1623 40
+W 2597 1623 40
+W 2605 1623 40
+W 2613 1623 40
+W 2621 1627 40
+W 2629 1447 1
+W 2629 1579 40
+W 2637 1579 40
+W 2645 1588 40
+W 2675 1588 40
+R 2705 1588
+W 2761 1588 40
+W 2791 1588 40
+W 2799 1580 40
+S 2807 1584
+S 2807 1584
+S 2807 1588
+R 2807 1583
+G 2807 1587 2 55 11 44 76 0
+G 2874 1587 2 55 11 44 111 0
+G 2875 1587 2 55 11 44 110 0
+G 2876 1587 2 55 11 44 103 0
+S 2877 1587
+G 2877 1587 2 55 11 44 108 0
+G 2884 1587 2 55 11 44 105 0
+G 2885 1587 2 55 11 44 115 0
+G 2886 1587 2 55 11 44 116 0
+S 2887 1587
+W 2887 1587 40
+G 2900 1587 2 55 11 44 73 0
+W 2908 1587 40
+R 2921 1583
+S 2921 1588
+W 2921 1588 40
+W 2929 1588 40
+W 2959 1588 40
+W 2967 1589 40
+W 2975 1589 40
+W 2983 1476 40
+W 2991 1478 40
+W 2999 1478 40
+W 3029 1478 12
+W 3070 1478 40
+W 3078 1478 40
+S 3086 1478
+G 3086 1481 2 55 11 42 70 0
+G 3126 1481 2 55 11 42 108 0
+G 3127 1481 2 55 11 42 111 0
+G 3128 1481 2 55 11 42 117 0
+G 3129 1481 2 55 11 42 114 0
+W 3130 1483 40
+W 3143 1483 40
+W 3173 1483 12
+W 3214 1483 40
+W 3222 1483 40
+S 3230 1483
+G 3230 1486 2 55 11 42 87 0
+G 3270 1486 2 55 11 42 97 0
+G 3275 1486 2 55 11 42 116 0
+G 3276 1486 2 55 11 42 101 0
+G 3277 1486 2 55 11 42 114 0
+W 3278 1488 40
+W 3291 1488 40
+W 3321 1488 12
+W 3362 1488 40
+W 3370 1488 40
+S 3378 1488
+G 3378 1491 2 55 11 42 83 0
+G 3418 1491 2 55 11 42 97 0
+G 3419 1491 2 55 11 42 108 0
+G 3420 1491 2 55 11 42 116 0
+W 3421 1493 40
+W 3434 1493 40
+W 3464 1493 12
+W 3505 1493 40
+W 3513 1493 40
+S 3521 1493
+G 3521 1496 2 55 11 42 89 0
+G 3561 1496 2 55 11 42 101 0
+G 3566 1496 2 55 11 42 97 0
+G 3567 1496 2 55 11 42 115 0
+G 3568 1496 2 55 11 42 116 0
+W 3569 1498 40
+W 3582 1498 40
+W 3612 1498 12
+W 3653 1498 40
+W 3661 1498 40
+S 3669 1498
+G 3669 1501 2 55 11 42 83 0
+G 3709 1501 2 55 11 42 101 0
+G 3710 1501 2 55 11 42 101 0
+G 3711 1501 2 55 11 42 100 0
+G 3712 1501 2 55 11 42 115 0
+W 3713 1503 40
+W 3726 1503 40
+W 3756 1503 12
+W 3797 1503 40
+W 3805 1503 40
+S 3813 1503
+G 3813 1506 2 55 11 42 79 0
+G 3853 1506 2 55 11 42 105 0
+G 3854 1506 2 55 11 42 108 0
+W 3855 1508 40
+W 3868 1508 40
+W 3898 1508 12
+W 3938 1508 40
+W 3946 1508 40
+S 3954 1508
+G 3954 1511 2 55 11 42 77 0
+G 3994 1511 2 55 11 42 105 0
+G 3995 1511 2 55 11 42 108 0
+G 3996 1511 2 55 11 42 107 0
+W 3997 1513 40
+W 4010 1513 40
+W 4040 1513 12
+W 4081 1513 40
+W 4089 1513 40
+S 4097 1513
+G 4097 1516 2 55 11 42 72 0
+G 4137 1516 2 55 11 42 111 0
+G 4138 1516 2 55 11 42 110 0
+G 4139 1516 2 55 11 42 101 0
+G 4140 1516 2 55 11 42 121 0
+W 4141 1518 40
+W 4154 1518 40
+W 4184 1518 12
+W 4224 1518 40
+W 4232 1518 40
+S 4240 1518
+G 4240 1521 2 55 11 42 77 0
+G 4279 1521 2 55 11 42 97 0
+G 4280 1521 2 55 11 42 108 0
+G 4281 1521 2 55 11 42 116 0
+W 4282 1523 40
+W 4295 1523 40
+W 4325 1523 12
+W 4365 1523 40
+W 4373 1523 40
+S 4381 1523
+G 4381 1526 2 55 11 42 83 0
+G 4420 1526 2 55 11 42 117 0
+G 4421 1526 2 55 11 42 103 0
+G 4422 1526 2 55 11 42 97 0
+G 4423 1526 2 55 11 42 114 0
+W 4428 1528 40
+W 4441 1528 40
+W 4471 1528 12
+W 4511 1528 40
+W 4519 1528 40
+S 4527 1528
+G 4527 1531 2 55 11 42 69 0
+G 4566 1531 2 55 11 42 103 0
+G 4567 1531 2 55 11 42 103 0
+G 4568 1531 2 55 11 42 115 0
+W 4569 1533 40
+W 4582 1533 40
+W 4612 1533 12
+W 4652 1533 40
+W 4660 1533 40
+S 4668 1533
+G 4668 1536 2 55 11 42 66 0
+G 4707 1536 2 55 11 42 117 0
+G 4708 1536 2 55 11 42 116 0
+G 4709 1536 2 55 11 42 116 0
+G 4710 1536 2 55 11 42 101 0
+G 4711 1536 2 55 11 42 114 0
+W 4712 1538 40
+W 4725 1538 40
+W 4755 1538 12
+W 4795 1538 40
+W 4803 1538 40
+S 4811 1538
+G 4811 1541 2 55 11 42 82 0
+G 4850 1541 2 55 11 42 121 0
+G 4851 1541 2 55 11 42 101 0
+W 4856 1590 1
+W 4856 1590 1
+W 4856 1627 40
+W 4869 1627 40
+W 4877 1627 40
+W 4885 1635 40
+W 4939 1635 40
+R 4993 1635
+W 5023 1635 40
+W 5077 1635 40
+W 5085 1631 40
+G 5093 1634 2 55 11 43 65 0
+G 5130 1634 2 55 11 43 100 0
+G 5131 1634 2 55 11 43 97 0
+S 5132 1634
+G 5132 1634 2 55 11 43 77 0
+G 5139 1634 2 55 11 43 105 0
+G 5140 1634 2 55 11 43 108 0
+G 5141 1634 2 55 11 43 108 0
+G 5142 1634 2 55 11 43 101 0
+G 5143 1634 2 55 11 43 114 0
+W 5144 1635 40
+W 5157 1635 40
+W 5211 1635 40
+W 5219 1641 40
+W 5257 1641 40
+R 5295 1641
+W 5346 1641 40
+W 5384 1641 40
+W 5392 1637 40
+W 5400 1640 16
+L 5400 1640 396
+G 5400 1640 2 55 11 43 66 0
+G 5437 1640 2 55 11 43 114 0
+G 5438 1640 2 55 11 43 101 0
+G 5439 1640 2 55 11 43 97 0
+G 5440 1640 2 55 11 43 100 0
+S 5441 1640
+G 5441 1640 2 55 11 43 105 0
+G 5448 1640 2 55 11 43 110 0
+S 5449 1640
+G 5449 1640 2 55 11 43 115 0
+G 5456 1640 2 55 11 43 116 0
+G 5457 1640 2 55 11 43 101 0
+G 5458 1640 2 55 11 43 112 0
+G 5459 1640 2 55 11 43 115 0
+W 5460 1640 17
+W 5460 1641 40
+W 5473 1641 40
+W 5511 1641 40
+W 5519 1647 40
+W 5549 1647 40
+R 5579 1647
+W 5630 1647 40
+W 5660 1647 40
+W 5668 1643 40
+S 5676 1647
+G 5676 1646 2 55 11 43 50 0
+S 5714 1646
+G 5714 1646 2 55 11 43 77 0
+G 5721 1646 2 55 11 43 97 0
+G 5722 1646 2 55 11 43 114 0
+G 5727 1646 2 55 11 43 99 0
+G 5728 1646 2 55 11 43 104 0
+S 5729 1646
+G 5729 1646 2 55 11 43 50 0
+G 5736 1646 2 55 11 43 48 0
+G 5737 1646 2 55 11 43 50 0
+G 5738 1646 2 55 11 43 54 0
+W 5739 1646 40
+G 5752 1646 2 55 11 43 54 0
+G 5761 1646 2 55 11 43 47 0
+G 5768 1646 2 55 11 43 57 0
+S 5775 1647
+W 5775 1647 40
+W 5788 1647 40
+W 5796 1647 40
+W 5826 1647 40
+W 5834 1649 40
+W 5842 1649 40
+W 5850 1649 40
+E 1650 o 0 2 55 11
+E 1651 O 0 2 55 11
+E 1652 o 0 2 55 11
+E 1653 V 0 2 55 11 beamer@frameslide
+E 1654 O 0 2 55 11
+E 1655 o 0 2 55 11
+E 1656 V 0 2 55 11 beamer@framepauses
+E 1657 v 0 2 55 11
+E 1658 V 0 2 55 11 beamercolorbox
+E 1659 P 0 2 55 11
+E 1660 p 0 2 55 11
+E 1661 P 0 2 55 11
+E 1662 p 0 2 55 11
+E 1663 P 0 2 55 11
+E 1664 p 0 2 55 11
+E 1665 P 0 2 55 11
+E 1666 p 0 2 55 11
+E 1667 v 0 2 55 11
+E 1668 v 0 2 55 11
+E 1669 O 0 2 55 11
+E 1670 P 0 2 55 11
+E 1671 p 0 2 55 11
+E 1672 P 0 2 55 11
+E 1673 p 0 2 55 11
+E 1674 P 0 2 55 11
+E 1675 p 0 2 55 11
+E 1676 P 0 2 55 11
+E 1677 p 0 2 55 11
+E 1678 V 0 2 55 11 pgfpicture
+E 1679 V 0 2 55 11 pgfpicture
+E 1680 v 0 2 55 11
+E 1681 v 0 2 55 11
+E 1682 V 0 2 55 11 pgfpicture
+E 1683 V 0 2 55 11 pgfpicture
+E 1684 v 0 2 55 11
+E 1685 v 0 2 55 11
+E 1686 V 0 2 55 11 pgfpicture
+E 1687 V 0 2 55 11 pgfpicture
+E 1688 v 0 2 55 11
+E 1689 v 0 2 55 11
+E 1690 V 0 2 55 11 pgfpicture
+E 1691 V 0 2 55 11 pgfpicture
+E 1692 v 0 2 55 11
+E 1693 v 0 2 55 11
+E 1694 V 0 2 55 11 pgfpicture
+E 1695 V 0 2 55 11 pgfpicture
+E 1696 v 0 2 55 11
+E 1697 v 0 2 55 11
+E 1698 V 0 2 55 11 pgfpicture
+E 1699 V 0 2 55 11 pgfpicture
+E 1700 v 0 2 55 11
+E 1701 v 0 2 55 11
+E 1702 P 0 2 55 11
+E 1703 p 0 2 55 11
+E 1704 P 0 2 55 11
+E 1705 p 0 2 55 11
+E 1706 P 0 2 55 11
+E 1707 p 0 2 55 11
+E 1708 P 0 2 55 11
+E 1709 V 0 2 55 11 beamercolorbox
+E 1710 P 0 2 55 11
+E 1711 p 0 2 55 11
+E 1712 P 0 2 55 11
+E 1713 p 0 2 55 11
+E 1714 v 0 2 55 11
+E 1715 V 0 2 55 11 beamercolorbox
+E 1716 P 0 2 55 11
+E 1717 p 0 2 55 11
+E 1718 P 0 2 55 11
+E 1719 p 0 2 55 11
+E 1720 v 0 2 55 11
+E 1721 V 0 2 55 11 beamercolorbox
+E 1722 P 0 2 55 11
+E 1723 p 0 2 55 11
+E 1724 P 0 2 55 11
+E 1725 p 0 2 55 11
+E 1726 v 0 2 55 11
+E 1727 p 0 2 55 11
+B 1 427
+W 0 1727 19
+W 0 1727 19
+W 0 1669 40
+W 8 1669 40
+W 16 1669 40
+W 24 1669 40
+R 32 1669
+W 61 1669 40
+W 69 1669 40
+W 77 1669 40
+W 85 1669 40
+W 93 1669 40
+W 101 1669 40
+W 109 1669 40
+W 117 1669 40
+W 125 1669 40
+R 155 1672
+W 155 1673 40
+W 163 1673 40
+W 171 1673 40
+W 179 1673 40
+W 187 1673 40
+W 195 1673 40
+S 203 1673
+S 203 1673
+W 203 1673 40
+W 211 1673 40
+R 241 1676
+W 241 1677 40
+W 249 1677 40
+W 257 1677 40
+W 265 1677 40
+W 273 1677 40
+W 281 1677 40
+S 289 1677
+W 289 1677 40
+W 297 1677 40
+W 333 1679 7
+W 362 1679 7
+W 381 1679 7
+W 400 1679 7
+W 411 1679 7
+W 414 1679 7
+W 453 1679 7
+W 456 1679 40
+W 492 1679 7
+W 495 1679 7
+W 567 1679 7
+W 570 1679 40
+W 606 1679 7
+W 609 1679 7
+W 612 1681 16
+L 612 1681 404
+W 612 1681 17
+W 612 1681 16
+L 612 1681 405
+W 612 1681 17
+W 612 1681 16
+L 612 1681 406
+W 612 1681 17
+S 612 1681
+W 612 1683 7
+W 635 1683 7
+W 654 1683 7
+W 673 1683 7
+W 684 1683 7
+W 687 1683 7
+W 830 1683 7
+W 833 1683 40
+W 869 1683 7
+W 872 1683 7
+W 942 1683 7
+W 945 1683 40
+W 981 1683 7
+W 984 1683 7
+W 987 1685 16
+L 987 1685 407
+W 987 1685 17
+W 987 1685 16
+L 987 1685 408
+W 987 1685 17
+W 987 1685 16
+L 987 1685 409
+W 987 1685 17
+W 987 1685 16
+L 987 1685 410
+W 987 1685 17
+S 987 1685
+W 987 1687 7
+W 1010 1687 7
+W 1029 1687 7
+W 1048 1687 7
+W 1059 1687 7
+W 1062 1687 7
+W 1100 1687 7
+W 1103 1687 40
+W 1139 1687 7
+W 1142 1687 7
+W 1308 1687 7
+W 1311 1687 40
+W 1347 1687 7
+W 1350 1687 7
+W 1353 1689 16
+L 1353 1689 411
+W 1353 1689 17
+W 1353 1689 16
+L 1353 1689 412
+W 1353 1689 17
+W 1353 1689 16
+L 1353 1689 413
+W 1353 1689 17
+W 1353 1689 16
+L 1353 1689 414
+W 1353 1689 17
+S 1353 1689
+W 1353 1691 7
+W 1376 1691 7
+W 1395 1691 7
+W 1414 1691 7
+W 1425 1691 7
+W 1428 1691 7
+W 1508 1691 7
+W 1511 1691 40
+W 1547 1691 7
+W 1550 1691 7
+W 1674 1691 7
+W 1677 1691 40
+W 1713 1691 7
+W 1716 1691 7
+W 1719 1693 16
+L 1719 1693 415
+W 1719 1693 17
+W 1719 1693 16
+L 1719 1693 416
+W 1719 1693 17
+W 1719 1693 16
+L 1719 1693 417
+W 1719 1693 17
+W 1719 1693 16
+L 1719 1693 418
+W 1719 1693 17
+S 1719 1693
+W 1719 1695 7
+W 1742 1695 7
+W 1761 1695 7
+W 1780 1695 7
+W 1791 1695 7
+W 1794 1695 7
+W 1916 1695 7
+W 1919 1695 7
+W 1922 1695 7
+W 1925 1697 16
+L 1925 1697 419
+W 1925 1697 17
+W 1925 1697 16
+L 1925 1697 420
+W 1925 1697 17
+S 1925 1697
+W 1925 1699 7
+W 1948 1699 7
+W 1967 1699 7
+W 1986 1699 7
+W 1997 1699 7
+W 2000 1699 7
+W 2548 1699 7
+W 2551 1699 7
+W 2554 1699 7
+W 2557 1701 16
+L 2557 1701 421
+W 2557 1701 17
+W 2557 1701 16
+L 2557 1701 422
+W 2557 1701 17
+W 2557 1701 16
+L 2557 1701 423
+W 2557 1701 17
+W 2557 1701 40
+W 2565 1701 40
+S 2573 1701
+W 2573 1701 40
+W 2581 1701 40
+W 2589 1701 40
+W 2597 1701 40
+W 2605 1701 40
+W 2613 1701 40
+W 2621 1705 40
+W 2629 1650 1
+W 2629 1653 1
+W 2629 1657 40
+W 2637 1657 40
+W 2645 1666 40
+W 2675 1666 40
+R 2705 1666
+W 2761 1666 40
+W 2791 1666 40
+W 2799 1658 40
+S 2807 1662
+S 2807 1662
+S 2807 1666
+R 2807 1661
+G 2807 1665 2 55 11 44 76 0
+G 2874 1665 2 55 11 44 111 0
+G 2875 1665 2 55 11 44 110 0
+G 2876 1665 2 55 11 44 103 0
+S 2877 1665
+G 2877 1665 2 55 11 44 108 0
+G 2884 1665 2 55 11 44 105 0
+G 2885 1665 2 55 11 44 115 0
+G 2886 1665 2 55 11 44 116 0
+S 2887 1665
+W 2887 1665 40
+G 2900 1665 2 55 11 44 73 0
+G 2908 1665 2 55 11 44 73 0
+W 2914 1665 40
+R 2927 1661
+S 2927 1666
+W 2927 1666 40
+W 2935 1666 40
+W 2965 1666 40
+W 2973 1667 40
+W 2981 1667 40
+W 2989 1543 40
+W 2997 1543 40
+W 3027 1543 12
+W 3068 1543 40
+W 3076 1543 40
+S 3084 1543
+G 3084 1546 2 55 11 42 79 0
+G 3124 1546 2 55 11 42 97 0
+G 3125 1546 2 55 11 42 116 0
+G 3126 1546 2 55 11 42 115 0
+W 3127 1548 40
+W 3140 1548 40
+W 3170 1548 12
+W 3211 1548 40
+W 3219 1548 40
+S 3227 1548
+G 3227 1551 2 55 11 42 78 0
+G 3267 1551 2 55 11 42 117 0
+G 3268 1551 2 55 11 42 116 0
+G 3269 1551 2 55 11 42 115 0
+W 3270 1553 40
+W 3283 1553 40
+W 3313 1553 12
+W 3354 1553 40
+W 3362 1553 40
+S 3370 1553
+G 3370 1556 2 55 11 42 70 0
+G 3409 1556 2 55 11 42 105 0
+G 3410 1556 2 55 11 42 103 0
+G 3411 1556 2 55 11 42 115 0
+W 3412 1558 40
+W 3425 1558 40
+W 3455 1558 12
+W 3496 1558 40
+W 3504 1558 40
+S 3512 1558
+G 3512 1561 2 55 11 42 80 0
+G 3552 1561 2 55 11 42 108 0
+G 3553 1561 2 55 11 42 117 0
+G 3554 1561 2 55 11 42 109 0
+G 3555 1561 2 55 11 42 115 0
+W 3556 1563 40
+W 3569 1563 40
+W 3599 1563 12
+W 3640 1563 40
+W 3648 1563 40
+S 3656 1563
+G 3656 1566 2 55 11 42 65 0
+G 3696 1566 2 55 11 42 110 0
+G 3697 1566 2 55 11 42 105 0
+G 3698 1566 2 55 11 42 115 0
+G 3699 1566 2 55 11 42 101 0
+W 3700 1568 40
+W 3713 1568 40
+W 3743 1568 12
+W 3783 1568 40
+W 3791 1568 40
+S 3799 1568
+G 3799 1571 2 55 11 42 70 0
+G 3838 1571 2 55 11 42 101 0
+G 3843 1571 2 55 11 42 110 0
+G 3844 1571 2 55 11 42 110 0
+G 3845 1571 2 55 11 42 101 0
+G 3846 1571 2 55 11 42 108 0
+W 3847 1573 40
+W 3860 1573 40
+W 3890 1573 12
+W 3930 1573 40
+W 3938 1573 40
+S 3946 1573
+G 3946 1576 2 55 11 42 77 0
+G 3985 1576 2 55 11 42 97 0
+G 3986 1576 2 55 11 42 99 0
+G 3987 1576 2 55 11 42 101 0
+W 3988 1578 40
+W 4001 1668 1
+W 4001 1668 1
+W 4001 1705 40
+W 4009 1705 40
+W 4017 1705 40
+W 4025 1713 40
+W 4079 1713 40
+R 4133 1713
+W 4163 1713 40
+W 4217 1713 40
+W 4225 1709 40
+G 4233 1712 2 55 11 43 65 0
+G 4270 1712 2 55 11 43 100 0
+G 4271 1712 2 55 11 43 97 0
+S 4272 1712
+G 4272 1712 2 55 11 43 77 0
+G 4279 1712 2 55 11 43 105 0
+G 4280 1712 2 55 11 43 108 0
+G 4281 1712 2 55 11 43 108 0
+G 4282 1712 2 55 11 43 101 0
+G 4283 1712 2 55 11 43 114 0
+W 4284 1713 40
+W 4297 1713 40
+W 4351 1713 40
+W 4359 1719 40
+W 4397 1719 40
+R 4435 1719
+W 4486 1719 40
+W 4524 1719 40
+W 4532 1715 40
+W 4540 1718 16
+L 4540 1718 424
+G 4540 1718 2 55 11 43 66 0
+G 4577 1718 2 55 11 43 114 0
+G 4578 1718 2 55 11 43 101 0
+G 4579 1718 2 55 11 43 97 0
+G 4580 1718 2 55 11 43 100 0
+S 4581 1718
+G 4581 1718 2 55 11 43 105 0
+G 4588 1718 2 55 11 43 110 0
+S 4589 1718
+G 4589 1718 2 55 11 43 115 0
+G 4596 1718 2 55 11 43 116 0
+G 4597 1718 2 55 11 43 101 0
+G 4598 1718 2 55 11 43 112 0
+G 4599 1718 2 55 11 43 115 0
+W 4600 1718 17
+W 4600 1719 40
+W 4613 1719 40
+W 4651 1719 40
+W 4659 1725 40
+W 4689 1725 40
+R 4719 1725
+W 4770 1725 40
+W 4800 1725 40
+W 4808 1721 40
+S 4816 1725
+G 4816 1724 2 55 11 43 50 0
+S 4854 1724
+G 4854 1724 2 55 11 43 77 0
+G 4861 1724 2 55 11 43 97 0
+G 4862 1724 2 55 11 43 114 0
+G 4867 1724 2 55 11 43 99 0
+G 4868 1724 2 55 11 43 104 0
+S 4869 1724
+G 4869 1724 2 55 11 43 50 0
+G 4876 1724 2 55 11 43 48 0
+G 4877 1724 2 55 11 43 50 0
+G 4878 1724 2 55 11 43 54 0
+W 4879 1724 40
+G 4892 1724 2 55 11 43 55 0
+G 4901 1724 2 55 11 43 47 0
+G 4908 1724 2 55 11 43 57 0
+S 4915 1725
+W 4915 1725 40
+W 4928 1725 40
+W 4936 1725 40
+W 4966 1725 40
+W 4974 1727 40
+W 4982 1727 40
+W 4990 1727 40
+E 1728 o 0 2 55 11
+E 1729 O 0 2 55 11
+E 1730 o 0 2 55 11
+E 1731 V 0 2 56 13 frame
+E 1732 v 0 2 58 11
+E 1733 P 0 2 58 11
+E 1734 p 0 2 58 11
+E 1735 P 0 2 58 11
+E 1736 V 0 2 58 11 beamercolorbox
+E 1737 P 0 2 58 11
+E 1738 p 0 2 58 11
+E 1739 P 0 2 58 11
+E 1740 p 0 2 58 11
+E 1741 v 0 2 58 11
+E 1742 V 0 2 58 11 beamercolorbox
+E 1743 P 0 2 58 11
+E 1744 p 0 2 58 11
+E 1745 P 0 2 58 11
+E 1746 p 0 2 58 11
+E 1747 v 0 2 58 11
+E 1748 V 0 2 58 11 beamercolorbox
+E 1749 P 0 2 58 11
+E 1750 p 0 2 58 11
+E 1751 P 0 2 58 11
+E 1752 p 0 2 58 11
+E 1753 v 0 2 58 11
+E 1754 p 0 2 58 11
+E 1755 V 0 2 58 11 beamer@frameslide
+E 1756 V 0 2 58 11 beamer@framepauses
+E 1757 P 0 2 58 11
+E 1758 p 0 2 58 11
+E 1759 P 0 2 58 11
+E 1760 p 0 2 58 11
+E 1761 v 0 2 58 11
+E 1762 V 0 2 58 11 beamercolorbox
+E 1763 P 0 2 58 11
+E 1764 p 0 2 58 11
+E 1765 P 0 2 58 11
+E 1766 p 0 2 58 11
+E 1767 P 0 2 58 11
+E 1768 p 0 2 58 11
+E 1769 P 0 2 58 11
+E 1770 X 0 2 58 11 G [width=1cm]{example-image-c}
+E 1771 p 0 2 58 11
+E 1772 v 0 2 58 11
+E 1773 v 0 2 58 11
+E 1774 O 0 2 58 11
+E 1775 P 0 2 58 11
+E 1776 p 0 2 58 11
+E 1777 P 0 2 58 11
+E 1778 p 0 2 58 11
+E 1779 P 0 2 58 11
+E 1780 p 0 2 58 11
+E 1781 P 0 2 58 11
+E 1782 p 0 2 58 11
+E 1783 V 0 2 58 11 pgfpicture
+E 1784 V 0 2 58 11 pgfpicture
+E 1785 v 0 2 58 11
+E 1786 v 0 2 58 11
+E 1787 V 0 2 58 11 pgfpicture
+E 1788 V 0 2 58 11 pgfpicture
+E 1789 v 0 2 58 11
+E 1790 v 0 2 58 11
+E 1791 V 0 2 58 11 pgfpicture
+E 1792 V 0 2 58 11 pgfpicture
+E 1793 v 0 2 58 11
+E 1794 v 0 2 58 11
+E 1795 V 0 2 58 11 pgfpicture
+E 1796 V 0 2 58 11 pgfpicture
+E 1797 v 0 2 58 11
+E 1798 v 0 2 58 11
+E 1799 V 0 2 58 11 pgfpicture
+E 1800 V 0 2 58 11 pgfpicture
+E 1801 v 0 2 58 11
+E 1802 v 0 2 58 11
+E 1803 V 0 2 58 11 pgfpicture
+E 1804 V 0 2 58 11 pgfpicture
+E 1805 v 0 2 58 11
+E 1806 v 0 2 58 11
+E 1807 P 0 2 58 11
+E 1808 p 0 2 58 11
+E 1809 P 0 2 58 11
+E 1810 p 0 2 58 11
+E 1811 P 0 2 58 11
+E 1812 p 0 2 58 11
+E 1813 P 0 2 58 11
+E 1814 V 0 2 58 11 beamercolorbox
+E 1815 P 0 2 58 11
+E 1816 p 0 2 58 11
+E 1817 P 0 2 58 11
+E 1818 p 0 2 58 11
+E 1819 v 0 2 58 11
+E 1820 V 0 2 58 11 beamercolorbox
+E 1821 P 0 2 58 11
+E 1822 p 0 2 58 11
+E 1823 P 0 2 58 11
+E 1824 p 0 2 58 11
+E 1825 v 0 2 58 11
+E 1826 V 0 2 58 11 beamercolorbox
+E 1827 P 0 2 58 11
+E 1828 p 0 2 58 11
+E 1829 P 0 2 58 11
+E 1830 p 0 2 58 11
+E 1831 v 0 2 58 11
+E 1832 p 0 2 58 11
+B 1 454
+W 0 1832 19
+W 0 1832 19
+W 0 1774 40
+W 8 1774 40
+W 16 1774 40
+W 24 1774 40
+R 32 1774
+W 61 1774 40
+W 69 1774 40
+W 77 1774 40
+W 85 1774 40
+W 93 1774 40
+W 101 1774 40
+W 109 1774 40
+W 117 1774 40
+W 125 1774 40
+R 155 1777
+W 155 1778 40
+W 163 1778 40
+W 171 1778 40
+W 179 1778 40
+W 187 1778 40
+W 195 1778 40
+S 203 1778
+S 203 1778
+W 203 1778 40
+W 211 1778 40
+R 241 1781
+W 241 1782 40
+W 249 1782 40
+W 257 1782 40
+W 265 1782 40
+W 273 1782 40
+W 281 1782 40
+S 289 1782
+W 289 1782 40
+W 297 1782 40
+W 333 1784 7
+W 362 1784 7
+W 381 1784 7
+W 400 1784 7
+W 411 1784 7
+W 414 1784 7
+W 453 1784 7
+W 456 1784 40
+W 492 1784 7
+W 495 1784 7
+W 567 1784 7
+W 570 1784 40
+W 606 1784 7
+W 609 1784 7
+W 612 1786 16
+L 612 1786 431
+W 612 1786 17
+W 612 1786 16
+L 612 1786 432
+W 612 1786 17
+W 612 1786 16
+L 612 1786 433
+W 612 1786 17
+S 612 1786
+W 612 1788 7
+W 635 1788 7
+W 654 1788 7
+W 673 1788 7
+W 684 1788 7
+W 687 1788 7
+W 830 1788 7
+W 833 1788 40
+W 869 1788 7
+W 872 1788 7
+W 942 1788 7
+W 945 1788 40
+W 981 1788 7
+W 984 1788 7
+W 987 1790 16
+L 987 1790 434
+W 987 1790 17
+W 987 1790 16
+L 987 1790 435
+W 987 1790 17
+W 987 1790 16
+L 987 1790 436
+W 987 1790 17
+W 987 1790 16
+L 987 1790 437
+W 987 1790 17
+S 987 1790
+W 987 1792 7
+W 1010 1792 7
+W 1029 1792 7
+W 1048 1792 7
+W 1059 1792 7
+W 1062 1792 7
+W 1100 1792 7
+W 1103 1792 40
+W 1139 1792 7
+W 1142 1792 7
+W 1308 1792 7
+W 1311 1792 40
+W 1347 1792 7
+W 1350 1792 7
+W 1353 1794 16
+L 1353 1794 438
+W 1353 1794 17
+W 1353 1794 16
+L 1353 1794 439
+W 1353 1794 17
+W 1353 1794 16
+L 1353 1794 440
+W 1353 1794 17
+W 1353 1794 16
+L 1353 1794 441
+W 1353 1794 17
+S 1353 1794
+W 1353 1796 7
+W 1376 1796 7
+W 1395 1796 7
+W 1414 1796 7
+W 1425 1796 7
+W 1428 1796 7
+W 1508 1796 7
+W 1511 1796 40
+W 1547 1796 7
+W 1550 1796 7
+W 1674 1796 7
+W 1677 1796 40
+W 1713 1796 7
+W 1716 1796 7
+W 1719 1798 16
+L 1719 1798 442
+W 1719 1798 17
+W 1719 1798 16
+L 1719 1798 443
+W 1719 1798 17
+W 1719 1798 16
+L 1719 1798 444
+W 1719 1798 17
+W 1719 1798 16
+L 1719 1798 445
+W 1719 1798 17
+S 1719 1798
+W 1719 1800 7
+W 1742 1800 7
+W 1761 1800 7
+W 1780 1800 7
+W 1791 1800 7
+W 1794 1800 7
+W 1916 1800 7
+W 1919 1800 7
+W 1922 1800 7
+W 1925 1802 16
+L 1925 1802 446
+W 1925 1802 17
+W 1925 1802 16
+L 1925 1802 447
+W 1925 1802 17
+S 1925 1802
+W 1925 1804 7
+W 1948 1804 7
+W 1967 1804 7
+W 1986 1804 7
+W 1997 1804 7
+W 2000 1804 7
+W 2548 1804 7
+W 2551 1804 7
+W 2554 1804 7
+W 2557 1806 16
+L 2557 1806 448
+W 2557 1806 17
+W 2557 1806 16
+L 2557 1806 449
+W 2557 1806 17
+W 2557 1806 16
+L 2557 1806 450
+W 2557 1806 17
+W 2557 1806 40
+W 2565 1806 40
+S 2573 1806
+W 2573 1806 40
+W 2581 1806 40
+W 2589 1806 40
+W 2597 1806 40
+W 2605 1806 40
+W 2613 1806 40
+W 2621 1810 40
+W 2629 1728 1
+W 2629 1761 40
+W 2637 1761 40
+W 2645 1771 40
+W 2675 1771 40
+R 2705 1771
+W 2761 1771 40
+W 2791 1771 40
+W 2799 1762 40
+S 2807 1766
+S 2807 1766
+S 2807 1771
+R 2807 1765
+G 2807 1769 2 58 11 44 84 0
+G 2874 1769 2 58 11 44 104 0
+G 2875 1769 2 58 11 44 101 0
+S 2876 1769
+G 2876 1769 2 58 11 44 115 0
+G 2883 1769 2 58 11 44 105 0
+G 2884 1769 2 58 11 44 103 0
+G 2885 1769 2 58 11 44 110 0
+S 2886 1769
+W 2886 1770 42
+W 2922 1770 41
+W 2947 1770 14
+W 2974 1770 43
+R 2976 1765
+S 2976 1771
+W 2976 1771 40
+W 2984 1771 40
+W 3014 1771 40
+W 3022 1772 40
+W 3030 1772 40
+G 3038 1759 2 58 11 42 73 0
+G 3106 1759 2 58 11 42 116 0
+S 3107 1759
+G 3107 1759 2 58 11 42 104 0
+G 3114 1759 2 58 11 42 97 0
+G 3115 1759 2 58 11 42 110 0
+G 3116 1759 2 58 11 42 103 0
+G 3117 1759 2 58 11 42 115 0
+S 3118 1759
+G 3118 1759 2 58 11 42 111 0
+G 3125 1759 2 58 11 42 118 0
+G 3126 1759 2 58 11 42 101 0
+G 3127 1759 2 58 11 42 114 0
+S 3128 1759
+G 3128 1759 2 58 11 42 116 0
+G 3135 1759 2 58 11 42 104 0
+G 3136 1759 2 58 11 42 101 0
+S 3137 1759
+G 3137 1759 2 58 11 42 100 0
+G 3144 1759 2 58 11 42 111 0
+G 3145 1759 2 58 11 42 111 0
+G 3151 1759 2 58 11 42 114 0
+G 3156 1759 2 58 11 42 46 0
+W 3157 1773 1
+W 3157 1773 1
+W 3157 1810 40
+W 3170 1810 40
+W 3178 1810 40
+W 3186 1818 40
+W 3240 1818 40
+R 3294 1818
+W 3324 1818 40
+W 3378 1818 40
+W 3386 1814 40
+G 3394 1817 2 58 11 43 65 0
+G 3431 1817 2 58 11 43 100 0
+G 3432 1817 2 58 11 43 97 0
+S 3433 1817
+G 3433 1817 2 58 11 43 77 0
+G 3440 1817 2 58 11 43 105 0
+G 3441 1817 2 58 11 43 108 0
+G 3442 1817 2 58 11 43 108 0
+G 3443 1817 2 58 11 43 101 0
+G 3444 1817 2 58 11 43 114 0
+W 3445 1818 40
+W 3458 1818 40
+W 3512 1818 40
+W 3520 1824 40
+W 3558 1824 40
+R 3596 1824
+W 3647 1824 40
+W 3685 1824 40
+W 3693 1820 40
+W 3701 1823 16
+L 3701 1823 451
+G 3701 1823 2 58 11 43 66 0
+G 3738 1823 2 58 11 43 114 0
+G 3739 1823 2 58 11 43 101 0
+G 3740 1823 2 58 11 43 97 0
+G 3741 1823 2 58 11 43 100 0
+S 3742 1823
+G 3742 1823 2 58 11 43 105 0
+G 3749 1823 2 58 11 43 110 0
+S 3750 1823
+G 3750 1823 2 58 11 43 115 0
+G 3757 1823 2 58 11 43 116 0
+G 3758 1823 2 58 11 43 101 0
+G 3759 1823 2 58 11 43 112 0
+G 3760 1823 2 58 11 43 115 0
+W 3761 1823 17
+W 3761 1824 40
+W 3774 1824 40
+W 3812 1824 40
+W 3820 1830 40
+W 3850 1830 40
+R 3880 1830
+W 3931 1830 40
+W 3961 1830 40
+W 3969 1826 40
+S 3977 1830
+G 3977 1829 2 58 11 43 50 0
+S 4015 1829
+G 4015 1829 2 58 11 43 77 0
+G 4022 1829 2 58 11 43 97 0
+G 4023 1829 2 58 11 43 114 0
+G 4028 1829 2 58 11 43 99 0
+G 4029 1829 2 58 11 43 104 0
+S 4030 1829
+G 4030 1829 2 58 11 43 50 0
+G 4037 1829 2 58 11 43 48 0
+G 4038 1829 2 58 11 43 50 0
+G 4039 1829 2 58 11 43 54 0
+W 4040 1829 40
+G 4053 1829 2 58 11 43 56 0
+G 4062 1829 2 58 11 43 47 0
+G 4069 1829 2 58 11 43 57 0
+S 4076 1830
+W 4076 1830 40
+W 4089 1830 40
+W 4097 1830 40
+W 4127 1830 40
+W 4135 1832 40
+W 4143 1832 40
+W 4151 1832 40
+E 1833 o 0 2 58 11
+E 1834 O 0 2 58 11
+E 1835 o 0 2 58 11
+E 1836 V 0 2 59 13 frame
+E 1837 v 0 2 61 11
+E 1838 P 0 2 61 11
+E 1839 p 0 2 61 11
+E 1840 P 0 2 61 11
+E 1841 V 0 2 61 11 beamercolorbox
+E 1842 P 0 2 61 11
+E 1843 p 0 2 61 11
+E 1844 P 0 2 61 11
+E 1845 p 0 2 61 11
+E 1846 v 0 2 61 11
+E 1847 V 0 2 61 11 beamercolorbox
+E 1848 P 0 2 61 11
+E 1849 p 0 2 61 11
+E 1850 P 0 2 61 11
+E 1851 p 0 2 61 11
+E 1852 v 0 2 61 11
+E 1853 V 0 2 61 11 beamercolorbox
+E 1854 P 0 2 61 11
+E 1855 p 0 2 61 11
+E 1856 P 0 2 61 11
+E 1857 p 0 2 61 11
+E 1858 v 0 2 61 11
+E 1859 p 0 2 61 11
+E 1860 V 0 2 61 11 beamer@frameslide
+E 1861 V 0 2 61 11 beamer@framepauses
+E 1862 P 0 2 61 11
+E 1863 p 0 2 61 11
+E 1864 P 0 2 61 11
+E 1865 p 0 2 61 11
+E 1866 V 0 2 61 11 beamercolorbox
+E 1867 P 0 2 61 11
+E 1868 p 0 2 61 11
+E 1869 P 0 2 61 11
+E 1870 p 0 2 61 11
+E 1871 V 0 2 61 11 beamerboxesrounded
+E 1872 V 0 2 61 11 minipage
+E 1873 v 0 2 61 11
+E 1874 V 0 2 61 11 pgfpicture
+E 1875 V 0 2 61 11 pgfpicture
+E 1876 v 0 2 61 11
+E 1877 v 0 2 61 11
+E 1878 V 0 2 61 11 minipage
+E 1879 v 0 2 61 11
+B 0 462
+W 0 1879 7
+B 0 465
+W 0 1879 7
+B 0 467
+W 0 1879 7
+B 0 469
+W 0 1879 7
+E 1880 V 0 2 61 11 pgfpicture
+E 1881 V 0 2 61 11 pgfpicture
+E 1882 V 0 2 61 11 pgfscope
+E 1883 v 0 2 61 11
+E 1884 v 0 2 61 11
+E 1885 v 0 2 61 11
+E 1886 V 0 2 61 11 pgfpicture
+E 1887 V 0 2 61 11 pgfpicture
+E 1888 V 0 2 61 11 pgfscope
+B 0 472
+W 0 1888 12
+B 0 471
+W 0 1879 7
+W 3 1879 40
+W 11 1881 7
+W 14 1881 7
+W 19 1881 7
+W 24 1881 7
+W 35 1881 7
+W 38 1881 7
+W 66 1881 7
+W 69 1881 12
+W 96 1881 7
+W 99 1881 7
+W 102 1881 7
+S 105 1881
+W 105 1881 7
+W 154 1881 7
+W 157 1881 12
+W 185 1881 7
+W 188 1881 7
+W 213 1881 7
+S 216 1881
+W 216 1881 7
+W 269 1881 7
+W 272 1881 12
+W 299 1881 7
+W 302 1881 7
+W 332 1881 7
+S 335 1881
+W 335 1881 7
+W 386 1881 7
+W 389 1881 12
+W 417 1881 7
+W 420 1881 7
+W 448 1881 7
+S 451 1881
+W 451 1881 7
+W 494 1881 7
+W 497 1881 12
+W 525 1881 7
+W 528 1881 7
+W 547 1882 7
+W 550 1882 7
+W 555 1882 7
+W 560 1882 7
+W 590 1882 7
+W 593 1882 7
+W 596 1883 7
+W 599 1883 7
+S 602 1885
+W 602 1885 7
+W 626 1885 40
+E 1889 v 0 2 61 11
+E 1890 v 0 2 61 11
+E 1891 v 0 2 61 11
+E 1892 v 0 2 61 11
+E 1893 v 0 2 61 11
+E 1894 v 0 2 61 11
+E 1895 v 0 2 61 11
+E 1896 O 0 2 61 11
+E 1897 P 0 2 61 11
+E 1898 p 0 2 61 11
+E 1899 P 0 2 61 11
+E 1900 p 0 2 61 11
+E 1901 P 0 2 61 11
+E 1902 p 0 2 61 11
+E 1903 P 0 2 61 11
+E 1904 p 0 2 61 11
+E 1905 V 0 2 61 11 pgfpicture
+E 1906 V 0 2 61 11 pgfpicture
+E 1907 v 0 2 61 11
+E 1908 v 0 2 61 11
+E 1909 V 0 2 61 11 pgfpicture
+E 1910 V 0 2 61 11 pgfpicture
+E 1911 v 0 2 61 11
+E 1912 v 0 2 61 11
+E 1913 V 0 2 61 11 pgfpicture
+E 1914 V 0 2 61 11 pgfpicture
+E 1915 v 0 2 61 11
+E 1916 v 0 2 61 11
+E 1917 V 0 2 61 11 pgfpicture
+E 1918 V 0 2 61 11 pgfpicture
+E 1919 v 0 2 61 11
+E 1920 v 0 2 61 11
+E 1921 V 0 2 61 11 pgfpicture
+E 1922 V 0 2 61 11 pgfpicture
+E 1923 v 0 2 61 11
+E 1924 v 0 2 61 11
+E 1925 V 0 2 61 11 pgfpicture
+E 1926 V 0 2 61 11 pgfpicture
+E 1927 v 0 2 61 11
+E 1928 v 0 2 61 11
+E 1929 P 0 2 61 11
+E 1930 p 0 2 61 11
+E 1931 P 0 2 61 11
+E 1932 p 0 2 61 11
+E 1933 P 0 2 61 11
+E 1934 p 0 2 61 11
+E 1935 P 0 2 61 11
+E 1936 V 0 2 61 11 beamercolorbox
+E 1937 P 0 2 61 11
+E 1938 p 0 2 61 11
+E 1939 P 0 2 61 11
+E 1940 p 0 2 61 11
+E 1941 v 0 2 61 11
+E 1942 V 0 2 61 11 beamercolorbox
+E 1943 P 0 2 61 11
+E 1944 p 0 2 61 11
+E 1945 P 0 2 61 11
+E 1946 p 0 2 61 11
+E 1947 v 0 2 61 11
+E 1948 V 0 2 61 11 beamercolorbox
+E 1949 P 0 2 61 11
+E 1950 p 0 2 61 11
+E 1951 P 0 2 61 11
+E 1952 p 0 2 61 11
+E 1953 v 0 2 61 11
+E 1954 p 0 2 61 11
+B 1 498
+W 0 1954 19
+W 0 1954 19
+W 0 1896 40
+W 8 1896 40
+W 16 1896 40
+W 24 1896 40
+R 32 1896
+W 61 1896 40
+W 69 1896 40
+W 77 1896 40
+W 85 1896 40
+W 93 1896 40
+W 101 1896 40
+W 109 1896 40
+W 117 1896 40
+W 125 1896 40
+R 155 1899
+W 155 1900 40
+W 163 1900 40
+W 171 1900 40
+W 179 1900 40
+W 187 1900 40
+W 195 1900 40
+S 203 1900
+S 203 1900
+W 203 1900 40
+W 211 1900 40
+R 241 1903
+W 241 1904 40
+W 249 1904 40
+W 257 1904 40
+W 265 1904 40
+W 273 1904 40
+W 281 1904 40
+S 289 1904
+W 289 1904 40
+W 297 1904 40
+W 333 1906 7
+W 362 1906 7
+W 381 1906 7
+W 400 1906 7
+W 411 1906 7
+W 414 1906 7
+W 453 1906 7
+W 456 1906 40
+W 492 1906 7
+W 495 1906 7
+W 567 1906 7
+W 570 1906 40
+W 606 1906 7
+W 609 1906 7
+W 612 1908 16
+L 612 1908 475
+W 612 1908 17
+W 612 1908 16
+L 612 1908 476
+W 612 1908 17
+W 612 1908 16
+L 612 1908 477
+W 612 1908 17
+S 612 1908
+W 612 1910 7
+W 635 1910 7
+W 654 1910 7
+W 673 1910 7
+W 684 1910 7
+W 687 1910 7
+W 830 1910 7
+W 833 1910 40
+W 869 1910 7
+W 872 1910 7
+W 942 1910 7
+W 945 1910 40
+W 981 1910 7
+W 984 1910 7
+W 987 1912 16
+L 987 1912 478
+W 987 1912 17
+W 987 1912 16
+L 987 1912 479
+W 987 1912 17
+W 987 1912 16
+L 987 1912 480
+W 987 1912 17
+W 987 1912 16
+L 987 1912 481
+W 987 1912 17
+S 987 1912
+W 987 1914 7
+W 1010 1914 7
+W 1029 1914 7
+W 1048 1914 7
+W 1059 1914 7
+W 1062 1914 7
+W 1100 1914 7
+W 1103 1914 40
+W 1139 1914 7
+W 1142 1914 7
+W 1308 1914 7
+W 1311 1914 40
+W 1347 1914 7
+W 1350 1914 7
+W 1353 1916 16
+L 1353 1916 482
+W 1353 1916 17
+W 1353 1916 16
+L 1353 1916 483
+W 1353 1916 17
+W 1353 1916 16
+L 1353 1916 484
+W 1353 1916 17
+W 1353 1916 16
+L 1353 1916 485
+W 1353 1916 17
+S 1353 1916
+W 1353 1918 7
+W 1376 1918 7
+W 1395 1918 7
+W 1414 1918 7
+W 1425 1918 7
+W 1428 1918 7
+W 1508 1918 7
+W 1511 1918 40
+W 1547 1918 7
+W 1550 1918 7
+W 1674 1918 7
+W 1677 1918 40
+W 1713 1918 7
+W 1716 1918 7
+W 1719 1920 16
+L 1719 1920 486
+W 1719 1920 17
+W 1719 1920 16
+L 1719 1920 487
+W 1719 1920 17
+W 1719 1920 16
+L 1719 1920 488
+W 1719 1920 17
+W 1719 1920 16
+L 1719 1920 489
+W 1719 1920 17
+S 1719 1920
+W 1719 1922 7
+W 1742 1922 7
+W 1761 1922 7
+W 1780 1922 7
+W 1791 1922 7
+W 1794 1922 7
+W 1916 1922 7
+W 1919 1922 7
+W 1922 1922 7
+W 1925 1924 16
+L 1925 1924 490
+W 1925 1924 17
+W 1925 1924 16
+L 1925 1924 491
+W 1925 1924 17
+S 1925 1924
+W 1925 1926 7
+W 1948 1926 7
+W 1967 1926 7
+W 1986 1926 7
+W 1997 1926 7
+W 2000 1926 7
+W 2548 1926 7
+W 2551 1926 7
+W 2554 1926 7
+W 2557 1928 16
+L 2557 1928 492
+W 2557 1928 17
+W 2557 1928 16
+L 2557 1928 493
+W 2557 1928 17
+W 2557 1928 16
+L 2557 1928 494
+W 2557 1928 17
+W 2557 1928 40
+W 2565 1928 40
+S 2573 1928
+W 2573 1928 40
+W 2581 1928 40
+W 2589 1928 40
+W 2597 1928 40
+W 2605 1928 40
+W 2613 1928 40
+W 2621 1932 40
+W 2629 1833 1
+W 2629 1861 40
+W 2637 1861 40
+G 2645 1864 2 61 11 44 83 0
+G 2714 1864 2 61 11 44 101 0
+G 2715 1864 2 61 11 44 99 0
+G 2716 1864 2 61 11 44 116 0
+G 2717 1864 2 61 11 44 105 0
+G 2718 1864 2 61 11 44 111 0
+G 2719 1864 2 61 11 44 110 0
+S 2720 1864
+G 2720 1864 2 61 11 44 49 0
+W 2727 1864 40
+W 2740 1875 7
+W 2772 1875 7
+W 2777 1875 7
+W 2782 1875 7
+W 2793 1875 40
+W 2823 1875 7
+W 2836 1875 7
+W 2865 1875 7
+W 2881 1875 7
+W 2925 1875 7
+W 2946 1875 7
+W 2963 1875 7
+W 2966 1875 40
+W 2974 1875 7
+W 2977 1875 7
+W 2980 1887 7
+W 3004 1887 7
+W 3009 1887 7
+W 3014 1887 7
+W 3025 1888 7
+W 3028 1888 7
+W 3033 1888 7
+W 3068 1888 7
+W 3084 1888 7
+W 3117 1888 7
+W 3148 1888 7
+W 3151 1888 7
+W 3154 1877 7
+W 3170 1877 7
+W 3186 1889 7
+W 3198 1889 7
+W 3230 1889 7
+W 3247 1889 7
+W 3292 1889 7
+W 3313 1889 7
+W 3330 1889 7
+W 3333 1889 7
+W 3336 1889 7
+W 3339 1878 40
+W 3347 1866 40
+S 3355 1870
+W 3355 1869 16
+L 3355 1869 461
+G 3355 1869 2 61 11 44 82 0
+G 3423 1869 2 61 11 44 105 0
+G 3424 1869 2 61 11 44 115 0
+G 3425 1869 2 61 11 44 105 0
+G 3426 1869 2 61 11 44 110 0
+G 3427 1869 2 61 11 44 103 0
+W 3428 1869 17
+S 3428 1870
+W 3428 1870 40
+W 3441 1878 40
+W 3449 1893 40
+W 3457 1895 1
+W 3457 1895 1
+W 3457 1932 40
+W 3465 1932 40
+W 3473 1932 40
+W 3481 1940 40
+W 3535 1940 40
+R 3589 1940
+W 3619 1940 40
+W 3673 1940 40
+W 3681 1936 40
+G 3689 1939 2 61 11 43 65 0
+G 3726 1939 2 61 11 43 100 0
+G 3727 1939 2 61 11 43 97 0
+S 3728 1939
+G 3728 1939 2 61 11 43 77 0
+G 3735 1939 2 61 11 43 105 0
+G 3736 1939 2 61 11 43 108 0
+G 3737 1939 2 61 11 43 108 0
+G 3738 1939 2 61 11 43 101 0
+G 3739 1939 2 61 11 43 114 0
+W 3740 1940 40
+W 3753 1940 40
+W 3807 1940 40
+W 3815 1946 40
+W 3853 1946 40
+R 3891 1946
+W 3942 1946 40
+W 3980 1946 40
+W 3988 1942 40
+W 3996 1945 16
+L 3996 1945 495
+G 3996 1945 2 61 11 43 66 0
+G 4034 1945 2 61 11 43 114 0
+G 4035 1945 2 61 11 43 101 0
+G 4036 1945 2 61 11 43 97 0
+G 4037 1945 2 61 11 43 100 0
+S 4038 1945
+G 4038 1945 2 61 11 43 105 0
+G 4045 1945 2 61 11 43 110 0
+S 4046 1945
+G 4046 1945 2 61 11 43 115 0
+G 4053 1945 2 61 11 43 116 0
+G 4054 1945 2 61 11 43 101 0
+G 4055 1945 2 61 11 43 112 0
+G 4056 1945 2 61 11 43 115 0
+W 4057 1945 17
+W 4057 1946 40
+W 4070 1946 40
+W 4108 1946 40
+W 4116 1952 40
+W 4146 1952 40
+R 4176 1952
+W 4227 1952 40
+W 4257 1952 40
+W 4265 1948 40
+S 4273 1952
+G 4273 1951 2 61 11 43 50 0
+S 4311 1951
+G 4311 1951 2 61 11 43 77 0
+G 4318 1951 2 61 11 43 97 0
+G 4319 1951 2 61 11 43 114 0
+G 4324 1951 2 61 11 43 99 0
+G 4325 1951 2 61 11 43 104 0
+S 4326 1951
+G 4326 1951 2 61 11 43 50 0
+G 4333 1951 2 61 11 43 48 0
+G 4334 1951 2 61 11 43 50 0
+G 4335 1951 2 61 11 43 54 0
+W 4336 1951 40
+G 4349 1951 2 61 11 43 57 0
+G 4358 1951 2 61 11 43 47 0
+G 4365 1951 2 61 11 43 57 0
+S 4372 1952
+W 4372 1952 40
+W 4385 1952 40
+W 4393 1952 40
+W 4423 1952 40
+W 4431 1954 40
+W 4439 1954 40
+W 4447 1954 40
+E 1955 o 0 2 61 11
+E 1956 O 0 2 61 11
+E 1957 o 0 2 61 11
+E 1958 O 0 2 62 14
+E 1959 o 0 2 62 14
+E 1960 O 0 2 62 14
+E 1961 o 0 2 62 14
+E 1962 O 0 2 62 14
+E 1963 o 0 2 62 14
+E 1964 O 0 2 62 14
+E 1965 o 0 2 62 14
+F 1 cmr10
+F 2 cmr10
+F 3 cmr10
+F 4 cmr10
+F 5 cmr10
+F 6 cmr10
+F 7 cmr10
+F 8 cmr10
+F 9 cmr10
+F 10 cmr10
+F 11 cmr10
+F 12 cmr10
+F 13 cmr10
+F 14 cmr10
+F 15 cmr10
+F 16 cmr10
+F 17 cmr10
+F 18 cmr10
+F 19 cmr10
+F 20 cmr10
+F 21 cmr10
+F 22 cmr10
+F 23 cmr10
+F 24 cmr10
+F 25 cmex10
+F 26 line10
+F 27 linew10
+F 28 lcircle10
+F 29 lcirclew10
+F 30 cmr5
+F 31 cmr7
+F 32 cmr10
+F 33 cmmi5
+F 34 cmmi7
+F 35 cmmi10
+F 36 cmsy5
+F 37 cmsy7
+F 38 cmsy10
+F 39 cmr10
+F 40 cmr10
+F 41 cmr10
+F 42 cmss10
+F 43 cmss8
+F 44 cmss12
+F 45 cmss8
+F 46 cmss8
+F 47 cmss10
+F 48 cmmi10
+F 49 cmmi8
+F 50 cmmi6
+F 51 cmsy10
+F 52 cmsy8
+F 53 cmsy6
+F 54 cmex10
+F 55 cmex8
+F 56 cmex7
+F 57 msam10
+F 58 msam10
+F 59 msam7
+F 60 msbm10
+F 61 msbm10
+F 62 msbm7
+F 63 mathkerncmssi10
+F 64 mathkerncmssi8
+F 65 mathkerncmssi8
+Z

@@ -90,6 +90,18 @@ function lostCharacters(log) {
   return [...kinds.values()];
 }
 
+/**
+ * The files TeX opened for writing more than once, by its log, whose lines end
+ * at 79 characters: what the record says of their lines was true of what stood
+ * there before. At most MOST_REWRITTEN.
+ */
+const MOST_REWRITTEN = 200;
+function rewrittenFiles(log) {
+  const times = new Map();
+  for (const [, name] of (log.length > LOST_LOG_CAP ? log.slice(0, LOST_LOG_CAP) : log).replace(/(?<=^.{79})\r?\n/gm, '').matchAll(/^\\openout\d+ = [`'"]?([^'"\n]+?)['"]?\.?$/gm)) times.set(name, (times.get(name) || 0) + 1);
+  return [...times].filter(([, n]) => n > 1).map(([name]) => name).slice(0, MOST_REWRITTEN);
+}
+
 /** How many programs of this container the kernel has ended because memory ran out; 0 where it does not tell. */
 function killedForMemory() {
   for (const file of ['memory.events', 'memory/memory.oom_control']) {
@@ -294,7 +306,7 @@ async function make({ absDir, rootFile, engine, web = false, typeset, run, stopp
   const first = notesOfTypeset(errors, log);
   const child = await run('prlimit', [
     `--data=${MEM_MB * 1024 * 1024 + codeRange()}`, '--', process.execPath, `--max-old-space-size=${HEAP_MB}`, `--max-semi-space-size=${YOUNG_MB}`, CHILD,
-    JSON.stringify({ dir: absDir, rootFile, runIn, engine, ...files, out, fonts: FONTS, glyphs: inTeX(GLYPHS), missing: lostCharacters(log), hasOpen: first.length > 0, until: deadline - LEFT_FOR_ANSWER_MS, web: page && { out: page, font: inTeX(MATH_FONT) } }),
+    JSON.stringify({ dir: absDir, rootFile, runIn, engine, ...files, out, fonts: FONTS, glyphs: inTeX(GLYPHS), missing: lostCharacters(log), rewritten: rewrittenFiles(log), hasOpen: first.length > 0, until: deadline - LEFT_FOR_ANSWER_MS, web: page && { out: page, font: inTeX(MATH_FONT) } }),
   ], { cwd: outAbs, env: fs.existsSync(COMPILED) ? { NODE_COMPILE_CACHE: COMPILED } : {}, read: [absDir, __dirname, process.execPath, FONTS, '/proc/self/limits', '/proc/meminfo'], write: [outAbs], timeoutMs: left() });
   if (stopped()) return no('stopped', null);
   const answer = lastAnswer(child.out);
@@ -333,4 +345,4 @@ function lastAnswer(printed) {
 
 const isFile = (f) => !!fs.lstatSync(f, { throwIfNoEntry: false })?.isFile();
 
-module.exports = { accessible, info, find, room, lastAnswer, lostCharacters, lostNotes, notesOfTypeset, settingsFirst, withErrors, SETTINGS };
+module.exports = { accessible, info, find, room, lastAnswer, lostCharacters, lostNotes, notesOfTypeset, rewrittenFiles, settingsFirst, withErrors, SETTINGS };

@@ -1,0 +1,41 @@
+\documentclass{beamer}
+\usetheme{Madrid}
+\usepackage{pgfgantt,venndiagram,graphicx}
+\title{A year at the mill}
+\author{Ada Miller}
+\date{1 March 2026}
+\begin{document}
+\begin{frame}
+\titlepage
+\end{frame}
+% These were silent as if the theme had drawn them
+\begin{frame}{The plan}
+\begin{ganttchart}{1}{6}
+\ganttbar{Mend the dam}{1}{2}\\
+\ganttbar{Grind rye}{3}{6}
+\end{ganttchart}
+\end{frame}
+\begin{frame}{Who bakes}
+\begin{venndiagram2sets}[labelA={Millers},labelB={Bakers}]
+\end{venndiagram2sets}
+\end{frame}
+{\usebackgroundtemplate{\includegraphics[width=\paperwidth]{example-image-b}}
+\begin{frame}{The harbour}
+\begin{itemize}
+\item<1-> Ships
+\item<2-> Cranes
+\end{itemize}
+\end{frame}}
+\begin{frame}{Signs}
+\begin{itemize}
+\item $\circ$ joins two rules.
+\item $\circ$ is no product.
+\end{itemize}
+\begin{block}{Further}
+\hyperlink{plan}{\beamergotobutton{To the plan}}
+\end{block}
+\end{frame}
+\begin{frame}{The end}
+Good night.
+\end{frame}
+\end{document}

@@ -25,6 +25,7 @@ const { clarify } = require('./clarify.js');
 const { indexIn, indexOf, joinReactions, strokesOf, tellReactions } = require('./reactions.js');
 const { isText, isImage, element, block, leaf, isInline, piecesOf, textPieces, firstText, lastText, wordsOf, textOf, find } = require('./elements.js');
 const tables = require('./tables.js');
+const { Slides, FRAME, NO_LIST, UNCOVERED } = require('./slides.js');
 const { gathered, making } = require('./guard.js');
 const { nameOfKey, dashes, loneShapeName, signColour } = require('./keys.js');
 const algorithms = require('./algorithms.js');
@@ -52,10 +53,8 @@ const BROKEN = /^[↪↩⤷↳➥]\s*→?$/;
 const CODE = /^(verbatim|Verbatim|lstlisting|minted|BVerbatim|LVerbatim|alltt|semiverbatim|verbatimtab|boxedverbatim)\*?$/;
 /** The environment around the whole text; pdfTeX's record closes it at once, LuaTeX's holds the text in it. */
 const isDocument = (node) => node.kind === 'V' && node.text === 'document';
-/** Environments made with \list that are no lists to a reader. */
 /** The environments for what somebody else has said. */
 const QUOTATION = /^(?:quote|quotation|verse|(?:foreign|hyphen)?display(?:c|text|textc)?quote|quoting)\*?$/;
-const NO_LIST = /^(quote|quotation|verse|abstract|center|flushleft|flushright|proof|.*theorem.*)$/i;
 const NUMBERED = /enum|bibl/;
 /** The matrices of nicematrix. */
 /** Environments of amsmath and mathtools for a formula of several lines. */
@@ -512,6 +511,8 @@ class Builder {
     /** Drawings in formulas: their figures, which stand in the formula's words. */
     this.inFormulas = [];
     this.readCalls();
+    /** What makes slides of beamer, null for other documents. */
+    this.slides = Slides.of(this);
   }
 
   event(moment) { return this.record.events[moment]; }
@@ -745,7 +746,7 @@ class Builder {
       } else {
         switch (x.kind) {
           case 'X':
-            if (callOf(x) === 'I' || (callOf(x) === 'B' && this.isItem(x.from))) out.push({ item: true, isBare: /^\s*\[\s*\]/.test((this.source.lines(x.event.file)[x.event.line] || '').slice(x.event.column)) });
+            if (callOf(x) === 'I' || (callOf(x) === 'B' && this.isItem(x.from))) out.push({ item: true, hasDrawnMark: x.hasDrawnMark, hasDrawnNumber: x.hasDrawnNumber, isBare: /^\s*\[\s*\]/.test((this.source.lines(x.event.file)[x.event.line] || '').slice(x.event.column)) });
             // biblatex names the publishers of a source with \list{publisher}
             else if (callOf(x) === 'L' && !(/\.bbl$/.test(x.event.file || '') && /^\s*\\list\{/.test(this.source.lines(x.event.file)[x.event.line] || ''))) {
               // an \item before the list begins is one of its heading, which memoir sets with \flushright
@@ -993,7 +994,7 @@ class Builder {
         const key = nameOfKey(strokes, this.wordsBeside(p));
         if (key && !this.isPartOfGround(strokes)) { for (const q of strokes) q.key = true; flush(); out.push(element('Span', [leaf(strokes)], { alt: key, key: { event: null, nth: 1 } })); }
       }
-      if (!isImage(p)) continue;
+      if (!isImage(p) || (p.isDecoration && this.slides)) continue;
       flush();
       const emoji = this.record.emoji.get(p.arg);
       if (emoji) { out.push(element('Span', [leaf([p])], { alt: emoji, isEmoji: true })); continue; }
@@ -1455,6 +1456,9 @@ class Builder {
 
   environment(node) {
     const name = node.text;
+    if (name === FRAME) return this.slides.frame(node);
+    // \item<2-> opens one before it calls the next item
+    if (this.slides && UNCOVERED.test(name)) return this.blocks(this.parts(node));
     if (QUOTATION.test(name)) (this.quotations ??= []).push(node);
     // \newtheorem{comment}: what is on the page is no comment
     if (name === 'comment' && !this.under(node).some((p) => isText(p) && p.text)) return [];
@@ -1974,12 +1978,15 @@ class Builder {
     const before = [];
     const items = [];
     const bare = new Set();
+    /** What the theme of slides draws before an entry: a bullet, or a number on a ball. */
+    const drawn = new Set();
+    const numbered = new Set();
     for (const x of kids) {
-      if (x.item) { items.push([]); if (x.isBare) bare.add(items.at(-1)); } else (items[items.length - 1] || before).push(x);
+      if (x.item) { items.push([]); if (x.isBare) bare.add(items.at(-1)); if (x.hasDrawnMark) drawn.add(items.at(-1)); if (x.hasDrawnNumber) numbered.add(items.at(-1)); } else (items[items.length - 1] || before).push(x);
     }
     const full = items.filter((i) => i.length);
     if (IN_LINE.test(name)) giveBackJoins(full);
-    const labels = full.map((item) => takeLabel(item, this, name));
+    const labels = full.map((item) => (drawn.has(item) && OF_BULLETS.test(name) ? null : numbered.has(item) && item.length > 1 && item[0].role === 'P' && item[0].kids.length === 1 && item[0].kids[0].pieces && textOf(item[0]).length < 6 ? item.shift().kids[0] : takeLabel(item, this, name)));
     if (/^(thebibliography|biblist)\*?$/.test(name)) for (const item of full) this.sameAuthor(item);
     // LaTeX makes its indented passages (abstract, quotation) as a list of one nameless item
     if (full.length === 1 && !labels[0] && !LIST.test(name)) return [...before, ...full[0]];

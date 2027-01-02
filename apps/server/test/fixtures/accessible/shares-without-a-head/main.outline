@@ -1,0 +1,50 @@
+H1: Syllabus of baking
+P: Ada Miller
+P: November 14, 2023
+H2: 1 Grades
+P: Each part counts as follows.
+Table
+  TR
+    TH: Loaves baked at home
+    TD: 60%
+      Formula alt=60 percent
+  TR
+    TH: Oven test
+    TD: 15%
+      Formula alt=15 percent
+  TR
+    TH: Written exam
+    TD: 20%
+      Formula alt=20 percent
+  TR
+    TH: Talks
+    TD: 5%
+      Formula alt=5 percent
+P: The mills say how much they grind.
+Table
+  TR
+    TH: Mill
+    TH: Share
+  TR
+    TH: Old mill
+    TD: 60%
+  TR
+    TH: New mill
+    TD: 30%
+  TR
+    TH: Lower mill
+    TD: 10%
+P: Bakers were asked how many loaves rise with that much water.
+Table
+  TR
+    TH: Baker
+    TH: 70%
+  TR
+    TH: Ada
+    TD: 91%
+  TR
+    TH: Ben
+    TD: 85%
+  TR
+    TH: Cleo
+    TD: 77%

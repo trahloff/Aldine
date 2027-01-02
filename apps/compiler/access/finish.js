@@ -11,7 +11,7 @@ const { nameHandmade, nameCounted, levelAppendices } = require('./handheads.js')
 const { findTypedLists } = require('./typedlists.js');
 const { tellAuthorMarks, tellSignsOfNotes } = require('./authormarks.js');
 const { findTypedNotes } = require('./tablenotes.js');
-const { findNotices } = require('./running.js');
+const { findNotices, headOfFirstPage } = require('./running.js');
 const { indentCode, readKeys, tellIndents } = require('./code.js');
 const { lookAlike, signWord, loneShapeName, signColour } = require('./keys.js');
 const { readPaper } = require('./paper.js');
@@ -1433,7 +1433,7 @@ function usualSize(doc) {
 }
 
 /** The largest text of the first page, when it is clearly larger than the rest. No table or list, which may be drawn larger to fill the line. */
-function titleBySize(doc, front, firstStream, isBold, isSheet) {
+function titleBySize(doc, front, firstStream, isBold, isSheet, isCentred) {
   const isFirst = (x) => firstText(x)?.stream === firstStream && !x.heading && !/^(?:Table|L)$/.test(x.role) && !CONTENTS.test(textOf(x).trim()) && !/^(?:appendix|anhang|annexe)\s+[A-Z\d]\b/i.test(textOf(x).trim());
   const top = Math.max(0, maxOf(front.filter(isFirst).map((x) => sizeAt(firstText(x)))));
   const mixed = top <= 1.15 * usualSize(doc) ? -1 : front.findIndex((x) => isFirst(x) && x.role === 'P' && sizeAt(firstText(x)) > 0.98 * top);
@@ -1456,21 +1456,58 @@ function titleBySize(doc, front, firstStream, isBold, isSheet) {
   while (to < onFirst.length && sizes[to] > 0.98 * largest && !isApart(onFirst[to - 1], onFirst[to])) to++;
   // each line of the title may be a paragraph
   const others = sizes.filter((s, i) => (isSheet ? s <= 0.98 * largest : i <= from || i >= to)).sort((a, b) => a - b);
-  const common = Math.max(others[others.length >> 1] || 0, usualSize(doc));
+  // of two lines on a cover the other one
+  const common = Math.max(others[(others.length - 1) >> 1] || 0, usualSize(doc));
   // a little larger is enough for bold words the first page begins with
   const least = from === 0 && isBold(onFirst[0]) ? 1.03 : 1.15;
-  if (from < 0 || largest <= least * common || textOf(onFirst[from]).length <= 5) return titleInMiddle(doc, onFirst, isBold);
+  if (from < 0 || largest <= least * common || textOf(onFirst[from]).length <= 5) return titleInMiddle(doc, onFirst, isBold, isCentred);
   // names below a larger heading, a chapter in a collection say, are no title
   if (front.slice(0, front.indexOf(onFirst[from])).some((x) => x.heading && firstText(x)?.stream === firstStream && size(x) > largest)) return null;
   return { element: makeTitle(doc, onFirst, from, to), tex: '' };
 }
 
-/** The bold words a paper begins with in the middle of the line, no larger than its text, with names and a summary or a section below them. */
-function titleInMiddle(doc, front, isBold) {
+/** What a handout is, by its name: Exercise sheet 3, Final exam. A dedication or a remark in the middle of the line has none of these. */
+const NAMES_A_HANDOUT = /(?<!\p{L})(?:exams?|examination|midterm|finals?|quiz(?:zes)?|tests?|homework|assignment|(?:problem|exercise|question|work|tutorial)[ -]?(?:sets?|sheets?)|exercises|syllabus|lectures?|course|tutorial|lab(?:oratory)?|handout|klausur|übungsblatt|übungen|aufgabenblatt|blatt|vorlesung|skript|prüfung|examen|devoir|feuille|travaux|cours|tarea|hoja|práctica|parcial|esame|esercizi|foglio|prova|lista)(?!\p{L})/iu;
+/** When something is, or is due, and who somebody is: this names no document. */
+const NO_NAME = /(?<!\p{L})(?:due|deadline|submit|hand in|abgabe|rendre|remettre|entrega|consegna|dedicated)(?!\p{L})|^(?:the )?(?:winter|summer|spring|autumn|fall|michaelmas|hilary|trinity|wintersemester|sommersemester|automne|hiver|printemps|été|otoño|primavera|verano|invierno)(?!\p{L})[^\p{L}]*(?:term|semester|quarter|session)?[^\p{L}]*$|^(?:draft|version|revised|entwurf|dr|prof|professor|mr|mrs|ms|name)(?!\p{L})/iu;
+
+/** The bold words a paper begins with in the middle of the line, no larger than its text, with names and a summary or a section below them; or, without a \\title, those above all else that alone stand in the middle (`isCentred`) and say what this is. */
+function titleInMiddle(doc, front, isBold, isCentred) {
   const [first, second] = front;
-  if (first?.role !== 'P' || second?.role !== 'P' || !first.isCentred || !isBold(withoutNotes(first)) || (isBold(second) && !second.isCentred)) return null;
+  if (first?.role !== 'P' || second?.role !== 'P' || !(isCentred?.(first) && !isCentred(second) && NAMES_A_HANDOUT.test(textOf(first)) && !NO_NAME.test(textOf(first))) && (!first.isCentred || !isBold(withoutNotes(first)) || (isBold(second) && !second.isCentred))) return null;
   const words = textWithoutNotes(first).trim();
-  return words.length > 12 && words.length < 250 && /^[\p{Lu}\p{N}“"]/u.test(words) && /\p{L}{3,}\s.*\p{L}{3,}/u.test(words) && !/[.:;,]$/.test(words) ? { element: makeTitle(doc, front, 0, 1), tex: '' } : null;
+  return words.length > 12 && words.length < 250 && /^[\p{Lu}\p{N}“"]/u.test(words) && /\p{L}{3,}\s.*\p{L}{3,}/u.test(words) && !/[.:;,]$/.test(words) ? { element: makeTitle(doc, front, 0, 1), tex: '', isLine: true } : null;
+}
+
+/**
+ * Puts the head of the first page before the text, where the source names no
+ * title: an exam has its name there, and when it is due. What its pages repeat
+ * is told this once.
+ */
+function tellHead(doc, builder, placed, front) {
+  const known = [...builder.headings.flatMap(({ args }) => (args ? [...args.brackets, ...args.braces].map(wordsIn) : [])), ...front.slice(0, 12).map(textOf)];
+  const lines = headOfFirstPage(placed, builder.tree.at, known);
+  builder.toldHead = new Set(lines.flatMap((x) => x.pieces));
+  const head = lines.map(({ pieces }) => block('P', [leaf(pieces)], { notice: true }));
+  replace(doc, 0, 0, head);
+  return head;
+}
+
+/** The line of such a head that names the document: one in larger letters than the others, else one that says what this is, or the first that is no mere name of a person or a course. */
+function titleInHead(doc, head) {
+  const isName = (x) => textOf(x).length < 150 && /\p{L}{3}/u.test(textOf(x)) && !NO_NAME.test(textOf(x).trim());
+  const sizes = head.map((x) => sizeAt(firstText(x)));
+  const isLargest = (x, i) => head.length > 1 && sizes.every((s, k) => k === i || sizes[i] > 1.1 * s);
+  const saysMore = (x) => /\p{L}.*\d/u.test(textOf(x)) || (textOf(x).match(/\p{L}{2,}/gu) || []).length > 3;
+  const at = [isLargest, (x) => NAMES_A_HANDOUT.test(textOf(x)), saysMore].map((is) => head.findIndex((x, i) => isName(x) && is(x, i))).find((i) => i >= 0);
+  return at === undefined ? null : { element: makeTitle(doc, head, at, at + 1), tex: '' };
+}
+
+/** The bold line the text begins with, where it says what this is: Exercise sheet 3: Rivers. */
+function titleInBold(doc, front, isBold) {
+  const first = front.find((x) => !x.notice);
+  const words = first?.role === 'P' ? textOf(first).trim() : '';
+  return words.length > 5 && words.length < 100 && NAMES_A_HANDOUT.test(words) && !NO_NAME.test(words) && !/[.:;,?]$/.test(words) && isBold(first) ? { element: makeTitle(doc, front, front.indexOf(first), front.indexOf(first) + 1), tex: '', isLine: true } : null;
 }
 
 /** ²0000-0002: a raised mark right in front of a number is no digit of it. */
@@ -1515,7 +1552,8 @@ function isTyped(titles, x) {
 }
 
 /** { element, text, from }: `from` says how it was found: source, page, or none. `given`: the title in the file itself. */
-function findTitle(doc, builder, firstStream, given) {
+function findTitle(doc, builder, placed, given) {
+  const firstStream = placed.streams.find((s) => s.page && s.pieces.length);
   const typed = [...builder.titles, ...builder.source.titles()].map((tex) => asTypeset(builder.source.expand(tex)));
   const front = [];
   for (const x of doc) {
@@ -1524,17 +1562,25 @@ function findTitle(doc, builder, firstStream, given) {
     front.push(x);
     if (front.length > 80) break;
   }
+  // the notes of a talk have its title beside each slide: one below the title of a frame is no title page
+  const frame = builder.slides ? doc.findIndex((x) => x.role === 'H' && !x.heading.args) : -1;
+  const before = frame < 0 ? front : front.filter((x) => doc.indexOf(x) < frame);
   const titles = typed.filter((tex) => !isOutshone(tex, front, firstStream));
   const named = front.findIndex((x) => x.isTitle);
   const found = (named >= 0 && { element: makeTitle(doc, front, named, named + 1), tex: titles[0] || '' })
-    || titleByWords(doc, front, titles, builder.maketitle) || titleByFragments(doc, front, titles)
-    || (given.length > 5 && titleByWords(doc, front, [given.replace(/[\\{}$%#&_^~]/g, ' ')]));
-  const hit = found || titleBySize(doc, front, firstStream, (x) => textPieces(x).every((p) => /b[xh]?\d|bold|(?:^|\D)\d?b\d?[a-z]?$/i.test(builder.record.fonts[p.font] || '')), typed.length > titles.length);
+    || titleByWords(doc, before, titles, builder.maketitle) || titleByFragments(doc, before, titles)
+    || (given.length > 5 && titleByWords(doc, before, [given.replace(/[\\{}$%#&_^~]/g, ' ')]));
+  /** Whether \\begin{center} holds a line of the first page. */
+  const isCentred = (x) => textPieces(x).every((p) => { for (let n = builder.tree.at[p.moment]; n; n = n.up) if (n.kind === 'V' && n.text === 'center') return true; return false; });
+  const head = typed.length || builder.maketitle || builder.slides ? [] : tellHead(doc, builder, placed, front);
+  const isBold = (x) => textPieces(x).every((p) => /b[xh]?\d|bold|(?:^|\D)\d?b\d?[a-z]?$/i.test(builder.record.fonts[p.font] || ''));
+  const hit = found || titleBySize(doc, before, firstStream, isBold, typed.length > titles.length, typed.length ? null : isCentred)
+    || (!typed.length && !builder.maketitle && !builder.slides && titleInBold(doc, front, isBold)) || titleInHead(doc, head);
   // a chapter of a book by many has no \title: \chapter prints its title
   const chapter = typed.length ? [] : builder.source.onlyChapter();
   if (hit && !found && !isTyped([...titles, ...chapter], hit.element)) {
     const [name, why] = [textWithoutNotes(hit.element).replace(/\s+/g, ' ').trim(), typed.length > titles.length ? 'The \\title says only what kind of work this is' : titles.length ? 'The \\title was not found on the first page' : 'The source has no \\title'];
-    builder.notes.push({ kind: 'title', text: `${why}, so the PDF is named after the largest text there: "${shortened(name)}"`, element: hit.element });
+    builder.notes.push({ kind: 'title', text: `${why}, so the PDF is named after ${head.includes(hit.element) ? 'the head of its first page' : hit.isLine ? 'its first line' : 'the largest text there'}: "${shortened(name)}"`, element: hit.element });
   }
   let text = wordsIn(hit?.tex || (found || !hit ? titles[0] || '' : '')) || (hit ? '' : given);
   // \title{short}{long}: the page has the long one
@@ -1716,7 +1762,7 @@ const behind = (line, text) => {
 /** What the author typed behind one character and before another of the same file. */
 function typedFrom(last, p, source) {
   const lines = source.lines(p.file);
-  if (!lines[p.line]) return '';
+  if (!lines[p.line] || lines[last.line] === undefined) return '';
   const [from, to] = [last.place === placeOf(last.line, 0) ? behind(lines[last.line] || '', last.text) : last.place - placeOf(last.line, 0), p.place - placeOf(p.line, 0)];
   return p.line === last.line ? lines[p.line].slice(from, to) : [lines[last.line].slice(from), ...lines.slice(last.line + 1, p.line), lines[p.line].slice(0, to)].map(withoutComment).join('\n');
 }
@@ -1997,7 +2043,7 @@ function findContents(doc, source, level) {
     if (page) { append(x.kids, page.kids); page = null; }
     if (!contents) {
       const above = out.at(-1);
-      if (above?.role === 'P' && !above.isTitle && ((textOf(above).length < 60 && firstText(above)?.size > 1.1 * firstText(x).size) || CONTENTS.test(textOf(above).normalize('NFC')))) {
+      if (above?.role === 'P' && !above.isTitle && ((textOf(above).length < 60 && firstText(above)?.stream === p.stream && firstText(above).size > 1.1 * p.size) || CONTENTS.test(textOf(above).normalize('NFC')))) {
         const ofChapter = CHAPTER_CONTENTS.test(source.files[p.file]) && out.findLast((y) => y.role === 'H');
         Object.assign(above, { role: 'H', heading: { level: ofChapter ? ofChapter.heading.level + 1 : level } });
       }
@@ -2018,6 +2064,7 @@ function endsIn(x, y) {
 function goesOnInSource(a, b, source) {
   if (!a?.line || a.file !== b?.file || b.line < a.line) return false;
   const lines = source.lines(a.file);
+  if (lines[a.line] === undefined || lines[b.line] === undefined) return false;
   // a comment takes the end of its line with it: one with nothing else is not empty
   const text = [lines[a.line].slice(a.place - placeOf(a.line, 0)), ...lines.slice(a.line + 1, b.line), ...(b.line > a.line ? [lines[b.line]] : [])].map((l) => { const s = uncommented(l); return s === l ? `${s}\n` : s; }).join('');
   const rest = text.replace(/\s?\\begin\s*\{([A-Za-z]+\*?)\}[^]*?\\end\s*\{\1\}[ \t]*\n?/g, ' ');
@@ -2982,6 +3029,7 @@ function describeFigures(doc, inFormulas, builder) {
     x.isUndescribed = true;
     if (isBarelyTold(words)) builder.notes.push({ kind: 'advice', same: 'barely', name: label, element: x, event: x.picture?.event, text: `${label || 'A drawing'} is told by little more than its labels: what leads where and what belongs together is not sure enough to be told. Describe it, and a listener hears your words instead` });
     if (isPutIn && parts === 1 && OF_TABLES.test(label || '') && !find(sects.get(float)?.kids || [], (y) => y.role === 'Table')) builder.notes.push({ kind: 'table', same: 'pictured', name: label, element: x, event: x.picture.event, text: `${label} is a picture, so nobody can go through its rows and columns with a screen reader` });
+    if (x.again?.isUndescribed) return;
     missing.push({ element: x, label, part, parts, caption: caption ? (label && caption.startsWith(label) ? caption.slice(label.length).replace(/^[\s.:]+/, '') : caption) : null });
   });
   for (const x of inFormulas) {
@@ -3599,7 +3647,7 @@ function endLines(doc) {
 }
 
 /** Puts the notices in heads and feet behind what their page begins, those of the title's page behind the authors. */
-function placeNotices(doc, { tree, headings: called }, placed, title) {
+function placeNotices(doc, { tree, headings: called, toldHead }, placed, title) {
   // a head may show a short title, or another word before the number than the heading itself
   const headings = called.flatMap(({ args }) => (args ? [...args.brackets, ...args.braces].map(wordsIn) : []));
   each(doc, (x) => { if (/^H/.test(x.role)) headings.push(textOf(x)); });
@@ -3608,7 +3656,7 @@ function placeNotices(doc, { tree, headings: called }, placed, title) {
   const front = doc.slice(0, section < 0 ? 5 : section).map(textOf).join(' ');
   const pageOf = (x) => { const p = x.float ? null : firstText(x); return p?.stream.page ? placed.pages.indexOf(p.stream.page) : -1; };
   const behindAuthors = title && section >= 0 ? [pageOf(title), doc[section]] : [-1];
-  for (const { page, pieces } of findNotices(placed, tree.at, headings, front)) {
+  for (const { page, pieces } of findNotices(placed, tree.at, headings, front, toldHead)) {
     const next = page === behindAuthors[0] ? doc.indexOf(behindAuthors[1]) : doc.findIndex((x) => pageOf(x) > page);
     doc.splice(next < 0 ? doc.length : next, 0, block('P', [leaf(pieces)], { notice: true }));
   }
@@ -3964,6 +4012,11 @@ function finish(builder, placed, pdf) {
   keepTypedGaps(placed.pieces, builder.source);
   let doc = builder.document();
   settle();
+  // the number of a section in the contents is none of a footnote
+  if (builder.slides) {
+    doc = findContents(doc, builder.source, builder.topLevel);
+    for (const x of doc) if (x.role === 'TOC') x.isSlide = true;
+  }
   dropMereLines(doc);
   findLateHeadings(doc, builder);
   findLateCaptions(doc, builder);
@@ -3992,12 +4045,15 @@ function finish(builder, placed, pdf) {
   const largest = maxOf(titles.map((x) => firstText(x).size));
   for (const x of titles) if (firstText(x).size < 0.95 * largest) x.isTitle = false;
   partCentred(doc, builder.source);
-  const title = findTitle(doc, builder, placed.streams.find((s) => s.page && s.pieces.length), titleOfFile(pdf));
+  const title = findTitle(doc, builder, placed, titleOfFile(pdf));
   joinCutSentences(doc, builder.source);
-  nameHeadings(doc, builder.source, builder.topLevel);
-  nameParts(doc, builder.source, builder.topLevel);
-  nameHandmade(doc, { inContents: (x) => inContents(x, builder.source), fonts: builder.record.fonts, at: builder.tree.at, isBoldPiece, source: builder.source, level: builder.topLevel });
-  nameCounted(doc, { fonts: builder.record.fonts, isBoldPiece });
+  // the titles of frames are the headings of slides: what looks like one elsewhere is a date, or the name of a box
+  if (!builder.slides) {
+    nameHeadings(doc, builder.source, builder.topLevel);
+    nameParts(doc, builder.source, builder.topLevel);
+    nameHandmade(doc, { inContents: (x) => inContents(x, builder.source), fonts: builder.record.fonts, at: builder.tree.at, isBoldPiece, source: builder.source, level: builder.topLevel });
+    nameCounted(doc, { fonts: builder.record.fonts, isBoldPiece });
+  }
   levelAppendices(doc);
   // \\keywords{}: a name with nothing behind it is the head of nothing
   doc.forEach((x, i) => { if (x.role === 'H' && !x.isTitle && doc[i + 1]?.role === 'H' && /^\s*(?:key\s?words?|index terms)[.:]?\s*$/i.test(textOf(x))) { x.role = 'P'; delete x.heading; } });
@@ -4011,7 +4067,7 @@ function finish(builder, placed, pdf) {
   partNames(doc);
   partAtEmptyLines(doc, builder.source, builder.tree.at);
   // "Abstract \\\\ In this work" below another summary is a line of its own only now
-  for (const x of doc.slice(doc.findIndex((y) => y.role === 'H') + 1)) if (x.role === 'P' && !inContents(x, builder.source) && !/^\d/.test(textOf(x)) && UNNUMBERED.test(textOf(x).trim().normalize('NFC'))) Object.assign(x, { role: 'H', heading: { level: builder.topLevel } });
+  if (!builder.slides) for (const x of doc.slice(doc.findIndex((y) => y.role === 'H') + 1)) if (x.role === 'P' && !inContents(x, builder.source) && !/^\d/.test(textOf(x)) && UNNUMBERED.test(textOf(x).trim().normalize('NFC'))) Object.assign(x, { role: 'H', heading: { level: builder.topLevel } });
   abstractAsShown(doc);
   joinCentredLines(doc, builder.source);
   findTypedLists(doc);

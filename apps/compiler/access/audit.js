@@ -624,7 +624,8 @@ function checkItems(doc, { events }, at, byMoment, owner, note) {
     for (let m = isSource ? t + 1 : t; m < events.length && !first; m++) {
       if (m > t && events[m].code === 'X' && /^[IB]\b/.test(events[m].text) && !(isSource && events[m].text[0] === 'I')) break;
       if (m > node.to) break;
-      first = (byMoment[m] || []).find(isPlaced);
+      // the head of a page that TeX finishes behind the \item is none of its words
+      first = (byMoment[m] || []).find((p) => isPlaced(p) && !owner.get(p)?.block?.notice);
     }
     const item = first && within.get(first);
     if (item && item === before?.item && first !== before.first) note('items', null, `"${short(wordsOf(charsOf(item)), 40)}" is one item, but the document has two there`, first);

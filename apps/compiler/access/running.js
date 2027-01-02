@@ -111,23 +111,8 @@ const A_DATE = /^(\d{1,2}(st|nd|rd|th|\.)? )?\p{L}{3,}\.?( \d{1,2}(st|nd|rd|th)?
 /** The number of a report: ABC-TH-26-012, XY/26/41. Its letters may be those of the authors' institute. */
 const A_REPORT = /^\p{Lu}[\p{Lu}\d]+(?:[-–/:. ]{1,2}[\p{Lu}\d]+)*[-–/]\d{2,}(?:[-–/][\p{Lu}\d]+)*$/u;
 
-/**
- * The lines of heads and feet that only one page has: a notice, a remark on
- * the first page. Nothing repeats them, so a reader has to be told.
- * `headings`: the words of the headings, `front` of what stands before the
- * first section: a head that names a heading or the authors is no news. A
- * short line counts where it is the date or a report's number on the first page.
- * Returns [{ page, pieces }], `page` counted from 0.
- */
-function findNotices({ streams, pages }, at, headings, front) {
-  const plain = (s) => letters(s.trim().replace(/^[\dA-Z]{1,3}(\.[\dA-Z]{1,3})*\.?\s/, '')).replace(/\p{N}/gu, '');
-  const known = headings.map(plain).filter((h) => h.length > 3);
-  const wordsIn = (s) => s.split(/[^\p{L}\p{M}]+/u).map(plain).filter((w) => w.length > 2 && w !== 'and');
-  const names = wordsIn(front);
-  // left and right pages have heads of their own: in so short a paper none of them comes again
-  const isShortPaper = pages.length < 4;
-  // the mark of an affiliation may stand right behind a name
-  const isName = (w) => names.some((n) => n === w || (n.startsWith(w) && n.length < w.length + 3));
+/** The lines the output routine makes on each page, those of one paragraph as one: [{ page, pieces, beside }], `page` counted from 0. */
+function linesOfOutput({ streams, pages }, at) {
   const lines = [];
   for (const s of streams) {
     const last = new Map();
@@ -136,7 +121,8 @@ function findNotices({ streams, pages }, at, headings, front) {
       const y = [...last.keys()].find((v) => Math.abs(v - p.py) < 0.6 * p.size) ?? p.py;
       // what stands left and right in a head are two things
       const before = last.get(y)?.pieces.at(-1);
-      if (!before || Math.abs(p.px - before.px2) > 3 * p.size) { last.set(y, { page: pages.indexOf(s.page), pieces: [], beside: last.get(y) }); lines.push(last.get(y)); }
+      const gap = before ? Math.abs(p.px - before.px2) / Math.min(p.size, before.size) : Infinity;
+      if (gap > 3 || (gap > 1 && Math.max(p.size, before.size) > 1.15 * Math.min(p.size, before.size))) { last.set(y, { page: pages.indexOf(s.page), pieces: [], beside: last.get(y) }); lines.push(last.get(y)); }
       last.get(y).pieces.push(p);
     }
   }
@@ -152,6 +138,28 @@ function findNotices({ streams, pages }, at, headings, front) {
     append(a.pieces, b.pieces);
     lines.splice(i, 1);
   }
+  return lines;
+}
+
+/**
+ * The lines of heads and feet that only one page has: a notice, a remark on
+ * the first page. Nothing repeats them, so a reader has to be told.
+ * `headings`: the words of the headings, `front` of what stands before the
+ * first section: a head that names a heading or the authors is no news. `told`:
+ * letters that are told already. A
+ * short line counts where it is the date or a report's number on the first page.
+ * Returns [{ page, pieces }], `page` counted from 0.
+ */
+function findNotices({ streams, pages }, at, headings, front, told = new Set()) {
+  const plain = (s) => letters(s.trim().replace(/^[\dA-Z]{1,3}(\.[\dA-Z]{1,3})*\.?\s/, '')).replace(/\p{N}/gu, '');
+  const known = headings.map(plain).filter((h) => h.length > 3);
+  const wordsIn = (s) => s.split(/[^\p{L}\p{M}]+/u).map(plain).filter((w) => w.length > 2 && w !== 'and');
+  const names = wordsIn(front);
+  // left and right pages have heads of their own: in so short a paper none of them comes again
+  const isShortPaper = pages.length < 4;
+  // the mark of an affiliation may stand right behind a name
+  const isName = (w) => names.some((n) => n === w || (n.startsWith(w) && n.length < w.length + 3));
+  const lines = linesOfOutput({ streams, pages }, at).filter((x) => !x.pieces.some((p) => told.has(p)));
   const same = new Map();
   for (const x of lines) {
     x.words = plain(wordsOf(x.pieces));
@@ -159,8 +167,8 @@ function findNotices({ streams, pages }, at, headings, front) {
   }
   const notices = new Set(lines.filter(({ page, words, pieces }) => (words.length > 5 || (page === 0 && A_DATE.test(wordsOf(pieces).trim())) || /©|\d{3}-\d-\d{3,}/.test(wordsOf(pieces))) && !(page > 0 && isShortPaper) && same.get(words) === 1 && !/^(pages?|seiten?|sheet)(of|von)?$/.test(words)
     && !known.some((h) => h.includes(words) || (words.includes(h) && h.length > 0.6 * words.length) || ((words.startsWith(h) || words.endsWith(h)) && h.length > 0.3 * words.length)) && !wordsIn(wordsOf(pieces)).every(isName) && !/^\W*[ivxlc\d]+\W*$/i.test(wordsOf(pieces))));
-  const told = lines.map((x) => wordsOf(x.pieces).trim());
-  lines.forEach((x, i) => { if (x.page === 0 && A_REPORT.test(told[i]) && told.indexOf(told[i]) === told.lastIndexOf(told[i])) notices.add(x); });
+  const typed = lines.map((x) => wordsOf(x.pieces).trim());
+  lines.forEach((x, i) => { if (x.page === 0 && A_REPORT.test(typed[i]) && typed.indexOf(typed[i]) === typed.lastIndexOf(typed[i])) notices.add(x); });
   // the short half of a line that is news is news too: the name of the meeting beside that of the proceedings
   const isShort = ({ words, pieces }) => words.length > 1 && words.length < 6 && same.get(words) === 1 && !/^(pages?|seiten?|sheet)(of|von)?$/.test(words) && !/^\W*[ivxlc\d]+\W*$/i.test(wordsOf(pieces));
   for (const x of lines) {
@@ -180,6 +188,28 @@ function findNotices({ streams, pages }, at, headings, front) {
     if (goesOn) append(above.pieces, x.pieces); else out.push(x);
     return out;
   }, []);
+}
+
+const OF_PAGES = /^(?:pages?|pg|p|sheet|seiten?|blatt|página|pagina|of|von|de|sur|di)$/iu;
+const A_COUNT = /^(?:\d+|x{0,3}(?:ix|iv|v?i{0,3}))$/i;
+/** Page 2 of 7; Seite 2; 2/7; iv. */
+const isPageNumber = (text) => text.split(/[^\p{L}\p{M}\p{N}]+/u).every((word) => OF_PAGES.test(word) || A_COUNT.test(word));
+
+/**
+ * The head of the first page: lines above all of its text. In an exam or an
+ * exercise sheet without a \title it may be the only place that says what this
+ * is and when it is due. `known`: words that are told elsewhere.
+ */
+function headOfFirstPage({ streams, pages }, at, known) {
+  const first = streams.find((s) => s.page && s.pieces.some((p) => isText(p) && p.py !== undefined && !inOutput(at[p.moment])));
+  if (!first) return [];
+  const top = first.pieces.reduce((y, p) => (isText(p) && p.py !== undefined && !inOutput(at[p.moment]) ? Math.max(y, p.py) : y), -Infinity);
+  const page = pages.indexOf(first.page);
+  const said = known.map(letters).filter((h) => h.length > 3);
+  return linesOfOutput({ streams: [first], pages }, at).filter((x) => {
+    const words = letters(wordsOf(x.pieces));
+    return x.page === page && x.pieces.every((p) => p.py > top) && /\p{L}{2}/u.test(words) && !isPageNumber(wordsOf(x.pieces)) && !said.some((h) => h.includes(words));
+  });
 }
 
 /** Less than half of what an l takes: the two of "balls" are no copies of each other. */
@@ -207,4 +237,4 @@ function readInked(streams) {
   }
 }
 
-module.exports = { findRunningHeads, findNotices, readInked };
+module.exports = { findRunningHeads, findNotices, headOfFirstPage, isPageNumber, readInked };

@@ -108,6 +108,10 @@ for (const [what, tex] of Object.entries({
   eq(shown('Ada Example,~\\IEEEmembership{Student Member,~IEEE,} and Bob Sample,~\\IEEEmembership{Senior~Member,~IEEE}', 'Mills', 'Ada Example, Student Member, IEEE, and Bob Sample, Senior Member, IEEE'), ['Ada Example', 'Bob Sample']);
   eq(authorsOf(source('\\author{Bo Li}'), under('Mills', 'Bo Li').slice(1)), [], 'no title, no place to look at');
   eq(authorsOf(source('\\title{Mills}'), page('Ada Example')), [], 'nobody in the source');
+  const headed = (...rest) => { const [title, head, ...text] = under('Mills', ...rest); return [title, { ...head, notice: true }, ...text]; };
+  eq(authorsOf(source('\\author{Bo Li}'), headed('Bo Li', 'Answer each question.')), [], 'a name in the head of the page alone');
+  eq(authorsOf(source('\\author{Bo Li}'), headed('Under review', 'Bo Li')), [], 'a head that says nobody is to be named');
+  eq(authorsOf(source('\\author{Bo Li}'), headed('Winter term', 'Bo Li')), ['Bo Li'], 'the author below a head');
 }
 
 // what the PDF says already stays
@@ -128,6 +132,8 @@ eq(written('', []), { author: '', xmp: null });
 // a whole paper, with accents
 const made = (dir) => metadata(new Pdf(tag({ pdf: fs.readFileSync(path.join(dir, 'main.pdf')), record: fs.readFileSync(path.join(dir, 'main.record')), dir, rootFile: 'main.tex', fonts: '/nonexistent', glyphs: null }).pdf));
 eq(made(path.join(papers, 'details')), { author: 'Jörg Müller', xmp: seq('Jörg Müller') });
+eq(made(path.join(papers, 'slides-replaced')), { author: 'Ada Miller', xmp: seq('Ada Miller') }, 'the title page of slides');
+for (const name of ['exam-named-in-its-head', 'name-not-when-due']) eq(made(path.join(papers, name)), { author: '', xmp: null }, `${name}: whoever is named in a head is no author`);
 {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'authors-'));
   try {

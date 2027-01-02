@@ -267,7 +267,18 @@ eq(made.figures.report.fonts, [{ name: 'Helvetica', standIn: null, pages: [1, 2]
 eq(made.pictures.report.figures.map((f) => [f.label, f.part, f.parts, f.caption]), [[null, 1, 1, null], [null, 1, 1, null], ['Figure 1', 1, 1, 'Left wheel.'], ['Figure 2', 1, 1, 'Right wheel.'], ['Figure 3', 1, 1, 'Above.']], 'a float with several captions gives each picture its own');
 eq(made.pictures.report.notes.map((n) => [n.kind, n.line]), [['decoration', 47], ['title', null]], 'the only picture of a captioned figure without words is asked about');
 eq(made.pictures.report.title, { text: '1 Grain (rye) [and wheat] in Table 2', from: 'none' }, 'without a title the first heading names the PDF');
+
+// ---- a name that no \title tells ----
+eq(['exam-named-in-its-head', 'name-in-the-middle', 'name-on-a-cover'].map((name) => made[name].report.title), ['Exam 1', 'Baking Course II Sample Final', 'Syllabus of Baking'].map((text) => ({ text, from: 'page' })), 'an exam is named by its head, its first line or its cover');
+eq(made['exam-named-in-its-head'].outline.split('Due: Monday').length, 2, 'what the head of every page says is told once, before the questions');
+eq(made['exam-named-in-its-head'].report.notes.map((n) => n.text), ['The source has no \\title, so the PDF is named after the head of its first page: "Exam 1"'], 'and the author is told where the name is from');
 eq(made.boxes.report.figures.map((f) => [f.label, f.caption]), [['Figure 1', 'The wheel.']], 'the caption of \\captionof belongs to the picture in its box');
+
+eq(['name-after-a-dedication', 'name-below-the-head', 'name-not-when-due'].map((name) => made[name].report.title), [{ text: 'Notes on the mill', from: 'none' }, { text: 'Exercise sheet 3: Rivers', from: 'page' }, { text: 'Exercise 1', from: 'none' }], 'a dedication, a term or a day when something is due names no document');
+eq(['For my mother', 'Winter term 2026', 'Solutions due by Friday at noon'].map((words, i) => made[['name-after-a-dedication', 'name-below-the-head', 'name-not-when-due'][i]].outline.split(`P: ${words}`).length), [2, 2, 2], 'and is told all the same');
+eq(made['shares-below-a-head'].outline.split(/^Table$/m).slice(1).map((table) => [...table.matchAll(/TH: (.*)/g)].map((m) => m[1]).slice(0, 2)), [['Level', '95%'], ['Group', '100%'], ['Share at level', '95%'], ['Homework', 'Exam']], 'a first row in letters or on a ground of its own is the head of the shares below it');
+
+check(['exam-named-in-its-head', 'name-below-the-head'].every((name) => made[name].report.notes.some((n) => n.kind === 'title' && n.open)), 'a name taken from a head or a first line is for the author to confirm');
 
 // ---- a character the font does not have ----
 {

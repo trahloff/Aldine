@@ -206,7 +206,8 @@ function areShown(names, doc, title) {
     if ((/^H\d?$/.test(x.role) && !x.isTitle) || length > MAX_FRONT) break;
     if (x.isTitle) continue;
     const text = textOf(x).slice(0, MAX_FRONT).replace(/\s+/g, ' ');
-    if (x.role === 'Note') { if (BLIND.test(text)) return false; continue; }
+    // the head of the first page is told here too, and names whoever teaches the course
+    if (x.role === 'Note' || x.notice) { if (BLIND.test(text)) return false; continue; }
     length += text.length;
     const [own] = text.split(ABSTRACT, 1);
     front.push(own);
