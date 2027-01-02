@@ -7,6 +7,40 @@ What 1.0 changes about that is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ## [Unreleased]
 
+## [1.30.0] — 2027-01-02
+
+Papers can now be made for people who listen to them: Aldine makes a copy of
+your PDF for screen readers, and lets you hear how it is read.
+
+**What is new, in short**
+- **Accessible PDF (beta):** **Accessible PDF…** in the Download menu and under
+  **Share** makes a tagged copy of your PDF, with formulas in words, tables with
+  their names and your figure descriptions, and the same paper as one web page.
+  The pages look the same. Many papers still have a place that is read in a
+  misleading way, so listen before you rely on it
+  ([docs/ACCESSIBLE_PDF.md](docs/ACCESSIBLE_PDF.md)).
+- **Read aloud…** shows each formula beside its words and speaks the paper with
+  a voice of your browser.
+- **More papers typeset:** `minted` and `memoize` work, papers whose paths count
+  from the top folder are found, a paper that brings only a `.bbl` keeps its
+  references, and the default image has more packages, for linguistics, critical
+  editions, law, PSTricks and chess.
+- **A document that repeats an error without end** no longer stops the compile
+  service for everyone.
+- **Text is safer** when a server is killed or its disk is full in the middle of
+  a pull, a merge or a revert.
+
+**Before you upgrade**
+- Make a backup. Going back to an earlier release means restoring it.
+- Upgrade the app and the compiler together: with the older compiler image
+  **Accessible PDF…** is not offered.
+- The beta is on for everybody on your server. `ALDINE_ACCESSIBLE_PDF=0`
+  switches it off. With the small compose file, take the new one or add the line
+  yourself.
+- An accessible PDF takes a few times as long as a typeset and up to 1.5 GB of
+  memory in the compiler container. They are made one at a time, and no typeset
+  waits for them.
+
 ### Added
 - Accessible PDF (beta): **Accessible PDF…** in the Download menu and in the
   **Share** dialog makes a copy of your PDF for people who use a screen reader.

@@ -67,8 +67,8 @@
                         "applicationCategory": "DeveloperApplication",
                         "applicationSubCategory": "Collaborative LaTeX editor",
                         "operatingSystem": "Linux (Docker)",
-                        "softwareVersion": "1.29.0",
-                        "dateModified": "2026-12-30",
+                        "softwareVersion": "1.30.0",
+                        "dateModified": "2027-01-02",
                         "releaseNotes": "https://github.com/trahloff/Aldine/blob/main/CHANGELOG.md",
                         "downloadUrl": "https://github.com/trahloff/Aldine",
                         "softwareHelp": {
@@ -92,6 +92,7 @@
                             "A git repository with branches per project",
                             "GitHub, GitLab, Gitea and Forgejo sync",
                             "Zotero sync",
+                            "Accessible PDF for screen readers (beta)",
                             "Sandboxed TeX Live compiles",
                             "Sign-in with OIDC, SAML, LDAP, ORCID, Google or GitHub",
                             "MCP server for Claude"
@@ -428,14 +429,6 @@
                 letter-spacing: -0.01em;
                 line-height: 1.25;
                 margin-bottom: 8px;
-            }
-            .cell--wide {
-                grid-column: span 2;
-            }
-            @media (max-width: 720px) {
-                .cell--wide {
-                    grid-column: auto;
-                }
             }
             .cell p a,
             .honest p a,
@@ -784,8 +777,19 @@
                             <a href="/sso/">Sign-in setup</a>.
                         </p>
                     </div>
-                    <!-- ten cells leave one in the last row; this one takes the other two columns -->
-                    <div class="cell cell--wide">
+                    <div class="cell">
+                        <h3>PDFs for screen readers</h3>
+                        <p>
+                            A tagged copy of your PDF and a web page in one
+                            run: formulas in words, headings, tables and
+                            figures marked. Your source stays as it is. A beta
+                            since 1.30, and some places are still read wrong.
+                            <a href="/accessible-pdf-latex/"
+                                >Accessible PDF from LaTeX</a
+                            >.
+                        </p>
+                    </div>
+                    <div class="cell">
                         <h3>Claude as a collaborator</h3>
                         <p>
                             Connect your instance to Claude over MCP: Claude
@@ -1027,6 +1031,7 @@
                     <a href="/overleaf-mcp/">Overleaf MCP</a>
                     <a href="/self-hosting/">Self-hosting guide</a>
                     <a href="/zotero-latex/">Zotero with LaTeX</a>
+                    <a href="/accessible-pdf-latex/">Accessible PDF from LaTeX</a>
                     <a href="/overleaf-free-plan/">Overleaf free plan</a>
                     <a href="/overleaf-free-trial/">Overleaf free trial</a>
                     <a href="/overleaf-compile-timeout/">Overleaf compile timeout</a>
